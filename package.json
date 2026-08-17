@@ -1,0 +1,50 @@
+{
+  "name": "multiplayer",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "sharp"
+    ],
+    "overrides": {
+      "vitest": "3.2.7",
+      "@playwright/test": "1.55.1",
+      "playwright": "1.55.1",
+      "postcss": "8.5.26",
+      "undici": "7.29.0",
+      "ws": "8.21.3",
+      "sharp": "0.35.3"
+    }
+  },
+  "scripts": {
+    "dev": "turbo dev --filter=@multiplayer/web",
+    "dev:all": "turbo dev",
+    "dev:services": "node scripts/dev-services.mjs",
+    "build": "turbo build",
+    "test": "turbo test",
+    "test:unit": "pnpm --filter @multiplayer/domain test && pnpm --filter @multiplayer/billing test && pnpm --filter @multiplayer/github test && pnpm --filter @multiplayer/storage test && pnpm --filter @multiplayer/realtime test && pnpm --filter @multiplayer/image-gen test && pnpm --filter @multiplayer/runner-protocol test && pnpm --filter @multiplayer/config test",
+    "test:integration": "pnpm --filter @multiplayer/server test",
+    "test:e2e": "pnpm --filter @multiplayer/web test:e2e",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:reset": "node scripts/db-reset.mjs",
+    "seed": "node scripts/seed.mjs",
+    "runner:dev": "cargo run -p runner-cli",
+    "rust:check": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
+    "generate:design": "pnpm --filter @multiplayer/image-gen generate"
+  },
+  "devDependencies": {
+    "@multiplayer/eslint-config": "workspace:*",
+    "eslint": "9.39.5",
+    "prettier": "3.9.6",
+    "turbo": "2.10.10",
+    "typescript": "5.9.2"
+  }
+}

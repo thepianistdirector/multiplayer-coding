@@ -1,0 +1,57 @@
+# dependencies and lockfiles
+node_modules
+pnpm-lock.yaml
+package-lock.json
+Cargo.lock
+
+# build and tool output
+.next
+dist
+coverage
+.turbo
+.wrangler
+.vercel
+target
+*.tsbuildinfo
+
+# local/runtime data
+.data
+.visual-progress
+
+# test artifacts
+playwright-report
+test-results
+
+# rust sources (cargo fmt)
+crates
+apps/runner-desktop/src-tauri
+
+# generated / vendor
+design/generated
+*.min.js
+
+# Existing product, prose, and generated-adjacent trees.
+# WP-5 must not rewrite domain logic, pages, or audit docs.
+# format:check gates toolchain files (eslint-config, config, CI, manifests).
+*.md
+docs/
+.planning/
+design/
+scripts/
+apps/edge/
+apps/web/app/
+apps/web/components/
+apps/web/lib/
+apps/web/tests/
+apps/web/tailwind.config.ts
+apps/web/next.config.ts
+apps/web/playwright.config.ts
+apps/web/vitest.config.ts
+packages/**/src/
+packages/**/tests/
+!packages/config/src/
+!packages/config/src/**
+!packages/config/tests/
+!packages/config/tests/**
+!packages/eslint-config/
+!packages/eslint-config/**

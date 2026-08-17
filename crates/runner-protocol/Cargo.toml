@@ -1,0 +1,16 @@
+[package]
+name = "runner-protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Signed manifest, lease, and pledge protocol types for MULTIPLAYER runners"
+
+[dependencies]
+ed25519-dalek.workspace = true
+hex.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true

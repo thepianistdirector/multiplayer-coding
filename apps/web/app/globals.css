@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-canvas: #0b0f14;
+  --bg-rail: #0f141b;
+  --bg-sidebar: #131922;
+  --bg-surface: #171e28;
+  --bg-elevated: #1d2632;
+  --bg-hover: #232e3c;
+  --border-subtle: #273241;
+  --border-strong: #364457;
+  --text-primary: #f2f5f8;
+  --text-secondary: #a7b1bf;
+  --text-muted: #748092;
+  --accent-primary: #7b6df6;
+  --accent-primary-hover: #8f82ff;
+  --accent-secondary: #38bdf8;
+  --success: #3fb950;
+  --warning: #d6a84b;
+  --danger: #f05d64;
+  --info: #58a6ff;
+  --focus-ring: #a99cff;
+}
+
+[data-theme='light'] {
+  --bg-canvas: #f4f6f8;
+  --bg-rail: #e8edf2;
+  --bg-sidebar: #eef2f6;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-hover: #e6ebf1;
+  --border-subtle: #d5dde6;
+  --border-strong: #b7c2cf;
+  --text-primary: #121820;
+  --text-secondary: #4a5563;
+  --text-muted: #6b7787;
+}
+
+html,
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'IBM Plex Sans', 'Geist', ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.mark {
+  width: 24px;
+  height: 24px;
+}

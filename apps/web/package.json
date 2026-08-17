@@ -1,0 +1,38 @@
+{
+  "name": "@multiplayer/web",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@multiplayer/config": "workspace:*",
+    "@multiplayer/domain": "workspace:*",
+    "@multiplayer/i18n": "workspace:*",
+    "@multiplayer/runner-protocol": "workspace:*",
+    "@multiplayer/server": "workspace:*",
+    "@multiplayer/ui": "workspace:*",
+    "next": "15.5.23",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@multiplayer/eslint-config": "workspace:*",
+    "@playwright/test": "1.55.1",
+    "eslint": "9.39.5",
+    "@types/node": "24.3.0",
+    "@types/react": "19.1.12",
+    "@types/react-dom": "19.1.9",
+    "autoprefixer": "10.4.21",
+    "postcss": "8.5.26",
+    "tailwindcss": "3.4.17",
+    "typescript": "5.9.2",
+    "vitest": "3.2.7"
+  }
+}

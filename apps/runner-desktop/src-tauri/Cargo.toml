@@ -1,0 +1,27 @@
+[package]
+name = "multiplayer-runner-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Tauri command layer for the MULTIPLAYER desktop runner"
+
+[lib]
+name = "multiplayer_runner_desktop"
+path = "src/lib.rs"
+
+[[bin]]
+name = "multiplayer-runner-desktop"
+path = "src/main.rs"
+
+[dependencies]
+runner-core.workspace = true
+runner-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tauri = { version = "2", optional = true }
+
+[features]
+default = []
+desktop = ["dep:tauri"]

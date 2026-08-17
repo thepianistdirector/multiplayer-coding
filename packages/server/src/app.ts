@@ -1,0 +1,1284 @@
+import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+  assertBuildSlotQuota,
+  assertCanViewProject,
+  assertCapability,
+  assertConcurrentRunQuota,
+  assertExternalBuilderQuota,
+  assertManifestMatch,
+  assertNoWithdrawal,
+  assertOwnedProjectQuota,
+  assertPersonalRunnerQuota,
+  assertProjectRunnerAllowed,
+  canEnumerateInSearch,
+  canViewProject,
+  capabilitiesForOrgRole,
+  capabilitiesForProjectRole,
+  CAPABILITIES,
+  capacityPassExpiry,
+  claimLease,
+  digestManifest,
+  DomainError,
+  grantFromPlan,
+  hashLeaseToken,
+  hashTaskRevision,
+  invalidatePledgeOnRevisionChange,
+  isActiveBuilderRole,
+  issueLeaseToken,
+  numericEntitlement,
+  resolveEffectiveEntitlements,
+  slotConsumesQuota,
+  transitionBuildSlot,
+  transitionPledge,
+  transitionProposal,
+  transitionRun,
+  transitionTask,
+  treasuryBalance,
+  unionCapabilities,
+  type Capability,
+  type ExecutionManifest,
+  type ProjectRole,
+  type RunStatus,
+  type TaskRevisionFields,
+} from '@multiplayer/domain';
+import {
+  applyBillingEvent,
+  createBillingAdapter,
+  type BillingAdapter,
+  type BillingEvent,
+} from '@multiplayer/billing';
+import { createGitHubAdapter, type GitHubAdapter, type NormalizedGitHubEvent } from '@multiplayer/github';
+import { createInProcessRealtime, type RealtimeTransport } from '@multiplayer/realtime';
+import { createMemoryObjectStore, type ObjectStore } from '@multiplayer/storage';
+import { createImageGenAdapter, type ImageGenAdapter } from '@multiplayer/image-gen';
+import { createId, now } from './ids.js';
+import {
+  emptyDatabase,
+  hydrateDatabase,
+  type AgentPledge,
+  type AppDatabase,
+  type Project,
+  type User,
+} from './models.js';
+
+export interface AppAdapters {
+  github: GitHubAdapter;
+  billing: BillingAdapter;
+  storage: ObjectStore;
+  realtime: RealtimeTransport;
+  imageGen: ImageGenAdapter;
+}
+
+export function defaultAdapters(): AppAdapters {
+  return {
+    github: createGitHubAdapter({ mode: 'mock' }),
+    billing: createBillingAdapter({ mode: 'mock' }),
+    storage: createMemoryObjectStore(),
+    realtime: createInProcessRealtime(),
+    imageGen: createImageGenAdapter({ IMAGE_GENERATION_ENABLED: 'false' }),
+  };
+}
+
+export class MultiplayerApp {
+  readonly db: AppDatabase;
+  readonly adapters: AppAdapters;
+
+  constructor(db: AppDatabase = emptyDatabase(), adapters: AppAdapters = defaultAdapters()) {
+    this.db = hydrateDatabase(db);
+    this.adapters = adapters;
+  }
+
+  snapshot(): AppDatabase {
+    return structuredClone(this.db);
+  }
+
+  private user(userId: string): User {
+    const user = this.db.users.find((item) => item.id === userId);
+    if (!user) throw new DomainError('NOT_FOUND', 'User not found');
+    return user;
+  }
+
+  private project(projectId: string): Project {
+    const project = this.db.projects.find((item) => item.id === projectId);
+    if (!project) throw new DomainError('NOT_FOUND', 'Project not found');
+    return project;
+  }
+
+  private projectBySlug(slug: string): Project {
+    const project = this.db.projects.find((item) => item.slug === slug);
+    if (!project) throw new DomainError('NOT_FOUND', 'Project not found');
+    return project;
+  }
+
+  private access(project: Project) {
+    return {
+      visibility: project.visibility,
+      status: project.status,
+      ownerUserId: project.ownerUserId,
+      organizationId: project.organizationId,
+      memberUserIds: new Set(
+        this.db.projectMembers.filter((m) => m.projectId === project.id).map((m) => m.userId),
+      ),
+      inviteeUserIds: new Set(
+        this.db.projectInvites
+          .filter((invite) => invite.projectId === project.id)
+          .map((invite) => this.db.users.find((user) => user.email === invite.email)?.id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    };
+  }
+
+  viewer(userId: string | null) {
+    const user = userId ? this.db.users.find((item) => item.id === userId) : undefined;
+    return { userId, isPlatformAdmin: user?.isPlatformAdmin === true };
+  }
+
+  capabilitiesFor(userId: string, project: Project): Set<Capability> {
+    const member = this.db.projectMembers.find((m) => m.projectId === project.id && m.userId === userId);
+    const sets = [];
+    if (member) sets.push(capabilitiesForProjectRole(member.role));
+    if (project.organizationId) {
+      const orgMember = this.db.organizationMembers.find(
+        (m) => m.organizationId === project.organizationId && m.userId === userId,
+      );
+      if (orgMember) sets.push(capabilitiesForOrgRole(orgMember.role));
+    }
+    return unionCapabilities(...sets);
+  }
+
+  requireView(userId: string | null, project: Project): void {
+    assertCanViewProject(this.access(project), this.viewer(userId));
+  }
+
+  requireCap(userId: string, cap: Capability): void;
+  requireCap(userId: string, project: Project, cap: Capability): void;
+  requireCap(userId: string, projectOrCap: Project | Capability, cap?: Capability): void {
+    if (typeof projectOrCap === 'string') {
+      assertCapability(this.platformCapabilities(userId), projectOrCap);
+      return;
+    }
+    this.requireView(userId, projectOrCap);
+    assertCapability(this.capabilitiesFor(userId, projectOrCap), cap as Capability);
+  }
+
+  private platformCapabilities(userId: string): Set<Capability> {
+    const user = this.user(userId);
+    const caps = new Set<Capability>();
+    if (user.isPlatformAdmin) {
+      for (const capability of CAPABILITIES) caps.add(capability);
+    }
+    if (user.isJamHost) {
+      caps.add('jam.host');
+    }
+    return caps;
+  }
+
+  userEntitlements(userId: string, at = now()) {
+    return resolveEffectiveEntitlements(
+      this.db.grants.filter((g) => g.subjectType === 'user' && g.subjectId === userId),
+      at,
+    );
+  }
+
+  projectEntitlements(projectId: string, at = now()) {
+    const project = this.project(projectId);
+    const liveJam = this.db.jamTeams.some((team) => {
+      if (team.projectId !== projectId) return false;
+      const jam = this.db.jams.find((item) => item.id === team.jamId);
+      return Boolean(jam && jam.startsAt <= at && jam.endsAt >= at);
+    });
+    return resolveEffectiveEntitlements(
+      this.db.grants.filter((g) => {
+        const onProject = g.subjectType === 'project' && g.subjectId === projectId;
+        const onOrg = Boolean(
+          project.organizationId &&
+            g.subjectType === 'organization' &&
+            g.subjectId === project.organizationId,
+        );
+        if (!onProject && !onOrg) return false;
+        if (g.source === 'build_jam' && !liveJam) return false;
+        return true;
+      }),
+      at,
+    );
+  }
+
+  canViewOrganization(orgId: string, userId: string | null): boolean {
+    const viewer = this.viewer(userId);
+    if (viewer.isPlatformAdmin) return true;
+    if (
+      userId &&
+      this.db.organizationMembers.some((member) => member.organizationId === orgId && member.userId === userId)
+    ) {
+      return true;
+    }
+    return this.db.projects.some(
+      (project) => project.organizationId === orgId && canViewProject(this.access(project), viewer),
+    );
+  }
+
+  getOrganization(slug: string, userId: string | null) {
+    const org = this.db.organizations.find((item) => item.slug === slug);
+    if (!org || !this.canViewOrganization(org.id, userId)) {
+      throw new DomainError('NOT_FOUND', 'Organization not found');
+    }
+    return org;
+  }
+
+  listOrganizationProjects(orgId: string, userId: string | null) {
+    return this.db.projects.filter(
+      (project) =>
+        project.organizationId === orgId &&
+        canEnumerateInSearch(this.access(project), this.viewer(userId)),
+    );
+  }
+
+  getScopedTask(projectSlug: string, taskId: string, userId: string | null) {
+    const project = this.getPublicProject(projectSlug, userId);
+    const task = this.db.tasks.find((item) => item.id === taskId && item.projectId === project.id);
+    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    return { project, task };
+  }
+
+  getScopedRun(projectSlug: string, runId: string, userId: string | null) {
+    const project = this.getPublicProject(projectSlug, userId);
+    const run = this.db.runs.find((item) => item.id === runId && item.projectId === project.id);
+    if (!run) throw new DomainError('NOT_FOUND', 'Run not found');
+    return { project, run };
+  }
+
+  getScopedProposal(projectSlug: string, proposalId: string, userId: string | null) {
+    const project = this.getPublicProject(projectSlug, userId);
+    const proposal = this.db.proposals.find((item) => item.id === proposalId && item.projectId === project.id);
+    if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
+    return { project, proposal };
+  }
+
+  getScopedBuildSlot(projectSlug: string, slotId: string, userId: string | null) {
+    const project = this.getPublicProject(projectSlug, userId);
+    const slot = this.db.buildSlots.find((item) => item.id === slotId && item.projectId === project.id);
+    if (!slot) throw new DomainError('NOT_FOUND', 'Build slot not found');
+    return { project, slot };
+  }
+
+  applyBillingWebhook(signature: string, rawBody: string): BillingEvent & { duplicate: boolean } {
+    if (!this.adapters.billing.verifyWebhook(signature, rawBody)) {
+      throw new DomainError('UNAUTHORIZED', 'forged billing webhook');
+    }
+    const event = this.adapters.billing.mapWebhook(rawBody);
+    const seen = new Set(
+      this.db.webhookDeliveries.filter((item) => item.source === 'billing').map((item) => item.id),
+    );
+    const applied = applyBillingEvent(this.db.grants, event, now(), seen);
+    if (applied.duplicate) {
+      return { ...event, duplicate: true };
+    }
+    this.db.webhookDeliveries.push({ id: event.deliveryId, source: 'billing', receivedAt: now() });
+    this.db.grants = applied.grants;
+    return { ...event, duplicate: false };
+  }
+
+  applyGitHubWebhook(
+    signature: string,
+    eventName: string,
+    rawBody: string,
+    deliveryId: string,
+  ): NormalizedGitHubEvent & { duplicate: boolean } {
+    if (!this.adapters.github.verifyWebhook(signature, rawBody)) {
+      throw new DomainError('UNAUTHORIZED', 'forged github webhook');
+    }
+    if (!deliveryId) {
+      throw new DomainError('INVALID_INPUT', 'GitHub delivery id is required');
+    }
+    const payload = JSON.parse(rawBody) as Record<string, unknown>;
+    const event = this.adapters.github.normalizeWebhook(eventName, payload, deliveryId);
+    const existing = this.db.webhookDeliveries.find(
+      (item) => item.source === 'github' && item.id === event.deliveryId,
+    );
+    if (existing) {
+      return { ...event, duplicate: true };
+    }
+    this.db.webhookDeliveries.push({ id: event.deliveryId, source: 'github', receivedAt: now() });
+    return { ...event, duplicate: false };
+  }
+
+  searchProjects(userId: string | null, query = '') {
+    const q = query.trim().toLowerCase();
+    return this.db.projects.filter((project) => {
+      if (!canEnumerateInSearch(this.access(project), this.viewer(userId))) return false;
+      if (!q) return true;
+      return `${project.name} ${project.tagline} ${project.slug}`.toLowerCase().includes(q);
+    });
+  }
+
+  getPublicProject(slug: string, userId: string | null) {
+    const project = this.projectBySlug(slug);
+    this.requireView(userId, project);
+    return project;
+  }
+
+  getProjectBySlug(slug: string, userId: string | null) {
+    return this.getPublicProject(slug, userId);
+  }
+
+  signIn(email: string, password: string): { token: string; user: User } {
+    const user = this.db.users.find((item) => item.email === email);
+    const ok = verifyPassword(password, user?.passwordHash ?? UNKNOWN_USER_PASSWORD_HASH);
+    if (!user || !ok) {
+      throw new DomainError('UNAUTHORIZED', 'Invalid credentials');
+    }
+    const token = createId('sess');
+    this.db.sessions.push({
+      id: token,
+      userId: user.id,
+      token,
+      createdAt: now(),
+      expiresAt: now() + 7 * 24 * 3600_000,
+    });
+    return { token, user };
+  }
+
+  sessionUser(token: string | null): User | null {
+    if (!token) return null;
+    const session = this.db.sessions.find((item) => item.token === token && item.expiresAt > now());
+    if (!session) return null;
+    return this.db.users.find((item) => item.id === session.userId) ?? null;
+  }
+
+  createOrganization(userId: string, input: { name: string; slug: string }) {
+    if (this.db.organizations.some((org) => org.slug === input.slug)) {
+      throw new DomainError('CONFLICT', 'Organization slug taken');
+    }
+    const org = {
+      id: createId('org'),
+      slug: input.slug,
+      name: input.name,
+      billingAccountId: createId('bill'),
+      createdAt: now(),
+    };
+    this.db.organizations.push(org);
+    this.db.organizationMembers.push({ organizationId: org.id, userId, role: 'ORG_OWNER' });
+    this.db.creditAccounts.push({
+      id: createId('cred'),
+      ownerType: 'organization',
+      ownerId: org.id,
+      balanceMicro: 0,
+    });
+    this.audit(userId, 'organization.create', 'organization', org.id);
+    return org;
+  }
+
+  createProject(
+    userId: string,
+    input: {
+      name: string;
+      slug: string;
+      tagline: string;
+      descriptionMarkdown: string;
+      visibility: Project['visibility'];
+      kind: Project['kind'];
+      licenseSpdx?: string | null;
+      organizationId?: string | null;
+      category?: string;
+    },
+  ) {
+    if (this.db.projects.some((project) => project.slug === input.slug)) {
+      throw new DomainError('CONFLICT', 'Project slug taken');
+    }
+    if (input.visibility === 'PRIVATE' && !input.organizationId) {
+      // allowed: personal private project
+    }
+    const ownedActive = this.db.projects.filter(
+      (project) => project.ownerUserId === userId && project.status === 'ACTIVE' && !project.archivedAt,
+    ).length;
+    assertOwnedProjectQuota(ownedActive, this.userEntitlements(userId));
+    const project: Project = {
+      id: createId('prj'),
+      organizationId: input.organizationId ?? null,
+      ownerUserId: userId,
+      slug: input.slug,
+      name: input.name,
+      tagline: input.tagline,
+      descriptionMarkdown: input.descriptionMarkdown,
+      visibility: input.visibility,
+      kind: input.kind,
+      status: 'ACTIVE',
+      licenseSpdx: input.licenseSpdx ?? (input.kind === 'OPEN_SOURCE' ? 'MIT' : null),
+      coverObjectKey: null,
+      category: input.category ?? 'tools',
+      createdAt: now(),
+      archivedAt: null,
+    };
+    this.db.projects.push(project);
+    this.db.projectMembers.push({
+      projectId: project.id,
+      userId,
+      role: 'OWNER',
+      sponsored: false,
+      createdAt: now(),
+    });
+    this.db.grants.push(
+      ...grantFromPlan({
+        id: createId('grn'),
+        source: 'project_plan',
+        planKey: 'project_free',
+        subjectType: 'project',
+        subjectId: project.id,
+        startsAt: 0,
+        expiresAt: null,
+      }),
+    );
+    this.db.creditAccounts.push({
+      id: createId('cred'),
+      ownerType: 'project',
+      ownerId: project.id,
+      balanceMicro: 0,
+    });
+    for (const name of ['general', 'current-build', 'proposals', 'releases']) {
+      this.db.channels.push({
+        id: createId('chn'),
+        projectId: project.id,
+        name,
+        topic: name,
+        kind: name === 'releases' ? 'announcement' : 'text',
+      });
+    }
+    this.audit(userId, 'project.create', 'project', project.id);
+    return project;
+  }
+
+  followProject(userId: string, projectId: string) {
+    const project = this.project(projectId);
+    if (project.visibility !== 'PUBLIC') this.requireView(userId, project);
+    if (!this.db.projectFollows.some((f) => f.projectId === projectId && f.userId === userId)) {
+      this.db.projectFollows.push({ projectId, userId });
+    }
+  }
+
+  joinCommunity(userId: string, projectId: string) {
+    const project = this.project(projectId);
+    if (project.visibility === 'PRIVATE') {
+      const invited = this.db.projectInvites.some((invite) => {
+        const user = this.user(userId);
+        return invite.projectId === projectId && invite.email === user.email;
+      });
+      if (!invited && project.ownerUserId !== userId) {
+        throw new DomainError('FORBIDDEN', 'Private projects require an invitation');
+      }
+    } else if (project.visibility === 'UNLISTED') {
+      this.requireView(userId, project);
+    }
+    if (!this.db.projectMembers.some((m) => m.projectId === projectId && m.userId === userId)) {
+      this.db.projectMembers.push({
+        projectId,
+        userId,
+        role: 'MEMBER',
+        sponsored: false,
+        createdAt: now(),
+      });
+    }
+    return this.db.projectMembers.find((m) => m.projectId === projectId && m.userId === userId);
+  }
+
+  inviteToProject(actorId: string, projectId: string, email: string, role: ProjectRole = 'MEMBER') {
+    const project = this.project(projectId);
+    this.requireCap(actorId, project, 'project.invite');
+    const invite = {
+      id: createId('inv'),
+      projectId,
+      email,
+      role,
+      token: createId('invtok'),
+      createdAt: now(),
+    };
+    this.db.projectInvites.push(invite);
+    const invited = this.db.users.find((user) => user.email === email);
+    if (invited) {
+      this.notify(invited.id, 'Project invitation', `You were invited to ${project.name}. Joining is free.`);
+    }
+    return invite;
+  }
+
+  acceptInvite(userId: string, token: string) {
+    const invite = this.db.projectInvites.find((item) => item.token === token);
+    if (!invite) throw new DomainError('NOT_FOUND', 'Invite not found');
+    const user = this.user(userId);
+    if (user.email !== invite.email) throw new DomainError('FORBIDDEN', 'Invite email mismatch');
+    if (!this.db.projectMembers.some((m) => m.projectId === invite.projectId && m.userId === userId)) {
+      this.db.projectMembers.push({
+        projectId: invite.projectId,
+        userId,
+        role: invite.role,
+        sponsored: false,
+        createdAt: now(),
+      });
+    }
+    return invite;
+  }
+
+  requestBuilder(userId: string, projectId: string) {
+    this.requireView(userId, this.project(projectId));
+    this.joinCommunity(userId, projectId);
+    this.notifyMaintainers(projectId, `${this.user(userId).displayName} requested Builder access`);
+    return { status: 'requested' as const };
+  }
+
+  grantBuilder(actorId: string, projectId: string, userId: string, sponsored = false) {
+    const project = this.project(projectId);
+    this.requireCap(actorId, project, 'project.manage_roles');
+    if (!this.db.projectMembers.some((m) => m.projectId === projectId && m.userId === userId)) {
+      this.joinCommunity(userId, projectId);
+    }
+    const member = this.db.projectMembers.find((m) => m.projectId === projectId && m.userId === userId);
+    if (!member) throw new DomainError('NOT_FOUND', 'Member not found');
+    if (project.ownerUserId !== userId && !sponsored) {
+      const unsponsored = this.externalUnsponsoredBuilderCount(userId);
+      assertExternalBuilderQuota({
+        unsponsoredExternalBuilderCount: unsponsored,
+        effective: this.userEntitlements(userId),
+        sponsored: false,
+      });
+    }
+    member.role = 'BUILDER';
+    member.sponsored = sponsored;
+    this.notify(userId, 'Builder access granted', `You can now pledge work on ${project.name}.`);
+    return member;
+  }
+
+  sponsorBuilder(actorId: string, projectId: string, userId: string) {
+    const project = this.project(projectId);
+    this.requireCap(actorId, project, 'billing.manage');
+    const sponsoredUsed = this.db.projectMembers.filter(
+      (m) => m.projectId === projectId && m.sponsored && isActiveBuilderRole(m.role),
+    ).length;
+    const max = numericEntitlement(this.projectEntitlements(projectId), 'sponsored_builder_slots', 0);
+    if (sponsoredUsed >= max) {
+      throw new DomainError('QUOTA_EXCEEDED', 'No sponsored builder slots remaining', { used: sponsoredUsed, max });
+    }
+    return this.grantBuilder(actorId, projectId, userId, true);
+  }
+
+  externalUnsponsoredBuilderCount(userId: string): number {
+    return this.db.projectMembers.filter((m) => {
+      if (m.userId !== userId) return false;
+      if (m.sponsored) return false;
+      if (!isActiveBuilderRole(m.role)) return false;
+      const project = this.project(m.projectId);
+      return project.ownerUserId !== userId;
+    }).length;
+  }
+
+  postMessage(userId: string, channelId: string, body: string, nonce = createId('nce')) {
+    const channel = this.db.channels.find((item) => item.id === channelId);
+    if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
+    const project = this.project(channel.projectId);
+    this.requireCap(userId, project, 'channel.write');
+    const existing = this.db.messages.find((m) => m.nonce === nonce && m.channelId === channelId);
+    if (existing) return existing;
+    const message = {
+      id: createId('msg'),
+      projectId: project.id,
+      channelId,
+      authorUserId: userId,
+      authorType: 'HUMAN' as const,
+      body,
+      createdAt: now(),
+      deletedAt: null,
+      nonce,
+    };
+    this.db.messages.push(message);
+    void this.adapters.realtime.publish(`project:${project.id}`, 'message.created', message);
+    return message;
+  }
+
+  createProposal(userId: string, projectId: string, title: string, body: string) {
+    const project = this.project(projectId);
+    this.requireCap(userId, project, 'proposal.create');
+    const proposal = {
+      id: createId('prp'),
+      projectId,
+      authorUserId: userId,
+      title,
+      body,
+      status: 'DISCUSSION' as const,
+      revision: 1,
+      createdAt: now(),
+    };
+    this.db.proposals.push(proposal);
+    return proposal;
+  }
+
+  openVote(userId: string, proposalId: string) {
+    const proposal = this.db.proposals.find((item) => item.id === proposalId);
+    if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
+    this.requireCap(userId, this.project(proposal.projectId), 'proposal.open_vote');
+    proposal.status = transitionProposal(proposal.status, 'VOTING');
+    return proposal;
+  }
+
+  vote(userId: string, proposalId: string, option: string) {
+    const proposal = this.db.proposals.find((item) => item.id === proposalId);
+    if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
+    this.requireCap(userId, this.project(proposal.projectId), 'channel.write');
+    if (proposal.status !== 'VOTING') throw new DomainError('INVALID_STATE', 'Proposal is not voting');
+    this.db.proposalVotes = this.db.proposalVotes.filter(
+      (vote) => !(vote.proposalId === proposalId && vote.userId === userId),
+    );
+    this.db.proposalVotes.push({ proposalId, userId, option });
+  }
+
+  decideProposal(userId: string, proposalId: string, approved: boolean) {
+    const proposal = this.db.proposals.find((item) => item.id === proposalId);
+    if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
+    this.requireCap(userId, this.project(proposal.projectId), 'proposal.decide');
+    proposal.status = transitionProposal(
+      proposal.status,
+      approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED',
+    );
+    return proposal;
+  }
+
+  async createTask(userId: string, projectId: string, fields: TaskRevisionFields) {
+    const project = this.project(projectId);
+    this.requireCap(userId, project, 'task.create');
+    const revisionId = createId('trev');
+    const revisionHash = await hashTaskRevision(fields);
+    const task = {
+      id: createId('tsk'),
+      projectId,
+      title: fields.title,
+      status: 'READY' as const,
+      revision: 1,
+      revisionId,
+      revisionHash,
+      fields,
+      createdAt: now(),
+    };
+    this.db.tasks.push(task);
+    return task;
+  }
+
+  async updateTask(userId: string, taskId: string, fields: TaskRevisionFields) {
+    const task = this.db.tasks.find((item) => item.id === taskId);
+    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    this.requireCap(userId, this.project(task.projectId), 'task.create');
+    const nextHash = await hashTaskRevision(fields);
+    task.revision += 1;
+    task.revisionId = createId('trev');
+    task.revisionHash = nextHash;
+    task.fields = fields;
+    task.title = fields.title;
+    for (const pledge of this.db.pledges.filter((item) => item.taskId === taskId)) {
+      const next = invalidatePledgeOnRevisionChange(pledge.status, pledge.taskRevisionHash, nextHash);
+      if (next === 'INVALIDATED') {
+        pledge.status = next;
+        for (const lease of this.db.leases.filter((item) => item.pledgeId === pledge.id && item.claimedAt === null)) {
+          lease.revokedAt = now();
+        }
+      }
+    }
+    return task;
+  }
+
+  activateBuildSlot(userId: string, projectId: string, title: string, taskId: string | null = null) {
+    const project = this.project(projectId);
+    this.requireCap(userId, project, 'task.assign');
+    const consuming = this.db.buildSlots.filter(
+      (slot) => slot.projectId === projectId && slotConsumesQuota(slot.status),
+    ).length;
+    assertBuildSlotQuota({
+      activeQuotaConsumingSlots: consuming,
+      effective: this.projectEntitlements(projectId),
+    });
+    const slot = {
+      id: createId('slt'),
+      projectId,
+      title,
+      status: transitionBuildSlot('QUEUED', 'ACTIVE'),
+      taskId,
+      createdAt: now(),
+    };
+    this.db.buildSlots.push(slot);
+    return slot;
+  }
+
+  applyCapacityPass(actorId: string, projectId: string) {
+    const project = this.project(projectId);
+    this.requireCap(actorId, project, 'billing.manage');
+    const at = now();
+    this.db.grants.push(
+      ...grantFromPlan({
+        id: createId('grn'),
+        source: 'capacity_pass',
+        planKey: 'capacity_pass',
+        subjectType: 'project',
+        subjectId: projectId,
+        startsAt: at,
+        expiresAt: capacityPassExpiry(at),
+      }),
+    );
+    this.audit(actorId, 'capacity_pass.apply', 'project', projectId);
+  }
+
+  applyPlan(
+    actorUserId: string,
+    subjectType: 'user' | 'project' | 'organization',
+    subjectId: string,
+    planKey: 'builder_plus' | 'project_boost' | 'project_scale',
+  ) {
+    if (subjectType === 'user') {
+      if (actorUserId !== subjectId && !this.user(actorUserId).isPlatformAdmin) {
+        throw new DomainError('FORBIDDEN', 'Missing capability', { required: 'plan.apply' });
+      }
+    } else if (subjectType === 'organization') {
+      const member = this.db.organizationMembers.find(
+        (item) => item.organizationId === subjectId && item.userId === actorUserId,
+      );
+      const caps = new Set<Capability>();
+      if (member) {
+        for (const capability of capabilitiesForOrgRole(member.role)) caps.add(capability);
+      }
+      if (this.user(actorUserId).isPlatformAdmin) {
+        for (const capability of CAPABILITIES) caps.add(capability);
+      }
+      assertCapability(caps, 'plan.apply');
+    } else {
+      this.requireCap(actorUserId, this.project(subjectId), 'plan.apply');
+    }
+    const source = subjectType === 'user' ? 'personal_plan' : subjectType === 'organization' ? 'organization' : 'project_plan';
+    this.db.grants.push(
+      ...grantFromPlan({
+        id: createId('grn'),
+        source,
+        planKey,
+        subjectType,
+        subjectId,
+        startsAt: 0,
+        expiresAt: null,
+      }),
+    );
+  }
+
+  pairRunner(
+    userId: string,
+    input: { name: string; ownership: 'PERSONAL' | 'PROJECT'; projectId?: string; publicKey: string },
+  ) {
+    if (input.ownership === 'PROJECT') {
+      if (!input.projectId) throw new DomainError('INVALID_INPUT', 'Project runner needs a project');
+      const project = this.project(input.projectId);
+      this.requireCap(userId, project, 'runner.register_project');
+      assertProjectRunnerAllowed(this.projectEntitlements(project.id));
+    } else {
+      const registeredPersonalRunners = this.db.runners.filter(
+        (runner) =>
+          runner.ownership === 'PERSONAL' &&
+          runner.ownerUserId === userId &&
+          runner.status !== 'REVOKED',
+      ).length;
+      assertPersonalRunnerQuota({
+        registeredPersonalRunners,
+        effective: this.userEntitlements(userId),
+      });
+    }
+    const runner = {
+      id: createId('runr'),
+      ownership: input.ownership,
+      ownerUserId: input.ownership === 'PERSONAL' ? userId : null,
+      projectId: input.projectId ?? null,
+      name: input.name,
+      status: 'ONLINE' as const,
+      publicKey: input.publicKey,
+      pairingCodeHash: null,
+      createdAt: now(),
+    };
+    this.db.runners.push(runner);
+    return runner;
+  }
+
+  revokeRunner(actorId: string, runnerId: string) {
+    const runner = this.db.runners.find((item) => item.id === runnerId);
+    if (!runner) throw new DomainError('NOT_FOUND', 'Runner not found');
+    if (runner.ownerUserId !== actorId && runner.projectId) {
+      this.requireCap(actorId, this.project(runner.projectId), 'runner.register_project');
+    }
+    runner.status = 'REVOKED';
+    return runner;
+  }
+
+  offerPledge(
+    userId: string,
+    input: {
+      taskId: string;
+      runnerId: string;
+      adapter: 'codex' | 'simulated';
+      capabilityLabel: string;
+      maxDurationMs: number;
+      maxAttempts: number;
+      autoStart: boolean;
+      workspaceWrite: boolean;
+      networkPolicy: TaskRevisionFields['networkPolicy'];
+      signature: string;
+    },
+  ) {
+    const task = this.db.tasks.find((item) => item.id === input.taskId);
+    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    const project = this.project(task.projectId);
+    this.requireCap(userId, project, 'run.start');
+    const runner = this.db.runners.find((item) => item.id === input.runnerId);
+    if (!runner) throw new DomainError('NOT_FOUND', 'Runner not found');
+    if (runner.status === 'REVOKED') throw new DomainError('FORBIDDEN', 'Runner revoked');
+    const pledge: AgentPledge = {
+      id: createId('plg'),
+      projectId: project.id,
+      taskId: task.id,
+      taskRevisionHash: task.revisionHash,
+      runnerId: runner.id,
+      contributorId: userId,
+      adapter: input.adapter,
+      capabilityLabel: input.capabilityLabel,
+      maxDurationMs: input.maxDurationMs,
+      maxAttempts: input.maxAttempts,
+      autoStart: input.autoStart,
+      workspaceWrite: input.workspaceWrite,
+      networkPolicy: input.networkPolicy,
+      status: 'OFFERED',
+      signature: input.signature,
+      expiresAt: now() + 7 * 24 * 3600_000,
+      createdAt: now(),
+    };
+    this.db.pledges.push(pledge);
+    this.notifyMaintainers(project.id, `${this.user(userId).displayName} offered a runner pledge`);
+    return pledge;
+  }
+
+  async acceptPledge(actorId: string, pledgeId: string) {
+    const pledge = this.db.pledges.find((item) => item.id === pledgeId);
+    if (!pledge) throw new DomainError('NOT_FOUND', 'Pledge not found');
+    const project = this.project(pledge.projectId);
+    this.requireCap(actorId, project, 'task.accept_pledge');
+    const task = this.db.tasks.find((item) => item.id === pledge.taskId);
+    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    if (pledge.taskRevisionHash !== task.revisionHash) {
+      pledge.status = invalidatePledgeOnRevisionChange(pledge.status, pledge.taskRevisionHash, task.revisionHash);
+      throw new DomainError('INVALID_STATE', 'Pledge is bound to a different task revision', {
+        reason: 'task_changed',
+      });
+    }
+    pledge.status = transitionPledge(pledge.status, 'ACCEPTED');
+    const consuming = this.db.buildSlots.filter(
+      (slot) => slot.projectId === project.id && slotConsumesQuota(slot.status),
+    ).length;
+    assertBuildSlotQuota({
+      activeQuotaConsumingSlots: consuming,
+      effective: this.projectEntitlements(project.id),
+    });
+    if (!this.db.buildSlots.some((slot) => slot.taskId === task.id && slotConsumesQuota(slot.status))) {
+      this.activateBuildSlot(actorId, project.id, task.title, task.id);
+    }
+    const manifest: ExecutionManifest = {
+      version: 1,
+      taskId: task.id,
+      taskRevisionId: task.revisionId,
+      taskRevisionHash: task.revisionHash,
+      projectId: project.id,
+      repositoryIdentity: task.fields.repositoryId,
+      baseSha: task.fields.baseSha,
+      allowedPaths: task.fields.allowedPaths,
+      prohibitedPaths: task.fields.prohibitedPaths,
+      requiredTests: task.fields.requiredCommands,
+      permittedCommandPolicy: ['pnpm', 'cargo', 'git'],
+      networkPolicy: pledge.networkPolicy,
+      secretRefs: [],
+      maxWallClockMs: pledge.maxDurationMs,
+      maxAttempts: pledge.maxAttempts,
+      checkpointIntervalMs: 600_000,
+      expectedArtifacts: ['draft_pr'],
+      authorizingUserId: actorId,
+      acceptedPledgeId: pledge.id,
+      createdAt: now(),
+    };
+    const digest = await digestManifest(manifest);
+    const manifestRow = { id: createId('man'), digest, manifest };
+    this.db.manifests.push(manifestRow);
+    const run = {
+      id: createId('run'),
+      projectId: project.id,
+      taskId: task.id,
+      pledgeId: pledge.id,
+      runnerId: pledge.runnerId,
+      status: 'QUEUED' as import('@multiplayer/domain').RunStatus,
+      branch: null,
+      pullRequestId: null,
+      checkpoint: null,
+      createdAt: now(),
+    };
+    this.db.runs.push(run);
+    const issued = await issueLeaseToken();
+    const lease = {
+      id: createId('lse'),
+      pledgeId: pledge.id,
+      runId: run.id,
+      runnerId: pledge.runnerId,
+      manifestId: manifestRow.id,
+      manifestDigest: digest,
+      tokenHash: issued.tokenHash,
+      expiresAt: now() + 15 * 60_000,
+      claimedAt: null,
+      revokedAt: null,
+    };
+    this.db.leases.push(lease);
+    pledge.status = transitionPledge(pledge.status, 'LEASED');
+    run.status = transitionRun(run.status, 'LEASED');
+    this.audit(actorId, 'pledge.accept', 'pledge', pledge.id);
+    return { pledge, run, lease, token: issued.token, manifest: manifestRow };
+  }
+
+  async claimLease(runnerId: string, token: string, presentedDigest: string) {
+    const tokenHash = await hashLeaseToken(token);
+    const lease = this.db.leases.find((item) => item.tokenHash === tokenHash && item.runnerId === runnerId);
+    if (!lease) throw new DomainError('NOT_FOUND', 'Lease not found');
+    const runner = this.db.runners.find((item) => item.id === runnerId);
+    if (!runner || runner.status === 'REVOKED') {
+      throw new DomainError('FORBIDDEN', 'Revoked runner cannot claim work');
+    }
+    assertManifestMatch(lease.manifestDigest, presentedDigest);
+    const run = this.db.runs.find((item) => item.id === lease.runId);
+    // Concurrent-run quota is enforced at claimLease, not markRunRunning.
+    // The in-flight slot is reserved synchronously before await claimLease so
+    // parallel claims cannot all pass the check against a stale count.
+    let reserved = false;
+    let previousStatus: RunStatus | undefined;
+    if (run && !isInFlightRun(run.status)) {
+      const activeRuns = this.db.runs.filter(
+        (item) => item.projectId === run.projectId && isInFlightRun(item.status),
+      ).length;
+      assertConcurrentRunQuota({
+        activeRuns,
+        effective: this.projectEntitlements(run.projectId),
+      });
+      previousStatus = run.status;
+      run.status = transitionRun(run.status, 'STARTING');
+      reserved = true;
+    }
+    try {
+      const claimed = await claimLease(lease, token, now());
+      Object.assign(lease, claimed);
+    } catch (error) {
+      if (run && reserved && previousStatus !== undefined) {
+        run.status = previousStatus;
+      }
+      throw error;
+    }
+    const pledge = this.db.pledges.find((item) => item.id === lease.pledgeId);
+    if (pledge) pledge.status = transitionPledge(pledge.status, 'RUNNING');
+    return { lease, run };
+  }
+
+  appendRunEvent(runId: string, type: string, body: string) {
+    const run = this.db.runs.find((item) => item.id === runId);
+    if (!run) throw new DomainError('NOT_FOUND', 'Run not found');
+    const seq = this.db.runEvents.filter((event) => event.runId === runId).length + 1;
+    const event = { id: createId('evt'), runId, seq, type, body, createdAt: now() };
+    this.db.runEvents.push(event);
+    void this.adapters.realtime.publish(`run:${runId}`, type, event);
+    return event;
+  }
+
+  markRunRunning(runId: string) {
+    const run = this.requireRun(runId);
+    run.status = transitionRun(run.status, 'RUNNING');
+    return run;
+  }
+
+  checkpointRun(runId: string, checkpoint: string) {
+    const run = this.requireRun(runId);
+    run.checkpoint = checkpoint;
+    this.appendRunEvent(runId, 'checkpoint', checkpoint);
+    return run;
+  }
+
+  blockProviderLimit(runId: string, summary: string) {
+    const run = this.requireRun(runId);
+    run.status = transitionRun(run.status, 'BLOCKED_PROVIDER_LIMIT');
+    this.appendRunEvent(runId, 'provider_limit', summary);
+    return run;
+  }
+
+  async completeSimulatedRun(runId: string) {
+    const run = this.requireRun(runId);
+    const task = this.db.tasks.find((item) => item.id === run.taskId);
+    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    const project = this.project(run.projectId);
+    run.branch = `agent/${task.id.slice(0, 8)}`;
+    this.appendRunEvent(runId, 'git.branch', run.branch);
+    this.appendRunEvent(runId, 'tests', 'simulated tests passed');
+    const pr = await this.adapters.github.createDraftPullRequest({
+      repositoryId: task.fields.repositoryId ?? project.id,
+      repositoryName: `${project.slug}/repo`,
+      base: 'main',
+      head: run.branch,
+      title: task.title,
+      body: 'Draft PR from local runner. Auto-merge is disabled.',
+      taskId: task.id,
+      runId,
+    });
+    run.pullRequestId = pr.id;
+    this.db.pullRequests.push({
+      id: pr.id,
+      projectId: project.id,
+      number: pr.number,
+      title: pr.title,
+      draft: true,
+      state: pr.state,
+      htmlUrl: pr.htmlUrl,
+    });
+    run.status = transitionRun(run.status, 'COMPLETED');
+    const pledge = this.db.pledges.find((item) => item.id === run.pledgeId);
+    if (pledge) pledge.status = transitionPledge(pledge.status, 'COMPLETED');
+    if (task.status === 'READY') task.status = transitionTask(task.status, 'CLAIMED');
+    if (task.status === 'CLAIMED') task.status = transitionTask(task.status, 'IN_PROGRESS');
+    if (task.status === 'BLOCKED') task.status = transitionTask(task.status, 'IN_PROGRESS');
+    if (task.status === 'IN_PROGRESS') task.status = transitionTask(task.status, 'IN_REVIEW');
+    this.appendRunEvent(runId, 'pr.draft', pr.htmlUrl);
+    this.notify(run.pledgeId ? this.db.pledges.find((p) => p.id === run.pledgeId)?.contributorId ?? '' : '', 'Draft PR opened', pr.htmlUrl);
+    return { run, pullRequest: pr };
+  }
+
+  getScopedPull(projectSlug: string, pullNumber: string, userId: string | null) {
+    const project = this.getPublicProject(projectSlug, userId);
+    const pull = this.db.pullRequests.find(
+      (item) => String(item.number) === pullNumber && item.projectId === project.id,
+    );
+    if (!pull) throw new DomainError('NOT_FOUND', 'Pull request not found');
+    return { project, pull };
+  }
+
+  reviewPullRequest(userId: string, projectId: string, pullRequestId: string, approved: boolean) {
+    const project = this.project(projectId);
+    this.requireCap(userId, project, 'pr.review');
+    const pr = this.db.pullRequests.find((item) => item.id === pullRequestId && item.projectId === projectId);
+    if (!pr) throw new DomainError('NOT_FOUND', 'Pull request not found');
+    pr.state = approved ? 'approved' : 'changes_requested';
+    const run = this.db.runs.find((item) => item.pullRequestId === pullRequestId && item.projectId === projectId);
+    if (run && approved) {
+      const task = this.db.tasks.find((item) => item.id === run.taskId && item.projectId === projectId);
+      if (task && task.status === 'IN_REVIEW') task.status = transitionTask(task.status, 'DONE');
+    }
+    this.audit(userId, approved ? 'pr.approve' : 'pr.changes_requested', 'pull_request', pr.id);
+    return pr;
+  }
+
+  cancelRun(userId: string, runId: string) {
+    const run = this.requireRun(runId);
+    this.requireCap(userId, this.project(run.projectId), 'run.cancel');
+    run.status = transitionRun(run.status, 'CANCELLED');
+    this.appendRunEvent(runId, 'cancelled', `cancelled by ${userId}`);
+    return run;
+  }
+
+  creditTreasury(actorId: string, projectId: string, amountMicro: number, reason: string) {
+    const project = this.project(projectId);
+    this.requireCap(actorId, project, 'treasury.manage');
+    assertNoWithdrawal(reason);
+    const account = this.db.creditAccounts.find(
+      (item) => item.ownerType === 'project' && item.ownerId === projectId,
+    );
+    if (!account) throw new DomainError('NOT_FOUND', 'Treasury not found');
+    const priorEntries = this.db.ledger.filter((item) => item.accountId === account.id);
+    const derivedBefore = treasuryBalance(priorEntries);
+    if (account.balanceMicro !== derivedBefore) {
+      throw new DomainError('INVALID_STATE', 'Treasury ledger/balance mismatch');
+    }
+    const entry = {
+      id: createId('led'),
+      accountId: account.id,
+      amountMicro,
+      reason,
+      createdAt: now(),
+      actorUserId: actorId,
+    };
+    this.db.ledger.push(entry);
+    account.balanceMicro = treasuryBalance(
+      this.db.ledger.filter((item) => item.accountId === account.id),
+    );
+    return account;
+  }
+
+  createJam(actorId: string, input: { slug: string; name: string; description: string; startsAt: number; endsAt: number }) {
+    this.requireCap(actorId, 'jam.host');
+    const jam = {
+      id: createId('jam'),
+      slug: input.slug,
+      name: input.name,
+      description: input.description,
+      startsAt: input.startsAt,
+      endsAt: input.endsAt,
+      sponsorUserId: actorId,
+    };
+    this.db.jams.push(jam);
+    return jam;
+  }
+
+  addJamTrack(actorId: string, jamId: string, name: string) {
+    const jam = this.db.jams.find((item) => item.id === jamId);
+    if (!jam) throw new DomainError('NOT_FOUND', 'Jam not found');
+    this.requireCap(actorId, 'jam.host');
+    if (jam.sponsorUserId !== actorId && !this.user(actorId).isPlatformAdmin) {
+      throw new DomainError('FORBIDDEN', 'Missing capability', { required: 'jam.host' });
+    }
+    const track = { id: createId('trk'), jamId, name };
+    this.db.jamTracks.push(track);
+    return track;
+  }
+
+  registerJamTeam(userId: string, jamId: string, name: string, projectId: string) {
+    const jam = this.db.jams.find((item) => item.id === jamId);
+    if (!jam) throw new DomainError('NOT_FOUND', 'Jam not found');
+    this.requireView(userId, this.project(projectId));
+    const team = { id: createId('team'), jamId, name, projectId };
+    this.db.jamTeams.push(team);
+    const at = now();
+    if (at >= jam.startsAt && at <= jam.endsAt) {
+      this.db.grants.push(
+        ...grantFromPlan({
+          id: createId('grn'),
+          source: 'build_jam',
+          planKey: 'project_boost',
+          subjectType: 'project',
+          subjectId: projectId,
+          startsAt: jam.startsAt,
+          expiresAt: jam.endsAt,
+        }),
+      );
+    }
+    return team;
+  }
+
+  submitJam(userId: string, teamId: string, title: string, demoUrl: string) {
+    const team = this.db.jamTeams.find((item) => item.id === teamId);
+    if (!team) throw new DomainError('NOT_FOUND', 'Team not found');
+    this.requireView(userId, this.project(team.projectId));
+    const submission = {
+      id: createId('sub'),
+      jamId: team.jamId,
+      teamId: team.id,
+      projectId: team.projectId,
+      title,
+      demoUrl,
+      releaseId: null,
+    };
+    this.db.jamSubmissions.push(submission);
+    return submission;
+  }
+
+  scoreSubmission(judgeId: string, submissionId: string, score: number, rubric: string) {
+    const submission = this.db.jamSubmissions.find((item) => item.id === submissionId);
+    if (!submission) throw new DomainError('NOT_FOUND', 'Submission not found');
+    const jam = this.db.jams.find((item) => item.id === submission.jamId);
+    if (!jam) throw new DomainError('NOT_FOUND', 'Jam not found');
+    this.requireCap(judgeId, 'jam.host');
+    if (jam.sponsorUserId !== judgeId && !this.user(judgeId).isPlatformAdmin) {
+      throw new DomainError('FORBIDDEN', 'Missing capability', { required: 'jam.host' });
+    }
+    this.db.jamScores = this.db.jamScores.filter(
+      (item) => !(item.submissionId === submissionId && item.judgeUserId === judgeId),
+    );
+    const row = { submissionId, judgeUserId: judgeId, score, rubric };
+    this.db.jamScores.push(row);
+    return row;
+  }
+
+  jamGallery(jamId: string) {
+    return this.db.jamSubmissions
+      .filter((item) => item.jamId === jamId)
+      .map((submission) => ({
+        ...submission,
+        averageScore:
+          average(
+            this.db.jamScores.filter((score) => score.submissionId === submission.id).map((score) => score.score),
+          ) ?? 0,
+      }));
+  }
+
+  inbox(userId: string) {
+    return this.db.notifications.filter((item) => item.userId === userId).sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  private requireRun(runId: string) {
+    const run = this.db.runs.find((item) => item.id === runId);
+    if (!run) throw new DomainError('NOT_FOUND', 'Run not found');
+    return run;
+  }
+
+  private notify(userId: string, title: string, body: string) {
+    if (!userId) return;
+    this.db.notifications.push({
+      id: createId('ntf'),
+      userId,
+      title,
+      body,
+      read: false,
+      createdAt: now(),
+    });
+  }
+
+  private notifyMaintainers(projectId: string, body: string) {
+    for (const member of this.db.projectMembers.filter(
+      (item) => item.projectId === projectId && ['OWNER', 'ADMIN', 'MAINTAINER'].includes(item.role),
+    )) {
+      this.notify(member.userId, 'Project update', body);
+    }
+  }
+
+  private audit(actorUserId: string | null, action: string, entityType: string, entityId: string) {
+    this.db.audit.push({
+      id: createId('aud'),
+      actorUserId,
+      action,
+      entityType,
+      entityId,
+      createdAt: now(),
+    });
+  }
+}
+
+const SCRYPT_N = 16384;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_KEYLEN = 64;
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16);
+  const hash = scryptSync(password, salt, SCRYPT_KEYLEN, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P });
+  return `scrypt:${salt.toString('hex')}:${hash.toString('hex')}`;
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const parts = stored.split(':');
+  if (parts.length !== 3 || parts[0] !== 'scrypt' || !parts[1] || !parts[2]) {
+    return false;
+  }
+  const salt = Buffer.from(parts[1], 'hex');
+  const expected = Buffer.from(parts[2], 'hex');
+  const actual = scryptSync(password, salt, SCRYPT_KEYLEN, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P });
+  if (actual.length !== expected.length) return false;
+  return timingSafeEqual(actual, expected);
+}
+
+const UNKNOWN_USER_PASSWORD_HASH = hashPassword('__multiplayer_unknown_user__');
+
+function isInFlightRun(status: RunStatus): boolean {
+  return (
+    status === 'STARTING' ||
+    status === 'RUNNING' ||
+    status === 'PAUSED' ||
+    status === 'BLOCKED_PROVIDER_LIMIT' ||
+    status === 'BLOCKED_POLICY' ||
+    status === 'BLOCKED_INPUT'
+  );
+}
+
+function average(values: number[]): number | null {
+  if (values.length === 0) return null;
+  return values.reduce((a, b) => a + b, 0) / values.length;
+}

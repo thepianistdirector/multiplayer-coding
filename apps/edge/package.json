@@ -1,0 +1,21 @@
+{
+  "name": "@multiplayer/edge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@multiplayer/eslint-config": "workspace:*",
+    "@cloudflare/workers-types": "4.20260702.1",
+    "eslint": "9.39.5",
+    "typescript": "5.9.2",
+    "vitest": "3.2.7",
+    "wrangler": "4.59.1"
+  }
+}

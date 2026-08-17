@@ -1,0 +1,25 @@
+{
+  "name": "@multiplayer/eslint-config",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./eslint.config.js"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "echo 'eslint-config is JS'"
+  },
+  "dependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint-plugin-import-x": "4.17.1",
+    "globals": "16.5.0",
+    "typescript-eslint": "8.67.0"
+  },
+  "devDependencies": {
+    "eslint": "9.39.5"
+  },
+  "peerDependencies": {
+    "eslint": "^9.0.0"
+  }
+}

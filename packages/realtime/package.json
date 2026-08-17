@@ -1,0 +1,21 @@
+{
+  "name": "@multiplayer/realtime",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@multiplayer/eslint-config": "workspace:*",
+    "@types/node": "24.3.0",
+    "eslint": "9.39.5",
+    "typescript": "5.9.2",
+    "vitest": "3.2.7"
+  }
+}
