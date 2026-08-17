@@ -1,24 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { DomainError, grantFromPlan } from '@multiplayer/domain';
-import { hashPassword, MultiplayerApp } from '../src/app.js';
-import { seedApp } from '../src/seed.js';
-import { emptyDatabase } from '../src/models.js';
+import { DomainError } from '@multiplayer/domain';
+import type { AppContract } from '../src/contract.js';
+import { createSeededTestApp, createTestApp } from './helpers/test-app.js';
+
+async function floraTask(app: AppContract) {
+  const { tasks } = await app.listProjectTasks('neon-colony', 'usr_bob');
+  const task = tasks.find((item) => item.title.toLowerCase().includes('flora'));
+  if (!task) throw new Error('seed flora task missing');
+  return task;
+}
 
 describe('acceptance scenarios A–G', () => {
   it('A: public contribution through simulated runner to draft PR', async () => {
-    const app = await seedApp();
-    const neon = app.getPublicProject('neon-colony', null);
-    expect(app.searchProjects(null).some((p) => p.slug === 'neon-colony')).toBe(true);
-    app.joinCommunity('usr_alice', neon.id);
-    app.requestBuilder('usr_alice', neon.id);
-    app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-    const runner = app.pairRunner('usr_alice', {
+    const app = await createSeededTestApp();
+    const neon = await app.getPublicProject('neon-colony', null);
+    expect((await app.searchProjects(null)).some((p) => p.slug === 'neon-colony')).toBe(true);
+    await app.joinCommunity('usr_alice', neon.id);
+    await app.requestBuilder('usr_alice', neon.id);
+    await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+    const runner = await app.pairRunner('usr_alice', {
       name: 'Alice laptop',
       ownership: 'PERSONAL',
       publicKey: 'pub-alice',
     });
-    const pledge = app.offerPledge('usr_alice', {
-      taskId: 'tsk_flora',
+    const task = await floraTask(app);
+    const pledge = await app.offerPledge('usr_alice', {
+      taskId: task.id,
       runnerId: runner.id,
       adapter: 'simulated',
       capabilityLabel: 'codex-sim',
@@ -32,30 +39,32 @@ describe('acceptance scenarios A–G', () => {
     const accepted = await app.acceptPledge('usr_bob', pledge.id);
     const claimed = await app.claimLease(runner.id, accepted.token, accepted.manifest.digest);
     expect(claimed.run?.status).toBe('STARTING');
-    app.markRunRunning(accepted.run.id);
-    app.appendRunEvent(accepted.run.id, 'log', 'flora tick implemented');
-    app.checkpointRun(accepted.run.id, 'cp-1');
+    await app.markRunRunning(accepted.run.id);
+    await app.appendRunEvent(accepted.run.id, 'log', 'flora tick implemented');
+    await app.checkpointRun(accepted.run.id, 'cp-1');
     const done = await app.completeSimulatedRun(accepted.run.id);
     expect(done.pullRequest.draft).toBe(true);
     expect(done.pullRequest.state).toBe('open');
-    app.reviewPullRequest('usr_reviewer', neon.id, done.pullRequest.id, true);
-    const task = app.db.tasks.find((item) => item.id === 'tsk_flora');
-    expect(task?.status).toBe('DONE');
-    expect(app.inbox('usr_alice').length).toBeGreaterThan(0);
+    await app.reviewPullRequest('usr_reviewer', neon.id, done.pullRequest.id, true);
+    const finished = await app.getScopedTask('neon-colony', task.id, 'usr_bob');
+    expect(finished.task.status).toBe('DONE');
+    expect((await app.inbox('usr_alice')).length).toBeGreaterThan(0);
   });
 
   it('B: task bait-and-switch invalidates pledge and unused lease', async () => {
-    const app = await seedApp();
-    const neon = app.db.projects.find((p) => p.slug === 'neon-colony')!;
-    app.joinCommunity('usr_alice', neon.id);
-    app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-    const runner = app.pairRunner('usr_alice', {
+    const app = await createSeededTestApp();
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    await app.joinCommunity('usr_alice', neon.id);
+    await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+    const runner = await app.pairRunner('usr_alice', {
       name: 'Alice laptop',
       ownership: 'PERSONAL',
       publicKey: 'pub-alice',
     });
-    const pledge = app.offerPledge('usr_alice', {
-      taskId: 'tsk_flora',
+    const task = await floraTask(app);
+    const scoped = await app.getScopedTask('neon-colony', task.id, 'usr_bob');
+    const pledge = await app.offerPledge('usr_alice', {
+      taskId: task.id,
       runnerId: runner.id,
       adapter: 'simulated',
       capabilityLabel: 'codex-sim',
@@ -67,30 +76,31 @@ describe('acceptance scenarios A–G', () => {
       signature: 'sig',
     });
     const accepted = await app.acceptPledge('usr_bob', pledge.id);
-    const task = app.db.tasks.find((item) => item.id === 'tsk_flora')!;
-    await app.updateTask('usr_bob', task.id, {
-      ...task.fields,
-      acceptanceCriteria: [...task.fields.acceptanceCriteria, 'docs updated'],
+    await app.updateTask('usr_bob', scoped.task.id, {
+      ...scoped.task.fields,
+      acceptanceCriteria: [...scoped.task.fields.acceptanceCriteria, 'docs updated'],
     });
-    expect(app.db.pledges.find((item) => item.id === pledge.id)?.status).toBe('INVALIDATED');
-    expect(app.db.leases.find((item) => item.id === accepted.lease.id)?.revokedAt).not.toBeNull();
+    const view = await app.getScopedTaskView('neon-colony', task.id, 'usr_bob');
+    expect(view.pledges.find((item) => item.id === pledge.id)?.status).toBe('INVALIDATED');
+    const exec = await app.getRunExecution('neon-colony', accepted.run.id, 'usr_bob');
+    expect(exec.lease?.revokedAt).not.toBeNull();
     await expect(app.claimLease(runner.id, accepted.token, accepted.manifest.digest)).rejects.toBeInstanceOf(
       DomainError,
     );
   });
 
   it('C: private startup is invisible and invitees join free', async () => {
-    const app = await seedApp();
-    expect(app.searchProjects(null).some((p) => p.slug === 'project-aster')).toBe(false);
-    expect(app.searchProjects('usr_alice').some((p) => p.slug === 'project-aster')).toBe(false);
-    expect(() => app.getPublicProject('project-aster', 'usr_alice')).toThrow(DomainError);
-    const aster = app.db.projects.find((p) => p.slug === 'project-aster')!;
-    const invite = app.inviteToProject('usr_founder', aster.id, 'member@aster.test', 'BUILDER');
-    app.acceptInvite('usr_private-member', invite.token);
-    expect(app.getPublicProject('project-aster', 'usr_private-member').id).toBe(aster.id);
-    const org = app.db.organizations.find((item) => item.slug === 'aster-labs')!;
-    app.applyPlan('usr_founder', 'project', aster.id, 'project_scale');
-    const runner = app.pairRunner('usr_founder', {
+    const app = await createSeededTestApp();
+    expect((await app.searchProjects(null)).some((p) => p.slug === 'project-aster')).toBe(false);
+    expect((await app.searchProjects('usr_alice')).some((p) => p.slug === 'project-aster')).toBe(false);
+    await expect(app.getPublicProject('project-aster', 'usr_alice')).rejects.toThrow(DomainError);
+    const aster = await app.getProjectBySlug('project-aster', 'usr_founder');
+    const invite = await app.inviteToProject('usr_founder', aster.id, 'member@aster.test', 'BUILDER');
+    await app.acceptInvite('usr_private-member', invite.token);
+    expect((await app.getPublicProject('project-aster', 'usr_private-member')).id).toBe(aster.id);
+    const org = await app.getOrganization('aster-labs', 'usr_founder');
+    await app.applyPlan('usr_founder', 'project', aster.id, 'project_scale');
+    const runner = await app.pairRunner('usr_founder', {
       name: 'Aster project runner',
       ownership: 'PROJECT',
       projectId: aster.id,
@@ -101,31 +111,17 @@ describe('acceptance scenarios A–G', () => {
   });
 
   it('D: free limits, social join, sponsorship, and Capacity Pass', async () => {
-    const app = new MultiplayerApp(emptyDatabase());
-    const seeded = await seedApp(app);
-    seeded.db.users.push({
+    const app = await createTestApp();
+    const seeded = await (await import('../src/seed.js')).seedApp(app);
+    await seeded.createLocalUser({
       id: 'usr_free',
       email: 'free@local.test',
       username: 'freeuser',
       displayName: 'Free User',
-      passwordHash: hashPassword('password123'),
+      password: 'password123',
       bio: '',
-      locale: 'en',
-      isPlatformAdmin: false,
-      createdAt: 1,
     });
-    seeded.db.grants.push(
-      ...grantFromPlan({
-        id: 'g-free',
-        source: 'personal_plan',
-        planKey: 'personal_free',
-        subjectType: 'user',
-        subjectId: 'usr_free',
-        startsAt: 0,
-        expiresAt: null,
-      }),
-    );
-    seeded.createProject('usr_free', {
+    await seeded.createProject('usr_free', {
       name: 'One',
       slug: 'one',
       tagline: 't',
@@ -133,7 +129,7 @@ describe('acceptance scenarios A–G', () => {
       visibility: 'PUBLIC',
       kind: 'OPEN_SOURCE',
     });
-    seeded.createProject('usr_free', {
+    await seeded.createProject('usr_free', {
       name: 'Two',
       slug: 'two',
       tagline: 't',
@@ -141,7 +137,7 @@ describe('acceptance scenarios A–G', () => {
       visibility: 'PUBLIC',
       kind: 'OPEN_SOURCE',
     });
-    seeded.createProject('usr_free', {
+    await seeded.createProject('usr_free', {
       name: 'Three',
       slug: 'three',
       tagline: 't',
@@ -149,7 +145,7 @@ describe('acceptance scenarios A–G', () => {
       visibility: 'PUBLIC',
       kind: 'OPEN_SOURCE',
     });
-    expect(() =>
+    await expect(
       seeded.createProject('usr_free', {
         name: 'Four',
         slug: 'four',
@@ -158,51 +154,58 @@ describe('acceptance scenarios A–G', () => {
         visibility: 'PUBLIC',
         kind: 'OPEN_SOURCE',
       }),
-    ).toThrow(/owned project/);
+    ).rejects.toThrow(/owned project/);
 
-    const publicProjects = seeded.searchProjects(null).filter((p) => p.visibility === 'PUBLIC');
+    const publicProjects = (await seeded.searchProjects(null)).filter(
+      (project) => project.visibility === 'PUBLIC' && project.ownerUserId !== 'usr_free',
+    );
     for (const project of publicProjects.slice(0, 4)) {
-      seeded.joinCommunity('usr_free', project.id);
+      await seeded.joinCommunity('usr_free', project.id);
     }
-    expect(
-      seeded.db.projectMembers.filter((m) => m.userId === 'usr_free' && m.role === 'MEMBER').length,
-    ).toBeGreaterThan(3);
+    let memberCount = 0;
+    for (const project of await seeded.searchProjects('usr_free')) {
+      const { members } = await seeded.listProjectMembers(project.slug, 'usr_free');
+      if (members.some((member) => member.userId === 'usr_free' && member.role === 'MEMBER')) {
+        memberCount += 1;
+      }
+    }
+    expect(memberCount).toBeGreaterThan(3);
 
-    const neon = seeded.db.projects.find((p) => p.slug === 'neon-colony')!;
-    const localmind = seeded.db.projects.find((p) => p.slug === 'localmind')!;
-    const range = seeded.db.projects.find((p) => p.slug === 'autonomous-cyber-range')!;
-    const orbital = seeded.db.projects.find((p) => p.slug === 'orbital-maps')!;
-    seeded.grantBuilder('usr_bob', neon.id, 'usr_free');
-    seeded.grantBuilder('usr_bob', localmind.id, 'usr_free');
-    seeded.grantBuilder('usr_bob', range.id, 'usr_free');
-    expect(() => seeded.grantBuilder('usr_bob', orbital.id, 'usr_free')).toThrow(/Active Builder/);
-    seeded.applyPlan('usr_bob', 'project', orbital.id, 'project_boost');
-    seeded.sponsorBuilder('usr_bob', orbital.id, 'usr_free');
-    expect(
-      seeded.db.projectMembers.find((m) => m.userId === 'usr_free' && m.projectId === orbital.id)?.sponsored,
-    ).toBe(true);
+    const neon = await seeded.getPublicProject('neon-colony', 'usr_bob');
+    const localmind = await seeded.getPublicProject('localmind', 'usr_bob');
+    const range = await seeded.getPublicProject('autonomous-cyber-range', 'usr_bob');
+    const orbital = await seeded.getPublicProject('orbital-maps', 'usr_bob');
+    await seeded.grantBuilder('usr_bob', neon.id, 'usr_free');
+    await seeded.grantBuilder('usr_bob', localmind.id, 'usr_free');
+    await seeded.grantBuilder('usr_bob', range.id, 'usr_free');
+    await expect(seeded.grantBuilder('usr_bob', orbital.id, 'usr_free')).rejects.toThrow(/Active Builder/);
+    await seeded.applyPlan('usr_bob', 'project', orbital.id, 'project_boost');
+    await seeded.sponsorBuilder('usr_bob', orbital.id, 'usr_free');
+    const orbitalMembers = await seeded.listProjectMembers('orbital-maps', 'usr_bob');
+    expect(orbitalMembers.members.find((member) => member.userId === 'usr_free')?.sponsored).toBe(true);
 
-    const slotProject = seeded.db.projects.find((p) => p.slug === 'one')!;
+    const slotProject = await seeded.getPublicProject('one', 'usr_free');
     for (let i = 0; i < 5; i += 1) {
-      seeded.activateBuildSlot('usr_free', slotProject.id, `slot-${i}`);
+      await seeded.activateBuildSlot('usr_free', slotProject.id, `slot-${i}`);
     }
-    expect(() => seeded.activateBuildSlot('usr_free', slotProject.id, 'slot-6')).toThrow(/Build Slot/);
-    seeded.applyCapacityPass('usr_free', slotProject.id);
-    seeded.activateBuildSlot('usr_free', slotProject.id, 'slot-6');
+    await expect(seeded.activateBuildSlot('usr_free', slotProject.id, 'slot-6')).rejects.toThrow(/Build Slot/);
+    await seeded.applyCapacityPass('usr_free', slotProject.id);
+    await seeded.activateBuildSlot('usr_free', slotProject.id, 'slot-6');
   });
 
   it('E: provider limit preserves checkpoint', async () => {
-    const app = await seedApp();
-    const neon = app.db.projects.find((p) => p.slug === 'neon-colony')!;
-    app.joinCommunity('usr_alice', neon.id);
-    app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-    const runner = app.pairRunner('usr_alice', {
+    const app = await createSeededTestApp();
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    await app.joinCommunity('usr_alice', neon.id);
+    await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+    const runner = await app.pairRunner('usr_alice', {
       name: 'Alice laptop',
       ownership: 'PERSONAL',
       publicKey: 'pub',
     });
-    const pledge = app.offerPledge('usr_alice', {
-      taskId: 'tsk_flora',
+    const task = await floraTask(app);
+    const pledge = await app.offerPledge('usr_alice', {
+      taskId: task.id,
       runnerId: runner.id,
       adapter: 'codex',
       capabilityLabel: 'codex',
@@ -215,44 +218,44 @@ describe('acceptance scenarios A–G', () => {
     });
     const accepted = await app.acceptPledge('usr_bob', pledge.id);
     await app.claimLease(runner.id, accepted.token, accepted.manifest.digest);
-    app.markRunRunning(accepted.run.id);
-    app.checkpointRun(accepted.run.id, 'before-limit');
-    const blocked = app.blockProviderLimit(accepted.run.id, 'Codex weekly limit');
+    await app.markRunRunning(accepted.run.id);
+    await app.checkpointRun(accepted.run.id, 'before-limit');
+    const blocked = await app.blockProviderLimit(accepted.run.id, 'Codex weekly limit');
     expect(blocked.status).toBe('BLOCKED_PROVIDER_LIMIT');
     expect(blocked.checkpoint).toBe('before-limit');
   });
 
   it('F: Build Jam create, grant, submit, judge, gallery, expiry', async () => {
-    const app = await seedApp();
-    const jam = app.db.jams.find((item) => item.slug === 'agentic-game-jam-2026')!;
-    const pixel = app.db.projects.find((p) => p.slug === 'pixel-commons')!;
-    const team = app.registerJamTeam('usr_alice', jam.id, 'Lanterns', pixel.id);
-    const before = app.projectEntitlements(pixel.id).numeric.active_build_slots;
+    const app = await createSeededTestApp();
+    const jam = await app.getJamBySlug('agentic-game-jam-2026');
+    const pixel = await app.getPublicProject('pixel-commons', 'usr_alice');
+    const team = await app.registerJamTeam('usr_alice', jam.jam.id, 'Lanterns', pixel.id);
+    const before = (await app.projectEntitlements(pixel.id)).numeric.active_build_slots;
     expect(before).toBeGreaterThan(5);
-    const submission = app.submitJam('usr_alice', team.id, 'Lantern District', 'https://demo.local/lanterns');
-    app.scoreSubmission('usr_sponsor', submission.id, 9, 'playable + original');
-    const gallery = app.jamGallery(jam.id);
+    const submission = await app.submitJam('usr_alice', team.id, 'Lantern District', 'https://demo.local/lanterns');
+    await app.scoreSubmission('usr_sponsor', submission.id, 9, 'playable + original');
+    const gallery = await app.jamGallery(jam.jam.id);
     expect(gallery[0]?.averageScore).toBe(9);
-    jam.endsAt = Date.now() - 1;
-    const expired = app.projectEntitlements(pixel.id).numeric.active_build_slots;
+    const expired = (await app.projectEntitlements(pixel.id, jam.jam.endsAt + 1)).numeric.active_build_slots;
     expect(expired).toBe(5);
-    expect(app.db.projects.find((p) => p.id === pixel.id)).toBeTruthy();
+    expect((await app.getPublicProject('pixel-commons', 'usr_alice')).id).toBe(pixel.id);
   });
 
   it('G: security — private hide, forged webhook, replayed lease, revoked runner', async () => {
-    const app = await seedApp();
-    expect(app.searchProjects('usr_observer').some((p) => p.visibility === 'PRIVATE')).toBe(false);
+    const app = await createSeededTestApp();
+    expect((await app.searchProjects('usr_observer')).some((p) => p.visibility === 'PRIVATE')).toBe(false);
     expect(app.adapters.github.verifyWebhook('sha256=dead', '{"ok":true}')).toBe(false);
-    const neon = app.db.projects.find((p) => p.slug === 'neon-colony')!;
-    app.joinCommunity('usr_alice', neon.id);
-    app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-    const runner = app.pairRunner('usr_alice', {
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    await app.joinCommunity('usr_alice', neon.id);
+    await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+    const runner = await app.pairRunner('usr_alice', {
       name: 'Alice laptop',
       ownership: 'PERSONAL',
       publicKey: 'pub',
     });
-    const pledge = app.offerPledge('usr_alice', {
-      taskId: 'tsk_flora',
+    const task = await floraTask(app);
+    const pledge = await app.offerPledge('usr_alice', {
+      taskId: task.id,
       runnerId: runner.id,
       adapter: 'simulated',
       capabilityLabel: 'sim',
@@ -269,14 +272,14 @@ describe('acceptance scenarios A–G', () => {
       code: 'LEASE_REPLAY',
     });
     await expect(app.claimLease(runner.id, accepted.token, 'ffff')).rejects.toBeInstanceOf(DomainError);
-    app.applyPlan('usr_alice', 'user', 'usr_alice', 'builder_plus');
-    const runner2 = app.pairRunner('usr_alice', {
+    await app.applyPlan('usr_alice', 'user', 'usr_alice', 'builder_plus');
+    const runner2 = await app.pairRunner('usr_alice', {
       name: 'Other',
       ownership: 'PERSONAL',
       publicKey: 'pub2',
     });
-    const pledge2 = app.offerPledge('usr_alice', {
-      taskId: 'tsk_flora',
+    const pledge2 = await app.offerPledge('usr_alice', {
+      taskId: task.id,
       runnerId: runner2.id,
       adapter: 'simulated',
       capabilityLabel: 'sim',
@@ -288,7 +291,7 @@ describe('acceptance scenarios A–G', () => {
       signature: 'sig',
     });
     const accepted2 = await app.acceptPledge('usr_bob', pledge2.id);
-    app.revokeRunner('usr_alice', runner2.id);
+    await app.revokeRunner('usr_alice', runner2.id);
     await expect(app.claimLease(runner2.id, accepted2.token, accepted2.manifest.digest)).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });

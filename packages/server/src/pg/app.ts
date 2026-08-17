@@ -1,0 +1,358 @@
+import type { Capability, ProjectRole, TaskRevisionFields } from '@multiplayer/domain';
+import { defaultAdapters, type AppAdapters } from '../app.js';
+import type { AppContract } from '../contract.js';
+import type { Project } from '../models.js';
+import type { CreateLocalUserInput } from '../query-types.js';
+import { createServicePool, serviceDatabaseUrl } from '@multiplayer/db';
+import type { PgContext, Pool } from './client.js';
+import * as economy from './economy.js';
+import * as execution from './execution.js';
+import * as governance from './governance.js';
+import * as identity from './identity.js';
+import * as social from './social.js';
+
+export interface PgAppOptions {
+  pool: Pool;
+  servicePool?: Pool;
+  adapters?: AppAdapters;
+}
+
+export class PgApp implements AppContract {
+  readonly adapters: AppAdapters;
+  readonly pool: Pool;
+  readonly servicePool: Pool;
+  private readonly leaseTokens = new Map<string, string>();
+
+  constructor(options: PgAppOptions) {
+    this.pool = options.pool;
+    this.servicePool =
+      options.servicePool ??
+      createServicePool(
+        process.env.DATABASE_URL ?? process.env.TEST_PG_URL ?? serviceDatabaseUrl('postgres://localhost/multiplayer'),
+      );
+    this.adapters = options.adapters ?? defaultAdapters();
+  }
+
+  private ctx(): PgContext {
+    return { pool: this.pool, servicePool: this.servicePool, adapters: this.adapters };
+  }
+
+  private leaseTokenFor(runId: string, explicit?: string): string | undefined {
+    return explicit ?? this.leaseTokens.get(runId);
+  }
+
+  snapshot() {
+    return identity.snapshot(this.ctx());
+  }
+  viewer(userId: string | null) {
+    return identity.viewer(this.ctx(), userId);
+  }
+  capabilitiesFor(userId: string, project: Project) {
+    return identity.capabilitiesFor(this.ctx(), userId, project);
+  }
+  requireView(userId: string | null, project: Project) {
+    return identity.requireView(this.ctx(), userId, project);
+  }
+  requireCap(userId: string, cap: Capability): Promise<void>;
+  requireCap(userId: string, project: Project, cap: Capability): Promise<void>;
+  requireCap(userId: string, projectOrCap: Project | Capability, cap?: Capability) {
+    return identity.requireCap(this.ctx(), userId, projectOrCap, cap);
+  }
+  userEntitlements(userId: string, at?: number) {
+    return identity.userEntitlements(this.ctx(), userId, at);
+  }
+  projectEntitlements(projectId: string, at?: number) {
+    return identity.projectEntitlements(this.ctx(), projectId, at);
+  }
+  canViewOrganization(orgId: string, userId: string | null) {
+    return identity.canViewOrganization(this.ctx(), orgId, userId);
+  }
+  getOrganization(slug: string, userId: string | null) {
+    return identity.getOrganization(this.ctx(), slug, userId);
+  }
+  listOrganizationProjects(orgId: string, userId: string | null) {
+    return identity.listOrganizationProjects(this.ctx(), orgId, userId);
+  }
+  createOrganization(userId: string, input: { name: string; slug: string }) {
+    return identity.createOrganization(this.ctx(), userId, input);
+  }
+  createProject(
+    userId: string,
+    input: {
+      name: string;
+      slug: string;
+      tagline: string;
+      descriptionMarkdown: string;
+      visibility: Project['visibility'];
+      kind: Project['kind'];
+      licenseSpdx?: string | null;
+      organizationId?: string | null;
+      category?: string;
+    },
+  ) {
+    return identity.createProject(this.ctx(), userId, input);
+  }
+  getProjectBySlug(slug: string, userId: string | null) {
+    return identity.getProjectBySlug(this.ctx(), slug, userId);
+  }
+  getPublicProject(slug: string, userId: string | null) {
+    return identity.getPublicProject(this.ctx(), slug, userId);
+  }
+  searchProjects(userId: string | null, query?: string) {
+    return identity.searchProjects(this.ctx(), userId, query);
+  }
+  signIn(email: string, password: string) {
+    return identity.signIn(this.ctx(), email, password);
+  }
+  sessionUser(token: string | null) {
+    return identity.sessionUser(this.ctx(), token);
+  }
+
+  followProject(userId: string, projectId: string) {
+    return social.followProject(this.ctx(), userId, projectId);
+  }
+  joinCommunity(userId: string, projectId: string) {
+    return social.joinCommunity(this.ctx(), userId, projectId);
+  }
+  inviteToProject(actorId: string, projectId: string, email: string, role?: ProjectRole) {
+    return social.inviteToProject(this.ctx(), actorId, projectId, email, role);
+  }
+  acceptInvite(userId: string, token: string) {
+    return social.acceptInvite(this.ctx(), userId, token);
+  }
+  requestBuilder(userId: string, projectId: string) {
+    return social.requestBuilder(this.ctx(), userId, projectId);
+  }
+  grantBuilder(actorId: string, projectId: string, userId: string, sponsored?: boolean) {
+    return social.grantBuilder(this.ctx(), actorId, projectId, userId, sponsored);
+  }
+  sponsorBuilder(actorId: string, projectId: string, userId: string) {
+    return social.sponsorBuilder(this.ctx(), actorId, projectId, userId);
+  }
+  externalUnsponsoredBuilderCount(userId: string) {
+    return social.externalUnsponsoredBuilderCount(this.ctx(), userId);
+  }
+
+  postMessage(userId: string, channelId: string, body: string, nonce?: string) {
+    return governance.postMessage(this.ctx(), userId, channelId, body, nonce);
+  }
+  createProposal(userId: string, projectId: string, title: string, body: string) {
+    return governance.createProposal(this.ctx(), userId, projectId, title, body);
+  }
+  openVote(userId: string, proposalId: string) {
+    return governance.openVote(this.ctx(), userId, proposalId);
+  }
+  vote(userId: string, proposalId: string, option: string) {
+    return governance.vote(this.ctx(), userId, proposalId, option);
+  }
+  decideProposal(userId: string, proposalId: string, approved: boolean) {
+    return governance.decideProposal(this.ctx(), userId, proposalId, approved);
+  }
+  createTask(userId: string, projectId: string, fields: TaskRevisionFields) {
+    return governance.createTask(this.ctx(), userId, projectId, fields);
+  }
+  updateTask(userId: string, taskId: string, fields: TaskRevisionFields) {
+    return governance.updateTask(this.ctx(), userId, taskId, fields);
+  }
+  activateBuildSlot(userId: string, projectId: string, title: string, taskId?: string | null) {
+    return governance.activateBuildSlot(this.ctx(), userId, projectId, title, taskId);
+  }
+  applyCapacityPass(actorId: string, projectId: string) {
+    return governance.applyCapacityPass(this.ctx(), actorId, projectId);
+  }
+  getScopedTask(projectSlug: string, taskId: string, userId: string | null) {
+    return governance.getScopedTask(this.ctx(), projectSlug, taskId, userId);
+  }
+  getScopedProposal(projectSlug: string, proposalId: string, userId: string | null) {
+    return governance.getScopedProposal(this.ctx(), projectSlug, proposalId, userId);
+  }
+  getScopedBuildSlot(projectSlug: string, slotId: string, userId: string | null) {
+    return governance.getScopedBuildSlot(this.ctx(), projectSlug, slotId, userId);
+  }
+
+  pairRunner(
+    userId: string,
+    input: { name: string; ownership: 'PERSONAL' | 'PROJECT'; projectId?: string; publicKey: string },
+  ) {
+    return execution.pairRunner(this.ctx(), userId, input);
+  }
+  revokeRunner(actorId: string, runnerId: string) {
+    return execution.revokeRunner(this.ctx(), actorId, runnerId);
+  }
+  offerPledge(
+    userId: string,
+    input: {
+      taskId: string;
+      runnerId: string;
+      adapter: 'codex' | 'simulated';
+      capabilityLabel: string;
+      maxDurationMs: number;
+      maxAttempts: number;
+      autoStart: boolean;
+      workspaceWrite: boolean;
+      networkPolicy: TaskRevisionFields['networkPolicy'];
+      signature: string;
+    },
+  ) {
+    return execution.offerPledge(this.ctx(), userId, input);
+  }
+  acceptPledge(actorId: string, pledgeId: string) {
+    return execution.acceptPledge(this.ctx(), actorId, pledgeId);
+  }
+  async claimLease(runnerId: string, token: string, presentedDigest: string) {
+    const result = await execution.claimLease(this.ctx(), runnerId, token, presentedDigest);
+    if (result.run) this.leaseTokens.set(result.run.id, token);
+    return result;
+  }
+  appendRunEvent(runId: string, type: string, body: string, leaseToken?: string) {
+    return execution.appendRunEvent(this.ctx(), runId, type, body, this.leaseTokenFor(runId, leaseToken));
+  }
+  markRunRunning(runId: string, leaseToken?: string) {
+    return execution.markRunRunning(this.ctx(), runId, this.leaseTokenFor(runId, leaseToken));
+  }
+  checkpointRun(runId: string, checkpoint: string, leaseToken?: string) {
+    return execution.checkpointRun(this.ctx(), runId, checkpoint, this.leaseTokenFor(runId, leaseToken));
+  }
+  blockProviderLimit(runId: string, summary: string, leaseToken?: string) {
+    return execution.blockProviderLimit(this.ctx(), runId, summary, this.leaseTokenFor(runId, leaseToken));
+  }
+  completeSimulatedRun(runId: string, leaseToken?: string) {
+    return execution.completeSimulatedRun(this.ctx(), runId, this.leaseTokenFor(runId, leaseToken));
+  }
+  cancelRun(userId: string, runId: string) {
+    return execution.cancelRun(this.ctx(), userId, runId);
+  }
+  getScopedRun(projectSlug: string, runId: string, userId: string | null) {
+    return execution.getScopedRun(this.ctx(), projectSlug, runId, userId);
+  }
+  getScopedPull(projectSlug: string, pullNumber: string, userId: string | null) {
+    return execution.getScopedPull(this.ctx(), projectSlug, pullNumber, userId);
+  }
+  reviewPullRequest(userId: string, projectId: string, pullRequestId: string, approved: boolean) {
+    return execution.reviewPullRequest(this.ctx(), userId, projectId, pullRequestId, approved);
+  }
+
+  applyBillingWebhook(signature: string, rawBody: string) {
+    return economy.applyBillingWebhook(this.ctx(), signature, rawBody);
+  }
+  applyGitHubWebhook(signature: string, eventName: string, rawBody: string, deliveryId: string) {
+    return economy.applyGitHubWebhook(this.ctx(), signature, eventName, rawBody, deliveryId);
+  }
+  applyPlan(
+    actorUserId: string,
+    subjectType: 'user' | 'project' | 'organization',
+    subjectId: string,
+    planKey: 'builder_plus' | 'project_boost' | 'project_scale',
+  ) {
+    return economy.applyPlan(this.ctx(), actorUserId, subjectType, subjectId, planKey);
+  }
+  creditTreasury(actorId: string, projectId: string, amountMicro: number, reason: string) {
+    return economy.creditTreasury(this.ctx(), actorId, projectId, amountMicro, reason);
+  }
+  createJam(
+    actorId: string,
+    input: { slug: string; name: string; description: string; startsAt: number; endsAt: number },
+  ) {
+    return economy.createJam(this.ctx(), actorId, input);
+  }
+  addJamTrack(actorId: string, jamId: string, name: string) {
+    return economy.addJamTrack(this.ctx(), actorId, jamId, name);
+  }
+  registerJamTeam(userId: string, jamId: string, name: string, projectId: string) {
+    return economy.registerJamTeam(this.ctx(), userId, jamId, name, projectId);
+  }
+  submitJam(userId: string, teamId: string, title: string, demoUrl: string) {
+    return economy.submitJam(this.ctx(), userId, teamId, title, demoUrl);
+  }
+  scoreSubmission(judgeId: string, submissionId: string, score: number, rubric: string) {
+    return economy.scoreSubmission(this.ctx(), judgeId, submissionId, score, rubric);
+  }
+  jamGallery(jamId: string) {
+    return economy.jamGallery(this.ctx(), jamId);
+  }
+  inbox(userId: string) {
+    return economy.inbox(this.ctx(), userId);
+  }
+
+  createLocalUser(input: CreateLocalUserInput) {
+    return identity.createLocalUser(this.ctx(), input);
+  }
+  createRelease(userId: string, projectId: string, input: { title: string; tag: string; body: string }) {
+    return economy.createRelease(this.ctx(), userId, projectId, input);
+  }
+  listPublicJams() {
+    return economy.listPublicJams(this.ctx());
+  }
+  getJamBySlug(jamSlug: string) {
+    return economy.getJamBySlug(this.ctx(), jamSlug);
+  }
+  listActorProjects(userId: string) {
+    return identity.listActorProjects(this.ctx(), userId);
+  }
+  listPersonalRunners(userId: string) {
+    return execution.listPersonalRunners(this.ctx(), userId);
+  }
+  getPublicProfile(username: string) {
+    return identity.getPublicProfile(this.ctx(), username);
+  }
+  loadProjectWorkspace(projectSlug: string, viewerId: string | null) {
+    return identity.loadProjectWorkspace(this.ctx(), projectSlug, viewerId);
+  }
+  listProjectHome(projectSlug: string, viewerId: string | null) {
+    return governance.listProjectHome(this.ctx(), projectSlug, viewerId);
+  }
+  listProjectTasks(projectSlug: string, viewerId: string | null) {
+    return governance.listProjectTasks(this.ctx(), projectSlug, viewerId);
+  }
+  getScopedChannel(projectSlug: string, channelId: string, viewerId: string | null) {
+    return governance.getScopedChannel(this.ctx(), projectSlug, channelId, viewerId);
+  }
+  getScopedTaskView(projectSlug: string, taskId: string, viewerId: string | null) {
+    return governance.getScopedTaskView(this.ctx(), projectSlug, taskId, viewerId);
+  }
+  getScopedRunView(projectSlug: string, runId: string, viewerId: string | null) {
+    return execution.getScopedRunView(this.ctx(), projectSlug, runId, viewerId);
+  }
+  getRunExecution(projectSlug: string, runId: string, viewerId: string | null) {
+    return execution.getRunExecution(this.ctx(), projectSlug, runId, viewerId);
+  }
+  listProjectProposals(projectSlug: string, viewerId: string | null) {
+    return governance.listProjectProposals(this.ctx(), projectSlug, viewerId);
+  }
+  getScopedProposalView(projectSlug: string, proposalId: string, viewerId: string | null) {
+    return governance.getScopedProposalView(this.ctx(), projectSlug, proposalId, viewerId);
+  }
+  listProjectBuildSlots(projectSlug: string, viewerId: string | null) {
+    return governance.listProjectBuildSlots(this.ctx(), projectSlug, viewerId);
+  }
+  getScopedBuildSlotView(projectSlug: string, slotId: string, viewerId: string | null) {
+    return governance.getScopedBuildSlotView(this.ctx(), projectSlug, slotId, viewerId);
+  }
+  listProjectPulls(projectSlug: string, viewerId: string | null) {
+    return execution.listProjectPulls(this.ctx(), projectSlug, viewerId);
+  }
+  getScopedPullView(projectSlug: string, pullNumber: string, viewerId: string | null) {
+    return execution.getScopedPullView(this.ctx(), projectSlug, pullNumber, viewerId);
+  }
+  listProjectReleases(projectSlug: string, viewerId: string | null) {
+    return economy.listProjectReleases(this.ctx(), projectSlug, viewerId);
+  }
+  getScopedRelease(projectSlug: string, releaseId: string, viewerId: string | null) {
+    return economy.getScopedRelease(this.ctx(), projectSlug, releaseId, viewerId);
+  }
+  listProjectMembers(projectSlug: string, viewerId: string | null) {
+    return identity.listProjectMembers(this.ctx(), projectSlug, viewerId);
+  }
+  getProjectTreasury(projectSlug: string, viewerId: string | null) {
+    return economy.getProjectTreasury(this.ctx(), projectSlug, viewerId);
+  }
+  listPublicProjectOverview(projectSlug: string, viewerId: string | null) {
+    return economy.listPublicProjectOverview(this.ctx(), projectSlug, viewerId);
+  }
+  listOrganizationMembers(orgSlug: string, viewerId: string | null) {
+    return identity.listOrganizationMembers(this.ctx(), orgSlug, viewerId);
+  }
+  listTreasuryLedger(projectSlug: string, viewerId: string | null) {
+    return economy.listTreasuryLedger(this.ctx(), projectSlug, viewerId);
+  }
+}

@@ -1,9 +1,48 @@
 #!/usr/bin/env node
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const dir = process.env.DATA_DIR ?? path.resolve(process.cwd(), '.data');
-await rm(dir, { recursive: true, force: true });
-await mkdir(dir, { recursive: true });
-await writeFile(path.join(dir, '.gitkeep'), '');
-console.log('Reset local data dir', dir);
+const url = process.env.DATABASE_URL;
+if (!url) {
+  throw new Error('DATABASE_URL is required for db:reset');
+}
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const migrationsDir = path.join(root, 'packages/db/migrations');
+const pg = createRequire(path.join(root, 'packages/db/package.json'))('pg');
+
+const pool = new pg.Pool({ connectionString: url });
+try {
+  await pool.query('DROP SCHEMA IF EXISTS public CASCADE');
+  await pool.query('CREATE SCHEMA public');
+  await pool.query('GRANT ALL ON SCHEMA public TO postgres');
+  await pool.query('GRANT ALL ON SCHEMA public TO public');
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS _migrations (
+      id text PRIMARY KEY,
+      applied_at timestamptz NOT NULL DEFAULT now()
+    )
+  `);
+  const files = (await readdir(migrationsDir))
+    .filter((name) => name.endsWith('.sql'))
+    .sort((a, b) => a.localeCompare(b));
+  for (const file of files) {
+    const sql = await readFile(path.join(migrationsDir, file), 'utf8');
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(sql);
+      await client.query('INSERT INTO _migrations (id) VALUES ($1)', [file]);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+  console.log('Reset and migrated', url, 'files=', files.join(', '));
+} finally {
+  await pool.end();
+}

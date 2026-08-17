@@ -8,7 +8,7 @@ export default async function TasksPage({ params }: { params: Promise<{ projectS
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { tasks } = loadOrNotFound(() => listProjectTasks(app, projectSlug, user?.id ?? null));
+  const { tasks } = await loadOrNotFound(() => listProjectTasks(app, projectSlug, user?.id ?? null));
   return (
     <main className="p-6">
       <h1 className="text-xl font-semibold">Quests</h1>

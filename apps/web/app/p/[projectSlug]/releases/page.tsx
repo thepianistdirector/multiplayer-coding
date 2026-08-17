@@ -8,7 +8,7 @@ export default async function ReleasesPage({ params }: { params: Promise<{ proje
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { project, releases } = loadOrNotFound(() => listProjectReleases(app, projectSlug, user?.id ?? null));
+  const { project, releases } = await loadOrNotFound(() => listProjectReleases(app, projectSlug, user?.id ?? null));
   return (
     <main className="p-6">
       <h1 className="text-xl font-semibold">Releases</h1>

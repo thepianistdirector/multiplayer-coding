@@ -1,0 +1,623 @@
+import {
+  bigint,
+  boolean,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+
+const epochMs = (name: string) => bigint(name, { mode: 'number' });
+
+export const users = pgTable(
+  'users',
+  {
+    id: text('id').primaryKey(),
+    email: text('email').notNull(),
+    username: text('username').notNull(),
+    displayName: text('display_name').notNull(),
+    passwordHash: text('password_hash').notNull(),
+    bio: text('bio').notNull().default(''),
+    locale: text('locale').notNull().default('en'),
+    isPlatformAdmin: boolean('is_platform_admin').notNull().default(false),
+    isJamHost: boolean('is_jam_host').notNull().default(false),
+    createdAt: epochMs('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('users_email_idx').on(table.email),
+    uniqueIndex('users_username_idx').on(table.username),
+  ],
+);
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    token: text('token').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+    expiresAt: epochMs('expires_at').notNull(),
+  },
+  (table) => [uniqueIndex('sessions_token_idx').on(table.token)],
+);
+
+export const organizations = pgTable(
+  'organizations',
+  {
+    id: text('id').primaryKey(),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    billingAccountId: text('billing_account_id').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+  },
+  (table) => [uniqueIndex('organizations_slug_idx').on(table.slug)],
+);
+
+export const orgMembers = pgTable(
+  'org_members',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.organizationId, table.userId] })],
+);
+
+export const projects = pgTable(
+  'projects',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id').references(() => organizations.id, {
+      onDelete: 'set null',
+    }),
+    ownerUserId: text('owner_user_id')
+      .notNull()
+      .references(() => users.id),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    tagline: text('tagline').notNull(),
+    descriptionMarkdown: text('description_markdown').notNull(),
+    visibility: text('visibility').notNull(),
+    kind: text('kind').notNull(),
+    status: text('status').notNull(),
+    licenseSpdx: text('license_spdx'),
+    coverObjectKey: text('cover_object_key'),
+    category: text('category').notNull().default('tools'),
+    createdAt: epochMs('created_at').notNull(),
+    archivedAt: epochMs('archived_at'),
+  },
+  (table) => [uniqueIndex('projects_slug_idx').on(table.slug)],
+);
+
+export const projectMembers = pgTable(
+  'project_members',
+  {
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').notNull(),
+    sponsored: boolean('sponsored').notNull().default(false),
+    createdAt: epochMs('created_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.userId] })],
+);
+
+export const invites = pgTable(
+  'invites',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    role: text('role').notNull(),
+    token: text('token').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+  },
+  (table) => [uniqueIndex('invites_token_idx').on(table.token)],
+);
+
+export const follows = pgTable(
+  'follows',
+  {
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.userId] })],
+);
+
+export const channels = pgTable('channels', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  topic: text('topic').notNull().default(''),
+  kind: text('kind').notNull(),
+});
+
+export const messages = pgTable('messages', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  channelId: text('channel_id')
+    .notNull()
+    .references(() => channels.id, { onDelete: 'cascade' }),
+  authorUserId: text('author_user_id').references(() => users.id, { onDelete: 'set null' }),
+  authorType: text('author_type').notNull(),
+  body: text('body').notNull(),
+  createdAt: epochMs('created_at').notNull(),
+  deletedAt: epochMs('deleted_at'),
+  nonce: text('nonce').notNull(),
+});
+
+export const proposals = pgTable('proposals', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  authorUserId: text('author_user_id')
+    .notNull()
+    .references(() => users.id),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  status: text('status').notNull(),
+  revision: integer('revision').notNull().default(1),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const proposalOptions = pgTable('proposal_options', {
+  id: text('id').primaryKey(),
+  proposalId: text('proposal_id')
+    .notNull()
+    .references(() => proposals.id, { onDelete: 'cascade' }),
+  label: text('label').notNull(),
+  sortOrder: integer('sort_order').notNull().default(0),
+});
+
+export const votes = pgTable(
+  'votes',
+  {
+    proposalId: text('proposal_id')
+      .notNull()
+      .references(() => proposals.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    option: text('option').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.proposalId, table.userId] })],
+);
+
+export const proposalRevisions = pgTable('proposal_revisions', {
+  id: text('id').primaryKey(),
+  proposalId: text('proposal_id')
+    .notNull()
+    .references(() => proposals.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const tasks = pgTable('tasks', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  status: text('status').notNull(),
+  revision: integer('revision').notNull(),
+  revisionId: text('revision_id').notNull(),
+  revisionHash: text('revision_hash').notNull(),
+  fields: jsonb('fields').notNull(),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const taskRevisions = pgTable('task_revisions', {
+  id: text('id').primaryKey(),
+  taskId: text('task_id')
+    .notNull()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  revisionHash: text('revision_hash').notNull(),
+  fields: jsonb('fields').notNull(),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const buildSlots = pgTable('build_slots', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  status: text('status').notNull(),
+  taskId: text('task_id').references(() => tasks.id, { onDelete: 'set null' }),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const runners = pgTable('runners', {
+  id: text('id').primaryKey(),
+  ownership: text('ownership').notNull(),
+  ownerUserId: text('owner_user_id').references(() => users.id, { onDelete: 'set null' }),
+  projectId: text('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  name: text('name').notNull(),
+  status: text('status').notNull(),
+  publicKey: text('public_key').notNull(),
+  pairingCodeHash: text('pairing_code_hash'),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const pledges = pgTable('pledges', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  taskId: text('task_id')
+    .notNull()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  taskRevisionHash: text('task_revision_hash').notNull(),
+  runnerId: text('runner_id')
+    .notNull()
+    .references(() => runners.id),
+  contributorId: text('contributor_id')
+    .notNull()
+    .references(() => users.id),
+  adapter: text('adapter').notNull(),
+  capabilityLabel: text('capability_label').notNull(),
+  maxDurationMs: epochMs('max_duration_ms').notNull(),
+  maxAttempts: integer('max_attempts').notNull(),
+  autoStart: boolean('auto_start').notNull().default(false),
+  workspaceWrite: boolean('workspace_write').notNull().default(false),
+  networkPolicy: text('network_policy').notNull(),
+  status: text('status').notNull(),
+  signature: text('signature').notNull(),
+  expiresAt: epochMs('expires_at').notNull(),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const manifests = pgTable('manifests', {
+  id: text('id').primaryKey(),
+  digest: text('digest').notNull(),
+  manifest: jsonb('manifest').notNull(),
+});
+
+export const runs = pgTable('runs', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  taskId: text('task_id')
+    .notNull()
+    .references(() => tasks.id),
+  pledgeId: text('pledge_id')
+    .notNull()
+    .references(() => pledges.id),
+  runnerId: text('runner_id')
+    .notNull()
+    .references(() => runners.id),
+  status: text('status').notNull(),
+  branch: text('branch'),
+  pullRequestId: text('pull_request_id'),
+  checkpoint: text('checkpoint'),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const leases = pgTable('leases', {
+  id: text('id').primaryKey(),
+  pledgeId: text('pledge_id')
+    .notNull()
+    .references(() => pledges.id, { onDelete: 'cascade' }),
+  runId: text('run_id')
+    .notNull()
+    .references(() => runs.id, { onDelete: 'cascade' }),
+  runnerId: text('runner_id')
+    .notNull()
+    .references(() => runners.id),
+  manifestId: text('manifest_id')
+    .notNull()
+    .references(() => manifests.id),
+  manifestDigest: text('manifest_digest').notNull(),
+  tokenHash: text('token_hash').notNull(),
+  expiresAt: epochMs('expires_at').notNull(),
+  claimedAt: epochMs('claimed_at'),
+  revokedAt: epochMs('revoked_at'),
+});
+
+export const runEvents = pgTable(
+  'run_events',
+  {
+    id: text('id').primaryKey(),
+    runId: text('run_id')
+      .notNull()
+      .references(() => runs.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    type: text('type').notNull(),
+    body: text('body').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+  },
+  (table) => [uniqueIndex('run_events_run_seq_idx').on(table.runId, table.seq)],
+);
+
+export const pulls = pgTable('pulls', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  number: integer('number').notNull(),
+  title: text('title').notNull(),
+  draft: boolean('draft').notNull().default(true),
+  state: text('state').notNull(),
+  htmlUrl: text('html_url').notNull(),
+});
+
+export const repositories = pgTable('repositories', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  externalId: text('external_id'),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const releases = pgTable('releases', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  tag: text('tag').notNull(),
+  body: text('body').notNull(),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const entitlementGrants = pgTable('entitlement_grants', {
+  id: text('id').primaryKey(),
+  source: text('source').notNull(),
+  planKey: text('plan_key').notNull(),
+  key: text('key').notNull(),
+  value: jsonb('value').notNull(),
+  subjectType: text('subject_type').notNull(),
+  subjectId: text('subject_id').notNull(),
+  startsAt: epochMs('starts_at').notNull(),
+  expiresAt: epochMs('expires_at'),
+  priority: integer('priority').notNull(),
+});
+
+export const creditAccounts = pgTable(
+  'credit_accounts',
+  {
+    id: text('id').primaryKey(),
+    ownerType: text('owner_type').notNull(),
+    ownerId: text('owner_id').notNull(),
+    balanceMicro: bigint('balance_micro', { mode: 'number' }).notNull().default(0),
+  },
+  (table) => [uniqueIndex('credit_accounts_owner_idx').on(table.ownerType, table.ownerId)],
+);
+
+export const creditLedger = pgTable('credit_ledger', {
+  id: text('id').primaryKey(),
+  accountId: text('account_id')
+    .notNull()
+    .references(() => creditAccounts.id, { onDelete: 'cascade' }),
+  amountMicro: bigint('amount_micro', { mode: 'number' }).notNull(),
+  reason: text('reason').notNull(),
+  createdAt: epochMs('created_at').notNull(),
+  actorUserId: text('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+});
+
+export const notifications = pgTable('notifications', {
+  id: text('id').primaryKey(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  read: boolean('read').notNull().default(false),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const jams = pgTable(
+  'jams',
+  {
+    id: text('id').primaryKey(),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    description: text('description').notNull(),
+    startsAt: epochMs('starts_at').notNull(),
+    endsAt: epochMs('ends_at').notNull(),
+    sponsorUserId: text('sponsor_user_id')
+      .notNull()
+      .references(() => users.id),
+  },
+  (table) => [uniqueIndex('jams_slug_idx').on(table.slug)],
+);
+
+export const jamTracks = pgTable('jam_tracks', {
+  id: text('id').primaryKey(),
+  jamId: text('jam_id')
+    .notNull()
+    .references(() => jams.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+});
+
+export const jamTeams = pgTable('jam_teams', {
+  id: text('id').primaryKey(),
+  jamId: text('jam_id')
+    .notNull()
+    .references(() => jams.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id),
+});
+
+export const jamSubmissions = pgTable('jam_submissions', {
+  id: text('id').primaryKey(),
+  jamId: text('jam_id')
+    .notNull()
+    .references(() => jams.id, { onDelete: 'cascade' }),
+  teamId: text('team_id')
+    .notNull()
+    .references(() => jamTeams.id, { onDelete: 'cascade' }),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id),
+  title: text('title').notNull(),
+  demoUrl: text('demo_url').notNull(),
+  releaseId: text('release_id'),
+});
+
+export const jamScores = pgTable(
+  'jam_scores',
+  {
+    submissionId: text('submission_id')
+      .notNull()
+      .references(() => jamSubmissions.id, { onDelete: 'cascade' }),
+    judgeUserId: text('judge_user_id')
+      .notNull()
+      .references(() => users.id),
+    score: integer('score').notNull(),
+    rubric: text('rubric').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.submissionId, table.judgeUserId] })],
+);
+
+export const webhookDeliveries = pgTable(
+  'webhook_deliveries',
+  {
+    id: text('id').notNull(),
+    source: text('source').notNull(),
+    receivedAt: epochMs('received_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.source, table.id] })],
+);
+
+export const auditLog = pgTable('audit_log', {
+  id: text('id').primaryKey(),
+  actorUserId: text('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+  action: text('action').notNull(),
+  entityType: text('entity_type').notNull(),
+  entityId: text('entity_id').notNull(),
+  createdAt: epochMs('created_at').notNull(),
+});
+
+export const emails = pgTable('emails', {
+  id: text('id').primaryKey(),
+  toAddress: text('to_address').notNull(),
+  subject: text('subject').notNull(),
+  body: text('body').notNull(),
+  createdAt: epochMs('created_at').notNull(),
+  sentAt: epochMs('sent_at'),
+});
+
+export const outbox = pgTable('outbox', {
+  id: text('id').primaryKey(),
+  type: text('type').notNull(),
+  payload: jsonb('payload').notNull(),
+  createdAt: epochMs('created_at').notNull(),
+  processedAt: epochMs('processed_at'),
+  attempts: integer('attempts').notNull().default(0),
+  lastError: text('last_error'),
+});
+
+export const schema = {
+  users,
+  sessions,
+  organizations,
+  orgMembers,
+  projects,
+  projectMembers,
+  invites,
+  follows,
+  channels,
+  messages,
+  proposals,
+  proposalOptions,
+  votes,
+  proposalRevisions,
+  tasks,
+  taskRevisions,
+  buildSlots,
+  runners,
+  pledges,
+  manifests,
+  leases,
+  runs,
+  runEvents,
+  pulls,
+  repositories,
+  releases,
+  entitlementGrants,
+  creditAccounts,
+  creditLedger,
+  notifications,
+  jams,
+  jamTracks,
+  jamTeams,
+  jamSubmissions,
+  jamScores,
+  webhookDeliveries,
+  auditLog,
+  emails,
+  outbox,
+};
+
+export const TENANT_TABLES = [
+  'users',
+  'sessions',
+  'organizations',
+  'org_members',
+  'projects',
+  'project_members',
+  'invites',
+  'follows',
+  'channels',
+  'messages',
+  'proposals',
+  'proposal_options',
+  'votes',
+  'proposal_revisions',
+  'tasks',
+  'task_revisions',
+  'build_slots',
+  'runners',
+  'pledges',
+  'manifests',
+  'leases',
+  'runs',
+  'run_events',
+  'pulls',
+  'repositories',
+  'releases',
+  'entitlement_grants',
+  'credit_accounts',
+  'credit_ledger',
+  'notifications',
+  'jams',
+  'jam_tracks',
+  'jam_teams',
+  'jam_submissions',
+  'jam_scores',
+  'webhook_deliveries',
+  'audit_log',
+  'emails',
+  'outbox',
+] as const;

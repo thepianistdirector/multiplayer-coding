@@ -7,7 +7,7 @@ export default async function ProjectHome({ params }: { params: Promise<{ projec
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { project, slots, runs, memberCount } = loadOrNotFound(() =>
+  const { project, slots, runs, memberCount } = await loadOrNotFound(() =>
     listProjectHome(app, projectSlug, user?.id ?? null),
   );
   return (

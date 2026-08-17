@@ -7,7 +7,7 @@ async function create(formData: FormData) {
   'use server';
   const user = await requireActor();
   const app = await getApp();
-  const project = loadOrNotFound(() =>
+  const project = await loadOrNotFound(() =>
     app.createProject(user.id, {
       name: String(formData.get('name')),
       slug: String(formData.get('slug')),

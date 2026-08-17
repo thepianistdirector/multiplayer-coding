@@ -1,9 +1,8 @@
-<!-- generated-by: gsd-doc-writer -->
 # Architecture Overview
 
-MULTIPLAYER is a layered, adapter-based system. Postgres is the durable source of truth for tenant data and state machines. The hosted web app coordinates community work. Local Personal Runners and organization-owned Project Runners execute agents. GitHub remains authoritative for code. Large artifacts live in object storage. Runner traffic is isolated on a dedicated WebSocket gateway.
+MULTIPLAYER is a layered, adapter-based system. **Postgres is the durable source of truth** for tenant data and state machines when `PERSISTENCE_MODE=postgres` (or `DATABASE_URL` is set and mode is not explicitly `file`). The JSON file adapter is a local demo / unit-test fixture only. The hosted web app coordinates community work. Local Personal Runners and organization-owned Project Runners execute agents. GitHub remains authoritative for code.
 
-The design optimizes for a low-cost beta and an orderly path to scale. Interfaces are replaceable; implementations are not prematurely distributed.
+Wave 1 landed the Postgres + RLS + `AppContract` path. Web, edge, and the Rust runner are still disconnected islands — this is not a shipped v1.
 
 ## System context
 
@@ -11,101 +10,93 @@ The design optimizes for a low-cost beta and an orderly path to scale. Interface
 graph TD
     User[Human contributor] --> Web[Next.js web app]
     User --> Runner[Personal or Project Runner]
-    Web --> Supabase[Supabase Postgres + Auth + RLS]
-    Web --> Realtime[Supabase Realtime chat/presence]
-    Web --> R2[Cloudflare R2 objects]
-    Web --> Billing[Lemon Squeezy]
-    Web --> GH[GitHub App]
-    Edge[Cloudflare Worker + Durable Objects] --> Supabase
-    Edge --> R2
+    Web --> PgApp[PgApp AppContract]
+    PgApp --> Postgres[Postgres 18 + RLS]
+    PgApp --> Outbox[outbox + drainer]
+    Web --> Realtime[In-process realtime mock]
+    Web --> Billing[Lemon Squeezy mock]
+    Web --> GH[GitHub mock]
+    Edge[Cloudflare Worker + Durable Objects] --> Isolated[Island — not wired]
     Runner -->|outbound WSS only| Edge
-    Runner --> Codex[Local Codex / simulated adapter]
-    Runner --> LocalGit[Local git and gh]
-    LocalGit --> GH
-    GH -->|webhooks| Web
-    Billing -->|webhooks| Web
 ```
 
 ## Why this split
 
-- **Postgres** holds tenant data, state machines, entitlements, and audit.
-- **Supabase Auth + RLS** enforce tenancy end to end.
-- **Supabase Realtime** is sufficient and cheap for chat and presence at initial scale.
-- **Runner output is bursty.** Isolate it behind a Cloudflare Worker + Durable Object gateway with WebSocket hibernation.
-- **R2** stores attachments, compressed raw logs, screenshots, and artifacts so they never become Postgres rows.
-- **GitHub** is the code host. MULTIPLAYER caches enough for a responsive UI and never pretends to be more authoritative.
-- **Provider credentials stay on the runner device.**
+- **Postgres** holds tenant data, state machines, entitlements, audit, and the outbox.
+- **RLS + `app_user` + `app.user_id` GUC** enforce tenancy at the SQL layer. App-layer `requireCap` remains the primary guard.
+- **`AppContract`** is the only API web pages use. `apps/web/lib/scoped.ts` delegates to contract query methods; it does not read `app.db`.
+- **File JSON** stays for offline demo and in-memory Vitest when `TEST_PG` is unset.
+- **Runner output is bursty.** The edge gateway is still an island (Wave 4+).
+- **GitHub** is the code host. MULTIPLAYER caches enough for a responsive UI.
 
 ## Replaceable interfaces
 
-| Interface | v1 implementation | Later option |
-|-----------|-------------------|--------------|
-| `RealtimeTransport` | Supabase Broadcast/Presence | Durable Object project rooms if measured limits require it |
-| `ObjectStore` | R2 (S3-compatible); local disk in `STORAGE_MODE=local` | Any S3-compatible store |
-| `BillingProvider` | Lemon Squeezy; `BILLING_MODE=mock` | Alternate merchant of record |
-| `AgentAdapter` | Codex + simulated adapter | Additional local providers |
-| `RunnerExecutionBackend` | Native Codex sandbox; optional Docker for Project Runners | Future container/cloud |
-| `JobQueue` | Postgres transactional outbox | Cloudflare Queues |
-| `AnalyticsSink` | Internal events | Optional PostHog |
+| Interface | Current implementation | Later option |
+|-----------|------------------------|--------------|
+| Persistence | `PgApp` (Postgres) or `MultiplayerApp` (file/memory) | — |
+| `RealtimeTransport` | In-process mock | Supabase Broadcast / Durable Object rooms |
+| `ObjectStore` | Memory / local disk (`STORAGE_MODE=local`) | R2 |
+| `BillingProvider` | `BILLING_MODE=mock` | Lemon Squeezy live |
+| `AgentAdapter` | Codex + simulated | Additional local providers |
+| `JobQueue` | Postgres transactional outbox (`packages/server/src/pg/outbox.ts`) | Cloudflare Queues |
 
-Do not move all chat into Durable Objects until load tests justify it.
+`GITHUB_MODE=live`, `BILLING_MODE=live`, and `STORAGE_MODE=r2` are **unsupported** and fail closed in production.
 
 ## Monorepo
 
 pnpm workspaces + Turborepo. Node.js `>=20.11.0`. Package manager `pnpm@10.0.0`.
 
 ```text
-apps/web                 Next.js App Router
-apps/edge                Cloudflare Worker + Durable Objects
+apps/web                 Next.js App Router — selects PgApp vs file via PERSISTENCE_MODE
+apps/edge                Cloudflare Worker + Durable Objects (island)
 apps/runner-desktop      Tauri shell over the same core
 crates/runner-cli        Headless runner CLI (Rust)
-crates/runner-core       Rust state machine and security core
-crates/runner-protocol   Signed manifest / lease types
-crates/codex-adapter     Codex app-server / CLI
-crates/sandbox           Local isolation policies
 packages/domain          State machines, capabilities, visibility
-packages/contracts       Zod / OpenAPI / event envelopes
-packages/db              Drizzle schema and repositories
-packages/auth            Session and capability helpers
-packages/github          GitHub App client and webhook normalization
+packages/db              Drizzle schema, SQL migrations, pool, migrator
+packages/server          AppContract, MultiplayerApp, PgApp (pg/* modules)
+packages/config          loadConfig / assertProductionConfig
+packages/github          GitHub adapter and webhook normalization
 packages/billing         Provider adapter and entitlement engine
 packages/storage         Object-store adapter
 packages/realtime        Transport abstraction
-packages/ui              Design system
-supabase/migrations      Authoritative SQL including RLS
 ```
 
-TypeScript: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, no implicit `any`.
-
-Web stack: Next.js App Router, React Server Components where appropriate, Server Actions for first-party forms, versioned Route Handlers for runner/webhook APIs, Tailwind + CSS-variable tokens, Radix primitives customized (not default shadcn look), Zod, React Hook Form, TanStack Query, TanStack Virtual, Zustand only for ephemeral UI, `next-intl`.
+TypeScript: `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`.
 
 ## Authority boundaries
 
 | Concern | Authority |
 |---------|-----------|
 | Repos, branches, commits, PRs, reviews, checks, releases | GitHub |
-| Community, memberships, roles, proposals, tasks, slots, pledges, manifests, leases, runner events, entitlements, credits, reputation | MULTIPLAYER (Postgres) |
-| Model credentials, local GitHub tokens, SSH keys, browser cookies | Runner device only |
-| Raw logs and large artifacts | R2 (or local object dir in mock mode) |
+| Community, memberships, roles, proposals, tasks, slots, pledges, manifests, leases, runner events, entitlements, credits | MULTIPLAYER (Postgres via `PgApp`) |
+| Model credentials, local GitHub tokens, SSH keys | Runner device only |
 
 ## Request paths
 
-1. **Browser page / Server Action** — session cookie, RLS-backed query or mutation, outbox row in the same transaction.
-2. **Runner HTTP `/api/v1/runner/*` and `/api/v1/runs/*`** — device credential + signatures, not a browser cookie.
-3. **Webhooks `/api/webhooks/github` and `/api/webhooks/lemonsqueezy`** — signature verify, persist delivery, enqueue side effects.
-4. **Runner WebSocket** — JWT or short-lived runner token, Durable Object per active run or Build Room partition.
+1. **Browser page / Server Action** — session cookie, `getApp()` → `AppContract` query or mutation. Postgres commits inside `withActor`. File mode persists via `saveApp` to `.data/app.json`.
+2. **Webhooks `/api/v1/billing/webhook` and `/api/v1/github/webhook`** — signature verify, persist delivery (`webhook_deliveries` unique on `(source, id)`).
+3. **Runner HTTP / WebSocket** — not integrated with `PgApp` yet (edge + crates remain islands).
 
 ## Local mock modes
 
-Complete product flows must run without paid credentials:
+| Variable | Local demo | Product-shaped local |
+|----------|------------|----------------------|
+| `PERSISTENCE_MODE` | `file` | `postgres` |
+| `DATABASE_URL` | unset | `postgres://postgres:postgres@localhost:54322/multiplayer` |
+| `GITHUB_MODE` | `mock` | `mock` |
+| `BILLING_MODE` | `mock` | `mock` |
+| `STORAGE_MODE` | `local` | `local` |
+| `AUTH_MODE` | `local` | `local` |
 
-| Variable | Local value |
-|----------|-------------|
-| `GITHUB_MODE` | `mock` |
-| `BILLING_MODE` | `mock` |
-| `STORAGE_MODE` | `local` |
-| `AUTH_MODE` | `local` |
-| `PERSISTENCE_MODE` | `file` |
+`pnpm dev:services` starts/reuses `multiplayer-pg`. `pnpm db:reset` applies migrations. `pnpm seed` seeds through the selected `AppContract` (`seedApp` in `packages/server/src/seed.ts`). One-command `dev:services && db:reset && seed && dev` exists as scripts but is not polished (OPS-01 still PARTIAL).
+
+## Tests
+
+- In-memory always: `pnpm test:integration` (no `TEST_PG`).
+- Postgres: `TEST_PG=1 TEST_PG_URL=postgres://postgres:postgres@localhost:54322/multiplayer_w pnpm test:integration -- --fileParallelism=false`.
+- Parameterized suites: `packages/server/tests/scenarios.test.ts` (A–G), `authorization.test.ts`, `webhooks.test.ts`, `quotas.test.ts`, `treasury.test.ts` via `createTestApp()`.
+- RLS matrix (Postgres-only): `packages/server/tests/rls-matrix.pg.test.ts`.
+- Area ports: `packages/server/tests/pg/*.pg.test.ts`.
 
 ## Related documents
 

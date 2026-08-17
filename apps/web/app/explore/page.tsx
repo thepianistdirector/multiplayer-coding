@@ -13,11 +13,11 @@ export default async function ExplorePage({
   const user = await currentActor();
   const app = await getApp();
   const viewerId = user?.id ?? null;
-  const projects = app.searchProjects(viewerId, q);
-  const jam = listPublicJams(app)[0];
+  const projects = await app.searchProjects(viewerId, q);
+  const jam = (await listPublicJams(app))[0];
   return (
     <div className="flex min-h-screen">
-      <Rail projects={app.searchProjects(viewerId).slice(0, 6)} />
+      <Rail projects={(await app.searchProjects(viewerId)).slice(0, 6)} />
       <div className="flex-1">
         <div className="border-b border-[var(--border-subtle)] px-6 py-4">
           <h1 className="text-xl font-semibold">Explore</h1>

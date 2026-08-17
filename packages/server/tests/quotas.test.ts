@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
-import { MultiplayerApp } from '../src/app.js';
-import { seedApp } from '../src/seed.js';
+import type { AppContract } from '../src/contract.js';
+import { createSeededTestApp } from './helpers/test-app.js';
 
-async function acceptRun(app: MultiplayerApp, runnerId: string) {
-  const pledge = app.offerPledge('usr_alice', {
-    taskId: 'tsk_flora',
+async function floraTaskId(app: AppContract): Promise<string> {
+  const { tasks } = await app.listProjectTasks('neon-colony', 'usr_bob');
+  const task = tasks.find((item) => item.title.toLowerCase().includes('flora'));
+  if (!task) throw new Error('seed flora task missing');
+  return task.id;
+}
+
+async function acceptRun(app: AppContract, runnerId: string) {
+  const pledge = await app.offerPledge('usr_alice', {
+    taskId: await floraTaskId(app),
     runnerId,
     adapter: 'simulated',
     capabilityLabel: 'sim',
@@ -16,39 +23,39 @@ async function acceptRun(app: MultiplayerApp, runnerId: string) {
     networkPolicy: 'none',
     signature: 'sig',
   });
-  return app.acceptPledge('usr_bob', pledge.id);
+  return await app.acceptPledge('usr_bob', pledge.id);
 }
 
 describe('quota call-sites', () => {
   it('enforces personal runner quota at pairRunner', async () => {
-    const app = await seedApp();
-    const first = app.pairRunner('usr_alice', {
+    const app = await createSeededTestApp();
+    const first = await app.pairRunner('usr_alice', {
       name: 'one',
       ownership: 'PERSONAL',
       publicKey: 'pk-1',
     });
     expect(first.ownership).toBe('PERSONAL');
-    expect(() =>
+    await expect(
       app.pairRunner('usr_alice', {
         name: 'two',
         ownership: 'PERSONAL',
         publicKey: 'pk-2',
       }),
-    ).toThrow(DomainError);
-    expect(() =>
+    ).rejects.toThrow(DomainError);
+    await expect(
       app.pairRunner('usr_alice', {
         name: 'two',
         ownership: 'PERSONAL',
         publicKey: 'pk-2',
       }),
-    ).toThrow(/Personal Runner/);
+    ).rejects.toThrow(/Personal Runner/);
   });
 
   it('enforces concurrent run quota at claimLease', async () => {
-    const app = await seedApp();
-    const neon = app.db.projects.find((project) => project.slug === 'neon-colony')!;
-    app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-    const runner = app.pairRunner('usr_alice', {
+    const app = await createSeededTestApp();
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+    const runner = await app.pairRunner('usr_alice', {
       name: 'laptop',
       ownership: 'PERSONAL',
       publicKey: 'pk',
@@ -67,10 +74,10 @@ describe('quota call-sites', () => {
   });
 
   it('rejects the overflowing claim when three claims race', async () => {
-    const app = await seedApp();
-    const neon = app.db.projects.find((project) => project.slug === 'neon-colony')!;
-    app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-    const runner = app.pairRunner('usr_alice', {
+    const app = await createSeededTestApp();
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+    const runner = await app.pairRunner('usr_alice', {
       name: 'laptop',
       ownership: 'PERSONAL',
       publicKey: 'pk',
@@ -92,10 +99,10 @@ describe('quota call-sites', () => {
   });
 
   it('frees a concurrent slot when cancelRun succeeds so another claim can proceed', async () => {
-    const app = await seedApp();
-    const neon = app.db.projects.find((project) => project.slug === 'neon-colony')!;
-    app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-    const runner = app.pairRunner('usr_alice', {
+    const app = await createSeededTestApp();
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+    const runner = await app.pairRunner('usr_alice', {
       name: 'laptop',
       ownership: 'PERSONAL',
       publicKey: 'pk',
@@ -108,10 +115,9 @@ describe('quota call-sites', () => {
     await expect(app.claimLease(runner.id, third.token, third.manifest.digest)).rejects.toMatchObject({
       code: 'QUOTA_EXCEEDED',
     });
-    app.cancelRun('usr_bob', first.run.id);
+    await app.cancelRun('usr_bob', first.run.id);
     const claimed = await app.claimLease(runner.id, third.token, third.manifest.digest);
     expect(claimed.run?.id).toBe(third.run.id);
     expect(claimed.run?.status).toBe('STARTING');
   });
 });
-

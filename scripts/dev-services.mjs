@@ -1,28 +1,57 @@
 #!/usr/bin/env node
-import { spawn } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
-console.log('Starting optional local services. File persistence does not require Docker.');
-console.log('If Docker is available, a Postgres container can be started for SQL integration.');
+const execFileAsync = promisify(execFile);
+const NAME = 'multiplayer-pg';
+const IMAGE = 'postgres:18';
+const HOST_PORT = '54322';
 
-if (process.env.START_POSTGRES === '1') {
-  const child = spawn(
-    'docker',
-    [
-      'run',
-      '--rm',
-      '--name',
-      'multiplayer-pg',
-      '-e',
-      'POSTGRES_PASSWORD=postgres',
-      '-e',
-      'POSTGRES_DB=multiplayer',
-      '-p',
-      '54322:5432',
-      'postgres:16',
-    ],
-    { stdio: 'inherit' },
-  );
-  child.on('exit', (code) => process.exit(code ?? 0));
-} else {
-  console.log('PERSISTENCE_MODE=file is the default. Set START_POSTGRES=1 to launch Docker Postgres.');
+async function inspectRunning() {
+  try {
+    const { stdout } = await execFileAsync('docker', ['inspect', '-f', '{{.State.Running}}', NAME]);
+    return stdout.trim();
+  } catch {
+    return null;
+  }
 }
+
+async function waitForReady() {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    try {
+      await execFileAsync('docker', ['exec', NAME, 'pg_isready', '-U', 'postgres', '-d', 'multiplayer']);
+      return;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  throw new Error('multiplayer-pg did not become ready');
+}
+
+const state = await inspectRunning();
+if (state === 'true') {
+  console.log('Reusing running multiplayer-pg on port', HOST_PORT);
+} else if (state === 'false') {
+  await execFileAsync('docker', ['start', NAME]);
+  console.log('Started existing multiplayer-pg');
+} else {
+  await execFileAsync('docker', [
+    'run',
+    '-d',
+    '--name',
+    NAME,
+    '-e',
+    'POSTGRES_USER=postgres',
+    '-e',
+    'POSTGRES_PASSWORD=postgres',
+    '-e',
+    'POSTGRES_DB=multiplayer',
+    '-p',
+    `${HOST_PORT}:5432`,
+    IMAGE,
+  ]);
+  console.log('Created multiplayer-pg from', IMAGE);
+}
+
+await waitForReady();
+console.log('Postgres is ready at postgres://postgres:postgres@localhost:54322/multiplayer');

@@ -7,7 +7,7 @@ async function create(formData: FormData) {
   'use server';
   const user = await requireActor();
   const app = await getApp();
-  const jam = loadOrNotFound(() =>
+  const jam = await loadOrNotFound(() =>
     app.createJam(user.id, {
       slug: String(formData.get('slug')),
       name: String(formData.get('name')),

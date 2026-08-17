@@ -15,7 +15,7 @@ export default async function RunPage({
   const { tab = 'activity' } = await searchParams;
   const user = await currentActor();
   const app = await getApp();
-  const { run, events, pull, task, canCancel } = loadOrNotFound(() =>
+  const { run, events, pull, task, canCancel } = await loadOrNotFound(() =>
     getScopedRunView(app, projectSlug, runId, user?.id ?? null),
   );
   const tabs = ['activity', 'diff', 'preview', 'tests', 'logs', 'checkpoints'] as const;

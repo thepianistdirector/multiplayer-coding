@@ -11,15 +11,18 @@ import {
 describe('runner protocol and Codex adapter', () => {
   it('runs the simulated adapter end to end without credential fields', async () => {
     const app = await seedApp();
-    const neon = app.db.projects.find((p) => p.slug === 'neon-colony')!;
-    app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-    const runner = app.pairRunner('usr_alice', {
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+    const runner = await app.pairRunner('usr_alice', {
       name: 'laptop',
       ownership: 'PERSONAL',
       publicKey: 'pk',
     });
-    const pledge = app.offerPledge('usr_alice', {
-      taskId: 'tsk_flora',
+    const { tasks } = await app.listProjectTasks('neon-colony', 'usr_bob');
+    const flora = tasks.find((task) => task.title.toLowerCase().includes('flora'));
+    if (!flora) throw new Error('seed flora task missing');
+    const pledge = await app.offerPledge('usr_alice', {
+      taskId: flora.id,
       runnerId: runner.id,
       adapter: 'simulated',
       capabilityLabel: 'sim',
@@ -46,15 +49,18 @@ describe('runner protocol and Codex adapter', () => {
 
   it('detects provider limits on the real Codex adapter surface', async () => {
     const app = await seedApp();
-    const neon = app.db.projects.find((p) => p.slug === 'neon-colony')!;
-    app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-    const runner = app.pairRunner('usr_alice', {
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+    const runner = await app.pairRunner('usr_alice', {
       name: 'laptop',
       ownership: 'PERSONAL',
       publicKey: 'pk',
     });
-    const pledge = app.offerPledge('usr_alice', {
-      taskId: 'tsk_flora',
+    const { tasks } = await app.listProjectTasks('neon-colony', 'usr_bob');
+    const flora = tasks.find((task) => task.title.toLowerCase().includes('flora'));
+    if (!flora) throw new Error('seed flora task missing');
+    const pledge = await app.offerPledge('usr_alice', {
+      taskId: flora.id,
       runnerId: runner.id,
       adapter: 'codex',
       capabilityLabel: 'codex',
@@ -77,6 +83,7 @@ describe('runner protocol and Codex adapter', () => {
     expect(parseProviderLimit('usage limit reached')).toBe(true);
     expect(result.status).toBe('BLOCKED_PROVIDER_LIMIT');
     expect(result.usedSimulatedFallback).toBe(false);
-    expect(app.db.runs.find((run) => run.id === accepted.run.id)?.checkpoint).toBe('provider-limit');
+    const blocked = await app.getScopedRun('neon-colony', accepted.run.id, 'usr_bob');
+    expect(blocked.run.checkpoint).toBe('provider-limit');
   });
 });

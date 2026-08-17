@@ -6,7 +6,7 @@ progress:
   completed_phases: 0
   total_plans: 26
   completed_plans: 0
-  percent: 20
+  percent: 22
 ---
 
 # Project State
@@ -20,17 +20,17 @@ See: .planning/PROJECT.md
 
 **Core value:** Join a project. Bring your skills or your agents. Build something real together — without paying merely to follow, join, read, chat, vote, or accept an invitation.
 
-**Current focus:** Wave 0 (Ola 0) — honesty, tenant leaks, fail-closed edge, toolchain. In progress. Not closed.
+**Current focus:** Wave 1 (Postgres + RLS + data contract) — implementation landed, **pending independent validation**. Not a shipped v1.
 
 ## Current Position
 
-Phase: **Wave 0 in progress** (master-plan Phase 0 reopened). Phases 0–10 are **not** complete.  
-This is not the empty GSD “0% / apps missing” snapshot, and it is not a shipped v1.  
+Phase: **Wave 1 done pending validation**. Master-plan phases 0–10 are **not** complete.  
+This is not a shipped v1.  
 Plan: Unified 100% completion plan (waves 0–10), slice-first ([ADR 0010](../docs/adr/0010-destino-100-secuencia-slice-first.md)).  
-Status: File-backed vertical prototype with real domain rules. Honest completion **~20%**. Not v1.  
-Last activity: 2026-08-17 — Wave 0 code landed (scrypt, toolchain/CI, fail-closed edge, authorized pages, webhook idempotency, runner CLI Rust-only); honesty docs aligned (WP-4 M3/M4).
+Status: Postgres-backed `PgApp` implements `AppContract`. File JSON remains a demo/unit fixture. Honest completion **~22%**. Not v1.  
+Last activity: 2026-08-17 — Wave 1 DEFINER hardening (`0009_definer_hardening.sql`): lookups gated by `can_view_project`, entitlement writes via `app_service`, runner writers token-bound. SEC-01 stays PARTIAL (shared-role GUC impersonation residual documented).
 
-Progress: [██░░░░░░░░] ~20% (auditor range 18–24%; not a release metric)
+Progress: [██░░░░░░░░] ~22% (auditor range 18–24%; not a release metric)
 
 ## Performance Metrics
 
@@ -43,8 +43,9 @@ Progress: [██░░░░░░░░] ~20% (auditor range 18–24%; not a r
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| Wave 0 (in progress) | — | — | — |
-| Waves 1–10 | not started | — | — |
+| Wave 0 | landed | — | — |
+| Wave 1 (pending validation) | WP-F … WP-W | — | — |
+| Waves 2–10 | not started | — | — |
 | Master-plan phases 0–10 | none complete | — | — |
 
 Phase-average scores from the 2026-08-16 gap report (all PARTIAL): 0=60%, 1=35%, 2=28%, 3=42%, 4=18%, 5=38%, 6=22%, 7=40%, 8=32%, 9=24%, 10=12%. Those percentages are not “phase done.”
@@ -56,21 +57,22 @@ Phase-average scores from the 2026-08-16 gap report (all PARTIAL): 0=60%, 1=35%,
 - Product spec: `MULTIPLAYER_COMPREHENSIVE_CODEX_BUILD_PROMPT.md`
 - 2026-08-17: ADR-0010 — destination is 100% of the master plan (94 requirements; A–G as product E2E); sequence is slice A+B+C+D+G before amplitude
 - 2026-08-16: File JSON is not the product runtime; Postgres/RLS is the only authority
-- 2026-08-16: In-memory scenarios A–G are not §47 acceptance (taxonomy 1–2 only)
+- 2026-08-16: In-memory scenarios A–G are not §47 acceptance (taxonomy 1–2 only). Wave 1 adds the same Vitest scenarios against Postgres; still not Playwright E2E.
 - 2026-08-17: `docs/implementation-status.md` and `docs/completion-report.md` rewritten; no `[x]` without a cited test
+- 2026-08-17: `AppContract` is async; web selects `PgApp` vs file; scoped helpers are contract queries
 
 ### Pending Todos
 
-Wave 0 in progress. Landed: scrypt + `local:` migration; named `requireCap` mutations; webhook idempotency by body hash; 33 authorized pages (shells deleted); private/missing → 404; edge fail-closed (auth + CORS allowlist); turbo/eslint/prettier/typescript; CI 8 blocking jobs; Next 15.5.23 + clean audit; `apps/runner-cli` TS removed (`crates/runner-cli` only). Still open: U0-18 first commit (orchestrator). AUTH-03 stays PARTIAL. See execution plan and unified plan §12.
+Wave 1 implementation complete pending Grok/validator review. Cited suites: `packages/server/tests/scenarios.test.ts` (A–G via `createTestApp()`), `authorization.test.ts`, `webhooks.test.ts`, `quotas.test.ts`, `treasury.test.ts`, `rls-matrix.pg.test.ts` (DEFINER + table-policy matrix). CI integration job: file run + `TEST_PG=1` + blocking RLS matrix. SEC-01 remains PARTIAL: matrix green and DEFINER hardened; shared `app_user` + client-set `app.user_id` impersonation is inherent and out of scope (JWT/SET ROLE later).
 
 ### Blockers/Concerns
 
-- Web, edge, and Rust runner are disconnected islands
-- Page/JSON auth errors collapse private vs missing to 404; generated shells are gone (33 authorized pages). PROJ-03 is still FAIL vs the product bar (OG/search/autocomplete + RLS)
-- Pledge signatures are fake (`sig:user:task` / unverified strings)
-- Toolchain works (`pnpm dev` via turbo). OPS-01 is still FAIL (advertised one-command is not a Postgres product store)
-- `PERSISTENCE_MODE=postgres` has no implementation branch
-- Edge is fail-closed (required bearer, CORS allowlist). Still an island, not an integrated product path
+- Web, edge, and Rust runner are still disconnected islands
+- Playwright A–G against Postgres: **0 / 7** (product bar unchanged)
+- Pledge signatures are still unverified strings
+- OPS-01 is PARTIAL (scripts exist; one-command dev with services is not polished)
+- AUTH-03 stays PARTIAL (demo-local cookie auth)
+- SEC-01 stays PARTIAL: holder of raw `app_user` credentials can impersonate via `app.user_id` GUC (inherent; documented in `docs/architecture/data-model.md`)
 
 ## Deferred Items
 
@@ -81,6 +83,6 @@ Wave 0 in progress. Landed: scrypt + `local:` migration; named `requireCap` muta
 ## Session Continuity
 
 Last session: 2026-08-17  
-Stopped at: Wave 0 in progress. Wave 0 implementation landed; honesty docs (WP-4 M3/M4) aligned. U0-18 first commit remains for the orchestrator.  
+Stopped at: Wave 1 WP-W landed (web wiring, PG-parameterized A–G, CI, docs). Pending validation before the wave commit.  
 Resume file: `docs/audits/2026-08-17-plan-ejecucion-maestro.md`  
 Plan of record: `docs/reviews/2026-08-16-unified-audit-and-100-plan.md`

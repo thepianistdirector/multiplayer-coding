@@ -10,7 +10,7 @@ async function pledgeAction(formData: FormData) {
   const runnerId = String(formData.get('runnerId'));
   const user = await requireActor();
   const app = await getApp();
-  loadOrNotFound(() =>
+  await loadOrNotFound(() =>
     app.offerPledge(user.id, {
       taskId,
       runnerId,
@@ -46,7 +46,7 @@ export default async function TaskPage({
   const { projectSlug, taskId } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { task, pledges, runners } = loadOrNotFound(() =>
+  const { task, pledges, runners } = await loadOrNotFound(() =>
     getScopedTaskView(app, projectSlug, taskId, user?.id ?? null),
   );
   return (

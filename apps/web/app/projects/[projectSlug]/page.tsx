@@ -9,8 +9,8 @@ async function join(formData: FormData) {
   const slug = String(formData.get('slug'));
   const user = await requireActor();
   const app = await getApp();
-  const project = loadOrNotFound(() => app.getPublicProject(slug, user.id));
-  loadOrNotFound(() => app.joinCommunity(user.id, project.id));
+  const project = await loadOrNotFound(() => app.getPublicProject(slug, user.id));
+  await loadOrNotFound(() => app.joinCommunity(user.id, project.id));
   await saveApp(app);
 }
 
@@ -22,7 +22,7 @@ export default async function PublicProjectPage({
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { project, tasks, releases } = loadOrNotFound(() =>
+  const { project, tasks, releases } = await loadOrNotFound(() =>
     listPublicProjectOverview(app, projectSlug, user?.id ?? null),
   );
   return (

@@ -15,9 +15,17 @@ export function throwNotFoundOnAuthError(error: unknown): never {
   throw error;
 }
 
-export function loadOrNotFound<T>(fn: () => T): T {
+export function loadOrNotFound<T>(fn: () => T): T;
+export function loadOrNotFound<T>(fn: () => Promise<T>): Promise<T>;
+export function loadOrNotFound<T>(fn: () => T | Promise<T>): T | Promise<T> {
   try {
-    return fn();
+    const result = fn();
+    if (typeof result === 'object' && result !== null && 'then' in result) {
+      return Promise.resolve(result).catch((error: unknown) => {
+        throwNotFoundOnAuthError(error);
+      });
+    }
+    return result;
   } catch (error) {
     throwNotFoundOnAuthError(error);
   }

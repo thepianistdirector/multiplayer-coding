@@ -1,0 +1,388 @@
+import type { ExecutionManifest } from '@multiplayer/domain';
+import type { LedgerEntry, Organization, Project } from './models.js';
+
+export interface CreateLocalUserInput {
+  id?: string;
+  email: string;
+  username: string;
+  displayName: string;
+  password: string;
+  bio?: string;
+  isPlatformAdmin?: boolean;
+  isJamHost?: boolean;
+}
+
+export interface JamSummary {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  startsAt: number;
+  endsAt: number;
+}
+
+export interface JamTrackSummary {
+  id: string;
+  name: string;
+}
+
+export interface JamGalleryItem {
+  id: string;
+  title: string;
+  demoUrl: string;
+  averageScore: number;
+}
+
+export interface ChannelSummary {
+  id: string;
+  name: string;
+}
+
+export interface MemberSummary {
+  userId: string;
+  role: string;
+  sponsored: boolean;
+  displayName: string;
+}
+
+export interface OrgMemberSummary {
+  userId: string;
+  role: string;
+  displayName: string;
+}
+
+export interface MessageSummary {
+  id: string;
+  body: string;
+  authorType: string;
+  authorDisplayName: string;
+}
+
+export interface TaskSummary {
+  id: string;
+  title: string;
+  status: string;
+  revision: number;
+  revisionHash: string;
+  projectId: string;
+  acceptanceCriteria: readonly string[];
+}
+
+export interface PledgeSummary {
+  id: string;
+  status: string;
+  adapter: string;
+  taskRevisionHash: string;
+}
+
+export interface RunnerSummary {
+  id: string;
+  name: string;
+  status: string;
+  ownership: string;
+}
+
+export interface SlotSummary {
+  id: string;
+  title: string;
+  status: string;
+  taskId: string | null;
+  projectId: string;
+}
+
+export interface RunSummary {
+  id: string;
+  status: string;
+  branch: string | null;
+  projectId: string;
+  runnerId: string;
+  pullRequestId: string | null;
+  taskId: string;
+}
+
+export interface RunEventSummary {
+  id: string;
+  seq: number;
+  type: string;
+  body: string;
+}
+
+export interface PullSummary {
+  id: string;
+  number: number;
+  title: string;
+  draft: boolean;
+  state: string;
+  htmlUrl: string;
+}
+
+export interface ProposalSummary {
+  id: string;
+  title: string;
+  body: string;
+  status: string;
+}
+
+export interface VoteSummary {
+  proposalId: string;
+  userId: string;
+  option: string;
+}
+
+export interface ReleaseSummary {
+  id: string;
+  title: string;
+  tag: string;
+  body: string;
+}
+
+export interface PublicProfileView {
+  username: string;
+  displayName: string;
+  bio: string;
+  projects: Project[];
+}
+
+export interface JamDetailView {
+  jam: JamSummary;
+  tracks: JamTrackSummary[];
+  gallery: JamGalleryItem[];
+}
+
+export interface ProjectWorkspaceView {
+  project: Project;
+  channels: ChannelSummary[];
+  members: MemberSummary[];
+  rail: Project[];
+}
+
+export interface ProjectHomeView {
+  project: Project;
+  slots: SlotSummary[];
+  runs: RunSummary[];
+  memberCount: number;
+}
+
+export interface ProjectTaskListView {
+  project: Project;
+  tasks: TaskSummary[];
+}
+
+export interface ScopedChannelView {
+  project: Project;
+  channel: ChannelSummary;
+  messages: MessageSummary[];
+}
+
+export interface ScopedTaskView {
+  project: Project;
+  task: TaskSummary;
+  pledges: PledgeSummary[];
+  runners: RunnerSummary[];
+}
+
+export interface ScopedRunView {
+  project: Project;
+  run: RunSummary;
+  events: RunEventSummary[];
+  pull: PullSummary | null;
+  task: TaskSummary | null;
+  canCancel: boolean;
+}
+
+export interface RunExecutionView {
+  run: RunSummary;
+  lease: { id: string; revokedAt: number | null } | undefined;
+  manifest: { digest: string; manifest: ExecutionManifest } | undefined;
+}
+
+export interface ProjectProposalListView {
+  project: Project;
+  proposals: ProposalSummary[];
+}
+
+export interface ScopedProposalView {
+  project: Project;
+  proposal: ProposalSummary;
+  votes: VoteSummary[];
+  yes: number;
+  no: number;
+  canMaintain: boolean;
+}
+
+export interface ProjectBuildSlotListView {
+  project: Project;
+  slots: SlotSummary[];
+  activeCount: number;
+  max: number;
+}
+
+export interface ScopedBuildSlotView {
+  project: Project;
+  slot: SlotSummary;
+  task: TaskSummary | null;
+  runs: RunSummary[];
+}
+
+export interface ProjectPullListView {
+  project: Project;
+  pulls: PullSummary[];
+}
+
+export interface ScopedPullView {
+  project: Project;
+  pull: PullSummary;
+  run: RunSummary | null;
+  events: RunEventSummary[];
+  canReview: boolean;
+}
+
+export interface ProjectReleaseListView {
+  project: Project;
+  releases: ReleaseSummary[];
+}
+
+export interface ScopedReleaseView {
+  project: Project;
+  release: ReleaseSummary;
+}
+
+export interface ProjectTreasuryView {
+  project: Project;
+  balanceMicro: number;
+}
+
+export interface ProjectOverviewView {
+  project: Project;
+  tasks: TaskSummary[];
+  releases: ReleaseSummary[];
+}
+
+export interface OrganizationMembersView {
+  org: Organization;
+  members: OrgMemberSummary[];
+}
+
+export interface TreasuryLedgerView {
+  project: Project;
+  entries: LedgerEntry[];
+}
+
+export function toTaskSummary(task: {
+  id: string;
+  title: string;
+  status: string;
+  revision: number;
+  revisionHash: string;
+  projectId: string;
+  fields: { acceptanceCriteria: readonly string[] };
+}): TaskSummary {
+  return {
+    id: task.id,
+    title: task.title,
+    status: task.status,
+    revision: task.revision,
+    revisionHash: task.revisionHash,
+    projectId: task.projectId,
+    acceptanceCriteria: task.fields.acceptanceCriteria,
+  };
+}
+
+export function toRunSummary(run: {
+  id: string;
+  status: string;
+  branch: string | null;
+  projectId: string;
+  runnerId: string;
+  pullRequestId: string | null;
+  taskId: string;
+}): RunSummary {
+  return {
+    id: run.id,
+    status: run.status,
+    branch: run.branch,
+    projectId: run.projectId,
+    runnerId: run.runnerId,
+    pullRequestId: run.pullRequestId,
+    taskId: run.taskId,
+  };
+}
+
+export function toSlotSummary(slot: {
+  id: string;
+  title: string;
+  status: string;
+  taskId: string | null;
+  projectId: string;
+}): SlotSummary {
+  return {
+    id: slot.id,
+    title: slot.title,
+    status: slot.status,
+    taskId: slot.taskId,
+    projectId: slot.projectId,
+  };
+}
+
+export function toPullSummary(pull: {
+  id: string;
+  number: number;
+  title: string;
+  draft: boolean;
+  state: string;
+  htmlUrl: string;
+}): PullSummary {
+  return {
+    id: pull.id,
+    number: pull.number,
+    title: pull.title,
+    draft: pull.draft,
+    state: pull.state,
+    htmlUrl: pull.htmlUrl,
+  };
+}
+
+export function toProposalSummary(proposal: {
+  id: string;
+  title: string;
+  body: string;
+  status: string;
+}): ProposalSummary {
+  return { id: proposal.id, title: proposal.title, body: proposal.body, status: proposal.status };
+}
+
+export function toReleaseSummary(release: {
+  id: string;
+  title: string;
+  tag: string;
+  body: string;
+}): ReleaseSummary {
+  return { id: release.id, title: release.title, tag: release.tag, body: release.body };
+}
+
+export function toRunnerSummary(runner: {
+  id: string;
+  name: string;
+  status: string;
+  ownership: string;
+}): RunnerSummary {
+  return { id: runner.id, name: runner.name, status: runner.status, ownership: runner.ownership };
+}
+
+export function toJamSummary(jam: {
+  id: string;
+  slug: string;
+  name: string;
+  description: string;
+  startsAt: number;
+  endsAt: number;
+}): JamSummary {
+  return {
+    id: jam.id,
+    slug: jam.slug,
+    name: jam.name,
+    description: jam.description,
+    startsAt: jam.startsAt,
+    endsAt: jam.endsAt,
+  };
+}

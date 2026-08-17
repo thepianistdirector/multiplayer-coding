@@ -10,7 +10,7 @@ async function register(formData: FormData) {
   const projectId = String(formData.get('projectId'));
   const user = await requireActor();
   const app = await getApp();
-  loadOrNotFound(() => app.registerJamTeam(user.id, jamId, `${user.username}-team`, projectId));
+  await loadOrNotFound(() => app.registerJamTeam(user.id, jamId, `${user.username}-team`, projectId));
   await saveApp(app);
 }
 
@@ -18,8 +18,8 @@ export default async function JamDetail({ params }: { params: Promise<{ jamSlug:
   const { jamSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { jam, tracks } = loadOrNotFound(() => getJamBySlug(app, jamSlug));
-  const projects = user ? listActorProjects(app, user.id) : [];
+  const { jam, tracks } = await loadOrNotFound(() => getJamBySlug(app, jamSlug));
+  const projects = user ? await listActorProjects(app, user.id) : [];
   return (
     <main className="mx-auto max-w-4xl px-6 py-10">
       <h1 className="text-3xl font-semibold">{jam.name}</h1>

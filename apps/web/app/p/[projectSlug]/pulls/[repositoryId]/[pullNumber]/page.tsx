@@ -10,9 +10,9 @@ async function reviewAction(formData: FormData) {
   const app = await getApp();
   const slug = String(formData.get('slug'));
   const number = String(formData.get('number'));
-  loadOrNotFound(() => {
-    const { project, pull } = app.getScopedPull(slug, number, user.id);
-    app.reviewPullRequest(user.id, project.id, pull.id, formData.get('approved') === 'yes');
+  await loadOrNotFound(async () => {
+    const { project, pull } = await app.getScopedPull(slug, number, user.id);
+    await app.reviewPullRequest(user.id, project.id, pull.id, formData.get('approved') === 'yes');
   });
   await saveApp(app);
 }
@@ -28,7 +28,7 @@ export default async function PullPage({
   const { tab = 'conversation' } = await searchParams;
   const user = await currentActor();
   const app = await getApp();
-  const { project, pull, run, events, canReview } = loadOrNotFound(() =>
+  const { project, pull, run, events, canReview } = await loadOrNotFound(() =>
     getScopedPullView(app, projectSlug, pullNumber, user?.id ?? null),
   );
   const tabs = ['conversation', 'commits', 'checks', 'files', 'evidence'] as const;

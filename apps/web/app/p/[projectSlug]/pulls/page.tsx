@@ -8,7 +8,7 @@ export default async function PullsPage({ params }: { params: Promise<{ projectS
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { project, pulls } = loadOrNotFound(() => listProjectPulls(app, projectSlug, user?.id ?? null));
+  const { project, pulls } = await loadOrNotFound(() => listProjectPulls(app, projectSlug, user?.id ?? null));
   return (
     <main className="p-6">
       <h1 className="text-xl font-semibold">Pull requests</h1>

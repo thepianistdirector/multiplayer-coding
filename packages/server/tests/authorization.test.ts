@@ -2,35 +2,43 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
 import { createBillingAdapter } from '@multiplayer/billing';
-import { MultiplayerApp } from '../src/app.js';
-import { seedApp } from '../src/seed.js';
-import { emptyDatabase } from '../src/models.js';
+import { defaultAdapters } from '../src/app.js';
+import type { AppContract } from '../src/contract.js';
+import { createSeededTestApp, createTestApp } from './helpers/test-app.js';
 
-function expectForbidden(run: () => unknown): void {
+async function expectForbidden(run: () => Promise<unknown>): Promise<void> {
   try {
-    run();
+    await run();
     throw new Error('expected FORBIDDEN');
   } catch (error) {
+    if (error instanceof Error && error.message === 'expected FORBIDDEN') throw error;
     expect(error).toBeInstanceOf(DomainError);
     expect((error as DomainError).code).toBe('FORBIDDEN');
   }
 }
 
+async function floraTask(app: AppContract) {
+  const { tasks } = await app.listProjectTasks('neon-colony', 'usr_bob');
+  const task = tasks.find((item) => item.title.toLowerCase().includes('flora'));
+  if (!task) throw new Error('seed flora task missing');
+  return task;
+}
+
 describe('authorization and org billing', () => {
   it('does not enumerate a private org or its projects to strangers', async () => {
-    const app = await seedApp();
-    expect(() => app.getOrganization('aster-labs', null)).toThrow(DomainError);
-    expect(() => app.getOrganization('aster-labs', 'usr_alice')).toThrow(DomainError);
-    const org = app.getOrganization('aster-labs', 'usr_founder');
-    const visibleToStranger = app.listOrganizationProjects(org.id, null);
+    const app = await createSeededTestApp();
+    await expect(app.getOrganization('aster-labs', null)).rejects.toThrow(DomainError);
+    await expect(app.getOrganization('aster-labs', 'usr_alice')).rejects.toThrow(DomainError);
+    const org = await app.getOrganization('aster-labs', 'usr_founder');
+    const visibleToStranger = await app.listOrganizationProjects(org.id, null);
     expect(visibleToStranger.map((p) => p.name).join(',')).not.toMatch(/Aster/);
-    const visibleToOwner = app.listOrganizationProjects(org.id, 'usr_founder');
+    const visibleToOwner = await app.listOrganizationProjects(org.id, 'usr_founder');
     expect(visibleToOwner.some((p) => p.slug === 'project-aster')).toBe(true);
   });
 
   it('refuses a private-project task id when opened under a public slug', async () => {
-    const app = await seedApp();
-    const aster = app.db.projects.find((p) => p.slug === 'project-aster')!;
+    const app = await createSeededTestApp();
+    const aster = await app.getProjectBySlug('project-aster', 'usr_founder');
     const secret = await app.createTask('usr_founder', aster.id, {
       title: 'Secret launch',
       goal: 'Do not leak',
@@ -46,18 +54,17 @@ describe('authorization and org billing', () => {
       maxExecutionPermissions: ['workspace-write'],
       expectedArtifactType: 'pull_request',
     });
-    expect(() => app.getScopedTask('neon-colony', secret.id, null)).toThrow(DomainError);
-    expect(() => app.getScopedTask('project-aster', secret.id, 'usr_alice')).toThrow(DomainError);
-    const allowed = app.getScopedTask('project-aster', secret.id, 'usr_founder');
+    await expect(app.getScopedTask('neon-colony', secret.id, null)).rejects.toThrow(DomainError);
+    await expect(app.getScopedTask('project-aster', secret.id, 'usr_alice')).rejects.toThrow(DomainError);
+    const allowed = await app.getScopedTask('project-aster', secret.id, 'usr_founder');
     expect(allowed.task.title).toBe('Secret launch');
   });
 
   it('applies organization plan grants to child project quotas', async () => {
-    const app = new MultiplayerApp(emptyDatabase());
-    await seedApp(app);
+    const app = await createSeededTestApp();
     const founder = 'usr_founder';
-    const org = app.createOrganization(founder, { name: 'Quota Org', slug: 'quota-org' });
-    const project = app.createProject(founder, {
+    const org = await app.createOrganization(founder, { name: 'Quota Org', slug: 'quota-org' });
+    const project = await app.createProject(founder, {
       name: 'Org Child',
       slug: 'org-child',
       tagline: 'inherits org billing',
@@ -66,26 +73,28 @@ describe('authorization and org billing', () => {
       kind: 'PRIVATE_COMMERCIAL',
       organizationId: org.id,
     });
-    expect(app.projectEntitlements(project.id).numeric.active_build_slots).toBe(5);
-    app.applyPlan(founder, 'organization', org.id, 'project_scale');
-    expect(app.projectEntitlements(project.id).numeric.active_build_slots).toBe(100);
+    expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(5);
+    await app.applyPlan(founder, 'organization', org.id, 'project_scale');
+    expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(100);
     for (let i = 0; i < 6; i += 1) {
-      app.activateBuildSlot(founder, project.id, `slot-${i}`);
+      await app.activateBuildSlot(founder, project.id, `slot-${i}`);
     }
-    expect(app.db.buildSlots.filter((s) => s.projectId === project.id).length).toBe(6);
+    const slots = await app.listProjectBuildSlots('org-child', founder);
+    expect(slots.slots.length).toBe(6);
   });
 
   it('scopes pull review to the authorized project and never auto-merges', async () => {
-    const app = await seedApp();
-    const neon = app.db.projects.find((p) => p.slug === 'neon-colony')!;
-    app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-    const runner = app.pairRunner('usr_alice', {
+    const app = await createSeededTestApp();
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+    const runner = await app.pairRunner('usr_alice', {
       name: 'laptop',
       ownership: 'PERSONAL',
       publicKey: 'pk',
     });
-    const pledge = app.offerPledge('usr_alice', {
-      taskId: 'tsk_flora',
+    const task = await floraTask(app);
+    const pledge = await app.offerPledge('usr_alice', {
+      taskId: task.id,
       runnerId: runner.id,
       adapter: 'simulated',
       capabilityLabel: 'sim',
@@ -98,32 +107,30 @@ describe('authorization and org billing', () => {
     });
     const accepted = await app.acceptPledge('usr_bob', pledge.id);
     await app.claimLease(runner.id, accepted.token, accepted.manifest.digest);
-    app.markRunRunning(accepted.run.id);
+    await app.markRunRunning(accepted.run.id);
     const done = await app.completeSimulatedRun(accepted.run.id);
     expect(done.pullRequest.draft).toBe(true);
-    expect(() => app.getScopedPull('project-aster', String(done.pullRequest.number), 'usr_founder')).toThrow(
+    await expect(app.getScopedPull('project-aster', String(done.pullRequest.number), 'usr_founder')).rejects.toThrow(
       DomainError,
     );
-    const scoped = app.getScopedPull('neon-colony', String(done.pullRequest.number), 'usr_reviewer');
-    app.reviewPullRequest('usr_reviewer', scoped.project.id, scoped.pull.id, true);
-    expect(app.db.pullRequests.find((item) => item.id === scoped.pull.id)?.state).toBe('approved');
-    expect(app.db.pullRequests.find((item) => item.id === scoped.pull.id)?.draft).toBe(true);
+    const scoped = await app.getScopedPull('neon-colony', String(done.pullRequest.number), 'usr_reviewer');
+    await app.reviewPullRequest('usr_reviewer', scoped.project.id, scoped.pull.id, true);
+    const reviewed = await app.getScopedPull('neon-colony', String(scoped.pull.number), 'usr_reviewer');
+    expect(reviewed.pull.state).toBe('approved');
+    expect(reviewed.pull.draft).toBe(true);
   });
 
   it('applyBillingWebhook verifies the signature and raises Capacity Pass quota', async () => {
     const adapter = createBillingAdapter({ webhookSecret: 'ls' });
-    const app = new MultiplayerApp(emptyDatabase(), {
-      github: (await import('@multiplayer/github')).createGitHubAdapter(),
-      billing: adapter,
-      storage: (await import('@multiplayer/storage')).createMemoryObjectStore(),
-      realtime: (await import('@multiplayer/realtime')).createInProcessRealtime(),
-      imageGen: (await import('@multiplayer/image-gen')).createImageGenAdapter({
-        IMAGE_GENERATION_ENABLED: 'false',
-      }),
+    const app = await createTestApp({
+      adapters: {
+        ...defaultAdapters(),
+        billing: adapter,
+      },
     });
-    await seedApp(app);
-    const neon = app.db.projects.find((p) => p.slug === 'neon-colony')!;
-    const before = app.projectEntitlements(neon.id).numeric.active_build_slots ?? 0;
+    await (await import('../src/seed.js')).seedApp(app);
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    const before = (await app.projectEntitlements(neon.id)).numeric.active_build_slots ?? 0;
     const body = JSON.stringify({
       meta: {
         event_name: 'order_created',
@@ -131,22 +138,22 @@ describe('authorization and org billing', () => {
       },
       data: { id: 'ord_live', attributes: { variant_id: 'var_pass' } },
     });
-    expect(() => app.applyBillingWebhook('deadbeef', body)).toThrow(/forged/);
+    await expect(app.applyBillingWebhook('deadbeef', body)).rejects.toThrow(/forged/);
     const sig = createHmac('sha256', 'ls').update(body).digest('hex');
-    app.applyBillingWebhook(sig, body);
-    expect(app.projectEntitlements(neon.id).numeric.active_build_slots).toBe(before + 10);
+    await app.applyBillingWebhook(sig, body);
+    expect((await app.projectEntitlements(neon.id)).numeric.active_build_slots).toBe(before + 10);
   });
 
   it('requires treasury.manage, jam.host, and plan.apply on previously open mutations', async () => {
-    const app = await seedApp();
-    const neon = app.db.projects.find((project) => project.slug === 'neon-colony')!;
-    const jam = app.db.jams.find((item) => item.slug === 'agentic-game-jam-2026')!;
-    const org = app.db.organizations.find((item) => item.slug === 'aster-labs')!;
+    const app = await createSeededTestApp();
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    const jam = await app.getJamBySlug('agentic-game-jam-2026');
+    const org = await app.getOrganization('aster-labs', 'usr_founder');
 
-    expectForbidden(() => app.creditTreasury('usr_alice', neon.id, 50, 'grant'));
-    expect(app.creditTreasury('usr_bob', neon.id, 50, 'grant').balanceMicro).toBe(50);
+    await expectForbidden(() => app.creditTreasury('usr_alice', neon.id, 50, 'grant'));
+    expect((await app.creditTreasury('usr_bob', neon.id, 50, 'grant')).balanceMicro).toBe(50);
 
-    expectForbidden(() =>
+    await expectForbidden(() =>
       app.createJam('usr_alice', {
         slug: 'nope',
         name: 'Nope',
@@ -156,60 +163,54 @@ describe('authorization and org billing', () => {
       }),
     );
     expect(
-      app.createJam('usr_sponsor', {
-        slug: 'hosted-jam',
-        name: 'Hosted',
-        description: 'd',
-        startsAt: 1,
-        endsAt: 2,
-      }).slug,
+      (
+        await app.createJam('usr_sponsor', {
+          slug: 'hosted-jam',
+          name: 'Hosted',
+          description: 'd',
+          startsAt: 1,
+          endsAt: 2,
+        })
+      ).slug,
     ).toBe('hosted-jam');
 
-    expectForbidden(() => app.addJamTrack('usr_alice', jam.id, 'Illegal'));
-    expect(app.addJamTrack('usr_sponsor', jam.id, 'Audio').name).toBe('Audio');
+    await expectForbidden(() => app.addJamTrack('usr_alice', jam.jam.id, 'Illegal'));
+    expect((await app.addJamTrack('usr_sponsor', jam.jam.id, 'Audio')).name).toBe('Audio');
 
-    const pixel = app.db.projects.find((project) => project.slug === 'pixel-commons')!;
-    const team = app.registerJamTeam('usr_alice', jam.id, 'Lanterns', pixel.id);
-    const submission = app.submitJam('usr_alice', team.id, 'Lantern District', 'https://demo.local/lanterns');
-    expectForbidden(() => app.scoreSubmission('usr_alice', submission.id, 1, 'nope'));
-    expect(app.scoreSubmission('usr_sponsor', submission.id, 9, 'playable').score).toBe(9);
+    const pixel = await app.getPublicProject('pixel-commons', 'usr_alice');
+    const team = await app.registerJamTeam('usr_alice', jam.jam.id, 'Lanterns', pixel.id);
+    const submission = await app.submitJam('usr_alice', team.id, 'Lantern District', 'https://demo.local/lanterns');
+    await expectForbidden(() => app.scoreSubmission('usr_alice', submission.id, 1, 'nope'));
+    expect((await app.scoreSubmission('usr_sponsor', submission.id, 9, 'playable')).score).toBe(9);
 
-    expectForbidden(() => app.applyPlan('usr_alice', 'project', neon.id, 'project_boost'));
-    expectForbidden(() => app.applyPlan('usr_alice', 'user', 'usr_bob', 'builder_plus'));
-    expectForbidden(() => app.applyPlan('usr_alice', 'organization', org.id, 'project_scale'));
-    app.applyPlan('usr_alice', 'user', 'usr_alice', 'builder_plus');
-    expect(app.userEntitlements('usr_alice').numeric.max_personal_runners).toBe(5);
-    app.applyPlan('usr_bob', 'project', neon.id, 'project_boost');
-    expect(app.projectEntitlements(neon.id).numeric.active_build_slots).toBe(20);
+    await expectForbidden(() => app.applyPlan('usr_alice', 'project', neon.id, 'project_boost'));
+    await expectForbidden(() => app.applyPlan('usr_alice', 'user', 'usr_bob', 'builder_plus'));
+    await expectForbidden(() => app.applyPlan('usr_alice', 'organization', org.id, 'project_scale'));
+    await app.applyPlan('usr_alice', 'user', 'usr_alice', 'builder_plus');
+    expect((await app.userEntitlements('usr_alice')).numeric.max_personal_runners).toBe(5);
+    await app.applyPlan('usr_bob', 'project', neon.id, 'project_boost');
+    expect((await app.projectEntitlements(neon.id)).numeric.active_build_slots).toBe(20);
   });
 
-  it('grants jam.host from an explicit flag, not the sponsor username', () => {
-    const app = new MultiplayerApp();
-    app.db.users.push({
+  it('grants jam.host from an explicit flag, not the sponsor username', async () => {
+    const app = await createTestApp();
+    await app.createLocalUser({
       id: 'usr_named_sponsor',
       email: 'named@local.test',
       username: 'sponsor',
       displayName: 'Named',
-      passwordHash: 'scrypt:00:00',
-      bio: '',
-      locale: 'en',
-      isPlatformAdmin: false,
+      password: 'password123',
       isJamHost: false,
-      createdAt: 1,
     });
-    app.db.users.push({
+    await app.createLocalUser({
       id: 'usr_granted',
       email: 'granted@local.test',
       username: 'randomhost',
       displayName: 'Granted',
-      passwordHash: 'scrypt:00:00',
-      bio: '',
-      locale: 'en',
-      isPlatformAdmin: false,
+      password: 'password123',
       isJamHost: true,
-      createdAt: 1,
     });
-    expectForbidden(() =>
+    await expectForbidden(() =>
       app.createJam('usr_named_sponsor', {
         slug: 'nope',
         name: 'Nope',
@@ -219,14 +220,37 @@ describe('authorization and org billing', () => {
       }),
     );
     expect(
-      app.createJam('usr_granted', {
-        slug: 'ok-jam',
-        name: 'Ok',
-        description: 'd',
-        startsAt: 1,
-        endsAt: 2,
-      }).slug,
+      (
+        await app.createJam('usr_granted', {
+          slug: 'ok-jam',
+          name: 'Ok',
+          description: 'd',
+          startsAt: 1,
+          endsAt: 2,
+        })
+      ).slug,
     ).toBe('ok-jam');
   });
-});
 
+  it('does not let seed usr_moderator createTask without a project or org capability', async () => {
+    const app = await createSeededTestApp();
+    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
+    await expectForbidden(() =>
+      app.createTask('usr_moderator', neon.id, {
+        title: 'Moderation task',
+        goal: 'Should be denied',
+        body: 'Platform admin must not mutate via requireCapPg',
+        acceptanceCriteria: ['denied'],
+        repositoryId: null,
+        baseSha: null,
+        allowedPaths: ['src/**'],
+        prohibitedPaths: [],
+        requiredCommands: [],
+        networkPolicy: 'none',
+        secretScope: [],
+        maxExecutionPermissions: ['workspace-write'],
+        expectedArtifactType: 'pull_request',
+      }),
+    );
+  });
+});

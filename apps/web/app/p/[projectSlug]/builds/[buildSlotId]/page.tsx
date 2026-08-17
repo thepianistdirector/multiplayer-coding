@@ -12,7 +12,7 @@ export default async function SlotPage({
   const { projectSlug, buildSlotId } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { slot, task, runs } = loadOrNotFound(() =>
+  const { slot, task, runs } = await loadOrNotFound(() =>
     getScopedBuildSlotView(app, projectSlug, buildSlotId, user?.id ?? null),
   );
   return (

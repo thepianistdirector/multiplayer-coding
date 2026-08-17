@@ -1,10 +1,10 @@
 # Implementation Status
 
 **Product:** MULTIPLAYER  
-**What this is:** a vertical-slice, file-backed prototype with real domain rules.  
+**What this is:** a vertical-slice prototype with a real Postgres + RLS path (`PgApp`) and a file-backed demo fixture.  
 **What this is not:** master-plan v1, a multi-tenant Supabase app, real Auth, a GitHub App, an integrated runner, or a product UI.  
-**Honest completion vs master plan:** ~20% (unified audit range 18–24%; phase-average estimate ≈32% is not a release metric).  
-**Current wave:** Wave 0 (honesty, leaks, fail-closed, toolchain) — in progress.  
+**Honest completion vs master plan:** ~22% (unified audit range 18–24%; phase-average estimate ≈32% is not a release metric).  
+**Current wave:** Wave 1 (Postgres + RLS + data contract) — implemented, pending independent validation.  
 **Last updated:** 2026-08-17  
 **Authority:** [Unified audit + 100% plan](./reviews/2026-08-16-unified-audit-and-100-plan.md) §5 (94-requirement matrix) and [gap report](./audits/2026-08-16-master-plan-gap/00-informe-unificado.md) (phase scores).  
 **Product spec:** `MULTIPLAYER_COMPREHENSIVE_CODEX_BUILD_PROMPT.md`
@@ -30,7 +30,7 @@ A compiled route, a heading, an adapter `live` flag, or an in-memory unit test i
 | 5 | `E2E-tested` | Browser → API → DB → (edge/runner) exercised |
 | 6 | `production-proven` | Live adapter + verified runbook |
 
-**Taxonomy reached** below is the highest level actually earned. Nothing in this repository has reached `integrated` or above as a product: web (`MultiplayerApp` + `.data/app.json`), edge Durable Objects, and the Rust runner are disconnected islands. File JSON is not `persisted`. Isolated domain/crate tests do not raise the level past `implemented`.
+**Taxonomy reached** below is the highest level actually earned. Web can select `PgApp` when `PERSISTENCE_MODE=postgres` (or `DATABASE_URL` is set and mode is not `file`). Edge Durable Objects and the Rust runner are still disconnected islands. File JSON is not `persisted`. Isolated domain/crate tests do not raise the level past `implemented`. Postgres suites that hit real SQL may reach `persisted` / `security-tested`.
 
 `none` means there is no meaningful implementation.
 
@@ -42,10 +42,10 @@ Copied from the unified matrix. If two audits disagreed, the worse verdict won.
 
 | Estado | Count |
 | --- | ---: |
-| DONE | 5 |
-| PARTIAL | 39 |
+| DONE | 7 |
+| PARTIAL | 40 |
 | FAKE | 13 |
-| FAIL | 12 |
+| FAIL | 9 |
 | DIVERGED | 1 |
 | MISSING | 24 |
 | **Total** | **94** |
@@ -56,16 +56,17 @@ DONE here means “keep the domain rule.” It is **not** `[x]`, not §47 accept
 
 ## Runtime (honest)
 
-- Web → `MultiplayerApp` (`packages/server`) → `.data/app.json`.
-- `PERSISTENCE_MODE`, `AUTH_MODE`, `GITHUB_MODE`, `BILLING_MODE`, and `STORAGE_MODE` are parsed and **do not change** the runtime.
+- Web → `getApp()` (`apps/web/lib/app-instance.ts`) → `PgApp` when `PERSISTENCE_MODE=postgres` or `DATABASE_URL` is set and mode is not `file`; otherwise file-backed `MultiplayerApp` → `.data/app.json`.
+- `apps/web/lib/scoped.ts` delegates to `AppContract` query methods. It does not read `app.db`.
+- Production config requires postgres mode + `DATABASE_URL` (`packages/config`).
 - Edge (`PairingHub` / `RunnerGateway` / `RunRoom`) and `crates/runner-cli` are separate islands.
-- Default modes are mock/file/local. A `live` adapter that does not call the provider is `FAKE` / `unsupported`, not shipped.
-- Passwords in the file store are `scrypt:<saltHex>:<hashHex>` (Node `scryptSync`). Legacy `local:` hashes are rehashed on load. AUTH-03 is still PARTIAL: this is demo-local cookie auth, not product auth.
-- Named mutations (`creditTreasury`, `createJam`, `applyPlan`, …) now call `requireCap`. PROJ-10 is still FAIL: not every mutation and read is capped.
-- Root toolchain works (`turbo`, `typescript`, `eslint`, `prettier`). `pnpm dev` starts the file-backed web app. OPS-01 is still FAIL: the advertised one-command path is not a Postgres product store.
-- Next.js is `15.5.23` (`pnpm audit --audit-level high` clean). CI has 8 blocking jobs (no `continue-on-error`).
-- Web surface: 33 `page.tsx` files, each authorized; generated shells were deleted. HTTP/JSON/page auth errors collapse private vs missing to a generic 404. PROJ-03 is still FAIL versus the product bar (OG/search/autocomplete + RLS).
-- Edge is fail-closed (bearer required; CORS allowlist). Webhooks are idempotent by SHA-256 of the body (file store). The runner CLI is `crates/runner-cli` only (`apps/runner-cli` TS removed).
+- Default adapter modes are mock/file/local. A `live` adapter that does not call the provider is `FAKE` / `unsupported`, not shipped.
+- Passwords are `scrypt:<saltHex>:<hashHex>` (Node `scryptSync`). AUTH-03 is still PARTIAL: this is demo-local cookie auth, not product auth.
+- Named mutations (`creditTreasury`, `createJam`, `applyPlan`, …) call `requireCap`. PROJ-10 is still FAIL: not every mutation and read is capped.
+- Root toolchain works. `pnpm dev:services`, `pnpm db:reset`, and `pnpm seed` exist. OPS-01 is PARTIAL: one-command dev with services is not polished.
+- Next.js is `15.5.23`. CI has 8 blocking jobs (no `continue-on-error`). The integration job runs file mode, then Postgres (`TEST_PG=1`) after migrate, then a blocking RLS matrix step.
+- Web surface: 33 `page.tsx` files, each authorized. HTTP/JSON/page auth errors collapse private vs missing to a generic 404. PROJ-03 is still FAIL versus the product bar (OG/search/autocomplete).
+- Edge is fail-closed (bearer required; CORS allowlist). Webhooks are idempotent via `webhook_deliveries (source, id)`. The runner CLI is `crates/runner-cli` only.
 
 ---
 
@@ -141,7 +142,7 @@ Estado, wave, and close-gap text are copied from unified audit §5. Taxonomy is 
 | TASK-03 | DONE only with evidence | FAKE | implemented | 4 | DONE only with GitHub evidence or an authorized reason | — |
 | SLOT-01 | Slot = workstream; quota states | DONE | implemented | — | Keep the quota-consuming states | `packages/domain/tests/entitlements.test.ts` — `blocks a sixth free-project Build Slot and unlocks with a Capacity Pass` (quota math; not a dedicated `slotConsumesQuota` unit) |
 | SLOT-02 | 5/6 slots + meter | PARTIAL | implemented | 1+5 | 5/6 in a transaction + UI meter | `packages/server/tests/scenarios.test.ts` D (in-memory only) |
-| SLOT-03 | Quota + activate in one transaction | FAIL | implemented | 1 | Quota + activate in one transaction | — |
+| SLOT-03 | Quota + activate in one transaction | DONE | security-tested | 1 | Quota + activate in one transaction | `packages/server/tests/pg/governance.pg.test.ts` (concurrent activation); `packages/server/tests/scenarios.test.ts` D via `createTestApp()` (file + `TEST_PG=1`) |
 | RUNR-01 | Pairing web→edge; OS keychain | DIVERGED | implemented | 4 | Pairing web→edge; OS keychain | — |
 | RUNR-02 | Project Runner org daemon | PARTIAL | implemented | 7 | Project Runner org daemon | — |
 | RUNR-03 | Capability report; no secrets | PARTIAL | implemented | 4 | Capability report to the web, no secrets | — |
@@ -167,7 +168,7 @@ Estado, wave, and close-gap text are copied from unified audit §5. Taxonomy is 
 | BILL-03 | Downgrade + grace + resolution UI | PARTIAL | implemented | 5 | Downgrade + grace + resolution UI | — |
 | BILL-04 | Lemon Squeezy live lifecycle | FAKE | implemented | 5 | LS live: portal, cancel, failed payment, reconcile | — |
 | BILL-05 | Complete mock lifecycle | PARTIAL | implemented | 5 | Complete mock lifecycle | — |
-| TRES-01 | Append-only; derived balance | PARTIAL | implemented | 5 | Append-only; derived balance | — |
+| TRES-01 | Append-only; derived balance | DONE | persisted | 1 | Append-only; derived balance | `packages/server/tests/treasury.test.ts` (file + `TEST_PG=1`); `packages/server/tests/pg/economy.pg.test.ts`; trigger in `packages/db/migrations/0002_rls.sql` |
 | TRES-02 | Explicit type; no withdrawal | DONE | implemented | 5 | Explicit type, not regex-only | none — `assertNoWithdrawal` has no cited test; **not `[x]`** |
 | TRES-03 | `treasury.manage` + reason + audit | FAIL | implemented | 0+5 | `treasury.manage` + reason + audit | — |
 | JAM-01 | Authorized create + §29.17 fields | FAKE | implemented | 9 | Authorized create + §29.17 fields | — |
@@ -182,12 +183,12 @@ Estado, wave, and close-gap text are copied from unified audit §5. Taxonomy is 
 | MODR-01 | Report, block, mute, ban, slow mode | MISSING | none | 8 | Report, block, mute, ban, slow mode | — |
 | MODR-02 | Default `REQUEST_TO_BUILD` | MISSING | none | 3 | Default `REQUEST_TO_BUILD` | — |
 | MODR-03 | Queue, freeze, tombstone, audit | MISSING | none | 8 | Queue, freeze, tombstone, audit | — |
-| SEC-01 | RLS on every tenant table + CI matrix | FAIL | none | 1 | RLS on every tenant table + matrix in CI | — |
+| SEC-01 | RLS on every tenant table + CI matrix | PARTIAL | security-tested | 1 | Matrix green + DEFINER hardened (`0009_definer_hardening.sql`). Remaining: shared-role GUC impersonation (inherent; JWT/SET ROLE later), product E2E, every policy vs domain enum. **Not** fully security-tested/DONE. | `packages/server/tests/rls-matrix.pg.test.ts`; `packages/server/tests/pg/*.pg.test.ts`; `.github/workflows/ci.yml` integration job (blocking `RLS matrix` step) |
 | SEC-02 | HMAC, idempotency, rate, CSP, redact | FAIL | implemented | 0+8 | Wave 0 landed HMAC verify, body-hash webhook idempotency, sign-in rate limit, CSP headers. Remaining: sanitize + redaction + product-wide rate + production-proven path | — |
 | I18N-01 | EN+ES strings; timezone | FAKE | implemented | 6 | EN+ES all v1 strings; timezone | — |
 | ACCS-01 | WCAG 2.2 AA + axe + keyboard | MISSING | none | 8 | axe + keyboard docs | — |
 | PERF-01 | Budgets + virtualization + measurement | MISSING | none | 8 | Budgets + virtualization + measurement | — |
-| OPS-01 | One-command local app | FAIL | none | 0 | Toolchain runs (`pnpm dev` via turbo). Close gap: advertised `dev:services && db:reset && seed && dev` as a Postgres product store | — |
+| OPS-01 | One-command local app | PARTIAL | implemented | 1 | `dev:services`, `db:reset`, `seed` (PgApp + file) exist. Still not a polished one-command product store | `scripts/dev-services.mjs`; `scripts/db-reset.mjs`; `scripts/seed.mjs`; `packages/config/tests/config.test.ts` |
 | OPS-02 | Integrated runner:dev + pair | FAIL | implemented | 4 | `pnpm runner:dev` + `cargo run -p runner-cli -- pair` integrated | — |
 | OPS-03 | Deep §40 seed + assets | PARTIAL | implemented | 6+9 | Deep §40 seed + assets | — |
 | OPS-04 | Runbooks verified on real infra | PARTIAL | implemented | 8 | Runbooks verified against real infra | — |
@@ -198,15 +199,15 @@ Estado, wave, and close-gap text are copied from unified audit §5. Taxonomy is 
 
 In-memory Vitest results are **not** §47 acceptance. Full write-up: [completion-report.md](./completion-report.md).
 
-| Scenario | Vitest (in-memory) | Product (unified §6) |
+| Scenario | Vitest (file + `TEST_PG=1`) | Product (unified §6) |
 | --- | --- | --- |
-| A Public contribution | PASS | **FAIL** |
-| B Bait-and-switch | PASS (domain) | **PARTIAL** |
-| C Private startup | PASS (arrays) | **FAIL** |
-| D Free limits | PASS (domain) | **PARTIAL** |
-| E Provider limit | PASS (libs) | **PARTIAL** |
-| F Build Jam | PASS (arrays) | **FAIL** |
-| G Security | PASS (silos) | **FAIL** |
+| A Public contribution | PASS (`scenarios.test.ts` via `createTestApp()`) | **FAIL** (no Playwright / edge) |
+| B Bait-and-switch | PASS | **PARTIAL** |
+| C Private startup | PASS | **FAIL** |
+| D Free limits | PASS | **PARTIAL** |
+| E Provider limit | PASS | **PARTIAL** |
+| F Build Jam | PASS | **FAIL** |
+| G Security | PASS | **FAIL** |
 
 Playwright A–G against Postgres: **0 / 7**.
 

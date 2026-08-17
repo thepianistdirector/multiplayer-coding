@@ -7,7 +7,7 @@ async function pair() {
   'use server';
   const user = await requireActor();
   const app = await getApp();
-  loadOrNotFound(() =>
+  await loadOrNotFound(() =>
     app.pairRunner(user.id, {
       name: `${user.username} laptop`,
       ownership: 'PERSONAL',
@@ -20,7 +20,7 @@ async function pair() {
 export default async function RunnersPage() {
   const user = await requireActor();
   const app = await getApp();
-  const runners = listPersonalRunners(app, user.id);
+  const runners = await listPersonalRunners(app, user.id);
   return (
     <main className="p-6">
       <h1 className="text-xl font-semibold">Personal Runners</h1>

@@ -7,7 +7,7 @@ export default async function MembersPage({ params }: { params: Promise<{ projec
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { project, members } = loadOrNotFound(() => listProjectMembers(app, projectSlug, user?.id ?? null));
+  const { project, members } = await loadOrNotFound(() => listProjectMembers(app, projectSlug, user?.id ?? null));
   return (
     <main className="p-6">
       <h1 className="text-xl font-semibold">Members</h1>

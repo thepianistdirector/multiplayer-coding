@@ -55,3 +55,11 @@ packages/**/tests/
 !packages/config/tests/**
 !packages/eslint-config/
 !packages/eslint-config/**
+!packages/db/
+!packages/db/**
+!packages/server/src/contract.ts
+!packages/server/src/pg/
+!packages/server/src/pg/**
+!packages/server/tests/helpers/
+!packages/server/tests/helpers/**
+!packages/server/tests/rls-matrix.pg.test.ts

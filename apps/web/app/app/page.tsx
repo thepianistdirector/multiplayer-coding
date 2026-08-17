@@ -15,8 +15,8 @@ export default async function AppHome() {
       </main>
     );
   }
-  const projects = listActorProjects(app, user.id);
-  const inbox = app.inbox(user.id);
+  const projects = await listActorProjects(app, user.id);
+  const inbox = await app.inbox(user.id);
   return (
     <div className="flex min-h-screen">
       <Rail projects={projects.map((project) => ({ slug: project.slug, name: project.name }))} />

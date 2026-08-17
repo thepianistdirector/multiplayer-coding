@@ -7,11 +7,16 @@ async function create(formData: FormData) {
   'use server';
   const user = await requireActor();
   const app = await getApp();
-  const { project, proposal } = loadOrNotFound(() => {
-    const found = app.getPublicProject(String(formData.get('slug')), user.id);
+  const { project, proposal } = await loadOrNotFound(async () => {
+    const found = await app.getPublicProject(String(formData.get('slug')), user.id);
     return {
       project: found,
-      proposal: app.createProposal(user.id, found.id, String(formData.get('title')), String(formData.get('body'))),
+      proposal: await app.createProposal(
+        user.id,
+        found.id,
+        String(formData.get('title')),
+        String(formData.get('body')),
+      ),
     };
   });
   await saveApp(app);
@@ -22,7 +27,7 @@ export default async function NewProposal({ params }: { params: Promise<{ projec
   const { projectSlug } = await params;
   const user = await requireActor();
   const app = await getApp();
-  loadOrNotFound(() => app.getPublicProject(projectSlug, user.id));
+  await loadOrNotFound(() => app.getPublicProject(projectSlug, user.id));
   return (
     <main className="p-6">
       <h1 className="text-xl font-semibold">New proposal</h1>

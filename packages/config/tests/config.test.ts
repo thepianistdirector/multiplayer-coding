@@ -8,6 +8,8 @@ const productionSecrets = {
   AUDIT_HASH_KEY: 'prod-audit-hash-key',
   INTERNAL_API_SECRET: 'prod-internal-api-secret',
   LOCAL_SESSION_SECRET: 'rotated-session-secret-32-bytes-min',
+  PERSISTENCE_MODE: 'postgres',
+  DATABASE_URL: 'postgres://postgres:postgres@localhost:54322/multiplayer',
 };
 
 afterEach(() => {
@@ -69,5 +71,37 @@ describe('assertProductionConfig', () => {
     expect(() =>
       assertProductionConfig(loadConfig(productionSecrets), productionSecrets),
     ).not.toThrow();
+  });
+
+  it('throws when production is not postgres', () => {
+    const env = { ...productionSecrets, PERSISTENCE_MODE: 'file' };
+    delete (env as { DATABASE_URL?: string }).DATABASE_URL;
+    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
+      /Production requires PERSISTENCE_MODE=postgres and DATABASE_URL/,
+    );
+  });
+
+  it('throws when production postgres is missing DATABASE_URL', () => {
+    const env = { ...productionSecrets, PERSISTENCE_MODE: 'postgres' };
+    delete (env as { DATABASE_URL?: string }).DATABASE_URL;
+    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
+      /Production requires PERSISTENCE_MODE=postgres and DATABASE_URL/,
+    );
+  });
+
+  it('selects postgres when DATABASE_URL is set and PERSISTENCE_MODE is unset', () => {
+    expect(
+      loadConfig({ DATABASE_URL: 'postgres://postgres:postgres@localhost:54322/multiplayer' })
+        .persistenceMode,
+    ).toBe('postgres');
+  });
+
+  it('keeps file mode when PERSISTENCE_MODE=file even if DATABASE_URL is set', () => {
+    expect(
+      loadConfig({
+        PERSISTENCE_MODE: 'file',
+        DATABASE_URL: 'postgres://postgres:postgres@localhost:54322/multiplayer',
+      }).persistenceMode,
+    ).toBe('file');
   });
 });

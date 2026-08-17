@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { DomainError } from '@multiplayer/domain';
-import type { MultiplayerApp } from '@multiplayer/server';
+import type { AppContract } from '@multiplayer/server';
 import { OriginError, assertSameOrigin } from './origin';
 import { SIGN_IN_RATE_LIMIT, SIGN_IN_WINDOW_MS, clientIp, consumeRateLimit } from './rate-limit';
 import { SESSION_COOKIE, sessionCookieOptions } from './session';
@@ -17,8 +17,8 @@ async function readCredentials(request: Request): Promise<{ email: string; passw
 
 export async function handleSignInRequest(
   request: Request,
-  app: MultiplayerApp,
-  persist: (app: MultiplayerApp) => Promise<void>,
+  app: AppContract,
+  persist: (app: AppContract) => Promise<void>,
 ): Promise<Response> {
   try {
     assertSameOrigin(request, { required: true });
@@ -44,7 +44,7 @@ export async function handleSignInRequest(
   }
 
   try {
-    const result = app.signIn(email, password);
+    const result = await app.signIn(email, password);
     await persist(app);
     const url = new URL('/app', request.url);
     const response = NextResponse.redirect(url, 303);

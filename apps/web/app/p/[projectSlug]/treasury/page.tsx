@@ -7,7 +7,7 @@ export default async function TreasuryPage({ params }: { params: Promise<{ proje
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { project, balanceMicro } = loadOrNotFound(() =>
+  const { project, balanceMicro } = await loadOrNotFound(() =>
     getProjectTreasury(app, projectSlug, user?.id ?? null),
   );
   return (

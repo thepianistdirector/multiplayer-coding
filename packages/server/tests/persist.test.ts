@@ -34,7 +34,7 @@ describe('legacy password migration', () => {
     expect(persisted.users[0]?.passwordHash).not.toContain('secret-pass');
 
     const app = new MultiplayerApp(loaded);
-    expect(app.signIn('legacy@local.test', 'secret-pass').user.id).toBe('usr_legacy');
+    expect((await app.signIn('legacy@local.test', 'secret-pass')).user.id).toBe('usr_legacy');
   });
 
   it('migrates local: hashes when createFileBackedApp loads an existing file', async () => {
@@ -56,7 +56,7 @@ describe('legacy password migration', () => {
 
     const app = await createFileBackedApp(file);
     expect(app.db.users[0]?.passwordHash.startsWith('scrypt:')).toBe(true);
-    expect(app.signIn('file@local.test', 'hunter2').user.id).toBe('usr_file');
+    expect((await app.signIn('file@local.test', 'hunter2')).user.id).toBe('usr_file');
     const persisted = JSON.parse(await readFile(file, 'utf8')) as { users: Array<{ passwordHash: string }> };
     expect(persisted.users[0]?.passwordHash.startsWith('scrypt:')).toBe(true);
   });

@@ -4,7 +4,7 @@ import { getApp } from '../../../lib/app-instance';
 export default async function InboxPage() {
   const user = await requireActor();
   const app = await getApp();
-  const items = app.inbox(user.id);
+  const items = await app.inbox(user.id);
   return (
     <main className="p-6">
       <h1 className="text-xl font-semibold">Inbox</h1>

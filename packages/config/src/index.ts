@@ -34,7 +34,11 @@ export function loadConfig(env: NodeJS.Dict<string> = process.env): AppConfig {
         ? 'postgres'
         : env.PERSISTENCE_MODE === 'memory'
           ? 'memory'
-          : 'file',
+          : env.PERSISTENCE_MODE === 'file'
+            ? 'file'
+            : env.DATABASE_URL
+              ? 'postgres'
+              : 'file',
     dataDir: env.DATA_DIR ?? '.data',
     githubMode: env.GITHUB_MODE === 'live' ? 'live' : 'mock',
     billingMode: env.BILLING_MODE === 'live' ? 'live' : 'mock',
@@ -73,5 +77,8 @@ export function assertProductionConfig(config: AppConfig, env: NodeJS.Dict<strin
   }
   if (config.localSessionSecret.startsWith('dev-')) {
     throw new Error('LOCAL_SESSION_SECRET must be rotated for production');
+  }
+  if (config.persistenceMode !== 'postgres' || !env.DATABASE_URL) {
+    throw new Error('Production requires PERSISTENCE_MODE=postgres and DATABASE_URL');
   }
 }

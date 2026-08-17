@@ -1,10 +1,6 @@
-import {
-  grantFromPlan,
-  hashTaskRevision,
-  type TaskRevisionFields,
-} from '@multiplayer/domain';
-import { createId } from './ids.js';
-import { hashPassword, MultiplayerApp } from './app.js';
+import { type TaskRevisionFields } from '@multiplayer/domain';
+import { MultiplayerApp } from './app.js';
+import type { AppContract } from './contract.js';
 import { emptyDatabase } from './models.js';
 
 const PASSWORD = 'password123';
@@ -28,48 +24,37 @@ function fields(over: Partial<TaskRevisionFields> = {}): TaskRevisionFields {
   };
 }
 
-export async function seedApp(app = new MultiplayerApp(emptyDatabase())): Promise<MultiplayerApp> {
-  const at = Date.now();
+export async function seedApp(): Promise<MultiplayerApp>;
+export async function seedApp<T extends AppContract>(app: T): Promise<T>;
+export async function seedApp(app?: AppContract): Promise<AppContract> {
+  const target = app ?? new MultiplayerApp(emptyDatabase());
   const users = [
-    ['alice', 'alice@local.test', 'Alice Builder', false],
-    ['bob', 'bob@local.test', 'Bob Maintainer', false],
-    ['founder', 'founder@local.test', 'Founder Chen', false],
-    ['sponsor', 'sponsor@local.test', 'Sable Sponsor', false],
-    ['moderator', 'moderator@local.test', 'Mod Rivera', true],
-    ['observer', 'observer@local.test', 'Omar Observer', false],
-    ['reviewer', 'reviewer@local.test', 'Rae Reviewer', false],
-    ['private-member', 'member@aster.test', 'Aster Member', false],
+    ['alice', 'alice@local.test', 'Alice Builder', false, false],
+    ['bob', 'bob@local.test', 'Bob Maintainer', false, false],
+    ['founder', 'founder@local.test', 'Founder Chen', false, false],
+    ['sponsor', 'sponsor@local.test', 'Sable Sponsor', false, true],
+    ['moderator', 'moderator@local.test', 'Mod Rivera', true, false],
+    ['observer', 'observer@local.test', 'Omar Observer', false, false],
+    ['reviewer', 'reviewer@local.test', 'Rae Reviewer', false, false],
+    ['private-member', 'member@aster.test', 'Aster Member', false, false],
   ] as const;
 
-  const passwordHash = hashPassword(PASSWORD);
-  for (const [username, email, displayName, isPlatformAdmin] of users) {
-    app.db.users.push({
+  for (const [username, email, displayName, isPlatformAdmin, isJamHost] of users) {
+    await target.createLocalUser({
       id: `usr_${username}`,
       email,
       username,
       displayName,
-      passwordHash,
+      password: PASSWORD,
       bio: `${displayName} on MULTIPLAYER`,
-      locale: 'en',
       isPlatformAdmin,
-      isJamHost: username === 'sponsor',
-      createdAt: at,
+      isJamHost,
     });
-    app.db.grants.push(
-      ...grantFromPlan({
-        id: createId('grn'),
-        source: 'personal_plan',
-        planKey: username === 'bob' ? 'builder_plus' : 'personal_free',
-        subjectType: 'user',
-        subjectId: `usr_${username}`,
-        startsAt: 0,
-        expiresAt: null,
-      }),
-    );
   }
+  await target.applyPlan('usr_bob', 'user', 'usr_bob', 'builder_plus');
 
-  const org = app.createOrganization('usr_founder', { name: 'Aster Labs', slug: 'aster-labs' });
-  app.applyPlan('usr_founder', 'organization', org.id, 'project_scale');
+  const org = await target.createOrganization('usr_founder', { name: 'Aster Labs', slug: 'aster-labs' });
+  await target.applyPlan('usr_founder', 'organization', org.id, 'project_scale');
 
   const catalog = [
     {
@@ -122,7 +107,7 @@ export async function seedApp(app = new MultiplayerApp(emptyDatabase())): Promis
   const created = [];
   for (const item of catalog) {
     created.push(
-      app.createProject(item.owner, {
+      await target.createProject(item.owner, {
         name: item.name,
         slug: item.slug,
         tagline: item.tagline,
@@ -134,7 +119,7 @@ export async function seedApp(app = new MultiplayerApp(emptyDatabase())): Promis
     );
   }
 
-  const aster = app.createProject('usr_founder', {
+  const aster = await target.createProject('usr_founder', {
     name: 'Project Aster',
     slug: 'project-aster',
     tagline: 'Private commercial launch system.',
@@ -144,85 +129,64 @@ export async function seedApp(app = new MultiplayerApp(emptyDatabase())): Promis
     organizationId: org.id,
     category: 'startup',
   });
-  app.applyPlan('usr_founder', 'project', aster.id, 'project_scale');
+  await target.applyPlan('usr_founder', 'project', aster.id, 'project_scale');
 
   const neon = created[0]!;
-  app.db.projectMembers.push({
-    projectId: neon.id,
-    userId: 'usr_reviewer',
-    role: 'REVIEWER',
-    sponsored: false,
-    createdAt: at,
-  });
-  app.db.projectMembers.push({
-    projectId: neon.id,
-    userId: 'usr_observer',
-    role: 'OBSERVER',
-    sponsored: false,
-    createdAt: at,
-  });
+  const reviewerInvite = await target.inviteToProject(
+    'usr_bob',
+    neon.id,
+    'reviewer@local.test',
+    'REVIEWER',
+  );
+  await target.acceptInvite('usr_reviewer', reviewerInvite.token);
+  const observerInvite = await target.inviteToProject(
+    'usr_bob',
+    neon.id,
+    'observer@local.test',
+    'OBSERVER',
+  );
+  await target.acceptInvite('usr_observer', observerInvite.token);
 
-  const flora = fields();
-  const revisionHash = await hashTaskRevision(flora);
-  app.db.tasks.push({
-    id: 'tsk_flora',
-    projectId: neon.id,
-    title: flora.title,
-    status: 'READY',
-    revision: 4,
-    revisionId: 'trev_4',
-    revisionHash,
-    fields: flora,
-    createdAt: at,
-  });
+  await target.createTask('usr_bob', neon.id, fields());
 
-  const general = app.db.channels.find((c) => c.projectId === neon.id && c.name === 'current-build');
+  const workspace = await target.loadProjectWorkspace(neon.slug, 'usr_bob');
+  const general = workspace.channels.find((channel) => channel.name === 'current-build');
   if (general) {
-    app.db.messages.push({
-      id: createId('msg'),
-      projectId: neon.id,
-      channelId: general.id,
-      authorUserId: 'usr_bob',
-      authorType: 'HUMAN',
-      body: 'Welcome to the Neon Colony current-build room. Pledges need an exact task revision.',
-      createdAt: at,
-      deletedAt: null,
-      nonce: 'seed-1',
-    });
+    await target.postMessage(
+      'usr_bob',
+      general.id,
+      'Welcome to the Neon Colony current-build room. Pledges need an exact task revision.',
+      'seed-1',
+    );
   }
 
-  app.db.proposals.push({
-    id: 'prp_eco',
-    projectId: neon.id,
-    authorUserId: 'usr_bob',
-    title: 'Autonomous Alien Ecosystems',
-    body: 'Should flora become a simulated ecosystem before combat systems?',
-    status: 'VOTING',
-    revision: 1,
-    createdAt: at,
-  });
+  const proposal = await target.createProposal(
+    'usr_bob',
+    neon.id,
+    'Autonomous Alien Ecosystems',
+    'Should flora become a simulated ecosystem before combat systems?',
+  );
+  await target.openVote('usr_bob', proposal.id);
 
-  app.db.releases.push({
-    id: createId('rel'),
-    projectId: neon.id,
+  await target.createRelease('usr_bob', neon.id, {
     title: 'Night Market 0.3',
     tag: 'v0.3.0',
     body: 'Playable district preview.',
-    createdAt: at,
   });
 
-  const jam = app.createJam('usr_sponsor', {
+  const at = Date.now();
+  const jam = await target.createJam('usr_sponsor', {
     slug: 'agentic-game-jam-2026',
     name: 'Agentic Game Jam 2026',
     description: 'Build a playable game with humans and local agents.',
     startsAt: at - 86400_000,
     endsAt: at + 14 * 86400_000,
   });
-  app.addJamTrack('usr_sponsor', jam.id, 'Systems');
-  app.addJamTrack('usr_sponsor', jam.id, 'Narrative');
-  app.addJamTrack('usr_sponsor', jam.id, 'Tools');
+  await target.addJamTrack('usr_sponsor', jam.id, 'Systems');
+  await target.addJamTrack('usr_sponsor', jam.id, 'Narrative');
+  await target.addJamTrack('usr_sponsor', jam.id, 'Tools');
 
-  return app;
+  return target;
 }
 
 export const DEMO_PASSWORD = PASSWORD;

@@ -15,7 +15,7 @@ export default async function ProjectLayout({
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { project, channels, members, rail } = loadOrNotFound(() =>
+  const { project, channels, members, rail } = await loadOrNotFound(() =>
     loadProjectWorkspace(app, projectSlug, user?.id ?? null),
   );
   const links: Array<[string, string]> = [

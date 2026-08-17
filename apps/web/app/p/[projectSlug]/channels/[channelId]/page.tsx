@@ -9,7 +9,7 @@ async function send(formData: FormData) {
   const body = String(formData.get('body'));
   const user = await requireActor();
   const app = await getApp();
-  loadOrNotFound(() => app.postMessage(user.id, channelId, body));
+  await loadOrNotFound(() => app.postMessage(user.id, channelId, body));
   await saveApp(app);
 }
 
@@ -21,7 +21,7 @@ export default async function ChannelPage({
   const { projectSlug, channelId } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { channel, messages } = loadOrNotFound(() =>
+  const { channel, messages } = await loadOrNotFound(() =>
     getScopedChannel(app, projectSlug, channelId, user?.id ?? null),
   );
   return (

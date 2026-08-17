@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { DomainError, type ExecutionManifest } from '@multiplayer/domain';
-import type { MultiplayerApp } from '@multiplayer/server';
+import type { AppContract } from '@multiplayer/server';
 
 const execFileAsync = promisify(execFile);
 
@@ -61,7 +61,7 @@ export function parseProviderLimit(text: string): boolean {
 }
 
 export async function executeSimulatedRun(
-  app: MultiplayerApp,
+  app: AppContract,
   input: { runnerId: string; token: string; manifest: ExecutionManifest; digest: string },
 ): Promise<{ status: string; events: string[] }> {
   assertNoSecretsInPayload({
@@ -71,18 +71,23 @@ export async function executeSimulatedRun(
   });
   const claimed = await app.claimLease(input.runnerId, input.token, input.digest);
   if (!claimed.run) throw new DomainError('NOT_FOUND', 'Run missing after lease claim');
-  app.markRunRunning(claimed.run.id);
-  app.appendRunEvent(claimed.run.id, 'adapter', 'simulated');
-  app.checkpointRun(claimed.run.id, 'workspace-ready');
-  const completed = await app.completeSimulatedRun(claimed.run.id);
+  await app.markRunRunning(claimed.run.id, input.token);
+  await app.appendRunEvent(claimed.run.id, 'adapter', 'simulated', input.token);
+  await app.checkpointRun(claimed.run.id, 'workspace-ready', input.token);
+  const completed = await app.completeSimulatedRun(claimed.run.id, input.token);
+  const projects = await app.searchProjects(null);
+  const project = projects.find((item) => item.id === claimed.run!.projectId);
+  const events = project
+    ? (await app.getScopedRunView(project.slug, claimed.run.id, null)).events.map((event) => event.type)
+    : [];
   return {
     status: completed.run.status,
-    events: app.db.runEvents.filter((event) => event.runId === claimed.run!.id).map((event) => event.type),
+    events,
   };
 }
 
 export async function executeCodexAdapter(
-  app: MultiplayerApp,
+  app: AppContract,
   input: {
     runnerId: string;
     token: string;
@@ -99,14 +104,14 @@ export async function executeCodexAdapter(
   }
   const claimed = await app.claimLease(input.runnerId, input.token, input.digest);
   if (!claimed.run) throw new DomainError('NOT_FOUND', 'Run missing');
-  app.markRunRunning(claimed.run.id);
+  await app.markRunRunning(claimed.run.id, input.token);
   const invocation = input.invoke ?? (async () => ({ output: 'simulated because host invoke is not wired' }));
   const result = await invocation(detection.binary, input.manifest);
   if (parseProviderLimit(result.output)) {
-    app.checkpointRun(claimed.run.id, 'provider-limit');
-    app.blockProviderLimit(claimed.run.id, result.output.slice(0, 280));
+    await app.checkpointRun(claimed.run.id, 'provider-limit', input.token);
+    await app.blockProviderLimit(claimed.run.id, result.output.slice(0, 280), input.token);
     return { status: 'BLOCKED_PROVIDER_LIMIT', usedSimulatedFallback: false };
   }
-  await app.completeSimulatedRun(claimed.run.id);
+  await app.completeSimulatedRun(claimed.run.id, input.token);
   return { status: 'COMPLETED', usedSimulatedFallback: false };
 }

@@ -14,15 +14,18 @@
   },
   "dependencies": {
     "@multiplayer/billing": "workspace:*",
+    "@multiplayer/db": "workspace:*",
     "@multiplayer/domain": "workspace:*",
     "@multiplayer/github": "workspace:*",
     "@multiplayer/image-gen": "workspace:*",
     "@multiplayer/realtime": "workspace:*",
-    "@multiplayer/storage": "workspace:*"
+    "@multiplayer/storage": "workspace:*",
+    "pg": "8.23.0"
   },
   "devDependencies": {
     "@multiplayer/eslint-config": "workspace:*",
     "@types/node": "24.3.0",
+    "@types/pg": "8.21.0",
     "eslint": "9.39.5",
     "typescript": "5.9.2",
     "vitest": "3.2.7"

@@ -8,7 +8,7 @@ async function voteAction(formData: FormData) {
   'use server';
   const user = await requireActor();
   const app = await getApp();
-  loadOrNotFound(() => app.vote(user.id, String(formData.get('proposalId')), String(formData.get('option'))));
+  await loadOrNotFound(() => app.vote(user.id, String(formData.get('proposalId')), String(formData.get('option'))));
   await saveApp(app);
 }
 
@@ -16,7 +16,7 @@ async function openVoteAction(formData: FormData) {
   'use server';
   const user = await requireActor();
   const app = await getApp();
-  loadOrNotFound(() => app.openVote(user.id, String(formData.get('proposalId'))));
+  await loadOrNotFound(() => app.openVote(user.id, String(formData.get('proposalId'))));
   await saveApp(app);
 }
 
@@ -24,7 +24,7 @@ async function decideAction(formData: FormData) {
   'use server';
   const user = await requireActor();
   const app = await getApp();
-  loadOrNotFound(() =>
+  await loadOrNotFound(() =>
     app.decideProposal(user.id, String(formData.get('proposalId')), formData.get('approved') === 'yes'),
   );
   await saveApp(app);
@@ -36,7 +36,7 @@ async function toTaskAction(formData: FormData) {
   const app = await getApp();
   const slug = String(formData.get('slug'));
   const proposalId = String(formData.get('proposalId'));
-  const { project, proposal } = loadOrNotFound(() => app.getScopedProposal(slug, proposalId, user.id));
+  const { project, proposal } = await loadOrNotFound(() => app.getScopedProposal(slug, proposalId, user.id));
   const task = await loadOrNotFoundAsync(() =>
     app.createTask(user.id, project.id, {
       title: proposal.title,
@@ -66,7 +66,7 @@ export default async function ProposalPage({
   const { projectSlug, proposalId } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { proposal, yes, no, votes, canMaintain } = loadOrNotFound(() =>
+  const { proposal, yes, no, votes, canMaintain } = await loadOrNotFound(() =>
     getScopedProposalView(app, projectSlug, proposalId, user?.id ?? null),
   );
   return (

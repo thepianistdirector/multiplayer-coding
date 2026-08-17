@@ -11,7 +11,7 @@ export default async function ReleasePage({
   const { projectSlug, releaseId } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { release } = loadOrNotFound(() => getScopedRelease(app, projectSlug, releaseId, user?.id ?? null));
+  const { release } = await loadOrNotFound(() => getScopedRelease(app, projectSlug, releaseId, user?.id ?? null));
   return (
     <main className="p-6">
       <h1 className="text-2xl font-semibold">{release.title}</h1>

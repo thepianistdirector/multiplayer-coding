@@ -8,7 +8,7 @@ export default async function ProposalsPage({ params }: { params: Promise<{ proj
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { proposals } = loadOrNotFound(() => listProjectProposals(app, projectSlug, user?.id ?? null));
+  const { proposals } = await loadOrNotFound(() => listProjectProposals(app, projectSlug, user?.id ?? null));
   return (
     <main className="p-6">
       <div className="flex items-center justify-between">

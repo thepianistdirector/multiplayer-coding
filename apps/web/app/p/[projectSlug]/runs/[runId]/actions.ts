@@ -11,9 +11,9 @@ export async function cancelRun(formData: FormData): Promise<void> {
   const app = await getApp();
   const slug = String(formData.get('slug'));
   const runId = String(formData.get('runId'));
-  loadOrNotFound(() => {
-    app.getScopedRun(slug, runId, user.id);
-    app.cancelRun(user.id, runId);
+  await loadOrNotFound(async () => {
+    await app.getScopedRun(slug, runId, user.id);
+    await app.cancelRun(user.id, runId);
   });
   await saveApp(app);
 }
@@ -23,7 +23,7 @@ export async function startSim(formData: FormData): Promise<void> {
   const app = await getApp();
   const runId = String(formData.get('runId'));
   const slug = String(formData.get('slug'));
-  const { run, lease, manifest } = loadOrNotFound(() => getRunExecution(app, slug, runId, user.id));
+  const { run, lease, manifest } = await loadOrNotFound(() => getRunExecution(app, slug, runId, user.id));
   if (!lease || !manifest) return;
   const token = String(formData.get('token') ?? '');
   await loadOrNotFoundAsync(async () => {
@@ -35,7 +35,7 @@ export async function startSim(formData: FormData): Promise<void> {
         digest: manifest.digest,
       });
     } else if (run.status === 'LEASED' || run.status === 'STARTING' || run.status === 'RUNNING') {
-      app.markRunRunning(run.id);
+      await app.markRunRunning(run.id);
       await app.completeSimulatedRun(run.id);
     }
   });

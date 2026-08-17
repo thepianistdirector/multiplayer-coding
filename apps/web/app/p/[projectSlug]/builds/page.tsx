@@ -9,9 +9,9 @@ async function activate(formData: FormData) {
   const user = await requireActor();
   const app = await getApp();
   const slug = String(formData.get('slug'));
-  loadOrNotFound(() => {
-    const project = app.getPublicProject(slug, user.id);
-    app.activateBuildSlot(user.id, project.id, String(formData.get('title') || 'New workstream'));
+  await loadOrNotFound(async () => {
+    const project = await app.getPublicProject(slug, user.id);
+    await app.activateBuildSlot(user.id, project.id, String(formData.get('title') || 'New workstream'));
   });
   await saveApp(app);
 }
@@ -20,7 +20,7 @@ export default async function BuildsPage({ params }: { params: Promise<{ project
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { slots, activeCount, max } = loadOrNotFound(() =>
+  const { slots, activeCount, max } = await loadOrNotFound(() =>
     listProjectBuildSlots(app, projectSlug, user?.id ?? null),
   );
   return (

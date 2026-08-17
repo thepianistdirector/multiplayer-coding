@@ -4,7 +4,7 @@ import { getApp } from '../lib/app-instance';
 
 export default async function LandingPage() {
   const app = await getApp();
-  const projects = app.searchProjects(null).slice(0, 4);
+  const projects = (await app.searchProjects(null)).slice(0, 4);
   const name = process.env.NEXT_PUBLIC_APP_NAME ?? 'MULTIPLAYER';
   return (
     <main>

@@ -18,7 +18,7 @@ describe('password hashing', () => {
     expect(verifyPassword(password, 'not-a-hash')).toBe(false);
   });
 
-  it('signs in with a correct password and rejects a wrong one', () => {
+  it('signs in with a correct password and rejects a wrong one', async () => {
     const app = new MultiplayerApp();
     const password = 'secret-pass';
     const stored = hashPassword(password);
@@ -34,9 +34,9 @@ describe('password hashing', () => {
       createdAt: 1,
     });
     expect(stored).not.toContain(password);
-    expect(() => app.signIn('t@local.test', 'nope')).toThrow(DomainError);
-    expect(() => app.signIn('t@local.test', 'nope')).toThrow(/Invalid credentials/);
-    const session = app.signIn('t@local.test', password);
+    await expect(app.signIn('t@local.test', 'nope')).rejects.toThrow(DomainError);
+    await expect(app.signIn('t@local.test', 'nope')).rejects.toThrow(/Invalid credentials/);
+    const session = await app.signIn('t@local.test', password);
     expect(session.user.id).toBe('usr_t');
     expect(session.token).toBeTruthy();
   });
@@ -51,10 +51,10 @@ describe('password hashing', () => {
     expect(verifyPassword('password', short)).toBe(false);
   });
 
-  it('signIn runs a dummy verify when the email is unknown', () => {
+  it('signIn runs a dummy verify when the email is unknown', async () => {
     const app = new MultiplayerApp();
-    expect(() => app.signIn('nobody@local.test', 'whatever')).toThrow(DomainError);
-    expect(() => app.signIn('nobody@local.test', 'whatever')).toThrow(/Invalid credentials/);
+    await expect(app.signIn('nobody@local.test', 'whatever')).rejects.toThrow(DomainError);
+    await expect(app.signIn('nobody@local.test', 'whatever')).rejects.toThrow(/Invalid credentials/);
   });
 });
 

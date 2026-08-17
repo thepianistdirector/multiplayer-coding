@@ -6,7 +6,7 @@ import { getPublicProfile } from '../../../lib/scoped';
 export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
   const app = await getApp();
-  const profile = loadOrNotFound(() => getPublicProfile(app, username));
+  const profile = await loadOrNotFound(() => getPublicProfile(app, username));
   return (
     <main className="p-6">
       <h1 className="text-2xl font-semibold">{profile.displayName}</h1>

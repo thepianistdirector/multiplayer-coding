@@ -63,6 +63,23 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: multiplayer
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d multiplayer"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/multiplayer
+      TEST_PG_URL: postgres://postgres:postgres@localhost:5432/multiplayer_w
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -73,7 +90,18 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test:integration
+      - name: Integration (file)
+        run: pnpm test:integration
+      - name: Migrate Postgres
+        run: pnpm db:reset
+      - name: Integration (Postgres)
+        env:
+          TEST_PG: '1'
+        run: pnpm test:integration -- --fileParallelism=false
+      - name: RLS matrix
+        env:
+          TEST_PG: '1'
+        run: pnpm --filter @multiplayer/server exec vitest run tests/rls-matrix.pg.test.ts --fileParallelism=false
 
   web-build:
     runs-on: ubuntu-latest

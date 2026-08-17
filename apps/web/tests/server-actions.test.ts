@@ -62,12 +62,12 @@ async function createRun(
         maxExecutionPermissions: ['workspace-write'],
         expectedArtifactType: 'pull_request',
       });
-  const runner = app.pairRunner(actorId, {
+  const runner = await app.pairRunner(actorId, {
     name: 'Test runner',
     ownership: 'PERSONAL',
     publicKey: `pk-${actorId}`,
   });
-  const pledge = app.offerPledge(actorId, {
+  const pledge = await app.offerPledge(actorId, {
     taskId: task.id,
     runnerId: runner.id,
     adapter: 'simulated',
@@ -91,9 +91,11 @@ beforeEach(() => {
 test('startSim without a session redirects to sign-in and does not mutate the run', async () => {
   const app = await seedApp();
   const neon = app.db.projects.find((item) => item.slug === 'neon-colony')!;
-  app.joinCommunity('usr_alice', neon.id);
-  app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-  const run = await createRun(app, 'usr_alice', 'usr_bob', 'neon-colony', 'tsk_flora');
+  await app.joinCommunity('usr_alice', neon.id);
+  await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+  const { tasks } = await app.listProjectTasks('neon-colony', 'usr_bob');
+  const flora = tasks.find((task) => task.title.toLowerCase().includes('flora'));
+  const run = await createRun(app, 'usr_alice', 'usr_bob', 'neon-colony', flora?.id);
   const statusBefore = app.db.runs.find((item) => item.id === run.id)!.status;
   state.app = app;
   state.token = null;
@@ -109,7 +111,7 @@ test('outsider startSim on a private project run is a generic 404 and does not m
   const run = await createRun(app, 'usr_founder', 'usr_founder', 'project-aster');
   const statusBefore = app.db.runs.find((item) => item.id === run.id)!.status;
   state.app = app;
-  state.token = app.signIn('alice@local.test', DEMO_PASSWORD).token;
+  state.token = (await app.signIn('alice@local.test', DEMO_PASSWORD)).token;
 
   const { error, digest } = await thrown(() => startSim(runForm('project-aster', run.id)));
   expect(error).not.toBeInstanceOf(DomainError);
@@ -121,7 +123,7 @@ test('outsider cancelRun on a private project collapses to 404, never PRIVATE_PR
   const app = await seedApp();
   const run = await createRun(app, 'usr_founder', 'usr_founder', 'project-aster');
   state.app = app;
-  state.token = app.signIn('alice@local.test', DEMO_PASSWORD).token;
+  state.token = (await app.signIn('alice@local.test', DEMO_PASSWORD)).token;
 
   const { error, digest } = await thrown(() => cancelRun(runForm('project-aster', run.id)));
   expect(error).not.toBeInstanceOf(DomainError);
@@ -132,11 +134,13 @@ test('outsider cancelRun on a private project collapses to 404, never PRIVATE_PR
 test('member with capability can cancel through the action', async () => {
   const app = await seedApp();
   const neon = app.db.projects.find((item) => item.slug === 'neon-colony')!;
-  app.joinCommunity('usr_alice', neon.id);
-  app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-  const run = await createRun(app, 'usr_alice', 'usr_bob', 'neon-colony', 'tsk_flora');
+  await app.joinCommunity('usr_alice', neon.id);
+  await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
+  const { tasks } = await app.listProjectTasks('neon-colony', 'usr_bob');
+  const flora = tasks.find((task) => task.title.toLowerCase().includes('flora'));
+  const run = await createRun(app, 'usr_alice', 'usr_bob', 'neon-colony', flora?.id);
   state.app = app;
-  state.token = app.signIn('bob@local.test', DEMO_PASSWORD).token;
+  state.token = (await app.signIn('bob@local.test', DEMO_PASSWORD)).token;
 
   await cancelRun(runForm('neon-colony', run.id));
   expect(app.db.runs.find((item) => item.id === run.id)!.status).toBe('CANCELLED');
