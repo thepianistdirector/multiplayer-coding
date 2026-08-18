@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
@@ -24,10 +25,12 @@ export const users = pgTable(
     isPlatformAdmin: boolean('is_platform_admin').notNull().default(false),
     isJamHost: boolean('is_jam_host').notNull().default(false),
     createdAt: epochMs('created_at').notNull(),
+    usernameClaimedAt: epochMs('username_claimed_at'),
   },
   (table) => [
     uniqueIndex('users_email_idx').on(table.email),
     uniqueIndex('users_username_idx').on(table.username),
+    uniqueIndex('users_username_lower_idx').on(sql`lower(${table.username})`),
   ],
 );
 
@@ -41,6 +44,11 @@ export const sessions = pgTable(
     token: text('token').notNull(),
     createdAt: epochMs('created_at').notNull(),
     expiresAt: epochMs('expires_at').notNull(),
+    revokedAt: epochMs('revoked_at'),
+    lastUsedAt: epochMs('last_used_at'),
+    reauthenticatedAt: epochMs('reauthenticated_at'),
+    ip: text('ip'),
+    userAgent: text('user_agent'),
   },
   (table) => [uniqueIndex('sessions_token_idx').on(table.token)],
 );
@@ -124,6 +132,11 @@ export const invites = pgTable(
     role: text('role').notNull(),
     token: text('token').notNull(),
     createdAt: epochMs('created_at').notNull(),
+    createdByUserId: text('created_by_user_id').references(() => users.id),
+    expiresAt: epochMs('expires_at'),
+    acceptedAt: epochMs('accepted_at'),
+    acceptedByUserId: text('accepted_by_user_id').references(() => users.id),
+    revokedAt: epochMs('revoked_at'),
   },
   (table) => [uniqueIndex('invites_token_idx').on(table.token)],
 );
@@ -538,6 +551,114 @@ export const outbox = pgTable('outbox', {
   lastError: text('last_error'),
 });
 
+export const oauthIdentities = pgTable(
+  'oauth_identities',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    providerUserId: text('provider_user_id').notNull(),
+    login: text('login').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('oauth_identities_provider_user_idx').on(table.provider, table.providerUserId),
+  ],
+);
+
+export const oauthStates = pgTable(
+  'oauth_states',
+  {
+    id: text('id').primaryKey(),
+    stateHash: text('state_hash').notNull(),
+    provider: text('provider').notNull(),
+    purpose: text('purpose').notNull(),
+    sessionId: text('session_id').references(() => sessions.id, { onDelete: 'set null' }),
+    redirectTo: text('redirect_to').notNull(),
+    codeVerifier: text('code_verifier').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+    expiresAt: epochMs('expires_at').notNull(),
+    consumedAt: epochMs('consumed_at'),
+  },
+  (table) => [uniqueIndex('oauth_states_state_hash_idx').on(table.stateHash)],
+);
+
+export const magicLinkTokens = pgTable(
+  'magic_link_tokens',
+  {
+    id: text('id').primaryKey(),
+    email: text('email').notNull(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
+    purpose: text('purpose').notNull(),
+    sessionId: text('session_id').references(() => sessions.id, { onDelete: 'set null' }),
+    redirectTo: text('redirect_to').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+    expiresAt: epochMs('expires_at').notNull(),
+    consumedAt: epochMs('consumed_at'),
+  },
+  (table) => [uniqueIndex('magic_link_tokens_token_hash_idx').on(table.tokenHash)],
+);
+
+export const refreshTokens = pgTable(
+  'refresh_tokens',
+  {
+    id: text('id').primaryKey(),
+    sessionId: text('session_id')
+      .notNull()
+      .references(() => sessions.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+    expiresAt: epochMs('expires_at').notNull(),
+    consumedAt: epochMs('consumed_at'),
+  },
+  (table) => [uniqueIndex('refresh_tokens_token_hash_idx').on(table.tokenHash)],
+);
+
+export const projectJoinLinks = pgTable(
+  'project_join_links',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    createdByUserId: text('created_by_user_id')
+      .notNull()
+      .references(() => users.id),
+    createdAt: epochMs('created_at').notNull(),
+    expiresAt: epochMs('expires_at').notNull(),
+    revokedAt: epochMs('revoked_at'),
+  },
+  (table) => [uniqueIndex('project_join_links_token_hash_idx').on(table.tokenHash)],
+);
+
+export const joinRequests = pgTable(
+  'join_requests',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    message: text('message').notNull().default(''),
+    status: text('status').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+    decidedAt: epochMs('decided_at'),
+    decidedByUserId: text('decided_by_user_id').references(() => users.id),
+  },
+  (table) => [
+    // Uniqueness only among PENDING rows: a user may re-request after a denial.
+    uniqueIndex('join_requests_pending_idx')
+      .on(table.projectId, table.userId)
+      .where(sql`${table.status} = 'PENDING'`),
+  ],
+);
+
 export const schema = {
   users,
   sessions,
@@ -578,6 +699,12 @@ export const schema = {
   auditLog,
   emails,
   outbox,
+  oauthIdentities,
+  oauthStates,
+  magicLinkTokens,
+  refreshTokens,
+  projectJoinLinks,
+  joinRequests,
 };
 
 export const TENANT_TABLES = [
@@ -620,4 +747,10 @@ export const TENANT_TABLES = [
   'audit_log',
   'emails',
   'outbox',
+  'oauth_identities',
+  'oauth_states',
+  'magic_link_tokens',
+  'refresh_tokens',
+  'project_join_links',
+  'join_requests',
 ] as const;

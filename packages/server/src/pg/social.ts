@@ -54,6 +54,12 @@ export async function inviteToProject(
   return withActor(ctx.pool, actorId, async (tx) => {
     const project = await loadProjectById(tx, projectId);
     await requireCapPg(tx, actorId, projectId, 'project.invite');
+    // Ownership is never grantable through invites (parity with
+    // MultiplayerApp). Runs after the capability gate so unauthorized callers
+    // see the same collapsed errors on both backends.
+    if (role === 'OWNER') {
+      throw new DomainError('INVALID_STATE', 'Cannot invite as owner');
+    }
     const invite: ProjectInvite = {
       id: createId('inv'),
       projectId,
@@ -87,7 +93,8 @@ export async function acceptInvite(
 ): Promise<ProjectInvite> {
   return withActor(ctx.pool, userId, async (tx) => {
     const invite = await lookupInviteByToken(tx, token);
-    if (!invite) throw new DomainError('NOT_FOUND', 'Invite not found');
+    // Legacy OWNER-role invites (pre-guard rows) must never mint an owner.
+    if (!invite || invite.role === 'OWNER') throw new DomainError('NOT_FOUND', 'Invite not found');
     const user = await loadUser(tx, userId);
     if (user.email !== invite.email) throw new DomainError('FORBIDDEN', 'Invite email mismatch');
     const existing = await findProjectMember(tx, invite.projectId, userId);

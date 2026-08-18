@@ -20,6 +20,7 @@ import type {
   JamTrack,
   Notification,
   Organization,
+  JoinRequest,
   Project,
   ProjectInvite,
   ProjectMember,
@@ -33,11 +34,13 @@ import type {
   User,
 } from './models.js';
 import type {
+  AuthSessionResult,
   CreateLocalUserInput,
   JamDetailView,
   JamSummary,
   OrganizationMembersView,
   ProjectBuildSlotListView,
+  ProjectJoinLinkSummary,
   ProjectHomeView,
   ProjectOverviewView,
   ProjectProposalListView,
@@ -49,6 +52,7 @@ import type {
   PublicProfileView,
   RunExecutionView,
   RunnerSummary,
+  SessionSummary,
   ScopedBuildSlotView,
   ScopedChannelView,
   ScopedProposalView,
@@ -106,8 +110,63 @@ export interface AppContract {
   searchProjects(userId: string | null, query?: string): Promise<Project[]>;
   getPublicProject(slug: string, userId: string | null): Promise<Project>;
   getProjectBySlug(slug: string, userId: string | null): Promise<Project>;
-  signIn(email: string, password: string): Promise<{ token: string; user: User }>;
+  signIn(email: string, password: string): Promise<{ token: string; refreshToken: string; user: User }>;
   sessionUser(token: string | null): Promise<User | null>;
+  beginGitHubOAuth(input: {
+    redirectTo?: string | null;
+    reauthSessionToken?: string | null;
+  }): Promise<{ state: string; authorizeUrl: string }>;
+  completeGitHubOAuth(input: {
+    state: string;
+    code: string;
+    ip?: string | null;
+    userAgent?: string | null;
+  }): Promise<AuthSessionResult>;
+  beginMagicLink(input: {
+    email: string;
+    redirectTo?: string | null;
+    reauthSessionToken?: string | null;
+  }): Promise<{ requested: true }>;
+  completeMagicLink(input: {
+    token: string;
+    ip?: string | null;
+    userAgent?: string | null;
+  }): Promise<AuthSessionResult>;
+  claimUsername(userId: string, username: string): Promise<User>;
+  listSessions(sessionToken: string): Promise<SessionSummary[]>;
+  revokeSession(sessionToken: string, sessionId: string): Promise<void>;
+  revokeOtherSessions(sessionToken: string): Promise<{ revoked: number }>;
+  signOut(sessionToken: string): Promise<void>;
+  refreshSession(refreshToken: string): Promise<{ token: string; refreshToken: string; user: User }>;
+  reauthenticate(sessionToken: string, password: string): Promise<void>;
+  requireRecentReauth(sessionToken: string): Promise<void>;
+  revokeInvite(actorId: string, inviteId: string): Promise<void>;
+  createProjectJoinLink(
+    actorId: string,
+    projectId: string,
+    input?: { expiresInMs?: number },
+  ): Promise<{ id: string; token: string; expiresAt: number }>;
+  revokeProjectJoinLink(actorId: string, projectId: string, linkId: string): Promise<void>;
+  listProjectJoinLinks(actorId: string, projectId: string): Promise<ProjectJoinLinkSummary[]>;
+  joinProjectByLink(
+    userId: string,
+    token: string,
+  ): Promise<{ member: ProjectMember; projectSlug: string }>;
+  requestToJoin(
+    userId: string,
+    projectId: string,
+    input?: { message?: string; linkToken?: string },
+  ): Promise<JoinRequest>;
+  listJoinRequests(actorId: string, projectId: string): Promise<JoinRequest[]>;
+  approveJoinRequest(sessionToken: string, requestId: string): Promise<JoinRequest>;
+  denyJoinRequest(sessionToken: string, requestId: string): Promise<JoinRequest>;
+  setMemberRole(
+    sessionToken: string,
+    projectId: string,
+    userId: string,
+    role: ProjectRole,
+  ): Promise<ProjectMember>;
+  removeMember(sessionToken: string, projectId: string, userId: string): Promise<void>;
   createOrganization(userId: string, input: { name: string; slug: string }): Promise<Organization>;
   createProject(
     userId: string,
@@ -329,12 +388,14 @@ export interface AppContract {
 
 export type { ExecutionManifest };
 export type {
+  AuthSessionResult,
   CreateLocalUserInput,
   JamDetailView,
   JamSummary,
   OrganizationMembersView,
   ProjectBuildSlotListView,
   ProjectHomeView,
+  ProjectJoinLinkSummary,
   ProjectOverviewView,
   ProjectProposalListView,
   ProjectPullListView,
@@ -345,6 +406,7 @@ export type {
   PublicProfileView,
   RunExecutionView,
   RunnerSummary,
+  SessionSummary,
   ScopedBuildSlotView,
   ScopedChannelView,
   ScopedProposalView,

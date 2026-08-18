@@ -57,8 +57,14 @@ function ownerPoolFor(url: string): Pool {
 }
 
 export async function resetPgTables(pool: Pool): Promise<void> {
-  const names = TENANT_TABLES.map((name) => `"${name}"`).join(', ');
-  await pool.query(`TRUNCATE ${names} RESTART IDENTITY CASCADE`);
+  const existing = await pool.query<{ tablename: string }>(
+    `SELECT tablename FROM pg_tables
+     WHERE schemaname = 'public' AND tablename = ANY($1::text[])`,
+    [[...TENANT_TABLES]],
+  );
+  const names = existing.rows.map((row) => `"${row.tablename}"`);
+  if (names.length === 0) return;
+  await pool.query(`TRUNCATE ${names.join(', ')} RESTART IDENTITY CASCADE`);
 }
 
 function appPoolFor(ownerUrl: string): Pool {

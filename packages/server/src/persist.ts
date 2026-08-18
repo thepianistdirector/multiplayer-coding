@@ -22,6 +22,8 @@ export function migrateLegacyPasswordHashes(db: AppDatabase): boolean {
 
 export async function loadDatabase(file: string): Promise<AppDatabase> {
   const raw = await readFile(file, 'utf8');
+  // hydrateDatabase defaults missing Wave-2 arrays/fields (usernameClaimedAt, session
+  // revocation columns, invite expiry, oauth/refresh/join collections).
   const db = hydrateDatabase(JSON.parse(raw) as Partial<AppDatabase>);
   if (migrateLegacyPasswordHashes(db)) {
     await persistDatabase(db, file);

@@ -374,6 +374,9 @@ importers:
       '@multiplayer/billing':
         specifier: workspace:*
         version: link:../billing
+      '@multiplayer/config':
+        specifier: workspace:*
+        version: link:../config
       '@multiplayer/db':
         specifier: workspace:*
         version: link:../db
@@ -393,7 +396,7 @@ importers:
         specifier: workspace:*
         version: link:../storage
       pg:
-        specifier: ^8.23.0
+        specifier: 8.23.0
         version: 8.23.0
     devDependencies:
       '@multiplayer/eslint-config':
@@ -403,7 +406,7 @@ importers:
         specifier: 24.3.0
         version: 24.3.0
       '@types/pg':
-        specifier: ^8.21.0
+        specifier: 8.21.0
         version: 8.21.0
       eslint:
         specifier: 9.39.5

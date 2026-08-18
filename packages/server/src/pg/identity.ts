@@ -3,10 +3,13 @@ import {
   assertOwnedProjectQuota,
   canEnumerateInSearch,
   DomainError,
+  isReservedUsername,
+  isValidUsername,
+  normalizeUsername,
   type Capability,
   type EffectiveEntitlements,
 } from '@multiplayer/domain';
-import { hashPassword, verifyPassword } from '../app.js';
+import { hashPassword } from '../app.js';
 import type { ViewerContext } from '../contract.js';
 import { createId, now } from '../ids.js';
 import type { AppDatabase, Organization, Project, User } from '../models.js';
@@ -26,9 +29,6 @@ import {
   loadPublicProfiles,
   loadUser,
   loadVisibleProjectBySlug,
-  lookupPasswordHashForLogin,
-  lookupSessionUser,
-  lookupUserByEmail,
   mapProject,
   mapProjectMember,
   platformCapabilitiesPg,
@@ -36,7 +36,6 @@ import {
   projectEntitlementsPg,
   projectOrgCapabilitiesPg,
   requireViewPg,
-  setActor,
   UnsupportedError,
   userEntitlementsPg,
   viewerPg,
@@ -44,8 +43,6 @@ import {
 } from './authz.js';
 import type { PgContext } from './client.js';
 import { withActor, withService } from './client.js';
-
-const UNKNOWN_USER_PASSWORD_HASH = hashPassword('__multiplayer_unknown_user__');
 
 const DEFAULT_CHANNELS = ['general', 'current-build', 'proposals', 'releases'] as const;
 
@@ -337,42 +334,16 @@ export async function searchProjects(
   });
 }
 
-export async function signIn(
-  ctx: PgContext,
-  email: string,
-  password: string,
-): Promise<{ token: string; user: User }> {
-  return withActor(ctx.pool, null, async (tx) => {
-    const passwordHash = await lookupPasswordHashForLogin(tx, email);
-    const user = await lookupUserByEmail(tx, email);
-    const ok = verifyPassword(password, passwordHash ?? UNKNOWN_USER_PASSWORD_HASH);
-    if (!user || !ok) {
-      throw new DomainError('UNAUTHORIZED', 'Invalid credentials');
-    }
-    await setActor(tx, user.id);
-    const token = createId('sess');
-    const createdAt = now();
-    await tx.query(
-      `INSERT INTO sessions (id, user_id, token, created_at, expires_at)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [token, user.id, token, createdAt, createdAt + 7 * 24 * 3600_000],
-    );
-    return { token, user: { ...user, passwordHash: passwordHash ?? user.passwordHash } };
-  });
-}
-
-export async function sessionUser(ctx: PgContext, token: string | null): Promise<User | null> {
-  if (!token) return null;
-  return withActor(ctx.pool, null, (tx) => lookupSessionUser(tx, token));
-}
-
 export async function createLocalUser(ctx: PgContext, input: CreateLocalUserInput): Promise<User> {
+  if (!isValidUsername(input.username) || isReservedUsername(input.username)) {
+    throw new DomainError('INVALID_STATE', 'Invalid username');
+  }
   const id = input.id ?? createId('usr');
   const createdAt = now();
   const user: User = {
     id,
     email: input.email,
-    username: input.username,
+    username: normalizeUsername(input.username),
     displayName: input.displayName,
     passwordHash: hashPassword(input.password),
     bio: input.bio ?? `${input.displayName} on MULTIPLAYER`,
@@ -380,14 +351,15 @@ export async function createLocalUser(ctx: PgContext, input: CreateLocalUserInpu
     isPlatformAdmin: input.isPlatformAdmin === true,
     isJamHost: input.isJamHost === true,
     createdAt,
+    usernameClaimedAt: createdAt,
   };
   await withActor(ctx.pool, id, async (tx) => {
     try {
       await tx.query(
         `INSERT INTO users (
            id, email, username, display_name, password_hash, bio, locale,
-           is_platform_admin, is_jam_host, created_at
-         ) VALUES ($1, $2, $3, $4, $5, $6, 'en', $7, $8, $9)`,
+           is_platform_admin, is_jam_host, created_at, username_claimed_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, 'en', $7, $8, $9, $9)`,
         [
           user.id,
           user.email,

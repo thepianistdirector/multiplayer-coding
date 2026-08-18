@@ -197,7 +197,7 @@ describe('authorization and org billing', () => {
     await app.createLocalUser({
       id: 'usr_named_sponsor',
       email: 'named@local.test',
-      username: 'sponsor',
+      username: 'sponsoruser',
       displayName: 'Named',
       password: 'password123',
       isJamHost: false,

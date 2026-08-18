@@ -1,5 +1,35 @@
 import type { ExecutionManifest } from '@multiplayer/domain';
-import type { LedgerEntry, Organization, Project } from './models.js';
+import type { LedgerEntry, Organization, Project, User } from './models.js';
+
+export type { JoinRequest } from './models.js';
+
+export interface AuthSessionResult {
+  token: string;
+  refreshToken: string;
+  user: User;
+  isNewUser: boolean;
+  redirectTo: string;
+}
+
+export interface SessionSummary {
+  id: string;
+  createdAt: number;
+  expiresAt: number;
+  lastUsedAt: number | null;
+  reauthenticatedAt: number | null;
+  ip: string | null;
+  userAgent: string | null;
+  current: boolean;
+}
+
+export interface ProjectJoinLinkSummary {
+  id: string;
+  projectId: string;
+  createdByUserId: string;
+  createdAt: number;
+  expiresAt: number;
+  revokedAt: number | null;
+}
 
 export interface CreateLocalUserInput {
   id?: string;

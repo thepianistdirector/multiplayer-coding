@@ -5,10 +5,13 @@ import type { Project } from '../models.js';
 import type { CreateLocalUserInput } from '../query-types.js';
 import { createServicePool, serviceDatabaseUrl } from '@multiplayer/db';
 import type { PgContext, Pool } from './client.js';
+import * as auth from './auth.js';
 import * as economy from './economy.js';
 import * as execution from './execution.js';
 import * as governance from './governance.js';
 import * as identity from './identity.js';
+import * as membership from './membership.js';
+import * as sessions from './sessions.js';
 import * as social from './social.js';
 
 export interface PgAppOptions {
@@ -102,10 +105,88 @@ export class PgApp implements AppContract {
     return identity.searchProjects(this.ctx(), userId, query);
   }
   signIn(email: string, password: string) {
-    return identity.signIn(this.ctx(), email, password);
+    return sessions.signIn(this.ctx(), email, password);
   }
   sessionUser(token: string | null) {
-    return identity.sessionUser(this.ctx(), token);
+    return sessions.sessionUser(this.ctx(), token);
+  }
+  beginGitHubOAuth(input: { redirectTo?: string | null; reauthSessionToken?: string | null }) {
+    return auth.beginGitHubOAuth(this.ctx(), input);
+  }
+  completeGitHubOAuth(input: {
+    state: string;
+    code: string;
+    ip?: string | null;
+    userAgent?: string | null;
+  }) {
+    return auth.completeGitHubOAuth(this.ctx(), input);
+  }
+  beginMagicLink(input: {
+    email: string;
+    redirectTo?: string | null;
+    reauthSessionToken?: string | null;
+  }) {
+    return auth.beginMagicLink(this.ctx(), input);
+  }
+  completeMagicLink(input: { token: string; ip?: string | null; userAgent?: string | null }) {
+    return auth.completeMagicLink(this.ctx(), input);
+  }
+  claimUsername(userId: string, username: string) {
+    return auth.claimUsername(this.ctx(), userId, username);
+  }
+  listSessions(sessionToken: string) {
+    return sessions.listSessions(this.ctx(), sessionToken);
+  }
+  revokeSession(sessionToken: string, sessionId: string) {
+    return sessions.revokeSession(this.ctx(), sessionToken, sessionId);
+  }
+  revokeOtherSessions(sessionToken: string) {
+    return sessions.revokeOtherSessions(this.ctx(), sessionToken);
+  }
+  signOut(sessionToken: string) {
+    return sessions.signOut(this.ctx(), sessionToken);
+  }
+  refreshSession(refreshToken: string) {
+    return sessions.refreshSession(this.ctx(), refreshToken);
+  }
+  reauthenticate(sessionToken: string, password: string) {
+    return sessions.reauthenticate(this.ctx(), sessionToken, password);
+  }
+  requireRecentReauth(sessionToken: string) {
+    return sessions.requireRecentReauth(this.ctx(), sessionToken);
+  }
+  revokeInvite(actorId: string, inviteId: string) {
+    return membership.revokeInvite(this.ctx(), actorId, inviteId);
+  }
+  createProjectJoinLink(actorId: string, projectId: string, input?: { expiresInMs?: number }) {
+    return membership.createProjectJoinLink(this.ctx(), actorId, projectId, input);
+  }
+  revokeProjectJoinLink(actorId: string, projectId: string, linkId: string) {
+    return membership.revokeProjectJoinLink(this.ctx(), actorId, projectId, linkId);
+  }
+  listProjectJoinLinks(actorId: string, projectId: string) {
+    return membership.listProjectJoinLinks(this.ctx(), actorId, projectId);
+  }
+  joinProjectByLink(userId: string, token: string) {
+    return membership.joinProjectByLink(this.ctx(), userId, token);
+  }
+  requestToJoin(userId: string, projectId: string, input?: { message?: string; linkToken?: string }) {
+    return membership.requestToJoin(this.ctx(), userId, projectId, input);
+  }
+  listJoinRequests(actorId: string, projectId: string) {
+    return membership.listJoinRequests(this.ctx(), actorId, projectId);
+  }
+  approveJoinRequest(sessionToken: string, requestId: string) {
+    return membership.approveJoinRequest(this.ctx(), sessionToken, requestId);
+  }
+  denyJoinRequest(sessionToken: string, requestId: string) {
+    return membership.denyJoinRequest(this.ctx(), sessionToken, requestId);
+  }
+  setMemberRole(sessionToken: string, projectId: string, userId: string, role: ProjectRole) {
+    return membership.setMemberRole(this.ctx(), sessionToken, projectId, userId, role);
+  }
+  removeMember(sessionToken: string, projectId: string, userId: string) {
+    return membership.removeMember(this.ctx(), sessionToken, projectId, userId);
   }
 
   followProject(userId: string, projectId: string) {

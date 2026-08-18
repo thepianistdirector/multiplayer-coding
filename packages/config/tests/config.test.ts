@@ -38,12 +38,32 @@ describe('assertProductionConfig', () => {
     );
   });
 
+  it('throws unsupported in production for AUTH_MODE=supabase', () => {
+    const env = { ...productionSecrets, AUTH_MODE: 'supabase' };
+    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
+      /unsupported: AUTH_MODE=supabase/,
+    );
+  });
+
+  it('throws unsupported in production for AUTH_EMAIL_MODE=live', () => {
+    const env = { ...productionSecrets, AUTH_EMAIL_MODE: 'live' };
+    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
+      /unsupported: AUTH_EMAIL_MODE=live/,
+    );
+  });
+
   it('warns in development for unimplemented live modes and does not throw', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const env = { GITHUB_MODE: 'live', BILLING_MODE: 'live', STORAGE_MODE: 'r2' };
+    const env = {
+      GITHUB_MODE: 'live',
+      BILLING_MODE: 'live',
+      STORAGE_MODE: 'r2',
+      AUTH_MODE: 'supabase',
+      AUTH_EMAIL_MODE: 'live',
+    };
     expect(() => assertProductionConfig(loadConfig(env), env)).not.toThrow();
     expect(warn).toHaveBeenCalledWith(
-      'unsupported: GITHUB_MODE=live, BILLING_MODE=live, STORAGE_MODE=r2 is not implemented',
+      'unsupported: GITHUB_MODE=live, BILLING_MODE=live, STORAGE_MODE=r2, AUTH_MODE=supabase, AUTH_EMAIL_MODE=live is not implemented',
     );
   });
 
@@ -103,5 +123,39 @@ describe('assertProductionConfig', () => {
         DATABASE_URL: 'postgres://postgres:postgres@localhost:54322/multiplayer',
       }).persistenceMode,
     ).toBe('file');
+  });
+
+  it('throws in production when AUTH_GITHUB_MODE=live is missing OAuth secrets', () => {
+    const env = { ...productionSecrets, AUTH_GITHUB_MODE: 'live' };
+    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
+      /AUTH_GITHUB_MODE=live requires GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET/,
+    );
+  });
+
+  it('warns in development when AUTH_GITHUB_MODE=live is missing OAuth secrets', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const env = { AUTH_GITHUB_MODE: 'live' };
+    expect(() => assertProductionConfig(loadConfig(env), env)).not.toThrow();
+    expect(warn).toHaveBeenCalledWith(
+      'AUTH_GITHUB_MODE=live requires GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET',
+    );
+  });
+
+  it('allows AUTH_GITHUB_MODE=live in production when OAuth secrets are set', () => {
+    const env = {
+      ...productionSecrets,
+      AUTH_GITHUB_MODE: 'live',
+      GITHUB_OAUTH_CLIENT_ID: 'client-id',
+      GITHUB_OAUTH_CLIENT_SECRET: 'client-secret',
+    };
+    expect(() => assertProductionConfig(loadConfig(env), env)).not.toThrow();
+    expect(loadConfig(env).authGitHubMode).toBe('live');
+  });
+
+  it('parses AUTH_REDIRECT_ALLOWLIST as a CSV of origins', () => {
+    expect(
+      loadConfig({ AUTH_REDIRECT_ALLOWLIST: 'https://app.example, https://other.example' })
+        .authRedirectAllowlist,
+    ).toEqual(['https://app.example', 'https://other.example']);
   });
 });

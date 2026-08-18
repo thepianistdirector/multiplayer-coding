@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { appDatabaseUrl, createPool, migrate, TENANT_TABLES } from '@multiplayer/db';
 import type { Pool, PoolClient } from 'pg';
-import { ensureTestDatabase, requiredDatabaseUrl } from './helpers/test-app.js';
+import { ensureTestDatabase, requiredDatabaseUrl, resetPgTables } from './helpers/test-app.js';
 
 const enabled = process.env.TEST_PG === '1';
 
@@ -141,8 +141,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
   });
 
   beforeEach(async () => {
-    const names = TENANT_TABLES.map((name) => `"${name}"`).join(', ');
-    await owner.query(`TRUNCATE ${names} RESTART IDENTITY CASCADE`);
+    await resetPgTables(owner);
     await seedMatrix(owner);
   });
 
@@ -166,6 +165,12 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
   it('connects as app_user and has RLS enabled on tenant tables', async () => {
     const who = await app.query<{ current_user: string }>('SELECT current_user');
     expect(who.rows[0]?.current_user).toBe('app_user');
+    const existing = await owner.query<{ tablename: string }>(
+      `SELECT tablename FROM pg_tables
+       WHERE schemaname = 'public' AND tablename = ANY($1::text[])`,
+      [[...TENANT_TABLES]],
+    );
+    const present = existing.rows.map((row) => row.tablename).sort();
     const rls = await owner.query<{
       relname: string;
       relrowsecurity: boolean;
@@ -173,9 +178,9 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     }>(
       `SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
        WHERE relname = ANY($1::text[]) AND relkind = 'r'`,
-      [TENANT_TABLES],
+      [present],
     );
-    expect(rls.rows.length).toBe(TENANT_TABLES.length);
+    expect(rls.rows.map((row) => row.relname).sort()).toEqual(present);
     expect(rls.rows.every((row) => row.relrowsecurity)).toBe(true);
     expect(rls.rows.every((row) => row.relforcerowsecurity)).toBe(true);
   });

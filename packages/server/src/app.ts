@@ -51,8 +51,19 @@ import { createGitHubAdapter, type GitHubAdapter, type NormalizedGitHubEvent } f
 import { createInProcessRealtime, type RealtimeTransport } from '@multiplayer/realtime';
 import { createMemoryObjectStore, type ObjectStore } from '@multiplayer/storage';
 import { createImageGenAdapter, type ImageGenAdapter } from '@multiplayer/image-gen';
+import { loadConfig } from '@multiplayer/config';
 import type { AppContract } from './contract.js';
 import * as queries from './app-queries.js';
+import * as wave2 from './auth/app-methods.js';
+import { isLiveInviteForAccess } from './auth/app-methods.js';
+import { INVITE_TTL_MS } from './auth/constants.js';
+import {
+  createLiveGitHubOAuthProvider,
+  createMockEmailAdapter,
+  createMockGitHubOAuthProvider,
+  type EmailAdapter,
+  type GitHubOAuthProvider,
+} from './auth/index.js';
 import { createId, now } from './ids.js';
 import type { CreateLocalUserInput } from './query-types.js';
 import {
@@ -70,15 +81,27 @@ export interface AppAdapters {
   storage: ObjectStore;
   realtime: RealtimeTransport;
   imageGen: ImageGenAdapter;
+  auth: { github: GitHubOAuthProvider; email: EmailAdapter };
 }
 
 export function defaultAdapters(): AppAdapters {
+  const config = loadConfig();
   return {
     github: createGitHubAdapter({ mode: 'mock' }),
     billing: createBillingAdapter({ mode: 'mock' }),
     storage: createMemoryObjectStore(),
     realtime: createInProcessRealtime(),
     imageGen: createImageGenAdapter({ IMAGE_GENERATION_ENABLED: 'false' }),
+    auth: {
+      github:
+        config.authGitHubMode === 'live'
+          ? createLiveGitHubOAuthProvider({
+              clientId: config.githubOAuthClientId,
+              clientSecret: config.githubOAuthClientSecret,
+            })
+          : createMockGitHubOAuthProvider(),
+      email: createMockEmailAdapter(),
+    },
   };
 }
 
@@ -124,8 +147,11 @@ export class MultiplayerApp implements AppContract {
       ),
       inviteeUserIds: new Set(
         this.db.projectInvites
-          .filter((invite) => invite.projectId === project.id)
-          .map((invite) => this.db.users.find((user) => user.email === invite.email)?.id)
+          .filter((invite) => invite.projectId === project.id && isLiveInviteForAccess(invite))
+          .map(
+            (invite) =>
+              this.db.users.find((user) => user.email.toLowerCase() === invite.email.toLowerCase())?.id,
+          )
           .filter((id): id is string => Boolean(id)),
       ),
     };
@@ -325,28 +351,91 @@ export class MultiplayerApp implements AppContract {
     return await this.getPublicProject(slug, userId);
   }
 
-  async signIn(email: string, password: string): Promise<{ token: string; user: User }> {
-    const user = this.db.users.find((item) => item.email === email);
-    const ok = verifyPassword(password, user?.passwordHash ?? UNKNOWN_USER_PASSWORD_HASH);
-    if (!user || !ok) {
-      throw new DomainError('UNAUTHORIZED', 'Invalid credentials');
-    }
-    const token = createId('sess');
-    this.db.sessions.push({
-      id: token,
-      userId: user.id,
-      token,
-      createdAt: now(),
-      expiresAt: now() + 7 * 24 * 3600_000,
-    });
-    return { token, user };
+  async signIn(email: string, password: string) {
+    return wave2.signIn(this, email, password);
   }
 
-  async sessionUser(token: string | null): Promise<User | null> {
-    if (!token) return null;
-    const session = this.db.sessions.find((item) => item.token === token && item.expiresAt > now());
-    if (!session) return null;
-    return this.db.users.find((item) => item.id === session.userId) ?? null;
+  async sessionUser(token: string | null) {
+    return wave2.sessionUser(this, token);
+  }
+
+  beginGitHubOAuth(input: { redirectTo?: string | null; reauthSessionToken?: string | null }) {
+    return wave2.beginGitHubOAuth(this, input);
+  }
+  completeGitHubOAuth(input: {
+    state: string;
+    code: string;
+    ip?: string | null;
+    userAgent?: string | null;
+  }) {
+    return wave2.completeGitHubOAuth(this, input);
+  }
+  beginMagicLink(input: {
+    email: string;
+    redirectTo?: string | null;
+    reauthSessionToken?: string | null;
+  }) {
+    return wave2.beginMagicLink(this, input);
+  }
+  completeMagicLink(input: { token: string; ip?: string | null; userAgent?: string | null }) {
+    return wave2.completeMagicLink(this, input);
+  }
+  claimUsername(userId: string, username: string) {
+    return wave2.claimUsername(this, userId, username);
+  }
+  listSessions(sessionToken: string) {
+    return wave2.listSessions(this, sessionToken);
+  }
+  revokeSession(sessionToken: string, sessionId: string) {
+    return wave2.revokeSession(this, sessionToken, sessionId);
+  }
+  revokeOtherSessions(sessionToken: string) {
+    return wave2.revokeOtherSessions(this, sessionToken);
+  }
+  signOut(sessionToken: string) {
+    return wave2.signOut(this, sessionToken);
+  }
+  refreshSession(refreshToken: string) {
+    return wave2.refreshSession(this, refreshToken);
+  }
+  reauthenticate(sessionToken: string, password: string) {
+    return wave2.reauthenticate(this, sessionToken, password);
+  }
+  requireRecentReauth(sessionToken: string) {
+    return wave2.requireRecentReauth(this, sessionToken);
+  }
+  revokeInvite(actorId: string, inviteId: string) {
+    return wave2.revokeInvite(this, actorId, inviteId);
+  }
+  createProjectJoinLink(actorId: string, projectId: string, input?: { expiresInMs?: number }) {
+    return wave2.createProjectJoinLink(this, actorId, projectId, input);
+  }
+  revokeProjectJoinLink(actorId: string, projectId: string, linkId: string) {
+    return wave2.revokeProjectJoinLink(this, actorId, projectId, linkId);
+  }
+  listProjectJoinLinks(actorId: string, projectId: string) {
+    return wave2.listProjectJoinLinks(this, actorId, projectId);
+  }
+  joinProjectByLink(userId: string, token: string) {
+    return wave2.joinProjectByLink(this, userId, token);
+  }
+  requestToJoin(userId: string, projectId: string, input?: { message?: string; linkToken?: string }) {
+    return wave2.requestToJoin(this, userId, projectId, input);
+  }
+  listJoinRequests(actorId: string, projectId: string) {
+    return wave2.listJoinRequests(this, actorId, projectId);
+  }
+  approveJoinRequest(sessionToken: string, requestId: string) {
+    return wave2.approveJoinRequest(this, sessionToken, requestId);
+  }
+  denyJoinRequest(sessionToken: string, requestId: string) {
+    return wave2.denyJoinRequest(this, sessionToken, requestId);
+  }
+  setMemberRole(sessionToken: string, projectId: string, userId: string, role: ProjectRole) {
+    return wave2.setMemberRole(this, sessionToken, projectId, userId, role);
+  }
+  removeMember(sessionToken: string, projectId: string, userId: string) {
+    return wave2.removeMember(this, sessionToken, projectId, userId);
   }
 
   async createOrganization(userId: string, input: { name: string; slug: string }) {
@@ -464,7 +553,11 @@ export class MultiplayerApp implements AppContract {
     if (project.visibility === 'PRIVATE') {
       const invited = this.db.projectInvites.some((invite) => {
         const user = this.user(userId);
-        return invite.projectId === projectId && invite.email === user.email;
+        return (
+          invite.projectId === projectId &&
+          invite.email.toLowerCase() === user.email.toLowerCase() &&
+          isLiveInviteForAccess(invite)
+        );
       });
       if (!invited && project.ownerUserId !== userId) {
         throw new DomainError('FORBIDDEN', 'Private projects require an invitation');
@@ -487,16 +580,25 @@ export class MultiplayerApp implements AppContract {
   async inviteToProject(actorId: string, projectId: string, email: string, role: ProjectRole = 'MEMBER') {
     const project = this.project(projectId);
     await this.requireCap(actorId, project, 'project.invite');
+    if (role === 'OWNER') {
+      throw new DomainError('INVALID_STATE', 'Cannot invite as owner');
+    }
+    const createdAt = now();
     const invite = {
       id: createId('inv'),
       projectId,
-      email,
+      email: email.toLowerCase(),
       role,
       token: createId('invtok'),
-      createdAt: now(),
+      createdAt,
+      createdByUserId: actorId,
+      expiresAt: createdAt + INVITE_TTL_MS,
+      acceptedAt: null,
+      acceptedByUserId: null,
+      revokedAt: null,
     };
     this.db.projectInvites.push(invite);
-    const invited = this.db.users.find((user) => user.email === email);
+    const invited = this.db.users.find((user) => user.email.toLowerCase() === invite.email);
     if (invited) {
       this.notify(invited.id, 'Project invitation', `You were invited to ${project.name}. Joining is free.`);
     }
@@ -505,9 +607,17 @@ export class MultiplayerApp implements AppContract {
 
   async acceptInvite(userId: string, token: string) {
     const invite = this.db.projectInvites.find((item) => item.token === token);
-    if (!invite) throw new DomainError('NOT_FOUND', 'Invite not found');
     const user = this.user(userId);
-    if (user.email !== invite.email) throw new DomainError('FORBIDDEN', 'Invite email mismatch');
+    if (
+      !invite ||
+      // Legacy OWNER-role invites (persisted before the creation guard) must
+      // never mint an owner.
+      invite.role === 'OWNER' ||
+      !isLiveInviteForAccess(invite) ||
+      user.email.toLowerCase() !== invite.email.toLowerCase()
+    ) {
+      throw new DomainError('NOT_FOUND', 'Invite not found');
+    }
     if (!this.db.projectMembers.some((m) => m.projectId === invite.projectId && m.userId === userId)) {
       this.db.projectMembers.push({
         projectId: invite.projectId,
@@ -517,6 +627,8 @@ export class MultiplayerApp implements AppContract {
         createdAt: now(),
       });
     }
+    invite.acceptedAt = now();
+    invite.acceptedByUserId = userId;
     return invite;
   }
 
@@ -1350,8 +1462,6 @@ export function verifyPassword(password: string, stored: string): boolean {
   if (actual.length !== expected.length) return false;
   return timingSafeEqual(actual, expected);
 }
-
-const UNKNOWN_USER_PASSWORD_HASH = hashPassword('__multiplayer_unknown_user__');
 
 function isInFlightRun(status: RunStatus): boolean {
   return (

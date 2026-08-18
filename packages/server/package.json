@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@multiplayer/billing": "workspace:*",
+    "@multiplayer/config": "workspace:*",
     "@multiplayer/db": "workspace:*",
     "@multiplayer/domain": "workspace:*",
     "@multiplayer/github": "workspace:*",

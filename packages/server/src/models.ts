@@ -1,3 +1,4 @@
+import { INVITE_TTL_MS } from './auth/constants.js';
 import type {
   AuthorType,
   BuildSlotStatus,
@@ -29,14 +30,96 @@ export interface User {
   isPlatformAdmin: boolean;
   isJamHost?: boolean;
   createdAt: number;
+  /** Absent on Wave-1 PG mappers; hydrateDatabase defaults missing values to createdAt. */
+  usernameClaimedAt?: number | null;
 }
 
 export interface Session {
   id: string;
   userId: string;
+  /** In-memory Wave 2 stores hashToken(raw). PG Wave 1 still stores the raw token. */
   token: string;
   createdAt: number;
   expiresAt: number;
+  revokedAt: number | null;
+  lastUsedAt: number | null;
+  reauthenticatedAt: number | null;
+  ip: string | null;
+  userAgent: string | null;
+}
+
+export interface RefreshTokenRecord {
+  id: string;
+  sessionId: string;
+  tokenHash: string;
+  createdAt: number;
+  expiresAt: number;
+  consumedAt: number | null;
+}
+
+export interface OAuthIdentityRecord {
+  id: string;
+  userId: string;
+  provider: 'github';
+  providerUserId: string;
+  login: string;
+  createdAt: number;
+}
+
+export interface OAuthStateRecord {
+  id: string;
+  stateHash: string;
+  provider: 'github';
+  purpose: 'sign_in' | 'reauth';
+  sessionId: string | null;
+  redirectTo: string;
+  codeVerifier: string;
+  createdAt: number;
+  expiresAt: number;
+  consumedAt: number | null;
+}
+
+export interface MagicLinkTokenRecord {
+  id: string;
+  email: string;
+  userId: string | null;
+  purpose: 'sign_in' | 'reauth';
+  sessionId: string | null;
+  redirectTo: string;
+  tokenHash: string;
+  createdAt: number;
+  expiresAt: number;
+  consumedAt: number | null;
+}
+
+export interface ProjectJoinLinkRecord {
+  id: string;
+  projectId: string;
+  tokenHash: string;
+  createdByUserId: string;
+  createdAt: number;
+  expiresAt: number;
+  revokedAt: number | null;
+}
+
+export interface EmailRecord {
+  id: string;
+  toAddress: string;
+  subject: string;
+  body: string;
+  createdAt: number;
+  sentAt: number | null;
+}
+
+export interface JoinRequest {
+  id: string;
+  projectId: string;
+  userId: string;
+  message: string;
+  status: 'PENDING' | 'APPROVED' | 'DENIED';
+  createdAt: number;
+  decidedAt: number | null;
+  decidedByUserId: string | null;
 }
 
 export interface Organization {
@@ -86,6 +169,11 @@ export interface ProjectInvite {
   role: ProjectRole;
   token: string;
   createdAt: number;
+  createdByUserId?: string;
+  expiresAt?: number;
+  acceptedAt?: number | null;
+  acceptedByUserId?: string | null;
+  revokedAt?: number | null;
 }
 
 export interface Channel {
@@ -321,6 +409,13 @@ export interface WebhookDelivery {
 export interface AppDatabase {
   users: User[];
   sessions: Session[];
+  refreshTokens: RefreshTokenRecord[];
+  oauthIdentities: OAuthIdentityRecord[];
+  oauthStates: OAuthStateRecord[];
+  magicLinkTokens: MagicLinkTokenRecord[];
+  joinRequests: JoinRequest[];
+  projectJoinLinks: ProjectJoinLinkRecord[];
+  emails: EmailRecord[];
   organizations: Organization[];
   organizationMembers: OrganizationMember[];
   projects: Project[];
@@ -355,10 +450,46 @@ export interface AppDatabase {
   webhookDeliveries: WebhookDelivery[];
 }
 
+function hydrateUser(user: User): User {
+  return {
+    ...user,
+    usernameClaimedAt: user.usernameClaimedAt === undefined ? user.createdAt : user.usernameClaimedAt,
+  };
+}
+
+function hydrateSession(session: Session): Session {
+  return {
+    ...session,
+    revokedAt: session.revokedAt ?? null,
+    lastUsedAt: session.lastUsedAt ?? null,
+    reauthenticatedAt: session.reauthenticatedAt ?? null,
+    ip: session.ip ?? null,
+    userAgent: session.userAgent ?? null,
+  };
+}
+
+function hydrateInvite(invite: ProjectInvite): ProjectInvite {
+  return {
+    ...invite,
+    createdByUserId: invite.createdByUserId ?? '',
+    expiresAt: invite.expiresAt ?? invite.createdAt + INVITE_TTL_MS,
+    acceptedAt: invite.acceptedAt ?? null,
+    acceptedByUserId: invite.acceptedByUserId ?? null,
+    revokedAt: invite.revokedAt ?? null,
+  };
+}
+
 export function emptyDatabase(): AppDatabase {
   return {
     users: [],
     sessions: [],
+    refreshTokens: [],
+    oauthIdentities: [],
+    oauthStates: [],
+    magicLinkTokens: [],
+    joinRequests: [],
+    projectJoinLinks: [],
+    emails: [],
     organizations: [],
     organizationMembers: [],
     projects: [],
@@ -395,9 +526,20 @@ export function emptyDatabase(): AppDatabase {
 }
 
 export function hydrateDatabase(partial: Partial<AppDatabase> = {}): AppDatabase {
+  const base = emptyDatabase();
   return {
-    ...emptyDatabase(),
+    ...base,
     ...partial,
+    users: (partial.users ?? base.users).map(hydrateUser),
+    sessions: (partial.sessions ?? base.sessions).map(hydrateSession),
+    projectInvites: (partial.projectInvites ?? base.projectInvites).map(hydrateInvite),
+    refreshTokens: partial.refreshTokens ?? base.refreshTokens,
+    oauthIdentities: partial.oauthIdentities ?? base.oauthIdentities,
+    oauthStates: partial.oauthStates ?? base.oauthStates,
+    magicLinkTokens: partial.magicLinkTokens ?? base.magicLinkTokens,
+    joinRequests: partial.joinRequests ?? base.joinRequests,
+    projectJoinLinks: partial.projectJoinLinks ?? base.projectJoinLinks,
+    emails: partial.emails ?? base.emails,
     webhookDeliveries: partial.webhookDeliveries ?? [],
   };
 }

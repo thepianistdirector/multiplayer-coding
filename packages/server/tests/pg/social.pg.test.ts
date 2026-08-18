@@ -76,6 +76,62 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
     expect(visible.id).toBe(project.id);
   });
 
+  it('refuses to accept a legacy OWNER-role invite row and writes no membership', async () => {
+    await insertUser(harness.owner, {
+      id: 'usr_legacy_owner',
+      email: 'legacyowner@local.test',
+      username: 'legacyowner',
+    });
+    await insertUser(harness.owner, {
+      id: 'usr_legacy_invitee',
+      email: 'legacyinvitee@local.test',
+      username: 'legacyinvitee',
+    });
+    const project = await harness.app.createProject('usr_legacy_owner', projectInput('legacy-own'));
+    // Simulate a pre-guard persisted OWNER invite; creation now rejects these,
+    // so inject the row directly.
+    await harness.owner.query(
+      `INSERT INTO invites (id, project_id, email, role, token, created_at)
+       VALUES ('inv_legacy_owner', $1, 'legacyinvitee@local.test', 'OWNER', 'invtok_legacy_owner', $2)`,
+      [project.id, Date.now()],
+    );
+    await expect(
+      harness.app.acceptInvite('usr_legacy_invitee', 'invtok_legacy_owner'),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    const rows = await harness.owner.query(
+      `SELECT 1 FROM project_members WHERE project_id = $1 AND user_id = 'usr_legacy_invitee'`,
+      [project.id],
+    );
+    expect(rows.rowCount).toBe(0);
+  });
+
+  it('rejects OWNER-role invites: INVALID_STATE when authorized, FORBIDDEN when not', async () => {
+    await insertUser(harness.owner, {
+      id: 'usr_inv_owner',
+      email: 'invowner@local.test',
+      username: 'invowner',
+    });
+    await insertUser(harness.owner, {
+      id: 'usr_outsider',
+      email: 'outsider@local.test',
+      username: 'outsiderx',
+    });
+    const project = await harness.app.createProject('usr_inv_owner', projectInput('owner-gate'));
+    // Authorized caller: the OWNER role itself is invalid.
+    await expect(
+      harness.app.inviteToProject('usr_inv_owner', project.id, 'x@local.test', 'OWNER'),
+    ).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    // Unauthorized caller: capability gate fires first, no role oracle.
+    await expect(
+      harness.app.inviteToProject('usr_outsider', project.id, 'x@local.test', 'OWNER'),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const rows = await harness.owner.query(
+      `SELECT 1 FROM invites WHERE project_id = $1 AND role = 'OWNER'`,
+      [project.id],
+    );
+    expect(rows.rowCount).toBe(0);
+  });
+
   it('enforces unsponsored builder quota and allows sponsorship after slots exist', async () => {
     await insertUser(harness.owner, {
       id: 'usr_a',

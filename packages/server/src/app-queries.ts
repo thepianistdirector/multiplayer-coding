@@ -1,4 +1,10 @@
-import { DomainError, grantFromPlan } from '@multiplayer/domain';
+import {
+  DomainError,
+  grantFromPlan,
+  isReservedUsername,
+  isValidUsername,
+  normalizeUsername,
+} from '@multiplayer/domain';
 import { hashPassword, type MultiplayerApp } from './app.js';
 import { createId, now } from './ids.js';
 import type { Project, Release, User } from './models.js';
@@ -43,24 +49,33 @@ export async function createLocalUser(
   input: CreateLocalUserInput,
 ): Promise<User> {
   const id = input.id ?? createId('usr');
+  const username = normalizeUsername(input.username);
+  if (!isValidUsername(input.username) || isReservedUsername(input.username)) {
+    throw new DomainError('INVALID_STATE', 'Invalid username');
+  }
   if (
     app.db.users.some(
-      (user) => user.id === id || user.email === input.email || user.username === input.username,
+      (user) =>
+        user.id === id ||
+        user.email === input.email ||
+        normalizeUsername(user.username) === username,
     )
   ) {
     throw new DomainError('CONFLICT', 'User exists');
   }
+  const createdAt = now();
   const user: User = {
     id,
     email: input.email,
-    username: input.username,
+    username,
     displayName: input.displayName,
     passwordHash: hashPassword(input.password),
     bio: input.bio ?? `${input.displayName} on MULTIPLAYER`,
     locale: 'en',
     isPlatformAdmin: input.isPlatformAdmin === true,
     isJamHost: input.isJamHost === true,
-    createdAt: now(),
+    createdAt,
+    usernameClaimedAt: createdAt,
   };
   app.db.users.push(user);
   app.db.grants.push(

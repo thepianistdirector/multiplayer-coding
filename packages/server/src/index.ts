@@ -1,8 +1,31 @@
 export { MultiplayerApp, defaultAdapters, hashPassword, verifyPassword } from './app.js';
 export type { AppAdapters } from './app.js';
 export type { AppContract, ViewerContext } from './contract.js';
+export {
+  createLiveGitHubOAuthProvider,
+  createMockEmailAdapter,
+  createMockGitHubOAuthProvider,
+  generatePkcePair,
+  hashToken,
+  randomToken,
+  sanitizeRedirect,
+  INVITE_TTL_MS,
+  JOIN_LINK_TTL_MS,
+  MAGIC_LINK_TTL_MS,
+  OAUTH_STATE_TTL_MS,
+  REAUTH_WINDOW_MS,
+  REFRESH_TTL_MS,
+  SESSION_TTL_MS,
+} from './auth/index.js';
+export type {
+  EmailAdapter,
+  GitHubOAuthIdentity,
+  GitHubOAuthProvider,
+  OutgoingEmail,
+} from './auth/index.js';
 export type {
   ChannelSummary,
+  AuthSessionResult,
   CreateLocalUserInput,
   JamDetailView,
   JamGalleryItem,
@@ -15,6 +38,7 @@ export type {
   PledgeSummary,
   ProjectBuildSlotListView,
   ProjectHomeView,
+  ProjectJoinLinkSummary,
   ProjectOverviewView,
   ProjectProposalListView,
   ProjectPullListView,
@@ -30,6 +54,7 @@ export type {
   RunExecutionView,
   RunSummary,
   RunnerSummary,
+  SessionSummary,
   ScopedBuildSlotView,
   ScopedChannelView,
   ScopedProposalView,

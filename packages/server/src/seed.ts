@@ -29,26 +29,26 @@ export async function seedApp<T extends AppContract>(app: T): Promise<T>;
 export async function seedApp(app?: AppContract): Promise<AppContract> {
   const target = app ?? new MultiplayerApp(emptyDatabase());
   const users = [
-    ['alice', 'alice@local.test', 'Alice Builder', false, false],
-    ['bob', 'bob@local.test', 'Bob Maintainer', false, false],
-    ['founder', 'founder@local.test', 'Founder Chen', false, false],
-    ['sponsor', 'sponsor@local.test', 'Sable Sponsor', false, true],
-    ['moderator', 'moderator@local.test', 'Mod Rivera', true, false],
-    ['observer', 'observer@local.test', 'Omar Observer', false, false],
-    ['reviewer', 'reviewer@local.test', 'Rae Reviewer', false, false],
-    ['private-member', 'member@aster.test', 'Aster Member', false, false],
+    { id: 'usr_alice', username: 'alice', email: 'alice@local.test', displayName: 'Alice Builder', isPlatformAdmin: false, isJamHost: false },
+    { id: 'usr_bob', username: 'bob', email: 'bob@local.test', displayName: 'Bob Maintainer', isPlatformAdmin: false, isJamHost: false },
+    { id: 'usr_founder', username: 'founder', email: 'founder@local.test', displayName: 'Founder Chen', isPlatformAdmin: false, isJamHost: false },
+    { id: 'usr_sponsor', username: 'sable', email: 'sponsor@local.test', displayName: 'Sable Sponsor', isPlatformAdmin: false, isJamHost: true },
+    { id: 'usr_moderator', username: 'mod_rivera', email: 'moderator@local.test', displayName: 'Mod Rivera', isPlatformAdmin: true, isJamHost: false },
+    { id: 'usr_observer', username: 'observer', email: 'observer@local.test', displayName: 'Omar Observer', isPlatformAdmin: false, isJamHost: false },
+    { id: 'usr_reviewer', username: 'reviewer', email: 'reviewer@local.test', displayName: 'Rae Reviewer', isPlatformAdmin: false, isJamHost: false },
+    { id: 'usr_private-member', username: 'astermember', email: 'member@aster.test', displayName: 'Aster Member', isPlatformAdmin: false, isJamHost: false },
   ] as const;
 
-  for (const [username, email, displayName, isPlatformAdmin, isJamHost] of users) {
+  for (const user of users) {
     await target.createLocalUser({
-      id: `usr_${username}`,
-      email,
-      username,
-      displayName,
+      id: user.id,
+      email: user.email,
+      username: user.username,
+      displayName: user.displayName,
       password: PASSWORD,
-      bio: `${displayName} on MULTIPLAYER`,
-      isPlatformAdmin,
-      isJamHost,
+      bio: `${user.displayName} on MULTIPLAYER`,
+      isPlatformAdmin: user.isPlatformAdmin,
+      isJamHost: user.isJamHost,
     });
   }
   await target.applyPlan('usr_bob', 'user', 'usr_bob', 'builder_plus');
