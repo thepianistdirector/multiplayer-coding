@@ -28,9 +28,11 @@ The current tool surface is intentionally finite:
 | `tanduna.proposals.open_vote` | Open a scoped proposal for voting under existing maintainer rules. |
 | `tanduna.proposals.vote` | Record or replace the actor's vote for an existing option key. |
 | `tanduna.tasks.create` | Create a task using the complete saved revision contract. |
+| `tanduna.tasks.claim` | Claim an available published or legacy task using its saved ID, with an optional coordination note. |
+| `tanduna.tasks.release` | Release a claim under existing claimant/maintainer rules; returns the saved task or a minimal release receipt. |
 | `tanduna.tasks.update` | Replace all fields of a scoped task with a new revision. Existing product behavior may invalidate execution pledges. |
 
-The adapter does not expose invitations, member-role administration, organizations, releases, Build Jams, billing, treasury, repositories, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is a web interaction and has no MCP tool in this inventory. Repository connection and the contribution review pipeline are being developed separately; capacity pledging, automatic execution and billing are not operational.
+The adapter does not expose invitations, member-role administration, organizations, releases, Build Jams, billing, treasury, repositories, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository selection and task-publication review use the web workspace. Capacity pledging, automatic execution and billing are not operational.
 
 ## Beta helper setup
 

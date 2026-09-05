@@ -522,6 +522,46 @@ const tools: RegisteredTool[] = [
   },
   {
     definition: {
+      name: 'tanduna.tasks.claim',
+      title: 'Claim a task',
+      description: 'Claim an available saved task as the signed-in member, with an optional coordination note. This records who is working; it does not execute work or prove a model was used.',
+      inputSchema: objectSchema(
+        { taskId: stringSchema('Task ID returned by a task read.', 300), note: nullableStringSchema('Optional coordination note, or null.', 280) },
+        ['taskId'],
+      ),
+      annotations: writeAnnotations({ idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['taskId', 'note']);
+      let note: string | null = null;
+      if (input.note !== undefined && input.note !== null) {
+        if (typeof input.note !== 'string' || input.note.length > 280) {
+          throw new ToolInputError('note must be text with at most 280 characters, or null');
+        }
+        note = input.note;
+      }
+      return { task: await app.claimTask(actorId, text(input.taskId, 'taskId', 300), note) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.tasks.release',
+      title: 'Release a task claim',
+      description: 'Release a saved task claim under the existing claimant or maintainer rules. Returns the saved task or a minimal release receipt when the task can no longer be read. This does not accept completed work.',
+      inputSchema: objectSchema({ taskId: stringSchema('Previously returned task ID.', 300) }, ['taskId']),
+      annotations: writeAnnotations(),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['taskId']);
+      return { task: await app.releaseTaskClaim(actorId, text(input.taskId, 'taskId', 300)) };
+    },
+  },
+  {
+    definition: {
       name: 'tanduna.tasks.update',
       title: 'Replace a task revision',
       description: 'Replace all saved fields of one scoped task. This creates a new revision and can invalidate existing execution pledges.',

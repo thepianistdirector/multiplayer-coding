@@ -132,6 +132,8 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.proposals.open_vote',
       'tanduna.proposals.vote',
       'tanduna.tasks.create',
+      'tanduna.tasks.claim',
+      'tanduna.tasks.release',
       'tanduna.tasks.update',
     ]);
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.projects.search')?.annotations)
