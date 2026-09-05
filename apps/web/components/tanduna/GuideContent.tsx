@@ -305,8 +305,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Use the tools as yourself',
-        body: 'In your authenticated client you can search, read, create and join projects; list, read, create and update tasks and fetch a task’s brief; list, read and create proposals, open a vote and cast a ballot; and post a channel message. Each call runs with your permissions, exactly as on the web.',
-        note: 'When the token expires, close your client and run the helper again. Nothing is renewed silently.',
+        body: 'In your authenticated client you can discover and join projects, create draft tasks, download briefs, claim or release work, prepare named task plans, submit saved plans for review, participate in proposals and post messages. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
+        note: 'Your client may ask you to approve a change, especially when replacing saved content. Confirm the intended Tanduna operation in that client. A blocked client confirmation is not a successful server write. When the token expires, close the client and run the helper again.',
       },
       {
         title: 'Sign in from Codex directly',
