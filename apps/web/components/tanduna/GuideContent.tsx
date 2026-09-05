@@ -132,7 +132,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Open the first decisions as proposals',
-        body: 'In your workspace, Proposals lets you write a poll: two or more options, each with an explanation, optional token and effort estimate ranges with their basis and source, and risks. A recommendation, if you add one, is saved as author input.',
+        body: 'In your workspace, Proposals lets you write a poll: two or more options, each with an explanation, optional token and effort estimate ranges with their basis and source, and risks. Any saved recommendation includes its recorded source and method.',
       },
       {
         title: 'Set how ballots count',
@@ -145,12 +145,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Publish tasks with acceptance criteria',
-        body: 'Open Tasks and choose New task, or create a task from an approved proposal. The task form saves your objective, instructions, acceptance criteria, allowed and excluded paths and validation commands. New tasks are saved as Ready; creating one does not start an agent.',
-        note: 'Record the repository and base commit on the task so its saved brief carries them; the brief reports each as configured or missing. Linking repositories through the GitHub App is not wired to the beta website, so also tell contributors in a channel where the code lives. Wave editing is not available yet. Model and minimum-effort instructions can be saved from the task workspace; they appear in the public task and downloaded brief.',
+        body: 'Open Tasks and choose New task, or create a task from an approved proposal. New tasks are saved as Ready and start no agent. Maintainers can use Edit task to change the title, goal, instructions and ordered acceptance criteria. If another editor saves first, your entries stay in the form so you can compare them with the saved task in another tab.',
+        note: 'While repository connection is unavailable, put the public repository URL and base commit in the work instructions and share them in the project channel. The separate repository fields may still show missing. The new-task form can save paths and validation commands; Edit task preserves those fields. Model and minimum-effort instructions can be saved from the task workspace and appear in its public page and Markdown brief. Wave editing is upcoming.',
       },
       {
         title: 'Publish the code under an open-source license',
-        body: 'Put the code in a public GitHub repository under an open-source license. Until maintainers confirm both, the project shows as In preparation and no capacity can be pledged to it.',
+        body: 'Use a public GitHub repository with an established open-source license. Both are prerequisites for future crowdfunding. Capacity pledging and automatic execution remain unavailable after those prerequisites are met.',
       },
       {
         title: 'Connect the repository to Tanduna',
@@ -159,7 +159,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Review what comes back',
-        body: 'Contributors open pull requests on GitHub, and review comments stay there. In your workspace, Pulls lists the linked pull requests; a maintainer approves or requests changes, and the decision is recorded against the task revision.',
+        body: 'Contributors open pull requests and request review on GitHub. Share the pull request in the project channel. Tanduna’s repository sync and linked review workflow are upcoming.',
       },
     ],
     limits: [
@@ -211,7 +211,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'The review is recorded',
-        body: 'In the project workspace, Pulls lists linked pull requests. A maintainer approves or requests changes, and the decision is recorded against the task revision. Accepted work is what may count toward voting weight once contribution confirmation exists.',
+        body: 'Share the pull request in the project channel and keep its review on GitHub. Tanduna’s linked review workflow and confirmed-contribution voting credit are upcoming.',
         action: { label: 'How voting works', href: '/guide/how-voting-works' },
         note: GITHUB_IDENTITY_NOTE,
       },
