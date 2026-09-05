@@ -100,6 +100,26 @@ export async function followProject(ctx: PgContext, userId: string, projectId: s
   });
 }
 
+export async function unfollowProject(ctx: PgContext, userId: string, projectId: string): Promise<void> {
+  await withActor(ctx.pool, userId, async (tx) => {
+    const project = await loadProjectById(tx, projectId);
+    if (project.visibility !== 'PUBLIC') await requireViewPg(tx, userId, project);
+    await tx.query('DELETE FROM follows WHERE project_id = $1 AND user_id = $2', [projectId, userId]);
+  });
+}
+
+export async function isFollowingProject(ctx: PgContext, userId: string, projectId: string): Promise<boolean> {
+  return withActor(ctx.pool, userId, async (tx) => {
+    const project = await loadProjectById(tx, projectId);
+    if (project.visibility !== 'PUBLIC') await requireViewPg(tx, userId, project);
+    const result = await tx.query(
+      'SELECT 1 FROM follows WHERE project_id = $1 AND user_id = $2',
+      [projectId, userId],
+    );
+    return result.rows.length > 0;
+  });
+}
+
 export async function joinCommunity(
   ctx: PgContext,
   userId: string,

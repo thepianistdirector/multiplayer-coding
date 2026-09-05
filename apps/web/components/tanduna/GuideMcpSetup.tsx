@@ -47,9 +47,7 @@ export function GuideMcpSetup() {
         <Tag tone="accent">Beta</Tag>
       </div>
       <p className={styles.sectionLede}>
-        These settings match the current implementation. The maintainers confirm the integrated endpoint at runtime
-        before any deployment claim; until then, treat the connection as beta and expect the address to answer only
-        once that confirmation is recorded below.
+        Beta helper for confirmed email/password accounts. A complete Codex client login has not yet been verified.
       </p>
 
       <dl className={styles.setup}>
@@ -68,8 +66,7 @@ export function GuideMcpSetup() {
           <dd>
             <span className={styles.setupValue}>Your confirmed Tanduna email and password, typed into the helper locally</span>
             <span className={styles.setupDetail}>
-              Accounts that sign in only with GitHub cannot use the beta helper yet; they keep using the web workspace,
-              where the same actions are available. Signing in from Codex directly through OAuth is upcoming.
+              Accounts that sign in only with GitHub cannot use the beta helper yet; they keep using the web workspace. Signing in from Codex directly through OAuth is upcoming.
             </span>
           </dd>
         </div>
@@ -138,10 +135,6 @@ export function GuideMcpSetup() {
         ))}
       </dl>
 
-      <p className={styles.setupStamp}>
-        Status: beta. Implementation and tests exist; integrated endpoint runtime confirmation by the maintainers is
-        pending before any deployment claim.
-      </p>
       <div className={styles.callout}>
         <Icon name="info" size={14} />
         <p>

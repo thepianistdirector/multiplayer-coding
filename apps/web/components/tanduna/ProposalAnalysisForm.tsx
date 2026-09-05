@@ -14,6 +14,8 @@ import {
   type ProposalAnalysisOptionContext,
   type ProposalAnalysisOptionField,
 } from '../../lib/proposal-analysis-form';
+import { ManualAnalysisSection, PollAnalysisRequest } from './PollAnalysisRequest';
+import { PollAnalysisDraftReview } from './PollAnalysisDraftReview';
 import { SubmitButton } from './SubmitButton';
 import { Tag } from './Tag';
 
@@ -40,6 +42,7 @@ export function ProposalAnalysisForm({
   proposalBody,
   optionContexts,
   initialValues,
+  readCurrentRevision,
 }: {
   action: ProposalAnalysisAction;
   slug: string;
@@ -48,6 +51,7 @@ export function ProposalAnalysisForm({
   proposalBody: string;
   optionContexts: ProposalAnalysisOptionContext[];
   initialValues: ProposalAnalysisFormValues;
+  readCurrentRevision: () => Promise<{ revision: number; optionKeys: string[]; canEdit: boolean }>;
 }) {
   const optionKeys = useMemo(() => optionContexts.map((option) => option.key), [optionContexts]);
   const guarded = useMemo(
@@ -71,7 +75,7 @@ export function ProposalAnalysisForm({
       }),
     [guarded],
   );
-  const [state, formAction] = useActionState<ClientProposalAnalysisFormState, FormData>(recoverableAction, {
+  const [state, formAction, pending] = useActionState<ClientProposalAnalysisFormState, FormData>(recoverableAction, {
     status: 'idle',
     responseNumber: 0,
   });
@@ -101,6 +105,31 @@ export function ProposalAnalysisForm({
   };
 
   return (
+    <>
+      <PollAnalysisRequest
+        projectSlug={slug}
+        proposalId={proposalId}
+        proposalRevision={Number(initialValues.expectedRevision)}
+        optionCount={optionContexts.length}
+        pollPath={`/p/${slug}/proposals/${proposalId}`}
+        manualEditorId="manual-analysis"
+        renderReview={(outcome) => (
+          <PollAnalysisDraftReview
+            key={outcome.draft.responseId}
+            outcome={outcome}
+            saved={initialValues}
+            current={values}
+            options={optionContexts}
+            projectSlug={slug}
+            proposalId={proposalId}
+            revision={Number(initialValues.expectedRevision)}
+            blocked={pending || (state.status === 'rejected' && state.reason === 'stale')}
+            onTransfer={setValues}
+            readCurrentRevision={readCurrentRevision}
+          />
+        )}
+      />
+      <ManualAnalysisSection id="manual-analysis">
     <form key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="proposalId" value={proposalId} />
@@ -276,8 +305,7 @@ export function ProposalAnalysisForm({
       <fieldset className="td-fieldset">
         <legend className="td-legend">Saved recommendation</legend>
         <p className="td-hint mt-0">
-          Record an analysis that already exists. Tanduna does not generate analysis here. Source, method, and
-          provenance tell readers whether this was maintainer judgment, AI-assisted work, or another reviewed process.
+          Record or review a recommendation, then save it with its source, method and provenance.
         </p>
         <div className="grid gap-2 sm:grid-cols-2">
           <Choice
@@ -368,6 +396,8 @@ export function ProposalAnalysisForm({
         </p>
       </div>
     </form>
+      </ManualAnalysisSection>
+    </>
   );
 }
 

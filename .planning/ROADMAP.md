@@ -43,7 +43,7 @@ UI acceptance includes the primary ordinary action, relevant empty/invalid/stale
 
 ## Current queue
 
-Accepted task anchors: **17**. Active: **1**. Eligible and surface-free: **2**. Eligible but waiting for an owned surface: **14**.
+Accepted task anchors: **17**. Active: **1**. Eligible and surface-free: **1**. Eligible but waiting for an owned surface: **13**.
 
 - **T150** · Fable · Refocus the landing on public crowdfunding · landing-ui
 
@@ -65,8 +65,8 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T011](#t011) | W1 | Fable | PLANNED | Design truthful campaign support and attribution UI | T003, T010 |
 | [T012](#t012) | W1 | Astra | PLANNED | Add project needs and contributor-opportunity queries | T002 |
 | [T013](#t013) | W1 | Fable | PLANNED | Surface real contributor needs in discovery and projects | T003, T012 |
-| [T014](#t014) | W1 | Astra | PLANNED | Complete project follow reads, counts and unfollow behavior | T002 |
-| [T015](#t015) | W1 | Fable | PLANNED | Add follow controls and followed-project discovery | T003, T014 |
+| [T014](#t014) | W1 | Astra | RUNTIME_VERIFIED | Complete project follow reads, counts and unfollow behavior | T002 |
+| [T015](#t015) | W1 | Fable | RUNTIME_VERIFIED | Add follow controls and followed-project discovery | T003, T014 |
 | [T016](#t016) | W1 | Astra | PLANNED | Implement unified public search queries | T002, T012 |
 | [T017](#t017) | W1 | Fable | PLANNED | Design the unified public search experience | T003, T016 |
 | [T018](#t018) | W1 | Astra | PLANNED | Add transparent discovery ranking inputs | T002, T014 |
@@ -92,7 +92,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T042](#t042) | W2 | Astra | Accepted | Wire a disabled-by-default poll-analysis service into the web host | T031 |
 | [T043](#t043) | W2 | Astra | Accepted | Create an explicit review-draft request flow | T042 |
 | [T044](#t044) | W2 | Fable | Accepted | Design explicit AI analysis request and recovery states | T043 |
-| [T045](#t045) | W2 | Fable | PLANNED | Build the generated-draft comparison and deliberate apply step | T043, T044 |
+| [T045](#t045) | W2 | Fable | RUNTIME_VERIFIED | Build the generated-draft comparison and deliberate apply step | T043, T044 |
 | [T046](#t046) | W2 | Root | PLANNED | Handle AI draft provenance, usage, and stale proposal revisions | T045 |
 | [T047](#t047) | W2 | Root | DEFERRED | Evaluate one approved live analysis provider against representative polls | T046 |
 | [T048](#t048) | W2 | Root | Accepted | Decide the provider-charge estimate contract | T031 |
@@ -117,7 +117,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T068](#t068) | W1 | Astra | PLANNED | Add organization metadata settings without role controls | — |
 | [T069](#t069) | W1 | Astra | PLANNED | Make organization-scoped project creation and member profile links usable | T066 |
 | [T070](#t070) | W2 | Fable | DEFERRED | Add task creation and revision editing for ordinary backlog work | T119, T142 |
-| [T071](#t071) | W2 | Astra | PLANNED | Add task list filtering, ordering, and pagination | T053 |
+| [T071](#t071) | W2 | Astra | RUNTIME_VERIFIED | Add task list filtering, ordering, and pagination | T053 |
 | [T073](#t073) | W2 | Astra | PLANNED | Link task discussion and preserve planning activity history | T053, T061 |
 | [T074](#t074) | W3 | Astra | PLANNED | Expand the GitHub pull-request cache and reconciliation read model | — |
 | [T075](#t075) | W3 | Fable | PLANNED | Build the GitHub-backed pull-request review workspace | T074 |
@@ -636,11 +636,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T014 · Complete project follow reads, counts and unfollow behavior
 
-**W1 · Astra · PLANNED · DEPENDENCY**
+**W1 · Astra · RUNTIME_VERIFIED · DEPENDENCY**
 
 **Dependencies:** T002. **Owned resource:** core-data. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** AppContract already exposes followProject; preserve that implementation and add only missing read state, unfollow, counts and parity evidence.
+**Current evidence:** Follow-state reads/unfollow implemented using existing durable follows; root file1/Postgres1 and web5 pass. No migration or follower count display. Existing controls and memberships preserved. Bounded ordinary behavior verified; no excluded suites.
 
 **Owned paths / expected outputs:**
 
@@ -665,15 +665,19 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
 
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md
+
 <a id="t015"></a>
 
 ### T015 · Add follow controls and followed-project discovery
 
-**W1 · Fable · PLANNED · DEPENDENCY**
+**W1 · Fable · RUNTIME_VERIFIED · DEPENDENCY**
 
 **Dependencies:** T003, T014. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Public project UI supports join and workspace navigation only. There is no follow control or followed-project feed.
+**Current evidence:** Public Follow/Unfollow with authoritative readback, keyboard activation, failed request recovery/retry and reload passed independently and by root at1440/390/320. Followed-project feed is not implemented; combined task remains partial.
 
 **Owned paths / expected outputs:**
 
@@ -695,6 +699,10 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - Browser scenario: follow and unfollow a public project, verify persistence after reload, and confirm membership does not change.
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md
 
 <a id="t016"></a>
 
@@ -1513,11 +1521,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T045 · Build the generated-draft comparison and deliberate apply step
 
-**W2 · Fable · PLANNED · DEPENDENCY**
+**W2 · Fable · RUNTIME_VERIFIED · DEPENDENCY**
 
 **Dependencies:** T043, T044. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** The accepted editor can save manual analysis and preserve stale drafts, while the adapter produces a reviewable structure. No UI currently joins those two foundations.
+**Current evidence:** Selective generated review/edit/transfer with saved revision check implemented and independently approved. Root local fixture covers selective save/reload, manual preservation, zero/unknown, discard, pending-discard, stale rejection and read failure at1440/390/320. Production provider remains disabled; no real generated response/client acceptance claimed.
 
 **Owned paths / expected outputs:**
 
@@ -1539,6 +1547,10 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - Browser fixture scenario: discard the whole draft and verify the proposal revision remains unchanged.
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md
 
 <a id="t046"></a>
 
@@ -2333,7 +2345,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Dependencies:** T119, T142. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** 2026-09-05 remote: creation subset IMPLEMENTED and independently reviewed in tasks/new, TaskCreateForm.tsx and task-create-form.ts. Root5ordinary tests and combined Node22 build PASS. Existing createTask saves READY; no run starts. Editable criteria/scope/commands are saved. Revision editing/stale revision contract remains deferred, and browser acceptance is pending; this combined task is not complete.
+**Current evidence:** Creation subset in2796637 has exact ordinary tests, production build and root taskcreate→reload→Markdown browser PASS. Existing createTask savesREADY. Ordinary title/goal/body/criteria revision editor is being built in isolated checkout with optional expectedRevision under existing mutation lock; technical configuration/protocols remain unchanged. No editor integration or acceptance yet.
 
 **Owned paths / expected outputs:**
 
@@ -2368,11 +2380,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T071 · Add task list filtering, ordering, and pagination
 
-**W2 · Astra · PLANNED · DEPENDENCY**
+**W2 · Astra · RUNTIME_VERIFIED · DEPENDENCY**
 
 **Dependencies:** T053. **Owned resource:** core-data. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** ProjectTaskListView returns every visible task as one array; the accepted task list only partitions that array into open and closed sections.
+**Current evidence:** URL text/status/available-to-claim filters implemented, with existing stable list order and Open/Closed/All views. Root6tests and independent/root browser13scenario checks pass at1440/390/320. Pagination, labels and assignee filtering remain unimplemented; combined task remains partial.
 
 **Owned paths / expected outputs:**
 
@@ -2401,6 +2413,10 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - Browser: combine status, assignee, label, and text filters, reload the copied URL, change a task between pages, load more, and verify stable results at desktop, 390 px, and 320 px.
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md
 
 <a id="t073"></a>
 

@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { TaskFilters } from '../../../../components/tanduna/TaskFilters';
+import { filterSavedTasks, hasTaskFilters, readTaskFilters, taskFilterHref } from '../../../../lib/task-filters';
 import { Empty } from '../../../../components/tanduna/Empty';
 import { Bar, ContentTitle, Seg, ViewBar } from '../../../../components/tanduna/LocationBar';
 import { ProjectWorkListTasks, readinessSummary, taskReadiness } from '../../../../components/tanduna/ProjectWorkList';
@@ -7,14 +9,6 @@ import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import { listProjectTasks } from '../../../../lib/scoped';
-
-type View = 'open' | 'closed' | 'all';
-
-/** The `view` query is a display choice over the same saved rows; anything unknown reads as Open. */
-function readView(raw: string | string[] | undefined): View {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  return value === 'closed' || value === 'all' ? value : 'open';
-}
 
 export default async function TasksPage({
   params,
@@ -25,14 +19,17 @@ export default async function TasksPage({
 }) {
   const { projectSlug } = await params;
   const query = await searchParams;
-  const view = readView(query.view);
+  const filters = readTaskFilters(query);
+  const { view } = filters;
   const user = await currentActor();
   const app = await getApp();
   const { project, tasks } = await loadOrNotFound(() => listProjectTasks(app, projectSlug, user?.id ?? null));
   const canCreate = user ? (await app.capabilitiesFor(user.id, project)).has('task.create') : false;
   const open = tasks.filter((task) => isOpenTask(task.status));
   const closed = tasks.filter((task) => !isOpenTask(task.status));
-  const shown = view === 'open' ? open : view === 'closed' ? closed : tasks;
+  const shown = filterSavedTasks(tasks, filters);
+  const filtered = hasTaskFilters(filters);
+  const viewCount = view === 'open' ? open.length : view === 'closed' ? closed.length : tasks.length;
   const base = `/p/${project.slug}/tasks`;
   // Readiness comes from saved task status only; no repository or license fact is read here.
   const readiness = taskReadiness(tasks);
@@ -48,9 +45,9 @@ export default async function TasksPage({
           <Seg
             label="Task views"
             items={[
-              { label: 'Open', href: base, current: view === 'open', count: open.length },
-              { label: 'Done and cancelled', href: `${base}?view=closed`, current: view === 'closed', count: closed.length },
-              { label: 'All', href: `${base}?view=all`, current: view === 'all', count: tasks.length },
+              { label: 'Open', href: taskFilterHref(base, { ...filters, view: 'open' }), current: view === 'open', count: filterSavedTasks(tasks, { ...filters, view: 'open' }).length },
+              { label: 'Done and cancelled', href: taskFilterHref(base, { ...filters, view: 'closed' }), current: view === 'closed', count: filterSavedTasks(tasks, { ...filters, view: 'closed' }).length },
+              { label: 'All', href: taskFilterHref(base, { ...filters, view: 'all' }), current: view === 'all', count: filterSavedTasks(tasks, { ...filters, view: 'all' }).length },
             ]}
           />
         </ViewBar>
@@ -63,6 +60,11 @@ export default async function TasksPage({
           actions={canCreate ? <Link href={`${base}/new`} className="td-btn td-btn-primary">New task</Link> : undefined}
         />
 
+        {tasks.length > 0 ? <>
+          <TaskFilters key={taskFilterHref(base, filters)} base={base} filters={filters} />
+          <p role="status" className="td-more">{plural(shown.length, 'matching task')} of {viewCount} in this view.</p>
+        </> : null}
+
         <div className="mt-6">
           {tasks.length === 0 ? (
             <Empty
@@ -74,6 +76,10 @@ export default async function TasksPage({
                 </Link>
               }
             />
+          ) : shown.length === 0 && filtered ? (
+            <Empty title="No tasks match these filters." body="Try a different search, status or view." actions={
+              <Link href={taskFilterHref(base, { view, q: '', status: '', available: false })} className="td-btn td-btn-sm">Clear filters</Link>
+            } />
           ) : shown.length === 0 ? (
             <Empty
               title={view === 'open' ? 'No open tasks.' : 'No completed or cancelled tasks.'}

@@ -13,6 +13,22 @@ progress:
 
 ## Current direction — 2026-09-05
 
+### Current remote release status — 18:47 UTC
+
+Full Access is effective. Reviewed commit `2796637` is pushed to the private checkpoint branch. Automatic Git integration is disconnected (`link=null`); checkpoints do not deploy automatically. The 18:30 target passed without an accepted new release. R3 `dpl_57ZbL4VSBs34KvXT5SgVzLzpNwUr` remains the last verified live release.
+
+Final 0033 was applied to the dedicated production Supabase project and recorded in `_migrations` at 18:11. Readback confirmed four projects, 24 tasks, four proposals, both nullable new task columns, and no claimed/configured production task rows. The owner and four campaigns are preserved.
+
+Root's local production-build browser evidence passes claim → reload → release; model validation/input retention/error focus; saved model/public brief agreement; failed request/retry/clear; task create with ordered criteria → reload → download; recovery in another tab; and poll create → open → vote → replace → reload. Page errors were empty. Different-Astra rendered/keyboard review passed 21 route/viewport combinations at 1440/390/320. This is local fixture evidence, not new production interaction evidence.
+
+Four explicit R4 deployment attempts failed before release: `dpl_AKPmz9PTEipxHPJUM2BA6MTJNLbJ` (npm workspace protocol), `dpl_8jJexRCMSCZGBwM1QpjP11pcQ7vW` and `dpl_FpGMxJFsVnHp3ayn9xNEDB3WKN5J` (lockfile missing from copied app directory), and `dpl_HJKtwMREumfNrDyYx6D6D5Z2ZJ4K` (locked repository install passed, but Next detection in copied app directory failed). Logs identify `/vercel/path0` as the full repository and `/vercel/path1` as the copied app. The exact 299-file source export passed Node 22 locked install/build locally. Deployment packaging correction is active; no release acceptance claim.
+
+The next slice has independently reviewed task filters, project follow/unfollow, and selective generated-analysis review integrated in primary. Root reproduced filters 6, follow web 5/file 1/Postgres 1, and draft review 6 ordinary tests. Combined typecheck18packages and final Node22 build passed. Independent/root filter-follow browser checks and root selective-analysis fixture checks passed at1440/390/320. Final copy/render checks passed, including actual local public project creation with a saved license. The create form does not publish a repository-verified campaign. Detailed evidence: `docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md`. Generated analysis remains disabled in production; browser fixtures will not invoke a provider. No new migration is required for this slice. The supported Vercel project field `sourceFilesOutsideRootDirectory: true` is needed; the connector cannot update it. A precise configuration-capability request is pending. Root live HTTP read at18:45 returned200 with all four campaigns. Ordinary task revision editing is now being built in a separate checkout; it is not integrated.
+
+Real confirmation-email delivery/email-password registration and actual Codex MCP login remain unverified. No disposable mailbox was supplied. GitHub repository connection remains a separate frozen candidate awaiting its GitHub App prerequisite. No cyber/security work, billing activation, paid model continuation, or private-project work is authorized. Future Fable is Medium; remote Claude is unavailable, and Astra frontend fallback is recorded for later Fable refinement.
+
+Earlier timestamped entries below are historical; this section is the current status source.
+
 ### Remote continuation — 17:57 UTC
 
 Owner-authorized director goal is ACTIVE through approximately19:57UTC, with18:30UTC the first MVP milestone. Goal completion requires actual achievement, not elapsed time. Active checkout: `codex/tanduna-remote-20260905`, preserved checkpoint `42df230`. The standalone systemd root was stopped for takeover by this same conversation through the remote desktop app server. Root remains the only primary writer. Future Fable uses Medium; remote Claude is unavailable, so owner-authorized Astra frontend work is recorded for later Fable refinement. No cyber/security work is in scope.

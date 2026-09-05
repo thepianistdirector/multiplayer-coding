@@ -341,7 +341,7 @@ export default async function ProposalPage({
               <section className="td-group" id="recommendation" aria-labelledby="recommendation-title">
                 <div className="td-group-head">
                   <h2 id="recommendation-title">Recommendation</h2>
-                  <span className="td-group-count">author input, not a live run</span>
+                  <span className="td-group-count">Saved analysis</span>
                 </div>
                 <PollAdvisory
                   advisory={proposal.advisory}

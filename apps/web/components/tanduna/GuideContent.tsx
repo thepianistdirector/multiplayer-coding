@@ -217,7 +217,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Automatic dispatch to your computer',
-        body: 'Pairing a runner on your own computer is available as a preview. Automatic dispatch of tasks to it, and any pledge of capacity, are not working yet. Until then the path above is the way to contribute.',
+        body: 'Connecting a personal computer and automatic task dispatch are upcoming. Use task briefs with your own agent for now.',
         action: { label: 'See runners', href: '/app/runners' },
         upcoming: true,
       },
@@ -242,7 +242,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     steps: [
       {
         title: 'A proposal starts in discussion',
-        body: 'The author lays out two or more options, each with an explanation, optional estimate ranges for tokens and human effort with their basis and source, and risks. A saved recommendation is labelled author input. Estimates are estimates, never measurements.',
+        body: 'The author lays out two or more options, each with an explanation, optional estimate ranges for tokens and human effort with their basis and source, and risks. A saved recommendation includes its recorded source and method. Estimates are estimates, never measurements.',
       },
       {
         title: 'A maintainer opens voting',
@@ -259,7 +259,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'A maintainer records the decision',
-        body: 'Recording a decision closes voting and keeps the tally as it was. Approve, reject or defer is the maintainer’s call, informed by the poll. Approval is not execution: a task is created separately, and only an authorized runner or a contributor’s own agent does work.',
+        body: 'Recording a decision closes voting and keeps the tally as it was. A maintainer approves or rejects the proposal, informed by the poll. Approval is not execution: a task is created separately, and only an authorized runner or a contributor’s own agent does work.',
       },
     ],
     limits: [
@@ -284,7 +284,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     steps: [
       {
         title: 'Have a confirmed email and password account',
-        body: 'The beta helper signs in with an email and password only. Use an account you created with email and whose confirmation link you have opened. If you already have one, sign in to check it works; if you are new, create one with email. An account that signs in only with GitHub cannot use the helper yet: keep using the web workspace, where every one of these actions is available. Creating a second account with email does not link to or upgrade a GitHub account.',
+        body: 'The beta helper signs in with an email and password only. Use an account you created with email and whose confirmation link you have opened. If you already have one, sign in to check it works; if you are new, create one with email. An account that signs in only with GitHub cannot use the helper yet: keep using the web workspace. Creating a second account with email does not link to or upgrade a GitHub account.',
         action: { label: 'Sign in', href: '/auth/sign-in' },
         secondaryActions: [
           { label: 'Create an account with email', href: '/auth/sign-up' },
@@ -313,7 +313,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       'The helper does not add a password to, link, or upgrade an account created with GitHub. There is no such step on Tanduna today.',
       'MCP does not run your agent for you and moves no tokens or capacity.',
       'You will never be asked to paste browser cookies or provider API keys into Tanduna, and the helper never asks for them either.',
-      'Beta means the implementation exists and its tests pass; the integrated endpoint’s runtime is confirmed by the maintainers before any deployment claim.',
+      'A complete Codex client login through the beta helper has not yet been verified.',
     ],
     extra: 'mcp-setup',
   },

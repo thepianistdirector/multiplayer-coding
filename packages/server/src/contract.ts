@@ -262,6 +262,8 @@ export interface AppContract {
     },
   ): Promise<Project>;
   followProject(userId: string, projectId: string): Promise<void>;
+  unfollowProject(userId: string, projectId: string): Promise<void>;
+  isFollowingProject(userId: string, projectId: string): Promise<boolean>;
   joinCommunity(userId: string, projectId: string): Promise<ProjectMember | undefined>;
   inviteToProject(
     actorId: string,

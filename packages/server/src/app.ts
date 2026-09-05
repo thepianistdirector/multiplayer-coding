@@ -633,6 +633,22 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     }
   }
 
+  async unfollowProject(userId: string, projectId: string) {
+    const project = this.project(projectId);
+    if (project.visibility !== 'PUBLIC') await this.requireView(userId, project);
+    this.db.projectFollows = this.db.projectFollows.filter(
+      (follow) => follow.projectId !== projectId || follow.userId !== userId,
+    );
+  }
+
+  async isFollowingProject(userId: string, projectId: string): Promise<boolean> {
+    const project = this.project(projectId);
+    if (project.visibility !== 'PUBLIC') await this.requireView(userId, project);
+    return this.db.projectFollows.some(
+      (follow) => follow.projectId === projectId && follow.userId === userId,
+    );
+  }
+
   async joinCommunity(userId: string, projectId: string) {
     const project = this.db.projects.find((item) => item.id === projectId);
     if (

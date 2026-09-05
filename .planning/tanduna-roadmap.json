@@ -4,8 +4,8 @@
   "updatedAt": "2026-09-05",
   "baseline": {
     "branch": "codex/tanduna-remote-20260905",
-    "head": "42df2305d05cc00cd089945b2630d39cec8cbf1e",
-    "workingTree": "Preserved remote checkpoint plus reviewed ordinary UI/model/task-create changes pending final browser evidence, commit and release. R3 remains deployed; current director window through2026-09-05T19:57Z and release evidence are in STATE.md."
+    "head": "2796637cb3e60079abe9df0dff1738d001fa1c5a",
+    "workingTree": "Reviewed R5 collaboration and copy changes verified locally and prepared for commit. R3 remains last verified live; deployment packaging needs Vercel monorepo source inclusion. Current mutable status is STATE.md."
   },
   "scope": "Current priority: open-source crowdfunding backed by a verified public GitHub repository, campaign waves/tasks, agent-capacity pledges and downloadable task briefs. Public project visibility alone does not establish crowdfunding eligibility. Private-project work is paused. Known control/runner execution dependencies remain deferred under no-cyber direction; only applicable ordinary product work enters active dispatch.",
   "aliases": {
@@ -591,10 +591,12 @@
         "TEST_PG=1 pnpm --filter @multiplayer/server exec vitest run tests/pg/project-follows.pg.test.ts --fileParallelism=false",
         "pnpm --filter @multiplayer/server typecheck"
       ],
-      "currentEvidence": "AppContract already exposes followProject; preserve that implementation and add only missing read state, unfollow, counts and parity evidence.",
+      "currentEvidence": "Follow-state reads/unfollow implemented using existing durable follows; root file1/Postgres1 and web5 pass. No migration or follower count display. Existing controls and memberships preserved. Bounded ordinary behavior verified; no excluded suites.",
       "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "status": "RUNTIME_VERIFIED",
+      "evidence": [
+        "docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -630,10 +632,12 @@
         "pnpm --filter @multiplayer/web typecheck",
         "Browser scenario: follow and unfollow a public project, verify persistence after reload, and confirm membership does not change."
       ],
-      "currentEvidence": "Public project UI supports join and workspace navigation only. There is no follow control or followed-project feed.",
+      "currentEvidence": "Public Follow/Unfollow with authoritative readback, keyboard activation, failed request recovery/retry and reload passed independently and by root at1440/390/320. Followed-project feed is not implemented; combined task remains partial.",
       "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "status": "RUNTIME_VERIFIED",
+      "evidence": [
+        "docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -1676,10 +1680,12 @@
         "Browser fixture scenario: reject one option draft, edit another, apply the recommendation, save, reload, and verify only accepted fields changed.",
         "Browser fixture scenario: discard the whole draft and verify the proposal revision remains unchanged."
       ],
-      "currentEvidence": "The accepted editor can save manual analysis and preserve stale drafts, while the adapter produces a reviewable structure. No UI currently joins those two foundations.",
+      "currentEvidence": "Selective generated review/edit/transfer with saved revision check implemented and independently approved. Root local fixture covers selective save/reload, manual preservation, zero/unknown, discard, pending-discard, stale rejection and read failure at1440/390/320. Production provider remains disabled; no real generated response/client acceptance claimed.",
       "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "status": "RUNTIME_VERIFIED",
+      "evidence": [
+        "docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -2660,7 +2666,7 @@
         "pnpm --filter @multiplayer/web exec vitest run tests/task-form.test.ts",
         "Browser: create a task with three ordered criteria, edit it from two tabs to trigger one stale rejection, force one transport failure, retry, and verify the authoritative revision and retained draft at 390 px and 320 px."
       ],
-      "currentEvidence": "2026-09-05 remote: creation subset IMPLEMENTED and independently reviewed in tasks/new, TaskCreateForm.tsx and task-create-form.ts. Root5ordinary tests and combined Node22 build PASS. Existing createTask saves READY; no run starts. Editable criteria/scope/commands are saved. Revision editing/stale revision contract remains deferred, and browser acceptance is pending; this combined task is not complete.",
+      "currentEvidence": "Creation subset in2796637 has exact ordinary tests, production build and root taskcreate\u2192reload\u2192Markdown browser PASS. Existing createTask savesREADY. Ordinary title/goal/body/criteria revision editor is being built in isolated checkout with optional expectedRevision under existing mutation lock; technical configuration/protocols remain unchanged. No editor integration or acceptance yet.",
       "gate": "DEFERRED",
       "decision": "Existing execution-relevant task revision edits remain deferred. Planning-only metadata is handled independently by T053/T054.",
       "status": "PLANNED",
@@ -2709,10 +2715,12 @@
         "pnpm --filter @multiplayer/web exec vitest run tests/task-filters.test.ts",
         "Browser: combine status, assignee, label, and text filters, reload the copied URL, change a task between pages, load more, and verify stable results at desktop, 390 px, and 320 px."
       ],
-      "currentEvidence": "ProjectTaskListView returns every visible task as one array; the accepted task list only partitions that array into open and closed sections.",
+      "currentEvidence": "URL text/status/available-to-claim filters implemented, with existing stable list order and Open/Closed/All views. Root6tests and independent/root browser13scenario checks pass at1440/390/320. Pagination, labels and assignee filtering remain unimplemented; combined task remains partial.",
       "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "status": "RUNTIME_VERIFIED",
+      "evidence": [
+        "docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,

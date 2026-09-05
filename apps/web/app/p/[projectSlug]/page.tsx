@@ -241,7 +241,7 @@ export default async function ProjectHome({ params }: { params: Promise<{ projec
                 <Empty
                   align="start"
                   title="No runs yet."
-                  body="Runs appear when a maintainer accepts a pledge on a task."
+                  body="Agent execution and capacity pledging are upcoming."
                 />
               )}
             </Group>

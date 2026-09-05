@@ -1,6 +1,8 @@
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import type { AppContract, ProposalSummary, ScopedProposalView } from '@multiplayer/server';
+import { ProjectFollow } from '../../../components/tanduna/ProjectFollow';
+import { saveProjectFollow, type ProjectFollowState } from '../../../lib/project-follow';
 import { CampaignProject } from '../../../components/tanduna/CampaignProject';
 import { SiteFrame } from '../../../components/tanduna/Frame';
 import { SubmitButton } from '../../../components/tanduna/SubmitButton';
@@ -15,6 +17,16 @@ import {
   listPublicProjectOverview,
   loadProjectWorkspace,
 } from '../../../lib/scoped';
+
+async function follow(previous: ProjectFollowState, formData: FormData) {
+  'use server';
+  return saveProjectFollow(previous, formData, {
+    actorId: async () => (await requireActor()).id,
+    app: getApp,
+    persist: saveApp,
+    revalidate: (slug) => revalidatePath(`/projects/${slug}`),
+  });
+}
 
 async function join(formData: FormData) {
   'use server';
@@ -81,6 +93,9 @@ export default async function PublicProjectPage({
   const capacityProposal = isPublic
     ? await loadCapacityProposal(app, project.slug, proposals, viewerId)
     : null;
+  const following = isPublic && viewerId
+    ? await app.isFollowingProject(viewerId, project.id)
+    : false;
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   const workspaceHref = `/p/${project.slug}`;
   const actions = membership ? (
@@ -120,7 +135,18 @@ export default async function PublicProjectPage({
         storySections={storySections}
         capacityProposal={capacityProposal}
         membershipLabel={membership ? `Member as ${roleLabel(membership.role)}` : null}
-        actions={actions}
+        actions={
+          <>
+            {actions}
+            {isPublic && user ? (
+              <ProjectFollow key={project.id} action={follow} slug={project.slug} following={following} />
+            ) : isPublic ? (
+              <Link href="/auth/sign-in" className="td-btn td-btn-ghost td-btn-lg">
+                Sign in to follow
+              </Link>
+            ) : null}
+          </>
+        }
         joinHint={
           membership
             ? null

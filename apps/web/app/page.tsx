@@ -282,8 +282,8 @@ export default async function LandingPage() {
                 <li className={styles.steerItem}>
                   <h3 className={styles.steerTitle}>What a ballot counts</h3>
                   <p className={styles.steerText}>
-                    Every ballot starts at <b>1</b>. Projects can add weight for roles, time on the project and
-                    accepted contributions, up to a cap. Pledged capacity never adds weight.
+                    Every ballot starts at <b>1</b>. Projects can add capped weight for roles and time on the
+                    project. Accepted-contribution weight is upcoming. Pledged capacity never adds weight.
                   </p>
                 </li>
                 <li className={styles.steerItem}>
@@ -312,7 +312,7 @@ export default async function LandingPage() {
                 </h2>
               </div>
               <p className="td-band-lede">
-                Creators pay to publish. Everyone else joins, discusses and votes for free.
+                One campaign is free. Paid plans add publication capacity. Everyone can join, discuss and vote for free.
               </p>
             </div>
             <ul className={cx('td-band-body', styles.plans)}>

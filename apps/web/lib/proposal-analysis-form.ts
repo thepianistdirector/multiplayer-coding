@@ -305,3 +305,35 @@ export function validateProposalAnalysisForm(
     ? { ok: false, errors }
     : { ok: true, input: { expectedRevision, options, advisory } };
 }
+
+/** Selective transfer changes only analysis fields in the current unsaved editor. */
+export function transferGeneratedAnalysis(
+  current: ProposalAnalysisFormValues,
+  edited: ProposalAnalysisFormValues,
+  selectedKeys: readonly string[],
+  useRecommendation: boolean,
+  source: {
+    proposalRevision: number;
+    provenance: { projectSlug: string; proposalId: string; proposalRevision: number; optionKeys: string[] };
+  },
+  context: { projectSlug: string; proposalId: string; revision: number; options: readonly ProposalAnalysisOptionContext[] },
+): { ok: true; values: ProposalAnalysisFormValues } | { ok: false; message: string } {
+  const keys = context.options.map((option) => option.key);
+  const sameKeys = (candidate: readonly string[]) => candidate.length === keys.length && candidate.every((key, index) => key === keys[index]);
+  if (
+    source.provenance.projectSlug !== context.projectSlug || source.provenance.proposalId !== context.proposalId ||
+    source.proposalRevision !== context.revision || source.provenance.proposalRevision !== context.revision ||
+    current.expectedRevision !== String(context.revision) || edited.expectedRevision !== String(context.revision) ||
+    !sameKeys(source.provenance.optionKeys) || !sameKeys(current.options.map((option) => option.key)) ||
+    !sameKeys(edited.options.map((option) => option.key)) || selectedKeys.some((key) => !keys.includes(key))
+  ) {
+    return { ok: false, message: 'The draft and editor must use the same saved proposal revision and options. Reload the poll before transferring.' };
+  }
+  const selected = new Set(selectedKeys);
+  const values = {
+    ...current,
+    options: current.options.map((option, index) => selected.has(option.key) ? { ...edited.options[index]! } : { ...option }),
+    advisory: { ...(useRecommendation ? edited.advisory : current.advisory) },
+  };
+  return { ok: true, values };
+}

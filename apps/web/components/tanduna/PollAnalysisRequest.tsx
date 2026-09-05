@@ -8,11 +8,9 @@
  * the manual form's validation or failures, or in the background. One request is
  * in flight at a time and the person can cancel it through its AbortController.
  *
- * The response is kept whole in component state as review material. It is never
- * saved, never written into the manual editor, and never described as a vote, a
- * decision, an authorization or a saved recommendation. Comparing it with the saved
- * analysis, accepting values and applying them belong to a later task; so do
- * stale-revision enforcement and detailed provider provenance/usage presentation.
+ * The response stays local until discarded or replaced. A supplied review panel may
+ * explicitly transfer selected analysis into the manual editor; only its separate
+ * Save analysis action writes the proposal.
  */
 
 import Link from 'next/link';
@@ -475,6 +473,7 @@ export function PollAnalysisRequest({
   optionCount,
   pollPath,
   manualEditorId,
+  renderReview,
 }: {
   projectSlug: string;
   proposalId: string;
@@ -484,6 +483,7 @@ export function PollAnalysisRequest({
   pollPath: string;
   /** Id of the focusable manual-editor section rendered after this panel. */
   manualEditorId: string;
+  renderReview?: (outcome: ReadyOutcome) => ReactNode;
 }) {
   const projectPath = `/p/${encodeURIComponent(projectSlug)}`;
   const endpoint = `${projectPath}/proposals/${encodeURIComponent(proposalId)}/analysis/draft`;
@@ -773,7 +773,12 @@ export function PollAnalysisRequest({
         </p>
       </section>
 
-      {draft ? (
+      {draft && renderReview ? (
+        <section ref={draftRef} tabIndex={-1} aria-labelledby={draftTitleId} className={styles.draft}>
+          <h2 id={draftTitleId} className={styles.draftTitle}>Generated review draft — not saved</h2>
+          {renderReview(draft)}
+        </section>
+      ) : draft ? (
         <GeneratedDraft
           outcome={draft}
           pageRevision={proposalRevision}

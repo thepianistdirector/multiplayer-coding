@@ -2,8 +2,7 @@ import type { PollAdvisoryInput } from '@multiplayer/domain';
 import { Tag } from './Tag';
 
 /**
- * A recommendation the proposal's author recorded with the proposal. It is shown
- * with its source and method, and never as something generated on this page.
+ * A saved recommendation shown with its recorded source and method.
  */
 export function PollAdvisory({
   advisory,
@@ -16,7 +15,7 @@ export function PollAdvisory({
     <div className="td-box">
       <div className="td-tags">
         <p className="td-box-title">Saved recommendation</p>
-        <Tag tone="muted">Author input</Tag>
+        <Tag tone="muted">Advisory</Tag>
       </div>
       <p className="mt-2 text-[14px] text-[var(--text-primary)]">
         Recommends <b className="font-medium">{recommendedLabel}</b>

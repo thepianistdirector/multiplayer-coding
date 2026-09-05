@@ -214,6 +214,12 @@ export class PgApp implements AppContract, TrustedSeeding {
   followProject(userId: string, projectId: string) {
     return social.followProject(this.ctx(), userId, projectId);
   }
+  unfollowProject(userId: string, projectId: string) {
+    return social.unfollowProject(this.ctx(), userId, projectId);
+  }
+  isFollowingProject(userId: string, projectId: string) {
+    return social.isFollowingProject(this.ctx(), userId, projectId);
+  }
   joinCommunity(userId: string, projectId: string) {
     return social.joinCommunity(this.ctx(), userId, projectId);
   }

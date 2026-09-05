@@ -4,10 +4,6 @@ import { redirect } from 'next/navigation';
 import { isDomainError } from '@multiplayer/domain';
 import { Empty } from '../../../../../../components/tanduna/Empty';
 import { Bar, ContentTitle } from '../../../../../../components/tanduna/LocationBar';
-import {
-  ManualAnalysisSection,
-  PollAnalysisRequest,
-} from '../../../../../../components/tanduna/PollAnalysisRequest';
 import { ProposalAnalysisForm } from '../../../../../../components/tanduna/ProposalAnalysisForm';
 import { requireActor } from '../../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../../lib/app-instance';
@@ -24,8 +20,17 @@ function proposalPath(slug: string, proposalId: string): string {
   return `/p/${slug}/proposals/${proposalId}`;
 }
 
-/** Focus target for "Continue manual editing"; the saved-analysis form renders inside it. */
-const MANUAL_EDITOR_ID = 'manual-analysis';
+async function readCurrentAnalysisRevision(slug: string, proposalId: string) {
+  'use server';
+  const user = await requireActor();
+  const app = await getApp();
+  const { proposal, options, canMaintain } = await loadOrNotFound(() => getScopedProposalView(app, slug, proposalId, user.id));
+  return {
+    revision: proposal.revision,
+    optionKeys: options.map((option) => option.key),
+    canEdit: proposal.status === 'DISCUSSION' && (proposal.authorUserId === user.id || canMaintain),
+  };
+}
 
 async function updateAnalysisAction(
   _previous: ProposalAnalysisFormState,
@@ -120,18 +125,9 @@ export default async function ProposalAnalysisPage({
           sub={`Update decision context for “${proposal.title}” before voting opens.`}
         />
         {canEdit ? (
-          <>
-            <PollAnalysisRequest
-              projectSlug={project.slug}
-              proposalId={proposal.id}
-              proposalRevision={proposal.revision}
-              optionCount={options.length}
-              pollPath={path}
-              manualEditorId={MANUAL_EDITOR_ID}
-            />
-            <ManualAnalysisSection id={MANUAL_EDITOR_ID}>
               <ProposalAnalysisForm
                 action={updateAnalysisAction}
+                readCurrentRevision={readCurrentAnalysisRevision.bind(null, project.slug, proposal.id)}
                 slug={project.slug}
                 proposalId={proposal.id}
                 proposalTitle={proposal.title}
@@ -139,8 +135,6 @@ export default async function ProposalAnalysisPage({
                 optionContexts={options}
                 initialValues={initialProposalAnalysisValues(proposal.revision, options, proposal.advisory)}
               />
-            </ManualAnalysisSection>
-          </>
         ) : (
           <div className="mt-6">
             <Empty
