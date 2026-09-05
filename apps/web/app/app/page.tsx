@@ -1,12 +1,13 @@
 import Link from 'next/link';
 import { AppNavLinks } from '../../components/tanduna/AppNav';
+import { FollowedProjects } from '../../components/tanduna/FollowedProjects';
 import { Empty } from '../../components/tanduna/Empty';
 import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
 import { Icon } from '../../components/tanduna/Icon';
 import { Bar, ContentTitle, Group } from '../../components/tanduna/LocationBar';
 import { ProjectListItem } from '../../components/tanduna/ProjectListItem';
 import { StatusTag, Tag } from '../../components/tanduna/Tag';
-import { formatDate, humanize, isPublicProject, plural } from '../../components/tanduna/labels';
+import { formatDate, humanize, isPublicProject } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
 import { listActorProjects, listPersonalRunners } from '../../lib/scoped';
@@ -21,7 +22,7 @@ export default async function AppHome() {
           <div className="max-w-lg">
             <h1 className="td-title !text-[24px] !leading-[30px]">Sign in to see your home</h1>
             <p className="td-sub">
-              Your projects, inbox and runners live here. Public projects can be read without an account.
+              Your projects, followed projects and inbox are here. Public projects can be read without an account.
             </p>
             <div className="td-form-actions mt-5">
               <Link href="/auth/sign-in" className="td-btn td-btn-primary">
@@ -37,10 +38,11 @@ export default async function AppHome() {
     );
   }
 
-  const [projects, inbox, runners] = await Promise.all([
+  const [projects, inbox, runners, followedProjects] = await Promise.all([
     listActorProjects(app, user.id),
     app.inbox(user.id),
     listPersonalRunners(app, user.id),
+    app.listFollowedPublicProjects(user.id),
   ]);
   const unread = inbox.filter((item) => !item.read).length;
   const recent = [...inbox].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
@@ -119,6 +121,8 @@ export default async function AppHome() {
           </Group>
         ) : null}
 
+        <FollowedProjects projects={followedProjects} />
+
         <Group
           id="inbox-title"
           title="Inbox"
@@ -151,10 +155,10 @@ export default async function AppHome() {
 
         <Group
           id="runners-title"
-          title="Your runners"
-          count={plural(runners.length, 'runner')}
+          title="Saved runner records"
+          count={runners.length}
           href="/app/runners"
-          hrefLabel="Manage runners"
+          hrefLabel="View runner records"
         >
           {runners.length > 0 ? (
             <ul className="td-list">
@@ -173,11 +177,11 @@ export default async function AppHome() {
             </ul>
           ) : (
             <Empty
-              title="No runner paired."
-              body="Pair your own computer to run work you authorize."
+              title="Personal connector is upcoming."
+              body="Use a task’s saved Markdown brief with your own agent."
               actions={
-                <Link href="/app/runners" className="td-btn td-btn-sm">
-                  Go to runners
+                <Link href="/guide/work-with-your-agent" className="td-btn td-btn-sm">
+                  Work with your agent
                 </Link>
               }
             />

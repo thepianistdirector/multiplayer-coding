@@ -16,6 +16,7 @@ import * as economy from './economy.js';
 import * as execution from './execution.js';
 import * as governance from './governance.js';
 import * as identity from './identity.js';
+import { listFollowedPublicProjects } from './followed-projects.js';
 import * as membership from './membership.js';
 import * as notificationTriage from './notification-triage.js';
 import * as sessions from './sessions.js';
@@ -428,6 +429,9 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   listActorProjects(userId: string) {
     return identity.listActorProjects(this.ctx(), userId);
+  }
+  listFollowedPublicProjects(userId: string) {
+    return listFollowedPublicProjects(this.ctx(), userId);
   }
   listPersonalRunners(userId: string) {
     return execution.listPersonalRunners(this.ctx(), userId);

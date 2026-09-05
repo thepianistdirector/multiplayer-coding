@@ -677,7 +677,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Dependencies:** T003, T014. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Public Follow/Unfollow with authoritative readback, keyboard activation, failed request recovery/retry and reload passed independently and by root at1440/390/320. Followed-project feed is not implemented; combined task remains partial.
+**Current evidence:** Follow/unfollow and followedPUBLICprojects Home list implemented. Separate membership/follow reads, actual rows, cachedHome invalidation, keyboard/navigation/reload and1440/390/320 runtime passed independently/root. Query preserves existing search visibility; no event/update feed or scalability claim. Next deployment pending; fullroadmap task not treated as complete.
 
 **Owned paths / expected outputs:**
 
@@ -703,6 +703,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 **Recorded evidence:**
 
 - docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md
+- docs/handoffs/remote-review/2026-09-05-followed-home-review.md
 
 <a id="t016"></a>
 

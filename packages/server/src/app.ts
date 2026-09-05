@@ -1827,6 +1827,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   listActorProjects(userId: string) {
     return queries.listActorProjects(this, userId);
   }
+  async listFollowedPublicProjects(userId: string): Promise<Project[]> {
+    const followedIds = new Set(this.db.projectFollows.filter((follow) => follow.userId === userId).map((follow) => follow.projectId));
+    return (await this.searchProjects(userId)).filter((project) => project.visibility === 'PUBLIC' && followedIds.has(project.id));
+  }
   listPersonalRunners(userId: string) {
     return queries.listPersonalRunners(this, userId);
   }

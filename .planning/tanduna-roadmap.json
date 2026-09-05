@@ -4,8 +4,8 @@
   "updatedAt": "2026-09-05",
   "baseline": {
     "branch": "codex/tanduna-remote-20260905",
-    "head": "c8ce3f0b2e1fb0e9bf6c5bba370b3c448ecbe6af",
-    "workingTree": "Reviewed ordinary task editor verified locally and prepared for commit. R3 remains last verified live; current release status and missing Vercel setting are in STATE.md."
+    "head": "10b8e9f",
+    "workingTree": "10b8e9f public release verified at19:06UTC; followed-home and Node22pin locally reviewed/verified for next commit. Mutable current status is STATE.md."
   },
   "scope": "Current priority: open-source crowdfunding backed by a verified public GitHub repository, campaign waves/tasks, agent-capacity pledges and downloadable task briefs. Public project visibility alone does not establish crowdfunding eligibility. Private-project work is paused. Known control/runner execution dependencies remain deferred under no-cyber direction; only applicable ordinary product work enters active dispatch.",
   "aliases": {
@@ -632,11 +632,12 @@
         "pnpm --filter @multiplayer/web typecheck",
         "Browser scenario: follow and unfollow a public project, verify persistence after reload, and confirm membership does not change."
       ],
-      "currentEvidence": "Public Follow/Unfollow with authoritative readback, keyboard activation, failed request recovery/retry and reload passed independently and by root at1440/390/320. Followed-project feed is not implemented; combined task remains partial.",
+      "currentEvidence": "Follow/unfollow and followedPUBLICprojects Home list implemented. Separate membership/follow reads, actual rows, cachedHome invalidation, keyboard/navigation/reload and1440/390/320 runtime passed independently/root. Query preserves existing search visibility; no event/update feed or scalability claim. Next deployment pending; fullroadmap task not treated as complete.",
       "gate": "DEPENDENCY",
       "status": "RUNTIME_VERIFIED",
       "evidence": [
-        "docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md"
+        "docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md",
+        "docs/handoffs/remote-review/2026-09-05-followed-home-review.md"
       ],
       "execution": {
         "builder": null,
