@@ -143,6 +143,7 @@ export default async function PublicProjectPage({
         actions={
           <>
             {actions}
+            <Link className="td-btn td-btn-sm" href={`/projects/${project.slug}/roadmap`}>Published task plans</Link>
             {isPublic && user ? (
               <ProjectFollow key={project.id} action={follow} slug={project.slug} following={following} />
             ) : isPublic ? (

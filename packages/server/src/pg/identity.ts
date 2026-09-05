@@ -224,7 +224,9 @@ export async function createProject(
           input.descriptionMarkdown,
           input.visibility,
           input.kind,
-          input.licenseSpdx ?? (input.kind === 'OPEN_SOURCE' ? 'MIT' : null),
+          input.licenseSpdx === undefined
+            ? (input.kind === 'OPEN_SOURCE' ? 'MIT' : null)
+            : input.licenseSpdx,
           input.category ?? 'tools',
           userId,
           createId('cred'),

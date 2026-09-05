@@ -146,8 +146,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Submit a frozen task set for review',
-        body: 'Open a task and use Task publication. Choose a poll still in discussion, its exact option, the tasks in roadmap order and their dependencies. Confirm submission to freeze the tasks and poll. The submitted plan remains private to maintainers until its review and poll approval allow publication.',
-        note: 'The remote reviewer is planned to check pending work about every five minutes when activated. Until it is running, submissions stay pending. If a review fails, use Retry queued review in the task workspace; requested changes need a new task set and poll. A review covers written instructions, acceptance criteria, dependencies and model requirements; it does not execute or accept code. Changes require new task versions and a new poll.',
+        body: 'Open a task and use Task publication, or open a poll and choose Prepare task plan and waves. Choose the exact poll option, name and order waves, assign draft tasks and record their dependencies. Save the draft plan before submitting its saved revision. Unassigned tasks follow named waves. Submission freezes the saved names, tasks and poll. Draft preparation stays with maintainers. After a passing review, voters can read the frozen plan; task pages become public after approval publishes them.',
+        note: 'An enabled remote reviewer checks pending work about every five minutes. Submissions stay pending while it is unavailable. If a review fails, use Retry queued review in the task workspace; requested changes need a new task set and poll. A review covers written instructions, acceptance criteria, dependencies and model requirements; it does not execute or accept code. Changes require new task versions and a new poll.',
       },
       {
         title: 'Open voting, then publish the approved task set',

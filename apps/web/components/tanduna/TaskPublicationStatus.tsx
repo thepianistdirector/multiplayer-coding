@@ -1,4 +1,5 @@
 export interface TaskPublicationStatusData {
+  wave?: { id: string; name: string; position: number } | null;
   state: 'LEGACY_UNREVIEWED' | 'DRAFT' | 'SUBMITTED' | 'PUBLISHED';
   publicationId: string | null;
   reviewStatus: 'PENDING' | 'RUNNING' | 'PASSED' | 'CHANGES_REQUESTED' | 'FAILED' | null;
@@ -66,6 +67,7 @@ export function TaskPublicationStatus({
           A test fixture is not a provider review and cannot approve publication.
         </p>
       ) : null}
+      {publication?.wave && publication.snapshotHash ? <p>Wave {publication.wave.position}: {publication.wave.name}</p> : publication?.state === 'LEGACY_UNREVIEWED' || publication?.snapshotHash ? <p className="td-muted">Unassigned — no wave was recorded.</p> : null}
       {publication?.snapshotHash ? (
         <details>
           <summary className="cursor-pointer">Publication review record</summary>

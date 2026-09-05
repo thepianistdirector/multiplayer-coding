@@ -11,7 +11,7 @@ describe('ordinary public documentation', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('serves public Markdown with the seventeen exact tools and usable schemas', async () => {
+  it('serves public Markdown with the twenty-one exact tools and usable schemas', async () => {
     const index = getIndex();
     const full = getFull();
     expect(index.status).toBe(200);
@@ -26,9 +26,13 @@ describe('ordinary public documentation', () => {
       'tanduna.channels.post_message', 'tanduna.proposals.create', 'tanduna.proposals.open_vote',
       'tanduna.proposals.vote', 'tanduna.tasks.create', 'tanduna.tasks.claim',
       'tanduna.tasks.release', 'tanduna.tasks.update',
+      'tanduna.task_plans.get_draft',
+      'tanduna.task_plans.save_draft',
+      'tanduna.task_plans.submit_draft',
+      'tanduna.task_plans.list_published',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(17);
+    expect(schemas).toHaveLength(21);
     expect(schemas[4].required).toEqual(['projectSlug', 'taskId']);
     expect(schemas[16].required).toEqual(['projectSlug', 'taskId', 'fields']);
     expect(markdown).toContain('Connect Codex or Claude Code through the local login helper');
@@ -59,7 +63,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(17);
+    expect(html.match(/<details>/g)).toHaveLength(21);
     expect(html).toContain('Input schema');
   });
 

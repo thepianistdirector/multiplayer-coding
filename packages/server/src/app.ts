@@ -627,7 +627,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       visibility: input.visibility,
       kind: input.kind,
       status: 'ACTIVE',
-      licenseSpdx: input.licenseSpdx ?? (input.kind === 'OPEN_SOURCE' ? 'MIT' : null),
+      licenseSpdx:
+        input.licenseSpdx === undefined
+          ? (input.kind === 'OPEN_SOURCE' ? 'MIT' : null)
+          : input.licenseSpdx,
       betaFree: input.visibility === 'PUBLIC',
       coverObjectKey: null,
       category: input.category ?? 'tools',
