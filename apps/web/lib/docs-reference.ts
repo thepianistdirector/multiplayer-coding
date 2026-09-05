@@ -1,5 +1,5 @@
 import { AGENT_SETUP_BRIEF } from './agent-setup-brief';
-import { GUIDE_SECTIONS, GUIDE_GLOSSARY, PREPARED_PROJECTS, PREPARED_PROJECTS_LICENSE, guideHref, type GuideSectionData } from '../components/tanduna/GuideContent';
+import { GUIDE_SECTIONS, GUIDE_GLOSSARY, PREPARED_PROJECTS, PREPARED_PROJECTS_LICENSE, CREATOR_PLAN_QUOTE, guideHref, type GuideSectionData } from '../components/tanduna/GuideContent';
 import { TANDUNA_MCP_TOOLS } from './mcp-tools';
 
 export const DOCS_ORIGIN = 'https://tanduna.com';
@@ -9,6 +9,7 @@ const MCP_SETUP = [
   'Install Node.js and your chosen client, Codex or Claude Code. Download the helper on the same computer as your browser:',
   '```sh\ncurl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs -o tanduna-mcp-codex-login.mjs\n# Codex with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --github\n# Claude Code with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --client claude --github\n```',
   'Omit --github to enter a confirmed Tanduna email/password directly in the local terminal. The helper starts your chosen client with a short-lived token. Codex reuses or adds a compatible named entry; Claude Code uses process-scoped configuration. Conflicting Codex configuration is preserved. On session expiry, exit the client and rerun the helper.',
+  'The helper’s Claude Code session loads only Tanduna’s MCP configuration. Other MCP servers are not loaded in that session. Exit and start Claude Code normally to use your usual servers; permanent settings stay unchanged.',
   'GitHub sign-in opens your local browser and returns to http://127.0.0.1:43821/tanduna-mcp/callback. Keep the terminal running. If the port is occupied, close the previous helper; if the browser does not open, use the displayed URL on this computer. Complete registration and username setup on the web before using tools.',
   'Verify the connected server in the client, inspect its tools, and call tanduna.projects.search before relying on it. A401 requires a fresh login; a403 may mean your project role does not allow the action. No direct client OAuth registration is required by this helper.',
 ].join('\n\n');
@@ -27,8 +28,11 @@ export function searchDocumentation(query: string) {
       section.title, section.short, section.lede, ...section.needs, ...section.limits,
       ...section.steps.flatMap((step) => [step.title, step.body, step.note ?? '']),
       section.extra === 'mcp-setup' ? MCP_SETUP : '',
+      section.extra === 'prepared-projects' ? PREPARED_PROJECTS.map((project) => `${project.name} ${project.repository} ${PREPARED_PROJECTS_LICENSE}`).join(' ') : '',
+      section.extra === 'creator-plans' ? CREATOR_PLAN_QUOTE.map((plan) => `${plan.plan} ${plan.campaigns} ${plan.amount}`).join(' ') : '',
     ].join(' '))),
     tools: TANDUNA_MCP_TOOLS.filter((tool) => matches(`${tool.name} ${tool.title} ${tool.description} MCP ${JSON.stringify(tool.inputSchema)}`)),
+    glossary: GUIDE_GLOSSARY.filter((entry) => matches(`${entry.term} ${entry.meaning}`)),
   };
 }
 
@@ -76,6 +80,10 @@ function guideMarkdown(section: GuideSectionData): string {
     '### Current limits',
     section.limits.map((limit) => `- ${limit}`).join('\n'),
     ...(section.extra === 'mcp-setup' ? ['### Helper commands', MCP_SETUP] : []),
+    ...(section.extra === 'creator-plans' ? [
+      '### Future creator quote', BETA_POLICY,
+      ...CREATOR_PLAN_QUOTE.map((plan) => `- ${plan.plan}: ${plan.campaigns}; ${plan.amount}.`),
+    ] : []),
     'Examples and interactive setup details are available in the canonical guide above.',
   ].join('\n\n');
 }

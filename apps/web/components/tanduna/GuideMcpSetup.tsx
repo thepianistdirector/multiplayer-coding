@@ -1,4 +1,5 @@
 import { AgentSetupButton } from './AgentSetupButton';
+import { TANDUNA_MCP_TOOLS } from '../../lib/mcp-tools';
 import { Icon } from './Icon';
 import { Tag } from './Tag';
 import styles from './Guide.module.css';
@@ -17,26 +18,14 @@ export const MCP_HELPER_FILE = 'tanduna-mcp-codex-login.mjs';
 
 const COMMANDS = [`curl -fsS ${MCP_HELPER_URL} -o ${MCP_HELPER_FILE}`, `# Codex, with GitHub sign-in`, `node ${MCP_HELPER_FILE} --github`, `# Or Claude Code, with GitHub sign-in`, `node ${MCP_HELPER_FILE} --client claude --github`];
 
-type ToolGroup = { area: string; tools: string[]; meaning: string };
-
-const TOOL_GROUPS: ToolGroup[] = [
-  { area: 'Projects', tools: ['search', 'get', 'create', 'join'], meaning: 'Find and read projects, start one, join one for free.' },
-  {
-    area: 'Tasks',
-    tools: ['list', 'get', 'brief', 'create', 'update'],
-    meaning: 'Read a project’s tasks and a task’s Markdown brief; create or update tasks where your role allows.',
-  },
-  {
-    area: 'Proposals',
-    tools: ['list', 'get', 'create', 'open_vote', 'vote'],
-    meaning: 'Read and write proposals; open voting as a maintainer; cast or replace your own ballot.',
-  },
-  { area: 'Channels', tools: ['post_message'], meaning: 'Post a message in a project channel as yourself.' },
-];
+const TOOL_GROUPS = [...new Set(TANDUNA_MCP_TOOLS.map((tool) => tool.name.split('.')[1]!))].map((area) => ({
+  area,
+  tools: TANDUNA_MCP_TOOLS.filter((tool) => tool.name.split('.')[1] === area),
+}));
 
 const NOT_EXPOSED = ['billing', 'treasury', 'runners', 'capacity dispatch', 'releases', 'GitHub management', 'admin'];
 
-const TOOL_COUNT = TOOL_GROUPS.reduce((total, group) => total + group.tools.length, 0);
+const TOOL_COUNT = TANDUNA_MCP_TOOLS.length;
 
 export function GuideMcpSetup() {
   return (
@@ -98,7 +87,7 @@ export function GuideMcpSetup() {
           <dt>Claude Code</dt>
           <dd>
             <span className={styles.setupValue}>Use --client claude</span>
-            <span className={styles.setupDetail}>The helper supplies Tanduna MCP settings for that Claude Code session. It does not write a permanent Claude configuration or change your other sessions.</span>
+            <span className={styles.setupDetail}>The helper starts a session with only Tanduna’s MCP configuration. Other MCP servers are not loaded in that session. Exit it and start Claude Code normally to use your usual servers. Your permanent configuration stays unchanged.</span>
           </dd>
         </div>
       </dl>
@@ -130,18 +119,18 @@ export function GuideMcpSetup() {
         are not exposed.
       </p>
       <dl className={styles.tools}>
-        {TOOL_GROUPS.map((group) => (
-          <div key={group.area} className={styles.toolGroup}>
-            <dt>{group.area}</dt>
+        {TOOL_GROUPS.map(({ area, tools }) => (
+          <div key={area} className={styles.toolGroup}>
+            <dt>{area === 'task_plans' ? 'Task plans' : area[0]!.toUpperCase() + area.slice(1)}</dt>
             <dd>
               <ul className={styles.toolList}>
-                {group.tools.map((tool) => (
-                  <li key={tool}>
-                    <code>{tool}</code>
+                {tools.map((tool) => (
+                  <li key={tool.name}>
+                    <code>{tool.name}</code>
+                    <span className={styles.setupDetail}>{tool.title}</span>
                   </li>
                 ))}
               </ul>
-              <span className={styles.setupDetail}>{group.meaning}</span>
             </dd>
           </div>
         ))}

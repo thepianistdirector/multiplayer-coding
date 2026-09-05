@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "late pre-refresh GET ignored after fresh server connection"
+  ],
+  "errors": [],
+  "events": [
+    "initial GET captured saved connection=null",
+    "fresh authoritative server prop rendered",
+    "initial GET released with older null"
+  ],
+  "failure": null,
+  "body": "GitHub repository\nfixture/newly-saved\n\nPublic repository · Default branch: main\n\nObserved repository license: Not established.\n\nAn established open-source license is required for public crowdfunding. Connecting a repository does not enable pledges.\n\nA connection records repository and license facts. It does not enable automatic work, pull request synchronization or pledges.\n\nConnect a public repository owned by your linked GitHub account. Organization repositories and repositories owned by other people are not supported.\n\nFind my repositoriesReload choices",
+  "lateResponseOverwritesFreshProp": false
+}

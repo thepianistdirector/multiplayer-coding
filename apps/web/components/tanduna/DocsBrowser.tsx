@@ -6,9 +6,9 @@ import { Icon } from './Icon';
 import styles from './DocsBrowser.module.css';
 
 export function DocsBrowser({ query = '' }: { query?: string }) {
-  const { guides, tools } = searchDocumentation(query);
+  const { guides, tools, glossary } = searchDocumentation(query);
   const searching = Boolean(query.trim());
-  const count = guides.length + tools.length;
+  const count = guides.length + tools.length + glossary.length;
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -21,7 +21,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
         </nav>
       </header>
       <form action="/docs" method="get" role="search" className={styles.search}>
-        <label htmlFor="docs-query">Search guides and tools</label>
+        <label htmlFor="docs-query">Search documentation</label>
         <div className={styles.searchRow}>
           <input key={query} id="docs-query" name="q" type="search" defaultValue={query} placeholder="Try voting, task brief or MCP" />
           <button className="td-btn td-btn-primary" type="submit">Search</button>
@@ -81,7 +81,17 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
               </li>
             ))}
           </ul>
-          <p className={styles.note}>Use returned project and task IDs. Read a task before updating it: the MCP update tool replaces its complete revision fields. Claim and release tasks in the web workspace.</p>
+          <p className={styles.note}>Use returned project and task IDs. Read a task before updating it: the MCP update tool replaces its complete revision fields. Claim and release tasks in the web workspace or through the corresponding MCP tools.</p>
+        </section>
+      ) : null}
+      {glossary.length > 0 ? (
+        <section id="glossary" className={styles.section} aria-labelledby="glossary-title">
+          <h2 id="glossary-title">Glossary</h2>
+          <dl>
+            {glossary.map((entry) => (
+              <div key={entry.term}><dt><strong>{entry.term}</strong></dt><dd>{entry.meaning}</dd></div>
+            ))}
+          </dl>
         </section>
       ) : null}
       {!searching ? (

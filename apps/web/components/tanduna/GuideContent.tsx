@@ -203,7 +203,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Download the Markdown brief',
-        body: 'The button on the task page downloads the saved brief as a file. It is instructions for your agent and nothing more: it starts nothing, records no run and verifies no model. If you connect Codex through MCP, the same brief is available as a tool.',
+        body: 'The button on the task page downloads the saved brief as a file. It is instructions for your agent and nothing more: it starts nothing, records no run and verifies no model. If you connect Codex or Claude Code through MCP, the same brief is available as a tool.',
         action: { label: 'Connect through MCP', href: '/guide/connect-through-mcp' },
       },
       {
@@ -347,6 +347,12 @@ export const PREPARED_PROJECTS: ReadonlyArray<{ slug: string; name: string; repo
 ];
 
 export const PREPARED_PROJECTS_LICENSE = 'AGPL-3.0-only';
+
+/** Future quote only; beta projects are grandfathered and billing is inactive. */
+export const CREATOR_PLAN_QUOTE = [
+  { plan: 'Paid creator', campaigns: 'Three included', amount: '$25 per month' },
+  { plan: 'Additional campaign', campaigns: 'One more, beyond the paid plan’s three', amount: '$10 per month, each' },
+] as const;
 
 /** Short definitions for the words the guide and the product use. */
 export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = [

@@ -71,6 +71,24 @@ export function TaskEditForm({ action, slug, taskId, initialValues }: {
           {criteriaError ? <p id="task-edit-criteria-error" className="td-error">{criteriaError}</p> : null}
           <button type="button" className="td-btn td-btn-sm justify-self-start" onClick={() => { setValues((current) => ({ ...current, acceptanceCriteria: [...current.acceptanceCriteria, ''] })); focusCriterion(values.acceptanceCriteria.length); }}>Add criterion</button>
         </fieldset>
+        {([
+          { field: 'allowedPaths', label: 'Allowed paths', item: 'Allowed path' },
+          { field: 'prohibitedPaths', label: 'Excluded paths', item: 'Excluded path' },
+          { field: 'requiredCommands', label: 'Validation commands', item: 'Validation command' },
+        ] as const).map(({ field, label, item }) => {
+          const error = errors.find((entry) => entry.field === field)?.message;
+          return <fieldset key={field} id={`task-edit-${field}`} tabIndex={-1} className="grid min-w-0 gap-3" aria-describedby={`task-edit-${field}-hint${error ? ` task-edit-${field}-error` : ''}`}>
+            <legend className="td-label">{label}</legend>
+            <p id={`task-edit-${field}-hint`} className="td-hint">Optional. One {field === 'requiredCommands' ? 'command' : 'path or pattern'} per item. Order and line breaks are kept.{field === 'requiredCommands' ? ' Commands are saved, not run.' : ''}</p>
+            {values[field].map((value, index) => <div key={index} className="grid min-w-0 gap-2">
+              <label className="td-label" htmlFor={`task-edit-${field}-${index}`}>{item} {index + 1}</label>
+              <textarea id={`task-edit-${field}-${index}`} name={field} rows={field === 'requiredCommands' ? 3 : 2} value={value} maxLength={TASK_EDIT_LIMITS[field]} className="td-input w-full" aria-invalid={error ? true : undefined} onChange={(event) => { const text = event.currentTarget.value; setValues((current) => ({ ...current, [field]: current[field].map((entry, position) => position === index ? text : entry) })); }} />
+              <button type="button" className="td-btn td-btn-sm justify-self-start" aria-label={`Remove ${item.toLowerCase()} ${index + 1}`} onClick={() => { setValues((current) => ({ ...current, [field]: current[field].filter((_, position) => position !== index) })); requestAnimationFrame(() => document.getElementById(`task-edit-${field}-add`)?.focus()); }}>Remove</button>
+            </div>)}
+            {error ? <p id={`task-edit-${field}-error`} className="td-error">{error}</p> : null}
+            <button id={`task-edit-${field}-add`} type="button" className="td-btn td-btn-sm justify-self-start" onClick={() => { const index = values[field].length; setValues((current) => ({ ...current, [field]: [...current[field], ''] })); requestAnimationFrame(() => document.getElementById(`task-edit-${field}-${index}`)?.focus()); }}>Add {item.toLowerCase()}</button>
+          </fieldset>;
+        })}
         <div className="flex flex-wrap items-center gap-3"><SubmitButton pendingLabel="Saving revision…">Save revision</SubmitButton><Link href={taskPath} className="td-btn td-btn-ghost">Cancel</Link></div>
       </fieldset>
     </form>

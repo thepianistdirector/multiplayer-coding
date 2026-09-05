@@ -1,12 +1,14 @@
 import Link from 'next/link';
 import {
   GUIDE_SECTIONS,
+  CREATOR_PLAN_QUOTE,
   PREPARED_PROJECTS,
   PREPARED_PROJECTS_LICENSE,
   guideHref,
   type GuideSectionData,
 } from './GuideContent';
 import { GuideMcpSetup } from './GuideMcpSetup';
+import { AgentSetupButton } from './AgentSetupButton';
 import { GuideVotingExample } from './GuideVotingExample';
 import { Icon } from './Icon';
 import { Tag } from './Tag';
@@ -40,6 +42,7 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
       <header className={styles.head}>
         <h1 className={styles.title}>{section.title}</h1>
         <p className={styles.lede}>{section.lede}</p>
+        {section.slug === 'work-with-your-agent' ? <AgentSetupButton /> : null}
         <p className={styles.meta}>
           {section.steps.length} steps
           {upcomingCount > 0 ? <> · {upcomingCount} marked upcoming</> : null}
@@ -200,8 +203,8 @@ function CreatorPlans() {
         <Tag tone="info">Upcoming</Tag>
       </div>
       <p className={styles.sectionLede}>
-        Publishing a campaign is what creators will pay for. Reading, joining, discussing and voting stay free for
-        everyone. Nothing is charged today, and creating a project starts no plan.
+        Public projects created during beta stay free forever. New publications after beta will require a paid creator
+        account. Reading, joining, discussing and voting stay free. This is a future quote; billing is not active.
       </p>
       <table className={styles.table}>
         <thead>
@@ -212,21 +215,13 @@ function CreatorPlans() {
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <th scope="row">Free</th>
-            <td>One</td>
-            <td>$0</td>
-          </tr>
-          <tr>
-            <th scope="row">Paid creator</th>
-            <td>Three included</td>
-            <td>$25 per month</td>
-          </tr>
-          <tr>
-            <th scope="row">Additional campaign</th>
-            <td>One more, beyond the paid plan’s three</td>
-            <td>$10 per month, each</td>
-          </tr>
+          {CREATOR_PLAN_QUOTE.map((plan) => (
+            <tr key={plan.plan}>
+              <th scope="row">{plan.plan}</th>
+              <td>{plan.campaigns}</td>
+              <td>{plan.amount}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
       <p className={styles.fine}>
