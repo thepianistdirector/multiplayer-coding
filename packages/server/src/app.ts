@@ -1,4 +1,8 @@
 import * as sourceControl from './source-control.js';
+import * as taskPublications from './task-publications.js';
+import type { SubmitTaskPublicationInput } from './task-publication-types.js';
+import type { TaskPublicationReviewAdapter } from './task-publication-review.js';
+import type { TaskPublicationReviewRecovery } from './task-publication-types.js';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   assertBuildSlotQuota,
@@ -105,6 +109,8 @@ import {
 import { applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
 
 export interface AppAdapters {
+  taskPublicationReview?: TaskPublicationReviewAdapter;
+  taskPublicationReviewRecovery?: TaskPublicationReviewRecovery;
   githubConnection: sourceControl.GitHubConnectionAdapter;
   github: GitHubAdapter;
   billing: BillingAdapter;
@@ -332,6 +338,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     const project = await this.getPublicProject(projectSlug, userId);
     const task = this.db.tasks.find((item) => item.id === taskId && item.projectId === project.id);
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    await taskPublications.requireTaskPublicationVisible(this, project, task, userId);
     return { project, task };
   }
 
@@ -346,6 +353,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     const project = await this.getPublicProject(projectSlug, userId);
     const proposal = this.db.proposals.find((item) => item.id === proposalId && item.projectId === project.id);
     if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
+    await taskPublications.requireProposalPublicationVisible(this, project, proposal, userId);
     return { project, proposal };
   }
 
@@ -1002,6 +1010,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       project,
       proposal.authorUserId === userId ? 'proposal.create' : 'proposal.decide',
     );
+    taskPublications.requireEditablePublicationProposal(this.db, proposalId);
     if (proposal.status !== 'DISCUSSION' || proposal.voteOpenedAt !== null) {
       throw new DomainError('INVALID_STATE', 'Proposal analysis is frozen after voting opens');
     }
@@ -1042,6 +1051,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
     const project = this.project(proposal.projectId);
     await this.requireCap(userId, project, 'proposal.open_vote');
+    await taskPublications.requirePublicationReadyForVote(this, proposal);
     if (
       proposal.status === 'VOTING' &&
       (proposal.pollMode === 'LEGACY_EQUAL' || proposal.voteOpenedAt !== null)
@@ -1103,10 +1113,12 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     });
   }
 
-  async decideProposal(userId: string, proposalId: string, approved: boolean) {
+  async decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string) {
     const proposal = this.db.proposals.find((item) => item.id === proposalId);
     if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
     await this.requireCap(userId, this.project(proposal.projectId), 'proposal.decide');
+    taskPublications.decideTaskPublication(this, proposal, approved, approvedOptionKey);
+    if (taskPublications.publicationForProposal(this.db, proposal.id) && proposal.status === (approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED')) return proposal;
     proposal.status = transitionProposal(
       proposal.status,
       approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED',
@@ -1122,6 +1134,18 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       },
     });
     return proposal;
+  }
+
+  submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput) {
+    return taskPublications.submitTaskPublication(this, userId, projectId, input);
+  }
+
+  reviewTaskPublication(userId: string, publicationId: string) {
+    return taskPublications.reviewTaskPublication(this, userId, publicationId);
+  }
+
+  getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null) {
+    return taskPublications.getTaskPublication(this, projectSlug, publicationId, viewerId);
   }
 
   async createTask(userId: string, projectId: string, fields: TaskRevisionFields) {
@@ -1143,6 +1167,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       createdAt: now(),
     };
     this.db.tasks.push(task);
+    taskPublications.registerDraftTask(this.db, task);
     return task;
   }
 
@@ -1155,6 +1180,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (expectedRevision !== undefined && expectedRevision !== task.revision) {
       throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
     }
+    taskPublications.requireEditableTaskPublication(this.db, taskId);
     task.revision += 1;
     task.revisionId = createId('trev');
     task.revisionHash = nextHash;
@@ -1182,6 +1208,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   async claimTask(userId: string, taskId: string, note?: string | null): Promise<Task> {
     const task = this.db.tasks.find((item) => item.id === taskId);
     if (!task || !this.canReadTask(userId, task)) throw new DomainError('NOT_FOUND', 'Task not found');
+    await taskPublications.requireTaskPublicationVisible(this, this.project(task.projectId), task, userId);
     const member = this.db.projectMembers.find((item) => item.projectId === task.projectId && item.userId === userId);
     if (!member || !capabilitiesForProjectRole(member.role).has('channel.write')) {
       throw new DomainError('FORBIDDEN', 'Project membership with channel.write is required');
@@ -1223,6 +1250,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (!member || !capabilitiesForProjectRole(member.role).has('task.create')) {
       throw new DomainError('FORBIDDEN', 'Project task.create capability is required');
     }
+    taskPublications.requireEditableTaskPublication(this.db, taskId);
     requireCurrentTaskModelRequirement(task.modelRequirement, expectedRequirement);
     task.modelRequirement = normalizeTaskModelRequirement(requirement);
     return task;

@@ -1,3 +1,4 @@
+import * as taskPublications from './task-publications.js';
 import {
   assertBuildSlotQuota,
   capabilitiesForProjectRole,
@@ -155,7 +156,7 @@ function mapMessage(row: Record<string, unknown>): Message {
   };
 }
 
-function mapProposal(row: Record<string, unknown>): Proposal {
+export function mapProposal(row: Record<string, unknown>): Proposal {
   const snapshot = row.vote_snapshot;
   if (!Array.isArray(snapshot)) throw new DomainError('INVALID_STATE', 'Invalid poll snapshot');
   const advisory = row.advisory;
@@ -179,7 +180,7 @@ function mapProposal(row: Record<string, unknown>): Proposal {
   };
 }
 
-function mapProposalOption(row: Record<string, unknown>): ProposalOption {
+export function mapProposalOption(row: Record<string, unknown>): ProposalOption {
   const risks = row.risks;
   if (!Array.isArray(risks) || risks.some((risk) => typeof risk !== 'string')) {
     throw new DomainError('INVALID_STATE', 'Invalid poll option risks');
@@ -215,7 +216,7 @@ function mapProposalOption(row: Record<string, unknown>): ProposalOption {
   };
 }
 
-function mapTask(row: Record<string, unknown>): Task {
+export function mapTask(row: Record<string, unknown>): Task {
   return {
     id: asText(row.id, 'id'),
     projectId: asText(row.project_id, 'projectId'),
@@ -284,7 +285,8 @@ async function lockTask(tx: PoolClient, taskId: string): Promise<Task> {
 
 async function taskSummary(tx: PoolClient, task: Task) {
   const names = await loadPublicProfiles(tx, task.claim ? [task.claim.userId] : []);
-  return toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined);
+  const publications = await taskPublications.publicationSummaries(tx, task.projectId);
+  return { ...toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined), ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}) };
 }
 
 async function findMessageByNonce(
@@ -455,6 +457,7 @@ export async function updateProposalAnalysis(
 
     await tx.query('SELECT id FROM proposals WHERE id = $1 FOR UPDATE', [proposalId]);
     const fresh = mapProposal(await loadProposalRow(tx, proposalId));
+    await taskPublications.requireEditablePublicationProposal(tx, proposalId);
     if (fresh.status !== 'DISCUSSION' || fresh.voteOpenedAt !== null) {
       throw new DomainError('INVALID_STATE', 'Proposal analysis is frozen after voting opens');
     }
@@ -530,6 +533,7 @@ export async function openVote(ctx: PgContext, userId: string, proposalId: strin
     await requireCapPg(tx, userId, proposal.projectId, 'proposal.open_vote');
     await tx.query('SELECT id FROM proposals WHERE id = $1 FOR UPDATE', [proposalId]);
     const fresh = mapProposal(await loadProposalRow(tx, proposalId));
+    await taskPublications.requirePublicationReadyForVote(tx, fresh);
     if (
       fresh.status === 'VOTING' &&
       (fresh.pollMode === 'LEGACY_EQUAL' || fresh.voteOpenedAt !== null)
@@ -625,12 +629,15 @@ export async function decideProposal(
   userId: string,
   proposalId: string,
   approved: boolean,
+  approvedOptionKey?: string,
 ): Promise<Proposal> {
   const proposal = await withActor(ctx.pool, userId, async (tx) => {
     const proposal = mapProposal(await loadProposalRow(tx, proposalId));
     await requireCapPg(tx, userId, proposal.projectId, 'proposal.decide');
     await tx.query('SELECT id FROM proposals WHERE id = $1 FOR UPDATE', [proposalId]);
     const fresh = mapProposal(await loadProposalRow(tx, proposalId));
+    await taskPublications.decideTaskPublication(tx, fresh, approved, approvedOptionKey);
+    if (fresh.status === (approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED') && await taskPublications.publicationForProposal(tx, proposalId)) return fresh;
     fresh.status = transitionProposal(
       fresh.status,
       approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED',
@@ -706,6 +713,7 @@ export async function updateTask(
     const initial = mapTask(await loadTaskRow(tx, taskId));
     await requireCapPg(tx, userId, initial.projectId, 'task.create');
     const task = await lockTask(tx, taskId);
+    await taskPublications.requireEditableTaskPublication(tx, taskId);
     if (expectedRevision !== undefined && expectedRevision !== task.revision) {
       throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
     }
@@ -753,6 +761,7 @@ export async function claimTask(
       throw new DomainError('FORBIDDEN', 'Project membership with channel.write is required');
     }
     const task = await lockTask(tx, taskId);
+    await taskPublications.requireTaskPublicationVisible(tx, await loadProjectById(tx, task.projectId), task, userId);
     if (task.status === 'CLAIMED' && task.claim?.userId === userId) return task;
     if (task.claim || (task.status !== 'BACKLOG' && task.status !== 'READY')) {
       throw new DomainError('INVALID_STATE', 'Task cannot be claimed in its current state');
@@ -814,6 +823,7 @@ export async function setTaskModelRequirement(
     }
     const normalized = normalizeTaskModelRequirement(requirement);
     const task = await lockTask(tx, taskId);
+    await taskPublications.requireEditableTaskPublication(tx, taskId);
     requireCurrentTaskModelRequirement(task.modelRequirement, expectedRequirement);
     task.modelRequirement = normalized;
     await tx.query('UPDATE tasks SET model_requirement = $2::jsonb WHERE id = $1', [
@@ -899,7 +909,9 @@ export async function getScopedTask(
     ]);
     const row = result.rows[0] as Record<string, unknown> | undefined;
     if (!row) throw new DomainError('NOT_FOUND', 'Task not found');
-    return { project, task: mapTask(row) };
+    const task = mapTask(row);
+    await taskPublications.requireTaskPublicationVisible(tx, project, task, userId);
+    return { project, task };
   });
 }
 
@@ -913,7 +925,8 @@ export async function getTaskWorkBrief(
   const names = await withActor(ctx.pool, viewerId, (tx) =>
     loadPublicProfiles(tx, task.claim ? [task.claim.userId] : []),
   );
-  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined);
+  const publications = await withActor(ctx.pool, viewerId, (tx) => taskPublications.publicationSummaries(tx, project.id));
+  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id));
 }
 
 export async function getScopedProposal(
@@ -930,6 +943,7 @@ export async function getScopedProposal(
     ]);
     const row = result.rows[0] as Record<string, unknown> | undefined;
     if (!row) throw new DomainError('NOT_FOUND', 'Proposal not found');
+    await taskPublications.requireProposalPublicationVisible(tx, project, proposalId, userId);
     return { project, proposal: mapProposal(row) };
   });
 }
@@ -983,9 +997,10 @@ export async function listProjectTasks(
     const result = await tx.query('SELECT * FROM tasks WHERE project_id = $1', [project.id]);
     const tasks = (result.rows as Record<string, unknown>[]).map(mapTask);
     const names = await loadPublicProfiles(tx, tasks.flatMap((task) => task.claim ? [task.claim.userId] : []));
+    const publications = await taskPublications.publicationSummaries(tx, project.id);
     return {
       project,
-      tasks: tasks.map((task) => toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined)),
+      tasks: tasks.map((task) => ({ ...toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined), ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}) })),
     };
   });
 }
@@ -1043,6 +1058,7 @@ export async function getScopedTaskView(
     const taskRow = taskResult.rows[0] as Record<string, unknown> | undefined;
     if (!taskRow) throw new DomainError('NOT_FOUND', 'Task not found');
     const task = mapTask(taskRow);
+    await taskPublications.requireTaskPublicationVisible(tx, project, task, viewerId);
     const pledges = await tx.query<{
       id: string;
       status: string;
@@ -1111,6 +1127,7 @@ export async function getScopedProposalView(
     ]);
     const row = result.rows[0] as Record<string, unknown> | undefined;
     if (!row) throw new DomainError('NOT_FOUND', 'Proposal not found');
+    await taskPublications.requireProposalPublicationVisible(tx, project, proposalId, viewerId);
     const proposal = mapProposal(row);
     const optionRows = await tx.query(
       'SELECT * FROM proposal_options WHERE proposal_id = $1 ORDER BY sort_order',

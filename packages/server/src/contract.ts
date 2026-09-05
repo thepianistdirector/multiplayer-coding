@@ -1,5 +1,6 @@
 import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
+import type { SubmitTaskPublicationInput, TaskPublication } from './task-publication-types.js';
 import type { BillingEvent } from '@multiplayer/billing';
 import type {
   Capability,
@@ -306,7 +307,10 @@ export interface AppContract {
   ): Promise<Proposal>;
   openVote(userId: string, proposalId: string): Promise<Proposal>;
   vote(userId: string, proposalId: string, option: string): Promise<void>;
-  decideProposal(userId: string, proposalId: string, approved: boolean): Promise<Proposal>;
+  decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string): Promise<Proposal>;
+  submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput): Promise<TaskPublication>;
+  reviewTaskPublication(userId: string, publicationId: string): Promise<TaskPublication>;
+  getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number): Promise<Task>;
   claimTask(userId: string, taskId: string, note?: string | null): Promise<Task>;

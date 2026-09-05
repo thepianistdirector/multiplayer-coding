@@ -1,3 +1,4 @@
+import type { TaskPublicationStore } from './task-publication-types.js';
 import {
   INVITE_TTL_MS,
   isPlaceholderEmail,
@@ -636,7 +637,7 @@ export interface ProjectRepositoryConnection {
   refreshedAt: number;
 }
 
-export interface AppDatabase {
+export interface AppDatabase extends TaskPublicationStore {
   sourceControlIdentities: SourceControlIdentityRecord[];
   githubConnectionStates: GitHubConnectionStateRecord[];
   githubRepositoryCandidates: GitHubRepositoryCandidateRecord[];
@@ -945,6 +946,8 @@ export function emptyDatabase(): AppDatabase {
     proposalOptions: [],
     proposalVotes: [],
     tasks: [],
+    taskPublications: [],
+    taskPublicationEntries: [],
     buildSlots: [],
     runners: [],
     pledges: [],
@@ -1016,6 +1019,10 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     githubRepositoryCandidates: partial.githubRepositoryCandidates ?? base.githubRepositoryCandidates,
     repositories: partial.repositories ?? base.repositories,
     sessions: (partial.sessions ?? base.sessions).map(hydrateSession),
+    taskPublications: (partial.taskPublications ?? []).map((publication) => ({ ...publication, reviewAttempt: publication.reviewAttempt ?? null })),
+    taskPublicationEntries: partial.taskPublicationEntries ?? (partial.tasks ?? []).map((task) => ({
+      taskId: task.id, projectId: task.projectId, state: 'LEGACY_UNREVIEWED' as const, publicationId: null,
+    })),
     tasks: (partial.tasks ?? base.tasks).map((task) => ({
       ...task,
       claim: task.claim ?? null,

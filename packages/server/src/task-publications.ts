@@ -1,0 +1,579 @@
+import {
+  taskPublicationPersistence,
+  withTaskPublicationWrite,
+  type TaskPublicationPersistence,
+} from './task-publication-file-persistence.js';
+import { canonicalize, DomainError } from '@multiplayer/domain';
+import type { MultiplayerApp } from './app.js';
+import { createId, now } from './ids.js';
+import type { AppDatabase, Project, Proposal, ProposalOption, Task } from './models.js';
+import {
+  createTaskPublicationReviewAdapter,
+  createTaskPublicationReviewRequest,
+  hasProviderPassedTaskPublicationReview,
+  type TaskPublicationReviewAdapter,
+  type TaskPublicationReviewState,
+  type TaskPublicationSnapshot,
+} from './task-publication-review.js';
+import type {
+  SubmitTaskPublicationInput,
+  TaskPublication,
+  TaskPublicationEntry,
+  TaskPublicationReviewRecovery,
+  TaskPublicationStore,
+  TaskPublicationSummary,
+} from './task-publication-types.js';
+
+export function publicationStore(db: AppDatabase): TaskPublicationStore {
+  const store = db as AppDatabase & Partial<TaskPublicationStore>;
+  store.taskPublications ??= [];
+  store.taskPublicationEntries ??= [];
+  return store as AppDatabase & TaskPublicationStore;
+}
+
+/** Called only by legacy hydration, never by an ordinary new-task read. */
+export function legacyTaskPublicationEntries(
+  tasks: readonly Pick<Task, 'id' | 'projectId'>[],
+): TaskPublicationEntry[] {
+  return tasks.map((task) => ({
+    taskId: task.id,
+    projectId: task.projectId,
+    state: 'LEGACY_UNREVIEWED',
+    publicationId: null,
+  }));
+}
+
+export function registerDraftTask(db: AppDatabase, task: Task): void {
+  const store = publicationStore(db);
+  if (!store.taskPublicationEntries.some((entry) => entry.taskId === task.id)) {
+    store.taskPublicationEntries.push({
+      taskId: task.id,
+      projectId: task.projectId,
+      state: 'DRAFT',
+      publicationId: null,
+    });
+  }
+}
+
+export function publicationEntry(db: AppDatabase, task: Task): TaskPublicationEntry {
+  return (
+    publicationStore(db).taskPublicationEntries.find((entry) => entry.taskId === task.id) ?? {
+      taskId: task.id,
+      projectId: task.projectId,
+      state: 'DRAFT',
+      publicationId: null,
+    }
+  );
+}
+
+export function publicationForProposal(
+  db: AppDatabase,
+  proposalId: string,
+): TaskPublication | undefined {
+  return publicationStore(db).taskPublications.find(
+    (publication) => publication.proposalId === proposalId,
+  );
+}
+
+export function publicationHasProviderPass(publication: TaskPublication): boolean {
+  return (
+    publication.review.status === 'PASSED' &&
+    hasProviderPassedTaskPublicationReview(publication.request, publication.review)
+  );
+}
+
+export function taskPublicationSummary(
+  entry: TaskPublicationEntry,
+  publication?: TaskPublication,
+): TaskPublicationSummary {
+  const index =
+    publication?.request.snapshot.tasks.findIndex((task) => task.taskId === entry.taskId) ?? -1;
+  return {
+    state: entry.state,
+    publicationId: entry.publicationId,
+    reviewStatus: publication?.review.status ?? null,
+    reviewEvidenceKind:
+      publication &&
+      (publication.review.status === 'PASSED' || publication.review.status === 'CHANGES_REQUESTED')
+        ? publication.review.evidence.kind
+        : null,
+    snapshotHash: publication?.request.snapshotHash ?? null,
+    roadmapPosition: index < 0 ? null : index + 1,
+    dependsOnTaskIds:
+      index < 0 ? [] : [...publication!.request.snapshot.tasks[index]!.dependsOnTaskIds],
+  };
+}
+
+export function getTaskPublicationSummary(db: AppDatabase, task: Task): TaskPublicationSummary {
+  const entry = publicationEntry(db, task);
+  return taskPublicationSummary(
+    entry,
+    publicationStore(db).taskPublications.find((item) => item.id === entry.publicationId),
+  );
+}
+
+export function requireEditableTaskPublication(db: AppDatabase, taskId: string): void {
+  const entry = publicationStore(db).taskPublicationEntries.find((item) => item.taskId === taskId);
+  if (entry?.publicationId || entry?.state === 'SUBMITTED' || entry?.state === 'PUBLISHED') {
+    throw new DomainError(
+      'INVALID_STATE',
+      'Submitted task content is immutable. Create a new task version and poll.',
+    );
+  }
+}
+
+export function requireEditablePublicationProposal(db: AppDatabase, proposalId: string): void {
+  if (publicationForProposal(db, proposalId)) {
+    throw new DomainError(
+      'INVALID_STATE',
+      'This poll is bound to an immutable task publication. Create a new poll.',
+    );
+  }
+}
+
+export async function canReadTaskPublication(
+  app: MultiplayerApp,
+  project: Project,
+  task: Task,
+  viewerId: string | null,
+): Promise<boolean> {
+  const entry = publicationEntry(app.db, task);
+  if (entry.state === 'LEGACY_UNREVIEWED' || entry.state === 'PUBLISHED') return true;
+  return viewerId !== null && (await app.capabilitiesFor(viewerId, project)).has('task.create');
+}
+
+export async function requireTaskPublicationVisible(
+  app: MultiplayerApp,
+  project: Project,
+  task: Task,
+  viewerId: string | null,
+): Promise<void> {
+  if (!(await canReadTaskPublication(app, project, task, viewerId)))
+    throw new DomainError('NOT_FOUND', 'Task not found');
+}
+
+export async function requireProposalPublicationVisible(
+  app: MultiplayerApp,
+  project: Project,
+  proposal: Proposal,
+  viewerId: string | null,
+): Promise<void> {
+  const publication = publicationForProposal(app.db, proposal.id);
+  if (!publication || publicationHasProviderPass(publication)) return;
+  if (viewerId !== null && (await app.capabilitiesFor(viewerId, project)).has('task.create'))
+    return;
+  throw new DomainError('NOT_FOUND', 'Proposal not found');
+}
+
+export function buildPublicationSnapshot(
+  projectId: string,
+  proposal: Proposal,
+  options: readonly ProposalOption[],
+  tasks: readonly Task[],
+  input: SubmitTaskPublicationInput,
+): TaskPublicationSnapshot {
+  if (
+    proposal.projectId !== projectId ||
+    proposal.id !== input.proposalId ||
+    typeof input.optionKey !== 'string'
+  ) {
+    throw new DomainError('INVALID_INPUT', 'Publication poll must belong to this project');
+  }
+  const option = options.find(
+    (item) => item.proposalId === proposal.id && item.key === input.optionKey,
+  );
+  if (!option)
+    throw new DomainError('INVALID_INPUT', 'Choose an existing poll option for this task set');
+  if (
+    !Array.isArray(input.taskIds) ||
+    input.taskIds.length === 0 ||
+    new Set(input.taskIds).size !== input.taskIds.length
+  ) {
+    throw new DomainError('INVALID_INPUT', 'Choose a nonempty ordered set of distinct tasks');
+  }
+  const dependencyRows = input.dependencies ?? [];
+  if (
+    !Array.isArray(dependencyRows) ||
+    new Set(dependencyRows.map((row) => row.taskId)).size !== dependencyRows.length ||
+    dependencyRows.some(
+      (row) =>
+        !input.taskIds.includes(row.taskId) ||
+        !Array.isArray(row.dependsOnTaskIds) ||
+        row.dependsOnTaskIds.some((id: string) => !input.taskIds.includes(id)),
+    )
+  ) {
+    throw new DomainError('INVALID_INPUT', 'Dependencies must refer to the selected task set');
+  }
+  return {
+    schemaVersion: 1,
+    projectId,
+    approval: {
+      proposalId: proposal.id,
+      proposalRevision: proposal.revision,
+      optionKey: option.key,
+      title: proposal.title,
+      // Include exact alternative wording, estimates, provenance, risks and policy in reviewed content.
+      body: canonicalize({
+        reviewStage: 'BEFORE_POLL_VOTING_AND_APPROVAL',
+        proposalBody: proposal.body,
+        selectedOption: option,
+        pollPolicy: proposal.pollPolicy,
+      }),
+    },
+    tasks: input.taskIds.map((taskId) => {
+      const task = tasks.find((item) => item.id === taskId && item.projectId === projectId);
+      if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+      return {
+        taskId: task.id,
+        revisionId: task.revisionId,
+        revision: task.revision,
+        fields: task.fields,
+        modelRequirement: task.modelRequirement,
+        dependsOnTaskIds: [
+          ...(dependencyRows.find((row) => row.taskId === taskId)?.dependsOnTaskIds ?? []),
+        ],
+      };
+    }),
+  };
+}
+
+export function publicationInput(publication: TaskPublication): SubmitTaskPublicationInput {
+  return {
+    proposalId: publication.proposalId,
+    optionKey: publication.optionKey,
+    taskIds: publication.request.snapshot.tasks.map((task) => task.taskId),
+    dependencies: publication.request.snapshot.tasks.map((task) => ({
+      taskId: task.taskId,
+      dependsOnTaskIds: [...task.dependsOnTaskIds],
+    })),
+  };
+}
+
+/** Synchronous final comparison, usable immediately before an atomic state mutation. */
+export function requireCurrentPublicationSnapshot(
+  publication: TaskPublication,
+  proposal: Proposal,
+  options: readonly ProposalOption[],
+  tasks: readonly Task[],
+): void {
+  const current = buildPublicationSnapshot(
+    publication.projectId,
+    proposal,
+    options,
+    tasks,
+    publicationInput(publication),
+  );
+  if (canonicalize(current) !== canonicalize(publication.request.snapshot)) {
+    throw new DomainError(
+      'CONFLICT',
+      'The saved task plan or linked poll differs from the reviewed snapshot',
+    );
+  }
+}
+
+export function requirePublicationReviewBinding(
+  publication: TaskPublication,
+  review: TaskPublicationReviewState,
+): void {
+  if (
+    review.requestId !== publication.request.requestId ||
+    review.snapshotHash !== publication.request.snapshotHash ||
+    review.scope !== 'TEXTUAL_PREPUBLICATION_REVIEW'
+  ) {
+    throw new DomainError('CONFLICT', 'Review result does not match this immutable publication');
+  }
+}
+
+export async function submitTaskPublication(
+  app: MultiplayerApp,
+  userId: string,
+  projectId: string,
+  supplied: SubmitTaskPublicationInput,
+): Promise<TaskPublication> {
+  const input = structuredClone(supplied);
+  const project = app.db.projects.find((item) => item.id === projectId);
+  if (!project) throw new DomainError('NOT_FOUND', 'Project not found');
+  await app.requireCap(userId, project, 'task.create');
+  const proposal = app.db.proposals.find(
+    (item) => item.id === input.proposalId && item.projectId === projectId,
+  );
+  if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
+  const snapshot = buildPublicationSnapshot(
+    projectId,
+    proposal,
+    app.db.proposalOptions,
+    app.db.tasks,
+    input,
+  );
+  const existing = publicationForProposal(app.db, proposal.id);
+  if (existing) {
+    if (canonicalize(snapshot) !== canonicalize(existing.request.snapshot))
+      throw new DomainError(
+        'CONFLICT',
+        'This poll already has a different immutable task publication',
+      );
+    return structuredClone(existing);
+  }
+  if (proposal.status !== 'DISCUSSION' || proposal.voteOpenedAt !== null)
+    throw new DomainError('INVALID_STATE', 'Submit tasks before this poll opens for voting');
+  const request = await createTaskPublicationReviewRequest(createId('tpr'), snapshot);
+  // Recheck after hashing: the file backend must not freeze stale concurrent edits.
+  const record: TaskPublication = {
+    id: createId('tpub'),
+    projectId,
+    proposalId: proposal.id,
+    optionKey: input.optionKey,
+    status: 'SUBMITTED',
+    reviewAttempt: null,
+    request,
+    review: {
+      requestId: request.requestId,
+      snapshotHash: request.snapshotHash,
+      scope: 'TEXTUAL_PREPUBLICATION_REVIEW',
+      status: 'PENDING',
+      reason: 'disabled',
+    },
+    createdBy: userId,
+    createdAt: now(),
+    publishedAt: null,
+  };
+  requireCurrentPublicationSnapshot(record, proposal, app.db.proposalOptions, app.db.tasks);
+  if (
+    publicationForProposal(app.db, proposal.id) ||
+    proposal.status !== 'DISCUSSION' ||
+    proposal.voteOpenedAt !== null
+  )
+    throw new DomainError('CONFLICT', 'The poll changed while submitting');
+  const store = publicationStore(app.db);
+  const entries = input.taskIds.map((id) => {
+    const task = app.db.tasks.find((item) => item.id === id)!;
+    const entry = publicationEntry(app.db, task);
+    if (entry.state !== 'DRAFT' || entry.publicationId !== null || task.claim !== null)
+      throw new DomainError('INVALID_STATE', 'Only unclaimed draft tasks can be submitted');
+    return entry;
+  });
+  store.taskPublications.push(record);
+  for (const entry of entries) {
+    entry.state = 'SUBMITTED';
+    entry.publicationId = record.id;
+    if (!store.taskPublicationEntries.some((item) => item.taskId === entry.taskId))
+      store.taskPublicationEntries.push(entry);
+  }
+  return structuredClone(record);
+}
+
+export async function getTaskPublication(
+  app: MultiplayerApp,
+  projectSlug: string,
+  publicationId: string,
+  viewerId: string | null,
+): Promise<TaskPublication> {
+  const project = await app.getPublicProject(projectSlug, viewerId);
+  const record = publicationStore(app.db).taskPublications.find(
+    (item) => item.id === publicationId && item.projectId === project.id,
+  );
+  if (!record) throw new DomainError('NOT_FOUND', 'Task publication not found');
+  if (
+    !publicationHasProviderPass(record) &&
+    (viewerId === null || !(await app.capabilitiesFor(viewerId, project)).has('task.create'))
+  )
+    throw new DomainError('NOT_FOUND', 'Task publication not found');
+  return structuredClone(record);
+}
+
+export function taskReviewRecovery(options: TaskPublicationReviewRecovery = {}) {
+  const timeoutMs = options.timeoutMs ?? 30_000;
+  const graceMs = options.graceMs ?? 5_000;
+  if (
+    !Number.isSafeInteger(timeoutMs) ||
+    timeoutMs < 1 ||
+    timeoutMs > 300_000 ||
+    !Number.isSafeInteger(graceMs) ||
+    graceMs < 0 ||
+    graceMs > 60_000
+  ) {
+    throw new DomainError('INVALID_STATE', 'Invalid task review timeout or recovery grace');
+  }
+  return {
+    timeoutMs,
+    graceMs,
+    clock: () => {
+      const at = (options.now ?? now)();
+      if (!Number.isSafeInteger(at) || at < 0 || !Number.isSafeInteger(at + timeoutMs + graceMs)) {
+        throw new DomainError('INVALID_STATE', 'Invalid task review server clock');
+      }
+      return at;
+    },
+  };
+}
+
+export function requireReviewRetryAvailable(
+  record: TaskPublication,
+  at: number,
+  windowMs: number,
+): void {
+  if (record.review.status !== 'RUNNING') return;
+  const retryAfter = record.reviewAttempt?.retryAfter ?? record.review.startedAt + windowMs;
+  if (at < retryAfter)
+    throw new DomainError('CONFLICT', 'This task publication review is already running', {
+      retryAfter,
+    });
+}
+
+export function requireCurrentReviewAttempt(
+  record: TaskPublication,
+  attemptId: string,
+  at: number,
+): void {
+  if (
+    record.status !== 'SUBMITTED' ||
+    record.review.status !== 'RUNNING' ||
+    record.reviewAttempt?.id !== attemptId ||
+    at >= record.reviewAttempt.retryAfter
+  ) {
+    throw new DomainError(
+      'CONFLICT',
+      'This review attempt expired or was replaced. Reload the current review.',
+    );
+  }
+}
+
+export async function reviewTaskPublication(
+  app: MultiplayerApp,
+  userId: string,
+  publicationId: string,
+  persist?: TaskPublicationPersistence,
+): Promise<TaskPublication> {
+  const record = publicationStore(app.db).taskPublications.find(
+    (item) => item.id === publicationId,
+  );
+  const project = record && app.db.projects.find((item) => item.id === record.projectId);
+  if (!record || !project) throw new DomainError('NOT_FOUND', 'Task publication not found');
+  await app.requireCap(userId, project, 'task.create');
+  const adapters = app.adapters as {
+    taskPublicationReview?: TaskPublicationReviewAdapter;
+    taskPublicationReviewRecovery?: TaskPublicationReviewRecovery;
+  };
+  const adapter = adapters.taskPublicationReview ?? createTaskPublicationReviewAdapter();
+  const recovery = taskReviewRecovery(adapters.taskPublicationReviewRecovery);
+  const writer = taskPublicationPersistence(app, persist);
+  const binding = {
+    requestId: record.request.requestId,
+    snapshotHash: record.request.snapshotHash,
+    scope: 'TEXTUAL_PREPUBLICATION_REVIEW' as const,
+  };
+  const stage = async (next: TaskPublication) => {
+    const snapshot = structuredClone(app.db);
+    const index = publicationStore(snapshot).taskPublications.findIndex(
+      (item) => item.id === record.id,
+    );
+    if (index < 0) throw new DomainError('NOT_FOUND', 'Task publication not found');
+    publicationStore(snapshot).taskPublications[index] = structuredClone(next);
+    let committed = false;
+    const commit = () => {
+      if (committed) return;
+      // This synchronous promotion occurs under the persistence-phase lock, after disk success.
+      Object.assign(record, next);
+      committed = true;
+    };
+    await writer(snapshot, commit);
+    // In-memory/test writers may simply resolve. File hosts commit inside their file-write queue.
+    commit();
+  };
+  const initial = await withTaskPublicationWrite(app, async () => {
+    if (record.status !== 'SUBMITTED') return structuredClone(record);
+    const startedAt = recovery.clock();
+    requireReviewRetryAvailable(record, startedAt, recovery.timeoutMs + recovery.graceMs);
+    const next = structuredClone(record);
+    next.reviewAttempt =
+      adapter.mode === 'disabled'
+        ? null
+        : {
+            id: createId('tpra'),
+            startedAt,
+            retryAfter: startedAt + recovery.timeoutMs + recovery.graceMs,
+          };
+    next.review = next.reviewAttempt
+      ? { ...binding, status: 'RUNNING', startedAt }
+      : { ...binding, status: 'PENDING', reason: 'disabled' };
+    await stage(next);
+    return structuredClone(record);
+  });
+  if (initial.status !== 'SUBMITTED' || initial.reviewAttempt === null) return initial;
+  const attempt = initial.reviewAttempt;
+  requireCurrentReviewAttempt(record, attempt.id, recovery.clock());
+  let lifecycleError: unknown;
+  let result;
+  try {
+    result = await adapter.review(initial.request, {
+      onRunning: async (state) => {
+        try {
+          requirePublicationReviewBinding(record, state);
+          requireCurrentReviewAttempt(record, attempt.id, recovery.clock());
+        } catch (error) {
+          lifecycleError = error;
+          throw error;
+        }
+      },
+    });
+  } catch {
+    if (lifecycleError) throw lifecycleError;
+    result = { ...binding, status: 'FAILED' as const, reason: 'provider' as const };
+  }
+  if (lifecycleError) throw lifecycleError;
+  return withTaskPublicationWrite(app, async () => {
+    requireCurrentReviewAttempt(record, attempt.id, recovery.clock());
+    requirePublicationReviewBinding(record, result);
+    const next = structuredClone(record);
+    next.review = structuredClone(result);
+    next.status = publicationHasProviderPass(next) ? 'REVIEWED' : 'SUBMITTED';
+    // The live record remains RUNNING while terminal evidence is written; poll gates stay closed.
+    await stage(next);
+    return structuredClone(record);
+  });
+}
+
+export async function requirePublicationReadyForVote(
+  app: MultiplayerApp,
+  proposal: Proposal,
+): Promise<void> {
+  const record = publicationForProposal(app.db, proposal.id);
+  if (!record) return;
+  if (!publicationHasProviderPass(record))
+    throw new DomainError(
+      'INVALID_STATE',
+      'The linked task plan needs an actual passed review before voting',
+    );
+  requireCurrentPublicationSnapshot(record, proposal, app.db.proposalOptions, app.db.tasks);
+}
+
+export function decideTaskPublication(
+  app: MultiplayerApp,
+  proposal: Proposal,
+  approved: boolean,
+  optionKey?: string,
+): void {
+  const record = publicationForProposal(app.db, proposal.id);
+  if (!record) return;
+  if (
+    (record.status === 'PUBLISHED' && approved && optionKey === record.optionKey) ||
+    (record.status === 'REJECTED' && !approved)
+  )
+    return;
+  if (proposal.status !== 'VOTING')
+    throw new DomainError('INVALID_STATE', 'The linked poll must be voting before a decision');
+  if (!publicationHasProviderPass(record))
+    throw new DomainError('INVALID_STATE', 'An actual passed review is required');
+  if (approved && optionKey !== record.optionKey)
+    throw new DomainError(
+      'INVALID_INPUT',
+      'Choose the reviewed poll option to publish this exact task set',
+    );
+  requireCurrentPublicationSnapshot(record, proposal, app.db.proposalOptions, app.db.tasks);
+  record.status = approved ? 'PUBLISHED' : 'REJECTED';
+  record.publishedAt = approved ? now() : null;
+  if (approved)
+    for (const entry of publicationStore(app.db).taskPublicationEntries) {
+      if (entry.publicationId === record.id) entry.state = 'PUBLISHED';
+    }
+}

@@ -1,4 +1,6 @@
 import * as sourceControl from './source-control.js';
+import * as taskPublications from './task-publications.js';
+import type { SubmitTaskPublicationInput } from '../task-publication-types.js';
 import type {
   Capability,
   ProjectRole,
@@ -286,8 +288,17 @@ export class PgApp implements AppContract, TrustedSeeding {
   vote(userId: string, proposalId: string, option: string) {
     return governance.vote(this.ctx(), userId, proposalId, option);
   }
-  decideProposal(userId: string, proposalId: string, approved: boolean) {
-    return governance.decideProposal(this.ctx(), userId, proposalId, approved);
+  decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string) {
+    return governance.decideProposal(this.ctx(), userId, proposalId, approved, approvedOptionKey);
+  }
+  submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput) {
+    return taskPublications.submitTaskPublication(this.ctx(), userId, projectId, input);
+  }
+  reviewTaskPublication(userId: string, publicationId: string) {
+    return taskPublications.reviewTaskPublication(this.ctx(), userId, publicationId);
+  }
+  getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null) {
+    return taskPublications.getTaskPublication(this.ctx(), projectSlug, publicationId, viewerId);
   }
   createTask(userId: string, projectId: string, fields: TaskRevisionFields) {
     return governance.createTask(this.ctx(), userId, projectId, fields);

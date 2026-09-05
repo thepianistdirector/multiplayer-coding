@@ -1,3 +1,7 @@
+import {
+  registerTaskPublicationPersistence,
+  withSerializedFilePersistence,
+} from './task-publication-file-persistence.js';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -12,8 +16,7 @@ import {
 import { seedApp } from './seed.js';
 
 type PersistableOAuthState =
-  | AppDatabase['oauthStates'][number]
-  | PersistedDatabase['oauthStates'][number];
+  AppDatabase['oauthStates'][number] | PersistedDatabase['oauthStates'][number];
 
 function durableOAuthState(state: PersistableOAuthState) {
   return {
@@ -79,33 +82,37 @@ function hasNoncanonicalOAuthState(
 export async function persistDatabase(
   db: AppDatabase | PersistedDatabase,
   file: string,
+  afterPersist?: () => void,
 ): Promise<void> {
-  await mkdir(path.dirname(file), { recursive: true });
-  const durable = {
-    ...db,
-    tasks: db.tasks.map((task) => ({
-      ...task,
-      claim: task.claim ?? null,
-      modelRequirement: task.modelRequirement ?? null,
-    })),
-    oauthStates: db.oauthStates.map(durableOAuthState),
-    projectInvites: db.projectInvites.map((invite) => {
-      const legacy = invite as typeof invite & { token?: string; tokenHash?: string };
-      const { token, ...stored } = legacy;
-      let tokenHash = legacy.tokenHash;
-      if (!tokenHash) {
-        if (typeof token !== 'string' || token.length === 0) {
-          throw new Error('Project invite is missing its token hash');
+  return withSerializedFilePersistence(file, async () => {
+    await mkdir(path.dirname(file), { recursive: true });
+    const durable = {
+      ...db,
+      tasks: db.tasks.map((task) => ({
+        ...task,
+        claim: task.claim ?? null,
+        modelRequirement: task.modelRequirement ?? null,
+      })),
+      oauthStates: db.oauthStates.map(durableOAuthState),
+      projectInvites: db.projectInvites.map((invite) => {
+        const legacy = invite as typeof invite & { token?: string; tokenHash?: string };
+        const { token, ...stored } = legacy;
+        let tokenHash = legacy.tokenHash;
+        if (!tokenHash) {
+          if (typeof token !== 'string' || token.length === 0) {
+            throw new Error('Project invite is missing its token hash');
+          }
+          tokenHash = hashToken(token);
         }
-        tokenHash = hashToken(token);
-      }
-      return {
-        ...stored,
-        tokenHash,
-      };
-    }),
-  };
-  await atomicWrite(file, JSON.stringify(durable, null, 2));
+        return {
+          ...stored,
+          tokenHash,
+        };
+      }),
+    };
+    await atomicWrite(file, JSON.stringify(durable, null, 2));
+    afterPersist?.();
+  });
 }
 
 export function migrateLegacyPasswordHashes(db: AppDatabase): boolean {
@@ -124,15 +131,18 @@ export async function loadDatabase(file: string): Promise<AppDatabase> {
   // hydrateDatabase defaults missing Wave-2 arrays/fields (usernameClaimedAt, session
   // revocation columns, invite expiry, oauth/refresh/join collections).
   const parsed = JSON.parse(raw) as Partial<PersistedDatabase>;
-  const persistedInvites = (parsed as unknown as {
-    projectInvites?: Array<{ token?: unknown; tokenHash?: unknown }>;
-  }).projectInvites;
-  const hadLegacyInviteBearer = persistedInvites?.some(
-    (invite) =>
-      typeof invite.token === 'string' &&
-      invite.token.length > 0 &&
-      !(typeof invite.tokenHash === 'string' && /^[0-9a-f]{64}$/.test(invite.tokenHash)),
-  ) === true;
+  const persistedInvites = (
+    parsed as unknown as {
+      projectInvites?: Array<{ token?: unknown; tokenHash?: unknown }>;
+    }
+  ).projectInvites;
+  const hadLegacyInviteBearer =
+    persistedInvites?.some(
+      (invite) =>
+        typeof invite.token === 'string' &&
+        invite.token.length > 0 &&
+        !(typeof invite.tokenHash === 'string' && /^[0-9a-f]{64}$/.test(invite.tokenHash)),
+    ) === true;
   const db = hydrateDatabase(parsed);
   const hadNoncanonicalOAuthState = hasNoncanonicalOAuthState(parsed, db);
   if (migrateLegacyPasswordHashes(db) || hadLegacyInviteBearer || hadNoncanonicalOAuthState) {
@@ -141,15 +151,22 @@ export async function loadDatabase(file: string): Promise<AppDatabase> {
   return db;
 }
 
+function attachPublicationFilePersistence(app: MultiplayerApp, file: string): MultiplayerApp {
+  registerTaskPublicationPersistence(app, (snapshot, commit) =>
+    persistDatabase(snapshot, file, commit),
+  );
+  return app;
+}
+
 export async function createFileBackedApp(file: string): Promise<MultiplayerApp> {
   try {
     const db = await loadDatabase(file);
-    return new MultiplayerApp(db);
+    return attachPublicationFilePersistence(new MultiplayerApp(db), file);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     const app = await seedApp();
     await persistDatabase(app.db, file);
-    return app;
+    return attachPublicationFilePersistence(app, file);
   }
 }
 

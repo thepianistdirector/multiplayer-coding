@@ -302,6 +302,29 @@ export const taskRevisions = pgTable('task_revisions', {
   createdAt: epochMs('created_at').notNull(),
 });
 
+export const taskPublications = pgTable('task_publications', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  proposalId: text('proposal_id').notNull().unique().references(() => proposals.id, { onDelete: 'cascade' }),
+  optionKey: text('option_key').notNull(),
+  status: text('status').notNull(),
+  request: jsonb('request').notNull(),
+  review: jsonb('review').notNull(),
+  reviewAttempt: jsonb('review_attempt'),
+  createdBy: text('created_by').notNull().references(() => users.id),
+  createdAt: epochMs('created_at').notNull(),
+  publishedAt: epochMs('published_at'),
+});
+
+export const taskPublicationEntries = pgTable('task_publication_entries', {
+  taskId: text('task_id').primaryKey().references(() => tasks.id, { onDelete: 'cascade' }),
+  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  state: text('state').notNull().default('DRAFT'),
+  publicationId: text('publication_id').references(() => taskPublications.id, { onDelete: 'cascade' }),
+  proposalId: text('proposal_id').references(() => proposals.id, { onDelete: 'cascade' }),
+  pollVisible: boolean('poll_visible').notNull().default(false),
+});
+
 export const buildSlots = pgTable('build_slots', {
   id: text('id').primaryKey(),
   projectId: text('project_id')
@@ -832,6 +855,8 @@ export const schema = {
   proposalRevisions,
   tasks,
   taskRevisions,
+  taskPublications,
+  taskPublicationEntries,
   buildSlots,
   runners,
   pledges,
@@ -883,6 +908,8 @@ export const TENANT_TABLES = [
   'proposal_revisions',
   'tasks',
   'task_revisions',
+  'task_publications',
+  'task_publication_entries',
   'build_slots',
   'runners',
   'pledges',
