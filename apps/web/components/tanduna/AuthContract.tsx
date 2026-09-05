@@ -251,7 +251,7 @@ export async function readAuthResponse(flow: AuthFlow, response: Response, origi
           : flow === 'onboarding'
             ? 'session_expired'
             : 'refused';
-  } else if (status === 409) errorCode = flow === 'onboarding' ? 'username_taken' : 'account_exists';
+  } else if (status === 409) errorCode = conflictCode(flow);
   else if (status === 429) errorCode = 'rate_limited';
   else if (status === 403) errorCode = 'refused';
   else if (status === 404 || status === 405 || status === 501) errorCode = 'unavailable';
@@ -261,7 +261,7 @@ export async function readAuthResponse(flow: AuthFlow, response: Response, origi
 
   if (code === 'RATE_LIMITED') errorCode = 'rate_limited';
   if (code === 'UNAUTHORIZED' && flow === 'sign_in') errorCode = 'invalid_credentials';
-  if (code === 'CONFLICT') errorCode = flow === 'onboarding' ? 'username_taken' : 'account_exists';
+  if (code === 'CONFLICT') errorCode = conflictCode(flow);
 
   const retryAfterSec = errorCode === 'rate_limited' ? retryAfterSeconds(response) : null;
   // A server message is shown for input problems, where it names the field; other
@@ -271,6 +271,12 @@ export async function readAuthResponse(flow: AuthFlow, response: Response, origi
       ? message
       : errorWording(flow, errorCode, retryAfterSec);
   return { kind: 'error', code: errorCode, message: text, retryAfterSec };
+}
+
+function conflictCode(flow: AuthFlow): AuthErrorCode {
+  if (flow === 'onboarding') return 'username_taken';
+  if (flow === 'sign_up') return 'account_exists';
+  return 'unexpected';
 }
 
 /** POST a JSON body to an auth endpoint and read the outcome. Never throws for HTTP results. */

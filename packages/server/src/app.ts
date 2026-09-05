@@ -101,7 +101,7 @@ import {
   type TaskReleaseReceipt,
   type User,
 } from './models.js';
-import { applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement } from './task-claims.js';
+import { applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
 
 export interface AppAdapters {
   github: GitHubAdapter;
@@ -1160,7 +1160,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return canRead ? task : { id: task.id, status: task.status, claim: null, released: true };
   }
 
-  async setTaskModelRequirement(userId: string, taskId: string, requirement: TaskModelRequirement | null): Promise<Task> {
+  async setTaskModelRequirement(userId: string, taskId: string, requirement: TaskModelRequirement | null, expectedRequirement?: TaskModelRequirement | null): Promise<Task> {
     const task = this.db.tasks.find((item) => item.id === taskId);
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
     await this.requireCap(userId, this.project(task.projectId), 'task.create');
@@ -1168,6 +1168,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (!member || !capabilitiesForProjectRole(member.role).has('task.create')) {
       throw new DomainError('FORBIDDEN', 'Project task.create capability is required');
     }
+    requireCurrentTaskModelRequirement(task.modelRequirement, expectedRequirement);
     task.modelRequirement = normalizeTaskModelRequirement(requirement);
     return task;
   }

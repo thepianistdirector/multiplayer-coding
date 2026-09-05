@@ -1,0 +1,80 @@
+'use client';
+
+import Link from 'next/link';
+import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
+import { guardFormAction } from '../../lib/conversation-form';
+import {
+  emptyTaskCreateValues, TASK_CREATE_LIMITS, taskCreateUncertain,
+  type TaskCreateField, type TaskCreateState,
+} from '../../lib/task-create-form';
+import { SubmitButton } from './SubmitButton';
+
+type TaskCreateAction = (state: TaskCreateState, formData: FormData) => Promise<TaskCreateState>;
+type ResponseState = TaskCreateState & { responseNumber: number };
+const FIELDS: { field: TaskCreateField; label: string; hint?: string; rows?: number; optional?: boolean }[] = [
+  { field: 'title', label: 'Title' },
+  { field: 'goal', label: 'Goal', hint: 'What should be different when this task is done?', rows: 2 },
+  { field: 'body', label: 'Work instructions', hint: 'Markdown supported.', rows: 6 },
+  { field: 'acceptanceCriteria', label: 'Acceptance criteria', hint: 'One observable result per line.', rows: 4 },
+  { field: 'allowedPaths', label: 'Allowed paths', hint: 'Optional. One path or pattern per line.', rows: 2, optional: true },
+  { field: 'prohibitedPaths', label: 'Excluded paths', hint: 'Optional. One path or pattern per line.', rows: 2, optional: true },
+  { field: 'requiredCommands', label: 'Validation commands', hint: 'Optional. One command per line. Commands are saved, not run.', rows: 3, optional: true },
+];
+
+export function TaskCreateForm({ action, slug }: { action: TaskCreateAction; slug: string }) {
+  const guarded = useMemo(() => guardFormAction(action, (_error, data) => taskCreateUncertain(data)), [action]);
+  const recoverable = useMemo(() => async (previous: ResponseState, data: FormData): Promise<ResponseState> => ({
+    ...(await guarded(previous, data)), responseNumber: previous.responseNumber + 1,
+  }), [guarded]);
+  const [state, formAction, pending] = useActionState<ResponseState, FormData>(recoverable, { status: 'idle', responseNumber: 0 });
+  const [values, setValues] = useState(emptyTaskCreateValues);
+  const summary = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (state.status !== 'idle') summary.current?.focus();
+  }, [state]);
+  const errors = state.status === 'invalid' ? state.errors : [];
+
+  return (
+    <form key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
+      <input type="hidden" name="slug" value={slug} />
+      {state.status !== 'idle' ? (
+        <div ref={summary} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
+          {state.status === 'invalid' ? (
+            <><p>Check the highlighted fields.</p><ul className="grid gap-1">
+              {errors.map(({ field, message }) => <li key={field}><a href={`#task-create-${field}`}>{message}</a></li>)}
+            </ul></>
+          ) : <p>{state.message}</p>}
+          {state.status === 'uncertain' ? <a href={`/p/${slug}/tasks`} target="_blank" rel="noreferrer" className="td-btn td-btn-sm">Check task list in another tab</a> : null}
+        </div>
+      ) : null}
+      <fieldset disabled={pending} className="grid min-w-0 gap-5">
+        <legend className="sr-only">Task details</legend>
+        {FIELDS.map(({ field, label, hint, rows, optional }) => {
+          const id = `task-create-${field}`;
+          const error = errors.find((item) => item.field === field)?.message;
+          const describedBy = [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
+          const shared = {
+            id, name: field, value: values[field], required: !optional,
+            maxLength: TASK_CREATE_LIMITS[field], className: 'td-input w-full',
+            'aria-invalid': error ? true as const : undefined, 'aria-describedby': describedBy,
+            onChange: (event: { currentTarget: { value: string } }) => {
+              const value = event.currentTarget.value;
+              setValues((current) => ({ ...current, [field]: value }));
+            },
+          };
+          return <div className="grid gap-2" key={field}>
+            <label className="td-label" htmlFor={id}>{label}</label>
+            {hint ? <p id={`${id}-hint`} className="td-more !mt-0">{hint}</p> : null}
+            {rows ? <textarea {...shared} rows={rows} /> : <input {...shared} autoComplete="off" />}
+            {error ? <p id={`${id}-error`} className="text-sm text-[var(--danger)]">{error}</p> : null}
+          </div>;
+        })}
+        <p className="td-more !mt-0">Saved as Ready for a contributor. Creating a task does not start an agent.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <SubmitButton pendingLabel="Saving task…">Create task</SubmitButton>
+          <Link href={`/p/${slug}/tasks`} className="td-btn td-btn-ghost">Cancel</Link>
+        </div>
+      </fieldset>
+    </form>
+  );
+}

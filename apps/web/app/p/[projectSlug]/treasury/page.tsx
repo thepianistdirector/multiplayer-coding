@@ -7,7 +7,7 @@ import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import { getProjectTreasury } from '../../../../lib/scoped';
 
-const CREDITS = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const CREDITS = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 });
 
 /** The ledger stores integer micro-credits; people read whole build credits. */
 function toCredits(micro: number): string {
@@ -27,7 +27,6 @@ export default async function TreasuryPage({ params }: { params: Promise<{ proje
   const { project, balanceMicro } = await loadOrNotFound(() =>
     getProjectTreasury(app, projectSlug, user?.id ?? null),
   );
-  const empty = balanceMicro === 0;
   return (
     <>
       <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Treasury' }]} />
@@ -49,32 +48,13 @@ export default async function TreasuryPage({ params }: { params: Promise<{ proje
             </span>
             <span className="text-[13px] text-[var(--text-secondary)]">build credits</span>
           </div>
-          <p className="td-more">
-            {empty
-              ? 'Nothing pledged yet. The balance grows when supporters pledge agent capacity to this project.'
-              : 'Capacity supporters have pledged to this project, before any of it is spent on tasks.'}
-          </p>
+          <p className="td-more">Saved build-credit balance. Non-cash and not withdrawable.</p>
         </Group>
 
-        <Group id="treasury-how-title" title="Where credits come from">
-          <dl className="td-rules">
-            <dt>Pledged capacity</dt>
-            <dd>
-              <span>A supporter sets a limit backed by their own API or subscription. The maintainer assigns tasks within it.</span>
-              <span className="td-rules-note">opens with crowdfunding</span>
-            </dd>
-            <dt>Spent on tasks</dt>
-            <dd>
-              <span>Credits leave the balance when a run on an accepted task completes.</span>
-            </dd>
-            <dt>Cash</dt>
-            <dd>
-              <span>None. Credits are agent capacity, not money, and cannot be withdrawn.</span>
-            </dd>
-          </dl>
-          <p className="td-more">
-            <Link href={`/p/${project.slug}/tasks`}>Tasks</Link> show what the capacity goes to.
-          </p>
+        <Group id="treasury-how-title" title="Capacity pledging">
+          <Tag tone="muted">Upcoming</Tag>
+          <p className="td-more">Pledging and spending agent capacity are not available yet.</p>
+          <p className="td-more"><Link href="/guide/support-a-project">How contributions work</Link></p>
         </Group>
       </main>
     </>

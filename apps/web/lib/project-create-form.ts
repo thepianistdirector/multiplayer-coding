@@ -204,7 +204,7 @@ export const CREATOR_PLAN_LINES: readonly string[] = [
 
 /** The one caveat shown with the catalog. Plain words, no integration terms. */
 export const CREATOR_PLAN_STATUS =
-  'Confirmed, not active yet. Creating a project starts no plan, counts no slot and opens no checkout. Joining a project is always free.';
+  'Creator pricing is a quote; checkout is not active. The current free beta account allows three active owned projects. Campaign publication limits will apply when creator plans launch. Joining is free.';
 
 /**
  * What a public project needs before token crowdfunding can open. Creating a

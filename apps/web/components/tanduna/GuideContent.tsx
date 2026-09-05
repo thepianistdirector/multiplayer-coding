@@ -144,9 +144,9 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
         body: 'Opening voting freezes the roster and weights and cannot be undone. Recording a decision closes voting; the tally stays visible as it was. The decision is yours to record; the poll is the signal.',
       },
       {
-        title: 'Turn approved proposals into tasks',
-        body: 'From an approved proposal, create a task. Give it acceptance criteria, allowed and excluded paths and the validation commands a contributor must run, so their agent knows what done means. Mark it Ready when it can be taken.',
-        note: 'Record the repository and base commit on the task so its saved brief carries them; the brief reports each as configured or missing. Linking repositories through the GitHub App is not wired to the beta website, so also tell contributors in a channel where the code lives. Wave, required model and required effort cannot be set yet.',
+        title: 'Publish tasks with acceptance criteria',
+        body: 'Open Tasks and choose New task, or create a task from an approved proposal. The task form saves your objective, instructions, acceptance criteria, allowed and excluded paths and validation commands. New tasks are saved as Ready; creating one does not start an agent.',
+        note: 'Record the repository and base commit on the task so its saved brief carries them; the brief reports each as configured or missing. Linking repositories through the GitHub App is not wired to the beta website, so also tell contributors in a channel where the code lives. Wave editing is not available yet. Model and minimum-effort instructions can be saved from the task workspace; they appear in the public task and downloaded brief.',
       },
       {
         title: 'Publish the code under an open-source license',
@@ -185,7 +185,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     steps: [
       {
         title: 'Find a task',
-        body: 'Open a project from Explore, then its task list. A task marked Ready has been cleared by a maintainer. A Backlog task is a plan: read it, but do not start it.',
+        body: 'Open a project from Explore, then its task list. A task marked Ready has been cleared by a maintainer. A Backlog task is planned work: you can claim it to coordinate, then confirm readiness with a maintainer before implementation.',
         action: { label: 'Explore projects', href: '/explore' },
       },
       {
@@ -193,8 +193,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
         body: 'The public task page shows the objective, work instructions, acceptance criteria, the recorded repository and base commit, allowed and excluded paths, and the validation commands. Each repository and scope field reads as configured or missing. Where something you need is missing, ask in the project’s channel before starting.',
       },
       {
-        title: 'Say you are starting',
-        body: 'Post in the project channel which task you are taking. Downloading a brief does not reserve a task, so this is how people avoid duplicate work today.',
+        title: 'Claim the task',
+        body: 'Join the project, then use Claim task in its workspace. Add an optional note so others know your plan. Release the claim if you stop, while the task is still in the Claimed state. A claim coordinates work; it does not start an agent run.',
       },
       {
         title: 'Download the Markdown brief',
@@ -225,7 +225,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     limits: [
       'A downloaded brief does not reserve the task, prove that work ran or count as a contribution.',
       'Tanduna never receives your agent’s API keys, subscription session or browser cookies.',
-      'Which model your agent uses is your choice unless a task states a requirement. That field is not stored yet, so no task does.',
+      'Follow the maintainer’s saved model and minimum-effort instructions when configured. These are brief instructions; Tanduna does not yet verify the model that executed the work.',
     ],
   },
   {

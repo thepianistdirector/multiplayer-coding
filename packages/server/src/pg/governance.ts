@@ -31,7 +31,7 @@ import {
 import { createId, now } from '../ids.js';
 import { capturePollAnalytics } from '../analytics.js';
 import type { BuildSlot, Message, Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
-import { normalizeTaskNote, normalizeTaskModelRequirement } from '../task-claims.js';
+import { normalizeTaskNote, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from '../task-claims.js';
 import type {
   ProjectBuildSlotListView,
   ProjectHomeView,
@@ -799,6 +799,7 @@ export async function setTaskModelRequirement(
   userId: string,
   taskId: string,
   requirement: TaskModelRequirement | null,
+  expectedRequirement?: TaskModelRequirement | null,
 ): Promise<Task> {
   return withActor(ctx.pool, userId, async (tx) => {
     const initial = mapTask(await loadTaskRow(tx, taskId));
@@ -809,6 +810,7 @@ export async function setTaskModelRequirement(
     }
     const normalized = normalizeTaskModelRequirement(requirement);
     const task = await lockTask(tx, taskId);
+    requireCurrentTaskModelRequirement(task.modelRequirement, expectedRequirement);
     task.modelRequirement = normalized;
     await tx.query('UPDATE tasks SET model_requirement = $2::jsonb WHERE id = $1', [
       taskId, normalized === null ? null : JSON.stringify(normalized),

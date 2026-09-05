@@ -27,7 +27,7 @@ export default async function BuildsPage({ params }: { params: Promise<{ project
     <main className="p-6">
       <h1 className="text-xl font-semibold">Build Slots</h1>
       <p className="text-[var(--text-secondary)]">
-        {activeCount} of {max} quota-consuming slots. Completing or cancelling frees capacity.
+        {activeCount} of {max} active Build Slots.
       </p>
       {user ? (
         <form action={activate} className="mt-4 flex gap-2">

@@ -132,10 +132,10 @@ test('the upcoming creator plan catalog states the confirmed amounts and nothing
   expect(text).toMatch(/Archiving a campaign will free its slot/);
   expect(text).not.toMatch(/\$\d+ per (user|seat|member)|inference|hosting|private/i);
 
-  expect(CREATOR_PLAN_STATUS).toMatch(/not active yet/);
-  expect(CREATOR_PLAN_STATUS).toMatch(/starts no plan/);
-  expect(CREATOR_PLAN_STATUS).toMatch(/opens no checkout/);
-  expect(CREATOR_PLAN_STATUS).toMatch(/Joining a project is always free/);
+  expect(CREATOR_PLAN_STATUS).toMatch(/pricing is a quote/);
+  expect(CREATOR_PLAN_STATUS).toMatch(/checkout is not active/);
+  expect(CREATOR_PLAN_STATUS).toMatch(/free beta account allows three active owned projects/);
+  expect(CREATOR_PLAN_STATUS).toMatch(/Joining is free/);
   expect(CREATOR_PLAN_STATUS).not.toMatch(/your plan|your current plan|slots? (left|remaining|used)/i);
 });
 

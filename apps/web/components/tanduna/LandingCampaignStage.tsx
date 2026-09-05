@@ -89,7 +89,7 @@ export function StateTag({ state }: { state: StageState }) {
  */
 export function stateSentence(state: StageState): string {
   return state === 'preparing'
-    ? 'Crowdfunding opens once its public GitHub repository and open-source license are in place.'
+    ? 'Read the plan and task briefs. Capacity pledging is upcoming.'
     : 'Seed example. Not a real project.';
 }
 

@@ -99,8 +99,9 @@ export function VotingPower({
       break;
     case 'eligible-when-opens':
       parts = partsFor({ entry: null, policy, role: standing.role, equal: equalBallots });
-      number = parts.reduce((sum, part) => sum + part.value, 0);
-      line = 'Your weight once a maintainer opens voting.';
+      line = equalBallots
+        ? 'Provisional rule: one ballot per eligible member. Eligibility is fixed when voting opens.'
+        : 'Provisional rules. Your ballot weight is fixed when voting opens; role, tenure and the ballot cap apply then.';
       break;
     case 'not-in-roster':
       line = 'You joined after the roster froze. Polls that open from now on include you.';
@@ -166,7 +167,7 @@ export function VotingPower({
               </span>
             </li>
           ))}
-          {capped ? (
+          {capped || standing.kind === 'eligible-when-opens' ? (
             <li data-part="cap">
               <span className="td-power-part-dot" aria-hidden="true" />
               <span className="td-power-part-label">Ballot cap</span>

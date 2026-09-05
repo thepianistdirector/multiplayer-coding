@@ -1,9 +1,7 @@
 import Link from 'next/link';
-import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
+import { TASK_EFFORT_LEVELS } from '@multiplayer/server';
 import type { ReactNode } from 'react';
-import { capabilitiesForProjectRole, isDomainError, type ProjectRole } from '@multiplayer/domain';
-import { TASK_EFFORT_LEVELS, type TaskModelOption, type TaskModelRequirement } from '@multiplayer/server';
+import { capabilitiesForProjectRole, type ProjectRole } from '@multiplayer/domain';
 import { Avatar } from '../../../../../components/tanduna/Avatar';
 import { Empty } from '../../../../../components/tanduna/Empty';
 import { Icon } from '../../../../../components/tanduna/Icon';
@@ -11,13 +9,14 @@ import { Bar, ContentTitle, Group } from '../../../../../components/tanduna/Loca
 import { PlainMarkdown } from '../../../../../components/tanduna/PlainMarkdown';
 import type { SavedTask } from '../../../../../components/tanduna/PublicTaskBrief';
 import briefStyles from '../../../../../components/tanduna/PublicTaskBrief.module.css';
-import { SubmitButton } from '../../../../../components/tanduna/SubmitButton';
+import { TaskClaimForm, TaskModelForm } from '../../../../../components/tanduna/TaskForms';
+import { claimAction, releaseAction, modelRequirementAction } from './actions';
 import { StatusTag, Tag } from '../../../../../components/tanduna/Tag';
-import { ModelRequirementList, modelName, providerName } from '../../../../../components/tanduna/TaskModel';
+import { ModelRequirementList, modelName, ModelInstructionHelp } from '../../../../../components/tanduna/TaskModel';
 import { formatMoment } from '../../../../../components/tanduna/PollPolicy';
-import { humanize, isOpenTask, plural } from '../../../../../components/tanduna/labels';
-import { currentActor, requireActor } from '../../../../../lib/actor';
-import { getApp, saveApp } from '../../../../../lib/app-instance';
+import { humanize, isOpenTask } from '../../../../../components/tanduna/labels';
+import { currentActor } from '../../../../../lib/actor';
+import { getApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../lib/not-found';
 import { loadProjectWorkspace } from '../../../../../lib/scoped';
 
@@ -27,126 +26,8 @@ const NONE_SAVED = 'None saved';
 
 const UNDERWAY = new Set(['IN_PROGRESS', 'BLOCKED', 'IN_REVIEW']);
 
-const MODEL_SUGGESTIONS = [
-  ['openai', 'gpt-6-astra'],
-  ['openai', 'gpt-5.6-sol'],
-  ['anthropic', 'claude-fable-5-1'],
-  ['anthropic', 'claude-opus-5'],
-  ['anthropic', 'claude-sonnet-5'],
-  ['google', 'gemini-3-pro'],
-] as const;
-
 function taskPath(slug: string, taskId: string): string {
   return `/p/${slug}/tasks/${taskId}`;
-}
-
-function refreshTask(slug: string, taskId: string): void {
-  revalidatePath(taskPath(slug, taskId));
-  revalidatePath(`/p/${slug}/tasks`);
-  revalidatePath(`/p/${slug}`);
-}
-
-function isStaleError(error: unknown): boolean {
-  return isDomainError(error) && (error.code === 'INVALID_STATE' || error.code === 'INVALID_INPUT');
-}
-
-async function claimAction(formData: FormData) {
-  'use server';
-  const user = await requireActor();
-  const app = await getApp();
-  const slug = String(formData.get('slug'));
-  const taskId = String(formData.get('taskId'));
-  const rawNote = formData.get('note');
-  const note = typeof rawNote === 'string' && rawNote.trim() ? rawNote.trim().slice(0, 280) : null;
-  try {
-    await loadOrNotFound(() => app.claimTask(user.id, taskId, note));
-  } catch (error) {
-    if (isStaleError(error)) redirect(`${taskPath(slug, taskId)}?notice=taken`);
-    throw error;
-  }
-  await saveApp(app);
-  refreshTask(slug, taskId);
-  redirect(`${taskPath(slug, taskId)}?notice=claimed`);
-}
-
-async function releaseAction(formData: FormData) {
-  'use server';
-  const user = await requireActor();
-  const app = await getApp();
-  const slug = String(formData.get('slug'));
-  const taskId = String(formData.get('taskId'));
-  try {
-    await loadOrNotFound(() => app.releaseTaskClaim(user.id, taskId));
-  } catch (error) {
-    if (isStaleError(error)) redirect(`${taskPath(slug, taskId)}?notice=changed`);
-    throw error;
-  }
-  await saveApp(app);
-  refreshTask(slug, taskId);
-  redirect(`${taskPath(slug, taskId)}?notice=released`);
-}
-
-/**
- * Add, remove, save the note, or clear. Every intent is applied to the
- * requirement as currently saved (read under the same request), never to a copy
- * the form carried, so two maintainers editing at once cannot overwrite each
- * other's rows. Invalid input keeps the saved requirement untouched.
- */
-async function modelRequirementAction(formData: FormData) {
-  'use server';
-  const user = await requireActor();
-  const app = await getApp();
-  const slug = String(formData.get('slug'));
-  const taskId = String(formData.get('taskId'));
-  const path = taskPath(slug, taskId);
-  const removeRaw = formData.get('remove');
-  const intent = removeRaw !== null ? 'remove' : String(formData.get('intent') ?? 'save');
-
-  const { task } = await loadOrNotFound(() => app.getScopedTask(slug, taskId, user.id));
-  const current = task.modelRequirement ?? null;
-  let allowed: TaskModelOption[] = current ? [...current.allowed] : [];
-
-  if (intent === 'remove') {
-    // A row is named by provider+model, not by position, so a stale form cannot drop the wrong one.
-    let target: unknown;
-    try {
-      target = JSON.parse(String(removeRaw));
-    } catch {
-      redirect(`${path}?notice=model-invalid`);
-    }
-    if (!Array.isArray(target) || typeof target[0] !== 'string' || typeof target[1] !== 'string') {
-      redirect(`${path}?notice=model-invalid`);
-    }
-    const [provider, model] = target as [string, string];
-    allowed = allowed.filter((option) => !(option.provider === provider && option.model === model));
-  } else if (intent === 'add') {
-    const provider = String(formData.get('provider') ?? '').trim();
-    const model = String(formData.get('model') ?? '').trim();
-    const effort = String(formData.get('minEffort') ?? '');
-    if (!provider || !model) redirect(`${path}?notice=model-missing`);
-    if (effort !== '' && !(TASK_EFFORT_LEVELS as readonly string[]).includes(effort)) {
-      redirect(`${path}?notice=model-invalid`);
-    }
-    if (allowed.length >= 8) redirect(`${path}?notice=model-full`);
-    const minEffort = effort === '' ? null : (effort as TaskModelOption['minEffort']);
-    allowed = [
-      ...allowed.filter((option) => !(option.provider === provider && option.model === model)),
-      { provider, model, minEffort },
-    ];
-  }
-  const rawNote = formData.get('modelNote');
-  const note = typeof rawNote === 'string' && rawNote.trim() ? rawNote.trim().slice(0, 280) : null;
-  const requirement: TaskModelRequirement | null =
-    intent === 'clear' || allowed.length === 0 ? null : { allowed, note };
-  try {
-    await loadOrNotFound(() => app.setTaskModelRequirement(user.id, taskId, requirement));
-  } catch (error) {
-    if (isStaleError(error)) redirect(`${path}?notice=model-invalid`);
-    throw error;
-  }
-  await saveApp(app);
-  refreshTask(slug, taskId);
-  redirect(`${path}?notice=${intent === 'clear' ? 'model-cleared' : 'model-saved'}`);
 }
 
 function missingFields(task: SavedTask): string[] {
@@ -165,9 +46,9 @@ function stateLine(task: SavedTask): string {
   if (task.status === 'DONE') return 'Done.';
   if (task.status === 'CANCELLED') return 'Cancelled.';
   if (task.status === 'READY') return 'Ready for a contributor.';
-  if (task.status === 'CLAIMED') return 'Taken. Work has not started.';
+  if (task.status === 'CLAIMED') return 'Claimed for coordination. No agent run is started by a claim.';
   if (UNDERWAY.has(task.status)) return `${humanize(task.status)}.`;
-  return 'Planned. Not yet marked ready.';
+  return 'Backlog. You can claim it to coordinate the planned work.';
 }
 
 function listWords(items: readonly string[]): string {
@@ -210,7 +91,7 @@ const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: Reac
   taken: { tone: 'danger', text: <><b>Someone else took it first.</b> The page shows who.</> },
   changed: { tone: 'accent', text: <><b>This task changed since you loaded it.</b> Your last action was not applied.</> },
   'model-saved': { tone: 'success', text: <><b>Model requirement saved.</b> The brief now carries it.</> },
-  'model-cleared': { tone: 'accent', text: <><b>Requirement cleared.</b> Any model may do this task.</> },
+  'model-cleared': { tone: 'accent', text: <><b>Requirement cleared.</b> No model instructions are saved.</> },
   'model-missing': { tone: 'danger', text: <><b>Provider and model are both needed</b> to add an allowed model.</> },
   'model-full': { tone: 'danger', text: <><b>Eight allowed models is the limit.</b> Remove one first.</> },
   'model-invalid': { tone: 'danger', text: <><b>Could not save.</b> Nothing changed; check the values and try again.</> },
@@ -275,16 +156,7 @@ export default async function TaskPage({
               <Icon name="list" size={14} />
               Download brief
             </a>
-            {canClaim && !claim ? (
-              <form action={claimAction}>
-                <input type="hidden" name="slug" value={project.slug} />
-                <input type="hidden" name="taskId" value={task.id} />
-                <SubmitButton pendingLabel="Taking…" className="td-btn td-btn-primary td-btn-sm">
-                  <Icon name="check" size={14} />
-                  Take this task
-                </SubmitButton>
-              </form>
-            ) : null}
+
           </>
         }
       />
@@ -304,7 +176,7 @@ export default async function TaskPage({
                 <Tag tone="info" dot={false}>
                   {requirement.allowed.length === 1
                     ? modelName(requirement.allowed[0]!)
-                    : `${requirement.allowed.length} allowed models`}
+                    : `${requirement.allowed.length} model options`}
                 </Tag>
               ) : null}
             </>
@@ -365,32 +237,11 @@ export default async function TaskPage({
                     </span>
                   </div>
                   {canRelease ? (
-                    <form action={releaseAction}>
-                      <input type="hidden" name="slug" value={project.slug} />
-                      <input type="hidden" name="taskId" value={task.id} />
-                      <SubmitButton pendingLabel="Releasing…" className="td-btn td-btn-ghost td-btn-sm">
-                        Release
-                      </SubmitButton>
-                    </form>
+                    <TaskClaimForm action={releaseAction} slug={project.slug} taskId={task.id} release />
                   ) : null}
                 </div>
               ) : canClaim ? (
-                <form action={claimAction} className="td-box grid gap-2">
-                  <input type="hidden" name="slug" value={project.slug} />
-                  <input type="hidden" name="taskId" value={task.id} />
-                  <p className="td-box-title">Nobody yet</p>
-                  <p className="td-box-text">Take it so others know it is being worked on. Release it any time before work starts.</p>
-                  <input
-                    className="td-input"
-                    name="note"
-                    maxLength={280}
-                    placeholder="Optional note: which agent, when you expect a PR…"
-                    aria-label="Note for the team"
-                  />
-                  <div>
-                    <SubmitButton pendingLabel="Taking…">Take this task</SubmitButton>
-                  </div>
-                </form>
+                <TaskClaimForm action={claimAction} slug={project.slug} taskId={task.id} />
               ) : (
                 <p className="td-more !mt-0">
                   {!user ? (
@@ -410,87 +261,18 @@ export default async function TaskPage({
               )}
             </section>
 
-            <Group id="model-title" title="Model">
+            <Group id="model-title" title="Model instructions">
               {requirement ? (
                 <ModelRequirementList requirement={requirement} />
               ) : (
-                <p className="td-more !mt-0">Any model. The maintainer has not set a requirement.</p>
+                <p className="td-more !mt-0">No model instructions saved.</p>
               )}
+              <ModelInstructionHelp />
               {canMaintain ? (
                 <details className="td-details mt-3">
-                  <summary>{requirement ? 'Edit requirement' : 'Require a model'}</summary>
+                  <summary>{requirement ? 'Edit instructions' : 'Set model instructions'}</summary>
                   <div className="td-details-body">
-                    <form action={modelRequirementAction} className="td-model-form">
-                      <input type="hidden" name="slug" value={project.slug} />
-                      <input type="hidden" name="taskId" value={task.id} />
-                      {requirement && requirement.allowed.length > 0 ? (
-                        <ul className="td-model-list">
-                          {requirement.allowed.map((option, index) => (
-                            <li key={index} className="!flex items-center justify-between gap-2">
-                              <span className="td-model-meta">
-                                {providerName(option.provider)} · {option.model}
-                                {option.minEffort ? ` · ${option.minEffort}+` : ''}
-                              </span>
-                              <button
-                                type="submit"
-                                name="remove"
-                                value={JSON.stringify([option.provider, option.model])}
-                                className="td-btn td-btn-ghost td-btn-sm"
-                              >
-                                Remove
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                      <div className="td-model-form-row">
-                        <input className="td-input" name="provider" list="task-providers" placeholder="Provider" aria-label="Provider" />
-                        <input className="td-input" name="model" list="task-models" placeholder="Model id" aria-label="Model id" />
-                        <select className="td-input" name="minEffort" aria-label="Minimum effort" defaultValue="">
-                          <option value="">Any effort</option>
-                          {TASK_EFFORT_LEVELS.map((level) => (
-                            <option key={level} value={level}>
-                              {level}+
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <datalist id="task-providers">
-                        <option value="openai" />
-                        <option value="anthropic" />
-                        <option value="google" />
-                      </datalist>
-                      <datalist id="task-models">
-                        {MODEL_SUGGESTIONS.map(([provider, model]) => (
-                          <option key={model} value={model}>
-                            {providerName(provider)}
-                          </option>
-                        ))}
-                      </datalist>
-                      <input
-                        className="td-input"
-                        name="modelNote"
-                        maxLength={280}
-                        defaultValue={requirement?.note ?? ''}
-                        placeholder="Optional note for contributors"
-                        aria-label="Note for contributors"
-                      />
-                      <div className="td-form-actions">
-                        <SubmitButton pendingLabel="Saving…" name="intent" value="add">
-                          Add allowed model
-                        </SubmitButton>
-                        {requirement ? (
-                          <>
-                            <button type="submit" name="intent" value="save" className="td-btn td-btn-sm">
-                              Save note
-                            </button>
-                            <button type="submit" name="intent" value="clear" className="td-btn td-btn-ghost td-btn-sm">
-                              Clear requirement
-                            </button>
-                          </>
-                        ) : null}
-                      </div>
-                    </form>
+                    <TaskModelForm key={JSON.stringify(requirement)} action={modelRequirementAction} effortLevels={TASK_EFFORT_LEVELS} slug={project.slug} taskId={task.id} requirement={requirement} />
                   </div>
                 </details>
               ) : null}
@@ -535,7 +317,7 @@ export default async function TaskPage({
                 </Fact>
               </dl>
               <p className="td-more">
-                {plural(criteria.length, 'acceptance criterion', 'acceptance criteria')} · <Link href={tasksHref}>All tasks</Link>
+                <Link href={tasksHref}>All tasks</Link>
               </p>
             </Group>
           </aside>

@@ -165,6 +165,23 @@ describe('task claims and model requirements', () => {
     expect(await savedTask()).toEqual(original);
   });
 
+  it('preserves a newer model edit when two editors save from the same version', async () => {
+    const first = { allowed: [requirement.allowed[0]!], note: 'First editor' };
+    const second = { allowed: [requirement.allowed[1]!], note: 'Second editor' };
+    const results = await Promise.allSettled([
+      app.setTaskModelRequirement('usr_owner', task.id, first, null),
+      app.setTaskModelRequirement('usr_owner', task.id, second, null),
+    ]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((result) => result.status === 'rejected')).toMatchObject({ reason: { code: 'CONFLICT' } });
+    const saved = structuredClone((await savedTask()).modelRequirement);
+    expect([first, second]).toContainEqual(saved);
+    await expect(app.setTaskModelRequirement('usr_owner', task.id, null, null)).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect((await savedTask()).modelRequirement).toEqual(saved);
+    await app.setTaskModelRequirement('usr_owner', task.id, null, saved);
+    expect((await savedTask()).modelRequirement).toBeNull();
+  });
+
   it('rejects another claimant and an ordinary member releasing another person’s task', async () => {
     const original = structuredClone(await app.claimTask('usr_alice', task.id));
     await expect(app.claimTask('usr_bob', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });

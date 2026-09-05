@@ -44,7 +44,7 @@ export function taskReadiness(tasks: readonly TaskSummary[]): TaskReadiness {
   return counts;
 }
 
-const PLANNED_WAIT = 'work on a planned task starts when a maintainer marks it Ready and provides its repository and scope.';
+const PLANNED_WAIT = 'claim a planned task to coordinate with the team; confirm readiness, repository and scope before implementation.';
 
 /**
  * One instruction that matches the saved state. Execution and delivery wording
@@ -59,13 +59,13 @@ export function readinessHelp(r: TaskReadiness): string {
   }
   if (r.ready > 0) {
     const rest = [
-      r.underway > 0 ? `${plural(r.underway, 'task is', 'tasks are')} already underway` : null,
+      r.underway > 0 ? `${plural(r.underway, 'task is', 'tasks are')} claimed or underway` : null,
       r.backlog > 0 ? `${plural(r.backlog, 'more task waits', 'more tasks wait')} in the backlog` : null,
     ].filter((part): part is string => part !== null);
     return `${plural(r.ready, 'task is', 'tasks are')} marked Ready by a maintainer. Open one, check that its brief names the repository and scope, then deliver through that repository for the maintainer’s review. A brief reserves nothing.${rest.length > 0 ? ` ${rest.join('; ')}.` : ''}`;
   }
   if (r.underway > 0) {
-    return `${plural(r.underway, 'task is', 'tasks are')} underway and none is open to a new contributor right now. ${
+    return `${plural(r.underway, 'task is', 'tasks are')} claimed or underway. ${
       r.backlog > 0
         ? `${plural(r.backlog, 'planned task waits', 'planned tasks wait')} in the backlog; ${PLANNED_WAIT}`
         : 'Nothing further is planned yet.'
@@ -79,11 +79,11 @@ export function readinessSummary(r: TaskReadiness): string {
   if (r.open === 0) return r.closed > 0 ? 'Nothing open; all saved tasks are done or cancelled.' : 'No tasks saved yet.';
   const parts = [
     r.ready > 0 ? `${r.ready} Ready` : null,
-    r.underway > 0 ? `${r.underway} underway` : null,
+    r.underway > 0 ? `${r.underway} claimed or underway` : null,
     r.backlog > 0 ? `${r.backlog} planned` : null,
   ].filter((part): part is string => part !== null);
   if (r.ready === 0 && r.underway === 0) return 'All planned; none marked Ready yet.';
-  return `${parts.join(', ')}.${r.ready === 0 ? ' None open to a new contributor.' : ''}`;
+  return `${parts.join(', ')}.${r.ready === 0 && r.backlog === 0 ? ' None available to claim.' : ''}`;
 }
 
 /** Label for the one link to the task list, matching what a member can actually do there. */
@@ -175,11 +175,6 @@ export function ProjectWorkListPulls({
             <Link href={`/p/${slug}/pulls/${repositoryPathId}/${pull.number}`} className="td-row-title">
               #{pull.number} {pull.title}
             </Link>
-            {pull.htmlUrl ? (
-              <p className="td-row-facts">
-                <span>Review and merge stay on GitHub</span>
-              </p>
-            ) : null}
           </div>
           <div className="td-row-meta">
             <Tag tone={pull.draft ? 'accent' : 'neutral'}>{pull.draft ? 'Draft' : 'Ready'}</Tag>

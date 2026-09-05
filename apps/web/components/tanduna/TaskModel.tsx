@@ -78,3 +78,11 @@ export function ModelRequirementList({ requirement }: { requirement: TaskModelRe
     </div>
   );
 }
+
+/** Native disclosure works with keyboard, touch and assistive technology. */
+export function ModelInstructionHelp() {
+  return <details className="td-details mt-2">
+    <summary>About model instructions</summary>
+    <div className="td-details-body">The maintainer’s model and effort instructions are included in the brief. Tanduna does not yet verify which model ran the work.</div>
+  </details>;
+}

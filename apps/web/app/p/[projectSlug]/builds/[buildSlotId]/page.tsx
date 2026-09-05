@@ -17,7 +17,6 @@ export default async function SlotPage({
   );
   return (
     <main className="p-6">
-      <p className="text-xs uppercase text-[var(--text-muted)]">Active Build Slot</p>
       <h1 className="text-xl font-semibold">{slot.title}</h1>
       <p className="mt-1 text-[var(--text-secondary)]">{slot.status}</p>
       {task ? (

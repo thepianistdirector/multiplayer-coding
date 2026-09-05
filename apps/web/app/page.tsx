@@ -236,7 +236,7 @@ export default async function LandingPage() {
                 {campaigns.length === 0
                   ? 'Saved project plans appear here first.'
                   : preparing
-                    ? 'New open-source projects, planned from zero. Crowdfunding opens once each has its public repository and license.'
+                    ? 'New open-source projects, planned from zero. Read their plans and choose where to help.'
                     : 'Seed projects that show the shape of a campaign.'}
               </p>
             </div>

@@ -4,8 +4,9 @@ import type { AppContract, Project } from '@multiplayer/server';
 import { Empty } from './Empty';
 import { Icon } from './Icon';
 import { PlainMarkdown } from './PlainMarkdown';
+import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
 import { StatusTag, Tag } from './Tag';
-import { CROWDFUNDING_REQUIREMENT, licenseLabel } from './labels';
+import { licenseLabel } from './labels';
 import styles from './PublicTaskBrief.module.css';
 
 /**
@@ -115,8 +116,8 @@ export function PublicTaskBrief({ project, task }: { project: Project; task: Sav
         </div>
         <p className={styles.hint}>
           {inBacklog
-            ? 'Saved planning data for a task the maintainers have not marked ready. Downloading does not reserve it, start anything or verify that any work ran.'
-            : 'Saved instructions for your own coding agent. Downloading does not reserve this task, start anything or verify that any work ran.'}
+            ? 'Backlog task. Claim it in the workspace to coordinate the planned work.'
+            : 'Saved instructions for your agent. Claiming work is a separate step in the workspace.'}
         </p>
       </header>
 
@@ -162,11 +163,10 @@ export function PublicTaskBrief({ project, task }: { project: Project; task: Sav
             <h2 id="contributing-title">{inBacklog ? 'Reviewing this plan' : 'Contributing'}</h2>
             {inBacklog ? (
               <ol className={styles.steps}>
-                <li>Read the objective, instructions and acceptance criteria as saved. They describe planned work.</li>
-                <li>Download the brief for reference if you want the plan. It is saved planning data, not a work order.</li>
+                <li>Read the plan and acceptance criteria.</li>
+                <li>Download the brief and coordinate with a maintainer.</li>
                 <li>
-                  Wait for a maintainer to mark the task ready and supply the repository and scope before any agent
-                  work or pull request.
+                  Confirm the repository, scope and readiness before starting implementation.
                 </li>
               </ol>
             ) : (
@@ -174,16 +174,14 @@ export function PublicTaskBrief({ project, task }: { project: Project; task: Sav
                 <li>Download the brief and give it to the coding agent you already use.</li>
                 <li>Work in the repository the maintainer names, from the saved base commit when there is one.</li>
                 <li>
-                  Open a pull request on GitHub. A maintainer reviews it there, and GitHub is the record of the
-                  contribution.
+                  Open a pull request on GitHub for maintainer review.
                 </li>
               </ol>
             )}
             <p className={styles.fine}>
-              Declared license: <b>{licenseLabel(project.licenseSpdx)}</b>. A declaration is not a verified repository
-              license, and public visibility is not a license grant; confirm terms with the maintainer.
+              Declared license: <b>{licenseLabel(project.licenseSpdx)}</b>. Confirm the repository’s license before contributing.
             </p>
-            <p className={styles.fine}>{CROWDFUNDING_REQUIREMENT}</p>
+            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open task workspace</Link> to claim or release work.</p>
           </section>
 
           <section className={styles.group} aria-labelledby="task-title">
@@ -198,11 +196,9 @@ export function PublicTaskBrief({ project, task }: { project: Project; task: Sav
               <Fact label="Prerequisites" empty>
                 {NOT_CONFIGURED}
               </Fact>
-              <Fact label="Required model" empty>
-                {NOT_CONFIGURED}
-              </Fact>
-              <Fact label="Required effort" empty>
-                {NOT_CONFIGURED}
+              <Fact label="Model instructions" empty={!task.modelRequirement}>
+                {task.modelRequirement ? <ModelRequirementList requirement={task.modelRequirement} /> : NOT_CONFIGURED}
+                <ModelInstructionHelp />
               </Fact>
             </dl>
           </section>
@@ -220,8 +216,7 @@ export function PublicTaskBrief({ project, task }: { project: Project; task: Sav
             <div className={styles.notice}>
               <Icon name="info" size={14} />
               <p>
-                The repository location is not stored here, and no public GitHub repository is confirmed for this
-                project. Get it from a <Link href={membersHref}>project maintainer</Link> before starting work.
+                The task does not include a repository URL. Confirm the location with a <Link href={membersHref}>maintainer</Link> before starting.
               </p>
             </div>
           </section>

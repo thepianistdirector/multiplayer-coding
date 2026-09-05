@@ -34,7 +34,7 @@ export default async function PullPage({
   const tabs = ['conversation', 'commits', 'checks', 'files', 'evidence'] as const;
   return (
     <main className="p-6">
-      <p className="text-xs text-[var(--text-muted)]">Draft pull request · auto-merge disabled · no production deploy</p>
+      <p className="text-xs text-[var(--text-muted)]">Pull request</p>
       <h1 className="text-xl font-semibold">
         #{pull.number} {pull.title}
       </h1>
@@ -54,12 +54,12 @@ export default async function PullPage({
       </nav>
       <section className="mt-4 rounded-panel bg-[var(--bg-surface)] p-4">
         {tab === 'conversation' ? (
-          <p>Review comments stay on GitHub. MULTIPLAYER records the decision and links the task revision.</p>
+          <p>Review and merge stay on GitHub. Tanduna links the task and records the decision.</p>
         ) : null}
         {tab === 'commits' ? <p className="font-mono text-sm">{run?.branch ?? 'No runner branch yet.'}</p> : null}
         {tab === 'checks' ? <p>Simulated check: {run?.status === 'COMPLETED' ? 'success' : 'pending'}.</p> : null}
         {tab === 'files' ? (
-          <p>File tree and split diff render against GitHub. This surface does not host git objects.</p>
+          <p>View changed files and the diff on GitHub.</p>
         ) : null}
         {tab === 'evidence' ? (
           <ol className="space-y-1 font-mono text-sm">

@@ -3,9 +3,9 @@
   "project": "Tanduna",
   "updatedAt": "2026-09-05",
   "baseline": {
-    "branch": "main",
-    "head": "d9299a946ec243cf2de1f1c2c103e05a2f72ab40",
-    "workingTree": "Protected dirty Wave2 checkout plus accepted integrations; no new Tanduna commit. The separately authorized public beta is deployed to tanduna.com; current provider, account and campaign evidence is in STATE.md."
+    "branch": "codex/tanduna-remote-20260905",
+    "head": "42df2305d05cc00cd089945b2630d39cec8cbf1e",
+    "workingTree": "Preserved remote checkpoint plus reviewed ordinary UI/model/task-create changes pending final browser evidence, commit and release. R3 remains deployed; current director window through2026-09-05T19:57Z and release evidence are in STATE.md."
   },
   "scope": "Current priority: open-source crowdfunding backed by a verified public GitHub repository, campaign waves/tasks, agent-capacity pledges and downloadable task briefs. Public project visibility alone does not establish crowdfunding eligibility. Private-project work is paused. Known control/runner execution dependencies remain deferred under no-cyber direction; only applicable ordinary product work enters active dispatch.",
   "aliases": {
@@ -101,7 +101,7 @@
         "workspace": "/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/fable-discovery-builder"
       },
       "resource": "discovery-ui",
-      "model": "claude-fable-5-1 / xhigh / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": true
     },
@@ -281,7 +281,7 @@
         "workspace": null
       },
       "resource": "frontend-discovery",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -362,7 +362,7 @@
         "workspace": null
       },
       "resource": "frontend-discovery",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -482,7 +482,7 @@
         "workspace": null
       },
       "resource": "frontend-discovery",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -561,7 +561,7 @@
         "workspace": null
       },
       "resource": "frontend-discovery",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -640,7 +640,7 @@
         "workspace": null
       },
       "resource": "frontend-discovery",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -721,7 +721,7 @@
         "workspace": null
       },
       "resource": "frontend-discovery",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -801,7 +801,7 @@
         "workspace": null
       },
       "resource": "frontend-discovery",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -879,7 +879,7 @@
         "workspace": null
       },
       "resource": "frontend-discovery",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -921,7 +921,7 @@
         "workspace": null
       },
       "resource": "frontend-discovery",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -962,7 +962,7 @@
         "workspace": "/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/fable-inbox-builder"
       },
       "resource": "inbox-ui",
-      "model": "claude-fable-5-1 / xhigh / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": true
     },
@@ -1044,7 +1044,7 @@
         "workspace": null
       },
       "resource": "frontend-discovery",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -1303,7 +1303,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -1376,7 +1376,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -1531,7 +1531,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -1647,7 +1647,7 @@
         "workspace": "/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/fable-analysis-builder"
       },
       "resource": "analysis-ui",
-      "model": "claude-fable-5-1 / xhigh / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": true
     },
@@ -1686,7 +1686,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -1919,7 +1919,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -2045,7 +2045,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -2087,7 +2087,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -2474,7 +2474,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -2553,7 +2553,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -2660,18 +2660,21 @@
         "pnpm --filter @multiplayer/web exec vitest run tests/task-form.test.ts",
         "Browser: create a task with three ordered criteria, edit it from two tabs to trigger one stale rejection, force one transport failure, retry, and verify the authoritative revision and retained draft at 390 px and 320 px."
       ],
-      "currentEvidence": "The task list and detail routes read existing tasks, and the server has createTask/updateTask, but there is no task creation or edit route and the current detail is dominated by runner pledge controls.",
+      "currentEvidence": "2026-09-05 remote: creation subset IMPLEMENTED and independently reviewed in tasks/new, TaskCreateForm.tsx and task-create-form.ts. Root5ordinary tests and combined Node22 build PASS. Existing createTask saves READY; no run starts. Editable criteria/scope/commands are saved. Revision editing/stale revision contract remains deferred, and browser acceptance is pending; this combined task is not complete.",
       "gate": "DEFERRED",
       "decision": "Existing execution-relevant task revision edits remain deferred. Planning-only metadata is handled independently by T053/T054.",
       "status": "PLANNED",
-      "evidence": [],
+      "evidence": [
+        "docs/handoffs/remote-review/2026-09-05-task-create-review.md",
+        "docs/handoffs/2026-09-05-remote-app-continuation.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -2843,7 +2846,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -3341,7 +3344,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -3552,7 +3555,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -3721,7 +3724,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -3761,7 +3764,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -4174,7 +4177,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -4309,7 +4312,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -4415,7 +4418,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -4844,7 +4847,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -4882,7 +4885,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -4921,7 +4924,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -4962,7 +4965,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -5002,7 +5005,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -5046,7 +5049,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -5089,7 +5092,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -5135,7 +5138,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -5250,7 +5253,7 @@
         "workspace": null
       },
       "resource": "frontend-workspace",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
       "acceptanceComplete": false
     },
@@ -5601,7 +5604,7 @@
         "workspace": null
       },
       "resource": "frontend-discovery",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate; root reproduces material evidence before local integration. No external effects follow automatically.",
       "acceptanceComplete": false
     },
@@ -5623,7 +5626,7 @@
       ],
       "acceptance": [
         "No private-project marketing remains; the first viewport explains open-source campaigns backed by public GitHub repositories and gives a working Explore action.",
-        "Two contribution paths—pledged capacity and task-specific agent briefs—are clearly distinguished and accurately labeled while their implementation is pending.",
+        "Two contribution paths\u2014pledged capacity and task-specific agent briefs\u2014are clearly distinguished and accurately labeled while their implementation is pending.",
         "Planned creator pricing states free1activecampaign, $25/month3, $10/monthperextra; archiving frees a slot. No private charges carry over.",
         "Use complete real project stories and initial work from saved data; identify seed examples and real projects in preparation separately. Missing public-repository evidence never becomes an active campaign. No fabricated sponsors, pledges, execution or measured capacity.",
         "A complete visual rework uses a clear first viewport, purposeful polished motion, responsive desktop/390/320 layouts, reduced-motion support and distinct original project art; owner assesses the actual Chrome preview."
@@ -5642,7 +5645,7 @@
         "workspace": "/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/fable-public-landing-builder"
       },
       "resource": "landing-ui",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra reviews frozen candidate; root reproduces material evidence and integrates only owned contextual changes.",
       "acceptanceComplete": false
     },
@@ -5717,19 +5720,21 @@
         "Browser: open publictask, downloadbrief, compare savedrevision/criteria, reload and recover ordinary downloadfailure atdesktop390/320.",
         "Webbuild andfocusedhelpertests for any formatting/inputstate introduced."
       ],
-      "currentEvidence": "Public task UI and BACKLOG review-only wording integrated after different-Astra review. Root actual-primary project-to-task-to-Markdown download returns200 with text/markdown, attachment filename and saved revision/criteria; body states planning only and missing repository. Candidate checked all24 new task/brief routes200. Final web typecheck/build pass.",
+      "currentEvidence": "Earlier public-page/download runtime evidence remains historical. Latest remote revision renders saved model/effort/note and coordination claims consistently; independently approved, root focused presentation3tests and Node22 build PASS. Actual candidate desktop390/320/public Markdown consistency and recovery remain pending after desktop process takeover.",
       "gate": "NONE",
-      "status": "RUNTIME_VERIFIED",
-      "evidence": [],
+      "status": "AUTOMATED_PASS",
+      "evidence": [
+        "docs/handoffs/remote-review/2026-09-05-ui-review.md"
+      ],
       "execution": {
         "builder": "Fable5.1 XHigh session 2eaf7c07-873f-4494-9cdd-ee73d67cc25f (already running before High rule)",
         "critic": "astra_organizations_ui",
         "workspace": "/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/fable-public-task-builder"
       },
       "resource": "task-brief-ui",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra reviews frozen candidate; root reproduces material evidence and integrates only owned contextual changes.",
-      "acceptanceComplete": true
+      "acceptanceComplete": false
     },
     {
       "id": "T153",
@@ -5808,7 +5813,7 @@
         "workspace": "/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/fable-public-product-builder"
       },
       "resource": "public-product-ui",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra reviews frozen source and runtime; root reproduces and integrates only owned changes.",
       "acceptanceComplete": true
     },
@@ -5845,7 +5850,7 @@
         "workspace": "/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/fable-public-product-builder"
       },
       "resource": "discovery-ui",
-      "model": "claude-fable-5-1 / high / local Claude Code",
+      "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra reviews frozen source and runtime; root reproduces and integrates only owned changes.",
       "acceptanceComplete": true
     }

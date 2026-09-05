@@ -29,6 +29,7 @@ export default async function TasksPage({
   const user = await currentActor();
   const app = await getApp();
   const { project, tasks } = await loadOrNotFound(() => listProjectTasks(app, projectSlug, user?.id ?? null));
+  const canCreate = user ? (await app.capabilitiesFor(user.id, project)).has('task.create') : false;
   const open = tasks.filter((task) => isOpenTask(task.status));
   const closed = tasks.filter((task) => !isOpenTask(task.status));
   const shown = view === 'open' ? open : view === 'closed' ? closed : tasks;
@@ -55,13 +56,18 @@ export default async function TasksPage({
         </ViewBar>
       ) : null}
       <main className="td-content td-content-wide">
-        <ContentTitle title="Tasks" count={tasks.length} sub={tasks.length > 0 ? readinessSummary(readiness) : undefined} />
+        <ContentTitle
+          title="Tasks"
+          count={tasks.length}
+          sub={tasks.length > 0 ? readinessSummary(readiness) : undefined}
+          actions={canCreate ? <Link href={`${base}/new`} className="td-btn td-btn-primary">New task</Link> : undefined}
+        />
 
         <div className="mt-6">
           {tasks.length === 0 ? (
             <Empty
               title="No tasks yet."
-              body="Maintainers create tasks from approved proposals."
+              body="Maintainers can add work with acceptance criteria or turn an approved proposal into a task."
               actions={
                 <Link href={`/p/${project.slug}/proposals`} className="td-btn td-btn-sm">
                   See proposals

@@ -43,7 +43,7 @@ UI acceptance includes the primary ordinary action, relevant empty/invalid/stale
 
 ## Current queue
 
-Accepted task anchors: **18**. Active: **1**. Eligible and surface-free: **2**. Eligible but waiting for an owned surface: **14**.
+Accepted task anchors: **17**. Active: **1**. Eligible and surface-free: **2**. Eligible but waiting for an owned surface: **14**.
 
 - **T150** · Fable · Refocus the landing on public crowdfunding · landing-ui
 
@@ -193,7 +193,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T149](#t149) | W1 | Fable | PLANNED | Add real campaign-cover authoring and public presentation | T006, T145 |
 | [T150](#t150) | W1 | Fable | REVIEW | Refocus the landing on public crowdfunding | T003 |
 | [T151](#t151) | W1 | Astra | Accepted | Download exact Markdown instructions for a saved task | T003 |
-| [T152](#t152) | W1 | Fable | Accepted | Design the public task brief and download journey | T151 |
+| [T152](#t152) | W1 | Fable | AUTOMATED_PASS | Design the public task brief and download journey | T151 |
 | [T153](#t153) | W4 | Astra | Accepted | Implement the confirmed public creator catalog and quote | — |
 | [T154](#t154) | W1 | Fable | Accepted | Align the core product UI with public crowdfunding | T003 |
 | [T155](#t155) | W1 | Fable | Accepted | Distinguish open-source crowdfunding eligibility from public project visibility | T003 |
@@ -206,7 +206,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W0 · Fable · RUNTIME_VERIFIED · READY**
 
-**Dependencies:** None. **Owned resource:** discovery-ui. **Route:** claude-fable-5-1 / xhigh / local Claude Code.
+**Dependencies:** None. **Owned resource:** discovery-ui. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Exact11path Fable R4 integrated after different-Astra approval. Primary9tests/typecheck/build pass; root320px project/capacity/proposal journey and exact50001/unknown/0m states verified. User visual acceptance pending.
 
@@ -375,7 +375,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T003, T005, T143. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T003, T005, T143. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Discovery uses project text and authored CSS fallback covers. No campaign content editor or resolved real-cover workflow exists.
 
@@ -444,7 +444,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T003, T007. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T003, T007. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Discovery R2 provides a theoretical one-option comparison and explicitly says alternatives are not a roadmap. No accepted-roadmap UI can be truthful until T007 exists.
 
@@ -543,7 +543,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T003, T010. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T003, T010. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Current discovery correctly avoids funding totals and supporter claims. It has no support action or attribution because no authoritative support data exists.
 
@@ -607,7 +607,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T003, T012. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T003, T012. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Explore currently filters only project kind and category. No real open-needs signal is available, so campaign cards correctly make no seeking-contributors claim.
 
@@ -671,7 +671,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T003, T014. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T003, T014. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Public project UI supports join and workspace navigation only. There is no follow control or followed-project feed.
 
@@ -736,7 +736,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T003, T016. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T003, T016. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The route inventory requires /search, but the route is absent. Explore currently searches only project fields.
 
@@ -800,7 +800,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T003, T016, T018. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T003, T016, T018. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Explore preserves search, kind, and category only. No server-backed sorting or ranking explanation is rendered.
 
@@ -863,7 +863,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T002, T020. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T002, T020. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The frozen community UI improves the existing sparse profile route, but it can render only the thin PublicProfileView returned today.
 
@@ -893,7 +893,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T002, T061, T062, T063, T064. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T002, T061, T062, T063, T064. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The community candidate provides a compact channel and recoverable composer, but it has no thread route or social interaction UI beyond posting a flat message.
 
@@ -924,7 +924,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · RUNTIME_VERIFIED · NONE**
 
-**Dependencies:** T002, T056. **Owned resource:** inbox-ui. **Route:** claude-fable-5-1 / xhigh / local Claude Code.
+**Dependencies:** T002, T056. **Owned resource:** inbox-ui. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** R2 integrated. Root 26 ordinary tests and production build PASS; excluded one URL-security case under owner scope. Actual primary: keyboard Mark read retains focus on updated button; reload preserves state; select-two archive confirms success and saved Archived rows; 320px width has no overflow. Exactly two disposable notifications removed, remaining0. Different Astra verified correction and error/retry/partial archive fixtures.
 
@@ -992,7 +992,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T002, T028. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T002, T028. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The accepted Jam stream improves directory, detail, gallery, and creation presentation using current data, but the richer sponsor/rules/project proof contract required by the master prompt is absent.
 
@@ -1194,7 +1194,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W2 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T034. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T034. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The proposal form can author one poll policy, but there is no project settings surface for reusable defaults.
 
@@ -1254,7 +1254,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W2 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T140. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T140. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The current detail already shows running/final tallies and frozen component breakdowns. It does not have a project-default origin because project-level configuration is not implemented.
 
@@ -1378,7 +1378,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W2 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T040. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T040. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The detail page has separate tally and decision sections but only binary submit controls and status-based decision copy.
 
@@ -1483,7 +1483,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W2 · Fable · RUNTIME_VERIFIED · NONE**
 
-**Dependencies:** T043. **Owned resource:** analysis-ui. **Route:** claude-fable-5-1 / xhigh / local Claude Code.
+**Dependencies:** T043. **Owned resource:** analysis-ui. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Actual-primary explicit disabled-host request, focused recovery and return to manual editor PASS; no data saved. Production build and previous different-Astra recovery fixtures/root candidate request counts passed.
 
@@ -1515,7 +1515,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W2 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T043, T044. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T043, T044. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The accepted editor can save manual analysis and preserve stale drafts, while the adapter produces a reviewable structure. No UI currently joins those two foundations.
 
@@ -1709,7 +1709,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W2 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T050. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T050. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Current Fable-derived forms and comparison distinguish tokens from developer minutes, but have no provider-charge fields or display.
 
@@ -1813,7 +1813,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W2 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T053. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T053. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The accepted task list is read-only and grouped open/closed. The older task detail exposes unrelated runner actions and has not received the Linear planning redesign. Owner public pivot redirects planning work to campaign waves and tasks; private budgeting is paused.
 
@@ -1848,7 +1848,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W2 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T041, T051, T053, T054. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T041, T051, T053, T054. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The current proposal page creates a task immediately with one generic criterion plus hard-coded src/**, .env, pnpm test, and pull-request defaults. That behavior is not a trustworthy private-team planning flow.
 
@@ -2166,7 +2166,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T060, T061, T062, T063, T064, T023, T127, T139. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T060, T061, T062, T063, T064, T023, T127, T139. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The accepted channel uses a server action and full revalidation; it has no live subscription, optimistic rendered row, reconnect backfill, typing state, presence, or durable client draft.
 
@@ -2234,7 +2234,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T066. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T066. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The accepted /u/[username] route is read-only and shows bio plus public projects; /app/settings/profile and a profile form are absent.
 
@@ -2331,9 +2331,9 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W2 · Fable · PLANNED · DEFERRED**
 
-**Dependencies:** T119, T142. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T119, T142. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** The task list and detail routes read existing tasks, and the server has createTask/updateTask, but there is no task creation or edit route and the current detail is dominated by runner pledge controls.
+**Current evidence:** 2026-09-05 remote: creation subset IMPLEMENTED and independently reviewed in tasks/new, TaskCreateForm.tsx and task-create-form.ts. Root5ordinary tests and combined Node22 build PASS. Existing createTask saves READY; no run starts. Editable criteria/scope/commands are saved. Revision editing/stale revision contract remains deferred, and browser acceptance is pending; this combined task is not complete.
 
 **Owned paths / expected outputs:**
 
@@ -2358,6 +2358,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
 
 **Decision / boundary:** Existing execution-relevant task revision edits remain deferred. Planning-only metadata is handled independently by T053/T054.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/2026-09-05-task-create-review.md
+- docs/handoffs/2026-09-05-remote-app-continuation.md
 
 <a id="t071"></a>
 
@@ -2475,7 +2480,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W3 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T074. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T074. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The existing detail page has tab labels but renders explanatory placeholder paragraphs, one runner branch, a simulated check, and no actual file tree, diff, comments, reviews, sync state, or ordinary linked work.
 
@@ -2907,7 +2912,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W4 · Fable · PAUSED · PAUSED**
 
-**Dependencies:** T082, T085, T086, T096. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T082, T085, T086, T096. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** PAUSED by owner public-crowdfunding pivot on2026-09-05. Preserve prior evidence/candidates; private pricing and implementation do not continue.
 
@@ -3089,7 +3094,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W4 · Fable · PAUSED · PAUSED**
 
-**Dependencies:** T090, T091. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T090, T091. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** PAUSED by owner public-crowdfunding pivot on2026-09-05. Preserve prior evidence/candidates; private pricing and implementation do not continue.
 
@@ -3235,7 +3240,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W4 · Fable · PAUSED · PAUSED**
 
-**Dependencies:** T090, T093. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T090, T093. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** PAUSED by owner public-crowdfunding pivot on2026-09-05. Preserve prior evidence/candidates; private pricing and implementation do not continue.
 
@@ -3270,7 +3275,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W4 · Fable · PAUSED · PAUSED**
 
-**Dependencies:** T088, T090, T138. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T088, T090, T138. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** PAUSED by owner public-crowdfunding pivot on2026-09-05. Preserve prior evidence/candidates; private pricing and implementation do not continue.
 
@@ -3621,7 +3626,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W6 · Fable · PLANNED · DEFERRED**
 
-**Dependencies:** T106. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T106. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Crowdfunding scenario is being implemented; no authoritative contribution control is integrated.
 
@@ -3733,7 +3738,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W6 · Fable · PLANNED · DEFERRED**
 
-**Dependencies:** T106. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T106. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Owner chose a small connector; existing desktop shell does not prove this new journey.
 
@@ -3818,7 +3823,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W6 · Fable · PLANNED · DEFERRED**
 
-**Dependencies:** T110, T113. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T110, T113. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Build and run routes remain outside the accepted community UI batch and depend on deferred execution.
 
@@ -4149,7 +4154,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T059. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T059. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** No notification_preferences model, contract, or /app/settings/notifications route exists in the frozen candidate.
 
@@ -4180,7 +4185,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T060. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T060. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** ScopedChannelView currently returns every MessageSummary as one array; there is no cursor, read-state model, unread divider, or history control.
 
@@ -4211,7 +4216,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T068. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T068. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Organization contains only slug, name, billingAccountId, and createdAt; the accepted organization routes are read-only and no /o/[orgSlug]/settings route exists.
 
@@ -4243,7 +4248,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T069. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T069. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** createProject accepts organizationId, but the accepted new-project form never supplies an organization and OrganizationMemberList documents that non-viewer usernames are unavailable for links.
 
@@ -4277,7 +4282,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W3 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T076. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T076. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The current reviewAction writes a boolean through app.reviewPullRequest and saveApp; the page has no comment form, request-changes distinction, provider-confirmed response state, or transport recovery.
 
@@ -4310,7 +4315,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W3 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T078. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T078. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The accepted release list and public detail render local title, tag, body, and created time only; AppContract.createRelease does not demonstrate a provider-confirmed GitHub write or retry identity.
 
@@ -4347,7 +4352,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T079. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T079. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** The accepted host form creates name, slug, description, and dates; addJamTrack exists only as a contract method, while rules, schedule, sponsor presentation, judges, rubric, and management routes are absent.
 
@@ -4383,7 +4388,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T080, T132. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T080, T132. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** JamTeam has no member or track data; submitJam exists but has no UI; the gallery exposes only title, demoUrl, and averageScore, so it cannot show project/team/release identity, partial judging, ties, or finalized results.
 
@@ -4481,7 +4486,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W2 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T036. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T036. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Creation currently starts from hard-coded equal-weight empty form values and already persists an explicit per-poll policy.
 
@@ -4778,7 +4783,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · PLANNED · DEPENDENCY**
 
-**Dependencies:** T006, T145. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T006, T145. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Real cover UI requires actual media-serving prerequisite; story/link editor can proceed separately.
 
@@ -4808,7 +4813,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · REVIEW · DECISION**
 
-**Dependencies:** T003. **Owned resource:** landing-ui. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T003. **Owned resource:** landing-ui. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** R8 landing integrated after different-Astra review. Root 29 exact ordinary tests, web typecheck and final production build pass. Actual primary 320px first full task title y629-670, document width320; project switching and project-to-task-to-Markdown work. Four original project plans saved under Lucas Santana with distinct concept art, 24 BACKLOG tasks, 12 proposed waves and four DISCUSSION polls. Chrome3100 opened for owner visual acceptance; no public repositories, published licenses, funding or execution claimed.
 
@@ -4887,11 +4892,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T152 · Design the public task brief and download journey
 
-**W1 · Fable · RUNTIME_VERIFIED · NONE**
+**W1 · Fable · AUTOMATED_PASS · NONE**
 
-**Dependencies:** T151. **Owned resource:** task-brief-ui. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T151. **Owned resource:** task-brief-ui. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Public task UI and BACKLOG review-only wording integrated after different-Astra review. Root actual-primary project-to-task-to-Markdown download returns200 with text/markdown, attachment filename and saved revision/criteria; body states planning only and missing repository. Candidate checked all24 new task/brief routes200. Final web typecheck/build pass.
+**Current evidence:** Earlier public-page/download runtime evidence remains historical. Latest remote revision renders saved model/effort/note and coordination claims consistently; independently approved, root focused presentation3tests and Node22 build PASS. Actual candidate desktop390/320/public Markdown consistency and recovery remain pending after desktop process takeover.
 
 **Owned paths / expected outputs:**
 
@@ -4912,6 +4917,10 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - Webbuild andfocusedhelpertests for any formatting/inputstate introduced.
 
 **Independent validation:** Different Astra reviews frozen candidate; root reproduces material evidence and integrates only owned contextual changes.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/2026-09-05-ui-review.md
 
 **Current worker:** Fable5.1 XHigh session 2eaf7c07-873f-4494-9cdd-ee73d67cc25f (already running before High rule). **Critic:** astra_organizations_ui. **Workspace:** `/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/fable-public-task-builder`.
 
@@ -4956,7 +4965,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · RUNTIME_VERIFIED · NONE**
 
-**Dependencies:** T003. **Owned resource:** public-product-ui. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T003. **Owned resource:** public-product-ui. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** R6 core UI and full saved-story follow-up integrated after different-Astra source review. Root exact three ordinary files29tests, web typecheck and final build pass. Public project/task pages distinguish declared license from missing repository confirmation and BACKLOG from READY. Actual primary renders nine stored story sections per project in exact order, including roles and three proposed waves;320px nooverflow and seed description fallback pass. Prior form response-key correction retained; its earlier independent invalid-submit check is distinct from current root runtime.
 
@@ -4996,7 +5005,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **W1 · Fable · RUNTIME_VERIFIED · NONE**
 
-**Dependencies:** T003. **Owned resource:** discovery-ui. **Route:** claude-fable-5-1 / high / local Claude Code.
+**Dependencies:** T003. **Owned resource:** discovery-ui. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
 **Current evidence:** Current OSS/public-GitHub direction integrated through core-product R6. Public records remain readable projects in preparation, not active crowdfunding campaigns; no readiness inferred from kind/visibility/declared license. Root29 exact ordinary tests/typecheck/build pass; different-Astra Explore/project/task desktop320 checks pass. Observed repository/license metadata remains a future prerequisite before any campaign can be marked ready.
 

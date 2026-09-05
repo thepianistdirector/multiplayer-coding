@@ -218,7 +218,7 @@ export function CampaignProject({
                 <div>
                   <h2 id="help-title">How you can help</h2>
                   <p>
-                    Reading, joining, discussion and voting are open now. {CROWDFUNDING_REQUIREMENT}
+                    Join for free to discuss the plan. Voting follows each poll’s published rules. {CROWDFUNDING_REQUIREMENT}
                   </p>
                 </div>
               </div>
@@ -235,9 +235,7 @@ export function CampaignProject({
                       <Icon name="arrow-right" size={14} />
                     </Link>
                     <p className={styles.pathNote}>
-                      Open a task to read it and download its saved Markdown brief. The brief is saved instructions; it
-                      does not reserve the task, run anything or verify the result, and the repository location comes
-                      from a maintainer.
+                      Download the brief, then claim the task in the workspace to coordinate with the team.
                       {backlogTasks.length > 0
                         ? ` ${plural(backlogTasks.length, 'further task is', 'further tasks are')} still in the backlog.`
                         : ''}
@@ -248,7 +246,7 @@ export function CampaignProject({
                     <h3>Review the planned work</h3>
                     <p>
                       {backlogTasks.length > 0
-                        ? `${plural(backlogTasks.length, 'saved task is', 'saved tasks are')} in the backlog: plans the maintainers have not marked ready. Read them to see the shape of the work and where you could help later.`
+                        ? `${plural(backlogTasks.length, 'saved task is', 'saved tasks are')} in the backlog: plans you can read and claim to coordinate with the team.`
                         : openTasks.length > 0
                           ? 'No task is marked ready yet. Read the unfinished tasks to see the shape of the work.'
                           : 'No tasks have been saved yet. The story and proposals describe the work so far.'}
@@ -260,8 +258,7 @@ export function CampaignProject({
                       <Icon name="arrow-right" size={14} />
                     </Link>
                     <p className={styles.pathNote}>
-                      Each saved task still downloads its Markdown planning brief. Nothing is ready to hand to an agent
-                      until a maintainer marks a task ready and names the repository.
+                      Download a planning brief. Confirm readiness, repository and scope before starting implementation.
                     </p>
                   </li>
                 )}
@@ -279,8 +276,8 @@ export function CampaignProject({
                   </Link>
                   <p className={styles.pathNote}>
                     {membershipLabel
-                      ? 'As a member you can propose and vote.'
-                      : 'Reading is open to everyone. Join for free to propose and vote.'}
+                      ? 'Check each poll for your eligibility and voting power.'
+                      : 'Join for free to take part; each poll shows voting eligibility.'}
                   </p>
                 </li>
                 <li className={styles.path} data-planned="true">
@@ -289,9 +286,7 @@ export function CampaignProject({
                     <Tag tone="muted">Upcoming</Tag>
                   </div>
                   <p>
-                    A bounded allowance in API-equivalent dollars, backed by your own agent subscription or API and
-                    linked from your computer. It is a work limit the maintainers can assign against, not a payment
-                    or a donation.
+                    A future work allowance backed by your own agent capacity, valued in API-equivalent dollars.
                   </p>
                   {capacityProposal ? (
                     <a href="#capacity-title" className={styles.pathLink}>
@@ -300,8 +295,7 @@ export function CampaignProject({
                     </a>
                   ) : null}
                   <p className={styles.pathNote}>
-                    Not available yet. There is nothing to install or pledge today, and it opens only once the project
-                    meets the crowdfunding requirement.
+                    Pledging is not available yet. The preview does not transfer money or run work.
                   </p>
                 </li>
               </ul>

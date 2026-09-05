@@ -303,6 +303,7 @@ export interface AppContract {
     userId: string,
     taskId: string,
     requirement: TaskModelRequirement | null,
+    expectedRequirement?: TaskModelRequirement | null,
   ): Promise<Task>;
   activateBuildSlot(
     userId: string,

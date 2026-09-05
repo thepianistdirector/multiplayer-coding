@@ -118,7 +118,7 @@ describe('inline Markdown in saved prose', () => {
     expect(html).not.toContain('](');
     expect(html).not.toContain('<p><p');
     // The preparation sentence states the rule, not a promise: crowdfunding needs the public repository and license.
-    expect(html).toContain('Crowdfunding opens once its public GitHub repository and open-source license are in place.');
+    expect(html).toContain('Read the plan and task briefs. Capacity pledging is upcoming.');
     expect(html).not.toMatch(/crowdfunding is open\b/i);
   });
 });

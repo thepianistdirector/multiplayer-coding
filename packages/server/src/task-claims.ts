@@ -59,6 +59,16 @@ export function applyTaskClaim(task: Task, userId: string, note: unknown, claime
   return task;
 }
 
+export function requireCurrentTaskModelRequirement(
+  current: TaskModelRequirement | null,
+  expected: TaskModelRequirement | null | undefined,
+): void {
+  if (expected === undefined) return;
+  if (JSON.stringify(normalizeTaskModelRequirement(current)) !== JSON.stringify(normalizeTaskModelRequirement(expected))) {
+    throw new DomainError('CONFLICT', 'Model instructions changed. Reload the task and try again.');
+  }
+}
+
 export function applyTaskClaimRelease(task: Task): Task {
   if (task.status !== 'CLAIMED' || !task.claim) {
     throw new DomainError('INVALID_STATE', 'Task is not claimed');

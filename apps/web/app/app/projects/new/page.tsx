@@ -60,7 +60,7 @@ export default async function NewProject() {
       <main className="td-content td-content-narrow">
         <ContentTitle
           title="New project"
-          sub="Start a public project, or one only members and invited people can open: story, people, proposals and polls, tasks and review. Creating is free, starts no plan and does not publish a token campaign."
+          sub="Give your project a home for its plan, people and work."
         />
         <ProjectCreateForm action={createProjectAction} />
       </main>

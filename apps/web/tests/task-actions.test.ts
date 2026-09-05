@@ -1,0 +1,134 @@
+import { DomainError } from '@multiplayer/domain';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  claimAction,
+  releaseAction,
+  modelRequirementAction,
+} from '../app/p/[projectSlug]/tasks/[taskId]/actions';
+import { guardFormAction } from '../lib/conversation-form';
+import type { TaskActionState } from '../lib/task-form';
+const state = vi.hoisted(() => ({
+  claimTask: vi.fn(),
+  releaseTaskClaim: vi.fn(),
+  getScopedTask: vi.fn(),
+  setTaskModelRequirement: vi.fn(),
+  save: vi.fn(),
+}));
+vi.mock('../lib/actor', () => ({ requireActor: async () => ({ id: 'user' }) }));
+vi.mock('../lib/app-instance', () => ({
+  getApp: async () => state,
+  saveApp: async () => state.save(),
+}));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  redirect: (path: string) => {
+    throw Object.assign(new Error(path), { digest: 'NEXT_REDIRECT' });
+  },
+}));
+const idle = { status: 'idle' } as const;
+function form(values: Record<string, string>) {
+  const data = new FormData();
+  Object.entries({ slug: 'project', taskId: 'task', ...values }).forEach(([key, value]) =>
+    data.set(key, value),
+  );
+  return data;
+}
+describe('ordinary task form actions', () => {
+  beforeEach(() => {
+    Object.values(state).forEach((mock) => mock.mockReset());
+    state.getScopedTask.mockResolvedValue({ task: { modelRequirement: null } });
+  });
+  it('rejects a missing model inline without discarding submitted values or writing', async () => {
+    const data = form({
+      intent: 'add',
+      provider: '  openai ',
+      model: '',
+      modelNote: 'my draft',
+      minEffort: 'high',
+    });
+    expect(await modelRequirementAction(idle, data)).toEqual({
+      status: 'error',
+      message: 'Enter both a provider and a model.',
+    });
+    expect(data.get('provider')).toBe('  openai ');
+    expect(data.get('modelNote')).toBe('my draft');
+    expect(state.setTaskModelRequirement).not.toHaveBeenCalled();
+  });
+  it('removes the named model while preserving the current saved note and expected value', async () => {
+    const current = {
+      allowed: [
+        { provider: 'openai', model: 'astra', minEffort: 'high' },
+        { provider: 'anthropic', model: 'fable', minEffort: 'medium' },
+      ],
+      note: 'new note',
+    };
+    state.getScopedTask.mockResolvedValue({ task: { modelRequirement: current } });
+    await expect(
+      modelRequirementAction(idle, form({ remove: '["openai","astra"]', modelNote: 'stale note' })),
+    ).rejects.toThrow('notice=model-saved');
+    expect(state.setTaskModelRequirement).toHaveBeenCalledWith(
+      'user',
+      'task',
+      { allowed: [current.allowed[1]], note: 'new note' },
+      current,
+    );
+  });
+  it('preserves a newer saved note when adding a model with an untouched stale note field', async () => {
+    const current = {
+      allowed: [{ provider: 'openai', model: 'astra', minEffort: 'high' }],
+      note: 'newer note',
+    };
+    state.getScopedTask.mockResolvedValue({ task: { modelRequirement: current } });
+    await expect(
+      modelRequirementAction(
+        idle,
+        form({
+          intent: 'add',
+          provider: 'anthropic',
+          model: 'fable',
+          originalModelNote: 'older note',
+          modelNote: 'older note',
+        }),
+      ),
+    ).rejects.toThrow('notice=model-saved');
+    expect(state.setTaskModelRequirement.mock.calls[0]?.[2].note).toBe('newer note');
+  });
+  it('reports a concurrent edit inline without a false success', async () => {
+    state.setTaskModelRequirement.mockRejectedValue(new DomainError('CONFLICT', 'Changed'));
+    expect(
+      (
+        await modelRequirementAction(
+          idle,
+          form({ intent: 'add', provider: 'openai', model: 'astra' }),
+        )
+      ).status,
+    ).toBe('error');
+    expect(state.save).not.toHaveBeenCalled();
+  });
+  it('claims and releases only after the authoritative action and save succeed', async () => {
+    await expect(claimAction(idle, form({ note: '  coordinating  ' }))).rejects.toThrow(
+      'notice=claimed',
+    );
+    expect(state.claimTask).toHaveBeenCalledWith('user', 'task', 'coordinating');
+    await expect(releaseAction(idle, form({}))).rejects.toThrow('notice=released');
+    expect(state.releaseTaskClaim).toHaveBeenCalledWith('user', 'task');
+    expect(state.save).toHaveBeenCalledTimes(2);
+  });
+  it('returns ordinary stale claim and release errors inline', async () => {
+    state.claimTask.mockRejectedValue(new DomainError('INVALID_STATE', 'Changed'));
+    state.releaseTaskClaim.mockRejectedValue(new DomainError('INVALID_STATE', 'Changed'));
+    expect((await claimAction(idle, form({ note: 'draft' }))).status).toBe('error');
+    expect((await releaseAction(idle, form({}))).status).toBe('error');
+    expect(state.save).not.toHaveBeenCalled();
+  });
+  it('lets the existing transport guard recover unexpected failure without asserting no write', async () => {
+    state.save.mockRejectedValue(new Error('connection lost'));
+    const data = form({ note: 'keep me' });
+    const guarded = guardFormAction<TaskActionState>(claimAction, () => ({
+      status: 'error',
+      message: 'Not confirmed',
+    }));
+    expect(await guarded(idle, data)).toEqual({ status: 'error', message: 'Not confirmed' });
+    expect(data.get('note')).toBe('keep me');
+  });
+});
