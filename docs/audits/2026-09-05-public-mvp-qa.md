@@ -44,3 +44,7 @@ Actual remote Codex text probes now returned PASSED for a benign documentation t
 ## Repeat round
 
 A systemd user timer `tanduna-qa-repeat-20260905.timer` is scheduled for23:03:09UTC, two hours after dispatch, using the same ten areas and Astra Medium request. It reads the then-current committed release candidate into isolated checkouts. Reports go to `/home/codex/tanduna-handoff/qa/`; it does not deploy or alter production. Root consolidates and acts on meaningful new findings. The initial launcher failed before any agent start because systemd lacked the Codex binary in PATH; the corrected absolute path launched all ten successful sessions at21:04.
+
+## R13 disposition — September5,22:06UTC
+
+Reviewed source bd52f0e is deployed READY at21:53:11UTC on tanduna.com. QA01–08, QA10–17 and QA19 corrections are included; acceptance is bounded by the exact evidence in STATE.md and remote-review/20260905-r13-live.json. Root live36checks pass with no page errors; actual authenticated GitHub repository consent and full production MCP login remain unverified. Local actual model plus saved PG/browser lifecycle proves review→vote→publication, not a production task submission. The five-minute production worker has checked an empty queue three times. QA18 and QA21 have isolated follow-up owners; QA09/20/22 remain outstanding. The timer had drifted when its relative start changed; fixed calendar readback now confirms23:03:09UTC for round2.
