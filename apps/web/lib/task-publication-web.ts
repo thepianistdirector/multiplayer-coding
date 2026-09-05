@@ -5,7 +5,11 @@ export type PublicationActionResponse = { ok: true; publication: TaskPublication
 export type PublicationReviewMode = 'manual' | 'remote_codex' | 'disabled';
 
 export function publicationReviewMode(app: AppContract, env: NodeJS.Dict<string> = process.env): PublicationReviewMode {
-  if (env.TANDUNA_TASK_REVIEW_MODE === 'remote_codex') return 'remote_codex';
+  if (env.TANDUNA_TASK_REVIEW_MODE === 'disabled') return 'disabled';
+  // Tanduna production uses the owner-authorized remote five-minute Codex service.
+  // This controls delivery UI only; publication still requires persisted actual review evidence.
+  if (env.TANDUNA_TASK_REVIEW_MODE === 'remote_codex' ||
+      (env.TANDUNA_TASK_REVIEW_MODE === undefined && env.VERCEL_ENV === 'production')) return 'remote_codex';
   const configured = app as AppContract & { adapters?: { taskPublicationReview?: { mode: string } } };
   return configured.adapters?.taskPublicationReview?.mode === 'responses' ? 'manual' : 'disabled';
 }

@@ -69,7 +69,7 @@ export function TaskCreateForm({ action, slug }: { action: TaskCreateAction; slu
             {error ? <p id={`${id}-error`} className="text-sm text-[var(--danger)]">{error}</p> : null}
           </div>;
         })}
-        <p className="td-more !mt-0">Saved as Ready for a contributor. Creating a task does not start an agent.</p>
+        <p className="td-more !mt-0">Saved as a draft. Submit it for Tanduna review and poll approval before collaborators can claim it.</p>
         <div className="flex flex-wrap items-center gap-3">
           <SubmitButton pendingLabel="Saving task…">Create task</SubmitButton>
           <Link href={`/p/${slug}/tasks`} className="td-btn td-btn-ghost">Cancel</Link>

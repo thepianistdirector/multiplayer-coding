@@ -26,7 +26,7 @@ export function AgentSetupButton() {
     <span className="sr-only" role="status">{copied ? 'Setup brief copied to clipboard.' : manual ? 'Automatic copy is unavailable. Select and copy the brief below.' : ''}</span>
     {manual ? <div className="mt-3">
       <label htmlFor="agent-setup-copy">Select and copy this setup brief</label>
-      <textarea id="agent-setup-copy" ref={text} className="mt-2 w-full rounded border p-3" rows={8} readOnly value={AGENT_SETUP_BRIEF} onFocus={() => text.current?.select()} />
+      <textarea id="agent-setup-copy" ref={text} className="td-input mt-2 w-full" rows={8} readOnly value={AGENT_SETUP_BRIEF} onFocus={() => text.current?.select()} />
     </div> : null}
   </div>;
 }
