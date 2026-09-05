@@ -6,6 +6,14 @@ export interface TaskWorkBrief {
   markdown: string;
 }
 
+/** Current project metadata, deliberately separate from the immutable task revision. */
+export interface TaskWorkBriefRepository {
+  id: string;
+  projectId: string;
+  fullName: string;
+  htmlUrl: string;
+}
+
 function filenamePart(value: string, fallback: string): string {
   const safe = value
     .normalize('NFKD')
@@ -38,8 +46,9 @@ function acceptanceCriteria(values: readonly string[]): string {
     .join('\n\n');
 }
 
-export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string, publication?: TaskPublicationSummary): TaskWorkBrief {
+export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string, publication?: TaskPublicationSummary, repository?: TaskWorkBriefRepository | null): TaskWorkBrief {
   const fields = task.fields;
+  const connection = repository?.projectId === project.id ? repository : null;
   const requirement = task.modelRequirement;
   const reviewLabel = publication?.reviewEvidenceKind === 'fixture'
     ? `fixture ${publication.reviewStatus} (not actual provider evidence)`
@@ -135,12 +144,38 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     '### Repository location',
     '',
-    'Not configured. Obtain the repository location from the project maintainer before starting work.',
+    connection
+      ? 'See current project repository context below. A repository location is not frozen in this task revision.'
+      : 'Not configured. Obtain the repository location from the project maintainer before starting work.',
     '',
     '### Base commit',
     '',
     savedValue(fields.baseSha),
     '',
+    ...(connection ? [
+      '## Current project repository context',
+      '',
+      'This saved project connection is current context outside any approved immutable task revision and its publication content hash. It may change independently and does not prove a checked-out repository, branch, or commit.',
+      '',
+      fields.repositoryId === null
+        ? 'No repository ID is saved in this task revision. This connection does not assign a repository to the task.'
+        : fields.repositoryId === connection.id
+          ? 'The saved task repository ID matches this connection record. The current location was not frozen or approved with the task revision.'
+          : 'The saved task repository ID differs from this connection. Confirm the intended task repository with the maintainer.',
+      '',
+      '### Current connection ID',
+      '',
+      fenced(connection.id),
+      '',
+      '### Current repository name',
+      '',
+      fenced(connection.fullName),
+      '',
+      '### Current repository location',
+      '',
+      fenced(connection.htmlUrl),
+      '',
+    ] : []),
     '## Allowed work paths',
     '',
     savedList(fields.allowedPaths),

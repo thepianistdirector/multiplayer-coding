@@ -340,7 +340,8 @@ export async function getTaskWorkBrief(
 ): Promise<TaskWorkBrief> {
   const { project, task } = await app.getScopedTask(projectSlug, taskId, viewerId);
   await requireTaskPublicationVisible(app, project, task, viewerId);
-  return createTaskWorkBrief(project, task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName, getTaskPublicationSummary(app.db, task));
+  const repository = await app.getProjectRepositoryConnection(projectSlug, viewerId);
+  return createTaskWorkBrief(project, task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName, getTaskPublicationSummary(app.db, task), repository);
 }
 
 export async function getScopedRunView(
