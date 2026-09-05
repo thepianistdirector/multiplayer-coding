@@ -30,6 +30,17 @@ describe('ordinary publication UI recovery',()=>{
   for(const state of ['DRAFT','SUBMITTED'] as const){const html=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state}}));expect(html).toContain('Claims open after review and approval publish this task.');expect(html).not.toContain('Claim it in the workspace');}
   const legacy=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state:'LEGACY_UNREVIEWED'}}));expect(legacy).toContain('Claim it in the workspace');
  });
+ it('shows saved dependencies and roadmap order in the public task facts without inventing a wave',()=>{
+  const project={id:'project-1',name:'Project',slug:'project'} as Project;
+  const task={id:'task-2',title:fields.title,revision:1,status:'READY',fields,modelRequirement:null} as SavedTask;
+  const html=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state:'PUBLISHED',roadmapPosition:2,dependsOnTaskIds:['task-1']}}));
+  const facts=html.slice(html.indexOf('<dt>Task ID</dt>'),html.indexOf('<dt>Model instructions</dt>'));
+  expect(facts).toContain('<dt>Roadmap position</dt><dd>2</dd>');
+  expect(facts).toContain('<dt>Prerequisites</dt><dd><ul');
+  expect(facts).toContain('task-1');
+  expect(facts).not.toContain('Not configured');
+  expect(facts).toContain('Unassigned');
+ });
  it('renders every immutable task instruction and dependency for voters without edit, claim, or unpublished-task links',()=>{
   const html=renderToStaticMarkup(createElement(TaskPublicationPlan,{publication,optionLabel:'Build this plan'}));
   for(const text of ['Build this plan','Frozen objective','Second frozen task','The agreed objective','immutable','The exact acceptance criterion','Depends on: Frozen objective','repo-saved','base-commit','src/help','src/billing','pnpm test:help','local-scope-reference','read_workspace','draft pull request','Frozen revision 3','fixture-model','Frozen model note','hash'])expect(html).toContain(text);

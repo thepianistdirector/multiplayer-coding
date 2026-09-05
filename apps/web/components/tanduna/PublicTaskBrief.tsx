@@ -196,8 +196,13 @@ export function PublicTaskBrief({ project, task, publication }: { project: Proje
               <Fact label="Wave" empty>
                 Unassigned
               </Fact>
-              <Fact label="Prerequisites" empty>
-                {NOT_CONFIGURED}
+              {publication?.roadmapPosition != null ? (
+                <Fact label="Roadmap position">{publication.roadmapPosition}</Fact>
+              ) : null}
+              <Fact label="Prerequisites" empty={!publication?.dependsOnTaskIds.length}>
+                {publication?.dependsOnTaskIds.length ? (
+                  <CodeList values={publication.dependsOnTaskIds} />
+                ) : NOT_CONFIGURED}
               </Fact>
               <Fact label="Model instructions" empty={!task.modelRequirement}>
                 {task.modelRequirement ? <ModelRequirementList requirement={task.modelRequirement} /> : NOT_CONFIGURED}
