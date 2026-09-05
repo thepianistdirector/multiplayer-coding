@@ -1,0 +1,141 @@
+import type { ProjectTaskPage, TaskPageRequest } from '../task-list-page.js';
+import { decodeTaskCursor, normalizeTaskPage, taskPageNavigation } from '../task-list-page.js';
+import { toTaskSummary } from '../query-types.js';
+import type { TaskPublicationSummary } from '../task-publication-types.js';
+import { loadPublicProfiles, loadVisibleProjectBySlug } from './authz.js';
+import { type PgContext, type PoolClient, withActor } from './client.js';
+import { mapTask } from './governance.js';
+
+/** Load publication metadata only for returned tasks; never transfer every frozen task plan. */
+async function pagePublications(
+  tx: PoolClient,
+  projectId: string,
+  ids: string[],
+): Promise<Map<string, TaskPublicationSummary>> {
+  if (!ids.length) return new Map();
+  const result = await tx.query(
+    `
+    SELECT e.task_id, e.state, e.publication_id,
+      p.review->>'status' AS review_status,
+      CASE WHEN p.review->>'status' IN ('PASSED', 'CHANGES_REQUESTED') THEN p.review->'evidence'->>'kind' END AS evidence_kind,
+      p.request->>'snapshotHash' AS snapshot_hash,
+      detail.ordinality AS roadmap_position, detail.item->'dependsOnTaskIds' AS dependencies
+    FROM task_publication_entries e
+    LEFT JOIN task_publications p ON p.id = e.publication_id
+    LEFT JOIN LATERAL (
+      SELECT item, ordinality FROM jsonb_array_elements(p.request->'snapshot'->'tasks') WITH ORDINALITY AS d(item, ordinality)
+      WHERE item->>'taskId' = e.task_id LIMIT 1
+    ) detail ON true
+    WHERE e.project_id = $1 AND e.task_id = ANY($2::text[])`,
+    [projectId, ids],
+  );
+  return new Map(
+    result.rows.map((row) => [
+      String(row.task_id),
+      {
+        state: row.state as TaskPublicationSummary['state'],
+        publicationId: row.publication_id as string | null,
+        reviewStatus: row.review_status as TaskPublicationSummary['reviewStatus'],
+        reviewEvidenceKind: row.evidence_kind as TaskPublicationSummary['reviewEvidenceKind'],
+        snapshotHash: row.snapshot_hash as string | null,
+        roadmapPosition: row.roadmap_position == null ? null : Number(row.roadmap_position),
+        dependsOnTaskIds: (row.dependencies ?? []) as string[],
+      },
+    ]),
+  );
+}
+
+export function listProjectTaskPage(
+  ctx: PgContext,
+  projectSlug: string,
+  viewerId: string | null,
+  input: TaskPageRequest = {},
+): Promise<ProjectTaskPage> {
+  return withActor(ctx.pool, viewerId, async (tx) => {
+    const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
+    const filters = normalizeTaskPage(input);
+    let cursor = decodeTaskCursor(project.id, filters, input.cursor);
+    let reset = Boolean(input.cursor && !cursor);
+    // The existing tasks SELECT policy supplies the same project/publication read scope as listProjectTasks.
+    const closed = "t.status IN ('DONE', 'CANCELLED')";
+    const match = `($2::text = '' OR strpos(lower(t.title), lower($2)) > 0 OR strpos(lower(t.id), lower($2)) > 0)
+      AND ($3::text = '' OR t.status = $3)
+      AND (NOT $4::boolean OR (t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
+        AND e.state IN ('PUBLISHED', 'LEGACY_UNREVIEWED')))`;
+    const view = `($5::text = 'all' OR (${closed}) = ($5 = 'closed'))`;
+    const from =
+      'FROM tasks t LEFT JOIN task_publication_entries e ON e.task_id = t.id WHERE t.project_id = $1';
+    const values = [project.id, filters.q, filters.status, filters.available, filters.view];
+    const counts = await tx.query(
+      `SELECT
+      count(*) AS all, count(*) FILTER (WHERE NOT (${closed})) AS open, count(*) FILTER (WHERE ${closed}) AS closed,
+      count(*) FILTER (WHERE t.status = 'READY') AS ready,
+      count(*) FILTER (WHERE t.status IN ('CLAIMED', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW')) AS underway,
+      count(*) FILTER (WHERE t.status = 'BACKLOG') AS backlog,
+      count(*) FILTER (WHERE ${match}) AS filtered_all,
+      count(*) FILTER (WHERE ${match} AND NOT (${closed})) AS filtered_open,
+      count(*) FILTER (WHERE ${match} AND ${closed}) AS filtered_closed,
+      count(*) FILTER (WHERE ${match} AND ${view} AND (t.created_at, t.id COLLATE "C") <= ($6::bigint, $7::text COLLATE "C")) AS before_anchor,
+      count(*) FILTER (WHERE ${match} AND ${view} AND (t.created_at, t.id COLLATE "C") >= ($6::bigint, $7::text COLLATE "C")) AS after_anchor
+      ${from}`,
+      [...values, cursor?.createdAt ?? null, cursor?.id ?? null],
+    );
+    const c = counts.rows[0]!;
+    const totals = {
+      all: Number(c.all),
+      open: Number(c.open),
+      closed: Number(c.closed),
+      ready: Number(c.ready),
+      underway: Number(c.underway),
+      backlog: Number(c.backlog),
+    };
+    const filteredCounts = {
+      all: Number(c.filtered_all),
+      open: Number(c.filtered_open),
+      closed: Number(c.filtered_closed),
+    };
+    const total = filteredCounts[filters.view];
+    const select = async () => {
+      const before = cursor?.direction === 'before';
+      const result = await tx.query(
+        `SELECT t.* ${from} AND ${match} AND ${view}
+        ${cursor ? `AND (t.created_at, t.id COLLATE "C") ${before ? '<' : '>'} ($6::bigint, $7::text COLLATE "C")` : ''}
+        ORDER BY t.created_at ${before ? 'DESC' : 'ASC'}, t.id COLLATE "C" ${before ? 'DESC' : 'ASC'}
+        LIMIT $${cursor ? 8 : 6}`,
+        [...values, ...(cursor ? [cursor.createdAt, cursor.id] : []), filters.pageSize + 1],
+      );
+      return result.rows.map(mapTask);
+    };
+    let selected = await select();
+    if (!selected.length && total > 0 && cursor) {
+      cursor = null;
+      reset = true;
+      selected = await select();
+    }
+    const extra = selected.length > filters.pageSize;
+    const rows = selected.slice(0, filters.pageSize);
+    if (cursor?.direction === 'before') rows.reverse();
+    const previous =
+      cursor?.direction === 'before' ? extra : Boolean(cursor && Number(c.before_anchor) > 0);
+    const next = cursor?.direction === 'before' ? Number(c.after_anchor) > 0 : extra;
+    const names = await loadPublicProfiles(
+      tx,
+      rows.flatMap((task) => (task.claim ? [task.claim.userId] : [])),
+    );
+    const publications = await pagePublications(
+      tx,
+      project.id,
+      rows.map((task) => task.id),
+    );
+    return {
+      project,
+      totals,
+      filteredCounts,
+      tasks: rows.map((task) => ({
+        ...toTaskSummary(task, names.get(task.claim?.userId ?? '')),
+        ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
+      })),
+      page: taskPageNavigation(project.id, filters, rows, total, previous, next, reset),
+    };
+  });
+}

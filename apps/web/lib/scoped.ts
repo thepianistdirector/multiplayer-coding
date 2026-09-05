@@ -2,7 +2,7 @@
  * Thin web wrappers over AppContract query methods. Pages must not read
  * persistence internals; both MultiplayerApp and PgApp implement these.
  */
-import type { AppContract } from '@multiplayer/server';
+import type { AppContract, TaskPageRequest } from '@multiplayer/server';
 
 export type {
   ChannelSummary,
@@ -206,4 +206,8 @@ export function listOrganizationMembers(
   viewerId: string | null,
 ) {
   return app.listOrganizationMembers(orgSlug, viewerId);
+}
+
+export function listProjectTaskPage(app: AppContract, projectSlug: string, viewerId: string | null, input: TaskPageRequest) {
+  return app.listProjectTaskPage(projectSlug, viewerId, input);
 }

@@ -1,3 +1,5 @@
+import * as taskListPage from './task-list-page.js';
+import type { TaskPageRequest } from '../task-list-page.js';
 import * as sourceControl from './source-control.js';
 import * as taskPublications from './task-publications.js';
 import type { SubmitTaskPublicationInput } from '../task-publication-types.js';
@@ -484,6 +486,9 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   listProjectHome(projectSlug: string, viewerId: string | null) {
     return governance.listProjectHome(this.ctx(), projectSlug, viewerId);
+  }
+  listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest) {
+    return taskListPage.listProjectTaskPage(this.ctx(), projectSlug, viewerId, input);
   }
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return governance.listProjectTasks(this.ctx(), projectSlug, viewerId);

@@ -65,3 +65,12 @@ export function taskFilterHref(base: string, filters: SavedTaskFilters): string 
   const search = query.toString();
   return search ? `${base}?${search}` : base;
 }
+
+/** Page cursors retain every filter; forms and view switches deliberately omit them. */
+export function taskPageHref(base: string, filters: SavedTaskFilters, cursor: string): string {
+  const href = taskFilterHref(base, filters);
+  return `${href}${href.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(cursor)}`;
+}
+export function readTaskPageCursor(query: Query): string | undefined {
+  return first(query.cursor) || undefined;
+}
