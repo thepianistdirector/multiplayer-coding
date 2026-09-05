@@ -52,6 +52,17 @@ describe('task and voting presentation', () => {
     expect(html).toContain('Ballot cap');
     expect(html).toContain('Choose an option');
   });
+  it('offers joining an open legacy poll while preserving the frozen-roster explanation', () => {
+    for (const legacyEqual of [false, true]) {
+      const html = renderToStaticMarkup(createElement(VotingPower, {
+        standing: { kind: 'not-member' }, phase: 'open', policy, slug: 'project',
+        viewerBallotLabel: null, equalBallots: true, legacyEqual, cap: 1,
+      }));
+      expect(html).toContain(legacyEqual ? 'Join to vote' : 'Join for the next poll');
+      if (legacyEqual) expect(html).not.toContain('frozen roster');
+      else expect(html).toContain('frozen roster');
+    }
+  });
   it('renders saved model and effort on the public task with an accessible instruction disclosure', () => {
     const task = {
       id: 'task',

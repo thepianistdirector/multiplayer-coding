@@ -1,0 +1,123 @@
+{
+  "checks": [
+    {
+      "width": 1440,
+      "kind": "null",
+      "status": 200,
+      "ctas": [
+        "Read proposal alternatives",
+        "Read proposal alternatives"
+      ],
+      "targetHeight": 60,
+      "lowerEdgeClick": true,
+      "keyboardEnterSpace": true,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "kind": "zero",
+      "status": 200,
+      "ctas": [
+        "Read proposal alternatives",
+        "Read proposal alternatives"
+      ],
+      "targetHeight": 60,
+      "lowerEdgeClick": true,
+      "keyboardEnterSpace": true,
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "kind": "positive",
+      "status": 200,
+      "ctas": [
+        "Try capacity preview",
+        "Try the theoretical capacity preview"
+      ],
+      "targetHeight": 60,
+      "lowerEdgeClick": true,
+      "keyboardEnterSpace": true,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "kind": "null",
+      "status": 200,
+      "ctas": [
+        "Read proposal alternatives",
+        "Read proposal alternatives"
+      ],
+      "targetHeight": 44,
+      "lowerEdgeClick": true,
+      "keyboardEnterSpace": true,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "kind": "zero",
+      "status": 200,
+      "ctas": [
+        "Read proposal alternatives",
+        "Read proposal alternatives"
+      ],
+      "targetHeight": 44,
+      "lowerEdgeClick": true,
+      "keyboardEnterSpace": true,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "kind": "positive",
+      "status": 200,
+      "ctas": [
+        "Try capacity preview",
+        "Try the theoretical capacity preview"
+      ],
+      "targetHeight": 44,
+      "lowerEdgeClick": true,
+      "keyboardEnterSpace": true,
+      "overflow": false
+    },
+    {
+      "width": 320,
+      "kind": "null",
+      "status": 200,
+      "ctas": [
+        "Read proposal alternatives",
+        "Read proposal alternatives"
+      ],
+      "targetHeight": 60,
+      "lowerEdgeClick": true,
+      "keyboardEnterSpace": true,
+      "overflow": false
+    },
+    {
+      "width": 320,
+      "kind": "zero",
+      "status": 200,
+      "ctas": [
+        "Read proposal alternatives",
+        "Read proposal alternatives"
+      ],
+      "targetHeight": 60,
+      "lowerEdgeClick": true,
+      "keyboardEnterSpace": true,
+      "overflow": false
+    },
+    {
+      "width": 320,
+      "kind": "positive",
+      "status": 200,
+      "ctas": [
+        "Try capacity preview",
+        "Try the theoretical capacity preview"
+      ],
+      "targetHeight": 60,
+      "lowerEdgeClick": true,
+      "keyboardEnterSpace": true,
+      "overflow": false
+    }
+  ],
+  "errors": [],
+  "result": "PASS"
+}

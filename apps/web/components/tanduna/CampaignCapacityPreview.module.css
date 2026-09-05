@@ -302,6 +302,9 @@
 
 .planningDetails summary,
 .recommendation summary {
+  min-height: 44px;
+  padding-block: 12px;
+  box-sizing: border-box;
   color: var(--text-primary);
   font-size: 12px;
   font-weight: 600;

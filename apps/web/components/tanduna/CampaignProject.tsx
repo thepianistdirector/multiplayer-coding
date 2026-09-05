@@ -34,7 +34,7 @@ import {
   roleRank,
   visibilityLabel,
 } from './labels';
-import { firstStoryParagraph } from '../../lib/campaign-discovery';
+import { capacitySlider, firstStoryParagraph } from '../../lib/campaign-discovery';
 import styles from './CampaignProject.module.css';
 
 /** One saved story section from the campaign content read: a heading and its Markdown body, in stored order. */
@@ -86,6 +86,7 @@ export function CampaignProject({
   joinHint: string | null;
 }) {
   const isPublic = isPublicProject(project);
+  const capacityAvailable = capacityProposal?.options.some((option) => capacitySlider(option.estimatedTokens) !== null) ?? false;
   // "Unfinished" is every task not DONE or CANCELLED. It includes BACKLOG, which is a
   // plan the maintainers have not marked ready, so only READY tasks are offered as
   // work to take. This reads saved status alone, never slug or kind.
@@ -141,7 +142,7 @@ export function CampaignProject({
             {actions}
             {isPublic && capacityProposal ? (
               <a href="#capacity-title" className="td-btn td-btn-ghost td-btn-lg">
-                Try capacity preview
+                {capacityAvailable ? 'Try capacity preview' : 'Read proposal alternatives'}
               </a>
             ) : null}
           </div>
@@ -293,7 +294,7 @@ export function CampaignProject({
                   </p>
                   {capacityProposal ? (
                     <a href="#capacity-title" className={styles.pathLink}>
-                      Try the theoretical capacity preview
+                      {capacityAvailable ? 'Try the theoretical capacity preview' : 'Read proposal alternatives'}
                       <Icon name="arrow-right" size={14} />
                     </a>
                   ) : null}

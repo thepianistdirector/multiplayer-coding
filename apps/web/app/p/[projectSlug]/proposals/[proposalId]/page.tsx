@@ -327,6 +327,7 @@ export default async function ProposalPage({
                 slug={project.slug}
                 viewerBallotLabel={viewerBallotLabel}
                 equalBallots={equalBallots}
+                legacyEqual={proposal.pollMode === 'LEGACY_EQUAL'}
                 cap={proposal.pollPolicy.totalWeightCap}
               />
             </section>
