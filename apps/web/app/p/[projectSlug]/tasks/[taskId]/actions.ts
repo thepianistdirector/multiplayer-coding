@@ -145,6 +145,13 @@ export async function modelRequirementAction(
       : typeof rawNote === 'string' && rawNote.trim()
         ? rawNote.trim().slice(0, 280)
         : null;
+  const replacesNote = intent === 'save' || (intent === 'add' && !unchangedNote);
+  if (replacesNote && originalNote !== (current?.note ?? '')) {
+    return {
+      status: 'error',
+      message: 'Model instructions changed after you opened this form. Your entries are kept. Check the saved task, then reload before saving a replacement note.',
+    };
+  }
   const requirement: TaskModelRequirement | null =
     intent === 'clear' || allowed.length === 0 ? null : { allowed, note };
   try {

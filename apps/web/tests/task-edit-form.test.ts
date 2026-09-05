@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomainError, type TaskRevisionFields } from '@multiplayer/domain';
 import { updateTaskAction } from '../app/p/[projectSlug]/tasks/[taskId]/edit/actions';
 import { guardFormAction } from '../lib/conversation-form';
-import { initialTaskEditValues, readTaskEditValues, taskEditUncertain, validateTaskEditValues } from '../lib/task-edit-form';
+import { preserveTaskScopeText, initialTaskEditValues, readTaskEditValues, taskEditUncertain, validateTaskEditValues } from '../lib/task-edit-form';
 
 const mocks = vi.hoisted(() => ({ getScopedTask: vi.fn(), updateTask: vi.fn(), persist: vi.fn(), revalidate: vi.fn() }));
 vi.mock('../lib/actor', () => ({ requireActor: async () => ({ id: 'owner' }) }));
@@ -21,6 +21,7 @@ function form() {
   data.set('slug', 'project'); data.set('taskId', 'task'); data.set('expectedRevision', '3');
   data.set('title', ' Edited title '); data.set('goal', ' Keep goal whitespace\n'); data.set('body', 'New body\n\nNon-goals stay in ordinary prose.');
   data.append('acceptanceCriteria', 'Second criterion'); data.append('acceptanceCriteria', fields.acceptanceCriteria[0]!);
+  for (const field of ['allowedPaths', 'prohibitedPaths', 'requiredCommands'] as const) for (const value of fields[field]) data.append(field, value);
   return data;
 }
 const idle = { status: 'idle' } as const;
@@ -42,7 +43,7 @@ describe('ordinary task revision form', () => {
     expect(validation.fields.acceptanceCriteria).toEqual(['Second criterion', fields.acceptanceCriteria[0]]);
     expect(validation.fields.goal).toBe(' Keep goal whitespace\n');
   });
-  it('forwards only ordinary edits and the original revision, preserving all technical fields', async () => {
+  it('forwards the original revision and retains untouched scope and other saved configuration', async () => {
     await expect(updateTaskAction(idle, form())).rejects.toThrow('/p/project/tasks/task');
     expect(mocks.updateTask).toHaveBeenCalledWith('owner', 'task', {
       ...fields, title: 'Edited title', goal: ' Keep goal whitespace\n', body: 'New body\n\nNon-goals stay in ordinary prose.', acceptanceCriteria: ['Second criterion', fields.acceptanceCriteria[0]],
@@ -50,6 +51,45 @@ describe('ordinary task revision form', () => {
     expect(mocks.persist).toHaveBeenCalledOnce();
     expect(mocks.revalidate).toHaveBeenCalledWith('/projects/project/tasks/task');
     expect(mocks.persist.mock.invocationCallOrder[0]).toBeLessThan(mocks.revalidate.mock.invocationCallOrder[0]!);
+  });
+  it('corrects or clears scope items without changing unrelated configuration or multiline commands', async () => {
+    const data = form(); data.delete('allowedPaths'); data.append('allowedPaths', 'src/corrected/**');
+    data.delete('prohibitedPaths');
+    data.delete('requiredCommands'); data.append('requiredCommands', 'pnpm corrected-test\n  --keep-option');
+    await expect(updateTaskAction(idle, data)).rejects.toThrow('/p/project/tasks/task');
+    expect(mocks.updateTask.mock.calls[0]?.[2]).toMatchObject({
+      allowedPaths: ['src/corrected/**'], prohibitedPaths: [], requiredCommands: ['pnpm corrected-test\n  --keep-option'],
+      repositoryId: fields.repositoryId, baseSha: fields.baseSha, networkPolicy: fields.networkPolicy,
+      secretScope: fields.secretScope, maxExecutionPermissions: fields.maxExecutionPermissions, expectedArtifactType: fields.expectedArtifactType,
+    });
+    const initial = initialTaskEditValues(3, fields);
+    expect(initial.requiredCommands).toEqual(fields.requiredCommands);
+    expect(initial.requiredCommands).not.toBe(fields.requiredCommands);
+  });
+  it('keeps unchanged saved multiline command bytes when the browser normalizes line endings', async () => {
+    const data = form(); data.delete('requiredCommands');
+    data.append('requiredCommands', fields.requiredCommands[0]!.replace(/\n/g, '\r\n'));
+    data.append('requiredCommands', 'pnpm newly-added');
+    await expect(updateTaskAction(idle, data)).rejects.toThrow('/p/project/tasks/task');
+    expect(mocks.updateTask.mock.calls[0]?.[2].requiredCommands).toEqual([...fields.requiredCommands, 'pnpm newly-added']);
+  });
+  it('preserves each unchanged duplicate command with its own saved newline bytes', () => {
+    const saved = { ...fields, requiredCommands: ['echo first\necho next', 'echo first\r\necho next'] };
+    const submitted = { ...fields, requiredCommands: ['echo first\r\necho next', 'echo first\r\necho next'] };
+    expect(preserveTaskScopeText(saved, submitted).requiredCommands).toEqual(saved.requiredCommands);
+  });
+  it('consumes each saved match once when scope items are reordered or removed', () => {
+    const saved = { ...fields, requiredCommands: ['echo first\necho next', 'pnpm removed', 'echo first\r\necho next'] };
+    const removed = { ...fields, requiredCommands: ['echo first\r\necho next', 'echo first\r\necho next'] };
+    expect(preserveTaskScopeText(saved, removed).requiredCommands).toEqual([saved.requiredCommands[0], saved.requiredCommands[2]]);
+    const reordered = { ...fields, requiredCommands: ['pnpm removed', 'echo first\r\necho next', 'echo first\r\necho next', 'pnpm added'] };
+    expect(preserveTaskScopeText(saved, reordered).requiredCommands).toEqual(['pnpm removed', saved.requiredCommands[0], saved.requiredCommands[2], 'pnpm added']);
+  });
+  it('rejects oversized scope text while retaining all entered items', async () => {
+    const data = form(); data.append('allowedPaths', 'x'.repeat(10001));
+    const result = await updateTaskAction(idle, data);
+    expect(result).toMatchObject({ status: 'invalid', values: readTaskEditValues(data), errors: [{ field: 'allowedPaths' }] });
+    expect(mocks.updateTask).not.toHaveBeenCalled();
   });
   it('retains the exact draft on invalid criteria without writing', async () => {
     const data = form(); data.append('acceptanceCriteria', '   ');

@@ -29,6 +29,14 @@ export function currentRepositoryCandidate(
 }
 
 /** A selection is displayed as saved only after the project endpoint confirms it. */
+export async function readRepositoryConnection(projectSlug: string, request: typeof fetch = fetch): Promise<Connection | null> {
+  const saved = await readResponse(await request(`${base}/project/${encodeURIComponent(projectSlug)}`, { cache: 'no-store' }));
+  if (!Object.prototype.hasOwnProperty.call(saved, 'connection') || (saved.connection !== null && !saved.connection?.id)) {
+    throw new Error('The saved repository status could not be read. Reload choices to retry.');
+  }
+  return saved.connection;
+}
+
 export async function selectAndReadRepository(
   projectSlug: string,
   candidateId: string,
@@ -43,19 +51,15 @@ export async function selectAndReadRepository(
   );
   if (!selected.connection?.id)
     throw new Error('Repository selection was not confirmed. Try again.');
-  const saved = await readResponse(
-    await request(`${base}/project/${encodeURIComponent(projectSlug)}`, {
-      cache: 'no-store',
-    }),
-  );
+  const saved = await readRepositoryConnection(projectSlug, request);
   if (
-    !saved.connection ||
-    saved.connection.id !== selected.connection.id ||
-    saved.connection.repositoryId !== selected.connection.repositoryId
+    !saved ||
+    saved.id !== selected.connection.id ||
+    saved.repositoryId !== selected.connection.repositoryId
   ) {
     throw new Error('The saved repository could not be confirmed. Reload its status or try again.');
   }
-  return saved.connection;
+  return saved;
 }
 
 export function GitHubRepositoryConnection({
@@ -81,7 +85,9 @@ export function GitHubRepositoryConnection({
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const busy = useRef(false);
+  const requestVersion = useRef(0);
   const active = useRef(true);
   const errorRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -93,6 +99,14 @@ export function GitHubRepositoryConnection({
   useEffect(() => {
     if (error) errorRef.current?.focus();
   }, [error]);
+  useEffect(() => {
+    requestVersion.current += 1;
+    busy.current = false;
+    setPending(null);
+    setConnection(initialConnection);
+    setUnconfirmed(false);
+    setConfirmed(false);
+  }, [initialConnection, projectSlug]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -110,30 +124,37 @@ export function GitHubRepositoryConnection({
 
   const loadCandidates = useCallback(async () => {
     if (busy.current) return;
+    const version = ++requestVersion.current;
     busy.current = true;
     setPending('loading');
     setError(null);
     try {
-      const result: CandidateResponse = await readResponse(
-        await fetch(`${base}/candidates?projectSlug=${encodeURIComponent(projectSlug)}`, {
-          cache: 'no-store',
-        }),
-      );
+      const [result, saved]: [CandidateResponse, Connection | null] = await Promise.all([
+        fetch(`${base}/candidates?projectSlug=${encodeURIComponent(projectSlug)}`, { cache: 'no-store' }).then(readResponse),
+        readRepositoryConnection(projectSlug),
+      ]);
       if (!Array.isArray(result.candidates))
         throw new Error('Repository choices could not be loaded. Try again.');
-      if (!active.current) return;
+      if (!active.current || version !== requestVersion.current) return;
+      setConnection(saved);
+      setUnconfirmed(false);
+      setConfirmed(false);
       setCandidates(result.candidates);
       setSelectedId((current) => currentRepositoryCandidate(result.candidates, current)?.id ?? '');
       setInstallationUrl(result.installationUrl);
       setLoaded(true);
     } catch (cause) {
-      if (active.current)
+      if (active.current && version === requestVersion.current) {
+        setUnconfirmed(true);
         setError(
           cause instanceof Error ? cause.message : 'Repository choices could not be loaded.',
         );
+      }
     } finally {
-      busy.current = false;
-      if (active.current) setPending(null);
+      if (version === requestVersion.current) {
+        busy.current = false;
+        if (active.current) setPending(null);
+      }
     }
   }, [projectSlug]);
   useEffect(() => {
@@ -142,6 +163,7 @@ export function GitHubRepositoryConnection({
 
   const discover = async () => {
     if (busy.current) return;
+    const version = ++requestVersion.current;
     busy.current = true;
     setPending('discovering');
     setError(null);
@@ -155,12 +177,14 @@ export function GitHubRepositoryConnection({
       );
       if (typeof result.authorizationUrl !== 'string')
         throw new Error('GitHub authorization could not start. Try again.');
-      if (active.current) window.location.assign(result.authorizationUrl);
+      if (active.current && version === requestVersion.current) window.location.assign(result.authorizationUrl);
     } catch (cause) {
-      if (active.current)
+      if (active.current && version === requestVersion.current)
         setError(cause instanceof Error ? cause.message : 'GitHub authorization could not start.');
-      busy.current = false;
-      if (active.current) setPending(null);
+      if (version === requestVersion.current) {
+        busy.current = false;
+        if (active.current) setPending(null);
+      }
     }
   };
   const save = async () => {
@@ -170,25 +194,30 @@ export function GitHubRepositoryConnection({
       setError('This repository choice expired or is no longer available. Reload choices and choose again.');
       return;
     }
+    const version = ++requestVersion.current;
     busy.current = true;
     setPending('saving');
     setError(null);
     setConfirmed(false);
+    setUnconfirmed(true);
     try {
       const saved = await selectAndReadRepository(projectSlug, selectedId);
-      if (active.current) {
+      if (active.current && version === requestVersion.current) {
         setConnection(saved);
+        setUnconfirmed(false);
         setConfirmed(true);
         router.refresh();
       }
     } catch (cause) {
-      if (active.current)
+      if (active.current && version === requestVersion.current)
         setError(
           cause instanceof Error ? cause.message : 'Repository selection was not confirmed.',
         );
     } finally {
-      busy.current = false;
-      if (active.current) setPending(null);
+      if (version === requestVersion.current) {
+        busy.current = false;
+        if (active.current) setPending(null);
+      }
     }
   };
 
@@ -197,8 +226,10 @@ export function GitHubRepositoryConnection({
       <h2 id="github-repository-title" className="font-medium">
         GitHub repository
       </h2>
+      {unconfirmed ? <p role="status" className="text-sm">Repository status is unconfirmed. Reload choices to check the saved connection.</p> : null}
       {connection ? (
         <div className="space-y-1 text-sm">
+          {unconfirmed ? <p>Last confirmed repository:</p> : null}
           <a href={connection.htmlUrl} className="td-link break-all">
             {connection.fullName}
           </a>
@@ -214,9 +245,9 @@ export function GitHubRepositoryConnection({
             </p>
           ) : null}
         </div>
-      ) : (
+      ) : !unconfirmed ? (
         <p className="text-sm td-muted">No repository connected.</p>
-      )}
+      ) : null}
       <p className="text-sm td-muted">
         A connection records repository and license facts. It does not enable automatic work, pull
         request synchronization or pledges.

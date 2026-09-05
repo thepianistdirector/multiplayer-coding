@@ -93,16 +93,34 @@ describe('ordinary task form actions', () => {
     ).rejects.toThrow('notice=model-saved');
     expect(state.setTaskModelRequirement.mock.calls[0]?.[2].note).toBe('newer note');
   });
+  it('rejects a stale replacement note while retaining the submitted draft and the newer saved note', async () => {
+    const current = { allowed: [{ provider: 'openai', model: 'astra', minEffort: 'high' }], note: 'Saved by tab A' };
+    state.getScopedTask.mockResolvedValue({ task: { modelRequirement: current } });
+    const data = form({ intent: 'save', originalModelNote: 'Original note', modelNote: 'Unsaved tab B note' });
+    expect(await modelRequirementAction(idle, data)).toMatchObject({ status: 'error', message: expect.stringContaining('changed') });
+    expect(data.get('modelNote')).toBe('Unsaved tab B note');
+    expect(state.setTaskModelRequirement).not.toHaveBeenCalled();
+    expect(state.save).not.toHaveBeenCalled();
+    expect(current.note).toBe('Saved by tab A');
+  });
+  it('saves a fresh replacement note with the current requirement as the atomic expected value', async () => {
+    const current = { allowed: [{ provider: 'openai', model: 'astra', minEffort: 'high' }], note: 'Original note' };
+    state.getScopedTask.mockResolvedValue({ task: { modelRequirement: current } });
+    await expect(modelRequirementAction(idle, form({ intent: 'save', originalModelNote: 'Original note', modelNote: 'Fresh replacement' }))).rejects.toThrow('notice=model-saved');
+    expect(state.setTaskModelRequirement).toHaveBeenCalledWith('user', 'task', { ...current, note: 'Fresh replacement' }, current);
+    expect(state.save).toHaveBeenCalledOnce();
+  });
   it('reports a concurrent edit inline without a false success', async () => {
     state.setTaskModelRequirement.mockRejectedValue(new DomainError('CONFLICT', 'Changed'));
     expect(
       (
         await modelRequirementAction(
           idle,
-          form({ intent: 'add', provider: 'openai', model: 'astra' }),
+          form({ intent: 'add', provider: 'openai', model: 'astra', originalModelNote: '' }),
         )
       ).status,
     ).toBe('error');
+    expect(state.setTaskModelRequirement).toHaveBeenCalledOnce();
     expect(state.save).not.toHaveBeenCalled();
   });
   it('claims and releases only after the authoritative action and save succeed', async () => {

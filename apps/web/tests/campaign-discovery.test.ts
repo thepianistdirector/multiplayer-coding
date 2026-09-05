@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { Project } from '@multiplayer/server';
+import type { Project, ScopedProposalView } from '@multiplayer/server';
+import { CampaignProject } from '../components/tanduna/CampaignProject';
 import { CampaignCapacityPreview } from '../components/tanduna/CampaignCapacityPreview';
 import { DiscoveryCampaigns } from '../components/tanduna/DiscoveryCampaigns';
 import {
@@ -53,6 +54,29 @@ const option = {
   risks: ['Scope may change after review.'],
   sortOrder: 0,
 };
+
+describe('campaign contribution actions', () => {
+  beforeAll(() => vi.stubGlobal('React', React));
+  afterAll(() => vi.unstubAllGlobals());
+  it('offers reading alternatives when estimates are missing or zero and previews usable estimates', () => {
+    for (const estimatedTokens of [null, { ...estimate, min: 0, max: 0 }, estimate]) {
+      const html = renderToStaticMarkup(createElement(CampaignProject, {
+        project: { ...project('fixture', { kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: 'MIT' }), status: 'ACTIVE' },
+        tasks: [], releases: [], proposals: [], members: [], channels: [], storySections: null,
+        capacityProposal: { proposal: { id: 'proposal', title: 'Choose an approach', body: '', status: 'DISCUSSION', advisory: null }, options: [{ ...option, estimatedTokens }] } as unknown as ScopedProposalView,
+        membershipLabel: null, actions: null, joinHint: null,
+      }));
+      if (estimatedTokens === estimate) {
+        expect(html).toContain('Try capacity preview');
+        expect(html).toContain('Try the theoretical capacity preview');
+      } else {
+        expect(html.match(/Read proposal alternatives/g)).toHaveLength(2);
+        expect(html).not.toContain('Try capacity preview');
+        expect(html).not.toContain('Try the theoretical capacity preview');
+      }
+    }
+  });
+});
 
 describe('campaign discovery helpers', () => {
   it('builds stable discovery links and uses only the first query value', () => {

@@ -6,7 +6,7 @@ import { isDomainError } from '@multiplayer/domain';
 import { requireActor } from '../../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../../lib/not-found';
-import { readTaskEditValues, validateTaskEditValues, type TaskEditState } from '../../../../../../lib/task-edit-form';
+import { preserveTaskScopeText, readTaskEditValues, validateTaskEditValues, type TaskEditState } from '../../../../../../lib/task-edit-form';
 
 export async function updateTaskAction(_previous: TaskEditState, data: FormData): Promise<TaskEditState> {
   const user = await requireActor();
@@ -17,10 +17,10 @@ export async function updateTaskAction(_previous: TaskEditState, data: FormData)
   const validated = validateTaskEditValues(values);
   if (!validated.ok) return { status: 'invalid', values, errors: validated.errors };
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(slug, taskId, user.id));
-  const updated = await app.updateTask(user.id, task.id, {
+  const updated = await app.updateTask(user.id, task.id, preserveTaskScopeText(task.fields, {
     ...task.fields,
     ...validated.fields,
-  }, validated.expectedRevision).then(
+  }), validated.expectedRevision).then(
     (saved) => ({ ok: true as const, saved }),
     (error: unknown) => ({ ok: false as const, error }),
   );

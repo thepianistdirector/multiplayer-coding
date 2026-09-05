@@ -4,8 +4,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GET as getIndex } from '../app/llms.txt/route';
 import { GET as getFull } from '../app/llms-full.txt/route';
 import { DocsBrowser } from '../components/tanduna/DocsBrowser';
+import { GuideMcpSetup } from '../components/tanduna/GuideMcpSetup';
+import { GuideSection } from '../components/tanduna/GuideSection';
+import { AuthOnboarding } from '../components/tanduna/AuthOnboarding';
 import { GUIDE_SECTIONS, guideHref } from '../components/tanduna/GuideContent';
 import { searchDocumentation } from '../lib/docs-reference';
+import { TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
+import { AGENT_SETUP_BRIEF } from '../lib/agent-setup-brief';
 
 describe('ordinary public documentation', () => {
   beforeAll(() => vi.stubGlobal('React', React));
@@ -78,5 +83,41 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('href="/docs#mcp"');
     expect(html).not.toContain('<unknown-document>');
     expect(html).not.toContain('<details>');
+  });
+
+  it('keeps the setup guide inventory identical to the current endpoint definitions', () => {
+    const html = renderToStaticMarkup(createElement(GuideMcpSetup));
+    const names = [...html.matchAll(/<code>(tanduna\.[a-z_.]+)<\/code>/g)].map((match) => match[1]);
+    expect(names.sort()).toEqual(TANDUNA_MCP_TOOLS.map((tool) => tool.name).sort());
+    expect(html).toContain(`${TANDUNA_MCP_TOOLS.length} scoped tools`);
+  });
+
+  it('finds supplementary project, quote and glossary content rendered in documentation', () => {
+    expect(searchDocumentation('Commonwild').guides.map((guide) => guide.slug)).toContain('support-a-project');
+    expect(searchDocumentation('$25').guides.map((guide) => guide.slug)).toContain('start-a-project');
+    expect(searchDocumentation('paired program').glossary.map((entry) => entry.term)).toEqual(['Runner']);
+    const html = renderToStaticMarkup(createElement(DocsBrowser, { query: 'paired program' }));
+    expect(html).toContain('Runner');
+    expect(html).not.toContain('No matching guides or tools.');
+  });
+
+  it('aligns creator quote and onboarding with the current beta and client options', async () => {
+    const section = GUIDE_SECTIONS.find((guide) => guide.slug === 'start-a-project')!;
+    const html = renderToStaticMarkup(createElement(GuideSection, { section }));
+    expect(html).not.toContain('<th scope="row">Free</th>');
+    expect(html).toContain('stay free forever');
+    expect(html).toContain('$25 per month');
+    expect(await getFull().text()).toContain('Paid creator: Three included; $25 per month.');
+    const onboarding = renderToStaticMarkup(createElement(AuthOnboarding, { displayName: 'Fixture', username: 'fixture', projectCount: 0 }));
+    expect(onboarding).toContain('Codex or Claude Code');
+    expect(onboarding).toContain('GitHub sign-in');
+    expect(onboarding).not.toContain('GitHub-only accounts use the web workspace');
+  });
+
+  it('explains Claude session configuration and recovery before helper launch', async () => {
+    for (const text of [renderToStaticMarkup(createElement(GuideMcpSetup)), AGENT_SETUP_BRIEF, await getFull().text()]) {
+      expect(text).toContain('Other MCP servers are not loaded in that session');
+      expect(text).toMatch(/(?:exit|Exit)(?: it)? and start Claude Code normally/);
+    }
   });
 });

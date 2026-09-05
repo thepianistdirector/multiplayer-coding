@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { createTestApp, type TestApp } from './helpers/test-app.js';
+import { MultiplayerApp } from '../src/app.js';
+import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = {
   title: 'Original task', goal: 'Original goal', body: 'Original instructions',
@@ -20,6 +21,9 @@ describe('ordinary task revision editor', () => {
   });
   it('updates the saved revision and downloaded brief while retaining claim and model metadata', async () => {
     await app.setTaskModelRequirement('usr_owner', taskId, { allowed: [{ provider: 'openai', model: 'gpt-6-astra', minEffort: 'high' }], note: 'Saved instruction' });
+    // Explicitly represent a pre-publication legacy task; new drafts must remain unclaimable.
+    if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find((entry) => entry.taskId === taskId)!.state = 'LEGACY_UNREVIEWED';
+    else await ownerTestPool()!.query("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE task_id=$1", [taskId]);
     await app.claimTask('usr_owner', taskId, 'Existing work');
     const before = await app.getScopedTask('task-editing', taskId, 'usr_owner');
     const claim = structuredClone(before.task.claim);
@@ -39,6 +43,21 @@ describe('ordinary task revision editor', () => {
     expect(brief.markdown).toContain(edited.body);
     expect(brief.markdown).toContain('### Saved revision\n\n```text\n2\n```');
     expect(brief.markdown.indexOf('Second result')).toBeLessThan(brief.markdown.indexOf('First result'));
+  });
+  it('corrects draft scope in saved readback, brief and the subsequently frozen snapshot', async () => {
+    const before = (await app.getScopedTask('task-editing', taskId, 'usr_owner')).task;
+    const corrected = { ...before.fields, allowedPaths: ['src/correct/**'], prohibitedPaths: ['src/keep/**'], requiredCommands: ['pnpm corrected-test\n  --fixture'] };
+    await app.updateTask('usr_owner', taskId, corrected, 1);
+    expect((await app.getScopedTask('task-editing', taskId, 'usr_owner')).task.fields).toEqual(corrected);
+    const brief = await app.getTaskWorkBrief('task-editing', taskId, 'usr_owner');
+    for (const value of [...corrected.allowedPaths, ...corrected.prohibitedPaths, ...corrected.requiredCommands]) expect(brief.markdown).toContain(value);
+    await expect(app.claimTask('usr_owner', taskId)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    const poll = await app.createProposal('usr_owner', before.projectId, 'Confirm corrected draft', 'Ordinary fixture');
+    const publication = await app.submitTaskPublication('usr_owner', before.projectId, { proposalId: poll.id, optionKey: 'yes', taskIds: [taskId] });
+    expect(publication.request.snapshot.tasks[0]?.fields).toEqual(corrected);
+    expect(publication.review.status).toBe('PENDING');
+    await expect(app.updateTask('usr_owner', taskId, fields, 2)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    expect((await app.getTaskPublication('task-editing', publication.id, 'usr_owner')).request).toEqual(publication.request);
   });
   it('rejects a stale save without changing the newer task', async () => {
     await app.updateTask('usr_owner', taskId, { ...fields, title: 'Saved by another editor' }, 1);

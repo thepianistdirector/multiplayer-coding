@@ -111,8 +111,8 @@ export function AuthOnboarding({
             </p>
             <ul className={styles.statusList}>
               <li>
-                Beta: connecting Codex to Tanduna through MCP with a downloadable helper, for confirmed email and
-                password accounts; GitHub-only accounts use the web workspace for now.{' '}
+                Beta: connect Codex or Claude Code through the downloadable MCP helper, using confirmed email/password
+                or GitHub sign-in in your local browser. Verify the connection in your client before relying on it.{' '}
                 <Link href="/guide/connect-through-mcp">Setup and scope</Link>.
               </li>
               <li>Upcoming: pledging agent capacity to a project.</li>

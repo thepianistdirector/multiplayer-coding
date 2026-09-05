@@ -1,6 +1,6 @@
 # Poll analysis backend
 
-`createPollAnalysisAdapter` is an exported server adapter that turns a draft poll into a reviewable analysis. It does not create or modify a proposal, cast a ballot, choose a final decision, reserve resources or launch work. The web package exposes a narrow host seam and an explicit review-draft POST route. No interface consumes the route and no provider is enabled yet; Fable owns that integration and must distinguish generated analysis from author-entered recommendations.
+`createPollAnalysisAdapter` is an exported server adapter that turns a draft poll into a reviewable analysis. It does not create or modify a proposal, cast a ballot, choose a final decision, reserve resources or launch work. The web package exposes a narrow host seam and an explicit review-draft POST route. The proposal analysis editor consumes that route and offers selective transfer of a returned draft into its unsaved form. The provider remains disabled in production; the implemented interface does not establish live generation.
 
 ## Input and result
 
@@ -39,10 +39,10 @@ An explicit `POST` to `/p/:projectSlug/proposals/:proposalId/analysis/draft` rea
 
 The request snapshots the saved title, body, revision, advisory and ordered options, including their keys and current token/developer estimates, bases, provenance and risks. Every disabled, ready or failed response includes the originating proposal revision and saved-proposal provenance. The request's abort signal reaches the adapter, where cancellation remains the typed `failed/cancelled` result when a response can still be delivered.
 
-The route does not save the returned draft or call proposal, vote or task mutations. A ready result remains review material. A later interface must compare its proposal revision with the current saved revision and submit any accepted edits through the existing proposal-analysis update path.
+The route does not save the returned draft or call proposal, vote or task mutations. A ready result remains review material. The editor checks the originating proposal revision and option identity, transfers only explicitly selected fields and requires a separate save through the existing proposal-analysis update path. Generation or transfer alone is not a saved recommendation.
 
 ## Verification and remaining integration
 
 Focused adapter tests exercise local fixture responses and a real loopback HTTP server through native fetch. Focused web tests establish the disabled default, zero-HTTP behavior, explicit fixture injection, saved proposal snapshot, one-call POST boundary, cancellation forwarding, zero application writes and preservation of typed results. Together they establish request shape, parsing, provenance, estimate/usage distinctions and ordinary transport behavior. They do not establish live provider compatibility, model recommendation quality, actual inference cost, production operation or user acceptance.
 
-Pending work: configure an explicitly approved inference source; evaluate real outputs against representative projects; connect Fable's review/save UI to the web host; and implement a distinct generated-analysis presentation before displaying these results as live recommendations. Existing polls and author-supplied advisory data remain unchanged.
+Pending work: configure an explicitly approved inference source and evaluate real outputs against representative projects. The review/save interface is implemented and distinguishes a returned draft from saved analysis. Existing polls and author-supplied advisory data remain unchanged; no live generation is claimed.

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   GitHubRepositoryConnection,
   selectAndReadRepository,
+  readRepositoryConnection,
 } from '../components/tanduna/GitHubRepositoryConnection';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -105,5 +106,20 @@ describe('ordinary GitHub repository picker', () => {
     expect(html).toContain('does not enable pledges');
     expect(html).toContain('not configured yet');
     expect(html).not.toContain('Find my repositories');
+  });
+  it('recovers an uncertain selection by reading saved state without another POST', async () => {
+    const request = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ connection: saved }))
+      .mockRejectedValueOnce(new Error('Readback unavailable'))
+      .mockResolvedValueOnce(Response.json({ connection: saved }));
+    await expect(selectAndReadRepository('project', 'candidate-42', request)).rejects.toThrow('Readback unavailable');
+    await expect(readRepositoryConnection('project', request)).resolves.toEqual(saved);
+    expect(request.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
+    expect(request.mock.calls[2]).toEqual(['/api/v1/github/connections/project/project', { cache: 'no-store' }]);
+  });
+  it('distinguishes an authoritative empty connection from missing or failed status', async () => {
+    await expect(readRepositoryConnection('project', vi.fn().mockResolvedValue(Response.json({ connection: null })))).resolves.toBeNull();
+    await expect(readRepositoryConnection('project', vi.fn().mockResolvedValue(Response.json({})))).rejects.toThrow('status could not be read');
+    await expect(readRepositoryConnection('project', vi.fn().mockResolvedValue(Response.json({ error: { message: 'Status unavailable' } }, { status: 503 })))).rejects.toThrow('Status unavailable');
   });
 });

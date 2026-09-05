@@ -52,6 +52,7 @@ export function VotingPower({
   slug,
   viewerBallotLabel,
   equalBallots,
+  legacyEqual = false,
   cap,
 }: {
   standing: PollStandingState;
@@ -60,6 +61,7 @@ export function VotingPower({
   slug: string;
   viewerBallotLabel: string | null;
   equalBallots: boolean;
+  legacyEqual?: boolean;
   cap: number;
 }) {
   let number: ReactNode = null;
@@ -81,7 +83,7 @@ export function VotingPower({
       break;
     case 'not-member':
       line =
-        phase === 'open'
+        phase === 'open' && !legacyEqual
           ? 'Only members on the frozen roster vote in this poll. Join for the next one.'
           : phase === 'closed'
             ? 'Voting has closed.'
@@ -89,7 +91,7 @@ export function VotingPower({
       if (phase !== 'closed') {
         action = (
           <Link href={`/projects/${slug}`} className="td-btn td-btn-sm">
-            Join {phase === 'open' ? 'for the next poll' : 'to vote'}
+            Join {phase === 'open' && !legacyEqual ? 'for the next poll' : 'to vote'}
           </Link>
         );
       }
