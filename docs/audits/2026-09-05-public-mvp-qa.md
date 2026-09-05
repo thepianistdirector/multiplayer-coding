@@ -56,3 +56,5 @@ Source191ded4 is READY on tanduna.com at22:23:42UTC; root39livechecks passed, er
 ### R15 release evidence — 22:49 UTC
 
 Source369ccca is READY22:46:03 on tanduna.com. QA22workspace pagination is deployed: root1000task/20page/3width localPG browser passes; older MCP/overview reads remain unbounded. Live42navigation/content checks pass; first run recorded one React418hydration error without route, fullrepeat42/errors[]; bounded independent reproduction active. Both runs retained, not called fixed from retry. R15 also ships17MCPtools (claim/release), reviewed voting-guide and publication-state eligibility alignment. QA20durable waves backend now independently approved/rootordinary+actualCodexlocalPG verified, UI/workerupgrade/0038productionapplication remain pending.
+
+22:52 bounded React418 follow-up: differentAstra36targeted production checks passed,359document/RSC200, errors[]/consoleerrors[], includingpt-BR/Sao_Paulo390. No reproducible source defect identified, no speculative fix. Initialone-off remains preserved and unexplained; fullrepeat and boundedfollow-up are separate successful runs.
