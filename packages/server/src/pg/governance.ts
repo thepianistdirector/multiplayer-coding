@@ -1,4 +1,5 @@
 import * as taskPublications from './task-publications.js';
+import { getProjectRepositoryConnection } from './source-control.js';
 import {
   assertBuildSlotQuota,
   capabilitiesForProjectRole,
@@ -926,7 +927,8 @@ export async function getTaskWorkBrief(
     loadPublicProfiles(tx, task.claim ? [task.claim.userId] : []),
   );
   const publications = await withActor(ctx.pool, viewerId, (tx) => taskPublications.publicationSummaries(tx, project.id));
-  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id));
+  const repository = await getProjectRepositoryConnection(ctx, projectSlug, viewerId);
+  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id), repository);
 }
 
 export async function getScopedProposal(
