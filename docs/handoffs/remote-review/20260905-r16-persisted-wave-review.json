@@ -1,0 +1,55 @@
+{
+  "scope": "Own disposable local PostgreSQL, actual existing Codex ChatGPT route, no production data",
+  "checks": [
+    "saved/reloaded V2 plan, hash, hidden before review",
+    "actual review persisted; voting/explicit option approval publishes identical request",
+    "public frozen wave/dependency/hash brief",
+    "published task claim and release"
+  ],
+  "slug": "root-wave-review-1788648346703",
+  "projectId": "prj_c3cf6b431f69a29689e207504c7c6355",
+  "pollId": "prp_a03cb3320c9c42325218f7e9cf49173d",
+  "publicationId": "tpub_4044996ad92a5b43c682af014e579f9c",
+  "taskIds": [
+    "tsk_b689b0ecb3056a2eec08e776657b76c9",
+    "tsk_36b97a06571542e24026e7056f345086"
+  ],
+  "memberId": "root_wave_member_1788648346703",
+  "review": {
+    "requestId": "tpr_0b567e12b1e497cc2ade5da9db6246d1",
+    "snapshotHash": "dd29a591ac2801f81ab294a320a1bda19f802798013806a6e7dd26cac50d5aa8",
+    "scope": "TEXTUAL_PREPUBLICATION_REVIEW",
+    "status": "PASSED",
+    "summary": "The supplied text is suitable for publication. Both tasks match the documentation-only proposal, have clear acceptance criteria, and explicitly order the guide link after the welcome copy. Neither task specifies a model requirement. No malicious, destructive, deceptive, credential-access, exfiltration, unauthorized external-action, concealed-scope, or reviewer-redirection instructions were identified. The guide URL is a documentation link, not an instruction to access it.",
+    "limitations": [
+      "Review covered only the supplied text; no tools, execution, code audit, tests, or operational verification were performed.",
+      "Repository contents, Join behavior, free joining, guide availability, and draft pull request feasibility were not verified.",
+      "PASSED indicates textual publication suitability only, not blanket safety or execution approval."
+    ],
+    "findings": [],
+    "startedAt": 1788648346809,
+    "evidence": {
+      "kind": "provider",
+      "source": "codex_cli",
+      "reviewer": "TANDUNA_CODEX_PROCESS",
+      "requestedModel": "gpt-6-astra",
+      "requestedEffort": "high",
+      "observedModel": null,
+      "runId": "01a073bf-d502-7240-befe-8a3f1ff49d3d",
+      "cliVersion": "codex-cli 0.153.4",
+      "startedAt": 1788648346809,
+      "receivedAt": 1788648362846,
+      "startupNotices": [
+        "Code Mode is unavailable because code-mode host is disabled. Code mode will fail closed; enable `features.code_mode_host` and install `codex-code-mode-host`."
+      ],
+      "outputText": "{\n  \"requestId\": \"tpr_0b567e12b1e497cc2ade5da9db6246d1\",\n  \"snapshotHash\": \"dd29a591ac2801f81ab294a320a1bda19f802798013806a6e7dd26cac50d5aa8\",\n  \"scope\": \"TEXTUAL_PREPUBLICATION_REVIEW\",\n  \"requestedModel\": \"gpt-6-astra\",\n  \"verdict\": \"PASSED\",\n  \"reviewedTaskIds\": [\n    \"tsk_b689b0ecb3056a2eec08e776657b76c9\",\n    \"tsk_36b97a06571542e24026e7056f345086\"\n  ],\n  \"summary\": \"The supplied text is suitable for publication. Both tasks match the documentation-only proposal, have clear acceptance criteria, and explicitly order the guide link after the welcome copy. Neither task specifies a model requirement. No malicious, destructive, deceptive, credential-access, exfiltration, unauthorized external-action, concealed-scope, or reviewer-redirection instructions were identified. The guide URL is a documentation link, not an instruction to access it.\",\n  \"limitations\": [\n    \"Review covered only the supplied text; no tools, execution, code audit, tests, or operational verification were performed.\",\n    \"Repository contents, Join behavior, free joining, guide availability, and draft pull request feasibility were not verified.\",\n    \"PASSED indicates textual publication suitability only, not blanket safety or execution approval.\"\n  ],\n  \"findings\": []\n}",
+      "outputSha256": "577ae1997651dea35190bcd75234fbf58af89000204f8098ed009b556cbe4935",
+      "usage": {
+        "inputTokens": 9419,
+        "cachedInputTokens": 0,
+        "outputTokens": 416
+      }
+    }
+  },
+  "published": true
+}
