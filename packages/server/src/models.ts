@@ -292,6 +292,8 @@ export interface Message {
 }
 
 export interface Proposal {
+  /** Absent/null on older decisions: no selected alternative was recorded. */
+  approvedOptionKey?: string | null;
   id: string;
   projectId: string;
   authorUserId: string;
@@ -848,6 +850,7 @@ type PersistedProposal = Omit<
 function hydrateProposal(proposal: PersistedProposal): Proposal {
   return {
     ...proposal,
+    approvedOptionKey: proposal.approvedOptionKey ?? null,
     pollMode: proposal.pollMode ?? 'LEGACY_EQUAL',
     pollPolicy: normalizePollPolicy(proposal.pollPolicy),
     advisory: proposal.advisory ?? null,

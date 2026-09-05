@@ -199,6 +199,7 @@ export const messages = pgTable('messages', {
 });
 
 export const proposals = pgTable('proposals', {
+  approvedOptionKey: text('approved_option_key'),
   id: text('id').primaryKey(),
   projectId: text('project_id')
     .notNull()

@@ -1,8 +1,8 @@
+import { approvedOptionForDecision } from './proposal-decision.js';
 import * as sourceControl from './source-control.js';
 import * as taskPublications from './task-publications.js';
-import type { SubmitTaskPublicationInput } from './task-publication-types.js';
+import type { SubmitTaskPublicationInput, TaskPublicationReviewRecovery } from './task-publication-types.js';
 import type { TaskPublicationReviewAdapter } from './task-publication-review.js';
-import type { TaskPublicationReviewRecovery } from './task-publication-types.js';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   assertBuildSlotQuota,
@@ -962,6 +962,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       advisory: normalized.advisory,
       voteOpenedAt: null,
       voteSnapshot: [],
+      approvedOptionKey: null,
       createdAt: now(),
     };
     this.db.proposals.push(proposal);
@@ -1117,12 +1118,14 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     const proposal = this.db.proposals.find((item) => item.id === proposalId);
     if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
     await this.requireCap(userId, this.project(proposal.projectId), 'proposal.decide');
+    const selected = approvedOptionForDecision(approved, approvedOptionKey, this.db.proposalOptions.filter((option) => option.proposalId === proposal.id));
     taskPublications.decideTaskPublication(this, proposal, approved, approvedOptionKey);
     if (taskPublications.publicationForProposal(this.db, proposal.id) && proposal.status === (approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED')) return proposal;
     proposal.status = transitionProposal(
       proposal.status,
       approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED',
     );
+    proposal.approvedOptionKey = selected;
     await capturePollAnalytics(this.adapters.analytics, {
       event: 'proposal decided',
       distinctId: userId,

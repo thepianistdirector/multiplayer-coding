@@ -260,7 +260,9 @@ describe('ordinary task publication lifecycle', () => {
     expect(() => decideTaskPublication(app, poll, true, 'unrelated')).toThrow(
       'Choose the reviewed poll option',
     );
-    await app.decideProposal('owner', poll.id, true, input.optionKey);
+    const decided = await app.decideProposal('owner', poll.id, true, input.optionKey);
+    expect(decided.approvedOptionKey).toBe(input.optionKey);
+    expect((await app.getScopedProposalView(project.slug, poll.id, 'member')).proposal.approvedOptionKey).toBe(input.optionKey);
     expect((await app.listProjectTasks(project.slug, 'member')).tasks).toHaveLength(2);
     const brief = await app.getTaskWorkBrief(project.slug, first.id, null);
     expect(brief.markdown).toContain(publication.request.snapshotHash);

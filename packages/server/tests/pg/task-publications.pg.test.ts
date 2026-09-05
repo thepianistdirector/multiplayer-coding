@@ -223,7 +223,9 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
     expect(
       (await harness.app.getScopedProposal(project.slug, proposal.id, 'owner')).proposal.status,
     ).toBe('VOTING');
-    await governance.decideProposal(ctx, 'owner', proposal.id, true, input.optionKey);
+    const decided = await harness.app.decideProposal('owner', proposal.id, true, input.optionKey);
+    expect(decided.approvedOptionKey).toBe(input.optionKey);
+    expect((await harness.app.getScopedProposalView(project.slug, proposal.id, 'member')).proposal.approvedOptionKey).toBe(input.optionKey);
     expect((await harness.app.listProjectTasks(project.slug, 'member')).tasks).toHaveLength(2);
     const brief = await harness.app.getTaskWorkBrief(project.slug, second.id, null);
     expect(brief.markdown).toContain(publication.request.snapshotHash);

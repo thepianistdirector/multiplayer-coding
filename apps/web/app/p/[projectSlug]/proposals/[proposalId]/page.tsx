@@ -1,6 +1,8 @@
+import { canConvertProposalDecision } from '../../../../../lib/proposal-task';
 import { TaskPublicationPlan } from '../../../../../components/tanduna/TaskPublicationPlan';
 import { publicationAllowsVoting } from '../../../../../lib/task-publication-web';
 import { decideAction } from './decision-actions';
+import { toTaskAction } from './task-actions';
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -27,7 +29,7 @@ import { StatusTag, Tag } from '../../../../../components/tanduna/Tag';
 import { humanize, plural, roleLabel } from '../../../../../components/tanduna/labels';
 import { currentActor, requireActor } from '../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
-import { loadOrNotFound, loadOrNotFoundAsync } from '../../../../../lib/not-found';
+import { loadOrNotFound } from '../../../../../lib/not-found';
 import { POLICY_ROLES, isEqualWeightPolicy } from '../../../../../lib/poll-form';
 import { getScopedProposalView, loadProjectWorkspace } from '../../../../../lib/scoped';
 
@@ -84,33 +86,6 @@ async function openVotingAction(formData: FormData) {
 }
 
 
-async function toTaskAction(formData: FormData) {
-  'use server';
-  const user = await requireActor();
-  const app = await getApp();
-  const slug = String(formData.get('slug'));
-  const proposalId = String(formData.get('proposalId'));
-  const { project, proposal } = await loadOrNotFound(() => app.getScopedProposal(slug, proposalId, user.id));
-  const task = await loadOrNotFoundAsync(() =>
-    app.createTask(user.id, project.id, {
-      title: proposal.title,
-      goal: proposal.title,
-      body: proposal.body,
-      acceptanceCriteria: ['Matches the accepted proposal'],
-      repositoryId: null,
-      baseSha: null,
-      allowedPaths: ['src/**'],
-      prohibitedPaths: ['.env'],
-      requiredCommands: ['pnpm test'],
-      networkPolicy: 'none',
-      secretScope: [],
-      maxExecutionPermissions: ['workspace-write'],
-      expectedArtifactType: 'pull_request',
-    }),
-  );
-  await saveApp(app);
-  redirect(`/p/${slug}/tasks/${task.id}`);
-}
 
 const DECISION_LINE: Record<string, string> = {
   DRAFT: 'Draft.',
@@ -177,6 +152,7 @@ export default async function ProposalPage({
 
   const publication = publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, publicationId, viewerId)) : null;
   const status = proposal.status;
+  const approvedOption = options.find((option) => option.key === proposal.approvedOptionKey);
   const phase: PollPhase =
     status === 'DRAFT' || status === 'DISCUSSION' ? 'before' : status === 'VOTING' ? 'open' : 'closed';
   // Opened before weighted polls existed: ballots count 1 each and no roster was ever frozen.
@@ -366,6 +342,10 @@ export default async function ProposalPage({
                 </dd>
                 <dt>Recorded</dt>
                 <dd>{DECISION_LINE[status] ?? humanize(status)}</dd>
+                {['DECIDED_APPROVED', 'IMPLEMENTING', 'DELIVERED'].includes(status) ? <>
+                  <dt>Approved alternative</dt>
+                  <dd>{approvedOption ? <><strong>{approvedOption.label}</strong> ({approvedOption.key})<PlainMarkdown source={approvedOption.explanation} /></> : 'Not recorded. The tally and recommendation do not establish the maintainer’s choice.'}</dd>
+                </> : null}
                 <dt>Next</dt>
                 <dd>{NEXT_LINE[status] ?? 'Nothing further.'}</dd>
               </dl>
@@ -403,7 +383,12 @@ export default async function ProposalPage({
                           <option value="">Choose the reviewed option</option>
                           <option value={publication.optionKey}>{optionLabel(options, publication.optionKey)} ({publication.optionKey})</option>
                         </select>
-                      </label> : null}
+                      </label> : <label className="mb-3 block text-sm">Alternative to approve
+                        <select name="approvedOptionKey" required defaultValue="" className="td-input mt-2 w-full min-w-0">
+                          <option value="">Choose an alternative</option>
+                          {options.map((option) => <option key={option.key} value={option.key}>{option.label} ({option.key})</option>)}
+                        </select>
+                      </label>}
                       <SubmitButton pendingLabel="Approving…">Approve</SubmitButton>
                     </form>
                     <form action={decideAction}>
@@ -422,14 +407,16 @@ export default async function ProposalPage({
               {status === 'DECIDED_APPROVED' && !publication ? (
                 <div className="td-box mt-3">
                   <p className="td-box-title">Next</p>
-                  <p className="td-box-text">A maintainer turns this proposal into a task.</p>
-                  {canMaintain ? (
+                  <p className="td-box-text">{canConvertProposalDecision(proposal, options)
+                    ? 'Create a draft with the recorded decision. Add acceptance criteria and confirm the work scope before review.'
+                    : 'No approved alternative was recorded. A maintainer must author a new task draft explicitly.'}</p>
+                  {canMaintain && canConvertProposalDecision(proposal, options) ? (
                     <form action={toTaskAction} className="mt-3">
                       <input type="hidden" name="proposalId" value={proposal.id} />
                       <input type="hidden" name="slug" value={projectSlug} />
-                      <SubmitButton pendingLabel="Creating task…">Create task from proposal</SubmitButton>
+                      <SubmitButton pendingLabel="Creating draft…">Create task draft from proposal</SubmitButton>
                     </form>
-                  ) : null}
+                  ) : canMaintain ? <Link className="td-link mt-3 inline-block" href={`/p/${projectSlug}/tasks/new`}>Author a new task draft</Link> : null}
                 </div>
               ) : null}
             </section>

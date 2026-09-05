@@ -1,3 +1,4 @@
+import { approvedOptionForDecision } from '../proposal-decision.js';
 import * as taskPublications from './task-publications.js';
 import { getProjectRepositoryConnection } from './source-control.js';
 import {
@@ -171,6 +172,7 @@ export function mapProposal(row: Record<string, unknown>): Proposal {
     title: asText(row.title, 'title'),
     body: asText(row.body, 'body'),
     status: asProposalStatus(asText(row.status, 'status')),
+    approvedOptionKey: asTextOrNull(row.approved_option_key, 'approvedOptionKey'),
     revision: asEpoch(row.revision),
     pollMode: asPollMode(asText(row.poll_mode, 'pollMode')),
     pollPolicy: normalizePollPolicy((row.poll_policy ?? {}) as PollWeightPolicyInput),
@@ -383,6 +385,7 @@ export async function createProposal(
       advisory: normalized.advisory,
       voteOpenedAt: null,
       voteSnapshot: [],
+      approvedOptionKey: null,
       createdAt: now(),
     };
     await tx.query(
@@ -637,13 +640,16 @@ export async function decideProposal(
     await requireCapPg(tx, userId, proposal.projectId, 'proposal.decide');
     await tx.query('SELECT id FROM proposals WHERE id = $1 FOR UPDATE', [proposalId]);
     const fresh = mapProposal(await loadProposalRow(tx, proposalId));
+    const options = await tx.query<{ key: string }>('SELECT option_key AS key FROM proposal_options WHERE proposal_id = $1', [proposalId]);
+    const selected = approvedOptionForDecision(approved, approvedOptionKey, options.rows);
     await taskPublications.decideTaskPublication(tx, fresh, approved, approvedOptionKey);
     if (fresh.status === (approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED') && await taskPublications.publicationForProposal(tx, proposalId)) return fresh;
     fresh.status = transitionProposal(
       fresh.status,
       approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED',
     );
-    await tx.query('UPDATE proposals SET status = $2 WHERE id = $1', [proposalId, fresh.status]);
+    fresh.approvedOptionKey = selected;
+    await tx.query('UPDATE proposals SET status = $2, approved_option_key = $3 WHERE id = $1', [proposalId, fresh.status, selected]);
     return fresh;
   });
   await capturePollAnalytics(ctx.adapters.analytics, {
