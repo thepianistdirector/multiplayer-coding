@@ -1,6 +1,8 @@
 # Tanduna MCP public-beta adapter
 
-Status: local implementation candidate. This document does not claim deployment, hosted OAuth readiness, or complete Tanduna coverage.
+Status: the MCP endpoint and public login helper are deployed at https://tanduna.com (R8). A complete Codex client login through the helper has not yet been verified. Direct Codex OAuth login is upcoming, and this adapter does not cover the full platform.
+
+Start with the [public documentation](https://tanduna.com/docs) or the canonical [MCP setup guide](https://tanduna.com/guide/connect-through-mcp). Agents can read the [short Markdown index](https://tanduna.com/llms.txt) and [full guide with current tool schemas](https://tanduna.com/llms-full.txt).
 
 ## What this adapter provides
 
@@ -28,11 +30,13 @@ The current tool surface is intentionally finite:
 | `tanduna.tasks.create` | Create a task using the complete saved revision contract. |
 | `tanduna.tasks.update` | Replace all fields of a scoped task with a new revision. Existing product behavior may invalidate execution pledges. |
 
-The adapter does not expose invitations, member-role administration, organizations, releases, Build Jams, billing, treasury, repositories, pull requests, runners, pledges, leases, runs, or provider operations. Those remain normal Tanduna surfaces and are not implied by this MCP endpoint.
+The adapter does not expose invitations, member-role administration, organizations, releases, Build Jams, billing, treasury, repositories, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is a web interaction and has no MCP tool in this inventory. Repository connection and the contribution review pipeline are being developed separately; capacity pledging, automatic execution and billing are not operational.
 
-## Immediate Codex login and setup
+## Beta helper setup
 
-The public launcher is the immediate setup path for a confirmed Tanduna email/password account. Run these three commands:
+The public launcher is the current beta setup path for a confirmed Tanduna email/password account, with Node.js and Codex already installed. End-to-end Codex login remains unverified. GitHub-only accounts cannot use this helper; continue in the web workspace. Creating another email account does not link it to an existing GitHub account.
+
+Run these three commands:
 
 ```sh
 mkdir -p "$HOME/.local/share/tanduna"
@@ -60,7 +64,7 @@ For a local Tanduna instance, point only the public-config lookup at the local o
 TANDUNA_URL='http://127.0.0.1:3100' node "$HOME/.local/share/tanduna/tanduna-mcp-codex-login.mjs"
 ```
 
-The access token comes from this explicit Supabase login, not from a Tanduna browser session. Do not copy a browser cookie, put a token in the URL, or store a literal token in Codex configuration. The launcher intentionally does not retain a refresh token; after access-token expiry, exit and run it again. GitHub-only users need the direct OAuth flow below rather than giving the launcher any GitHub credential.
+The access token comes from this explicit Supabase login, not from a Tanduna browser session. Do not copy a browser cookie, put a token in the URL, or store a literal token in Codex configuration. The launcher intentionally does not retain a refresh token; after access-token expiry, exit and run it again. GitHub-only users keep using the web workspace; direct OAuth login is not an available alternative today.
 
 To exercise only the transport handshake and tool inventory without mutations:
 
@@ -72,30 +76,15 @@ node scripts/tanduna-mcp-smoke.mjs
 
 The script never prints the token. It performs `initialize`, `notifications/initialized`, and `tools/list` only.
 
-## Direct Codex OAuth gate
+## Current limits and recovery
 
-Supabase Auth can act as an OAuth 2.1 authorization server for MCP clients, including PKCE, discovery, and optional dynamic client registration. That capability does not establish that the Tanduna Supabase project is configured for it.
+A Tanduna browser session is not a Codex MCP client session. `codex mcp login tanduna` is not a verified setup path for this deployment. Direct client OAuth remains future work; this document does not provide speculative commands for it.
 
-Before `codex mcp login tanduna` can be documented as working, the hosted environment must show all of these together:
+If the helper reports an existing conflicting Codex entry, inspect that local entry rather than overwriting it. If account confirmation is incomplete or sign-in fails, resolve it in the web workspace before retrying. If the short-lived session expires, exit the launched Codex process and run the helper again. Never treat a successful endpoint handshake or tool listing as proof that a complete client login succeeded.
 
-1. Supabase OAuth 2.1 Server is enabled with asymmetric signing keys suitable for public JWKS verification.
-2. Tanduna has an authorization and consent page that preserves the authorization request while the user signs in and explicitly approves access.
-3. Codex has either a registered public client or working dynamic client registration with exact callback URLs.
-4. The MCP resource publishes RFC 9728 protected-resource metadata that identifies the Supabase authorization server.
-5. Issued access tokens are intended for the Tanduna MCP resource and the bearer bridge validates the issuer, audience/resource, expiry, and mapped Tanduna identity.
-6. A real Codex login proves authorization, token exchange, refresh, endpoint access, and revocation.
+Start agent work by searching projects, reading one project, listing its tasks, and fetching a selected task's saved brief. Use IDs returned by these reads. Claim and release in the web workspace. Before `tanduna.tasks.update`, read the current revision and supply the complete required fields; the operation replaces those fields, rather than accepting a partial patch. A saved task, downloaded brief or successful write says nothing about what model ran, whether code was executed or whether maintainers accepted a contribution.
 
-Once those hosted gates pass, the expected client flow is:
-
-```sh
-codex mcp add tanduna \
-  --url 'https://<tanduna-host>/api/mcp' \
-  --oauth-client-registration auto \
-  --oauth-resource 'https://<tanduna-host>/api/mcp'
-codex mcp login tanduna
-```
-
-Until then, the confirmed email/password launcher is the only self-contained immediate path. A normal Tanduna browser login by itself is not an MCP client login, and GitHub-only MCP login remains blocked on the hosted OAuth gates above.
+Public projects created during beta stay free forever. Additional public beta projects are free; publishing new projects after beta requires a paid creator account under the planned policy. Billing is not active. Campaign eligibility still requires a public GitHub repository and an established open-source license; creating a Tanduna project neither creates a repository nor opens capacity pledging.
 
 ## Transport and implementation notes
 

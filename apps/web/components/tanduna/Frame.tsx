@@ -36,9 +36,9 @@ export function GlobalLinks({ viewer }: { viewer: Viewer }) {
         <Icon name="flag" />
         <span className="td-nav-label">Jams</span>
       </NavLink>
-      <NavLink href="/guide" className="td-nav-link">
+      <NavLink href="/docs" className="td-nav-link">
         <Icon name="info" />
-        <span className="td-nav-label">Getting started</span>
+        <span className="td-nav-label">Docs</span>
       </NavLink>
       {viewer ? (
         <>
@@ -126,8 +126,8 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
             <NavLink href="/jams" className="td-sitelink">
               Jams
             </NavLink>
-            <NavLink href="/guide" className="td-sitelink">
-              Guide
+            <NavLink href="/docs" className="td-sitelink">
+              Docs
             </NavLink>
           </nav>
           <div className="td-sitenav-right">
