@@ -1,0 +1,5 @@
+{
+  "exitCode": 0,
+  "stdout": "Checking MCP server health…\n\ntanduna: http://127.0.0.1:3238/api/mcp (HTTP) - ✔ Connected\n",
+  "stderr": ""
+}
