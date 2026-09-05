@@ -1,3 +1,4 @@
+import * as taskListPage from './task-list-page.js';
 import { approvedOptionForDecision } from './proposal-decision.js';
 import * as sourceControl from './source-control.js';
 import * as taskPublications from './task-publications.js';
@@ -1909,6 +1910,9 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   }
   listProjectHome(projectSlug: string, viewerId: string | null) {
     return queries.listProjectHome(this, projectSlug, viewerId);
+  }
+  listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: taskListPage.TaskPageRequest) {
+    return taskListPage.listProjectTaskPage(this, projectSlug, viewerId, input);
   }
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return queries.listProjectTasks(this, projectSlug, viewerId);

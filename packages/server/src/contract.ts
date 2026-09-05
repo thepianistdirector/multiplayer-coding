@@ -1,3 +1,4 @@
+import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
 import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
 import type { SubmitTaskPublicationInput, TaskPublication } from './task-publication-types.js';
@@ -433,6 +434,7 @@ export interface AppContract {
   getPublicProfile(username: string): Promise<PublicProfileView>;
   loadProjectWorkspace(projectSlug: string, viewerId: string | null): Promise<ProjectWorkspaceView>;
   listProjectHome(projectSlug: string, viewerId: string | null): Promise<ProjectHomeView>;
+  listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest): Promise<ProjectTaskPage>;
   listProjectTasks(projectSlug: string, viewerId: string | null): Promise<ProjectTaskListView>;
   getScopedChannel(
     projectSlug: string,

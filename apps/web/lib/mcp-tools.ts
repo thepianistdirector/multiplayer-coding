@@ -505,7 +505,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.create',
       title: 'Create a project task',
-      description: 'Create a task revision in one visible project using the existing task capability checks.',
+      description: 'Create an unpublished maintainer draft with saved task fields. The web publication flow must review and approve it before it is available to collaborators.',
       inputSchema: objectSchema(
         { projectSlug: stringSchema('Project slug.', 200), fields: taskFieldsSchema },
         ['projectSlug', 'fields'],
@@ -524,7 +524,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.claim',
       title: 'Claim a task',
-      description: 'Claim an available saved task as the signed-in member, with an optional coordination note. This records who is working; it does not execute work or prove a model was used.',
+      description: 'Claim an available published or legacy-unreviewed task as the signed-in member, with an optional coordination note. This records who is working; it does not execute work or prove a model was used.',
       inputSchema: objectSchema(
         { taskId: stringSchema('Task ID returned by a task read.', 300), note: nullableStringSchema('Optional coordination note, or null.', 280) },
         ['taskId'],
@@ -564,7 +564,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.update',
       title: 'Replace a task revision',
-      description: 'Replace all saved fields of one scoped task. This creates a new revision and can invalidate existing execution pledges.',
+      description: 'Replace all saved fields of an editable scoped task. Submitted and published task plans are immutable; create a new draft for a different plan. This creates a new revision and can invalidate existing execution pledges.',
       inputSchema: objectSchema(
         {
           projectSlug: stringSchema('Project slug.', 200),

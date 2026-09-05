@@ -1,3 +1,4 @@
+export type { TaskPageRequest, ProjectTaskPage, TaskPageFilters, TaskViewCounts } from './task-list-page.js';
 export { MultiplayerApp, defaultAdapters, hashPassword, verifyPassword } from './app.js';
 export type { AppAdapters } from './app.js';
 export { createPollAnalysisAdapter } from './poll-analysis.js';
