@@ -264,11 +264,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'A maintainer records the decision',
-        body: 'Recording a decision closes voting and keeps the tally as it was. A maintainer approves or rejects the proposal, informed by the poll. Approval is not execution: a task is created separately, and only an authorized runner or a contributor’s own agent does work.',
+        body: 'Recording a decision closes voting and preserves the tally. To approve, the maintainer selects an alternative; that saved choice is shown separately from votes and recommendations. A reviewed task plan is published only when its exact linked option is approved. Other approved proposals can become editable task drafts containing the chosen alternative; maintainers add acceptance criteria and scope before submitting them for review.',
+        note: 'Older decisions may have no recorded alternative. Tanduna does not infer one from the tally; maintainers author a new draft when a comparison has no saved choice.',
       },
     ],
     limits: [
-      'A poll result does not run work, allocate capacity or merge code.',
+      'A poll result does not run work, allocate capacity or merge code. Contributors can use saved task briefs with their own agents; automatic runner execution is not operational.',
       'A poll marked Equal weights counts every ballot as 1. There is no hidden contributor power.',
       'Pledges alone never change a vote. Neither does linking a GitHub account or opening a pull request.',
     ],
