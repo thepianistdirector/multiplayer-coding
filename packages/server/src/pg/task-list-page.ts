@@ -19,13 +19,20 @@ async function pagePublications(
       p.review->>'status' AS review_status,
       CASE WHEN p.review->>'status' IN ('PASSED', 'CHANGES_REQUESTED') THEN p.review->'evidence'->>'kind' END AS evidence_kind,
       p.request->>'snapshotHash' AS snapshot_hash,
-      detail.ordinality AS roadmap_position, detail.item->'dependsOnTaskIds' AS dependencies
+      detail.ordinality AS roadmap_position, detail.item->'dependsOnTaskIds' AS dependencies,
+      wave.item->>'id' AS wave_id, wave.item->>'name' AS wave_name, wave.ordinality AS wave_position
     FROM task_publication_entries e
     LEFT JOIN task_publications p ON p.id = e.publication_id
     LEFT JOIN LATERAL (
       SELECT item, ordinality FROM jsonb_array_elements(p.request->'snapshot'->'tasks') WITH ORDINALITY AS d(item, ordinality)
       WHERE item->>'taskId' = e.task_id LIMIT 1
     ) detail ON true
+    LEFT JOIN LATERAL (
+      SELECT item, ordinality FROM jsonb_array_elements(
+        CASE WHEN p.request->'snapshot'->>'schemaVersion' = '2' THEN p.request->'snapshot'->'waves' ELSE '[]'::jsonb END
+      ) WITH ORDINALITY AS w(item, ordinality)
+      WHERE item->>'id' = detail.item->>'waveId' LIMIT 1
+    ) wave ON true
     WHERE e.project_id = $1 AND e.task_id = ANY($2::text[])`,
     [projectId, ids],
   );
@@ -33,6 +40,7 @@ async function pagePublications(
     result.rows.map((row) => [
       String(row.task_id),
       {
+        wave: row.wave_id == null ? null : { id: String(row.wave_id), name: String(row.wave_name), position: Number(row.wave_position) },
         state: row.state as TaskPublicationSummary['state'],
         publicationId: row.publication_id as string | null,
         reviewStatus: row.review_status as TaskPublicationSummary['reviewStatus'],

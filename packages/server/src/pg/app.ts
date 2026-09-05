@@ -1,8 +1,11 @@
 import * as taskListPage from './task-list-page.js';
 import type { TaskPageRequest } from '../task-list-page.js';
+import * as publicationPlans from './task-publication-plans.js';
+import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from '../task-publication-plans.js';
+import * as publicationDrafts from './task-publication-drafts.js';
 import * as sourceControl from './source-control.js';
 import * as taskPublications from './task-publications.js';
-import type { SubmitTaskPublicationInput } from '../task-publication-types.js';
+import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput } from '../task-publication-types.js';
 import type {
   Capability,
   ProjectRole,
@@ -294,6 +297,19 @@ export class PgApp implements AppContract, TrustedSeeding {
   decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string) {
     return governance.decideProposal(this.ctx(), userId, proposalId, approved, approvedOptionKey);
   }
+  listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
+    return publicationPlans.listPublishedTaskPlans(this.ctx(), projectSlug, viewerId, input);
+  }
+  getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null> {
+    return publicationDrafts.getTaskPublicationDraft(this.ctx(), projectSlug, proposalId, viewerId);
+  }
+  saveTaskPublicationDraft(userId: string, projectId: string, input: SaveTaskPublicationDraftInput) {
+    return publicationDrafts.saveTaskPublicationDraft(this.ctx(), userId, projectId, input);
+  }
+  submitTaskPublicationDraft(userId: string, projectId: string, input: SubmitTaskPublicationDraftInput) {
+    return publicationDrafts.submitTaskPublicationDraft(this.ctx(), userId, projectId, input);
+  }
+
   submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput) {
     return taskPublications.submitTaskPublication(this.ctx(), userId, projectId, input);
   }

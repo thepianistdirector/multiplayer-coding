@@ -110,7 +110,7 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     ...(publication?.roadmapPosition ? ['### Roadmap position', '', String(publication.roadmapPosition), ''] : []),
     '### Wave',
     '',
-    'Unassigned.',
+    publication?.wave ? fenced(`${publication.wave.position}. ${publication.wave.name}`) : 'Unassigned.',
     '',
     '### Prerequisites',
     '',

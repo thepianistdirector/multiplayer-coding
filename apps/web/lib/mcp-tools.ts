@@ -1,5 +1,5 @@
 import { isDomainError, type TaskRevisionFields } from '@multiplayer/domain';
-import type { AppContract } from '@multiplayer/server';
+import type { AppContract, SaveTaskPublicationDraftInput } from '@multiplayer/server';
 
 type JsonObject = Record<string, unknown>;
 
@@ -132,6 +132,63 @@ function taskFields(value: unknown): TaskRevisionFields {
     expectedArtifactType: nullableText(input.expectedArtifactType, 'fields.expectedArtifactType', 500),
   };
 }
+
+function positiveRevision(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) {
+    throw new ToolInputError(`${label} must be a positive safe integer`);
+  }
+  return value;
+}
+
+function boundedArray<T>(value: unknown, label: string, maximum: number, parse: (item: unknown, index: number) => T): T[] {
+  if (!Array.isArray(value) || value.length > maximum) throw new ToolInputError(`${label} must be an array with at most ${maximum} entries`);
+  return Array.from(value, parse);
+}
+
+function planTaskIds(value: unknown, label: string): string[] {
+  return boundedArray(value, label, 1000, (item, index) => text(item, `${label}[${index}]`, 160));
+}
+
+function publicationDraftPlan(value: unknown): SaveTaskPublicationDraftInput['plan'] {
+  const plan = record(value, 'plan');
+  exactKeys(plan, ['optionKey', 'waves', 'unassignedTaskIds', 'dependencies']);
+  const waves = boundedArray(plan.waves, 'plan.waves', 32, (value, index) => {
+    const wave = record(value, `plan.waves[${index}]`);
+    exactKeys(wave, ['id', 'name', 'taskIds']);
+    return {
+      ...(wave.id === undefined ? {} : { id: text(wave.id, `plan.waves[${index}].id`, 160) }),
+      name: text(wave.name, `plan.waves[${index}].name`, 80),
+      taskIds: planTaskIds(wave.taskIds, `plan.waves[${index}].taskIds`),
+    };
+  });
+  const unassignedTaskIds = planTaskIds(plan.unassignedTaskIds, 'plan.unassignedTaskIds');
+  const assigned = [...waves.flatMap((wave) => wave.taskIds), ...unassignedTaskIds];
+  const selectedTaskIds = new Set(assigned);
+  if (assigned.length > 1000 || selectedTaskIds.size !== assigned.length) throw new ToolInputError('plan must contain at most 1000 distinct assigned tasks');
+  const dependencies = boundedArray(plan.dependencies, 'plan.dependencies', 1000, (value, index) => {
+    const dependency = record(value, `plan.dependencies[${index}]`);
+    exactKeys(dependency, ['taskId', 'dependsOnTaskIds']);
+    const taskId = text(dependency.taskId, `plan.dependencies[${index}].taskId`, 160);
+    const dependsOnTaskIds = planTaskIds(dependency.dependsOnTaskIds, `plan.dependencies[${index}].dependsOnTaskIds`);
+    if (!selectedTaskIds.has(taskId) || new Set(dependsOnTaskIds).size !== dependsOnTaskIds.length || dependsOnTaskIds.some((id) => id === taskId || !selectedTaskIds.has(id))) throw new ToolInputError('plan dependencies must refer to other selected tasks without duplicates');
+    return { taskId, dependsOnTaskIds };
+  });
+  if (new Set(dependencies.map((row) => row.taskId)).size !== dependencies.length) throw new ToolInputError('plan dependency rows must be distinct');
+  return { optionKey: nullableText(plan.optionKey, 'plan.optionKey', 160), waves, unassignedTaskIds, dependencies };
+}
+
+const revisionSchema: JsonObject = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
+const planTaskIdsSchema: JsonObject = { type: 'array', maxItems: 1000, uniqueItems: true, items: stringSchema('Selected draft task ID.', 160) };
+const publicationDraftPlanSchema = objectSchema({
+  optionKey: { anyOf: [stringSchema('Proposed poll option key from tanduna.proposals.get.', 160), { type: 'null' }], description: 'Null while preparing; a saved option is required before submission.' },
+  waves: { type: 'array', maxItems: 32, items: objectSchema({
+    id: stringSchema('Existing server-issued wave ID from the saved draft; omit for a new wave.', 160),
+    name: stringSchema('Human wave name, in the intended wave order.', 80),
+    taskIds: planTaskIdsSchema,
+  }, ['name', 'taskIds']) },
+  unassignedTaskIds: { ...planTaskIdsSchema, description: 'Selected tasks not assigned to a named wave; placed after named waves.' },
+  dependencies: { type: 'array', maxItems: 1000, items: objectSchema({ taskId: stringSchema('Selected task ID.', 160), dependsOnTaskIds: planTaskIdsSchema }, ['taskId', 'dependsOnTaskIds']) },
+}, ['optionKey', 'waves', 'unassignedTaskIds', 'dependencies']);
 
 const taskFieldsSchema = objectSchema(
   {
@@ -585,6 +642,75 @@ const tools: RegisteredTool[] = [
         actorId,
       );
       return { task: await app.updateTask(actorId, scoped.task.id, taskFields(input.fields)) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.task_plans.get_draft',
+      title: 'Read a poll-bound task plan draft',
+      description: 'Read the saved maintainer preparation plan and its revision for one poll, or null if none exists. Wave IDs and ordering are local to this poll. Use the returned revision for a later save; this is not a reviewed or published plan.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), proposalId: stringSchema('Poll ID from tanduna.proposals.list or get.', 300) }, ['projectSlug', 'proposalId']),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'proposalId']);
+      return { draft: await app.getTaskPublicationDraft(text(input.projectSlug, 'projectSlug', 200), text(input.proposalId, 'proposalId', 300), actorId) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.task_plans.save_draft',
+      title: 'Save a poll-bound task plan draft',
+      description: 'Save an editable maintainer plan with ordered named waves, selected draft tasks and dependencies. expectedRevision is required: null creates only when no draft exists; otherwise use the last saved revision. Preserve returned wave IDs. A conflict requires reading the saved draft before retrying. This saves preparation text only; it does not submit, review, execute, vote or publish.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), proposalId: stringSchema('Poll ID.', 300), expectedRevision: { anyOf: [revisionSchema, { type: 'null' }], description: 'Last observed saved revision, or null for create-if-absent.' }, plan: publicationDraftPlanSchema }, ['projectSlug', 'proposalId', 'expectedRevision', 'plan']),
+      annotations: writeAnnotations({ destructive: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'proposalId', 'expectedRevision', 'plan']);
+      const slug = text(input.projectSlug, 'projectSlug', 200);
+      const proposalId = text(input.proposalId, 'proposalId', 300);
+      const expectedRevision = input.expectedRevision === null ? null : positiveRevision(input.expectedRevision, 'expectedRevision');
+      const plan = publicationDraftPlan(input.plan);
+      const project = await app.getProjectBySlug(slug, actorId);
+      return { draft: await app.saveTaskPublicationDraft(actorId, project.id, { proposalId, expectedRevision, plan }) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.task_plans.submit_draft',
+      title: 'Submit a saved task plan for textual review',
+      description: 'Freeze only the saved poll-bound draft at expectedDraftRevision and queue textual review. Obtain explicit user agreement before calling. This does not execute tasks, cast votes or publish the plan. Publication still requires an actual passing review and approval of the exact linked poll option. A disabled reviewer leaves the submission pending; read the returned status without inventing a pass.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), proposalId: stringSchema('Poll ID.', 300), expectedDraftRevision: { ...revisionSchema, description: 'Exact saved draft revision returned by get_draft or save_draft. Unsaved content is not accepted.' } }, ['projectSlug', 'proposalId', 'expectedDraftRevision']),
+      annotations: writeAnnotations({ idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'proposalId', 'expectedDraftRevision']);
+      const slug = text(input.projectSlug, 'projectSlug', 200);
+      const proposalId = text(input.proposalId, 'proposalId', 300);
+      const expectedDraftRevision = positiveRevision(input.expectedDraftRevision, 'expectedDraftRevision');
+      const project = await app.getProjectBySlug(slug, actorId);
+      return { publication: await app.submitTaskPublicationDraft(actorId, project.id, { proposalId, expectedDraftRevision }) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.task_plans.list_published',
+      title: 'List published task plans',
+      description: 'Read separate immutable published plans for one visible project, newest publication first. Only plans with a bound actual passing review and recorded approval appear. Each poll keeps its own wave order; do not merge them into a global wave registry or infer executed/completed work. Follow nextCursor with the same limit; reset means an invalid or changed cursor restarted the first page.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), limit: { type: 'integer', minimum: 1, maximum: 25, default: 10 }, cursor: stringSchema('Opaque nextCursor from the previous page using the same project and limit.', 4096) }, ['projectSlug']),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'limit', 'cursor']);
+      const slug = text(input.projectSlug, 'projectSlug', 200);
+      const limit = input.limit === undefined ? undefined : positiveRevision(input.limit, 'limit');
+      if (limit !== undefined && limit > 25) throw new ToolInputError('limit must be at most 25');
+      const cursor = input.cursor === undefined ? undefined : text(input.cursor, 'cursor', 4096);
+      return app.listPublishedTaskPlans(slug, actorId, { ...(limit === undefined ? {} : { limit }), ...(cursor === undefined ? {} : { cursor }) });
     },
   },
 ];

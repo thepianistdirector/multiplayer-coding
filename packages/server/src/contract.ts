@@ -1,7 +1,7 @@
 import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
-import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
+import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
-import type { SubmitTaskPublicationInput, TaskPublication } from './task-publication-types.js';
+import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublication } from './task-publication-types.js';
 import type { BillingEvent } from '@multiplayer/billing';
 import type {
   Capability,
@@ -16,6 +16,9 @@ import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import type { TaskWorkBrief } from './task-work-brief.js';
 import type { SupabaseVerifiedIdentity } from './auth/supabase-provider.js';
 import type {
+  SourceControlIdentityRecord,
+  GitHubRepositoryCandidateRecord,
+  ProjectRepositoryConnection,
   AgentPledge,
   AppDatabase,
   BuildSlot,
@@ -309,6 +312,10 @@ export interface AppContract {
   openVote(userId: string, proposalId: string): Promise<Proposal>;
   vote(userId: string, proposalId: string, option: string): Promise<void>;
   decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string): Promise<Proposal>;
+  listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input?: PublishedTaskPlanRequest): Promise<PublishedTaskPlanPage>;
+  getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null>;
+  saveTaskPublicationDraft(userId: string, projectId: string, input: SaveTaskPublicationDraftInput): Promise<TaskPublicationDraft>;
+  submitTaskPublicationDraft(userId: string, projectId: string, input: SubmitTaskPublicationDraftInput): Promise<TaskPublication>;
   submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput): Promise<TaskPublication>;
   reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED'): Promise<TaskPublication>;
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;

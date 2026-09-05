@@ -146,6 +146,22 @@ describe('ordinary Codex task publication review', () => {
       );
     }
   });
+  it('accepts a version2 named-wave snapshot with bound fixture evidence', async () => {
+    const original = snapshot();
+    const req = await createTaskPublicationReviewRequest('wave-review', {
+      ...original, schemaVersion: 2, waves: [{ id: 'wave-foundation', name: 'Named foundation' }],
+      tasks: original.tasks.map((task) => ({ ...task, waveId: 'wave-foundation' })),
+    });
+    const result = await createCodexTaskReviewAdapter({
+      enabled: true, binary: '/fixture/codex', process: mockProcess(output(req), async (input) => {
+        expect(input.stdin).toContain('Named foundation');
+        expect(input.stdin).toContain('wave-foundation');
+        expect(input.stdin).toContain(req.snapshotHash);
+      }),
+    }).review(req);
+    expect(result).toMatchObject({ status: 'PASSED', snapshotHash: req.snapshotHash, evidence: { kind: 'fixture', source: 'codex_cli' } });
+    expect(hasProviderPassedTaskPublicationReview(req, result)).toBe(false);
+  });
   it('uses isolated cwd, existing login in place, explicit text screening and disabled tools without forwarding host secrets', async () => {
     const req = await request();
     let cwd = '';

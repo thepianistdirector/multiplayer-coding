@@ -135,6 +135,10 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.tasks.claim',
       'tanduna.tasks.release',
       'tanduna.tasks.update',
+      'tanduna.task_plans.get_draft',
+      'tanduna.task_plans.save_draft',
+      'tanduna.task_plans.submit_draft',
+      'tanduna.task_plans.list_published',
     ]);
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.projects.search')?.annotations)
       .toMatchObject({ readOnlyHint: true, destructiveHint: false });

@@ -127,7 +127,6 @@ export default async function TaskPage({
   const { task: taskSummary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
   const frozen = taskPublicationFrozen(taskSummary.publication);
   const publication = canMaintain && taskSummary.publication?.publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, taskSummary.publication!.publicationId!, viewerId)) : null;
-  const publicationTasks = canMaintain && !publication ? (await app.listProjectTasks(projectSlug, viewerId)).tasks.filter((item) => !taskPublicationFrozen(item.publication)) : [];
   const proposalRows = canMaintain && !publication ? (await app.listProjectProposals(projectSlug, viewerId)).proposals.filter((item) => item.status === 'DISCUSSION') : [];
   const publicationPolls = (await Promise.all(proposalRows.map(async (item) => { const view = await app.getScopedProposalView(projectSlug, item.id, viewerId); return { id: item.id, title: item.title, status: item.status, publicationId: view.publicationId, options: view.options.map((option) => ({ key: option.key, label: option.label, body: option.explanation })) }; }))).filter((item) => !item.publicationId);
   const reviewMode = publicationReviewMode(app);
@@ -206,7 +205,7 @@ export default async function TaskPage({
         <div className="td-split mt-6">
           <div>
             {canMaintain ? <Group id="publication-title" title="Task publication" flush>
-              <TaskPublicationWorkspace key={`${task.id}:${publication?.id ?? 'draft'}`} initialTaskId={task.id} tasks={publicationTasks} polls={publicationPolls} initialPublication={publication} reviewAvailable={reviewMode === 'manual'} reviewMode={reviewMode} actions={{ submit: submitTaskPublicationAction.bind(null, projectSlug), review: reviewTaskPublicationAction.bind(null, projectSlug), get: getTaskPublicationAction.bind(null, projectSlug) }} />
+              <TaskPublicationWorkspace key={`${task.id}:${publication?.id ?? 'draft'}`} initialTaskId={task.id} tasks={[]} prepareBase={`/p/${projectSlug}/proposals`} initialTaskEligible={taskSummary.publication?.state === 'DRAFT' && taskSummary.claim === null} polls={publicationPolls} initialPublication={publication} reviewAvailable={reviewMode === 'manual'} reviewMode={reviewMode} actions={{ submit: submitTaskPublicationAction.bind(null, projectSlug), review: reviewTaskPublicationAction.bind(null, projectSlug), get: getTaskPublicationAction.bind(null, projectSlug) }} />
             </Group> : null}
             <Group id="objective-title" title="Objective" flush>
               {goal ? (

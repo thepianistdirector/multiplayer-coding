@@ -43,6 +43,7 @@ export interface TaskPublicationReviewRecovery {
 }
 
 export interface TaskPublicationStore {
+  taskPublicationDrafts: TaskPublicationDraft[];
   taskPublications: TaskPublication[];
   taskPublicationEntries: TaskPublicationEntry[];
 }
@@ -54,9 +55,13 @@ export interface SubmitTaskPublicationInput {
   /** Array order is the roadmap order. */
   taskIds: readonly string[];
   dependencies?: readonly { taskId: string; dependsOnTaskIds: readonly string[] }[];
+  /** Present only for version2 plans; omitted preserves version1 exactly. */
+  waves?: readonly { id: string; name: string; taskIds: readonly string[] }[];
 }
 
 export interface TaskPublicationSummary {
+  /** Null for legacy/version1 content. Always derived from the frozen snapshot. */
+  wave?: { id: string; name: string; position: number } | null;
   state: TaskPublicationEntryState;
   publicationId: string | null;
   reviewStatus: TaskPublicationReviewState['status'] | null;
@@ -65,4 +70,31 @@ export interface TaskPublicationSummary {
   /** Null for legacy tasks and unsubmitted drafts. */
   roadmapPosition: number | null;
   dependsOnTaskIds: readonly string[];
+}
+
+export interface TaskPublicationDraftPlan {
+  optionKey: string | null;
+  waves: { id: string; name: string; taskIds: string[] }[];
+  unassignedTaskIds: string[];
+  dependencies: { taskId: string; dependsOnTaskIds: string[] }[];
+}
+export interface TaskPublicationDraft {
+  projectId: string;
+  proposalId: string;
+  revision: number;
+  plan: TaskPublicationDraftPlan;
+  updatedBy: string;
+  updatedAt: number;
+}
+export interface SaveTaskPublicationDraftInput {
+  proposalId: string;
+  expectedRevision: number | null;
+  plan: Omit<TaskPublicationDraftPlan, 'waves'> & {
+    /** Omit id for a newly authored wave; use the returned server id on subsequent saves. */
+    waves: { id?: string; name: string; taskIds: string[] }[];
+  };
+}
+export interface SubmitTaskPublicationDraftInput {
+  proposalId: string;
+  expectedDraftRevision: number;
 }

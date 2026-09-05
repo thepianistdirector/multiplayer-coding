@@ -5,7 +5,7 @@ import type { PollAnalysisFetch } from './poll-analysis.js';
 type Immutable<T> = T extends object ? { readonly [K in keyof T]: Immutable<T[K]> } : T;
 
 /** Product publication identity; this is not an execution manifest or a runner permission. */
-export interface TaskPublicationSnapshot {
+export interface TaskPublicationSnapshotV1 {
   schemaVersion: 1;
   projectId: string;
   approval: {
@@ -25,6 +25,13 @@ export interface TaskPublicationSnapshot {
     dependsOnTaskIds: string[];
   }[];
 }
+
+export interface TaskPublicationSnapshotV2 extends Omit<TaskPublicationSnapshotV1, 'schemaVersion' | 'tasks'> {
+  schemaVersion: 2;
+  waves: { id: string; name: string }[];
+  tasks: (TaskPublicationSnapshotV1['tasks'][number] & { waveId: string | null })[];
+}
+export type TaskPublicationSnapshot = TaskPublicationSnapshotV1 | TaskPublicationSnapshotV2;
 
 export interface TaskPublicationReviewRequest {
   readonly requestId: string;
@@ -170,8 +177,11 @@ const FIELD_KEYS = [
 
 function validSnapshot(value: unknown): value is TaskPublicationSnapshot {
   if (
-    !exact(value, ['schemaVersion', 'projectId', 'approval', 'tasks']) ||
-    value.schemaVersion !== 1 ||
+    !value || typeof value !== 'object' ||
+    !exact(value, (value as Record<string, unknown>).schemaVersion === 2
+      ? ['schemaVersion', 'projectId', 'approval', 'tasks', 'waves']
+      : ['schemaVersion', 'projectId', 'approval', 'tasks']) ||
+    (value.schemaVersion !== 1 && value.schemaVersion !== 2) ||
     !text(value.projectId)
   )
     return false;
@@ -197,6 +207,7 @@ function validSnapshot(value: unknown): value is TaskPublicationSnapshot {
         'fields',
         'modelRequirement',
         'dependsOnTaskIds',
+        ...(value.schemaVersion === 2 ? ['waveId'] : []),
       ]) ||
       !text(task.taskId) ||
       ids.has(task.taskId) ||
@@ -252,6 +263,25 @@ function validSnapshot(value: unknown): value is TaskPublicationSnapshot {
           return false;
       }
     }
+  }
+  if (value.schemaVersion === 2) {
+    if (!Array.isArray(value.waves) || value.waves.length > 32) return false;
+    const waveIds = new Set<string>();
+    for (const wave of value.waves) {
+      if (!exact(wave, ['id', 'name']) || !text(wave.id) || !text(wave.name) ||
+          wave.name.length > 80 || wave.name.trim() !== wave.name || waveIds.has(wave.id)) return false;
+      waveIds.add(wave.id);
+    }
+    let position = -1;
+    const used = new Set<string>();
+    for (const task of value.tasks) {
+      if (task.waveId !== null && (!text(task.waveId) || !waveIds.has(task.waveId))) return false;
+      const next = task.waveId === null ? value.waves.length : value.waves.findIndex((wave: { id: string }) => wave.id === task.waveId);
+      if (next < position) return false;
+      position = next;
+      if (task.waveId !== null) used.add(task.waveId as string);
+    }
+    if (used.size !== waveIds.size) return false;
   }
   // Cycles are reviewable planning findings; missing/self references are malformed snapshots.
   return value.tasks.every((task) =>

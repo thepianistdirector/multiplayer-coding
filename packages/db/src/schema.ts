@@ -303,6 +303,15 @@ export const taskRevisions = pgTable('task_revisions', {
   createdAt: epochMs('created_at').notNull(),
 });
 
+export const taskPublicationDrafts = pgTable('task_publication_drafts', {
+  proposalId: text('proposal_id').primaryKey().references(() => proposals.id, { onDelete: 'cascade' }),
+  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  plan: jsonb('plan').notNull(),
+  updatedBy: text('updated_by').notNull().references(() => users.id),
+  updatedAt: epochMs('updated_at').notNull(),
+});
+
 export const taskPublications = pgTable('task_publications', {
   id: text('id').primaryKey(),
   projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
@@ -856,6 +865,7 @@ export const schema = {
   proposalRevisions,
   tasks,
   taskRevisions,
+  taskPublicationDrafts,
   taskPublications,
   taskPublicationEntries,
   buildSlots,
@@ -909,6 +919,7 @@ export const TENANT_TABLES = [
   'proposal_revisions',
   'tasks',
   'task_revisions',
+  'task_publication_drafts',
   'task_publications',
   'task_publication_entries',
   'build_slots',

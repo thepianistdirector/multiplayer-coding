@@ -350,6 +350,7 @@ export default async function ProposalPage({
                 <dd>{NEXT_LINE[status] ?? 'Nothing further.'}</dd>
               </dl>
 
+              {canMaintain ? <p className="mt-3"><Link className="td-btn td-btn-sm" href={`/p/${projectSlug}/proposals/${proposalId}/tasks`}>{publication ? 'Open submitted task plan' : status === 'DISCUSSION' ? 'Prepare task plan and waves' : 'View saved task plan'}</Link></p> : null}
               {publication ? <div className="td-box mt-3">
                 <p className="td-box-title">Linked task publication</p>
                 <p className="td-box-text">This frozen task set implements {optionLabel(options, publication.optionKey)} ({publication.optionKey}). A recorded passing review is required before voting. Approval of this exact option publishes the tasks.</p>

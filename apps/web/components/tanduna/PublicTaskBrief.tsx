@@ -193,8 +193,8 @@ export function PublicTaskBrief({ project, task, publication }: { project: Proje
               <Fact label="Task ID">
                 <code className={styles.mono}>{task.id}</code>
               </Fact>
-              <Fact label="Wave" empty>
-                Unassigned
+              <Fact label="Wave" empty={!publication?.wave}>
+                {publication?.wave ? `${publication.wave.position}. ${publication.wave.name}` : 'Unassigned — no wave was recorded.'}
               </Fact>
               {publication?.roadmapPosition != null ? (
                 <Fact label="Roadmap position">{publication.roadmapPosition}</Fact>
