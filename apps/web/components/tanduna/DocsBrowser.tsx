@@ -1,0 +1,95 @@
+import Link from 'next/link';
+import { BETA_POLICY, DOCS_QUICKSTART, MCP_STATUS, searchDocumentation } from '../../lib/docs-reference';
+import { guideHref } from './GuideContent';
+import { Icon } from './Icon';
+import styles from './DocsBrowser.module.css';
+
+export function DocsBrowser({ query = '' }: { query?: string }) {
+  const { guides, tools } = searchDocumentation(query);
+  const searching = Boolean(query.trim());
+  const count = guides.length + tools.length;
+  return (
+    <main className={styles.page}>
+      <header className={styles.header}>
+        <p className={styles.eyebrow}>Tanduna docs</p>
+        <h1>Build together, one task at a time.</h1>
+        <p className={styles.lede}>Find your next step, from joining a project to working with your agent.</p>
+        <nav aria-label="Documentation shortcuts" className={styles.links}>
+          <a href={searching ? '/docs#guides' : '#guides'}>Guides</a><a href={searching ? '/docs#mcp' : '#mcp'}>MCP reference</a><a href="/llms-full.txt">Plain Markdown</a>
+        </nav>
+      </header>
+      <form action="/docs" method="get" role="search" className={styles.search}>
+        <label htmlFor="docs-query">Search guides and tools</label>
+        <div className={styles.searchRow}>
+          <input key={query} id="docs-query" name="q" type="search" defaultValue={query} placeholder="Try voting, task brief or MCP" />
+          <button className="td-btn td-btn-primary" type="submit">Search</button>
+          {searching ? <Link className="td-btn" href="/docs">Clear</Link> : null}
+        </div>
+      </form>
+      {searching ? (
+        <p className={styles.result} role="status">{count} {count === 1 ? 'result' : 'results'} for “{query}”</p>
+      ) : (
+        <section className={styles.section} aria-labelledby="quickstart-title">
+          <h2 id="quickstart-title">Quickstart</h2>
+          <ol className={styles.quickstart}>
+            {DOCS_QUICKSTART.map((step, index) => (
+              <li key={step.title}>
+                <span className={styles.number}>{index + 1}</span>
+                <h3>{step.title}</h3><p>{step.body}</p>
+                <Link href={step.href}>{step.action} <Icon name="arrow-right" size={13} /></Link>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {count === 0 ? (
+        <div className={styles.empty}>
+          <h2>No matching guides or tools.</h2>
+          <p>Try a shorter phrase such as “vote”, “claim” or “projects”.</p>
+          <Link href="/docs" className="td-btn">Show all documentation</Link>
+        </div>
+      ) : null}
+      {guides.length > 0 ? (
+        <section id="guides" className={styles.section} aria-labelledby="guides-title">
+          <h2 id="guides-title">Guides</h2>
+          <ul className={styles.guides}>
+            {guides.map((guide) => (
+              <li key={guide.slug}>
+                <Link href={guideHref(guide.slug)}><Icon name={guide.icon} size={18} /><span><strong>{guide.title}</strong><span>{guide.short}</span></span><Icon name="arrow-right" size={15} /></Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {tools.length > 0 ? (
+        <section id="mcp" className={styles.section} aria-labelledby="mcp-title">
+          <h2 id="mcp-title">MCP tool reference <span className={styles.badge}>Beta</span></h2>
+          <p>{MCP_STATUS}</p>
+          <div className={styles.links}><Link href="/guide/connect-through-mcp">Set up MCP <Icon name="arrow-right" size={13} /></Link><a href="/llms-full.txt">Tool schemas in Markdown</a></div>
+          <p className={styles.endpoint}>Endpoint <code>https://tanduna.com/api/mcp</code></p>
+          <ul className={styles.tools}>
+            {tools.map((tool) => (
+              <li key={tool.name}>
+                <details>
+                  <summary><code>{tool.name}</code><span className={styles.badge}>{tool.annotations.readOnlyHint ? 'Read' : 'Write'}</span></summary>
+                  <p>{tool.description}</p>
+                  <p className={styles.inputLabel}>Input schema</p>
+                  <pre tabIndex={0} aria-label={`${tool.name} input schema`}><code>{JSON.stringify(tool.inputSchema, null, 2)}</code></pre>
+                </details>
+              </li>
+            ))}
+          </ul>
+          <p className={styles.note}>Use returned project and task IDs. Read a task before updating it: the MCP update tool replaces its complete revision fields. Claim and release tasks in the web workspace.</p>
+        </section>
+      ) : null}
+      {!searching ? (
+        <section className={styles.section} aria-labelledby="beta-title">
+          <h2 id="beta-title">During beta</h2>
+          <p>{BETA_POLICY}</p>
+          <p>Campaigns require a public GitHub repository and an established open-source license. Capacity pledging, automatic execution and confirmed-contribution voting credit are upcoming. GitHub remains the record for code and reviews.</p>
+          <nav className={styles.links} aria-label="Agent documentation"><a href="/llms.txt">Agent index</a><a href="/llms-full.txt">Full Markdown reference</a><Link href="/guide">All guides</Link></nav>
+        </section>
+      ) : null}
+    </main>
+  );
+}

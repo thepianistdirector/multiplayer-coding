@@ -1,0 +1,52 @@
+.page { max-width: 1040px; margin: 0 auto; padding: 48px 32px 88px; min-width: 0; }
+.header { max-width: 740px; }
+.eyebrow { color: var(--accent-secondary); font-size: 13px; margin: 0 0 12px; }
+.header h1 { font-size: clamp(30px, 4vw, 44px); line-height: 1.12; letter-spacing: -0.03em; font-weight: 510; text-wrap: balance; }
+.lede { margin-top: 16px; font-size: 17px; color: var(--text-secondary); }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 16px; font-size: 13px; }
+.links a, .quickstart a { display: inline-flex; align-items: center; gap: 5px; color: var(--text-primary); text-decoration: underline; text-underline-offset: 4px; }
+.search { margin-top: 32px; padding: 20px 0; border-block: 1px solid var(--border-subtle); }
+.search label { display: block; margin-bottom: 10px; font-size: 13px; color: var(--text-secondary); }
+.searchRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.search input { flex: 1 1 260px; min-width: 0; width: 100%; border: 1px solid var(--border-strong); border-radius: 8px; padding: 10px 12px; color: var(--text-primary); background: var(--bg-canvas); font-size: 15px; }
+.page :is(a, button, input, summary, pre):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
+.section { margin-top: 36px; scroll-margin-top: 80px; }
+.section h2, .empty h2 { font-size: 20px; font-weight: 510; margin-bottom: 12px; }
+.section > p, .empty p { color: var(--text-secondary); line-height: 1.6; font-size: 14px; max-width: 80ch; }
+.section > p + p { margin-top: 10px; }
+.quickstart { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; list-style: none; padding: 0; }
+.quickstart li { min-width: 0; }
+.number { display: block; color: var(--text-muted); font-size: 12px; font-family: var(--font-mono); margin-bottom: 12px; }
+.quickstart h3 { font-size: 15px; font-weight: 510; }
+.quickstart p { color: var(--text-secondary); font-size: 14px; line-height: 1.6; margin: 8px 0 12px; }
+.quickstart a { font-size: 13px; }
+.guides, .tools { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--border-subtle); }
+.guides li, .tools li { border-bottom: 1px solid var(--border-subtle); }
+.guides a { display: flex; align-items: center; gap: 16px; padding: 18px 6px; text-decoration: none; }
+.guides a:hover { background: var(--bg-hover); }
+.guides a > span { flex: 1; min-width: 0; }
+.guides svg { flex: none; color: var(--text-muted); }
+.guides strong { display: block; color: var(--text-primary); font-size: 15px; font-weight: 510; }
+.guides span span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.badge { display: inline-block; padding: 2px 7px; border: 1px solid var(--border-subtle); border-radius: 5px; color: var(--text-muted); font-size: 11px; line-height: 1.5; font-weight: 400; vertical-align: middle; }
+.endpoint { margin: 20px 0 12px; }
+.endpoint code { display: inline-block; overflow-wrap: anywhere; font-size: 13px; color: var(--text-primary); }
+.tools summary { padding: 14px 4px; cursor: pointer; color: var(--text-primary); overflow-wrap: anywhere; font-size: 12px; }
+.tools summary code { font-family: var(--font-mono); font-size: 13px; margin-right: 8px; }
+.tools details > p { margin: 0 4px 12px; color: var(--text-secondary); font-size: 13px; line-height: 1.6; }
+.tools details > .inputLabel { font-size: 12px; margin-bottom: 6px; }
+.tools pre { padding: 14px; margin: 0 4px 16px; max-width: 100%; overflow: auto; background: var(--bg-canvas); border: 1px solid var(--border-subtle); border-radius: 8px; font-size: 12px; line-height: 1.6; }
+.section > .note { margin-top: 14px; font-size: 12px; color: var(--text-muted); }
+.result { margin-top: 18px; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.empty { padding: 36px 0; }
+.empty a { margin-top: 16px; }
+@media (max-width: 650px) {
+  .page { padding: 28px 16px 64px; }
+  .quickstart { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .quickstart li { padding-left: 28px; position: relative; }
+  .number { position: absolute; left: 0; top: 2px; }
+  .guides a { gap: 10px; }
+  .guides span span { font-size: 13px; }
+  .search input { flex-basis: 100%; }
+  .lede { font-size: 15px; }
+}
