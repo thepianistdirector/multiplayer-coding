@@ -41,10 +41,7 @@ export function canEnumerateInSearch(project: ProjectAccessInput, viewer: Viewer
 
 export function assertCanViewProject(project: ProjectAccessInput, viewer: Viewer): void {
   if (!canViewProject(project, viewer)) {
-    throw new DomainError(
-      project.visibility === 'PRIVATE' ? 'PRIVATE_PROJECT' : 'NOT_FOUND',
-      'Project not found',
-    );
+    throw new DomainError('NOT_FOUND', 'Project not found');
   }
 }
 

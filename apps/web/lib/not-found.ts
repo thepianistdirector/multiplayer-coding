@@ -1,10 +1,10 @@
 import { notFound } from 'next/navigation';
-import { DomainError } from '@multiplayer/domain';
+import { isDomainError, type DomainError } from '@multiplayer/domain';
 
 const COLLAPSED_AUTH_CODES = new Set(['PRIVATE_PROJECT', 'FORBIDDEN', 'NOT_FOUND']);
 
 export function isCollapsibleAuthError(error: unknown): error is DomainError {
-  return error instanceof DomainError && COLLAPSED_AUTH_CODES.has(error.code);
+  return isDomainError(error) && COLLAPSED_AUTH_CODES.has(error.code);
 }
 
 /** Private, forbidden, and missing resources are indistinguishable: generic 404. */

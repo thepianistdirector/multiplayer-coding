@@ -10,9 +10,12 @@ describe('onboarding username claim', () => {
       code: 'mock-code:onboarder',
     });
     expect(session.user.usernameClaimedAt).toBeNull();
-    const claimed = await app.claimUsername(session.user.id, ' OnBoarder ');
-    expect(claimed.username).toBe('onboarder');
+    const claimed = await app.claimUsername(session.token, ' FreshHandle ');
+    expect(claimed.username).toBe('freshhandle');
     expect(claimed.usernameClaimedAt).toEqual(expect.any(Number));
+    // Ordinary OAuth profile text is not a transfer marker and must remain custom.
+    expect(claimed.displayName).toBe('onboarder');
+    expect(claimed.bio).toBe('onboarder on MULTIPLAYER');
   });
 
   it('rejects reserved, invalid, and case-insensitive collisions with the documented errors', async () => {
@@ -29,27 +32,27 @@ describe('onboarding username claim', () => {
       code: 'mock-code:claimer',
     });
 
-    await expect(app.claimUsername(session.user.id, 'admin')).rejects.toMatchObject({
+    await expect(app.claimUsername(session.token, 'admin')).rejects.toMatchObject({
       code: 'CONFLICT',
       message: 'Username unavailable',
     });
-    await expect(app.claimUsername(session.user.id, 'x')).rejects.toMatchObject({
+    await expect(app.claimUsername(session.token, 'x')).rejects.toMatchObject({
       code: 'INVALID_STATE',
       message: 'Invalid username',
     });
-    await expect(app.claimUsername(session.user.id, '1starts_with_digit')).rejects.toMatchObject({
+    await expect(app.claimUsername(session.token, '1starts_with_digit')).rejects.toMatchObject({
       code: 'INVALID_STATE',
       message: 'Invalid username',
     });
-    await expect(app.claimUsername(session.user.id, 'has space')).rejects.toMatchObject({
+    await expect(app.claimUsername(session.token, 'has space')).rejects.toMatchObject({
       code: 'INVALID_STATE',
       message: 'Invalid username',
     });
-    await expect(app.claimUsername(session.user.id, 'a'.repeat(25))).rejects.toMatchObject({
+    await expect(app.claimUsername(session.token, 'a'.repeat(25))).rejects.toMatchObject({
       code: 'INVALID_STATE',
       message: 'Invalid username',
     });
-    await expect(app.claimUsername(session.user.id, 'Casey')).rejects.toMatchObject({
+    await expect(app.claimUsername(session.token, 'Casey')).rejects.toMatchObject({
       code: 'CONFLICT',
       message: 'Username unavailable',
     });
@@ -62,8 +65,8 @@ describe('onboarding username claim', () => {
       state: started.state,
       code: 'mock-code:double',
     });
-    await app.claimUsername(session.user.id, 'firstclaim');
-    await expect(app.claimUsername(session.user.id, 'secondclaim')).rejects.toMatchObject({
+    await app.claimUsername(session.token, 'firstclaim');
+    await expect(app.claimUsername(session.token, 'secondclaim')).rejects.toMatchObject({
       code: 'CONFLICT',
     });
   });

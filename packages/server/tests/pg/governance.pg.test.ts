@@ -183,19 +183,19 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(
       harness.app.createProposal('usr_out', priv.id, 'Nope', 'Nope'),
-    ).rejects.toMatchObject({ code: 'PRIVATE_PROJECT' });
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
     await expect(harness.app.openVote('usr_out', publicProposal.id)).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });
     await expect(harness.app.openVote('usr_out', privateProposal.id)).rejects.toMatchObject({
-      code: 'PRIVATE_PROJECT',
+      code: 'NOT_FOUND',
     });
     await expect(harness.app.vote('usr_out', publicProposal.id, 'yes')).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });
     await expect(harness.app.decideProposal('usr_out', privateProposal.id, true)).rejects.toMatchObject(
-      { code: 'PRIVATE_PROJECT' },
+      { code: 'NOT_FOUND' },
     );
     await expect(harness.app.openVote('usr_owner', 'prp_missing')).rejects.toMatchObject({
       code: 'NOT_FOUND',
@@ -350,6 +350,7 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
     });
 
     await harness.app.applyCapacityPass('usr_owner', project.id);
+    expect((await harness.app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(15);
     const sixth = await harness.app.activateBuildSlot('usr_owner', project.id, 'slot-6');
     expect(sixth.status).toBe('ACTIVE');
     expect(sixth.title).toBe('slot-6');
@@ -388,16 +389,16 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
       message: 'Task not found',
     });
     await expect(harness.app.getScopedTask(priv.slug, secret.id, 'usr_out')).rejects.toMatchObject({
-      code: 'PRIVATE_PROJECT',
+      code: 'NOT_FOUND',
     });
     await expect(harness.app.getScopedTask(priv.slug, secret.id, null)).rejects.toMatchObject({
-      code: 'PRIVATE_PROJECT',
+      code: 'NOT_FOUND',
     });
     await expect(harness.app.getScopedProposal(priv.slug, secretProp.id, 'usr_out')).rejects.toMatchObject(
-      { code: 'PRIVATE_PROJECT' },
+      { code: 'NOT_FOUND' },
     );
     await expect(harness.app.getScopedBuildSlot(priv.slug, secretSlot.id, 'usr_out')).rejects.toMatchObject(
-      { code: 'PRIVATE_PROJECT' },
+      { code: 'NOT_FOUND' },
     );
 
     const allowed = await harness.app.getScopedTask(priv.slug, secret.id, 'usr_owner');
@@ -407,7 +408,7 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
     });
   });
 
-  it('rejects private-channel writes from outsiders with PRIVATE_PROJECT', async () => {
+  it('rejects private-channel writes from outsiders without disclosing existence', async () => {
     await seedActors(harness);
     const priv = await harness.app.createProject(
       'usr_owner',
@@ -415,7 +416,7 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
     );
     const channelId = await generalChannel(harness.owner, priv.id);
     await expect(harness.app.postMessage('usr_out', channelId, 'leak')).rejects.toMatchObject({
-      code: 'PRIVATE_PROJECT',
+      code: 'NOT_FOUND',
     });
   });
 });

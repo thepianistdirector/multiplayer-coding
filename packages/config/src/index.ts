@@ -1,8 +1,22 @@
+export const DEFAULT_ANALYTICS_TIMEOUT_MS = 2_000;
+export const MAX_ANALYTICS_TIMEOUT_MS = 10_000;
+
+export type AnalyticsConfig =
+  | { mode: 'disabled' }
+  | {
+      mode: 'posthog';
+      host: string;
+      projectToken: string;
+      timeoutMs: number;
+    };
+
 export interface AppConfig {
   appName: string;
   appUrl: string;
   appEnv: string;
   authMode: 'local' | 'supabase';
+  supabaseUrl: string;
+  supabasePublishableKey: string;
   persistenceMode: 'file' | 'memory' | 'postgres';
   dataDir: string;
   githubMode: 'mock' | 'live';
@@ -17,6 +31,7 @@ export interface AppConfig {
   localSessionSecret: string;
   platformSigningKey: string;
   runnerGatewaySigningKey: string;
+  analytics: AnalyticsConfig;
 }
 
 const UNSUPPORTED_LIVE_MODES: Array<{
@@ -26,7 +41,6 @@ const UNSUPPORTED_LIVE_MODES: Array<{
   { label: 'GITHUB_MODE=live', isSet: (config) => config.githubMode === 'live' },
   { label: 'BILLING_MODE=live', isSet: (config) => config.billingMode === 'live' },
   { label: 'STORAGE_MODE=r2', isSet: (config) => config.storageMode === 'r2' },
-  { label: 'AUTH_MODE=supabase', isSet: (config) => config.authMode === 'supabase' },
   { label: 'AUTH_EMAIL_MODE=live', isSet: (config) => config.authEmailMode === 'live' },
 ];
 
@@ -38,12 +52,68 @@ function csvOrigins(value: string | undefined): string[] {
     .filter((item) => item.length > 0);
 }
 
+function requiredAnalyticsValue(
+  env: NodeJS.Dict<string>,
+  key: 'POSTHOG_HOST' | 'POSTHOG_PROJECT_TOKEN',
+): string {
+  const value = env[key]?.trim();
+  if (!value) {
+    throw new Error(`ANALYTICS_MODE=posthog requires ${key}`);
+  }
+  return value;
+}
+
+function normalizePostHogHost(value: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error('POSTHOG_HOST must be an absolute HTTP(S) URL');
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error('POSTHOG_HOST must be an absolute HTTP(S) URL');
+  }
+  return parsed.href.replace(/\/+$/, '');
+}
+
+function analyticsTimeout(value: string | undefined): number {
+  if (value === undefined) return DEFAULT_ANALYTICS_TIMEOUT_MS;
+  const timeoutMs = Number(value);
+  if (
+    !Number.isSafeInteger(timeoutMs) ||
+    timeoutMs <= 0 ||
+    timeoutMs > MAX_ANALYTICS_TIMEOUT_MS
+  ) {
+    throw new Error(
+      `ANALYTICS_TIMEOUT_MS must be an integer between 1 and ${MAX_ANALYTICS_TIMEOUT_MS}`,
+    );
+  }
+  return timeoutMs;
+}
+
+function loadAnalyticsConfig(env: NodeJS.Dict<string>): AnalyticsConfig {
+  const mode = env.ANALYTICS_MODE?.trim() || 'disabled';
+  if (mode === 'disabled') return { mode: 'disabled' };
+  if (mode !== 'posthog') {
+    throw new Error('ANALYTICS_MODE must be disabled or posthog');
+  }
+  return {
+    mode,
+    host: normalizePostHogHost(requiredAnalyticsValue(env, 'POSTHOG_HOST')),
+    projectToken: requiredAnalyticsValue(env, 'POSTHOG_PROJECT_TOKEN'),
+    timeoutMs: analyticsTimeout(env.ANALYTICS_TIMEOUT_MS),
+  };
+}
+
 export function loadConfig(env: NodeJS.Dict<string> = process.env): AppConfig {
   return {
     appName: env.NEXT_PUBLIC_APP_NAME ?? 'MULTIPLAYER',
     appUrl: env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
     appEnv: env.APP_ENV ?? 'development',
     authMode: env.AUTH_MODE === 'supabase' ? 'supabase' : 'local',
+    supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL ?? env.SUPABASE_URL ?? '',
+    supabasePublishableKey:
+      env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? env.SUPABASE_PUBLISHABLE_KEY ?? '',
     persistenceMode:
       env.PERSISTENCE_MODE === 'postgres'
         ? 'postgres'
@@ -67,6 +137,7 @@ export function loadConfig(env: NodeJS.Dict<string> = process.env): AppConfig {
     localSessionSecret: env.LOCAL_SESSION_SECRET ?? 'dev-only-change-me-to-32-bytes-min!!',
     platformSigningKey: env.PLATFORM_SIGNING_KEY ?? 'dev-platform-signing-key-32b!!',
     runnerGatewaySigningKey: env.RUNNER_GATEWAY_SIGNING_KEY ?? 'dev-runner-gateway-signing-key',
+    analytics: loadAnalyticsConfig(env),
   };
 }
 
@@ -95,9 +166,10 @@ export function assertProductionConfig(config: AppConfig, env: NodeJS.Dict<strin
     console.warn(message);
   }
 
-  assertLiveGitHubSecrets(config);
+  if (config.authMode === 'local') assertLiveGitHubSecrets(config);
 
   if (config.appEnv !== 'production') return;
+
   const required = [
     'NEXT_PUBLIC_APP_URL',
     'APP_ENCRYPTION_KEY',
@@ -108,10 +180,35 @@ export function assertProductionConfig(config: AppConfig, env: NodeJS.Dict<strin
   if (missing.length > 0) {
     throw new Error(`Missing required production environment: ${missing.join(', ')}`);
   }
+
+  // Fail closed on a mock identity provider.
+  //
+  // The mock GitHub provider accepts `mock-code:<login>` as proof of identity, so
+  // a production deployment left on the default AUTH_GITHUB_MODE=mock hands a
+  // session to anyone who names a login. assertLiveGitHubSecrets only validated
+  // credentials once live was already selected, which is the wrong direction: the
+  // dangerous configuration is the default one.
+  if (config.authMode === 'supabase') {
+    const missingSupabase = [
+      !config.supabaseUrl ? 'NEXT_PUBLIC_SUPABASE_URL' : null,
+      !config.supabasePublishableKey ? 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY' : null,
+    ].filter((key): key is string => key != null);
+    if (missingSupabase.length > 0) {
+      throw new Error(`AUTH_MODE=supabase requires ${missingSupabase.join(' and ')}`);
+    }
+  } else if (config.authGitHubMode === 'mock') {
+    throw new Error('Production requires AUTH_GITHUB_MODE=live');
+  }
   if (config.localSessionSecret.startsWith('dev-')) {
     throw new Error('LOCAL_SESSION_SECRET must be rotated for production');
   }
   if (config.persistenceMode !== 'postgres' || !env.DATABASE_URL) {
     throw new Error('Production requires PERSISTENCE_MODE=postgres and DATABASE_URL');
+  }
+  // A no-op transport cannot be treated as successful in production. Until a
+  // live provider is configured, refusing to boot is the only truthful behavior:
+  // otherwise auth requests appear successful while no link can be delivered.
+  if (config.authMode === 'local' && config.authEmailMode === 'mock') {
+    throw new Error('Production requires AUTH_EMAIL_MODE=live');
   }
 }

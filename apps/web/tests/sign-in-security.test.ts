@@ -28,6 +28,12 @@ function signInRequest(
   });
 }
 
+function independentlyBrandedError(code: string, message: string): Error {
+  const error = Object.assign(new Error(message), { name: 'DomainError', code, details: {} });
+  Object.defineProperty(error, Symbol.for('@multiplayer/domain/DomainError'), { value: true });
+  return error;
+}
+
 test('eleventh sign-in attempt is 429', async () => {
   const key = '203.0.113.9:alice@local.test';
   for (let i = 0; i < SIGN_IN_RATE_LIMIT; i += 1) {
@@ -131,10 +137,40 @@ test('cross-origin sign-in is 403', async () => {
   ).toThrow(OriginError);
 });
 
+test('sign-in maps a domain error from another module copy', async () => {
+  const error = independentlyBrandedError('UNAUTHORIZED', 'Invalid credentials');
+  const app = { signIn: async () => Promise.reject(error) };
+
+  const response = await handleSignInRequest(
+    signInRequest('http://localhost:3000', 'foreign-domain-error@local.test'),
+    app as never,
+    async () => {},
+  );
+
+  expect(response.status).toBe(401);
+  await expect(response.json()).resolves.toEqual({
+    error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' },
+  });
+});
+
+test('sign-in propagates an unbranded domain-shaped error', async () => {
+  const error = Object.assign(new Error('Invalid credentials'), { name: 'DomainError', code: 'UNAUTHORIZED' });
+  const app = { signIn: async () => Promise.reject(error) };
+
+  await expect(
+    handleSignInRequest(
+      signInRequest('http://localhost:3000', 'unbranded-error@local.test'),
+      app as never,
+      async () => {},
+    ),
+  ).rejects.toBe(error);
+});
+
 test('successful sign-in sets a firm session cookie', async () => {
   const app = await seedApp();
   const res = await handleSignInRequest(signInRequest('http://localhost:3000'), app, async () => {});
   expect(res.status).toBe(303);
+  expect(res.headers.get('location')).toBe('/app');
   const cookie = res.headers.get('set-cookie') ?? '';
   expect(cookie).toContain(`${SESSION_COOKIE}=`);
   expect(cookie.toLowerCase()).toContain('httponly');
@@ -147,4 +183,17 @@ test('successful sign-in sets a firm session cookie', async () => {
   expect(options.path).toBe('/');
   expect(options.maxAge).toBe(SESSION_MAX_AGE_SEC);
   expect(options.secure).toBe(process.env.NODE_ENV === 'production');
+});
+
+test('sign-in keeps the browser origin when the framework normalizes the request URL', async () => {
+  const app = await seedApp();
+  const browserOrigin = 'http://127.0.0.1:3100';
+  const request = signInRequest(browserOrigin, 'alice@local.test', DEMO_PASSWORD, {
+    host: '127.0.0.1:3100',
+  });
+  const response = await handleSignInRequest(request, app, async () => {});
+  expect(response.status).toBe(303);
+  expect(response.headers.get('location')).toBe('/app');
+  expect(new URL(response.headers.get('location')!, browserOrigin).origin).toBe(browserOrigin);
+  expect(response.headers.get('set-cookie')).toContain(`${SESSION_COOKIE}=`);
 });

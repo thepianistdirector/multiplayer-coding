@@ -1,6 +1,6 @@
 import { createId, now } from '../ids.js';
 import { writeNotification } from './authz.js';
-import { withActor, type Pool, type PoolClient } from './client.js';
+import { withService, type Pool, type PoolClient } from './client.js';
 
 export const OUTBOX_TOPIC_NOTIFICATION = 'notification';
 export const OUTBOX_DRAINER_ACTOR = 'outbox';
@@ -73,7 +73,7 @@ export async function drainOutbox(
 ): Promise<DrainOutboxResult> {
   const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
   const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
-  return withActor(pool, OUTBOX_DRAINER_ACTOR, async (tx) => {
+  return withService(pool, OUTBOX_DRAINER_ACTOR, async (tx) => {
     const claimed = await tx.query(
       `SELECT id, type, payload, created_at, attempts, last_error
        FROM outbox
@@ -93,6 +93,7 @@ export async function drainOutbox(
       deadLettered: 0,
     };
     for (const job of jobs) {
+      await tx.query('SAVEPOINT outbox_job');
       try {
         await handler(job, tx);
         await tx.query(
@@ -101,8 +102,11 @@ export async function drainOutbox(
            WHERE id = $2`,
           [now(), job.id],
         );
+        await tx.query('RELEASE SAVEPOINT outbox_job');
         result.processed += 1;
       } catch (error) {
+        await tx.query('ROLLBACK TO SAVEPOINT outbox_job');
+        await tx.query('RELEASE SAVEPOINT outbox_job');
         const attempts = job.attempts + 1;
         const deadLetter = attempts >= maxAttempts;
         await tx.query(

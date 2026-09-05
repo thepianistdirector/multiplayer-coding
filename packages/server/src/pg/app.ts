@@ -1,8 +1,14 @@
-import type { Capability, ProjectRole, TaskRevisionFields } from '@multiplayer/domain';
+import type {
+  Capability,
+  ProjectRole,
+  ProposalAnalysisUpdateInput,
+  ProposalPollInput,
+  TaskRevisionFields,
+} from '@multiplayer/domain';
 import { defaultAdapters, type AppAdapters } from '../app.js';
-import type { AppContract } from '../contract.js';
-import type { Project } from '../models.js';
-import type { CreateLocalUserInput } from '../query-types.js';
+import type { AppContract, TrustedSeeding } from '../contract.js';
+import type { Project, TaskModelRequirement } from '../models.js';
+import type { CreateLocalUserInput, SeedUserInput } from '../query-types.js';
 import { createServicePool, serviceDatabaseUrl } from '@multiplayer/db';
 import type { PgContext, Pool } from './client.js';
 import * as auth from './auth.js';
@@ -11,6 +17,7 @@ import * as execution from './execution.js';
 import * as governance from './governance.js';
 import * as identity from './identity.js';
 import * as membership from './membership.js';
+import * as notificationTriage from './notification-triage.js';
 import * as sessions from './sessions.js';
 import * as social from './social.js';
 
@@ -20,7 +27,7 @@ export interface PgAppOptions {
   adapters?: AppAdapters;
 }
 
-export class PgApp implements AppContract {
+export class PgApp implements AppContract, TrustedSeeding {
   readonly adapters: AppAdapters;
   readonly pool: Pool;
   readonly servicePool: Pool;
@@ -44,9 +51,6 @@ export class PgApp implements AppContract {
     return explicit ?? this.leaseTokens.get(runId);
   }
 
-  snapshot() {
-    return identity.snapshot(this.ctx());
-  }
   viewer(userId: string | null) {
     return identity.viewer(this.ctx(), userId);
   }
@@ -110,6 +114,16 @@ export class PgApp implements AppContract {
   sessionUser(token: string | null) {
     return sessions.sessionUser(this.ctx(), token);
   }
+  resolveSupabaseActor(identity: import('../auth/supabase-provider.js').SupabaseVerifiedIdentity) {
+    return auth.resolveSupabaseActor(this.ctx(), identity);
+  }
+  completeSupabaseSignIn(input: {
+    identity: import('../auth/supabase-provider.js').SupabaseVerifiedIdentity;
+    ip?: string | null;
+    userAgent?: string | null;
+  }) {
+    return auth.completeSupabaseSignIn(this.ctx(), input);
+  }
   beginGitHubOAuth(input: { redirectTo?: string | null; reauthSessionToken?: string | null }) {
     return auth.beginGitHubOAuth(this.ctx(), input);
   }
@@ -128,11 +142,19 @@ export class PgApp implements AppContract {
   }) {
     return auth.beginMagicLink(this.ctx(), input);
   }
+  requestEmailVerification(sessionToken: string) {
+    return auth.requestEmailVerification(this.ctx(), sessionToken);
+  }
+
+  completeEmailVerification(input: { token: string; sessionToken: string }) {
+    return auth.completeEmailVerification(this.ctx(), input);
+  }
+
   completeMagicLink(input: { token: string; ip?: string | null; userAgent?: string | null }) {
     return auth.completeMagicLink(this.ctx(), input);
   }
-  claimUsername(userId: string, username: string) {
-    return auth.claimUsername(this.ctx(), userId, username);
+  claimUsername(sessionToken: string, username: string) {
+    return auth.claimUsername(this.ctx(), sessionToken, username);
   }
   listSessions(sessionToken: string) {
     return sessions.listSessions(this.ctx(), sessionToken);
@@ -204,8 +226,8 @@ export class PgApp implements AppContract {
   requestBuilder(userId: string, projectId: string) {
     return social.requestBuilder(this.ctx(), userId, projectId);
   }
-  grantBuilder(actorId: string, projectId: string, userId: string, sponsored?: boolean) {
-    return social.grantBuilder(this.ctx(), actorId, projectId, userId, sponsored);
+  grantBuilder(actorId: string, projectId: string, userId: string) {
+    return social.grantBuilder(this.ctx(), actorId, projectId, userId);
   }
   sponsorBuilder(actorId: string, projectId: string, userId: string) {
     return social.sponsorBuilder(this.ctx(), actorId, projectId, userId);
@@ -217,8 +239,11 @@ export class PgApp implements AppContract {
   postMessage(userId: string, channelId: string, body: string, nonce?: string) {
     return governance.postMessage(this.ctx(), userId, channelId, body, nonce);
   }
-  createProposal(userId: string, projectId: string, title: string, body: string) {
-    return governance.createProposal(this.ctx(), userId, projectId, title, body);
+  createProposal(userId: string, projectId: string, title: string, body: string, poll?: ProposalPollInput) {
+    return governance.createProposal(this.ctx(), userId, projectId, title, body, poll);
+  }
+  updateProposalAnalysis(userId: string, proposalId: string, input: ProposalAnalysisUpdateInput) {
+    return governance.updateProposalAnalysis(this.ctx(), userId, proposalId, input);
   }
   openVote(userId: string, proposalId: string) {
     return governance.openVote(this.ctx(), userId, proposalId);
@@ -235,6 +260,15 @@ export class PgApp implements AppContract {
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields) {
     return governance.updateTask(this.ctx(), userId, taskId, fields);
   }
+  claimTask(userId: string, taskId: string, note?: string | null) {
+    return governance.claimTask(this.ctx(), userId, taskId, note);
+  }
+  releaseTaskClaim(userId: string, taskId: string) {
+    return governance.releaseTaskClaim(this.ctx(), userId, taskId);
+  }
+  setTaskModelRequirement(userId: string, taskId: string, requirement: TaskModelRequirement | null) {
+    return governance.setTaskModelRequirement(this.ctx(), userId, taskId, requirement);
+  }
   activateBuildSlot(userId: string, projectId: string, title: string, taskId?: string | null) {
     return governance.activateBuildSlot(this.ctx(), userId, projectId, title, taskId);
   }
@@ -243,6 +277,9 @@ export class PgApp implements AppContract {
   }
   getScopedTask(projectSlug: string, taskId: string, userId: string | null) {
     return governance.getScopedTask(this.ctx(), projectSlug, taskId, userId);
+  }
+  getTaskWorkBrief(projectSlug: string, taskId: string, viewerId: string | null) {
+    return governance.getTaskWorkBrief(this.ctx(), projectSlug, taskId, viewerId);
   }
   getScopedProposal(projectSlug: string, proposalId: string, userId: string | null) {
     return governance.getScopedProposal(this.ctx(), projectSlug, proposalId, userId);
@@ -342,6 +379,9 @@ export class PgApp implements AppContract {
   registerJamTeam(userId: string, jamId: string, name: string, projectId: string) {
     return economy.registerJamTeam(this.ctx(), userId, jamId, name, projectId);
   }
+  listOwnJamTeams(userId: string, jamId: string) {
+    return economy.listOwnJamTeams(this.ctx(), userId, jamId);
+  }
   submitJam(userId: string, teamId: string, title: string, demoUrl: string) {
     return economy.submitJam(this.ctx(), userId, teamId, title, demoUrl);
   }
@@ -352,11 +392,24 @@ export class PgApp implements AppContract {
     return economy.jamGallery(this.ctx(), jamId);
   }
   inbox(userId: string) {
-    return economy.inbox(this.ctx(), userId);
+    return notificationTriage.inbox(this.ctx(), userId);
+  }
+  queryInbox(userId: string, query?: import('../query-types.js').InboxQuery) {
+    return notificationTriage.queryInbox(this.ctx(), userId, query);
+  }
+  markNotificationRead(userId: string, notificationId: string, read: boolean) {
+    return notificationTriage.markNotificationRead(this.ctx(), userId, notificationId, read);
+  }
+  archiveNotifications(userId: string, notificationIds: readonly string[]) {
+    return notificationTriage.archiveNotifications(this.ctx(), userId, notificationIds);
   }
 
   createLocalUser(input: CreateLocalUserInput) {
     return identity.createLocalUser(this.ctx(), input);
+  }
+
+  createSeedUser(input: SeedUserInput) {
+    return identity.createSeedUser(this.ctx(), input);
   }
   createRelease(userId: string, projectId: string, input: { title: string; tag: string; body: string }) {
     return economy.createRelease(this.ctx(), userId, projectId, input);
@@ -429,6 +482,9 @@ export class PgApp implements AppContract {
   }
   listPublicProjectOverview(projectSlug: string, viewerId: string | null) {
     return economy.listPublicProjectOverview(this.ctx(), projectSlug, viewerId);
+  }
+  getProjectCampaignContent(projectSlug: string, viewerId: string | null) {
+    return economy.getProjectCampaignContent(this.ctx(), projectSlug, viewerId);
   }
   listOrganizationMembers(orgSlug: string, viewerId: string | null) {
     return identity.listOrganizationMembers(this.ctx(), orgSlug, viewerId);

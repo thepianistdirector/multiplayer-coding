@@ -31,7 +31,10 @@ describe('password hashing', () => {
       bio: '',
       locale: 'en',
       isPlatformAdmin: false,
+      isJamHost: false,
       createdAt: 1,
+      usernameClaimedAt: 1,
+      emailVerifiedAt: null,
     });
     expect(stored).not.toContain(password);
     await expect(app.signIn('t@local.test', 'nope')).rejects.toThrow(DomainError);

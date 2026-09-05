@@ -1,8 +1,11 @@
 #!/usr/bin/env node
-import { pathToFileURL } from 'node:url';
+import { register } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
 
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+register(new URL('./typescript-loader.mjs', import.meta.url), import.meta.url);
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const persistence =
   process.env.PERSISTENCE_MODE === 'postgres' ||
   (Boolean(process.env.DATABASE_URL) &&
@@ -17,12 +20,15 @@ if (persistence === 'postgres') {
   const db = await import(pathToFileURL(path.join(root, 'packages/db/src/index.ts')).href);
   const server = await import(pathToFileURL(path.join(root, 'packages/server/src/index.ts')).href);
   const owner = db.createPool(url);
-  await db.migrate(owner);
+  try {
+    await db.migrate(owner);
+  } finally {
+    await owner.end();
+  }
   const app = new server.PgApp({
     pool: db.createPool(db.appDatabaseUrl(url)),
     servicePool: db.createServicePool(url),
   });
-  await owner.end();
   try {
     await server.seedApp(app);
   } finally {

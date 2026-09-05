@@ -171,9 +171,9 @@ function asGrantValue(value: unknown): number | boolean {
   throw new DomainError('INVALID_STATE', 'Invalid entitlement value');
 }
 
-/** Columns `app_user` may SELECT on `users` (password_hash is revoked). */
+/** Safe application projection returned by self/service user helpers. */
 export const USER_PROFILE_COLUMNS =
-  'id, email, username, display_name, bio, locale, is_platform_admin, is_jam_host, created_at';
+  'id, email, username, display_name, bio, locale, is_platform_admin, is_jam_host, created_at, username_claimed_at, email_verified_at';
 
 export function mapUser(row: Record<string, unknown>): User {
   const locale = asText(row.locale, 'locale');
@@ -182,12 +182,15 @@ export function mapUser(row: Record<string, unknown>): User {
     email: asText(row.email, 'email'),
     username: asText(row.username, 'username'),
     displayName: asText(row.display_name, 'displayName'),
-    passwordHash: typeof row.password_hash === 'string' ? row.password_hash : '',
     bio: asText(row.bio, 'bio'),
     locale: locale === 'es' ? 'es' : 'en',
     isPlatformAdmin: asBoolean(row.is_platform_admin),
     isJamHost: asBoolean(row.is_jam_host),
     createdAt: asEpoch(row.created_at),
+    // The onboarding gate reads this through sessionUser(); dropping it here
+    // made every Postgres user look unclaimed (spec §3.3).
+    usernameClaimedAt: asEpochOrNull(row.username_claimed_at),
+    emailVerifiedAt: asEpochOrNull(row.email_verified_at),
   };
 }
 
@@ -231,13 +234,12 @@ export function mapProjectMember(row: Record<string, unknown>): ProjectMember {
   };
 }
 
-export function mapInvite(row: Record<string, unknown>): ProjectInvite {
+export function mapInvite(row: Record<string, unknown>): Omit<ProjectInvite, 'token'> {
   return {
     id: asText(row.id, 'id'),
     projectId: asText(row.project_id, 'projectId'),
     email: asText(row.email, 'email'),
     role: asProjectRole(asText(row.role, 'role')),
-    token: asText(row.token, 'token'),
     createdAt: asEpoch(row.created_at),
   };
 }
@@ -271,7 +273,7 @@ export async function setActor(tx: PoolClient, userId: string | null): Promise<v
 }
 
 export async function findUser(tx: PoolClient, userId: string): Promise<User | null> {
-  const result = await tx.query(`SELECT ${USER_PROFILE_COLUMNS} FROM users WHERE id = $1`, [userId]);
+  const result = await tx.query('SELECT * FROM lookup_user_for_actor($1, false)', [userId]);
   const row = result.rows[0] as Record<string, unknown> | undefined;
   return row ? mapUser(row) : null;
 }
@@ -281,10 +283,10 @@ export async function loadUser(
   userId: string,
   options?: { forUpdate?: boolean },
 ): Promise<User> {
-  const sql = options?.forUpdate
-    ? `SELECT ${USER_PROFILE_COLUMNS} FROM users WHERE id = $1 FOR UPDATE`
-    : `SELECT ${USER_PROFILE_COLUMNS} FROM users WHERE id = $1`;
-  const result = await tx.query(sql, [userId]);
+  const result = await tx.query('SELECT * FROM lookup_user_for_actor($1, $2)', [
+    userId,
+    options?.forUpdate === true,
+  ]);
   const row = result.rows[0] as Record<string, unknown> | undefined;
   if (!row) throw new DomainError('NOT_FOUND', 'User not found');
   return mapUser(row);
@@ -321,6 +323,25 @@ export async function lookupPasswordHashForLogin(
   );
   const hash = result.rows[0]?.lookup_password_hash_for_login;
   return typeof hash === 'string' ? hash : null;
+}
+
+/**
+ * Locks the user row and reports whether the hash still matches.
+ *
+ * Paired with lookupPasswordHashForLogin: verify against the unlocked read, then call
+ * this before issuing, so a claim transfer that commits during verification is refused
+ * rather than overtaken. Returns a boolean rather than the hash on purpose — see 0021.
+ */
+export async function lockUserLogin(
+  tx: PoolClient,
+  userId: string,
+  expectedHash: string | null,
+): Promise<boolean> {
+  const result = await tx.query<{ lock_user_login: boolean }>(
+    'SELECT lock_user_login($1, $2) AS lock_user_login',
+    [userId, expectedHash],
+  );
+  return result.rows[0]?.lock_user_login === true;
 }
 
 export async function lookupSessionUser(
@@ -364,10 +385,7 @@ export async function currentActorId(tx: PoolClient): Promise<string | null> {
   return result.rows[0]?.current_app_user ?? null;
 }
 
-export async function assertChildVisibleByGuc(
-  tx: PoolClient,
-  projectId: string,
-): Promise<void> {
+export async function assertChildVisibleByGuc(tx: PoolClient, projectId: string): Promise<void> {
   const project = await loadProjectById(tx, projectId);
   await requireViewPg(tx, await currentActorId(tx), project);
 }
@@ -404,15 +422,6 @@ export async function findOrganizationBySlug(
   return row ? mapOrganization(row) : null;
 }
 
-export async function lookupInviteByToken(
-  tx: PoolClient,
-  token: string,
-): Promise<ProjectInvite | null> {
-  const result = await tx.query('SELECT * FROM lookup_invite_by_token($1)', [token]);
-  const row = result.rows[0] as Record<string, unknown> | undefined;
-  return row ? mapInvite(row) : null;
-}
-
 export async function viewerPg(tx: PoolClient, userId: string | null): Promise<ViewerContext> {
   const user = userId ? await findUser(tx, userId) : null;
   return { userId, isPlatformAdmin: user?.isPlatformAdmin === true };
@@ -426,17 +435,16 @@ export async function projectAccessFor(
     'SELECT user_id FROM project_members WHERE project_id = $1',
     [project.id],
   );
-  const invites = await tx.query<{ email: string }>(
-    'SELECT email FROM invites WHERE project_id = $1',
-    [project.id],
-  );
-  const emails = invites.rows.map((row) => row.email);
+  // The DEFINER helper performs the email match without exposing invite or user
+  // mailbox columns to the caller.
   const inviteeUserIds = new Set<string>();
-  if (emails.length > 0) {
-    const users = await tx.query<{ id: string }>('SELECT id FROM users WHERE email = ANY($1::text[])', [
-      emails,
-    ]);
-    for (const row of users.rows) inviteeUserIds.add(row.id);
+  const actorId = await currentActorId(tx);
+  if (actorId) {
+    const matching = await tx.query<{ has_matching_project_invite: boolean }>(
+      'SELECT has_matching_project_invite($1, $2)',
+      [project.id, 'MEMBER'],
+    );
+    if (matching.rows[0]?.has_matching_project_invite === true) inviteeUserIds.add(actorId);
   }
   return {
     visibility: project.visibility,
@@ -645,13 +653,12 @@ export async function countOwnedActiveProjects(tx: PoolClient, userId: string): 
 
 export async function externalUnsponsoredBuilderCountPg(
   tx: PoolClient,
-  userId: string,
+  _userId: string,
 ): Promise<number> {
-  const result = await tx.query<{ external_unsponsored_builder_count: number | string }>(
-    'SELECT external_unsponsored_builder_count($1)',
-    [userId],
+  const result = await tx.query<{ external_unsponsored_builder_count_self: number | string }>(
+    'SELECT external_unsponsored_builder_count_self()',
   );
-  return asEpoch(result.rows[0]?.external_unsponsored_builder_count ?? 0);
+  return asEpoch(result.rows[0]?.external_unsponsored_builder_count_self ?? 0);
 }
 
 export async function countSponsoredBuilders(tx: PoolClient, projectId: string): Promise<number> {
@@ -691,7 +698,13 @@ export async function insertGrantsFromPlan(
     await tx.query(
       `INSERT INTO entitlement_grants (
          id, source, plan_key, key, value, subject_type, subject_id, starts_at, expires_at, priority
-       ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10)`,
+       ) SELECT $1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10
+       WHERE NOT EXISTS (
+         SELECT 1 FROM entitlement_grants
+          WHERE source = $2 AND plan_key = $3 AND key = $4
+            AND subject_type = $6 AND subject_id = $7
+            AND starts_at = $8 AND expires_at IS NOT DISTINCT FROM $9
+       )`,
       [
         createId('grn'),
         grant.source,
@@ -716,23 +729,22 @@ export async function writeAudit(
   entityId: string,
 ): Promise<void> {
   await tx.query(
-    `INSERT INTO audit_log (id, actor_user_id, action, entity_type, entity_id, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [createId('aud'), actorUserId, action, entityType, entityId, now()],
+    'SELECT append_audit_log($1, $2, $3, $4, $5)',
+    [createId('aud'), actorUserId, action, entityType, entityId],
   );
 }
 
 export async function userNumericEntitlementPg(
   tx: PoolClient,
-  userId: string,
+  _userId: string,
   key: string,
-  at = now(),
+  _at = now(),
 ): Promise<number | null> {
-  const result = await tx.query<{ user_numeric_entitlement: string | number | null }>(
-    'SELECT user_numeric_entitlement($1, $2, $3)',
-    [userId, key, at],
+  const result = await tx.query<{ user_numeric_entitlement_self: string | number | null }>(
+    'SELECT user_numeric_entitlement_self($1)',
+    [key],
   );
-  const value = result.rows[0]?.user_numeric_entitlement;
+  const value = result.rows[0]?.user_numeric_entitlement_self;
   if (value === null || value === undefined) return null;
   return asEpoch(value);
 }
@@ -749,21 +761,18 @@ export async function writeNotification(
     userId,
     title,
     body,
-    now(),
+    0,
   ]);
 }
 
-export async function notifyMaintainersPg(
+export async function requestBuilderAccessPg(
   tx: PoolClient,
+  userId: string,
   projectId: string,
-  body: string,
 ): Promise<void> {
-  const result = await tx.query<{ user_id: string }>(
-    `SELECT user_id FROM project_members
-     WHERE project_id = $1 AND role = ANY($2::text[])`,
-    [projectId, ['OWNER', 'ADMIN', 'MAINTAINER']],
-  );
-  for (const row of result.rows) {
-    await writeNotification(tx, row.user_id, 'Project update', body);
-  }
+  await tx.query('SELECT request_project_builder($1, $2)', [projectId, userId]);
+}
+
+export async function notifyPledgeOfferPg(tx: PoolClient, pledgeId: string): Promise<void> {
+  await tx.query('SELECT notify_pledge_offer($1)', [pledgeId]);
 }

@@ -1,5 +1,22 @@
-import type { ExecutionManifest } from '@multiplayer/domain';
-import type { LedgerEntry, Organization, Project, User } from './models.js';
+import type {
+  ExecutionManifest,
+  PollAdvisoryInput,
+  PollMode,
+  PollVoterSnapshot,
+  PollWeightPolicy,
+} from '@multiplayer/domain';
+import type {
+  LedgerEntry,
+  Notification,
+  NotificationCategory,
+  Organization,
+  Project,
+  ProjectCampaignLink,
+  ProjectCampaignStorySection,
+  TaskClaim,
+  TaskModelRequirement,
+  User,
+} from './models.js';
 
 export type { JoinRequest } from './models.js';
 
@@ -31,6 +48,27 @@ export interface ProjectJoinLinkSummary {
   revokedAt: number | null;
 }
 
+export type InboxStateFilter = 'ALL' | 'UNREAD' | 'READ' | 'ARCHIVED';
+
+export interface InboxQuery {
+  state?: InboxStateFilter;
+  category?: NotificationCategory;
+  cursor?: string | null;
+  limit?: number;
+}
+
+export interface InboxNotification extends Notification {
+  category: NotificationCategory | null;
+  targetUrl: string | null;
+  readAt: number | null;
+  archivedAt: number | null;
+}
+
+export interface InboxPage {
+  items: InboxNotification[];
+  nextCursor: string | null;
+}
+
 export interface CreateLocalUserInput {
   id?: string;
   email: string;
@@ -38,6 +76,19 @@ export interface CreateLocalUserInput {
   displayName: string;
   password: string;
   bio?: string;
+}
+
+/**
+ * Seeding-only input. Kept out of CreateLocalUserInput on purpose.
+ *
+ * Signup is a public, unauthenticated entry point, so any privilege field on its
+ * input is one careless `{ ...requestBody }` away from letting a stranger ask for
+ * `isPlatformAdmin: true` — and the request would be honoured, because nothing
+ * downstream distinguished "the seeder asked" from "the caller asked". Platform
+ * flags now travel on a separate method that no HTTP route exposes, and the
+ * database refuses them from the untrusted role regardless (0019).
+ */
+export interface SeedUserInput extends CreateLocalUserInput {
   isPlatformAdmin?: boolean;
   isJamHost?: boolean;
 }
@@ -84,6 +135,7 @@ export interface OrgMemberSummary {
 export interface MessageSummary {
   id: string;
   body: string;
+  createdAt: number;
   authorType: string;
   authorDisplayName: string;
 }
@@ -96,6 +148,8 @@ export interface TaskSummary {
   revisionHash: string;
   projectId: string;
   acceptanceCriteria: readonly string[];
+  claim: { userId: string; displayName: string; claimedAt: number; note: string | null } | null;
+  modelRequirement: TaskModelRequirement | null;
 }
 
 export interface PledgeSummary {
@@ -148,9 +202,37 @@ export interface PullSummary {
 
 export interface ProposalSummary {
   id: string;
+  authorUserId: string;
   title: string;
   body: string;
   status: string;
+  revision: number;
+  pollMode: PollMode;
+  pollPolicy: PollWeightPolicy;
+  advisory: PollAdvisoryInput | null;
+  voteOpenedAt: number | null;
+  voteSnapshot: PollVoterSnapshot[];
+}
+
+export interface ProposalOptionSummary {
+  id: string;
+  key: string;
+  label: string;
+  explanation: string;
+  estimatedTokens: {
+    min: number;
+    max: number;
+    basis: string;
+    provenance: string;
+  } | null;
+  estimatedDeveloperMinutes: {
+    min: number;
+    max: number;
+    basis: string;
+    provenance: string;
+  } | null;
+  risks: string[];
+  sortOrder: number;
 }
 
 export interface VoteSummary {
@@ -234,9 +316,19 @@ export interface ProjectProposalListView {
 export interface ScopedProposalView {
   project: Project;
   proposal: ProposalSummary;
+  options: ProposalOptionSummary[];
   votes: VoteSummary[];
   yes: number;
   no: number;
+  weightedTallies: Array<{ optionKey: string; ballots: number; weight: number }>;
+  weightedOutcome: {
+    kind: 'NO_VOTES' | 'WINNER' | 'TIE';
+    optionKeys: string[];
+    weight: number;
+  };
+  totalVotes: number;
+  totalWeight: number;
+  currentViewerWeight: number | null;
   canMaintain: boolean;
 }
 
@@ -288,6 +380,16 @@ export interface ProjectOverviewView {
   releases: ReleaseSummary[];
 }
 
+export interface ProjectCampaignContentView {
+  project: Project;
+  cover: {
+    url: string;
+    altText: string | null;
+  } | null;
+  links: ProjectCampaignLink[] | null;
+  storySections: ProjectCampaignStorySection[] | null;
+}
+
 export interface OrganizationMembersView {
   org: Organization;
   members: OrgMemberSummary[];
@@ -306,7 +408,9 @@ export function toTaskSummary(task: {
   revisionHash: string;
   projectId: string;
   fields: { acceptanceCriteria: readonly string[] };
-}): TaskSummary {
+  claim: TaskClaim | null;
+  modelRequirement: TaskModelRequirement | null;
+}, claimantDisplayName?: string): TaskSummary {
   return {
     id: task.id,
     title: task.title,
@@ -315,6 +419,13 @@ export function toTaskSummary(task: {
     revisionHash: task.revisionHash,
     projectId: task.projectId,
     acceptanceCriteria: task.fields.acceptanceCriteria,
+    claim: task.claim ? {
+      userId: task.claim.userId,
+      displayName: claimantDisplayName ?? task.claim.userId,
+      claimedAt: task.claim.claimedAt,
+      note: task.claim.note,
+    } : null,
+    modelRequirement: task.modelRequirement,
   };
 }
 
@@ -374,11 +485,30 @@ export function toPullSummary(pull: {
 
 export function toProposalSummary(proposal: {
   id: string;
+  authorUserId: string;
   title: string;
   body: string;
   status: string;
+  revision: number;
+  pollMode: PollMode;
+  pollPolicy: PollWeightPolicy;
+  advisory: PollAdvisoryInput | null;
+  voteOpenedAt: number | null;
+  voteSnapshot: PollVoterSnapshot[];
 }): ProposalSummary {
-  return { id: proposal.id, title: proposal.title, body: proposal.body, status: proposal.status };
+  return {
+    id: proposal.id,
+    authorUserId: proposal.authorUserId,
+    title: proposal.title,
+    body: proposal.body,
+    status: proposal.status,
+    revision: proposal.revision,
+    pollMode: proposal.pollMode,
+    pollPolicy: proposal.pollPolicy,
+    advisory: proposal.advisory,
+    voteOpenedAt: proposal.voteOpenedAt,
+    voteSnapshot: proposal.voteSnapshot,
+  };
 }
 
 export function toReleaseSummary(release: {

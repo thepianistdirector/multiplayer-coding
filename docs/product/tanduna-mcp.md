@@ -1,0 +1,121 @@
+# Tanduna MCP public-beta adapter
+
+Status: local implementation candidate. This document does not claim deployment, hosted OAuth readiness, or complete Tanduna coverage.
+
+## What this adapter provides
+
+`POST /api/mcp` is a stateless Streamable HTTP MCP endpoint. It implements JSON-RPC `initialize`, `ping`, `tools/list`, and `tools/call`, accepts the `notifications/initialized` notification, and returns JSON tool results as both text and `structuredContent`. `GET` and `DELETE` return `405` because this bounded server does not open server-sent event streams or allocate MCP sessions.
+
+Every JSON-RPC `POST` requires a verified Supabase bearer actor. The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
+
+The current tool surface is intentionally finite:
+
+| Tool | Behavior |
+| --- | --- |
+| `tanduna.projects.search` | Search projects visible to the actor. Empty query returns the visible discovery set. |
+| `tanduna.projects.get` | Read a visible project's saved campaign story, channels, and members. |
+| `tanduna.tasks.list` | List task summaries for a visible project. |
+| `tanduna.tasks.get` | Read a scoped task and its complete current revision fields. |
+| `tanduna.tasks.brief` | Return the exact saved Markdown work brief. |
+| `tanduna.proposals.list` | List proposal summaries and poll states. |
+| `tanduna.proposals.get` | Read options, estimates, votes, and the weighted outcome. |
+| `tanduna.projects.create` | Create a Tanduna project. It does not create or publish a repository. |
+| `tanduna.projects.join` | Join a visible project under existing membership rules. |
+| `tanduna.channels.post_message` | Post to a scoped channel with a required client nonce for retry safety. |
+| `tanduna.proposals.create` | Create a discussion, optionally with alternative poll options. New options have null estimates and no recommendation. |
+| `tanduna.proposals.open_vote` | Open a scoped proposal for voting under existing maintainer rules. |
+| `tanduna.proposals.vote` | Record or replace the actor's vote for an existing option key. |
+| `tanduna.tasks.create` | Create a task using the complete saved revision contract. |
+| `tanduna.tasks.update` | Replace all fields of a scoped task with a new revision. Existing product behavior may invalidate execution pledges. |
+
+The adapter does not expose invitations, member-role administration, organizations, releases, Build Jams, billing, treasury, repositories, pull requests, runners, pledges, leases, runs, or provider operations. Those remain normal Tanduna surfaces and are not implied by this MCP endpoint.
+
+## Immediate Codex login and setup
+
+The public launcher is the immediate setup path for a confirmed Tanduna email/password account. Run these three commands:
+
+```sh
+mkdir -p "$HOME/.local/share/tanduna"
+curl -fsSL 'https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs' -o "$HOME/.local/share/tanduna/tanduna-mcp-codex-login.mjs"
+node "$HOME/.local/share/tanduna/tanduna-mcp-codex-login.mjs"
+```
+
+Running the third command explicitly authorizes the launcher to add the named `tanduna` entry to the current user's local Codex MCP configuration when it is absent. Before changing that configuration, the launcher runs:
+
+```sh
+codex mcp get tanduna --json
+```
+
+It reuses the entry only when the URL and bearer-token environment variable already match. If the name points somewhere else or is disabled, the launcher reports the conflict and stops without overwriting it. When the entry is absent, it runs the equivalent of:
+
+```sh
+codex mcp add tanduna --url 'https://tanduna.com/api/mcp' --bearer-token-env-var TANDUNA_ACCESS_TOKEN
+```
+
+The launcher fetches Tanduna's public connection settings from `/api/mcp/config`; no repository access, hidden key, or manual environment setup is required. It prompts for the email and hides password input, signs in directly at the public Supabase Auth token endpoint using the publishable key as `apikey`, verifies that a non-empty access token was returned, and starts `codex` with that short-lived token only in the child process environment. It does not send the publishable key as a bearer token, and it does not print or persist the password, access token, or refresh token. Arguments after `--` are forwarded to Codex, for example `node "$HOME/.local/share/tanduna/tanduna-mcp-codex-login.mjs" -- --model gpt-6-astra`.
+
+For a local Tanduna instance, point only the public-config lookup at the local origin:
+
+```sh
+TANDUNA_URL='http://127.0.0.1:3100' node "$HOME/.local/share/tanduna/tanduna-mcp-codex-login.mjs"
+```
+
+The access token comes from this explicit Supabase login, not from a Tanduna browser session. Do not copy a browser cookie, put a token in the URL, or store a literal token in Codex configuration. The launcher intentionally does not retain a refresh token; after access-token expiry, exit and run it again. GitHub-only users need the direct OAuth flow below rather than giving the launcher any GitHub credential.
+
+To exercise only the transport handshake and tool inventory without mutations:
+
+```sh
+TANDUNA_MCP_URL='https://<tanduna-host>/api/mcp' \
+TANDUNA_ACCESS_TOKEN='<short-lived Supabase access token>' \
+node scripts/tanduna-mcp-smoke.mjs
+```
+
+The script never prints the token. It performs `initialize`, `notifications/initialized`, and `tools/list` only.
+
+## Direct Codex OAuth gate
+
+Supabase Auth can act as an OAuth 2.1 authorization server for MCP clients, including PKCE, discovery, and optional dynamic client registration. That capability does not establish that the Tanduna Supabase project is configured for it.
+
+Before `codex mcp login tanduna` can be documented as working, the hosted environment must show all of these together:
+
+1. Supabase OAuth 2.1 Server is enabled with asymmetric signing keys suitable for public JWKS verification.
+2. Tanduna has an authorization and consent page that preserves the authorization request while the user signs in and explicitly approves access.
+3. Codex has either a registered public client or working dynamic client registration with exact callback URLs.
+4. The MCP resource publishes RFC 9728 protected-resource metadata that identifies the Supabase authorization server.
+5. Issued access tokens are intended for the Tanduna MCP resource and the bearer bridge validates the issuer, audience/resource, expiry, and mapped Tanduna identity.
+6. A real Codex login proves authorization, token exchange, refresh, endpoint access, and revocation.
+
+Once those hosted gates pass, the expected client flow is:
+
+```sh
+codex mcp add tanduna \
+  --url 'https://<tanduna-host>/api/mcp' \
+  --oauth-client-registration auto \
+  --oauth-resource 'https://<tanduna-host>/api/mcp'
+codex mcp login tanduna
+```
+
+Until then, the confirmed email/password launcher is the only self-contained immediate path. A normal Tanduna browser login by itself is not an MCP client login, and GitHub-only MCP login remains blocked on the hosted OAuth gates above.
+
+## Transport and implementation notes
+
+- The endpoint supports protocol versions `2025-11-25`, `2025-06-18`, and `2025-03-26`; initialization selects the requested supported version or responds with the latest supported version.
+- Subsequent HTTP requests may send `MCP-Protocol-Version`. Unsupported values receive HTTP `400`.
+- Each client message is one HTTP `POST`. JSON-RPC notifications receive HTTP `202` with no body.
+- The server is stateless and sends no `MCP-Session-Id`; therefore no client session storage or reconnect stream is required.
+- Tool argument validation errors and application rejections return MCP tool results with `isError: true`. Unknown tools and malformed protocol requests return JSON-RPC errors.
+- Mutation responses are produced only after the existing application call and file-backend persistence complete. PostgreSQL mutations remain authoritative inside their existing transaction boundaries.
+- If an `Origin` header is present, it must match the MCP endpoint origin.
+
+The implementation uses platform `Request`, `Response`, and JSON primitives. No MCP SDK dependency was present in the workspace, and this bounded request-response surface does not need one. Add the official SDK only if later work requires stateful sessions, SSE, OAuth middleware, resources, prompts, sampling, or task-augmented tool execution.
+
+## Sources
+
+Accessed 2026-09-05:
+
+- [MCP Streamable HTTP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)
+- [MCP lifecycle and version negotiation](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
+- [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
+- [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
+- [Supabase OAuth 2.1 Server](https://supabase.com/docs/guides/auth/oauth-server)
+- [Supabase MCP authentication](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication)

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLiveGitHubOAuthProvider } from '../src/auth/providers.js';
 
-type FetchHandler = (url: string) => Promise<Response> | Response;
+type FetchHandler = (url: string, init?: RequestInit) => Promise<Response> | Response;
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -22,7 +22,7 @@ function stubFetch(handlers: Record<string, FetchHandler>): void {
         throw new Error(`Missing or wrong Authorization header for ${url}`);
       }
     }
-    return handler(url);
+    return handler(url, init);
   }));
 }
 
@@ -38,6 +38,7 @@ const exchange = () =>
     code: 'code-1',
     redirectUri: 'https://app.example/auth/github/callback',
     codeVerifier: 'verifier-1',
+    signal: new AbortController().signal,
   });
 
 describe('live GitHub OAuth provider email verification', () => {
@@ -61,6 +62,51 @@ describe('live GitHub OAuth provider email verification', () => {
     expect(identity.email).toBe('primary@example.com');
     expect(identity.providerUserId).toBe('42');
     expect(identity.login).toBe('octo');
+  });
+
+  it('propagates one abort signal through token, user, and email fetches', async () => {
+    const seenSignals: AbortSignal[] = [];
+    stubFetch({
+      [TOKEN_URL]: (_url, init) => {
+        seenSignals.push(init!.signal as AbortSignal);
+        return jsonResponse({ access_token: 'gho_token' });
+      },
+      [USER_URL]: (_url, init) => {
+        seenSignals.push(init!.signal as AbortSignal);
+        return jsonResponse({ id: 42, login: 'octo' });
+      },
+      [EMAILS_URL]: (_url, init) => {
+        seenSignals.push(init!.signal as AbortSignal);
+        return jsonResponse([]);
+      },
+    });
+    await exchange();
+    expect(seenSignals).toHaveLength(3);
+    expect(seenSignals.every((signal) => signal === seenSignals[0])).toBe(true);
+    expect(seenSignals[0]?.aborted).toBe(false);
+  });
+
+  it('does not swallow an abort during the optional email fetch', async () => {
+    const controller = new AbortController();
+    stubFetch({
+      [TOKEN_URL]: () => jsonResponse({ access_token: 'gho_token' }),
+      [USER_URL]: () => jsonResponse({ id: 42, login: 'octo' }),
+      [EMAILS_URL]: (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init!.signal!.addEventListener('abort', () => reject(new Error('aborted')), {
+            once: true,
+          });
+        }),
+    });
+    const exchanging = provider().exchangeCode({
+      code: 'code-1',
+      redirectUri: 'https://app.example/auth/github/callback',
+      codeVerifier: 'verifier-1',
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+    controller.abort();
+    await expect(exchanging).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   });
 
   it('falls back to any verified email when no primary is verified', async () => {

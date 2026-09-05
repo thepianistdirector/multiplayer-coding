@@ -44,7 +44,7 @@ describe('project visibility', () => {
       assertCanViewProject(privateProject, { userId: 'stranger' });
     } catch (error) {
       expect(error).toBeInstanceOf(DomainError);
-      expect((error as DomainError).code).toBe('PRIVATE_PROJECT');
+      expect((error as DomainError).code).toBe('NOT_FOUND');
       expect((error as DomainError).message).toBe('Project not found');
     }
     expect(canViewProject(privateProject, { userId: 'alice' })).toBe(true);

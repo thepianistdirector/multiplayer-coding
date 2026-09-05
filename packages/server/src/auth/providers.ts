@@ -1,4 +1,5 @@
 import { DomainError } from '@multiplayer/domain';
+import { OAUTH_PROVIDER_EXCHANGE_TIMEOUT_MS } from './constants.js';
 
 export interface GitHubOAuthIdentity {
   provider: 'github';
@@ -16,7 +17,66 @@ export interface GitHubOAuthProvider {
     code: string;
     redirectUri: string;
     codeVerifier: string;
+    signal: AbortSignal;
   }): Promise<GitHubOAuthIdentity>;
+}
+
+export async function exchangeGitHubCodeWithDeadline(
+  provider: GitHubOAuthProvider,
+  input: Omit<Parameters<GitHubOAuthProvider['exchangeCode']>[0], 'signal'>,
+): Promise<GitHubOAuthIdentity> {
+  const controller = new AbortController();
+  let rejectDeadline!: (reason: DomainError) => void;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    rejectDeadline = reject;
+  });
+  const onAbort = () => rejectDeadline(new DomainError('UNAUTHORIZED', 'Unauthorized'));
+  controller.signal.addEventListener('abort', onAbort, { once: true });
+  const expiresAt = Date.now() + OAUTH_PROVIDER_EXCHANGE_TIMEOUT_MS;
+  const timeout = setTimeout(() => controller.abort(), OAUTH_PROVIDER_EXCHANGE_TIMEOUT_MS);
+  try {
+    const identity = await Promise.race([
+      provider.exchangeCode({ ...input, signal: controller.signal }),
+      deadline,
+    ]);
+    // A delayed event loop can deliver a completed fetch after its timer should
+    // have fired. Never accept that late result as authority under an expired lease.
+    if (Date.now() >= expiresAt) {
+      controller.abort();
+      throw new DomainError('UNAUTHORIZED', 'Unauthorized');
+    }
+    return identity;
+  } finally {
+    clearTimeout(timeout);
+    controller.signal.removeEventListener('abort', onAbort);
+  }
+}
+
+function isSafeProviderText(value: string, maxLength: number): boolean {
+  // eslint-disable-next-line no-control-regex
+  return value.length > 0 && value.length <= maxLength && !/[\u0000-\u001f\u007f]/.test(value);
+}
+
+/** Canonicalizes the only provider fields that may cross the durable OAuth boundary. */
+export function normalizeGitHubOAuthIdentity(identity: GitHubOAuthIdentity): GitHubOAuthIdentity {
+  const providerUserId = identity.providerUserId.trim();
+  const login = identity.login.trim();
+  const displayName = identity.displayName.trim() || login;
+  if (
+    identity.provider !== 'github' ||
+    !isSafeProviderText(providerUserId, 255) ||
+    !isSafeProviderText(login, 255) ||
+    !isSafeProviderText(displayName, 255)
+  ) {
+    throw new DomainError('UNAUTHORIZED', 'Unauthorized');
+  }
+  return {
+    provider: 'github',
+    providerUserId,
+    login,
+    email: identity.email,
+    displayName,
+  };
 }
 
 export interface OutgoingEmail {
@@ -43,8 +103,25 @@ export function createMockGitHubOAuthProvider(): GitHubOAuthProvider {
       return `https://github.mock.invalid/login/oauth/authorize?${params.toString()}`;
     },
     async exchangeCode(input) {
+      if (input.signal.aborted) throw new DomainError('UNAUTHORIZED', 'Unauthorized');
       if (!input.codeVerifier) {
         throw new DomainError('UNAUTHORIZED', 'Unauthorized');
+      }
+      // mock-code:<login>:as:<email> — same identity, a different reported address.
+      // Added because the grammar derived the address from the login, so there was no
+      // way to exercise "the provider now reports something else" for an account that
+      // already holds a real address. That is the case address adoption must refuse,
+      // and it was untestable rather than passing.
+      const rebound = /^mock-code:([^:]+):as:(.+)$/.exec(input.code);
+      if (rebound?.[1] && rebound[2]) {
+        const login = rebound[1];
+        return {
+          provider: 'github',
+          providerUserId: `gh-mock-${login}`,
+          login,
+          email: rebound[2],
+          displayName: login,
+        };
       }
       const noEmail = /^mock-code:([^:]+):noemail$/.exec(input.code);
       if (noEmail?.[1]) {
@@ -156,6 +233,7 @@ export function createLiveGitHubOAuthProvider(config: LiveGitHubOAuthConfig): Gi
             redirect_uri: input.redirectUri,
             code_verifier: input.codeVerifier,
           }),
+          signal: input.signal,
         });
       } catch {
         throw new DomainError('UNAUTHORIZED', 'Unauthorized');
@@ -176,7 +254,7 @@ export function createLiveGitHubOAuthProvider(config: LiveGitHubOAuthConfig): Gi
       };
       let userRes: Response;
       try {
-        userRes = await fetch('https://api.github.com/user', { headers });
+        userRes = await fetch('https://api.github.com/user', { headers, signal: input.signal });
       } catch {
         throw new DomainError('UNAUTHORIZED', 'Unauthorized');
       }
@@ -190,11 +268,15 @@ export function createLiveGitHubOAuthProvider(config: LiveGitHubOAuthConfig): Gi
       const identity = readGitHubUser(userJson);
       if (!identity) throw new DomainError('UNAUTHORIZED', 'Unauthorized');
       try {
-        const emailsRes = await fetch('https://api.github.com/user/emails', { headers });
+        const emailsRes = await fetch('https://api.github.com/user/emails', {
+          headers,
+          signal: input.signal,
+        });
         if (emailsRes.ok) {
           identity.email = pickGitHubEmail(await emailsRes.json());
         }
       } catch {
+        if (input.signal.aborted) throw new DomainError('UNAUTHORIZED', 'Unauthorized');
         // Keep a null email: the app then creates a placeholder-email user and
         // never links by email, which fails safe for account linking.
       }

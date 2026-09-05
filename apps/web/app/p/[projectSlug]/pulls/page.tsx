@@ -1,4 +1,7 @@
-import Link from 'next/link';
+import { Empty } from '../../../../components/tanduna/Empty';
+import { Bar, ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
+import { ProjectWorkListPulls } from '../../../../components/tanduna/ProjectWorkList';
+import { plural } from '../../../../components/tanduna/labels';
 import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
@@ -9,23 +12,44 @@ export default async function PullsPage({ params }: { params: Promise<{ projectS
   const user = await currentActor();
   const app = await getApp();
   const { project, pulls } = await loadOrNotFound(() => listProjectPulls(app, projectSlug, user?.id ?? null));
+  const open = pulls.filter((pull) => pull.state.toUpperCase() === 'OPEN');
+  const settled = pulls.filter((pull) => pull.state.toUpperCase() !== 'OPEN');
+
   return (
-    <main className="p-6">
-      <h1 className="text-xl font-semibold">Pull requests</h1>
-      <p className="text-[var(--text-secondary)]">GitHub remains the source of truth. Auto-merge is disabled.</p>
-      <ul className="mt-4 divide-y divide-[var(--border-subtle)] rounded-panel border border-[var(--border-subtle)]">
-        {pulls.map((pr) => (
-          <li key={pr.id} className="flex items-center justify-between px-4 py-3">
-            <Link href={`/p/${projectSlug}/pulls/${project.id}/${pr.number}`}>
-              #{pr.number} {pr.title}
-            </Link>
-            <span className="text-xs text-[var(--text-muted)]">
-              {pr.draft ? 'draft' : 'ready'} · {pr.state}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {pulls.length === 0 ? <p className="mt-4 text-[var(--text-muted)]">No draft PRs yet.</p> : null}
-    </main>
+    <>
+      <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Pull requests' }]} />
+      <main className="td-content td-content-wide">
+        <ContentTitle
+          title="Pull requests"
+          count={pulls.length}
+
+        />
+
+        {pulls.length === 0 ? (
+          <div className="mt-6">
+            <Empty
+              title="No pull requests yet."
+              body="Pull requests from the project’s repository appear here."
+            />
+          </div>
+        ) : (
+          <>
+            <Group id="open-pulls-title" title="Open" count={plural(open.length, 'pull request')}>
+              {open.length > 0 ? (
+                <ProjectWorkListPulls slug={project.slug} repositoryPathId={project.id} pulls={open} />
+              ) : (
+                <Empty title="No open pull requests." body="Merged and closed pull requests are listed below." />
+              )}
+            </Group>
+
+            {settled.length > 0 ? (
+              <Group id="settled-pulls-title" title="Merged and closed" count={plural(settled.length, 'pull request')}>
+                <ProjectWorkListPulls slug={project.slug} repositoryPathId={project.id} pulls={settled} />
+              </Group>
+            ) : null}
+          </>
+        )}
+      </main>
+    </>
   );
 }

@@ -15,3 +15,4 @@ export * from './treasury.js';
 export * from './trending.js';
 export * from './reserved-usernames.js';
 export * from './rls.js';
+export * from './governance.js';

@@ -1,0 +1,152 @@
+import type { Project, Task } from './models.js';
+
+export interface TaskWorkBrief {
+  filename: string;
+  markdown: string;
+}
+
+function filenamePart(value: string, fallback: string): string {
+  const safe = value
+    .normalize('NFKD')
+    .replace(/[^A-Za-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return safe || fallback;
+}
+
+function fenced(value: string, language = 'text'): string {
+  const longest = Math.max(0, ...[...value.matchAll(/`+/g)].map((match) => match[0].length));
+  const marker = '`'.repeat(Math.max(3, longest + 1));
+  return `${marker}${language}\n${value}\n${marker}`;
+}
+
+function savedValue(value: string | null): string {
+  return value === null ? 'Not configured.' : fenced(value);
+}
+
+function savedList(values: readonly string[], language = 'text'): string {
+  if (values.length === 0) return 'None saved.';
+  return values
+    .map((value, index) => `### ${index + 1}\n\n${fenced(value, language)}`)
+    .join('\n\n');
+}
+
+function acceptanceCriteria(values: readonly string[]): string {
+  if (values.length === 0) return 'None saved.';
+  return values
+    .map((value, index) => `### Criterion ${index + 1}\n\n${fenced(value, 'markdown')}`)
+    .join('\n\n');
+}
+
+export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string): TaskWorkBrief {
+  const fields = task.fields;
+  const requirement = task.modelRequirement;
+  const models = requirement?.allowed.map((option) =>
+    `- ${option.provider} / ${option.model}${option.minEffort ? ` · minimum effort ${option.minEffort}` : ''}`,
+  ).join('\n');
+  const efforts = [...new Set(requirement?.allowed.flatMap((option) => option.minEffort ? [option.minEffort] : []) ?? [])];
+  const markdown = [
+    '# Saved task work brief',
+    '',
+    '> This brief contains saved work instructions. It does not reserve or claim the task, start an agent, verify a model, report token usage, prove completed checks, or establish a merged contribution.',
+    '',
+    '## Project',
+    '',
+    '### Project ID',
+    '',
+    fenced(project.id),
+    '',
+    '### Project slug',
+    '',
+    fenced(project.slug),
+    '',
+    '### Project name',
+    '',
+    fenced(project.name),
+    '',
+    '## Task',
+    '',
+    '### Task ID',
+    '',
+    fenced(task.id),
+    '',
+    '### Title',
+    '',
+    fenced(task.title),
+    '',
+    '### Status',
+    '',
+    fenced(task.status),
+    '',
+    '### Claimed by',
+    '',
+    task.claim ? fenced(`${claimantDisplayName ?? task.claim.userId} since ${new Date(task.claim.claimedAt).toISOString()}`) : 'Not claimed.',
+    '',
+    '### Saved revision',
+    '',
+    fenced(String(task.revision)),
+    '',
+    '### Wave',
+    '',
+    'Unassigned.',
+    '',
+    '### Prerequisites',
+    '',
+    'Not configured.',
+    '',
+    '### Required model',
+    '',
+    models ? `${fenced(models)}${requirement?.note ? `\n\n${fenced(requirement.note)}` : ''}` : 'Not configured.',
+    '',
+    '### Required effort',
+    '',
+    efforts.length ? efforts.join(', ') : 'Not configured.',
+    '',
+    '## Objective',
+    '',
+    fenced(fields.goal, 'markdown'),
+    '',
+    '## Work instructions',
+    '',
+    fenced(fields.body, 'markdown'),
+    '',
+    '## Acceptance criteria',
+    '',
+    acceptanceCriteria(fields.acceptanceCriteria),
+    '',
+    '## Repository reference',
+    '',
+    '### Repository ID',
+    '',
+    savedValue(fields.repositoryId),
+    '',
+    '### Repository location',
+    '',
+    'Not configured. Obtain the repository location from the project maintainer before starting work.',
+    '',
+    '### Base commit',
+    '',
+    savedValue(fields.baseSha),
+    '',
+    '## Allowed work paths',
+    '',
+    savedList(fields.allowedPaths),
+    '',
+    '## Excluded work paths',
+    '',
+    savedList(fields.prohibitedPaths),
+    '',
+    '## Required validation commands',
+    '',
+    savedList(fields.requiredCommands, 'sh'),
+    '',
+    '## Expected artifact',
+    '',
+    savedValue(fields.expectedArtifactType),
+    '',
+  ].join('\n');
+
+  return {
+    filename: `${filenamePart(project.slug, 'project')}-${filenamePart(task.id, 'task')}-work-brief.md`,
+    markdown,
+  };
+}

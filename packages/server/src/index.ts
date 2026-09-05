@@ -1,5 +1,28 @@
 export { MultiplayerApp, defaultAdapters, hashPassword, verifyPassword } from './app.js';
 export type { AppAdapters } from './app.js';
+export { createPollAnalysisAdapter } from './poll-analysis.js';
+export type {
+  AnalyzedPollOption,
+  PollAnalysisAdapter,
+  PollAnalysisAdapterOptions,
+  PollAnalysisDraft,
+  PollAnalysisFetch,
+  PollAnalysisFetchResponse,
+  PollAnalysisRequest,
+  PollAnalysisResult,
+} from './poll-analysis.js';
+export { capturePollAnalytics, createAnalyticsAdapter } from './analytics.js';
+export type {
+  AnalyticsAdapter,
+  AnalyticsAdapterOptions,
+  AnalyticsDeliveryResult,
+  AnalyticsFetch,
+  AnalyticsFetchInit,
+  AnalyticsFetchResponse,
+  AnalyticsProperty,
+  PollAnalyticsEvent,
+  PollAnalyticsEventName,
+} from './analytics.js';
 export type { AppContract, ViewerContext } from './contract.js';
 export {
   createLiveGitHubOAuthProvider,
@@ -9,6 +32,8 @@ export {
   hashToken,
   randomToken,
   sanitizeRedirect,
+  createSupabaseAuthClient,
+  supabaseAppUserId,
   INVITE_TTL_MS,
   JOIN_LINK_TTL_MS,
   MAGIC_LINK_TTL_MS,
@@ -22,11 +47,20 @@ export type {
   GitHubOAuthIdentity,
   GitHubOAuthProvider,
   OutgoingEmail,
+  SupabaseAuthClient,
+  SupabaseAuthClientOptions,
+  SupabaseAuthSession,
+  SupabaseSignUpResult,
+  SupabaseVerifiedIdentity,
 } from './auth/index.js';
 export type {
   ChannelSummary,
   AuthSessionResult,
   CreateLocalUserInput,
+  InboxNotification,
+  InboxPage,
+  InboxQuery,
+  InboxStateFilter,
   JamDetailView,
   JamGalleryItem,
   JamSummary,
@@ -71,6 +105,19 @@ export { PgApp } from './pg/app.js';
 export { createPgRuntime } from './pg/runtime.js';
 export { NotImplementedError } from './pg/not-implemented.js';
 export { seedApp, DEMO_PASSWORD } from './seed.js';
-export { emptyDatabase, hydrateDatabase } from './models.js';
-export type { AppDatabase, Organization, Project, User } from './models.js';
+export { emptyDatabase, hydrateDatabase, TASK_EFFORT_LEVELS } from './models.js';
+export type {
+  AppDatabase,
+  Notification,
+  NotificationCategory,
+  Organization,
+  Project,
+  Task,
+  TaskClaim,
+  TaskEffortLevel,
+  TaskModelOption,
+  TaskModelRequirement,
+  TaskReleaseReceipt,
+  User,
+} from './models.js';
 export { persistDatabase, loadDatabase, createFileBackedApp, migrateLegacyPasswordHashes } from './persist.js';

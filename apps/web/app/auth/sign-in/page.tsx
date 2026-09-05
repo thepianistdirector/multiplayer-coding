@@ -1,37 +1,84 @@
-export default function SignInPage() {
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { DEMO_PASSWORD } from '@multiplayer/server';
+import { AuthShell, readAuthMode } from '../../../components/tanduna/AuthShell';
+import { AuthSignInForm, type DemoAccount } from '../../../components/tanduna/AuthSignInForm';
+import { currentActor } from '../../../lib/actor';
+
+export const metadata: Metadata = {
+  title: 'Sign in · Tanduna',
+  description: 'Sign in to join projects, discuss, vote and take tasks with your own coding agent.',
+};
+
+/**
+ * Seeded review accounts, offered only when the server runs the local mode.
+ * The list mirrors the seed and the local development notes; nothing here is
+ * shown when AUTH_MODE=supabase.
+ */
+function localReviewAccounts(): DemoAccount[] {
+  return [
+    { email: 'alice@local.test', password: DEMO_PASSWORD, role: 'Builder, not yet a member' },
+    { email: 'bob@local.test', password: DEMO_PASSWORD, role: 'Neon Colony maintainer' },
+    { email: 'reviewer@local.test', password: DEMO_PASSWORD, role: 'Neon Colony reviewer' },
+    { email: 'observer@local.test', password: DEMO_PASSWORD, role: 'Neon Colony observer' },
+    { email: 'founder@local.test', password: DEMO_PASSWORD, role: 'Project Aster owner' },
+    { email: 'sponsor@local.test', password: DEMO_PASSWORD, role: 'Jam sponsor' },
+    { email: 'moderator@local.test', password: DEMO_PASSWORD, role: 'Platform admin' },
+  ];
+}
+
+export default async function SignInPage() {
+  const mode = readAuthMode();
+  const user = await currentActor();
+
+  if (user) {
+    const needsUsername = user.usernameClaimedAt === null;
+    return (
+      <AuthShell
+        title={`Signed in as ${user.displayName}`}
+        lede={needsUsername ? 'Your account still needs a username.' : 'You already have a session on this browser.'}
+      >
+        <div className="td-form-actions mt-7 justify-center">
+          {needsUsername ? (
+            <Link href="/auth/onboarding" className="td-btn td-btn-hero">
+              Choose a username
+            </Link>
+          ) : (
+            <Link href="/app" className="td-btn td-btn-hero">
+              Open your home
+            </Link>
+          )}
+          <Link href="/explore" className="td-btn td-btn-lg">
+            Explore projects
+          </Link>
+        </div>
+      </AuthShell>
+    );
+  }
+
   return (
-    <main className="mx-auto max-w-md px-6 py-16">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
-      <p className="mt-2 text-[var(--text-secondary)]">
-        Local demo accounts. Password for all: <code>password123</code>
-      </p>
-      <form action="/api/v1/auth/sign-in" method="post" className="mt-6 grid gap-3">
-        <label className="grid gap-1">
-          Email
-          <input
-            name="email"
-            defaultValue="alice@local.test"
-            className="rounded-control border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2"
-          />
-        </label>
-        <label className="grid gap-1">
-          Password
-          <input
-            name="password"
-            type="password"
-            defaultValue="password123"
-            className="rounded-control border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2"
-          />
-        </label>
-        <button className="rounded-control bg-[var(--accent-primary)] px-4 py-2 text-white">Continue</button>
-      </form>
-      <ul className="mt-6 space-y-1 text-sm text-[var(--text-muted)]">
-        <li>alice@local.test — builder</li>
-        <li>bob@local.test — Neon Colony maintainer</li>
-        <li>founder@local.test — Project Aster owner</li>
-        <li>sponsor@local.test — jam sponsor</li>
-        <li>moderator@local.test — platform admin</li>
-      </ul>
-    </main>
+    <AuthShell
+      title="Sign in to Tanduna"
+      lede={
+        mode === 'supabase'
+          ? 'Join projects, discuss and vote, and take tasks with your own coding agent.'
+          : 'Local review server. Only seeded accounts can sign in here.'
+      }
+      footer={
+        <p>
+          New here? <Link href="/guide">Read how Tanduna works</Link>
+          {mode === 'supabase' ? (
+            <>
+              {' '}
+              or <Link href="/auth/sign-up">create an account</Link>.
+            </>
+          ) : (
+            '.'
+          )}
+        </p>
+      }
+    >
+      <AuthSignInForm mode={mode} demoAccounts={mode === 'local' ? localReviewAccounts() : null} />
+    </AuthShell>
   );
 }

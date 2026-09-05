@@ -1,0 +1,384 @@
+import type { IconName } from './Icon';
+import { CROWDFUNDING_REQUIREMENT } from './labels';
+
+/**
+ * The public guide, as data. Every action links to a route that exists in this
+ * app; every "upcoming" step says so in its own words, and every "beta" step
+ * says what is verified and what is not. Wording follows the product decisions
+ * in docs/product: free reading, joining, discussion and voting; open-source
+ * license plus public GitHub repository before crowdfunding; briefs are
+ * instructions, not reservations; maintainers review on GitHub; polls advise and
+ * a maintainer decides; pledges never change a vote; GitHub sign-in identifies a
+ * person and connects no repository.
+ */
+
+export type GuideSlug =
+  | 'support-a-project'
+  | 'start-a-project'
+  | 'work-with-your-agent'
+  | 'how-voting-works'
+  | 'connect-through-mcp';
+
+export type GuideStep = {
+  title: string;
+  body: string;
+  /** One internal route the step points at. */
+  action?: { label: string; href: string };
+  /** Further internal routes for other situations the step names, shown as quiet links. */
+  secondaryActions?: { label: string; href: string }[];
+  /** A caveat shown under the step in muted type. */
+  note?: string;
+  /** Planned behaviour, labelled Upcoming; the body says what does not work yet. */
+  upcoming?: boolean;
+  /** Implemented and usable, labelled Beta; the body says what is still unconfirmed. */
+  beta?: boolean;
+};
+
+export type GuideExtra = 'voting-example' | 'mcp-setup' | 'creator-plans' | 'prepared-projects';
+
+export type GuideSectionData = {
+  slug: GuideSlug;
+  title: string;
+  /** One sentence for cards and the overview. */
+  short: string;
+  lede: string;
+  icon: IconName;
+  /** "Before you start" list. */
+  needs: string[];
+  steps: GuideStep[];
+  /** "What this does not do" list: the honest limits of the flow. */
+  limits: string[];
+  extra?: GuideExtra;
+};
+
+/** The GitHub clarification, in the words used wherever a repository or voting credit is mentioned. */
+export const GITHUB_IDENTITY_NOTE =
+  'Signing in with GitHub identifies you. A separate GitHub App installation, still upcoming, is what connects a project’s selected repositories for issues, pull requests, reviews and checks. An account link, a pledge or an opened pull request by itself grants no voting credit; that needs your GitHub identity on your account and a maintainer’s confirmation of accepted work under the project’s published weights.';
+
+export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
+  {
+    slug: 'support-a-project',
+    title: 'Support a project',
+    short: 'Find an open-source project, read its plan, join for free and help decide what comes next.',
+    lede:
+      'Supporting a project on Tanduna means joining it, following its plan and taking part in its decisions. It costs nothing and commits you to nothing.',
+    icon: 'compass',
+    needs: [
+      'Nothing, to read. Public projects, their stories, polls and tasks are open to everyone.',
+      'An account, to join, post in channels, propose and vote.',
+    ],
+    steps: [
+      {
+        title: 'Browse public projects',
+        body: 'Explore lists every public project with its kind, declared license and crowdfunding state. Filter by kind or category, or search by name.',
+        action: { label: 'Explore projects', href: '/explore' },
+      },
+      {
+        title: 'Read the project page',
+        body: 'A project’s public page carries its story, how you can help, the maintainers, open proposals and the tasks planned so far. It also states whether crowdfunding is in preparation.',
+        note: 'Public visibility on Tanduna is only visibility. It is not a license and does not mean a campaign is open.',
+      },
+      {
+        title: 'Create an account and join',
+        body: 'Join for free from the project page. You become a Member: you can post in the project’s channels, propose, and vote in polls that open after you join.',
+        action: { label: 'Create an account', href: '/auth/sign-up' },
+      },
+      {
+        title: 'Take part in the conversation',
+        body: 'Each project has channels. Ask what the maintainers need, read the reasoning behind proposals, and say which task you intend to take before you start it.',
+      },
+      {
+        title: 'Vote on what comes next',
+        body: 'Proposals compare options with estimates and risks. When a maintainer opens voting, each eligible member casts one ballot and can replace it while voting stays open.',
+        action: { label: 'How voting works', href: '/guide/how-voting-works' },
+      },
+      {
+        title: 'Take a task with your agent',
+        body: 'If you build software, the most direct support is a task: read its brief, do the work with your own coding agent, and open a pull request for the maintainer to review.',
+        action: { label: 'Work with your agent', href: '/guide/work-with-your-agent' },
+      },
+      {
+        title: 'Pledge agent capacity',
+        body: 'Later, you will be able to pledge a bounded allowance of API-equivalent capacity from your own subscription or API, linked from your computer, for the maintainer to assign eligible work against. There is nothing to install or pledge today, and a project must meet the crowdfunding requirement first.',
+        upcoming: true,
+      },
+    ],
+    limits: [
+      'Joining does not commit you to work, payment or a schedule.',
+      'No money changes hands on Tanduna today. The creator plans shown on the landing page are upcoming and apply only to people publishing campaigns.',
+      CROWDFUNDING_REQUIREMENT,
+      GITHUB_IDENTITY_NOTE,
+    ],
+    extra: 'prepared-projects',
+  },
+  {
+    slug: 'start-a-project',
+    title: 'Start a project',
+    short: 'Publish a plan that people can join, discuss, vote on and build with their agents.',
+    lede:
+      'A Tanduna project is a living plan: a story, decisions made in the open, tasks with acceptance criteria, and review of what comes back. Creating one is free and starts no plan.',
+    icon: 'compose',
+    needs: [
+      'An account.',
+      'A name, a one-line tagline, and the story: what you are building and why it matters.',
+      'For crowdfunding later: a public GitHub repository under an open-source license.',
+    ],
+    steps: [
+      {
+        title: 'Create the project',
+        body: 'From New project, give it a name and an address, choose who can see it (Public lists it in Explore) and what kind of work it is. The description becomes the story on the public page; Markdown headings become section labels.',
+        action: { label: 'New project', href: '/app/projects/new' },
+        note: 'Free to create. Nothing is charged, no creator plan starts and no campaign is published.',
+      },
+      {
+        title: 'Open the first decisions as proposals',
+        body: 'In your workspace, Proposals lets you write a poll: two or more options, each with an explanation, optional token and effort estimate ranges with their basis and source, and risks. A recommendation, if you add one, is saved as author input.',
+      },
+      {
+        title: 'Set how ballots count',
+        body: 'Every eligible member starts at weight 1. You may add capped additions for roles and for time on the project. Whatever you publish is frozen for a poll when you open its voting.',
+        action: { label: 'How voting works', href: '/guide/how-voting-works' },
+      },
+      {
+        title: 'Open voting, then record the decision',
+        body: 'Opening voting freezes the roster and weights and cannot be undone. Recording a decision closes voting; the tally stays visible as it was. The decision is yours to record; the poll is the signal.',
+      },
+      {
+        title: 'Turn approved proposals into tasks',
+        body: 'From an approved proposal, create a task. Give it acceptance criteria, allowed and excluded paths and the validation commands a contributor must run, so their agent knows what done means. Mark it Ready when it can be taken.',
+        note: 'Record the repository and base commit on the task so its saved brief carries them; the brief reports each as configured or missing. Linking repositories through the GitHub App is not wired to the beta website, so also tell contributors in a channel where the code lives. Wave, required model and required effort cannot be set yet.',
+      },
+      {
+        title: 'Publish the code under an open-source license',
+        body: 'Put the code in a public GitHub repository under an open-source license. Until maintainers confirm both, the project shows as In preparation and no capacity can be pledged to it.',
+      },
+      {
+        title: 'Connect the repository to Tanduna',
+        body: 'A separate GitHub App installation will connect the project’s selected repositories so issues, pull requests, reviews and checks appear against tasks. Installation and reconciliation are not wired yet, so there is no button for it. Signing in with GitHub identifies you and connects no repository.',
+        upcoming: true,
+      },
+      {
+        title: 'Review what comes back',
+        body: 'Contributors open pull requests on GitHub, and review comments stay there. In your workspace, Pulls lists the linked pull requests; a maintainer approves or requests changes, and the decision is recorded against the task revision.',
+      },
+    ],
+    limits: [
+      'Creating a project publishes no campaign and starts no plan.',
+      'Accounts have a limit on active owned projects. The form explains it if you reach it; it is not the upcoming creator plan.',
+      'Tanduna does not host code. GitHub remains the record of branches, commits, pull requests, checks and releases.',
+    ],
+    extra: 'creator-plans',
+  },
+  {
+    slug: 'work-with-your-agent',
+    title: 'Work with your agent',
+    short: 'Take a task, hand its brief to the coding agent you already use, and deliver through GitHub.',
+    lede:
+      'Tasks are the unit of work. Each has a saved objective, instructions, acceptance criteria, scope and validation commands. You bring the agent and the compute; a maintainer reviews the result on GitHub.',
+    icon: 'bolt',
+    needs: [
+      'A coding agent you already use, such as Codex or Claude Code, running in your own environment with your own provider account.',
+      'A GitHub account.',
+      'The repository and base commit recorded in the task’s saved brief. Where the brief reports them as missing, ask a maintainer in the project channel before starting.',
+      'An account is optional for reading tasks and downloading briefs. You need one to post in channels.',
+    ],
+    steps: [
+      {
+        title: 'Find a task',
+        body: 'Open a project from Explore, then its task list. A task marked Ready has been cleared by a maintainer. A Backlog task is a plan: read it, but do not start it.',
+        action: { label: 'Explore projects', href: '/explore' },
+      },
+      {
+        title: 'Read the brief on the task page',
+        body: 'The public task page shows the objective, work instructions, acceptance criteria, the recorded repository and base commit, allowed and excluded paths, and the validation commands. Each repository and scope field reads as configured or missing. Where something you need is missing, ask in the project’s channel before starting.',
+      },
+      {
+        title: 'Say you are starting',
+        body: 'Post in the project channel which task you are taking. Downloading a brief does not reserve a task, so this is how people avoid duplicate work today.',
+      },
+      {
+        title: 'Download the Markdown brief',
+        body: 'The button on the task page downloads the saved brief as a file. It is instructions for your agent and nothing more: it starts nothing, records no run and verifies no model. If you connect Codex through MCP, the same brief is available as a tool.',
+        action: { label: 'Connect through MCP', href: '/guide/connect-through-mcp' },
+      },
+      {
+        title: 'Give the brief to your agent',
+        body: 'Check out the repository and base commit the brief records, give your agent the brief, and stay inside the allowed paths. If the brief reports the repository or commit as missing, get them from a maintainer first. Run the required validation commands before you finish. Your provider credentials stay on your machine.',
+      },
+      {
+        title: 'Open a pull request on GitHub',
+        body: 'Push a branch and open a pull request that names the task ID and its revision. Review comments stay on GitHub, where a maintainer accepts the work or requests changes.',
+      },
+      {
+        title: 'The review is recorded',
+        body: 'In the project workspace, Pulls lists linked pull requests. A maintainer approves or requests changes, and the decision is recorded against the task revision. Accepted work is what may count toward voting weight once contribution confirmation exists.',
+        action: { label: 'How voting works', href: '/guide/how-voting-works' },
+        note: GITHUB_IDENTITY_NOTE,
+      },
+      {
+        title: 'Automatic dispatch to your computer',
+        body: 'Pairing a runner on your own computer is available as a preview. Automatic dispatch of tasks to it, and any pledge of capacity, are not working yet. Until then the path above is the way to contribute.',
+        action: { label: 'See runners', href: '/app/runners' },
+        upcoming: true,
+      },
+    ],
+    limits: [
+      'A downloaded brief does not reserve the task, prove that work ran or count as a contribution.',
+      'Tanduna never receives your agent’s API keys, subscription session or browser cookies.',
+      'Which model your agent uses is your choice unless a task states a requirement. That field is not stored yet, so no task does.',
+    ],
+  },
+  {
+    slug: 'how-voting-works',
+    title: 'How voting works',
+    short: 'Polls steer a project. Weights are published, frozen when voting opens, and advisory to the maintainer’s decision.',
+    lede:
+      'Every project decides in the open. A proposal compares options; eligible members vote with weights the project has published; a maintainer records the decision apart from the tally.',
+    icon: 'vote',
+    needs: [
+      'Membership in the project before voting opens. Members who join later are not in that poll’s roster.',
+      'A role that can post in channels. Observers read and discuss but do not vote.',
+    ],
+    steps: [
+      {
+        title: 'A proposal starts in discussion',
+        body: 'The author lays out two or more options, each with an explanation, optional estimate ranges for tokens and human effort with their basis and source, and risks. A saved recommendation is labelled author input. Estimates are estimates, never measurements.',
+      },
+      {
+        title: 'A maintainer opens voting',
+        body: 'Opening freezes the roster of eligible members and each member’s weight for this poll. It cannot be undone. Joining the project or changing roles afterwards does not change the poll.',
+      },
+      {
+        title: 'Your weight follows the published rules',
+        body: 'Every eligible member starts at 1. A project may add capped amounts for roles and for time on the project, with a cap on the total. Completed contributions that a maintainer has confirmed may add weight under a project’s published weights and caps once contribution confirmation exists. Pledged capacity never adds weight.',
+        note: `Today every poll shows “Contributed capacity: not counted”, because there is no confirmed-contribution source yet. ${GITHUB_IDENTITY_NOTE}`,
+      },
+      {
+        title: 'One ballot each',
+        body: 'Cast one ballot; replace it while voting is open. The running tally and each option’s share are visible to everyone who can see the poll.',
+      },
+      {
+        title: 'A maintainer records the decision',
+        body: 'Recording a decision closes voting and keeps the tally as it was. Approve, reject or defer is the maintainer’s call, informed by the poll. Approval is not execution: a task is created separately, and only an authorized runner or a contributor’s own agent does work.',
+      },
+    ],
+    limits: [
+      'A poll result does not run work, allocate capacity or merge code.',
+      'A poll marked Equal weights counts every ballot as 1. There is no hidden contributor power.',
+      'Pledges alone never change a vote. Neither does linking a GitHub account or opening a pull request.',
+    ],
+    extra: 'voting-example',
+  },
+  {
+    slug: 'connect-through-mcp',
+    title: 'Connect through MCP',
+    short: 'Let Codex read and act on your Tanduna projects, tasks and proposals through a beta MCP connection.',
+    lede:
+      'MCP, the Model Context Protocol, lets a coding agent such as Codex call tools from a server. Tanduna’s MCP endpoint exposes a scoped set of tools that act as you, with your normal permissions. The connection is in beta: a downloadable helper signs you in locally and starts Codex with a short-lived token.',
+    icon: 'sparkle',
+    needs: [
+      'A confirmed email and password account on Tanduna. Accounts that sign in only with GitHub cannot use the beta helper yet and keep using the web workspace.',
+      'Node and Codex installed on your own computer.',
+      'A terminal. The helper asks for your email and password locally; nothing is typed into a web page or copied from a browser.',
+    ],
+    steps: [
+      {
+        title: 'Have a confirmed email and password account',
+        body: 'The beta helper signs in with an email and password only. Use an account you created with email and whose confirmation link you have opened. If you already have one, sign in to check it works; if you are new, create one with email. An account that signs in only with GitHub cannot use the helper yet: keep using the web workspace, where every one of these actions is available. Creating a second account with email does not link to or upgrade a GitHub account.',
+        action: { label: 'Sign in', href: '/auth/sign-in' },
+        secondaryActions: [
+          { label: 'Create an account with email', href: '/auth/sign-up' },
+          { label: 'Web workspace, for GitHub-only accounts', href: '/app' },
+        ],
+        note: 'Signing in from Codex directly through OAuth, which would cover GitHub accounts, is upcoming.',
+      },
+      {
+        title: 'Download and run the helper',
+        body: 'Run the two commands in the setup block below from a terminal. The helper loads Tanduna’s public MCP configuration, asks for your email and password locally, adds a named Tanduna MCP server to Codex if one is absent (an existing entry with different settings is left alone), then starts Codex with a short-lived access token in that process’s environment. It never prints or saves your password or the token.',
+        beta: true,
+      },
+      {
+        title: 'Use the tools as yourself',
+        body: 'Inside Codex you can search, read, create and join projects; list, read, create and update tasks and fetch a task’s brief; list, read and create proposals, open a vote and cast a ballot; and post a channel message. Each call runs with your permissions, exactly as on the web.',
+        note: 'When the token expires, close Codex and run the helper again. Nothing is renewed silently.',
+      },
+      {
+        title: 'Sign in from Codex directly',
+        body: 'A full Codex MCP login through OAuth, without the helper, is upcoming. Until it ships, the helper is the only connection path, email plus password is the only credential it accepts, and GitHub-only accounts use the web workspace.',
+        upcoming: true,
+      },
+    ],
+    limits: [
+      'The MCP tools cover projects, tasks, proposals and channel posts only. Billing, treasury, runners, capacity dispatch, releases, GitHub management and admin functions are not exposed.',
+      'The helper does not add a password to, link, or upgrade an account created with GitHub. There is no such step on Tanduna today.',
+      'MCP does not run your agent for you and moves no tokens or capacity.',
+      'You will never be asked to paste browser cookies or provider API keys into Tanduna, and the helper never asks for them either.',
+      'Beta means the implementation exists and its tests pass; the integrated endpoint’s runtime is confirmed by the maintainers before any deployment claim.',
+    ],
+    extra: 'mcp-setup',
+  },
+];
+
+export function findGuideSection(slug: string): GuideSectionData | null {
+  return GUIDE_SECTIONS.find((section) => section.slug === slug) ?? null;
+}
+
+export function guideHref(slug: GuideSlug): string {
+  return `/guide/${slug}`;
+}
+
+/**
+ * The four projects planned from zero, each with a public repository under
+ * AGPL-3.0-only. Plans, not products: no built software, no funding, no
+ * automatic execution, and no source beyond the repository documents yet. The
+ * platform’s own crowdfunding confirmation is a separate, recorded fact.
+ */
+export const PREPARED_PROJECTS: ReadonlyArray<{ slug: string; name: string; repository: string }> = [
+  { slug: 'commonwild', name: 'Commonwild', repository: 'https://github.com/thepianistdirector/commonwild' },
+  { slug: 'motion-foundry', name: 'Motion Foundry', repository: 'https://github.com/thepianistdirector/motion-foundry' },
+  { slug: 'lore-commons', name: 'Lore Commons', repository: 'https://github.com/thepianistdirector/lore-commons' },
+  { slug: 'patchwork-studio', name: 'Patchwork Studio', repository: 'https://github.com/thepianistdirector/patchwork-studio' },
+];
+
+export const PREPARED_PROJECTS_LICENSE = 'AGPL-3.0-only';
+
+/** Short definitions for the words the guide and the product use. */
+export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = [
+  { term: 'Project', meaning: 'A living plan: story, people, channels, proposals, tasks and review. Public, unlisted or private.' },
+  { term: 'Proposal', meaning: 'A decision to make, with options, estimates and risks. When voting opens it is a poll.' },
+  { term: 'Task', meaning: 'A unit of work with acceptance criteria, scope and validation commands, saved as a numbered revision.' },
+  { term: 'Brief', meaning: 'The saved task as a Markdown file for your agent. Instructions only: it reserves and proves nothing.' },
+  { term: 'Maintainer', meaning: 'A project role that opens votes, records decisions, marks tasks ready and reviews pull requests.' },
+  { term: 'Member', meaning: 'What joining makes you: you can discuss, propose and vote. Joining is free.' },
+  { term: 'Runner', meaning: 'A paired program on your own computer that will carry out work you authorize. Pairing is a preview today.' },
+  { term: 'Campaign', meaning: 'An open-source project with a public GitHub repository that accepts pledged capacity. None is open yet.' },
+  {
+    term: 'Repository connection',
+    meaning:
+      'An upcoming GitHub App installation that links a project’s repositories for issues, pull requests, reviews and checks. Signing in with GitHub does not connect a repository.',
+  },
+  { term: 'MCP', meaning: 'Model Context Protocol: how a coding agent calls Tanduna’s scoped tools as you. In beta for Codex.' },
+];
+
+/** What a person can rely on today, what is in beta, and what is still planned, in the guide’s own words. */
+export const GUIDE_STATUS = {
+  ready: [
+    'Read public projects, their stories, polls and tasks without an account.',
+    'Create an account with email and password or GitHub, and join projects for free.',
+    'Discuss in channels, write proposals and vote in polls.',
+    'Read a task and download its Markdown brief for your own agent.',
+    'Start a project with a story, proposals and tasks.',
+    'Maintainers open votes, record decisions and review pull requests.',
+  ],
+  beta: [
+    'Connecting Codex to Tanduna through MCP with the downloadable helper, for confirmed email and password accounts. GitHub-only accounts use the web workspace for now.',
+  ],
+  upcoming: [
+    'Pledging agent capacity to a project.',
+    'Automatic dispatch of tasks to a paired runner on your computer.',
+    'Codex MCP login through OAuth, without the helper.',
+    'A GitHub App installation that connects a project’s repositories.',
+    'Voting weight from maintainer-confirmed accepted work.',
+    'Creator plans for publishing campaigns.',
+  ],
+} as const;

@@ -28,6 +28,12 @@ function capture(fn: () => void): unknown {
   }
 }
 
+function independentlyBrandedError(code: string, message: string): Error {
+  const error = Object.assign(new Error(message), { name: 'DomainError', code, details: {} });
+  Object.defineProperty(error, Symbol.for('@multiplayer/domain/DomainError'), { value: true });
+  return error;
+}
+
 test('private and missing domain errors collapse to the same notFound()', () => {
   const privateErr = capture(() => throwNotFoundOnAuthError(new DomainError('PRIVATE_PROJECT', 'hidden')));
   const missingErr = capture(() => throwNotFoundOnAuthError(new DomainError('NOT_FOUND', 'gone')));
@@ -51,4 +57,21 @@ test('unauthorized is not collapsed to 404', () => {
   const error = new DomainError('UNAUTHORIZED', 'bad password');
   expect(isCollapsibleAuthError(error)).toBe(false);
   expect(collapseAuthErrorToResponse(error)).toBeNull();
+});
+
+test('a domain error from another module copy still collapses to 404', () => {
+  const error = independentlyBrandedError('NOT_FOUND', 'Project not found');
+  const result = capture(() => throwNotFoundOnAuthError(error));
+
+  expect(notFound).toHaveBeenCalledOnce();
+  expect((result as Error).digest).toBe('NEXT_HTTP_ERROR_FALLBACK;404');
+});
+
+test('unbranded lookalikes and unsupported branded errors are rethrown', () => {
+  const lookalike = Object.assign(new Error('Project not found'), { name: 'DomainError', code: 'NOT_FOUND' });
+  const unsupported = independentlyBrandedError('UNSUPPORTED', 'unsupported');
+
+  expect(capture(() => throwNotFoundOnAuthError(lookalike))).toBe(lookalike);
+  expect(capture(() => throwNotFoundOnAuthError(unsupported))).toBe(unsupported);
+  expect(notFound).not.toHaveBeenCalled();
 });

@@ -280,12 +280,12 @@ describe.skipIf(!PG_ENABLED)('execution pg', () => {
 
     await expect(
       harness.app.getScopedRun('project-aster', accepted.run.id, 'usr_out'),
-    ).rejects.toMatchObject({ code: 'PRIVATE_PROJECT' });
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(
       harness.app.getScopedPull('project-aster', String(done.pullRequest.number), 'usr_out'),
-    ).rejects.toMatchObject({ code: 'PRIVATE_PROJECT' });
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(harness.app.getScopedRun('project-aster', accepted.run.id, null)).rejects.toMatchObject({
-      code: 'PRIVATE_PROJECT',
+      code: 'NOT_FOUND',
     });
 
     const scopedRun = await harness.app.getScopedRun(

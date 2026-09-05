@@ -1,23 +1,61 @@
 import Link from 'next/link';
-import { OrgNav } from '../../../../components/OrgNav';
+import { Empty } from '../../../../components/tanduna/Empty';
+import { SiteFrame } from '../../../../components/tanduna/Frame';
+import { Icon } from '../../../../components/tanduna/Icon';
+import { ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
+import { OrganizationNav } from '../../../../components/tanduna/OrganizationNav';
+import { ProjectListItem } from '../../../../components/tanduna/ProjectListItem';
 import { loadOrgWorkspace } from '../../../../lib/load-org';
 
 export default async function OrgProjects({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
-  const { org, projects } = await loadOrgWorkspace(orgSlug);
+  const { org, projects, members, user } = await loadOrgWorkspace(orgSlug);
+  const viewer = user ? { displayName: user.displayName, username: user.username } : null;
+
   return (
-    <main className="p-6">
-      <OrgNav slug={org.slug} />
-      <h1 className="text-xl font-semibold">{org.name} projects</h1>
-      <ul className="mt-4">
-        {projects.map((project) => (
-          <li key={project.id}>
-            <Link href={`/p/${project.slug}`}>
-              {project.name} · {project.visibility}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </main>
+    <SiteFrame viewer={viewer}>
+      <main className="td-page">
+        <nav aria-label="Breadcrumb">
+          <ol className="td-crumbs -ml-1.5">
+            <li>
+              <Link href={`/o/${org.slug}`}>{org.name}</Link>
+            </li>
+            <li>
+              <Icon name="chevron-right" size={12} className="td-crumb-sep" />
+              <span aria-current="page">Projects</span>
+            </li>
+          </ol>
+        </nav>
+
+        <div className="mt-4">
+          <ContentTitle
+            title="Projects"
+            count={projects.length}
+            sub={`Projects from ${org.name} that you can open. Organization access still follows each project's visibility.`}
+          />
+        </div>
+        <OrganizationNav
+          slug={org.slug}
+          active="projects"
+          projectCount={projects.length}
+          memberCount={members.length}
+        />
+
+        <Group id="all-organization-projects-title" title="All projects" count={projects.length}>
+          {projects.length > 0 ? (
+            <ul className="td-list">
+              {projects.map((project) => (
+                <ProjectListItem key={project.id} project={project} href={`/p/${project.slug}`} />
+              ))}
+            </ul>
+          ) : (
+            <Empty
+              title="No organization projects are visible to you."
+              body="A project will appear here when this organization has one you can open."
+            />
+          )}
+        </Group>
+      </main>
+    </SiteFrame>
   );
 }

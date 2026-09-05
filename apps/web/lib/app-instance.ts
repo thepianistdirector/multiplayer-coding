@@ -1,9 +1,13 @@
 import path from 'node:path';
+import { loadConfig, type AppConfig } from '@multiplayer/config';
 import {
+  createAnalyticsAdapter,
   createFileBackedApp,
   createPgRuntime,
   MultiplayerApp,
   persistDatabase,
+  type AnalyticsAdapter,
+  type AnalyticsAdapterOptions,
   type AppContract,
 } from '@multiplayer/server';
 
@@ -11,22 +15,74 @@ const DATA_FILE = path.resolve(process.cwd(), process.env.DATA_DIR ?? '../../.da
 
 const globalForApp = globalThis as unknown as { __mpApp?: Promise<AppContract> };
 
-function usePostgres(): boolean {
-  const mode = process.env.PERSISTENCE_MODE;
-  if (mode === 'file' || mode === 'memory') return false;
-  if (mode === 'postgres') return true;
-  return Boolean(process.env.DATABASE_URL);
+export interface AnalyticsRuntimeApp extends AppContract {
+  adapters: { analytics?: AnalyticsAdapter };
 }
 
-export function getApp(): Promise<AppContract> {
+export interface AppRuntimeFactories {
+  createAnalyticsAdapter(options?: AnalyticsAdapterOptions): AnalyticsAdapter;
+  createFileBackedApp(file: string): Promise<AnalyticsRuntimeApp>;
+  createPgRuntime(databaseUrl: string): Promise<AnalyticsRuntimeApp>;
+}
+
+const defaultFactories: AppRuntimeFactories = {
+  createAnalyticsAdapter,
+  createFileBackedApp,
+  createPgRuntime,
+};
+
+function analyticsOptions(config: AppConfig): AnalyticsAdapterOptions {
+  if (config.analytics.mode === 'disabled') return { mode: 'disabled' };
+  return {
+    mode: 'posthog',
+    host: config.analytics.host,
+    projectToken: config.analytics.projectToken,
+    timeoutMs: config.analytics.timeoutMs,
+  };
+}
+
+function resolveDataFile(env: NodeJS.Dict<string>, cwd: string): string {
+  return path.resolve(cwd, env.DATA_DIR ?? '../../.data', 'app.json');
+}
+
+export async function createConfiguredAppRuntime(
+  env: NodeJS.Dict<string> = process.env,
+  factories: AppRuntimeFactories = defaultFactories,
+  cwd = process.cwd(),
+): Promise<AnalyticsRuntimeApp> {
+  const config = loadConfig(env);
+  const analytics = factories.createAnalyticsAdapter(analyticsOptions(config));
+  let app: AnalyticsRuntimeApp;
+
+  if (config.persistenceMode === 'postgres') {
+    const databaseUrl = env.DATABASE_URL;
+    if (!databaseUrl) throw new Error('DATABASE_URL is required when PERSISTENCE_MODE=postgres');
+    app = await factories.createPgRuntime(databaseUrl);
+  } else {
+    app = await factories.createFileBackedApp(resolveDataFile(env, cwd));
+  }
+
+  app.adapters.analytics = analytics;
+  return app;
+}
+
+export async function getApp(
+  env: NodeJS.Dict<string> = process.env,
+  factories: AppRuntimeFactories = defaultFactories,
+  cwd = process.cwd(),
+): Promise<AppContract> {
+  // Validate the current explicit provider configuration even when the runtime is cached.
+  // Environment changes are uncommon in a running host, but returning a configured provider
+  // while its current inputs are incomplete would make the cache hide an invalid deployment.
+  loadConfig(env);
   if (!globalForApp.__mpApp) {
-    globalForApp.__mpApp = usePostgres()
-      ? (async () => {
-          const url = process.env.DATABASE_URL;
-          if (!url) throw new Error('DATABASE_URL is required when PERSISTENCE_MODE=postgres');
-          return createPgRuntime(url);
-        })()
-      : createFileBackedApp(DATA_FILE);
+    const pending = createConfiguredAppRuntime(env, factories, cwd);
+    globalForApp.__mpApp = pending;
+    void pending.catch(() => {
+      if (globalForApp.__mpApp === pending) {
+        delete globalForApp.__mpApp;
+      }
+    });
   }
   return globalForApp.__mpApp;
 }

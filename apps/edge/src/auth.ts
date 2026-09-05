@@ -1,5 +1,6 @@
 import { hashRunnerToken, normalizePairingCode } from './crypto.ts';
 import type { MemoryStore } from './memory.ts';
+import { resolveRunBinding, type RunBinding } from './run-access.ts';
 import type { RunnerRecord } from './types.ts';
 
 export type AuthScope = 'platform' | 'runner' | 'viewer' | 'pairing';
@@ -9,6 +10,7 @@ export interface AuthEnv {
   ENVIRONMENT?: string;
   ALLOWED_ORIGINS?: string;
   MOCK_PLATFORM_SEED_HEX?: string;
+  MOCK_PLATFORM_PUBLIC_KEY_HEX?: string;
 }
 
 export interface AuthPrincipal {
@@ -17,10 +19,17 @@ export interface AuthPrincipal {
   runnerId?: string;
 }
 
+export interface WebSocketAuthorization extends AuthPrincipal {
+  channel:
+    | { kind: 'runner'; runnerId: string }
+    | { kind: 'run'; runId: string; runnerId: string; projectId: string };
+}
+
 export interface AuthOptions {
   store?: MemoryStore;
   runnerId?: string;
   pairingCode?: string;
+  allowPaused?: boolean;
 }
 
 export class AuthError extends Error {
@@ -122,6 +131,9 @@ export async function requireAuth(
   if (!runner) {
     throw new AuthError('unauthorized', 401, 'UNAUTHORIZED');
   }
+  if (runner.status === 'REVOKED' || (runner.paused && !options.allowPaused)) {
+    throw new AuthError('unauthorized', 401, 'UNAUTHORIZED');
+  }
   if (options.runnerId && runner.runnerId !== options.runnerId) {
     throw new AuthError('unauthorized', 401, 'UNAUTHORIZED');
   }
@@ -134,7 +146,7 @@ export async function requireRunner(
   store: MemoryStore,
   runnerId: string,
 ): Promise<RunnerRecord> {
-  const auth = await requireAuth(request, env, 'runner', { store, runnerId });
+  const auth = await requireAuth(request, env, 'runner', { store, runnerId, allowPaused: true });
   const runner = store.getRunner(auth.runnerId ?? runnerId);
   if (!runner) {
     throw new AuthError('unauthorized', 401, 'UNAUTHORIZED');
@@ -142,19 +154,62 @@ export async function requireRunner(
   return runner;
 }
 
+export async function authorizeRun(
+  request: Request,
+  env: AuthEnv,
+  store: MemoryStore,
+  runId: string,
+): Promise<{ principal: AuthPrincipal; binding: RunBinding }> {
+  const principal = await requireAuth(request, env, 'viewer', { store });
+  const binding = resolveRunBinding(store, runId);
+  if (!binding) {
+    throw new AuthError('not found', 404, 'NOT_FOUND');
+  }
+  if (principal.kind === 'runner' && principal.runnerId !== binding.runnerId) {
+    throw new AuthError('not found', 404, 'NOT_FOUND');
+  }
+  return { principal, binding };
+}
+
+export async function authorizeRunnerRun(
+  request: Request,
+  env: AuthEnv,
+  store: MemoryStore,
+  runId: string,
+): Promise<{ principal: AuthPrincipal; binding: RunBinding }> {
+  const authorization = await authorizeRun(request, env, store, runId);
+  if (authorization.principal.kind !== 'runner') {
+    throw new AuthError('unauthorized', 401, 'UNAUTHORIZED');
+  }
+  return authorization;
+}
+
 export async function authorizeWebSocket(
   request: Request,
   env: AuthEnv,
   store: MemoryStore,
-): Promise<AuthPrincipal> {
+): Promise<WebSocketAuthorization> {
   const url = new URL(request.url);
   const runnerId = url.searchParams.get('runnerId');
   const runId = url.searchParams.get('runId');
+  if (runnerId && runId) {
+    throw new AuthError('unauthorized', 401, 'UNAUTHORIZED');
+  }
   if (runnerId) {
-    return requireAuth(request, env, 'runner', { store, runnerId });
+    const principal = await requireAuth(request, env, 'runner', { store, runnerId });
+    return { ...principal, channel: { kind: 'runner', runnerId } };
   }
   if (runId) {
-    return requireAuth(request, env, 'viewer', { store });
+    const { principal, binding } = await authorizeRun(request, env, store, runId);
+    return {
+      ...principal,
+      channel: {
+        kind: 'run',
+        runId: binding.runId,
+        runnerId: binding.runnerId,
+        projectId: binding.projectId,
+      },
+    };
   }
   throw new AuthError('unauthorized', 401, 'UNAUTHORIZED');
 }

@@ -1,0 +1,345 @@
+/*
+ * Account forms: stacked labelled fields, one full-width primary action, a
+ * provider entry separated by a hairline "or", and short links underneath.
+ * Notices sit above the fields so a failure is read before the retry.
+ */
+.form {
+  display: grid;
+  gap: 14px;
+  margin-top: 28px;
+  min-width: 0;
+}
+
+.form[aria-busy='true'] {
+  cursor: progress;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.input {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.passwordWrap {
+  position: relative;
+}
+
+.passwordInput {
+  padding-right: 64px;
+}
+
+.toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  color: var(--text-primary);
+  background: var(--bg-hover);
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.error {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--danger);
+}
+
+.notice {
+  outline: none;
+}
+
+.notice p + p {
+  margin-top: 2px;
+}
+
+.submit {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+}
+
+.provider {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.divider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0;
+}
+
+.divider > span:first-child,
+.divider > span:last-child {
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.dividerLabel {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.link {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+/* Accepted outcome, in place of the form ------------------------------------- */
+.panel {
+  margin-top: 28px;
+  padding: 18px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  outline: none;
+}
+
+.panel:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.panelTitle {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 510;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.panel p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.panel p + p {
+  margin-top: 8px;
+}
+
+.panel b {
+  color: var(--text-primary);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.actions > * {
+  flex: 1 1 140px;
+}
+
+/* Local review accounts -------------------------------------------------------- */
+.demo {
+  margin-top: 24px;
+  padding: 12px 14px 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+}
+
+.demoHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.demoText {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.demoText code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.demoList {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demoButton {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.demoButton:hover {
+  background: var(--bg-hover);
+}
+
+.demoButton[aria-pressed='true'] {
+  border-color: var(--accent-primary);
+  background: var(--accent-soft);
+}
+
+.demoEmail {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+.demoRole {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+/* Username preview ------------------------------------------------------------- */
+.preview {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Callback progress ------------------------------------------------------------- */
+.working {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 28px;
+  padding: 14px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.workingDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.fine {
+  margin: 20px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.fine a {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.fine a:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+@media (max-width: 767px) {
+  .input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .submit,
+  .provider {
+    min-height: 44px;
+  }
+
+  .toggle {
+    min-height: 34px;
+  }
+}

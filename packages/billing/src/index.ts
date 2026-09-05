@@ -1,6 +1,30 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { DomainError, type EntitlementGrant, type PlanKey } from '@multiplayer/domain';
 import { capacityPassExpiry, grantFromPlan, PLAN_DEFINITIONS } from '@multiplayer/domain';
+import {
+  createLemonSqueezyCheckout,
+  type LemonSqueezyCheckoutConfiguration,
+  type LiveCheckoutResult,
+  type MockCheckoutInput,
+  type MockCheckoutResult,
+  type PrivateProjectCheckoutInput,
+} from './checkout.js';
+
+export {
+  CheckoutError,
+  type CheckoutErrorCode,
+  type CheckoutFetch,
+  type CheckoutFetchInit,
+  type CheckoutFetchResponse,
+  type LemonSqueezyCheckoutConfiguration,
+  type LemonSqueezyProviderId,
+  type LiveCheckoutResult,
+  type MockCheckoutInput,
+  type MockCheckoutResult,
+  type PrivateProjectCheckoutInput,
+  type PrivateProjectPlanKey,
+  type ProviderCheckoutPreview,
+} from './checkout.js';
 
 export interface BillingEvent {
   id: string;
@@ -12,16 +36,35 @@ export interface BillingEvent {
   variantId: string | null;
 }
 
-export interface BillingAdapter {
-  mode: 'mock' | 'live';
+interface BillingAdapterBase {
   verifyWebhook(signature: string, rawBody: string): boolean;
   mapWebhook(rawBody: string): BillingEvent;
-  createCheckout(input: {
-    planKey: PlanKey;
-    subjectType: BillingEvent['subjectType'];
-    subjectId: string;
-  }): { url: string; planKey: PlanKey; priceUsdCents: number };
 }
+
+export interface MockBillingAdapter extends BillingAdapterBase {
+  mode: 'mock';
+  createCheckout(input: MockCheckoutInput): MockCheckoutResult;
+}
+
+export interface LiveBillingAdapter extends BillingAdapterBase {
+  mode: 'live';
+  createCheckout(input: PrivateProjectCheckoutInput): Promise<LiveCheckoutResult>;
+}
+
+export type BillingAdapter = MockBillingAdapter | LiveBillingAdapter;
+
+export interface MockBillingAdapterOptions {
+  mode?: 'mock';
+  webhookSecret?: string;
+}
+
+export interface LiveBillingAdapterOptions {
+  mode: 'live';
+  webhookSecret?: string;
+  checkout: LemonSqueezyCheckoutConfiguration;
+}
+
+export type BillingAdapterOptions = MockBillingAdapterOptions | LiveBillingAdapterOptions;
 
 export function billingDeliveryId(rawBody: string): string {
   return createHash('sha256').update(rawBody).digest('hex');
@@ -31,10 +74,12 @@ export function billingGrantPrefix(subscriptionId: string): string {
   return `bill_${subscriptionId}_`;
 }
 
-export function createBillingAdapter(options: { mode?: 'mock' | 'live'; webhookSecret?: string } = {}): BillingAdapter {
+export function createBillingAdapter(): MockBillingAdapter;
+export function createBillingAdapter(options: MockBillingAdapterOptions): MockBillingAdapter;
+export function createBillingAdapter(options: LiveBillingAdapterOptions): LiveBillingAdapter;
+export function createBillingAdapter(options: BillingAdapterOptions = {}): BillingAdapter {
   const secret = options.webhookSecret ?? 'dev-lemonsqueezy-secret';
-  return {
-    mode: options.mode ?? 'mock',
+  const base: BillingAdapterBase = {
     verifyWebhook(signature, rawBody) {
       const digest = createHmac('sha256', secret).update(rawBody).digest('hex');
       const left = Buffer.from(digest);
@@ -63,6 +108,21 @@ export function createBillingAdapter(options: { mode?: 'mock' | 'live'; webhookS
         variantId: parsed.data?.attributes?.variant_id ?? null,
       };
     },
+  };
+
+  if (options.mode === 'live') {
+    return {
+      ...base,
+      mode: 'live',
+      createCheckout(input) {
+        return createLemonSqueezyCheckout(options.checkout, input);
+      },
+    };
+  }
+
+  return {
+    ...base,
+    mode: 'mock',
     createCheckout(input) {
       const plan = PLAN_DEFINITIONS[input.planKey];
       return {

@@ -34,9 +34,14 @@ async function preparedDatabaseUrl(): Promise<string> {
 
 export async function openPgHarness(): Promise<PgHarness> {
   const url = await preparedDatabaseUrl();
-  const owner = createPool(url);
-  const appPool = createPool(appDatabaseUrl(url));
-  const servicePool = createServicePool(url);
+  // Four, not the default ten. Hygiene, not a fix: the comment here used to say the suite
+  // runs files in parallel and could therefore exhaust the server's connection limit, which
+  // is not true of a Postgres run — vitest.config.ts sets `fileParallelism: !pg`, so files
+  // execute one at a time. Two reviewers checked that independently. Four is well above what
+  // a single file needs, and it is what would keep a future parallel run under the limit.
+  const owner = createPool(url, { max: 4 });
+  const appPool = createPool(appDatabaseUrl(url), { max: 4 });
+  const servicePool = createServicePool(url, { max: 4 });
   return {
     owner,
     app: new PgApp({ pool: appPool, servicePool }),

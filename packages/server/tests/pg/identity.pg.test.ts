@@ -47,7 +47,9 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     const session = await harness.app.signIn('ada@local.test', 'correct-horse');
     expect(session.user.id).toBe('usr_ada');
     expect(session.user.email).toBe('ada@local.test');
-    expect(session.token.startsWith('sess_')).toBe(true);
+    // Wave 2 (0012): access tokens are tok_-prefixed opaque credentials,
+    // matching MultiplayerApp exactly; the session row id stays sess_*.
+    expect(session.token.startsWith('tok_')).toBe(true);
 
     expect(await harness.app.sessionUser(null)).toBeNull();
     expect(await harness.app.sessionUser('sess_missing')).toBeNull();
@@ -55,9 +57,12 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     expect(fromToken?.id).toBe('usr_ada');
   });
 
-  it('throws UNSUPPORTED from snapshot', async () => {
-    await expect(harness.app.snapshot()).rejects.toBeInstanceOf(UnsupportedError);
-    await expect(harness.app.snapshot()).rejects.toMatchObject({ code: 'UNSUPPORTED' });
+  it('does not offer a whole-store dump it cannot answer', () => {
+    // This used to assert that snapshot() throws UNSUPPORTED, which pinned the interface
+    // lying rather than the backend refusing. snapshot() is no longer on AppContract, so
+    // the affordance is absent here instead of present and broken.
+    expect('snapshot' in harness.app).toBe(false);
+    expect((harness.app as unknown as Record<string, unknown>).snapshot).toBeUndefined();
   });
 
   it('creates an organization and project, then enforces PROJ-04 concurrently', async () => {
@@ -92,6 +97,32 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
 
     const owned = await harness.app.searchProjects('usr_free');
     expect(owned.filter((project) => project.ownerUserId === 'usr_free')).toHaveLength(3);
+  });
+
+  it('rolls back project creation when the project-free grant cannot be written', async () => {
+    await insertUser(harness.owner, {
+      id: 'usr_atomic',
+      email: 'atomic@local.test',
+      username: 'atomicuser',
+    });
+    await harness.owner.query('REVOKE INSERT ON entitlement_grants FROM app_service');
+    try {
+      await expect(
+        harness.app.createProject('usr_atomic', projectInput('atomic-project')),
+      ).rejects.toBeInstanceOf(DomainError);
+    } finally {
+      await harness.owner.query('GRANT INSERT ON entitlement_grants TO app_service');
+    }
+    for (const table of ['projects', 'project_members', 'channels', 'credit_accounts', 'audit_log']) {
+      const rows = await harness.owner.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM ${table}`,
+      );
+      expect(rows.rows[0]?.n, table).toBe(0);
+    }
+    const grants = await harness.owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM entitlement_grants WHERE subject_type = 'project'`,
+    );
+    expect(grants.rows[0]?.n).toBe(0);
   });
 
   it('hides PRIVATE/UNLISTED from search and returns NOT_FOUND for a private org', async () => {
@@ -136,7 +167,7 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     expect(outsider.some((project) => project.slug === 'quiet-unlisted')).toBe(false);
 
     await expect(harness.app.getPublicProject('project-aster', null)).rejects.toMatchObject({
-      code: 'PRIVATE_PROJECT',
+      code: 'NOT_FOUND',
     });
     await expect(harness.app.getOrganization('aster-labs', null)).rejects.toMatchObject({
       code: 'NOT_FOUND',
@@ -202,7 +233,10 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
         bio: '',
         locale: 'en',
         isPlatformAdmin: false,
+        isJamHost: false,
         createdAt: 1,
+        usernameClaimedAt: 1,
+        emailVerifiedAt: null,
       },
       {
         id: 'usr_member',
@@ -213,7 +247,10 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
         bio: '',
         locale: 'en',
         isPlatformAdmin: false,
+        isJamHost: false,
         createdAt: 1,
+        usernameClaimedAt: 1,
+        emailVerifiedAt: null,
       },
       {
         id: 'usr_billing',
@@ -224,7 +261,10 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
         bio: '',
         locale: 'en',
         isPlatformAdmin: false,
+        isJamHost: false,
         createdAt: 1,
+        usernameClaimedAt: 1,
+        emailVerifiedAt: null,
       },
       {
         id: 'usr_admin',
@@ -235,7 +275,10 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
         bio: '',
         locale: 'en',
         isPlatformAdmin: true,
+        isJamHost: false,
         createdAt: 1,
+        usernameClaimedAt: 1,
+        emailVerifiedAt: null,
       },
       {
         id: 'usr_host',
@@ -248,6 +291,8 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
         isPlatformAdmin: false,
         isJamHost: true,
         createdAt: 1,
+        usernameClaimedAt: 1,
+        emailVerifiedAt: null,
       },
     );
     mem.db.organizations.push(org);

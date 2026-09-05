@@ -22,18 +22,20 @@ import type {
   JamTeam,
   JamTrack,
   LedgerEntry,
-  Notification,
   Release,
+  Task,
 } from '../models.js';
 import type {
   JamDetailView,
   JamSummary,
+  ProjectCampaignContentView,
   ProjectOverviewView,
   ProjectReleaseListView,
   ProjectTreasuryView,
   ScopedReleaseView,
   TreasuryLedgerView,
 } from '../query-types.js';
+import { resolveProjectCampaignContent } from '../project-campaign.js';
 import { toJamSummary, toReleaseSummary, toTaskSummary } from '../query-types.js';
 import {
   asEpoch,
@@ -41,6 +43,7 @@ import {
   insertGrantsFromPlan,
   isUniqueViolation,
   loadProjectById,
+  loadPublicProfiles,
   loadUser,
   loadVisibleProjectBySlug,
   platformCapabilitiesPg,
@@ -121,7 +124,7 @@ export async function applyGitHubWebhook(
   }
   const payload = JSON.parse(rawBody) as Record<string, unknown>;
   const event = ctx.adapters.github.normalizeWebhook(eventName, payload, deliveryId);
-  return withActor(ctx.pool, null, async (tx) => {
+  return withService(ctx.servicePool, null, async (tx) => {
     const inserted = await tx.query(
       `INSERT INTO webhook_deliveries (id, source, received_at)
        VALUES ($1, 'github', $2)
@@ -279,6 +282,18 @@ export async function registerJamTeam(
     const jam = await loadJam(tx, jamId);
     const project = await loadProjectById(tx, projectId);
     await requireViewPg(tx, userId, project);
+    await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+      JSON.stringify([jamId, projectId]),
+    ]);
+    const existing = await tx.query(
+      `SELECT * FROM jam_teams
+       WHERE jam_id = $1 AND project_id = $2 AND name = $3
+       ORDER BY id
+       LIMIT 1`,
+      [jamId, projectId, name],
+    );
+    const existingRow = existing.rows[0] as Record<string, unknown> | undefined;
+    if (existingRow) return mapJamTeam(existingRow);
     const team: JamTeam = { id: createId('team'), jamId, name, projectId };
     await tx.query(
       `INSERT INTO jam_teams (id, jam_id, name, project_id) VALUES ($1, $2, $3, $4)`,
@@ -298,6 +313,26 @@ export async function registerJamTeam(
       );
     }
     return team;
+  });
+}
+
+export async function listOwnJamTeams(
+  ctx: PgContext,
+  userId: string,
+  jamId: string,
+): Promise<JamTeam[]> {
+  return withActor(ctx.pool, userId, async (tx) => {
+    await loadJam(tx, jamId);
+    const user = await loadUser(tx, userId);
+    const result = await tx.query(
+      `SELECT DISTINCT ON (team.project_id) team.*
+       FROM jam_teams team
+       WHERE team.jam_id = $1
+         AND team.name = $2
+       ORDER BY team.project_id, team.id`,
+      [jamId, `${user.username}-team`],
+    );
+    return (result.rows as Record<string, unknown>[]).map(mapJamTeam);
   });
 }
 
@@ -391,18 +426,6 @@ export async function jamGallery(
         averageScore: average(bySubmission.get(submission.id) ?? []) ?? 0,
       };
     });
-  });
-}
-
-export async function inbox(ctx: PgContext, userId: string): Promise<Notification[]> {
-  return withActor(ctx.pool, userId, async (tx) => {
-    const result = await tx.query(
-      `SELECT * FROM notifications
-       WHERE user_id = $1
-       ORDER BY created_at DESC, id DESC`,
-      [userId],
-    );
-    return (result.rows as Record<string, unknown>[]).map(mapNotification);
   });
 }
 
@@ -543,13 +566,46 @@ export async function listPublicProjectOverview(
     const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
     const tasks = await tx.query('SELECT * FROM tasks WHERE project_id = $1', [project.id]);
     const releases = await tx.query('SELECT * FROM releases WHERE project_id = $1', [project.id]);
+    const mappedTasks = (tasks.rows as Record<string, unknown>[]).map(mapTaskRow);
+    const names = await loadPublicProfiles(tx, mappedTasks.flatMap((task) => task.claim ? [task.claim.userId] : []));
     return {
       project,
-      tasks: (tasks.rows as Record<string, unknown>[]).map((row) => toTaskSummary(mapTaskRow(row))),
+      tasks: mappedTasks.map((task) => toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined)),
       releases: (releases.rows as Record<string, unknown>[]).map((row) =>
         toReleaseSummary(mapRelease(row)),
       ),
     };
+  });
+}
+
+export async function getProjectCampaignContent(
+  ctx: PgContext,
+  projectSlug: string,
+  viewerId: string | null,
+): Promise<ProjectCampaignContentView> {
+  return withActor(ctx.pool, viewerId, async (tx) => {
+    const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
+    const result = await tx.query<{
+      cover_alt_text: unknown;
+      campaign_links: unknown;
+      campaign_story_sections: unknown;
+    }>(
+      `SELECT cover_alt_text, campaign_links, campaign_story_sections
+       FROM projects
+       WHERE id = $1`,
+      [project.id],
+    );
+    const row = result.rows[0];
+    if (!row) throw new DomainError('NOT_FOUND', 'Project not found');
+    return resolveProjectCampaignContent(
+      project,
+      {
+        coverAltText: row.cover_alt_text,
+        links: row.campaign_links,
+        storySections: row.campaign_story_sections,
+      },
+      ctx.adapters.storage,
+    );
   });
 }
 
@@ -608,6 +664,8 @@ function mapTaskRow(row: Record<string, unknown>) {
     revision: asEpoch(row.revision),
     revisionHash: asText(row.revision_hash, 'revisionHash'),
     projectId: asText(row.project_id, 'projectId'),
+    claim: (row.claim ?? null) as Task['claim'],
+    modelRequirement: (row.model_requirement ?? null) as Task['modelRequirement'],
     fields: {
       acceptanceCriteria: Array.isArray(parsed.acceptanceCriteria)
         ? parsed.acceptanceCriteria.filter((item): item is string => typeof item === 'string')
@@ -699,17 +757,6 @@ function mapJamSubmission(row: Record<string, unknown>): JamSubmission {
       row.release_id === null || row.release_id === undefined
         ? null
         : asText(row.release_id, 'releaseId'),
-  };
-}
-
-function mapNotification(row: Record<string, unknown>): Notification {
-  return {
-    id: asText(row.id, 'id'),
-    userId: asText(row.user_id, 'userId'),
-    title: asText(row.title, 'title'),
-    body: asText(row.body, 'body'),
-    read: row.read === true,
-    createdAt: asEpoch(row.created_at),
   };
 }
 

@@ -3,34 +3,54 @@ import {
   assertExternalBuilderQuota,
   DomainError,
   grantFromPlan,
+  isActiveBuilderRole,
   isReservedUsername,
   isValidUsername,
+  numericEntitlement,
   normalizeUsername,
   type ProjectRole,
 } from '@multiplayer/domain';
 import { hashPassword, verifyPassword, type MultiplayerApp } from '../app.js';
 import { createId, now } from '../ids.js';
-import type {
-  JoinRequest,
-  ProjectInvite,
-  ProjectJoinLinkRecord,
-  ProjectMember,
-  Session,
-  User,
+import {
+  publicUser,
+  type BuilderAccessRequest,
+  type EmailRecord,
+  type JoinRequest,
+  type ProjectInvite,
+  type ProjectJoinLinkRecord,
+  type ProjectMember,
+  type Session,
+  type StoredUser,
+  type User,
 } from '../models.js';
 import type { AuthSessionResult, ProjectJoinLinkSummary, SessionSummary } from '../query-types.js';
 import {
+  emailsEqual,
   INVITE_TTL_MS,
+  isPlaceholderEmail,
+  isTransportSafeEmail,
   JOIN_LINK_TTL_MS,
   MAGIC_LINK_TTL_MS,
+  normalizeEmail,
+  OAUTH_CLAIM_LEASE_MS,
+  OAUTH_COMPLETION_TTL_MS,
   OAUTH_STATE_TTL_MS,
   REAUTH_WINDOW_MS,
+  REFRESH_REUSE_GRACE_MS,
   REFRESH_TTL_MS,
+  renderAuthMail,
   SESSION_TTL_MS,
 } from './constants.js';
 import { reauthRequiredError } from './errors.js';
 import { sanitizeRedirect } from './redirects.js';
-import { generatePkcePair, hashToken, randomToken } from './tokens.js';
+import { generatePkcePair, hashToken, placeholderEmailFor, randomToken } from './tokens.js';
+import {
+  exchangeGitHubCodeWithDeadline,
+  normalizeGitHubOAuthIdentity,
+  type GitHubOAuthIdentity,
+} from './providers.js';
+import { supabaseAppUserId, type SupabaseVerifiedIdentity } from './supabase-provider.js';
 
 let unknownUserPasswordHash: string | undefined;
 
@@ -43,7 +63,7 @@ function config() {
   return loadConfig();
 }
 
-function requireUser(app: MultiplayerApp, userId: string): User {
+function requireUser(app: MultiplayerApp, userId: string): StoredUser {
   const user = app.db.users.find((item) => item.id === userId);
   if (!user) throw new DomainError('NOT_FOUND', 'User not found');
   return user;
@@ -88,19 +108,122 @@ function findLiveSession(app: MultiplayerApp, token: string): Session | undefine
   );
 }
 
-function isLiveInvite(invite: ProjectInvite, at = now()): boolean {
+function isLiveInvite(
+  invite: Pick<ProjectInvite, 'revokedAt' | 'acceptedAt' | 'expiresAt' | 'createdAt'>,
+  at = now(),
+): boolean {
   if (invite.revokedAt != null) return false;
   if (invite.acceptedAt != null) return false;
   const expiresAt = invite.expiresAt ?? invite.createdAt + INVITE_TTL_MS;
   return expiresAt > at;
 }
 
-function isLiveJoinLink(link: ProjectJoinLinkRecord, at = now()): boolean {
-  return link.revokedAt == null && link.expiresAt > at;
+function terminalizePendingJoinRequest(
+  app: MultiplayerApp,
+  projectId: string,
+  userId: string,
+  decidedByUserId: string,
+): void {
+  const pending = app.db.joinRequests.find(
+    (request) =>
+      request.projectId === projectId && request.userId === userId && request.status === 'PENDING',
+  );
+  if (!pending) return;
+  pending.status = 'APPROVED';
+  pending.decidedAt = now();
+  pending.decidedByUserId = decidedByUserId;
 }
 
-function emailsEqual(left: string, right: string): boolean {
-  return left.toLowerCase() === right.toLowerCase();
+export function requestBuilderAccessTransition(
+  app: MultiplayerApp,
+  userId: string,
+  projectId: string,
+): BuilderAccessRequest | undefined {
+  const project = requireProject(app, projectId);
+  if (project.archivedAt != null || project.status !== 'ACTIVE') {
+    throw new DomainError('NOT_FOUND', 'Not found');
+  }
+  const member = app.db.projectMembers.find(
+    (item) => item.projectId === projectId && item.userId === userId,
+  );
+  if (!member) throw new DomainError('NOT_FOUND', 'Not found');
+  if (isActiveBuilderRole(member.role)) return undefined;
+  const pending = app.db.builderAccessRequests.find(
+    (request) =>
+      request.projectId === projectId && request.userId === userId && request.status === 'PENDING',
+  );
+  if (pending) return pending;
+  const createdAt = now();
+  const request: BuilderAccessRequest = {
+    id: createId('bar'),
+    projectId,
+    userId,
+    status: 'PENDING',
+    version: 1,
+    createdAt,
+    decidedAt: null,
+    decidedByUserId: null,
+  };
+  app.db.builderAccessRequests.push(request);
+  const displayName = requireUser(app, userId).displayName;
+  for (const maintainer of app.db.projectMembers.filter(
+    (item) => item.projectId === projectId && ['OWNER', 'ADMIN', 'MAINTAINER'].includes(item.role),
+  )) {
+    app.db.notifications.push({
+      id: `ntf_builder_request:${request.id}:${request.version}:${maintainer.userId}`,
+      userId: maintainer.userId,
+      title: 'Project update',
+      body: `${displayName} requested Builder access`,
+      read: false,
+      createdAt,
+    });
+  }
+  return request;
+}
+
+export function completeBuilderAccessTransition(
+  app: MultiplayerApp,
+  actorId: string,
+  projectId: string,
+  userId: string,
+): BuilderAccessRequest {
+  const decidedAt = now();
+  let request = app.db.builderAccessRequests.find(
+    (item) =>
+      item.projectId === projectId && item.userId === userId && item.status === 'PENDING',
+  );
+  if (request) {
+    request.status = 'APPROVED';
+    request.version += 1;
+    request.decidedAt = decidedAt;
+    request.decidedByUserId = actorId;
+  } else {
+    request = {
+      id: createId('bar'),
+      projectId,
+      userId,
+      status: 'APPROVED',
+      version: 1,
+      createdAt: decidedAt,
+      decidedAt,
+      decidedByUserId: actorId,
+    };
+    app.db.builderAccessRequests.push(request);
+  }
+  const project = requireProject(app, projectId);
+  app.db.notifications.push({
+    id: `ntf_builder_grant:${request.id}:${request.version}:${userId}`,
+    userId,
+    title: 'Builder access granted',
+    body: `You can now pledge work on ${project.name}.`,
+    read: false,
+    createdAt: decidedAt,
+  });
+  return request;
+}
+
+function isLiveJoinLink(link: ProjectJoinLinkRecord, at = now()): boolean {
+  return link.revokedAt == null && link.expiresAt > at;
 }
 
 function issueSession(
@@ -144,23 +267,27 @@ function revokeSessionFamily(app: MultiplayerApp, session: Session, at = now()):
 
 function createUnclaimedUser(
   app: MultiplayerApp,
-  input: { email: string; displayName: string },
-): User {
-  const id = createId('usr');
+  input: { email: string; displayName: string; id?: string; emailVerifiedAt?: number | null },
+): StoredUser {
+  const id = input.id ?? createId('usr');
   const suffix = id.replace(/^usr_/, '').slice(-12);
   const username = `pending-${suffix}`;
   const createdAt = now();
-  const user: User = {
+  const user: StoredUser = {
     id,
-    email: input.email,
+    email: input.email.toLowerCase(),
     username,
     displayName: input.displayName,
     passwordHash: hashPassword(randomToken('pw')),
     bio: `${input.displayName} on MULTIPLAYER`,
     locale: 'en',
     isPlatformAdmin: false,
+    // Present and false, matching newUnclaimedUser on Postgres. Omitted, it read as
+    // undefined here and false there for the same contract call.
+    isJamHost: false,
     createdAt,
     usernameClaimedAt: null,
+    emailVerifiedAt: input.emailVerifiedAt ?? null,
   };
   app.db.users.push(user);
   app.db.grants.push(
@@ -177,6 +304,80 @@ function createUnclaimedUser(
   return user;
 }
 
+/**
+ * The one rule every "this address means this account" decision goes through.
+ *
+ * An address only identifies an account once somebody has proven control of the
+ * mailbox. Nothing verifies an address at creation time, so an unproven row is
+ * indistinguishable from an address somebody registered in order to intercept
+ * its owner — and each arm that resolved an address on its own re-opened that
+ * hole after the previous one was closed (OAuth sign-in, then OAuth reauth, then
+ * magic-link completion). One helper, used by all of them.
+ *
+ * `carriesProof` is for the magic-link arm: the caller just demonstrated control
+ * of the mailbox, which outranks an unproven claim on it. That case is resolved
+ * by claimUnverifiedAccount, not refused.
+ */
+function resolveByEmail(
+  app: MultiplayerApp,
+  email: string,
+  options: { carriesProof: boolean },
+): StoredUser | undefined {
+  const candidate = app.db.users.find((item) => emailsEqual(item.email, email));
+  if (!candidate) return undefined;
+  if (candidate.emailVerifiedAt != null || options.carriesProof) return candidate;
+  throw new DomainError('NOT_FOUND', 'Not found');
+}
+
+/**
+ * Takes an unproven account over, on behalf of somebody who has just proven
+ * control of its address.
+ *
+ * The account keeps its data, but every credential established without proof is
+ * neutralized: sessions revoked, password made unusable. Otherwise the proof
+ * holder and whoever registered the address both end up inside one account —
+ * which is the takeover, merely shared.
+ *
+ * Residual, documented in the wave notes: content the previous holder attached
+ * to the account stays attached, and password sign-in for that account needs the
+ * reset flow that is not in this wave.
+ */
+function claimUnverifiedAccount(app: MultiplayerApp, user: StoredUser, at: number): boolean {
+  if (user.emailVerifiedAt != null) return false;
+  for (const session of app.db.sessions) {
+    if (session.userId === user.id && session.revokedAt == null) {
+      // Through revokeSessionFamily, so the refresh rows hanging off each session are
+      // retired with it. Setting revokedAt alone left them unconsumed here while
+      // Postgres marked them consumed at the transfer — both backends refused the token,
+      // but only one could say afterwards when it stopped being valid.
+      revokeSessionFamily(app, session, at);
+    }
+  }
+  user.passwordHash = hashPassword(randomToken('pw'));
+  user.emailVerifiedAt = at;
+  // The claim is released; the handle is not. Clearing usernameClaimedAt is what lets
+  // the mailbox owner rename — that was round 9's actual fix. Renaming the row to
+  // pending-* on top of it freed the old handle, so the party who had just been signed
+  // out could register it again on a fresh account before the owner chose, which a
+  // reviewer demonstrated. Keeping the string parks the handle on the account that now
+  // owns it.
+  user.usernameClaimedAt = null;
+  // The profile text goes with the credentials. getPublicProfile serves displayName and
+  // bio verbatim, and this wave ships no way to edit either, so the mailbox owner
+  // inherited whatever the previous holder had written under their address — including,
+  // in the case a reviewer put to me, text chosen to be read by whoever recovered the
+  // account. Derived from the handle rather than the address, because the bio is public.
+  user.displayName = user.username;
+  user.bio = `${user.username} on MULTIPLAYER`;
+  // Provider identities are credentials too, and this is the one place that retires
+  // credentials. Leaving them attached meant the party who was just removed could sign
+  // straight back in through GitHub, because identity resolution runs before any
+  // address check. See 0021 for the Postgres twin and for why the state is not
+  // reachable through the contract today.
+  app.db.oauthIdentities = app.db.oauthIdentities.filter((item) => item.userId !== user.id);
+  return true;
+}
+
 function resolveAuthPurpose(
   app: MultiplayerApp,
   reauthSessionToken?: string | null,
@@ -190,40 +391,55 @@ function resolveAuthPurpose(
 function finishReauth(
   app: MultiplayerApp,
   sessionId: string,
-  user: User,
+  user: StoredUser,
   redirectTo: string,
 ): AuthSessionResult {
   const session = app.db.sessions.find((item) => item.id === sessionId);
-  if (!session || session.userId !== user.id || session.revokedAt != null || session.expiresAt <= now()) {
+  if (
+    !session ||
+    session.userId !== user.id ||
+    session.revokedAt != null ||
+    session.expiresAt <= now()
+  ) {
     throw new DomainError('NOT_FOUND', 'Not found');
   }
   session.reauthenticatedAt = now();
   return {
     token: '',
     refreshToken: '',
-    user,
+    user: publicUser(user),
     isNewUser: false,
     redirectTo: sanitizeRedirect(redirectTo, config().authRedirectAllowlist),
   };
 }
 
-async function persistEmail(app: MultiplayerApp, toAddress: string, rawToken: string): Promise<void> {
-  const appUrl = config().appUrl;
-  const body = `Sign in: ${appUrl}/auth/magic-link/verify?token=${rawToken}`;
+async function persistEmail(
+  app: MultiplayerApp,
+  toAddress: string,
+  rawToken: string,
+  kind: 'sign_in' | 'verify' = 'sign_in',
+): Promise<void> {
+  const { subject, body } = renderAuthMail(kind, config().appUrl, rawToken);
   const createdAt = now();
-  app.db.emails.push({
+  const email: EmailRecord = {
     id: createId('eml'),
     toAddress,
-    subject: 'Sign in to MULTIPLAYER',
+    subject,
     body,
     createdAt,
-    sentAt: createdAt,
-  });
-  await app.adapters.auth.email.deliver({
-    toAddress,
-    subject: 'Sign in to MULTIPLAYER',
-    body,
-  });
+    sentAt: null,
+  };
+  app.db.emails.push(email);
+  // A transport failure must not change the shape of the response: beginMagicLink
+  // is specified to return the same thing for every address, and letting an
+  // adapter error escape makes "the mail attempt failed" observable. The token is
+  // already persisted, so a retry mints a fresh one and succeeds.
+  try {
+    await app.adapters.auth.email.deliver({ toAddress, subject, body });
+    email.sentAt = now();
+  } catch {
+    // Intentionally swallowed; see above.
+  }
 }
 
 export async function signIn(
@@ -231,13 +447,16 @@ export async function signIn(
   email: string,
   password: string,
 ): Promise<{ token: string; refreshToken: string; user: User }> {
-  const user = app.db.users.find((item) => item.email === email);
+  // Case-insensitive, matching storage (canonical lower(email)) and the
+  // magic-link/OAuth lookups. Exact matching here rejected the very address the
+  // account was registered with.
+  const user = app.db.users.find((item) => emailsEqual(item.email, email));
   const ok = verifyPassword(password, user?.passwordHash ?? dummyPasswordHash());
   if (!user || !ok) {
     throw new DomainError('UNAUTHORIZED', 'Invalid credentials');
   }
   const issued = issueSession(app, user.id);
-  return { token: issued.token, refreshToken: issued.refreshToken, user };
+  return { token: issued.token, refreshToken: issued.refreshToken, user: publicUser(user) };
 }
 
 export async function sessionUser(app: MultiplayerApp, token: string | null): Promise<User | null> {
@@ -248,7 +467,64 @@ export async function sessionUser(app: MultiplayerApp, token: string | null): Pr
   if (session.lastUsedAt == null || at - session.lastUsedAt >= 60_000) {
     session.lastUsedAt = at;
   }
-  return app.db.users.find((item) => item.id === session.userId) ?? null;
+  const row = app.db.users.find((item) => item.id === session.userId);
+  return row ? publicUser(row) : null;
+}
+
+export async function completeSupabaseSignIn(
+  app: MultiplayerApp,
+  input: {
+    identity: SupabaseVerifiedIdentity;
+    ip?: string | null;
+    userAgent?: string | null;
+  },
+): Promise<AuthSessionResult> {
+  const wasPresent = app.db.users.some((item) => item.id === supabaseAppUserId(input.identity.subject));
+  const user = await resolveSupabaseActor(app, input.identity);
+  const issued = issueSession(app, user.id, {
+    ip: input.ip ?? null,
+    userAgent: input.userAgent ?? null,
+  });
+  return {
+    token: issued.token,
+    refreshToken: issued.refreshToken,
+    user,
+    isNewUser: !wasPresent,
+    redirectTo: user.usernameClaimedAt == null ? '/auth/onboarding' : '/app',
+  };
+}
+
+export async function resolveSupabaseActor(
+  app: MultiplayerApp,
+  identity: SupabaseVerifiedIdentity,
+): Promise<User> {
+  const userId = supabaseAppUserId(identity.subject);
+  const email = normalizeEmail(identity.email);
+  if (!isTransportSafeEmail(email) || !Number.isFinite(identity.verifiedAt)) {
+    throw new DomainError('UNAUTHORIZED', 'Email confirmation is required');
+  }
+
+  let user = app.db.users.find((item) => item.id === userId);
+  const emailOwner = app.db.users.find((item) => emailsEqual(item.email, email));
+  if (emailOwner && emailOwner.id !== userId) {
+    throw new DomainError('CONFLICT', 'This email is already linked to another account');
+  }
+  if (user && !emailsEqual(user.email, email)) {
+    throw new DomainError('CONFLICT', 'This account email changed; reconnect it before signing in');
+  }
+
+  if (!user) {
+    user = createUnclaimedUser(app, {
+      id: userId,
+      email,
+      displayName: identity.displayName,
+      emailVerifiedAt: identity.verifiedAt,
+    });
+  } else if (user.emailVerifiedAt == null) {
+    user.emailVerifiedAt = identity.verifiedAt;
+  }
+
+  return publicUser(user);
 }
 
 export async function beginGitHubOAuth(
@@ -272,6 +548,14 @@ export async function beginGitHubOAuth(
     createdAt,
     expiresAt: createdAt + OAUTH_STATE_TTL_MS,
     consumedAt: null,
+    claimHash: null,
+    claimExpiresAt: null,
+    stagedProviderUserId: null,
+    stagedLogin: null,
+    stagedEmail: null,
+    stagedDisplayName: null,
+    stagedAt: null,
+    completionExpiresAt: null,
   });
   const authorizeUrl = app.adapters.auth.github.authorizeUrl({
     state,
@@ -281,43 +565,193 @@ export async function beginGitHubOAuth(
   return { state, authorizeUrl };
 }
 
+/**
+ * Moves an account off its synthetic address onto a provider-verified one.
+ *
+ * Only in that direction, only when no other account holds the address, and never
+ * onto another synthetic address: adopting the current placeholder onto itself left
+ * the row unchanged and still stamped proof, which is a proven synthetic address —
+ * a state the suite asserts cannot exist. The Postgres twin refuses the same three
+ * cases inside adopt_user_email.
+ */
+function adoptPlaceholderEmail(
+  app: MultiplayerApp,
+  user: User,
+  adopted: string,
+  at: number,
+): boolean {
+  if (!isPlaceholderEmail(user.email)) return false;
+  if (isPlaceholderEmail(adopted)) return false;
+  if (emailsEqual(user.email, adopted)) return false;
+  const taken = app.db.users.some(
+    (item) => item.id !== user.id && emailsEqual(item.email, adopted),
+  );
+  if (taken) return false;
+  user.email = adopted;
+  user.emailVerifiedAt = at;
+  return true;
+}
+
 export async function completeGitHubOAuth(
   app: MultiplayerApp,
   input: { state: string; code: string; ip?: string | null; userAgent?: string | null },
 ): Promise<AuthSessionResult> {
   const cfg = config();
-  const at = now();
-  const stateRow = app.db.oauthStates.find((item) => item.stateHash === hashToken(input.state));
-  if (!stateRow || stateRow.consumedAt != null || stateRow.expiresAt <= at) {
+  const stateHash = hashToken(input.state);
+  const claim = randomToken('ocl');
+  const claimedAt = now();
+  const stateRow = app.db.oauthStates.find((item) => item.stateHash === stateHash);
+  if (!stateRow || stateRow.consumedAt != null) throw new DomainError('NOT_FOUND', 'Not found');
+
+  const alreadyStaged = stateRow.stagedAt != null;
+  if (alreadyStaged) {
+    if (stateRow.completionExpiresAt == null || stateRow.completionExpiresAt <= claimedAt) {
+      throw new DomainError('NOT_FOUND', 'Not found');
+    }
+  } else {
+    if (
+      stateRow.expiresAt <= claimedAt ||
+      (stateRow.claimHash != null &&
+        stateRow.claimExpiresAt != null &&
+        stateRow.claimExpiresAt > claimedAt)
+    ) {
+      throw new DomainError('NOT_FOUND', 'Not found');
+    }
+    stateRow.claimHash = hashToken(claim);
+    stateRow.claimExpiresAt = claimedAt + OAUTH_CLAIM_LEASE_MS;
+  }
+
+  if (!alreadyStaged) {
+    let exchanged: GitHubOAuthIdentity;
+    try {
+      exchanged = normalizeGitHubOAuthIdentity(
+        await exchangeGitHubCodeWithDeadline(app.adapters.auth.github, {
+          code: input.code,
+          redirectUri: `${cfg.appUrl}/auth/callback`,
+          codeVerifier: stateRow.codeVerifier ?? '',
+        }),
+      );
+      if (exchanged.email != null && isPlaceholderEmail(exchanged.email)) {
+        exchanged.email = null;
+      }
+      if (exchanged.email != null) {
+        if (!isTransportSafeEmail(exchanged.email)) {
+          throw new DomainError('UNAUTHORIZED', 'Unauthorized');
+        }
+        exchanged.email = normalizeEmail(exchanged.email);
+      }
+    } catch (error) {
+      if (stateRow.claimHash === hashToken(claim) && stateRow.stagedAt == null) {
+        stateRow.claimHash = null;
+        stateRow.claimExpiresAt = null;
+      }
+      throw error;
+    }
+
+    // GitHub may have accepted its one-use code just before this process dies.
+    // Without durable identity staging there is no honest replay; restart the flow.
+    const stagedAt = now();
+    if (
+      stateRow.consumedAt != null ||
+      stateRow.expiresAt <= stagedAt ||
+      stateRow.claimHash !== hashToken(claim)
+    ) {
+      throw new DomainError('NOT_FOUND', 'Not found');
+    }
+    stateRow.stagedProviderUserId = exchanged.providerUserId;
+    stateRow.stagedLogin = exchanged.login;
+    stateRow.stagedEmail = exchanged.email;
+    stateRow.stagedDisplayName = exchanged.displayName;
+    stateRow.stagedAt = stagedAt;
+    stateRow.completionExpiresAt = stagedAt + OAUTH_COMPLETION_TTL_MS;
+    stateRow.codeVerifier = null;
+    stateRow.claimHash = null;
+    stateRow.claimExpiresAt = null;
+  }
+
+  // Finalization is applied to a bounded copy. Any exception discards account,
+  // identity, proof, session, refresh, and state-consumption mutations together.
+  const finalApp = {
+    db: structuredClone(app.db),
+    adapters: app.adapters,
+  } as MultiplayerApp;
+  const finalAt = now();
+  const finalState = finalApp.db.oauthStates.find((item) => item.stateHash === stateHash);
+  if (
+    !finalState ||
+    finalState.consumedAt != null ||
+    finalState.stagedAt == null ||
+    finalState.completionExpiresAt == null ||
+    finalState.completionExpiresAt <= finalAt ||
+    finalState.stagedProviderUserId == null ||
+    finalState.stagedLogin == null ||
+    finalState.stagedDisplayName == null
+  ) {
     throw new DomainError('NOT_FOUND', 'Not found');
   }
-  stateRow.consumedAt = at;
-  const identity = await app.adapters.auth.github.exchangeCode({
-    code: input.code,
-    redirectUri: `${cfg.appUrl}/auth/callback`,
-    codeVerifier: stateRow.codeVerifier,
-  });
-  const existingIdentity = app.db.oauthIdentities.find(
+  const identity: GitHubOAuthIdentity = {
+    provider: 'github',
+    providerUserId: finalState.stagedProviderUserId,
+    login: finalState.stagedLogin,
+    email: finalState.stagedEmail,
+    displayName: finalState.stagedDisplayName,
+  };
+  finalState.consumedAt = finalAt;
+  finalState.stagedProviderUserId = null;
+  finalState.stagedLogin = null;
+  finalState.stagedEmail = null;
+  finalState.stagedDisplayName = null;
+  finalState.stagedAt = null;
+  finalState.completionExpiresAt = null;
+  const at = finalAt;
+  // A provider must never hand us an address in our own synthetic namespace:
+  // those are unroutable, so "verified" is meaningless for them, and accepting
+  // one would aim the email-link arm at another user's recovery row.
+  if (identity.email != null && isPlaceholderEmail(identity.email)) {
+    identity.email = null;
+  }
+  // Same canonical form the Postgres backend stores. Comparisons here already
+  // trimmed (emailsEqual), but storage did not, so the two backends disagreed on
+  // whether a padded provider address was the proven account or a new one.
+  // Control characters are refused rather than stored: they are an encoding error
+  // on Postgres and header injection in a real mail transport.
+  const existingIdentity = finalApp.db.oauthIdentities.find(
     (item) => item.provider === 'github' && item.providerUserId === identity.providerUserId,
   );
-  const redirectTo = sanitizeRedirect(stateRow.redirectTo, cfg.authRedirectAllowlist);
-  if (stateRow.purpose === 'reauth') {
+  const redirectTo = sanitizeRedirect(finalState.redirectTo, cfg.authRedirectAllowlist);
+  if (finalState.purpose === 'reauth') {
     // Reauth must not create users or link identities to anyone but the bound
     // session's user; validate the session before any mutation.
-    if (!stateRow.sessionId) throw new DomainError('NOT_FOUND', 'Not found');
-    const session = app.db.sessions.find(
-      (item) =>
-        item.id === stateRow.sessionId && item.revokedAt == null && item.expiresAt > at,
+    if (!finalState.sessionId) throw new DomainError('NOT_FOUND', 'Not found');
+    const session = finalApp.db.sessions.find(
+      (item) => item.id === finalState.sessionId && item.revokedAt == null && item.expiresAt > at,
     );
     if (!session) throw new DomainError('NOT_FOUND', 'Not found');
-    const sessionUserRow = app.db.users.find((item) => item.id === session.userId);
+    const sessionUserRow = finalApp.db.users.find((item) => item.id === session.userId);
     if (!sessionUserRow) throw new DomainError('NOT_FOUND', 'Not found');
+    // Two ways to satisfy a step-up: the identity already belongs to this
+    // account, or it matches an address this account has proven. Matching an
+    // *unproven* address was the same defect as the sign-in arm — squat an
+    // address, step up, and the provider identity binds to the squat, after which
+    // the real owner's sign-in resolves through oauth_identities into it.
     const matchesSessionUser = existingIdentity
       ? existingIdentity.userId === sessionUserRow.id
-      : identity.email != null && emailsEqual(identity.email, sessionUserRow.email);
+      : identity.email != null &&
+        emailsEqual(identity.email, sessionUserRow.email) &&
+        sessionUserRow.emailVerifiedAt != null;
     if (!matchesSessionUser) throw new DomainError('NOT_FOUND', 'Not found');
+    // Step-up adopts too; see the Postgres twin. Without this a user on a placeholder
+    // who exposes an address and steps up stays synthetic, and their next magic-link
+    // click creates the rival account that can never be merged.
+    if (identity.email != null && isPlaceholderEmail(sessionUserRow.email)) {
+      adoptPlaceholderEmail(finalApp, sessionUserRow, normalizeEmail(identity.email), at);
+    }
+    // Stamp before linking, matching the Postgres ordering exactly: a failed
+    // step-up must leave no identity behind. Single-threaded here, so this is
+    // about keeping one story true on both backends rather than a live race.
+    const finished = finishReauth(finalApp, session.id, sessionUserRow, redirectTo);
     if (!existingIdentity) {
-      app.db.oauthIdentities.push({
+      finalApp.db.oauthIdentities.push({
         id: createId('oid'),
         userId: sessionUserRow.id,
         provider: 'github',
@@ -326,16 +760,40 @@ export async function completeGitHubOAuth(
         createdAt: at,
       });
     }
-    return finishReauth(app, session.id, sessionUserRow, redirectTo);
+    Object.assign(app.db, finalApp.db);
+    return finished;
   }
-  let user: User | undefined;
+  let user: StoredUser | undefined;
   let isNewUser = false;
   if (existingIdentity) {
-    user = requireUser(app, existingIdentity.userId);
-  } else if (identity.email) {
-    user = app.db.users.find((item) => emailsEqual(item.email, identity.email ?? '')) ?? undefined;
-    if (user) {
-      app.db.oauthIdentities.push({
+    user = requireUser(finalApp, existingIdentity.userId);
+    // Adopt the provider's address if this account is still on the synthetic one.
+    //
+    // A GitHub-first user whose provider email was private gets an unroutable
+    // placeholder. When they later expose an address, this account had no way to
+    // acquire it, so their next magic-link sign-in created a *second* account, with
+    // no route to attach GitHub to it and no way to prove the first. Two reviewers
+    // reported the resulting split as a user who cannot be made whole.
+    //
+    // Only from placeholder to real, and only if no other account holds the address:
+    // adopting over a real address would let a provider rename an account's identity,
+    // and adopting a taken address is the merge problem, which this does not solve.
+    if (identity.email != null) {
+      adoptPlaceholderEmail(finalApp, user, normalizeEmail(identity.email), at);
+    }
+  } else {
+    // Resolve by the deterministic placeholder when the provider exposes no
+    // verified email, instead of unconditionally creating. Skipping this lookup
+    // let a second user be created on the same address (PG raised a unique
+    // violation instead; both backends were wrong, in opposite directions).
+    // The synthetic address is exempt because only this server can compute it
+    // (see placeholderEmailFor), so a row holding one was created by this flow.
+    const isRecovery = identity.email == null;
+    const email = identity.email ?? placeholderEmailFor(identity.providerUserId);
+    const candidate = resolveByEmail(finalApp, email, { carriesProof: isRecovery });
+    if (candidate) {
+      user = candidate;
+      finalApp.db.oauthIdentities.push({
         id: createId('oid'),
         userId: user.id,
         provider: 'github',
@@ -346,9 +804,9 @@ export async function completeGitHubOAuth(
     }
   }
   if (!user) {
-    const email = identity.email ?? `gh-${identity.providerUserId}@placeholder.invalid`;
-    user = createUnclaimedUser(app, { email, displayName: identity.displayName });
-    app.db.oauthIdentities.push({
+    const email = identity.email ?? placeholderEmailFor(identity.providerUserId);
+    user = createUnclaimedUser(finalApp, { email, displayName: identity.displayName });
+    finalApp.db.oauthIdentities.push({
       id: createId('oid'),
       userId: user.id,
       provider: 'github',
@@ -358,17 +816,29 @@ export async function completeGitHubOAuth(
     });
     isNewUser = true;
   }
-  const issued = issueSession(app, user.id, {
+  // Only a provider-verified address reaches us (the live provider reads
+  // /user/emails and takes verified entries only), so completing here is the
+  // proof that makes later email-linking to this account legitimate.
+  //
+  // The addresses must actually match: a synthetic-address account whose provider
+  // later reports an email would otherwise be marked "mailbox proven" for a
+  // mailbox it does not hold, which is a lie the email-link arm would then trust.
+  if (identity.email != null && emailsEqual(identity.email, user.email)) {
+    user.emailVerifiedAt ??= at;
+  }
+  const issued = issueSession(finalApp, user.id, {
     ip: input.ip ?? null,
     userAgent: input.userAgent ?? null,
   });
-  return {
+  const result = {
     token: issued.token,
     refreshToken: issued.refreshToken,
-    user,
+    user: publicUser(user),
     isNewUser,
     redirectTo,
   };
+  Object.assign(app.db, finalApp.db);
+  return result;
 }
 
 export async function beginMagicLink(
@@ -376,13 +846,27 @@ export async function beginMagicLink(
   input: { email: string; redirectTo?: string | null; reauthSessionToken?: string | null },
 ): Promise<{ requested: true }> {
   const cfg = config();
-  const email = input.email.toLowerCase();
+  const email = normalizeEmail(input.email);
   const redirectTo = sanitizeRedirect(input.redirectTo, cfg.authRedirectAllowlist);
+  // Uniform response for both refusals: this method must never distinguish one
+  // address from another. Control characters are refused here because they break
+  // storage on Postgres and would be header injection in a real mail transport.
+  if (!isTransportSafeEmail(email)) return { requested: true };
+  if (isPlaceholderEmail(email)) return { requested: true };
   const { purpose, sessionId } = resolveAuthPurpose(app, input.reauthSessionToken);
   if (purpose === 'reauth' && sessionId) {
     const session = app.db.sessions.find((item) => item.id === sessionId);
-    const sessionUserRow = session ? app.db.users.find((item) => item.id === session.userId) : undefined;
-    if (!sessionUserRow || !emailsEqual(sessionUserRow.email, email)) {
+    const sessionUserRow = session
+      ? app.db.users.find((item) => item.id === session.userId)
+      : undefined;
+    // Step-up by email requires an already-proven address, because completion
+    // enforces the same rule: minting anyway delivered a real link to a real inbox
+    // that could only ever 404 on redemption.
+    if (
+      !sessionUserRow ||
+      !emailsEqual(sessionUserRow.email, email) ||
+      sessionUserRow.emailVerifiedAt == null
+    ) {
       return { requested: true };
     }
   }
@@ -415,22 +899,47 @@ export async function completeMagicLink(
   if (!row || row.consumedAt != null || row.expiresAt <= at) {
     throw new DomainError('NOT_FOUND', 'Not found');
   }
+  // Defense in depth against a token minted before the reservation existed.
+  if (isPlaceholderEmail(row.email)) {
+    throw new DomainError('NOT_FOUND', 'Not found');
+  }
+  // A verification token must never redeem as a sign-in: that path transfers the
+  // claim, which is the exact outcome verification exists to avoid.
+  if (row.purpose === 'verify') {
+    throw new DomainError('NOT_FOUND', 'Not found');
+  }
   row.consumedAt = at;
   const redirectTo = sanitizeRedirect(row.redirectTo, cfg.authRedirectAllowlist);
   if (row.purpose === 'reauth') {
     // Reauth tokens are only minted for the session user's own email (§begin);
     // never create a user on this path.
     if (!row.sessionId) throw new DomainError('NOT_FOUND', 'Not found');
-    const existing = app.db.users.find((item) => emailsEqual(item.email, row.email));
+    const existing = resolveByEmail(app, row.email, { carriesProof: false });
     if (!existing) throw new DomainError('NOT_FOUND', 'Not found');
     return finishReauth(app, row.sessionId, existing, redirectTo);
   }
-  let user = app.db.users.find((item) => emailsEqual(item.email, row.email));
+  let user = resolveByEmail(app, row.email, { carriesProof: true });
   let isNewUser = false;
-  if (!user) {
+  if (user) {
+    // Redeeming a token delivered to the address proves control of it, and that
+    // proof outranks an unproven claim on the same address. Signing the prover
+    // into the account while leaving the previous holder's password and sessions
+    // live would just make the takeover mutual.
+    claimUnverifiedAccount(app, user, at);
+  } else {
     const local = row.email.split('@')[0] ?? 'member';
     user = createUnclaimedUser(app, { email: row.email, displayName: local });
     isNewUser = true;
+    // A brand-new account is created already proven — redeeming the token IS the proof —
+    // rather than created and then "transferred" to itself.
+    //
+    // This path used to fall through to claimUnverifiedAccount as a way of stamping the
+    // proof, which was harmless until round 13 gave the transfer a profile scrub: a first
+    // magic-link signup then had its display name and bio reset to the generated handle,
+    // while Postgres (which has no transfer on this path) kept the address's local part.
+    // A reviewer found the divergence through the public contract, and it was durable —
+    // claiming a username does not rewrite either field.
+    user.emailVerifiedAt = at;
   }
   const issued = issueSession(app, user.id, {
     ip: input.ip ?? null,
@@ -439,13 +948,31 @@ export async function completeMagicLink(
   return {
     token: issued.token,
     refreshToken: issued.refreshToken,
-    user,
+    user: publicUser(user),
     isNewUser,
     redirectTo,
   };
 }
 
-export async function claimUsername(app: MultiplayerApp, userId: string, username: string): Promise<User> {
+export async function claimUsername(
+  app: MultiplayerApp,
+  sessionToken: string,
+  username: string,
+): Promise<User> {
+  // Session-bound, not id-bound. This took a bare userId, which made the round-9
+  // transfer worse rather than better: releasing the handle so the mailbox owner
+  // could onboard also let the person who had just been signed out take it back,
+  // and they are the one party who already knows the id. The owner then got
+  // CONFLICT on the account they had just proven.
+  const at = now();
+  const session = app.db.sessions.find(
+    (item) => item.token === hashToken(sessionToken) && item.revokedAt == null && item.expiresAt > at,
+  );
+  // UNAUTHORIZED, like every other session-gated method (listSessions, revokeSession,
+  // reauthenticate). A dead session is not a missing resource, and answering 404 sends
+  // the web layer to a not-found page instead of the sign-in flow.
+  if (!session) throw new DomainError('UNAUTHORIZED', 'Unauthorized');
+  const userId = session.userId;
   const user = requireUser(app, userId);
   const normalized = normalizeUsername(username);
   if (!isValidUsername(username)) {
@@ -464,14 +991,19 @@ export async function claimUsername(app: MultiplayerApp, userId: string, usernam
     throw new DomainError('CONFLICT', 'Username unavailable');
   }
   user.username = normalized;
-  user.usernameClaimedAt = now();
-  return user;
+  user.usernameClaimedAt = at;
+  return publicUser(user);
 }
 
-export async function listSessions(app: MultiplayerApp, sessionToken: string): Promise<SessionSummary[]> {
+export async function listSessions(
+  app: MultiplayerApp,
+  sessionToken: string,
+): Promise<SessionSummary[]> {
   const current = liveSession(app, sessionToken);
   return app.db.sessions
-    .filter((item) => item.userId === current.userId && item.revokedAt == null && item.expiresAt > now())
+    .filter(
+      (item) => item.userId === current.userId && item.revokedAt == null && item.expiresAt > now(),
+    )
     .map((item) => ({
       id: item.id,
       createdAt: item.createdAt,
@@ -491,7 +1023,9 @@ export async function revokeSession(
   sessionId: string,
 ): Promise<void> {
   const current = liveSession(app, sessionToken);
-  const target = app.db.sessions.find((item) => item.id === sessionId && item.userId === current.userId);
+  const target = app.db.sessions.find(
+    (item) => item.id === sessionId && item.userId === current.userId,
+  );
   if (!target || target.revokedAt != null) {
     throw new DomainError('NOT_FOUND', 'Session not found');
   }
@@ -533,7 +1067,12 @@ export async function refreshSession(
   if (!session) throw new DomainError('UNAUTHORIZED', 'Unauthorized');
   const at = now();
   if (row.consumedAt != null) {
-    revokeSessionFamily(app, session, at);
+    // Grace window: a concurrent duplicate of the same refresh is not a stolen
+    // token being replayed, and revoking on it destroyed the session the winning
+    // call had just rotated into. Mirrors the Postgres path.
+    if (at - row.consumedAt > REFRESH_REUSE_GRACE_MS) {
+      revokeSessionFamily(app, session, at);
+    }
     throw new DomainError('UNAUTHORIZED', 'Unauthorized');
   }
   if (row.expiresAt <= at || session.revokedAt != null || session.expiresAt <= at) {
@@ -553,7 +1092,7 @@ export async function refreshSession(
     consumedAt: null,
   });
   const user = requireUser(app, session.userId);
-  return { token: nextToken, refreshToken: nextRefresh, user };
+  return { token: nextToken, refreshToken: nextRefresh, user: publicUser(user) };
 }
 
 export async function reauthenticate(
@@ -569,19 +1108,33 @@ export async function reauthenticate(
   session.reauthenticatedAt = now();
 }
 
-export async function requireRecentReauth(app: MultiplayerApp, sessionToken: string): Promise<void> {
+export async function requireRecentReauth(
+  app: MultiplayerApp,
+  sessionToken: string,
+): Promise<void> {
   const session = liveSession(app, sessionToken);
   if (session.reauthenticatedAt == null || now() - session.reauthenticatedAt > REAUTH_WINDOW_MS) {
     throw reauthRequiredError();
   }
 }
 
-export async function revokeInvite(app: MultiplayerApp, actorId: string, inviteId: string): Promise<void> {
+export async function revokeInvite(
+  app: MultiplayerApp,
+  actorId: string,
+  inviteId: string,
+): Promise<void> {
   const invite = app.db.projectInvites.find((item) => item.id === inviteId);
   if (!invite) throw new DomainError('NOT_FOUND', 'Invite not found');
   const project = requireProject(app, invite.projectId);
-  await app.requireCap(actorId, project, 'project.invite');
-  invite.revokedAt = now();
+  try {
+    await app.requireCap(actorId, project, 'project.invite');
+  } catch (error) {
+    if (error instanceof DomainError && error.code === 'FORBIDDEN') {
+      throw new DomainError('NOT_FOUND', 'Invite not found');
+    }
+    throw error;
+  }
+  invite.revokedAt ??= now();
 }
 
 export async function createProjectJoinLink(
@@ -595,9 +1148,16 @@ export async function createProjectJoinLink(
   if (project.visibility === 'PRIVATE') {
     throw new DomainError('INVALID_STATE', 'Private projects are invite-only');
   }
+  if (project.archivedAt != null || project.status !== 'ACTIVE') {
+    throw new DomainError('INVALID_STATE', 'Project cannot create join links in its current state');
+  }
+  const duration = input?.expiresInMs ?? JOIN_LINK_TTL_MS;
+  if (!Number.isFinite(duration) || duration <= 0 || duration > 30 * 24 * 60 * 60 * 1000) {
+    throw new DomainError('INVALID_INPUT', 'Join link duration must be between 1ms and 30 days');
+  }
   const createdAt = now();
   const token = randomToken('pjl');
-  const expiresAt = createdAt + (input?.expiresInMs ?? JOIN_LINK_TTL_MS);
+  const expiresAt = createdAt + duration;
   const link: ProjectJoinLinkRecord = {
     id: createId('pjl'),
     projectId,
@@ -617,11 +1177,24 @@ export async function revokeProjectJoinLink(
   projectId: string,
   linkId: string,
 ): Promise<void> {
-  const project = requireProject(app, projectId);
-  await app.requireCap(actorId, project, 'project.invite');
-  const link = app.db.projectJoinLinks.find((item) => item.id === linkId && item.projectId === projectId);
+  const link = app.db.projectJoinLinks.find(
+    (item) => item.id === linkId && item.projectId === projectId,
+  );
   if (!link) throw new DomainError('NOT_FOUND', 'Join link not found');
-  link.revokedAt = now();
+  const project = app.db.projects.find((item) => item.id === projectId);
+  if (!project) throw new DomainError('NOT_FOUND', 'Join link not found');
+  try {
+    await app.requireCap(actorId, project, 'project.invite');
+  } catch (error) {
+    if (error instanceof DomainError && error.code === 'FORBIDDEN') {
+      throw new DomainError('NOT_FOUND', 'Join link not found');
+    }
+    throw error;
+  }
+  // First revocation wins. Overwriting moved the timestamp on every repeat call, so the
+  // same two calls left the two backends recording different moments for when the link
+  // died — Postgres updates only while revoked_at is null.
+  link.revokedAt ??= now();
 }
 
 export async function listProjectJoinLinks(
@@ -654,12 +1227,19 @@ export async function joinProjectByLink(
   if (!link || !isLiveJoinLink(link)) {
     throw new DomainError('NOT_FOUND', 'Not found');
   }
-  const project = requireProject(app, link.projectId);
+  const project = app.db.projects.find((item) => item.id === link.projectId);
   // PRIVATE projects can never mint links, but guard against future visibility transitions.
-  if (project.archivedAt != null || project.status === 'ARCHIVED' || project.visibility === 'PRIVATE') {
+  if (
+    !project ||
+    project.archivedAt != null ||
+    project.status !== 'ACTIVE' ||
+    project.visibility === 'PRIVATE'
+  ) {
     throw new DomainError('NOT_FOUND', 'Not found');
   }
-  let member = app.db.projectMembers.find((item) => item.projectId === project.id && item.userId === userId);
+  let member = app.db.projectMembers.find(
+    (item) => item.projectId === project.id && item.userId === userId,
+  );
   if (!member) {
     member = {
       projectId: project.id,
@@ -670,7 +1250,8 @@ export async function joinProjectByLink(
     };
     app.db.projectMembers.push(member);
   }
-  return { member, projectSlug: project.slug };
+  terminalizePendingJoinRequest(app, project.id, userId, userId);
+  return { member: { ...member }, projectSlug: project.slug };
 }
 
 function canAddressProject(
@@ -681,13 +1262,20 @@ function canAddressProject(
 ): boolean {
   const project = app.db.projects.find((item) => item.id === projectId);
   if (!project) return false;
+  if (project.archivedAt != null || project.status !== 'ACTIVE') return false;
   if (project.visibility === 'PRIVATE') return false;
   if (project.visibility === 'PUBLIC') return true;
   if (linkToken) {
     const link = app.db.projectJoinLinks.find((item) => item.tokenHash === hashToken(linkToken));
-    if (link && link.projectId === projectId && isLiveJoinLink(link)) return true;
+    if (
+      link &&
+      link.projectId === projectId &&
+      isLiveJoinLink(link)
+    ) return true;
   }
-  const member = app.db.projectMembers.some((item) => item.projectId === projectId && item.userId === userId);
+  const member = app.db.projectMembers.some(
+    (item) => item.projectId === projectId && item.userId === userId,
+  );
   if (member) return true;
   const invited = app.db.projectInvites.some(
     (invite) =>
@@ -709,10 +1297,21 @@ export async function requestToJoin(
   if (!project || !canAddressProject(app, userId, projectId, input?.linkToken)) {
     throw new DomainError('NOT_FOUND', 'Not found');
   }
+  if (
+    app.db.projectMembers.some(
+      (item) => item.projectId === projectId && item.userId === userId,
+    ) ||
+    app.db.joinRequests.some(
+      (item) =>
+        item.projectId === projectId && item.userId === userId && item.status === 'APPROVED',
+    )
+  ) {
+    throw new DomainError('NOT_FOUND', 'Not found');
+  }
   const existing = app.db.joinRequests.find(
     (item) => item.projectId === projectId && item.userId === userId && item.status === 'PENDING',
   );
-  if (existing) return existing;
+  if (existing) return { ...existing };
   const request: JoinRequest = {
     id: createId('jnr'),
     projectId,
@@ -725,7 +1324,7 @@ export async function requestToJoin(
   };
   app.db.joinRequests.push(request);
   notifyMaintainers(app, projectId, `${requireUser(app, userId).displayName} requested to join`);
-  return request;
+  return { ...request };
 }
 
 export async function listJoinRequests(
@@ -741,7 +1340,8 @@ export async function listJoinRequests(
       if (left.status === 'PENDING' && right.status !== 'PENDING') return -1;
       if (left.status !== 'PENDING' && right.status === 'PENDING') return 1;
       return left.createdAt - right.createdAt || left.id.localeCompare(right.id);
-    });
+    })
+    .map((request) => ({ ...request }));
 }
 
 async function decideJoinRequest(
@@ -754,9 +1354,22 @@ async function decideJoinRequest(
   const request = app.db.joinRequests.find((item) => item.id === requestId);
   if (!request) throw new DomainError('NOT_FOUND', 'Not found');
   const project = requireProject(app, request.projectId);
-  await app.requireCap(actor.userId, project, 'project.manage_roles');
+  try {
+    await app.requireCap(actor.userId, project, 'project.manage_roles');
+  } catch (error) {
+    if (error instanceof DomainError && error.code === 'FORBIDDEN') {
+      throw new DomainError('NOT_FOUND', 'Not found');
+    }
+    throw error;
+  }
   // Terminal requests stay terminal; a decided row cannot be flipped.
-  if (request.status !== 'PENDING') throw new DomainError('NOT_FOUND', 'Not found');
+  if (
+    request.status !== 'PENDING' ||
+    project.archivedAt != null ||
+    project.status !== 'ACTIVE'
+  ) {
+    throw new DomainError('NOT_FOUND', 'Not found');
+  }
   request.status = status;
   request.decidedAt = now();
   request.decidedByUserId = actor.userId;
@@ -775,7 +1388,7 @@ async function decideJoinRequest(
     }
     notify(app, request.userId, 'Join request approved', `You can now access ${project.name}.`);
   }
-  return request;
+  return { ...request };
 }
 
 export async function approveJoinRequest(
@@ -805,7 +1418,9 @@ export async function setMemberRole(
   const project = requireProject(app, projectId);
   await app.requireCap(actor.userId, project, 'project.manage_roles');
   await requireRecentReauth(app, sessionToken);
-  const member = app.db.projectMembers.find((item) => item.projectId === projectId && item.userId === userId);
+  const member = app.db.projectMembers.find(
+    (item) => item.projectId === projectId && item.userId === userId,
+  );
   if (!member) throw new DomainError('NOT_FOUND', 'Member not found');
   if (project.ownerUserId === userId && role !== 'OWNER') {
     throw new DomainError('INVALID_STATE', 'Cannot change the owner role');
@@ -813,15 +1428,45 @@ export async function setMemberRole(
   if (role === 'OWNER' && project.ownerUserId !== userId) {
     throw new DomainError('INVALID_STATE', 'Cannot grant ownership');
   }
-  if (role === 'BUILDER' && project.ownerUserId !== userId && !member.sponsored && member.role !== 'BUILDER') {
-    assertExternalBuilderQuota({
-      unsponsoredExternalBuilderCount: await app.externalUnsponsoredBuilderCount(userId),
-      effective: await app.userEntitlements(userId),
-      sponsored: false,
-    });
+  if (
+    project.ownerUserId !== userId &&
+    isActiveBuilderRole(role) &&
+    !isActiveBuilderRole(member.role)
+  ) {
+    if (project.archivedAt != null || project.status !== 'ACTIVE') {
+      throw new DomainError('INVALID_STATE', 'Project must be active to grant Builder access');
+    }
+    if (member.sponsored) {
+      await app.requireCap(actor.userId, project, 'billing.manage');
+      const sponsoredUsed = app.db.projectMembers.filter(
+        (item) =>
+          item.projectId === projectId && item.sponsored && isActiveBuilderRole(item.role),
+      ).length;
+      const max = numericEntitlement(
+        await app.projectEntitlements(projectId),
+        'sponsored_builder_slots',
+        0,
+      );
+      if (sponsoredUsed >= max) {
+        throw new DomainError('QUOTA_EXCEEDED', 'No sponsored builder slots remaining', {
+          used: sponsoredUsed,
+          max,
+        });
+      }
+    } else {
+      assertExternalBuilderQuota({
+        unsponsoredExternalBuilderCount: await app.externalUnsponsoredBuilderCount(userId),
+        effective: await app.userEntitlements(userId),
+        sponsored: false,
+      });
+    }
   }
+  const grantsBuilderAccess = !isActiveBuilderRole(member.role) && isActiveBuilderRole(role);
   member.role = role;
-  return member;
+  if (grantsBuilderAccess) {
+    completeBuilderAccessTransition(app, actor.userId, projectId, userId);
+  }
+  return { ...member };
 }
 
 export async function removeMember(
@@ -848,6 +1493,77 @@ export async function removeMember(
   app.db.projectMembers.splice(memberIndex, 1);
 }
 
-export function isLiveInviteForAccess(invite: ProjectInvite): boolean {
-  return isLiveInvite(invite);
+export function isLiveInviteForAccess(
+  invite: Pick<ProjectInvite, 'role' | 'revokedAt' | 'acceptedAt' | 'expiresAt' | 'createdAt'>,
+): boolean {
+  // Legacy OWNER-role invites (pre-guard rows) grant no addressability:
+  // they can never be accepted, so they must not unlock views or joins.
+  return invite.role !== 'OWNER' && isLiveInvite(invite);
+}
+
+export async function requestEmailVerification(
+  app: MultiplayerApp,
+  sessionToken: string,
+): Promise<{ requested: true }> {
+  const at = now();
+  const session = app.db.sessions.find(
+    (item) => item.token === hashToken(sessionToken) && item.revokedAt == null && item.expiresAt > at,
+  );
+  const user = session ? app.db.users.find((item) => item.id === session.userId) : undefined;
+  // Uniform response even for a dead session or an already-proven address: this
+  // method must not report whether either is true.
+  if (!session || !user || user.emailVerifiedAt != null) return { requested: true };
+  if (!isTransportSafeEmail(user.email) || isPlaceholderEmail(user.email)) {
+    return { requested: true };
+  }
+  const raw = randomToken('mlt');
+  app.db.magicLinkTokens.push({
+    id: createId('mlt'),
+    email: user.email,
+    userId: user.id,
+    purpose: 'verify',
+    // Recorded for audit only: completion matches on the account, not on this id, so
+    // that opening the link on a second signed-in device works. Do not "restore"
+    // session matching here — the account check is what makes completion proof of
+    // both mailbox control and account holding.
+    sessionId: session.id,
+    redirectTo: '',
+    tokenHash: hashToken(raw),
+    createdAt: at,
+    expiresAt: at + MAGIC_LINK_TTL_MS,
+    consumedAt: null,
+  });
+  await persistEmail(app, user.email, raw, 'verify');
+  return { requested: true };
+}
+
+export async function completeEmailVerification(
+  app: MultiplayerApp,
+  input: { token: string; sessionToken: string },
+): Promise<User> {
+  const at = now();
+  const row = app.db.magicLinkTokens.find((item) => item.tokenHash === hashToken(input.token));
+  if (!row || row.consumedAt != null || row.expiresAt <= at || row.purpose !== 'verify') {
+    throw new DomainError('NOT_FOUND', 'Not found');
+  }
+  const session = app.db.sessions.find(
+    (item) =>
+      item.token === hashToken(input.sessionToken) &&
+      item.revokedAt == null &&
+      item.expiresAt > at,
+  );
+  // The redeemer must already hold the account the link was minted for: proof of
+  // the mailbox alone would let one click by the real mailbox owner stamp an
+  // account somebody else registered at their address. Matched on the account
+  // rather than the originating session, so a second signed-in device works.
+  if (!session || session.userId !== row.userId) {
+    throw new DomainError('NOT_FOUND', 'Not found');
+  }
+  const user = app.db.users.find((item) => item.id === row.userId);
+  if (!user || !emailsEqual(user.email, row.email)) {
+    throw new DomainError('NOT_FOUND', 'Not found');
+  }
+  row.consumedAt = at;
+  user.emailVerifiedAt ??= at;
+  return publicUser(user);
 }

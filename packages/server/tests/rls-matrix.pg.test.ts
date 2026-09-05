@@ -245,10 +245,10 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
                     VALUES ('chn_hack', $1, 'hack', 'nope', 'text')`;
     await expect(
       asUser(app, null, (client) => client.query(insert, [IDS.aster])),
-    ).rejects.toThrow(/row-level security/i);
+    ).rejects.toThrow(/permission denied|row-level security/i);
     await expect(
       asUser(app, IDS.outsider, (client) => client.query(insert, [IDS.aster])),
-    ).rejects.toThrow(/row-level security/i);
+    ).rejects.toThrow(/permission denied|row-level security/i);
     await expect(
       asUser(app, IDS.billing, (client) => client.query(insert, [IDS.aster])),
     ).rejects.toThrow(/row-level security/i);
@@ -281,7 +281,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
           [IDS.aster, IDS.outsider, now],
         ),
       ),
-    ).rejects.toThrow(/row-level security/i);
+    ).rejects.toThrow(/permission denied/i);
     await expect(
       asUser(app, IDS.outsider, (client) =>
         client.query(
@@ -289,7 +289,18 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
           [IDS.org, IDS.outsider],
         ),
       ),
-    ).rejects.toThrow(/row-level security/i);
+    ).rejects.toThrow(/permission denied|row-level security/i);
+    await expect(
+      asUser(app, IDS.outsider, (client) =>
+        client.query('SELECT insert_user_notification($1, $2, $3, $4, $5)', [
+          'ntf_helper_hack',
+          IDS.owner,
+          'System',
+          'forged',
+          Date.now(),
+        ]),
+      ),
+    ).rejects.toThrow(/notification insert denied|permission denied/i);
   });
 
   it('allows PUBLIC self-join as MEMBER and denies self-insert as OWNER of someone else\'s project', async () => {
@@ -302,7 +313,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
           [IDS.public, IDS.outsider, now],
         ),
       ),
-    ).rejects.toThrow(/row-level security/i);
+    ).rejects.toThrow(/permission denied/i);
     await expect(
       asUser(app, IDS.outsider, (client) =>
         client.query(
@@ -311,14 +322,10 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
           [IDS.aster, IDS.outsider, now],
         ),
       ),
-    ).rejects.toThrow(/row-level security/i);
+    ).rejects.toThrow(/permission denied/i);
 
     await asUser(app, IDS.outsider, (client) =>
-      client.query(
-        `INSERT INTO project_members (project_id, user_id, role, sponsored, created_at)
-         VALUES ($1, $2, 'MEMBER', false, $3)`,
-        [IDS.public, IDS.outsider, now],
-      ),
+      client.query('SELECT join_project_community($1, $2, $3)', [IDS.public, IDS.outsider, now]),
     );
     const joined = await asUser(app, IDS.outsider, (client) =>
       client.query<{ role: string }>(
@@ -342,11 +349,52 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
         client.query('SELECT lookup_password_hash_for_login($1)', ['owner@aster.test']),
       ),
     ).rejects.toThrow(/login-only|42501|permission denied/i);
-    const lookup = await asUser(app, IDS.outsider, (client) =>
-      client.query('SELECT * FROM lookup_user_by_email($1)', ['owner@aster.test']),
+    await expect(
+      asUser(app, IDS.outsider, (client) =>
+        client.query('SELECT * FROM lookup_user_by_email($1)', ['owner@aster.test']),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    for (const column of ['email', 'is_platform_admin', 'is_jam_host', 'email_verified_at']) {
+      const granted = await owner.query<{ ok: boolean }>(
+        "SELECT has_column_privilege('app_user', 'users', $1, 'SELECT') AS ok",
+        [column],
+      );
+      expect(granted.rows[0]?.ok, column).toBe(false);
+      await expect(
+        asUser(app, IDS.outsider, (client) => client.query(`SELECT ${column} FROM users`)),
+      ).rejects.toThrow(/permission denied/i);
+    }
+    const crossUser = await asUser(app, IDS.outsider, (client) =>
+      client.query('SELECT * FROM lookup_user_for_actor($1, false)', [IDS.owner]),
     );
-    expect(lookup.rows[0]).toBeDefined();
-    expect(lookup.rows[0]).not.toHaveProperty('password_hash');
+    expect(crossUser.rows).toEqual([]);
+    const helperAcl = await owner.query<{ owned_count: boolean; auth_email: boolean; oauth_identity: boolean }>(
+      `SELECT
+         has_function_privilege('app_user', 'count_owned_active_projects(text)', 'EXECUTE') AS owned_count,
+         has_function_privilege('app_user', 'lookup_auth_user_by_email_ci(text)', 'EXECUTE') AS auth_email,
+         has_function_privilege('app_user', 'lookup_oauth_identity(text,text)', 'EXECUTE') AS oauth_identity`,
+    );
+    expect(helperAcl.rows[0]).toEqual({ owned_count: false, auth_email: false, oauth_identity: false });
+  });
+
+  it('denies direct project and organization mutation and public-reader project locks', async () => {
+    for (const statement of [
+      `UPDATE projects SET owner_user_id = '${IDS.outsider}' WHERE id = '${IDS.public}'`,
+      `DELETE FROM projects WHERE id = '${IDS.public}'`,
+      `UPDATE organizations SET name = 'forged' WHERE id = '${IDS.org}'`,
+      `DELETE FROM org_members WHERE organization_id = '${IDS.org}'`,
+    ]) {
+      await expect(asUser(app, IDS.outsider, (client) => client.query(statement))).rejects.toThrow(
+        /permission denied/i,
+      );
+    }
+    const locked = await asUser(app, IDS.outsider, (client) =>
+      client.query<{ locked: boolean }>(
+        'SELECT lock_project_guarded($1) AS locked',
+        [IDS.public],
+      ),
+    );
+    expect(locked.rows).toEqual([{ locked: false }]);
   });
 
   it('does not let an outsider SELECT another user\'s entitlement grant', async () => {
@@ -429,7 +477,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     expect(locked.rows[0]?.lock_project_build_slot_quota).not.toBeNull();
   });
 
-  it('DEFINER project/channel/task lookups hide Aster private columns from outsider and anon', async () => {
+  it('DEFINER project/channel/task lookups return no private existence stubs', async () => {
     for (const userId of [null, IDS.outsider]) {
       const project = await asUser(app, userId, (client) =>
         client.query<{ name: string | null; visibility: string; description_markdown: string | null }>(
@@ -437,9 +485,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
           [IDS.aster],
         ),
       );
-      expect(project.rows[0]?.visibility).toBe('PRIVATE');
-      expect(project.rows[0]?.name).toBeNull();
-      expect(project.rows[0]?.description_markdown).toBeNull();
+      expect(project.rows).toEqual([]);
 
       const channel = await asUser(app, userId, (client) =>
         client.query<{ name: string | null; project_id: string }>(
@@ -447,8 +493,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
           [IDS.asterChannel],
         ),
       );
-      expect(channel.rows[0]?.project_id).toBe(IDS.aster);
-      expect(channel.rows[0]?.name).toBeNull();
+      expect(channel.rows).toEqual([]);
 
       const task = await asUser(app, userId, (client) =>
         client.query<{ title: string | null; project_id: string }>(
@@ -456,8 +501,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
           [IDS.asterTask],
         ),
       );
-      expect(task.rows[0]?.project_id).toBe(IDS.aster);
-      expect(task.rows[0]?.title).toBeNull();
+      expect(task.rows).toEqual([]);
     }
 
     const ownerProject = await asUser(app, IDS.owner, (client) =>
@@ -466,20 +510,18 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     expect(ownerProject.rows[0]?.name).toBe('Project Aster');
   });
 
-  it('denies app_user entitlement writers for any GUC and keeps service-path grants working', async () => {
-    const insertSql = `SELECT insert_entitlement_grant(
-      'grn_hack', 'personal_plan', 'builder_plus', 'max_personal_runners',
-      '99'::jsonb, 'user', $1, 0, null, 0
-    )`;
-    const expireSql = `SELECT expire_entitlement_grants('grn_', 'user', $1, $2)`;
-    for (const userId of [null, IDS.outsider, IDS.owner]) {
-      await expect(asUser(app, userId, (client) => client.query(insertSql, [IDS.outsider]))).rejects.toThrow(
-        /does not exist|permission denied/i,
-      );
-      await expect(
-        asUser(app, userId, (client) => client.query(expireSql, [IDS.owner, Date.now()])),
-      ).rejects.toThrow(/does not exist|permission denied/i);
-    }
+  it('denies app_user entitlement writes for any GUC and keeps reads scoped', async () => {
+    // Two arms are gone from this pin, and the reason is worth writing down.
+    //
+    // They called insert_entitlement_grant and expire_entitlement_grants and accepted
+    // `/does not exist|permission denied/`. A reviewer flagged the alternation as too
+    // loose; checking it, neither function has ever existed in this schema — the grant
+    // writers are insert_grants_from_plan and the loader below. So the arms asserted
+    // that app_user cannot call two names that are not there, which is true of every
+    // string. Tightening the regex would have turned a vacuous pass into a red test and
+    // taught me nothing, so they are deleted and the parts that observe real privilege
+    // boundaries stay: the direct INSERT is refused by policy, and the DEFINER loader
+    // returns nothing for another subject.
     await expect(
       asUser(app, IDS.outsider, (client) =>
         client.query(
@@ -490,6 +532,16 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
         ),
       ),
     ).rejects.toThrow(/row-level security/i);
+    // A reviewer suggested asserting the grant as well, the way the sessions pins do. The
+    // grant is there: this is a Wave 1 table and 0002 handed app_user blanket DML on it, so
+    // the policy above is the only thing standing between an actor and its own free
+    // entitlement. Asserting `false` here would have been a wish. Asserting `true` records
+    // where the defence actually lives, and turns red the day the grant is narrowed —
+    // which is the Wave 1 cleanup this wave did not do.
+    const granted = await owner.query<{ ok: boolean }>(
+      "SELECT has_table_privilege('app_user', 'entitlement_grants', 'INSERT') AS ok",
+    );
+    expect(granted.rows[0]?.ok).toBe(true);
     const leaked = await asUser(app, IDS.outsider, (client) =>
       client.query<{ id: string }>('SELECT id FROM load_entitlement_grants($1, $2)', [
         'user',
@@ -541,7 +593,15 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     const hiddenRun = await asUser(app, IDS.outsider, (client) =>
       client.query<{ status: string | null }>('SELECT status FROM lookup_run_by_id($1)', ['run_aster']),
     );
-    expect(hiddenRun.rows[0]?.status).toBeNull();
+    expect(hiddenRun.rows).toEqual([]);
+    const hiddenPledge = await asUser(app, IDS.outsider, (client) =>
+      client.query('SELECT * FROM lookup_pledge_by_id($1)', ['plg_matrix']),
+    );
+    expect(hiddenPledge.rows).toEqual([]);
+    const hiddenRunner = await asUser(app, IDS.outsider, (client) =>
+      client.query('SELECT * FROM lookup_runner_by_id($1)', ['rnr_matrix']),
+    );
+    expect(hiddenRunner.rows).toEqual([]);
 
     for (const userId of [null, IDS.outsider]) {
       await expect(
@@ -585,7 +645,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
           'ADMIN',
         ]),
       ),
-    ).rejects.toThrow(/role change requires owner or admin|42501|row-level security/i);
+    ).rejects.toThrow(/permission denied/i);
     const role = await asUser(app, IDS.member, (client) =>
       client.query<{ role: string }>(
         'SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2',
@@ -595,13 +655,14 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     expect(role.rows[0]?.role).toBe('MEMBER');
 
     // A plain member cannot remove another member's row (RLS delete = 0 rows).
-    const del = await asUser(app, IDS.member, (client) =>
-      client.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [
-        IDS.aster,
-        IDS.owner,
-      ]),
-    );
-    expect(del.rowCount).toBe(0);
+    await expect(
+      asUser(app, IDS.member, (client) =>
+        client.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [
+          IDS.aster,
+          IDS.owner,
+        ]),
+      ),
+    ).rejects.toThrow(/permission denied/i);
     const ownerRow = await asUser(app, IDS.member, (client) =>
       client.query('SELECT user_id FROM project_members WHERE project_id = $1 AND user_id = $2', [
         IDS.aster,
@@ -618,7 +679,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
           [IDS.owner, Date.now()],
         ),
       ),
-    ).rejects.toThrow(/row-level security/i);
+    ).rejects.toThrow(/permission denied|row-level security/i);
 
     await expect(
       asUser(app, null, (client) =>
@@ -628,7 +689,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
           [IDS.aster, Date.now()],
         ),
       ),
-    ).rejects.toThrow(/row-level security/i);
+    ).rejects.toThrow(/permission denied|row-level security/i);
   });
 
   it('revokes PUBLIC execute on SECURITY DEFINER helpers', async () => {
@@ -648,5 +709,155 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
          )`,
     );
     expect(open.rows).toEqual([]);
+  });
+
+  it('pins every public DEFINER to trusted schemas and denies schema creation', async () => {
+    const unsafe = await owner.query<{ signature: string; config: string[] | null }>(
+      `SELECT p.oid::regprocedure::text AS signature, p.proconfig AS config
+       FROM pg_catalog.pg_proc p
+       JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public'
+         AND p.prosecdef
+         AND NOT COALESCE(
+           p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']::text[],
+           false
+         )`,
+    );
+    expect(unsafe.rows).toEqual([]);
+    const schema = await owner.query<{ public_create: boolean; user_create: boolean; service_create: boolean }>(
+      `SELECT
+         has_schema_privilege('public', 'public', 'CREATE') AS public_create,
+         has_schema_privilege('app_user', 'public', 'CREATE') AS user_create,
+         has_schema_privilege('app_service', 'public', 'CREATE') AS service_create`,
+    );
+    expect(schema.rows[0]).toEqual({ public_create: false, user_create: false, service_create: false });
+  });
+
+  it('denies app roles default access to future tables and functions', async () => {
+    await owner.query('BEGIN');
+    try {
+      await owner.query('CREATE TABLE public.future_acl_probe(id integer)');
+      await owner.query(`
+        CREATE FUNCTION public.future_acl_probe_fn() RETURNS integer
+        LANGUAGE sql AS $$ SELECT 1 $$
+      `);
+      const privileges = await owner.query<{
+        user_table: boolean;
+        service_table: boolean;
+        public_function: boolean;
+        user_function: boolean;
+        service_function: boolean;
+      }>(`SELECT
+        has_table_privilege('app_user', 'public.future_acl_probe', 'SELECT') AS user_table,
+        has_table_privilege('app_service', 'public.future_acl_probe', 'SELECT') AS service_table,
+        EXISTS(
+          SELECT 1 FROM pg_proc p,
+            LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
+          WHERE p.oid = 'public.future_acl_probe_fn()'::regprocedure
+            AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'
+        ) AS public_function,
+        has_function_privilege('app_user', 'public.future_acl_probe_fn()', 'EXECUTE') AS user_function,
+        has_function_privilege('app_service', 'public.future_acl_probe_fn()', 'EXECUTE') AS service_function`);
+      expect(privileges.rows[0]).toEqual({
+        user_table: false,
+        service_table: false,
+        public_function: false,
+        user_function: false,
+        service_function: false,
+      });
+    } finally {
+      await owner.query('ROLLBACK');
+    }
+  });
+
+  it('ignores hostile pg_temp shadows in DEFINER authorization and mutation paths', async () => {
+    await expect(
+      asUser(app, IDS.outsider, async (client) => {
+        await client.query(
+          `CREATE TEMP TABLE projects (
+             id text, owner_user_id text, organization_id text, archived_at bigint,
+             status text, visibility text
+           )`,
+        );
+        await client.query(
+          `CREATE TEMP TABLE project_members (
+             project_id text, user_id text, role text, sponsored boolean, created_at bigint
+           )`,
+        );
+        await client.query(
+          `INSERT INTO projects VALUES ($1, $2, null, null, 'ACTIVE', 'PUBLIC')`,
+          [IDS.aster, IDS.outsider],
+        );
+        await client.query(
+          `INSERT INTO project_members VALUES ($1, $2, 'OWNER', false, $3)`,
+          [IDS.aster, IDS.outsider, Date.now()],
+        );
+        await client.query(
+          `CREATE FUNCTION pg_temp.current_app_user() RETURNS text
+           LANGUAGE sql IMMUTABLE AS 'SELECT ''${IDS.owner}''::text'`,
+        );
+        expect(
+          (await client.query<{ allowed: boolean }>(
+            'SELECT can_manage_project_members($1, $2) AS allowed',
+            [IDS.aster, IDS.outsider],
+          )).rows[0]?.allowed,
+        ).toBe(false);
+        await client.query('SELECT join_project_community($1, $2, $3)', [
+          IDS.aster,
+          IDS.outsider,
+          Date.now(),
+        ]);
+      }),
+    ).rejects.toThrow(/membership join denied/i);
+    const real = await owner.query(
+      'SELECT 1 FROM project_members WHERE project_id = $1 AND user_id = $2',
+      [IDS.aster, IDS.outsider],
+    );
+    expect(real.rows).toEqual([]);
+  });
+
+  it('writes causal audit rows while denying every direct app_user forgery', async () => {
+    const before = Date.now();
+    const organizationId = 'org_causal_audit';
+    await asUser(app, IDS.member, (client) =>
+      client.query('SELECT * FROM create_organization_guarded($1,$2,$3,$4,$5,$6,$7)', [
+        organizationId,
+        'causal-audit-organization',
+        'Causal audit organization',
+        'bill_causal_audit',
+        'cred_causal_audit',
+        'aud_causal_audit',
+        IDS.member,
+      ]),
+    );
+    const normal = await owner.query<{ actor_user_id: string; created_at: string }>(
+      `SELECT actor_user_id, created_at FROM audit_log
+        WHERE action = 'organization.create' AND entity_id = $1`,
+      [organizationId],
+    );
+    expect(normal.rows[0]?.actor_user_id).toBe(IDS.member);
+    expect(Number(normal.rows[0]?.created_at)).toBeGreaterThanOrEqual(before - 1000);
+    expect(Number(normal.rows[0]?.created_at)).toBeLessThanOrEqual(Date.now() + 1000);
+
+    await expect(
+      asUser(app, IDS.member, (client) =>
+        client.query('SELECT append_audit_log($1, $2, $3, $4, $5)', [
+          'aud_victim',
+          IDS.owner,
+          'project.create',
+          'project',
+          IDS.public,
+        ]),
+      ),
+    ).rejects.toThrow(/permission denied/i);
+    await expect(
+      asUser(app, IDS.member, (client) =>
+        client.query(
+          `INSERT INTO audit_log(id, actor_user_id, action, entity_type, entity_id, created_at)
+           VALUES ('aud_time', $1, 'project.create', 'project', $2, 1)`,
+          [IDS.owner, IDS.public],
+        ),
+      ),
+    ).rejects.toThrow(/permission denied/i);
   });
 });

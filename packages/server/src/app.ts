@@ -26,8 +26,13 @@ import {
   isActiveBuilderRole,
   issueLeaseToken,
   numericEntitlement,
+  normalizeProposalAnalysisUpdate,
+  normalizeProposalPoll,
+  PROJECT_ROLES,
   resolveEffectiveEntitlements,
   slotConsumesQuota,
+  snapshotPollVoters,
+  TERMINAL_RUN_STATUSES,
   transitionBuildSlot,
   transitionPledge,
   transitionProposal,
@@ -38,6 +43,8 @@ import {
   type Capability,
   type ExecutionManifest,
   type ProjectRole,
+  type ProposalAnalysisUpdateInput,
+  type ProposalPollInput,
   type RunStatus,
   type TaskRevisionFields,
 } from '@multiplayer/domain';
@@ -52,11 +59,16 @@ import { createInProcessRealtime, type RealtimeTransport } from '@multiplayer/re
 import { createMemoryObjectStore, type ObjectStore } from '@multiplayer/storage';
 import { createImageGenAdapter, type ImageGenAdapter } from '@multiplayer/image-gen';
 import { loadConfig } from '@multiplayer/config';
-import type { AppContract } from './contract.js';
+import type { AppContract, MemorySnapshot, TrustedSeeding } from './contract.js';
 import * as queries from './app-queries.js';
 import * as wave2 from './auth/app-methods.js';
 import { isLiveInviteForAccess } from './auth/app-methods.js';
-import { INVITE_TTL_MS } from './auth/constants.js';
+import {
+  INVITE_TTL_MS,
+  isTransportSafeEmail,
+  normalizeEmail,
+} from './auth/constants.js';
+import { hashToken, randomToken } from './auth/tokens.js';
 import {
   createLiveGitHubOAuthProvider,
   createMockEmailAdapter,
@@ -65,15 +77,31 @@ import {
   type GitHubOAuthProvider,
 } from './auth/index.js';
 import { createId, now } from './ids.js';
-import type { CreateLocalUserInput } from './query-types.js';
+import {
+  capturePollAnalytics,
+  createAnalyticsAdapter,
+  type AnalyticsAdapter,
+} from './analytics.js';
+import type { CreateLocalUserInput, InboxQuery, SeedUserInput } from './query-types.js';
+import {
+  actionableNotification,
+  compareNotificationsNewestFirst,
+  normalizeNotificationIds,
+  pageNotifications,
+} from './notification-triage.js';
 import {
   emptyDatabase,
   hydrateDatabase,
   type AgentPledge,
   type AppDatabase,
   type Project,
+  type ProposalOption,
+  type Task,
+  type TaskModelRequirement,
+  type TaskReleaseReceipt,
   type User,
 } from './models.js';
+import { applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement } from './task-claims.js';
 
 export interface AppAdapters {
   github: GitHubAdapter;
@@ -81,17 +109,22 @@ export interface AppAdapters {
   storage: ObjectStore;
   realtime: RealtimeTransport;
   imageGen: ImageGenAdapter;
+  analytics?: AnalyticsAdapter;
   auth: { github: GitHubOAuthProvider; email: EmailAdapter };
 }
 
 export function defaultAdapters(): AppAdapters {
   const config = loadConfig();
+  if (config.authEmailMode === 'live') {
+    throw new Error('Live email delivery adapter is not configured');
+  }
   return {
     github: createGitHubAdapter({ mode: 'mock' }),
     billing: createBillingAdapter({ mode: 'mock' }),
     storage: createMemoryObjectStore(),
     realtime: createInProcessRealtime(),
     imageGen: createImageGenAdapter({ IMAGE_GENERATION_ENABLED: 'false' }),
+    analytics: createAnalyticsAdapter(),
     auth: {
       github:
         config.authGitHubMode === 'live'
@@ -105,7 +138,7 @@ export function defaultAdapters(): AppAdapters {
   };
 }
 
-export class MultiplayerApp implements AppContract {
+export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeeding {
   readonly db: AppDatabase;
   readonly adapters: AppAdapters;
 
@@ -251,15 +284,17 @@ export class MultiplayerApp implements AppContract {
     if (!org || !await this.canViewOrganization(org.id, userId)) {
       throw new DomainError('NOT_FOUND', 'Organization not found');
     }
-    return org;
+    return { ...org };
   }
 
   async listOrganizationProjects(orgId: string, userId: string | null) {
     const viewer = await this.viewer(userId);
-    return this.db.projects.filter(
-      (project) =>
-        project.organizationId === orgId && canEnumerateInSearch(this.access(project), viewer),
-    );
+    return this.db.projects
+      .filter(
+        (project) =>
+          project.organizationId === orgId && canEnumerateInSearch(this.access(project), viewer),
+      )
+      .map((project) => ({ ...project }));
   }
 
   async getScopedTask(projectSlug: string, taskId: string, userId: string | null) {
@@ -334,17 +369,19 @@ export class MultiplayerApp implements AppContract {
   async searchProjects(userId: string | null, query = '') {
     const q = query.trim().toLowerCase();
     const viewer = await this.viewer(userId);
-    return this.db.projects.filter((project) => {
-      if (!canEnumerateInSearch(this.access(project), viewer)) return false;
-      if (!q) return true;
-      return `${project.name} ${project.tagline} ${project.slug}`.toLowerCase().includes(q);
-    });
+    return this.db.projects
+      .filter((project) => {
+        if (!canEnumerateInSearch(this.access(project), viewer)) return false;
+        if (!q) return true;
+        return `${project.name} ${project.tagline} ${project.slug}`.toLowerCase().includes(q);
+      })
+      .map((project) => ({ ...project }));
   }
 
   async getPublicProject(slug: string, userId: string | null) {
     const project = this.projectBySlug(slug);
     await this.requireView(userId, project);
-    return project;
+    return { ...project };
   }
 
   async getProjectBySlug(slug: string, userId: string | null) {
@@ -357,6 +394,18 @@ export class MultiplayerApp implements AppContract {
 
   async sessionUser(token: string | null) {
     return wave2.sessionUser(this, token);
+  }
+
+  async resolveSupabaseActor(identity: import('./auth/supabase-provider.js').SupabaseVerifiedIdentity) {
+    return wave2.resolveSupabaseActor(this, identity);
+  }
+
+  async completeSupabaseSignIn(input: {
+    identity: import('./auth/supabase-provider.js').SupabaseVerifiedIdentity;
+    ip?: string | null;
+    userAgent?: string | null;
+  }) {
+    return wave2.completeSupabaseSignIn(this, input);
   }
 
   beginGitHubOAuth(input: { redirectTo?: string | null; reauthSessionToken?: string | null }) {
@@ -377,11 +426,36 @@ export class MultiplayerApp implements AppContract {
   }) {
     return wave2.beginMagicLink(this, input);
   }
+  requestEmailVerification(sessionToken: string) {
+    return wave2.requestEmailVerification(this, sessionToken);
+  }
+
+  completeEmailVerification(input: { token: string; sessionToken: string }) {
+    return wave2.completeEmailVerification(this, input);
+  }
+
   completeMagicLink(input: { token: string; ip?: string | null; userAgent?: string | null }) {
     return wave2.completeMagicLink(this, input);
   }
-  claimUsername(userId: string, username: string) {
-    return wave2.claimUsername(this, userId, username);
+  async claimUsername(sessionToken: string, username: string) {
+    const at = now();
+    const session = this.db.sessions.find(
+      (item) => item.token === hashToken(sessionToken) && item.revokedAt == null && item.expiresAt > at,
+    );
+    const user = session ? this.db.users.find((item) => item.id === session.userId) : undefined;
+    const parkedProfile =
+      user != null &&
+      user.usernameClaimedAt == null &&
+      user.displayName === user.username &&
+      user.bio === `${user.username} on MULTIPLAYER`;
+    const claimed = await wave2.claimUsername(this, sessionToken, username);
+    if (!parkedProfile || !user) return claimed;
+    // Account transfer intentionally parks the old handle so nobody else can
+    // steal it. Once the recovered owner chooses a new handle, retire the last
+    // public copies of that parked value without touching ordinary custom text.
+    user.displayName = claimed.username;
+    user.bio = `${claimed.username} on MULTIPLAYER`;
+    return { ...claimed, displayName: user.displayName, bio: user.bio };
   }
   listSessions(sessionToken: string) {
     return wave2.listSessions(this, sessionToken);
@@ -439,6 +513,7 @@ export class MultiplayerApp implements AppContract {
   }
 
   async createOrganization(userId: string, input: { name: string; slug: string }) {
+    this.user(userId);
     if (this.db.organizations.some((org) => org.slug === input.slug)) {
       throw new DomainError('CONFLICT', 'Organization slug taken');
     }
@@ -458,7 +533,7 @@ export class MultiplayerApp implements AppContract {
       balanceMicro: 0,
     });
     this.audit(userId, 'organization.create', 'organization', org.id);
-    return org;
+    return { ...org };
   }
 
   async createProject(
@@ -475,11 +550,21 @@ export class MultiplayerApp implements AppContract {
       category?: string;
     },
   ) {
+    this.user(userId);
     if (this.db.projects.some((project) => project.slug === input.slug)) {
       throw new DomainError('CONFLICT', 'Project slug taken');
     }
     if (input.visibility === 'PRIVATE' && !input.organizationId) {
       // allowed: personal private project
+    }
+    if (input.organizationId) {
+      const organization = this.db.organizations.find((item) => item.id === input.organizationId);
+      const affiliated = this.db.organizationMembers.some(
+        (member) => member.organizationId === input.organizationId && member.userId === userId,
+      );
+      if (!organization || !affiliated) {
+        throw new DomainError('FORBIDDEN', 'Project organization denied');
+      }
     }
     const ownedActive = this.db.projects.filter(
       (project) => project.ownerUserId === userId && project.status === 'ACTIVE' && !project.archivedAt,
@@ -537,7 +622,7 @@ export class MultiplayerApp implements AppContract {
       });
     }
     this.audit(userId, 'project.create', 'project', project.id);
-    return project;
+    return { ...project };
   }
 
   async followProject(userId: string, projectId: string) {
@@ -549,7 +634,14 @@ export class MultiplayerApp implements AppContract {
   }
 
   async joinCommunity(userId: string, projectId: string) {
-    const project = this.project(projectId);
+    const project = this.db.projects.find((item) => item.id === projectId);
+    if (
+      !project ||
+      project.archivedAt != null ||
+      project.status !== 'ACTIVE'
+    ) {
+      throw new DomainError('NOT_FOUND', 'Not found');
+    }
     if (project.visibility === 'PRIVATE') {
       const invited = this.db.projectInvites.some((invite) => {
         const user = this.user(userId);
@@ -560,7 +652,7 @@ export class MultiplayerApp implements AppContract {
         );
       });
       if (!invited && project.ownerUserId !== userId) {
-        throw new DomainError('FORBIDDEN', 'Private projects require an invitation');
+        throw new DomainError('NOT_FOUND', 'Not found');
       }
     } else if (project.visibility === 'UNLISTED') {
       await this.requireView(userId, project);
@@ -574,22 +666,43 @@ export class MultiplayerApp implements AppContract {
         createdAt: now(),
       });
     }
-    return this.db.projectMembers.find((m) => m.projectId === projectId && m.userId === userId);
+    this.terminalizePendingJoinRequest(projectId, userId, userId);
+    const member = this.db.projectMembers.find(
+      (item) => item.projectId === projectId && item.userId === userId,
+    );
+    return member ? { ...member } : undefined;
   }
 
   async inviteToProject(actorId: string, projectId: string, email: string, role: ProjectRole = 'MEMBER') {
     const project = this.project(projectId);
     await this.requireCap(actorId, project, 'project.invite');
+    if (project.archivedAt != null || project.status === 'ARCHIVED') {
+      throw new DomainError('INVALID_STATE', 'Archived projects cannot be invited to');
+    }
     if (role === 'OWNER') {
       throw new DomainError('INVALID_STATE', 'Cannot invite as owner');
     }
+    if (!(PROJECT_ROLES as readonly string[]).includes(role)) {
+      throw new DomainError('INVALID_STATE', 'Invalid project role');
+    }
+    if (isActiveBuilderRole(role)) {
+      await this.requireCap(actorId, project, 'project.manage_roles');
+    }
+    if (role === 'SPONSOR') {
+      await this.requireCap(actorId, project, 'treasury.manage');
+    }
+    const normalizedEmail = normalizeEmail(email);
+    if (!isTransportSafeEmail(normalizedEmail)) {
+      throw new DomainError('INVALID_INPUT', 'Invalid invite email');
+    }
     const createdAt = now();
+    const token = randomToken('invtok');
     const invite = {
       id: createId('inv'),
       projectId,
-      email: email.toLowerCase(),
+      email: normalizedEmail,
       role,
-      token: createId('invtok'),
+      tokenHash: hashToken(token),
       createdAt,
       createdByUserId: actorId,
       expiresAt: createdAt + INVITE_TTL_MS,
@@ -602,11 +715,12 @@ export class MultiplayerApp implements AppContract {
     if (invited) {
       this.notify(invited.id, 'Project invitation', `You were invited to ${project.name}. Joining is free.`);
     }
-    return invite;
+    const { tokenHash: _tokenHash, ...publicInvite } = invite;
+    return { ...publicInvite, token };
   }
 
   async acceptInvite(userId: string, token: string) {
-    const invite = this.db.projectInvites.find((item) => item.token === token);
+    const invite = this.db.projectInvites.find((item) => item.tokenHash === hashToken(token));
     const user = this.user(userId);
     if (
       !invite ||
@@ -618,7 +732,22 @@ export class MultiplayerApp implements AppContract {
     ) {
       throw new DomainError('NOT_FOUND', 'Invite not found');
     }
+    const inviteProject = this.db.projects.find((project) => project.id === invite.projectId);
+    if (
+      !inviteProject ||
+      inviteProject.archivedAt != null ||
+      inviteProject.status !== 'ACTIVE'
+    ) {
+      throw new DomainError('NOT_FOUND', 'Invite not found');
+    }
     if (!this.db.projectMembers.some((m) => m.projectId === invite.projectId && m.userId === userId)) {
+      if (inviteProject.ownerUserId !== userId && isActiveBuilderRole(invite.role)) {
+        assertExternalBuilderQuota({
+          unsponsoredExternalBuilderCount: await this.externalUnsponsoredBuilderCount(userId),
+          effective: await this.userEntitlements(userId),
+          sponsored: false,
+        });
+      }
       this.db.projectMembers.push({
         projectId: invite.projectId,
         userId,
@@ -629,49 +758,93 @@ export class MultiplayerApp implements AppContract {
     }
     invite.acceptedAt = now();
     invite.acceptedByUserId = userId;
-    return invite;
+    this.terminalizePendingJoinRequest(invite.projectId, userId, userId);
+    const { tokenHash: _tokenHash, ...publicInvite } = invite;
+    return { ...publicInvite, token };
+  }
+
+  private terminalizePendingJoinRequest(
+    projectId: string,
+    userId: string,
+    decidedByUserId: string,
+  ): void {
+    const pending = this.db.joinRequests.find(
+      (request) =>
+        request.projectId === projectId && request.userId === userId && request.status === 'PENDING',
+    );
+    if (!pending) return;
+    pending.status = 'APPROVED';
+    pending.decidedAt = now();
+    pending.decidedByUserId = decidedByUserId;
   }
 
   async requestBuilder(userId: string, projectId: string) {
     await this.requireView(userId, this.project(projectId));
     await this.joinCommunity(userId, projectId);
-    this.notifyMaintainers(projectId, `${this.user(userId).displayName} requested Builder access`);
+    wave2.requestBuilderAccessTransition(this, userId, projectId);
     return { status: 'requested' as const };
   }
 
-  async grantBuilder(actorId: string, projectId: string, userId: string, sponsored = false) {
+  async grantBuilder(actorId: string, projectId: string, userId: string) {
+    return this.grantBuilderWithSponsorship(actorId, projectId, userId, false);
+  }
+
+  private async grantBuilderWithSponsorship(
+    actorId: string,
+    projectId: string,
+    userId: string,
+    sponsored: boolean,
+  ) {
     const project = this.project(projectId);
     await this.requireCap(actorId, project, 'project.manage_roles');
+    if (sponsored) await this.requireCap(actorId, project, 'billing.manage');
+    if (project.archivedAt != null || project.status !== 'ACTIVE') {
+      throw new DomainError('INVALID_STATE', 'Project must be active to grant Builder access');
+    }
+    if (project.ownerUserId === userId) {
+      throw new DomainError('INVALID_STATE', 'Cannot change the owner role');
+    }
     if (!this.db.projectMembers.some((m) => m.projectId === projectId && m.userId === userId)) {
       await this.joinCommunity(userId, projectId);
     }
     const member = this.db.projectMembers.find((m) => m.projectId === projectId && m.userId === userId);
     if (!member) throw new DomainError('NOT_FOUND', 'Member not found');
-    if (project.ownerUserId !== userId && !sponsored) {
+    const alreadyConsumesTargetSlot =
+      isActiveBuilderRole(member.role) && member.sponsored === sponsored;
+    if (project.ownerUserId !== userId && !sponsored && !alreadyConsumesTargetSlot) {
       const unsponsored = await this.externalUnsponsoredBuilderCount(userId);
       assertExternalBuilderQuota({
         unsponsoredExternalBuilderCount: unsponsored,
         effective: await this.userEntitlements(userId),
         sponsored: false,
       });
+    } else if (sponsored && !alreadyConsumesTargetSlot) {
+      const sponsoredUsed = this.db.projectMembers.filter(
+        (m) => m.projectId === projectId && m.sponsored && isActiveBuilderRole(m.role),
+      ).length;
+      const max = numericEntitlement(
+        await this.projectEntitlements(projectId),
+        'sponsored_builder_slots',
+        0,
+      );
+      if (sponsoredUsed >= max) {
+        throw new DomainError('QUOTA_EXCEEDED', 'No sponsored builder slots remaining', {
+          used: sponsoredUsed,
+          max,
+        });
+      }
     }
+    const grantsBuilderAccess = !isActiveBuilderRole(member.role);
     member.role = 'BUILDER';
     member.sponsored = sponsored;
-    this.notify(userId, 'Builder access granted', `You can now pledge work on ${project.name}.`);
-    return member;
+    if (grantsBuilderAccess) {
+      wave2.completeBuilderAccessTransition(this, actorId, projectId, userId);
+    }
+    return { ...member };
   }
 
   async sponsorBuilder(actorId: string, projectId: string, userId: string) {
-    const project = this.project(projectId);
-    await this.requireCap(actorId, project, 'billing.manage');
-    const sponsoredUsed = this.db.projectMembers.filter(
-      (m) => m.projectId === projectId && m.sponsored && isActiveBuilderRole(m.role),
-    ).length;
-    const max = numericEntitlement(await this.projectEntitlements(projectId), 'sponsored_builder_slots', 0);
-    if (sponsoredUsed >= max) {
-      throw new DomainError('QUOTA_EXCEEDED', 'No sponsored builder slots remaining', { used: sponsoredUsed, max });
-    }
-    return await this.grantBuilder(actorId, projectId, userId, true);
+    return this.grantBuilderWithSponsorship(actorId, projectId, userId, true);
   }
 
   async externalUnsponsoredBuilderCount(userId: string): Promise<number> {
@@ -707,9 +880,16 @@ export class MultiplayerApp implements AppContract {
     return message;
   }
 
-  async createProposal(userId: string, projectId: string, title: string, body: string) {
+  async createProposal(
+    userId: string,
+    projectId: string,
+    title: string,
+    body: string,
+    poll?: ProposalPollInput,
+  ) {
     const project = this.project(projectId);
     await this.requireCap(userId, project, 'proposal.create');
+    const normalized = normalizeProposalPoll(poll);
     const proposal = {
       id: createId('prp'),
       projectId,
@@ -718,17 +898,128 @@ export class MultiplayerApp implements AppContract {
       body,
       status: 'DISCUSSION' as const,
       revision: 1,
+      pollMode: 'SNAPSHOT_WEIGHTED' as const,
+      pollPolicy: normalized.policy,
+      advisory: normalized.advisory,
+      voteOpenedAt: null,
+      voteSnapshot: [],
       createdAt: now(),
     };
     this.db.proposals.push(proposal);
+    this.db.proposalOptions.push(
+      ...normalized.options.map<ProposalOption>((option, sortOrder) => ({
+        id: createId('opt'),
+        proposalId: proposal.id,
+        key: option.key,
+        label: option.label,
+        explanation: option.explanation,
+        estimatedTokenMin: option.estimatedTokens?.min ?? null,
+        estimatedTokenMax: option.estimatedTokens?.max ?? null,
+        estimateBasis: option.estimatedTokens?.basis ?? null,
+        estimateProvenance: option.estimatedTokens?.provenance ?? null,
+        estimatedDeveloperMinutesMin: option.estimatedDeveloperMinutes?.min ?? null,
+        estimatedDeveloperMinutesMax: option.estimatedDeveloperMinutes?.max ?? null,
+        developerEstimateBasis: option.estimatedDeveloperMinutes?.basis ?? null,
+        developerEstimateProvenance: option.estimatedDeveloperMinutes?.provenance ?? null,
+        risks: option.risks,
+        sortOrder,
+      })),
+    );
+    await capturePollAnalytics(this.adapters.analytics, {
+      event: 'proposal created',
+      distinctId: userId,
+      properties: {
+        project_id: proposal.projectId,
+        proposal_id: proposal.id,
+        poll_mode: proposal.pollMode,
+        option_count: normalized.options.length,
+      },
+    });
+    return proposal;
+  }
+
+  async updateProposalAnalysis(
+    userId: string,
+    proposalId: string,
+    input: ProposalAnalysisUpdateInput,
+  ) {
+    const proposal = this.db.proposals.find((item) => item.id === proposalId);
+    if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
+    const project = this.project(proposal.projectId);
+    await this.requireCap(
+      userId,
+      project,
+      proposal.authorUserId === userId ? 'proposal.create' : 'proposal.decide',
+    );
+    if (proposal.status !== 'DISCUSSION' || proposal.voteOpenedAt !== null) {
+      throw new DomainError('INVALID_STATE', 'Proposal analysis is frozen after voting opens');
+    }
+    if (input.expectedRevision !== proposal.revision) {
+      throw new DomainError('CONFLICT', 'Proposal revision changed', {
+        expectedRevision: input.expectedRevision,
+        currentRevision: proposal.revision,
+      });
+    }
+
+    const storedOptions = this.db.proposalOptions
+      .filter((option) => option.proposalId === proposalId)
+      .sort((left, right) => left.sortOrder - right.sortOrder || left.id.localeCompare(right.id));
+    const normalized = normalizeProposalAnalysisUpdate(
+      input,
+      storedOptions.map((option) => option.key),
+    );
+
+    for (const [index, option] of storedOptions.entries()) {
+      const update = normalized.options[index]!;
+      option.estimatedTokenMin = update.estimatedTokens?.min ?? null;
+      option.estimatedTokenMax = update.estimatedTokens?.max ?? null;
+      option.estimateBasis = update.estimatedTokens?.basis ?? null;
+      option.estimateProvenance = update.estimatedTokens?.provenance ?? null;
+      option.estimatedDeveloperMinutesMin = update.estimatedDeveloperMinutes?.min ?? null;
+      option.estimatedDeveloperMinutesMax = update.estimatedDeveloperMinutes?.max ?? null;
+      option.developerEstimateBasis = update.estimatedDeveloperMinutes?.basis ?? null;
+      option.developerEstimateProvenance = update.estimatedDeveloperMinutes?.provenance ?? null;
+      option.risks = update.risks;
+    }
+    proposal.advisory = normalized.advisory;
+    proposal.revision += 1;
     return proposal;
   }
 
   async openVote(userId: string, proposalId: string) {
     const proposal = this.db.proposals.find((item) => item.id === proposalId);
     if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
-    await this.requireCap(userId, this.project(proposal.projectId), 'proposal.open_vote');
-    proposal.status = transitionProposal(proposal.status, 'VOTING');
+    const project = this.project(proposal.projectId);
+    await this.requireCap(userId, project, 'proposal.open_vote');
+    if (
+      proposal.status === 'VOTING' &&
+      (proposal.pollMode === 'LEGACY_EQUAL' || proposal.voteOpenedAt !== null)
+    ) {
+      return proposal;
+    }
+    if (proposal.status !== 'VOTING') proposal.status = transitionProposal(proposal.status, 'VOTING');
+    if (proposal.pollMode === 'LEGACY_EQUAL') proposal.pollMode = 'SNAPSHOT_WEIGHTED';
+    const members = this.db.projectMembers.filter((member) => member.projectId === project.id);
+    const openedAt = Math.max(now(), ...members.map((member) => member.createdAt));
+    const voters = await Promise.all(
+      members.map(async (member) => ({
+        userId: member.userId,
+        role: member.role,
+        memberSince: member.createdAt,
+        eligible: (await this.capabilitiesFor(member.userId, project)).has('channel.write'),
+      })),
+    );
+    proposal.voteOpenedAt = openedAt;
+    proposal.voteSnapshot = snapshotPollVoters(voters, proposal.pollPolicy, openedAt);
+    await capturePollAnalytics(this.adapters.analytics, {
+      event: 'poll opened',
+      distinctId: userId,
+      properties: {
+        project_id: proposal.projectId,
+        proposal_id: proposal.id,
+        poll_mode: proposal.pollMode,
+      },
+    });
     return proposal;
   }
 
@@ -737,10 +1028,28 @@ export class MultiplayerApp implements AppContract {
     if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
     await this.requireCap(userId, this.project(proposal.projectId), 'channel.write');
     if (proposal.status !== 'VOTING') throw new DomainError('INVALID_STATE', 'Proposal is not voting');
+    if (!this.db.proposalOptions.some((item) => item.proposalId === proposalId && item.key === option)) {
+      throw new DomainError('INVALID_INPUT', 'Unknown poll option', { option });
+    }
+    if (
+      proposal.pollMode === 'SNAPSHOT_WEIGHTED' &&
+      !proposal.voteSnapshot.some((snapshot) => snapshot.userId === userId)
+    ) {
+      throw new DomainError('FORBIDDEN', 'Viewer is not eligible in this poll snapshot');
+    }
     this.db.proposalVotes = this.db.proposalVotes.filter(
       (vote) => !(vote.proposalId === proposalId && vote.userId === userId),
     );
     this.db.proposalVotes.push({ proposalId, userId, option });
+    await capturePollAnalytics(this.adapters.analytics, {
+      event: 'poll vote cast',
+      distinctId: userId,
+      properties: {
+        project_id: proposal.projectId,
+        proposal_id: proposal.id,
+        poll_mode: proposal.pollMode,
+      },
+    });
   }
 
   async decideProposal(userId: string, proposalId: string, approved: boolean) {
@@ -751,6 +1060,16 @@ export class MultiplayerApp implements AppContract {
       proposal.status,
       approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED',
     );
+    await capturePollAnalytics(this.adapters.analytics, {
+      event: 'proposal decided',
+      distinctId: userId,
+      properties: {
+        project_id: proposal.projectId,
+        proposal_id: proposal.id,
+        poll_mode: proposal.pollMode,
+        decision_state: proposal.status,
+      },
+    });
     return proposal;
   }
 
@@ -759,7 +1078,7 @@ export class MultiplayerApp implements AppContract {
     await this.requireCap(userId, project, 'task.create');
     const revisionId = createId('trev');
     const revisionHash = await hashTaskRevision(fields);
-    const task = {
+    const task: Task = {
       id: createId('tsk'),
       projectId,
       title: fields.title,
@@ -768,6 +1087,8 @@ export class MultiplayerApp implements AppContract {
       revisionId,
       revisionHash,
       fields,
+      claim: null,
+      modelRequirement: null,
       createdAt: now(),
     };
     this.db.tasks.push(task);
@@ -793,6 +1114,61 @@ export class MultiplayerApp implements AppContract {
         }
       }
     }
+    return task;
+  }
+
+  private canReadTask(userId: string, task: Task): boolean {
+    return canViewProject(this.access(this.project(task.projectId)), {
+      userId,
+      isPlatformAdmin: this.db.users.find((user) => user.id === userId)?.isPlatformAdmin === true,
+    });
+  }
+
+  async claimTask(userId: string, taskId: string, note?: string | null): Promise<Task> {
+    const task = this.db.tasks.find((item) => item.id === taskId);
+    if (!task || !this.canReadTask(userId, task)) throw new DomainError('NOT_FOUND', 'Task not found');
+    const member = this.db.projectMembers.find((item) => item.projectId === task.projectId && item.userId === userId);
+    if (!member || !capabilitiesForProjectRole(member.role).has('channel.write')) {
+      throw new DomainError('FORBIDDEN', 'Project membership with channel.write is required');
+    }
+    return applyTaskClaim(task, userId, note, now());
+  }
+
+  async releaseTaskClaim(userId: string, taskId: string): Promise<Task | TaskReleaseReceipt> {
+    const task = this.db.tasks.find((item) => item.id === taskId);
+    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    const canRead = this.canReadTask(userId, task);
+    if (!canRead && task.claim?.userId !== userId) {
+      throw new DomainError('NOT_FOUND', 'Task not found');
+    }
+    if (task.status !== 'CLAIMED' || !task.claim) {
+      throw new DomainError('INVALID_STATE', 'Task is not claimed');
+    }
+    if (task.claim?.userId !== userId) {
+      const member = this.db.projectMembers.find((item) => item.projectId === task.projectId && item.userId === userId);
+      if (!member || !capabilitiesForProjectRole(member.role).has('task.create')) {
+        throw new DomainError('FORBIDDEN', 'Project task.create capability is required');
+      }
+    }
+    const taskRuns = this.db.runs.filter((run) => run.taskId === taskId);
+    if (taskRuns.some((run) => !TERMINAL_RUN_STATUSES.includes(run.status)) ||
+        this.db.leases.some((lease) => taskRuns.some((run) => run.id === lease.runId) &&
+          lease.claimedAt === null && lease.revokedAt === null && lease.expiresAt > now())) {
+      throw new DomainError('INVALID_STATE', 'Task has active execution or an unused executable lease');
+    }
+    applyTaskClaimRelease(task);
+    return canRead ? task : { id: task.id, status: task.status, claim: null, released: true };
+  }
+
+  async setTaskModelRequirement(userId: string, taskId: string, requirement: TaskModelRequirement | null): Promise<Task> {
+    const task = this.db.tasks.find((item) => item.id === taskId);
+    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    await this.requireCap(userId, this.project(task.projectId), 'task.create');
+    const member = this.db.projectMembers.find((item) => item.projectId === task.projectId && item.userId === userId);
+    if (!member || !capabilitiesForProjectRole(member.role).has('task.create')) {
+      throw new DomainError('FORBIDDEN', 'Project task.create capability is required');
+    }
+    task.modelRequirement = normalizeTaskModelRequirement(requirement);
     return task;
   }
 
@@ -1251,20 +1627,37 @@ export class MultiplayerApp implements AppContract {
     const jam = this.db.jams.find((item) => item.id === jamId);
     if (!jam) throw new DomainError('NOT_FOUND', 'Jam not found');
     await this.requireView(userId, this.project(projectId));
+    const existing = this.db.jamTeams
+      .filter((item) => item.jamId === jamId && item.projectId === projectId && item.name === name)
+      .sort((left, right) => left.id.localeCompare(right.id))[0];
+    if (existing) return existing;
     const team = { id: createId('team'), jamId, name, projectId };
     this.db.jamTeams.push(team);
     const at = now();
     if (at >= jam.startsAt && at <= jam.endsAt) {
+      const grants = grantFromPlan({
+        id: createId('grn'),
+        source: 'build_jam',
+        planKey: 'project_boost',
+        subjectType: 'project',
+        subjectId: projectId,
+        startsAt: jam.startsAt,
+        expiresAt: jam.endsAt,
+      });
       this.db.grants.push(
-        ...grantFromPlan({
-          id: createId('grn'),
-          source: 'build_jam',
-          planKey: 'project_boost',
-          subjectType: 'project',
-          subjectId: projectId,
-          startsAt: jam.startsAt,
-          expiresAt: jam.endsAt,
-        }),
+        ...grants.filter(
+          (grant) =>
+            !this.db.grants.some(
+              (saved) =>
+                saved.source === grant.source &&
+                saved.planKey === grant.planKey &&
+                saved.key === grant.key &&
+                saved.subjectType === grant.subjectType &&
+                saved.subjectId === grant.subjectId &&
+                saved.startsAt === grant.startsAt &&
+                saved.expiresAt === grant.expiresAt,
+            ),
+        ),
       );
     }
     return team;
@@ -1317,7 +1710,41 @@ export class MultiplayerApp implements AppContract {
   }
 
   async inbox(userId: string) {
-    return this.db.notifications.filter((item) => item.userId === userId).sort((a, b) => b.createdAt - a.createdAt);
+    return this.db.notifications
+      .filter((item) => item.userId === userId)
+      .map(actionableNotification)
+      .sort(compareNotificationsNewestFirst);
+  }
+
+  async queryInbox(userId: string, query: InboxQuery = {}) {
+    return pageNotifications(
+      this.db.notifications.filter((item) => item.userId === userId),
+      query,
+    );
+  }
+
+  async markNotificationRead(userId: string, notificationId: string, read: boolean) {
+    if (typeof read !== 'boolean') throw new DomainError('INVALID_INPUT', 'Invalid notification read state');
+    const notification = this.db.notifications.find(
+      (item) => item.id === notificationId && item.userId === userId,
+    );
+    if (!notification) throw new DomainError('NOT_FOUND', 'Notification not found');
+    notification.read = read;
+    notification.readAt = read ? (notification.readAt ?? now()) : null;
+    return actionableNotification(notification);
+  }
+
+  async archiveNotifications(userId: string, notificationIds: readonly string[]) {
+    const ids = new Set(normalizeNotificationIds(notificationIds));
+    if (ids.size === 0) return [];
+    const archivedAt = now();
+    const notifications = this.db.notifications.filter(
+      (item) => item.userId === userId && ids.has(item.id),
+    );
+    for (const notification of notifications) {
+      notification.archivedAt ??= archivedAt;
+    }
+    return notifications.map(actionableNotification).sort(compareNotificationsNewestFirst);
   }
 
   private requireRun(runId: string) {
@@ -1360,6 +1787,10 @@ export class MultiplayerApp implements AppContract {
   createLocalUser(input: CreateLocalUserInput) {
     return queries.createLocalUser(this, input);
   }
+
+  createSeedUser(input: SeedUserInput) {
+    return queries.createSeedUser(this, input);
+  }
   createRelease(userId: string, projectId: string, input: { title: string; tag: string; body: string }) {
     return queries.createRelease(this, userId, projectId, input);
   }
@@ -1368,6 +1799,9 @@ export class MultiplayerApp implements AppContract {
   }
   getJamBySlug(jamSlug: string) {
     return queries.getJamBySlug(this, jamSlug);
+  }
+  listOwnJamTeams(userId: string, jamId: string) {
+    return queries.listOwnJamTeams(this, userId, jamId);
   }
   listActorProjects(userId: string) {
     return queries.listActorProjects(this, userId);
@@ -1392,6 +1826,9 @@ export class MultiplayerApp implements AppContract {
   }
   getScopedTaskView(projectSlug: string, taskId: string, viewerId: string | null) {
     return queries.getScopedTaskView(this, projectSlug, taskId, viewerId);
+  }
+  getTaskWorkBrief(projectSlug: string, taskId: string, viewerId: string | null) {
+    return queries.getTaskWorkBrief(this, projectSlug, taskId, viewerId);
   }
   getScopedRunView(projectSlug: string, runId: string, viewerId: string | null) {
     return queries.getScopedRunView(this, projectSlug, runId, viewerId);
@@ -1431,6 +1868,9 @@ export class MultiplayerApp implements AppContract {
   }
   listPublicProjectOverview(projectSlug: string, viewerId: string | null) {
     return queries.listPublicProjectOverview(this, projectSlug, viewerId);
+  }
+  getProjectCampaignContent(projectSlug: string, viewerId: string | null) {
+    return queries.getProjectCampaignContent(this, projectSlug, viewerId);
   }
   listOrganizationMembers(orgSlug: string, viewerId: string | null) {
     return queries.listOrganizationMembers(this, orgSlug, viewerId);

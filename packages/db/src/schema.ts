@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -26,11 +27,24 @@ export const users = pgTable(
     isJamHost: boolean('is_jam_host').notNull().default(false),
     createdAt: epochMs('created_at').notNull(),
     usernameClaimedAt: epochMs('username_claimed_at'),
+    // Trusted-role writes only (0015 trigger); null means the address is
+    // asserted but unproven, which confers no claim on the account.
+    emailVerifiedAt: epochMs('email_verified_at'),
+    // When this account last changed hands, and the transaction that did it. Both are
+    // trusted columns (0023 trigger). The transaction id is what issue_session compares
+    // against, so that the completion which earned the account is not refused by its own
+    // transfer while anything decided beforehand is. Declared here because 0021 and 0023
+    // added them in SQL and a column the ORM cannot see is drift waiting to be noticed.
+    transferredAt: epochMs('transferred_at'),
+    transferredXid: bigint('transferred_xid', { mode: 'number' }),
   },
   (table) => [
     uniqueIndex('users_email_idx').on(table.email),
     uniqueIndex('users_username_idx').on(table.username),
     uniqueIndex('users_username_lower_idx').on(sql`lower(${table.username})`),
+    // Case-insensitive mailbox identity is load-bearing for OAuth and magic-link
+    // matching (0014). Declared here so a schema-first migration cannot drop it.
+    uniqueIndex('users_email_lower_idx').on(sql`lower(${table.email})`),
   ],
 );
 
@@ -98,6 +112,9 @@ export const projects = pgTable(
     status: text('status').notNull(),
     licenseSpdx: text('license_spdx'),
     coverObjectKey: text('cover_object_key'),
+    coverAltText: text('cover_alt_text'),
+    campaignLinks: jsonb('campaign_links'),
+    campaignStorySections: jsonb('campaign_story_sections'),
     category: text('category').notNull().default('tools'),
     createdAt: epochMs('created_at').notNull(),
     archivedAt: epochMs('archived_at'),
@@ -192,17 +209,45 @@ export const proposals = pgTable('proposals', {
   body: text('body').notNull(),
   status: text('status').notNull(),
   revision: integer('revision').notNull().default(1),
+  pollMode: text('poll_mode').notNull().default('LEGACY_EQUAL'),
+  pollPolicy: jsonb('poll_policy')
+    .notNull()
+    .default(
+      sql`'{"baseWeight":1,"roleWeights":{},"roleWeightCap":0,"tenureUnitDays":1,"tenureWeightPerUnit":0,"tenureWeightCap":0,"contributionWeightPerUnit":0,"contributionWeightCap":0,"totalWeightCap":1}'::jsonb`,
+    ),
+  advisory: jsonb('advisory'),
+  voteOpenedAt: epochMs('vote_opened_at'),
+  voteSnapshot: jsonb('vote_snapshot')
+    .notNull()
+    .default(sql`'[]'::jsonb`),
   createdAt: epochMs('created_at').notNull(),
 });
 
-export const proposalOptions = pgTable('proposal_options', {
-  id: text('id').primaryKey(),
-  proposalId: text('proposal_id')
-    .notNull()
-    .references(() => proposals.id, { onDelete: 'cascade' }),
-  label: text('label').notNull(),
-  sortOrder: integer('sort_order').notNull().default(0),
-});
+export const proposalOptions = pgTable(
+  'proposal_options',
+  {
+    id: text('id').primaryKey(),
+    proposalId: text('proposal_id')
+      .notNull()
+      .references(() => proposals.id, { onDelete: 'cascade' }),
+    key: text('option_key').notNull(),
+    label: text('label').notNull(),
+    explanation: text('explanation').notNull().default(''),
+    estimatedTokenMin: bigint('estimated_token_min', { mode: 'number' }),
+    estimatedTokenMax: bigint('estimated_token_max', { mode: 'number' }),
+    estimateBasis: text('estimate_basis'),
+    estimateProvenance: text('estimate_provenance'),
+    estimatedDeveloperMinutesMin: bigint('estimated_developer_minutes_min', { mode: 'number' }),
+    estimatedDeveloperMinutesMax: bigint('estimated_developer_minutes_max', { mode: 'number' }),
+    developerEstimateBasis: text('developer_estimate_basis'),
+    developerEstimateProvenance: text('developer_estimate_provenance'),
+    risks: jsonb('risks')
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    sortOrder: integer('sort_order').notNull().default(0),
+  },
+  (table) => [uniqueIndex('proposal_options_proposal_key_idx').on(table.proposalId, table.key)],
+);
 
 export const votes = pgTable(
   'votes',
@@ -240,6 +285,8 @@ export const tasks = pgTable('tasks', {
   revisionId: text('revision_id').notNull(),
   revisionHash: text('revision_hash').notNull(),
   fields: jsonb('fields').notNull(),
+  claim: jsonb('claim'),
+  modelRequirement: jsonb('model_requirement'),
   createdAt: epochMs('created_at').notNull(),
 });
 
@@ -436,16 +483,33 @@ export const creditLedger = pgTable('credit_ledger', {
   actorUserId: text('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
 });
 
-export const notifications = pgTable('notifications', {
-  id: text('id').primaryKey(),
-  userId: text('user_id')
-    .notNull()
-    .references(() => users.id, { onDelete: 'cascade' }),
-  title: text('title').notNull(),
-  body: text('body').notNull(),
-  read: boolean('read').notNull().default(false),
-  createdAt: epochMs('created_at').notNull(),
-});
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    read: boolean('read').notNull().default(false),
+    category: text('category'),
+    targetUrl: text('target_url'),
+    readAt: epochMs('read_at'),
+    archivedAt: epochMs('archived_at'),
+    createdAt: epochMs('created_at').notNull(),
+  },
+  (table) => [
+    index('notifications_inbox_order_idx').on(
+      table.userId,
+      table.createdAt.desc(),
+      table.id.desc(),
+    ),
+    index('notifications_active_inbox_order_idx')
+      .on(table.userId, table.createdAt.desc(), table.id.desc())
+      .where(sql`${table.archivedAt} IS NULL`),
+  ],
+);
 
 export const jams = pgTable(
   'jams',

@@ -1,55 +1,189 @@
 import Link from 'next/link';
-import { Rail } from '../../components/Shell';
+import { AppNavLinks } from '../../components/tanduna/AppNav';
+import { Empty } from '../../components/tanduna/Empty';
+import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
+import { Icon } from '../../components/tanduna/Icon';
+import { Bar, ContentTitle, Group } from '../../components/tanduna/LocationBar';
+import { ProjectListItem } from '../../components/tanduna/ProjectListItem';
+import { StatusTag, Tag } from '../../components/tanduna/Tag';
+import { formatDate, humanize, isPublicProject, plural } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
-import { listActorProjects } from '../../lib/scoped';
+import { listActorProjects, listPersonalRunners } from '../../lib/scoped';
 
 export default async function AppHome() {
   const user = await currentActor();
   const app = await getApp();
   if (!user) {
     return (
-      <main className="p-8">
-        <p>Sign in to see your home.</p>
-        <Link href="/auth/sign-in">Sign in</Link>
-      </main>
+      <SiteFrame viewer={null}>
+        <main className="td-page">
+          <div className="max-w-lg">
+            <h1 className="td-title !text-[24px] !leading-[30px]">Sign in to see your home</h1>
+            <p className="td-sub">
+              Your projects, inbox and runners live here. Public projects can be read without an account.
+            </p>
+            <div className="td-form-actions mt-5">
+              <Link href="/auth/sign-in" className="td-btn td-btn-primary">
+                Sign in
+              </Link>
+              <Link href="/explore" className="td-btn">
+                Explore projects
+              </Link>
+            </div>
+          </div>
+        </main>
+      </SiteFrame>
     );
   }
-  const projects = await listActorProjects(app, user.id);
-  const inbox = await app.inbox(user.id);
+
+  const [projects, inbox, runners] = await Promise.all([
+    listActorProjects(app, user.id),
+    app.inbox(user.id),
+    listPersonalRunners(app, user.id),
+  ]);
+  const unread = inbox.filter((item) => !item.read).length;
+  const recent = [...inbox].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
+  const viewer = { displayName: user.displayName, username: user.username };
+  const navProjects = projects.map((project) => ({
+    slug: project.slug,
+    name: project.name,
+    visibility: project.visibility,
+  }));
+  const nav = <AppNavLinks projects={navProjects} isJamHost={user.isJamHost} viewer={viewer} />;
+  // Public projects anyone can read come first; unlisted and private ones stay listed as what they are.
+  const publicProjects = projects.filter((project) => isPublicProject(project));
+  const otherProjects = projects.filter((project) => !isPublicProject(project));
+
   return (
-    <div className="flex min-h-screen">
-      <Rail projects={projects.map((project) => ({ slug: project.slug, name: project.name }))} />
-      <main className="flex-1 p-6">
-        <h1 className="text-2xl font-semibold">Welcome, {user.displayName}</h1>
-        <p className="text-[var(--text-secondary)]">People join for free. Agents run locally.</p>
-        <section className="mt-6 grid gap-4 md:grid-cols-2">
-          <div>
-            <h2 className="font-medium">Your projects</h2>
-            <ul className="mt-2 space-y-2">
-              {projects.map((project) => (
-                <li key={project.id} className="rounded-panel bg-[var(--bg-surface)] p-3">
-                  <Link href={`/p/${project.slug}`}>{project.name}</Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <h2 className="font-medium">Inbox</h2>
-            <ul className="mt-2 space-y-2">
-              {inbox.slice(0, 8).map((item) => (
-                <li key={item.id} className="rounded-panel bg-[var(--bg-surface)] p-3">
-                  <div>{item.title}</div>
-                  <div className="text-sm text-[var(--text-muted)]">{item.body}</div>
-                </li>
-              ))}
-            </ul>
-            <Link href="/app/inbox" className="mt-3 inline-block text-sm text-[var(--accent-secondary)]">
-              Open inbox
+    <AppFrame viewer={viewer} sidebar={nav}>
+      <Bar
+        crumbs={[{ label: 'Home' }]}
+        actions={
+          <>
+            <Link href="/explore" className="td-btn td-btn-ghost td-btn-sm">
+              <Icon name="compass" size={14} />
+              Explore projects
             </Link>
-          </div>
-        </section>
+            <Link href="/app/projects/new" className="td-btn td-btn-sm">
+              <Icon name="plus" size={14} />
+              New project
+            </Link>
+          </>
+        }
+      />
+      <main className="td-content td-content-wide">
+        <ContentTitle
+          title="Home"
+          sub={`Signed in as ${user.displayName}.`}
+        />
+
+        <Group
+          id="projects-title"
+          title="Your public projects"
+          count={publicProjects.length}
+          href="/explore"
+          hrefLabel="Explore projects"
+        >
+          {publicProjects.length > 0 ? (
+            <ul className="td-list">
+              {publicProjects.map((project) => (
+                <ProjectListItem key={project.id} project={project} href={`/p/${project.slug}`} />
+              ))}
+            </ul>
+          ) : (
+            <Empty
+              title="You are not in a public project yet."
+              body="Join one from Explore, or start your own."
+              actions={
+                <>
+                  <Link href="/explore" className="td-btn td-btn-sm td-btn-primary">
+                    Explore projects
+                  </Link>
+                  <Link href="/app/projects/new" className="td-btn td-btn-sm">
+                    New project
+                  </Link>
+                </>
+              }
+            />
+          )}
+        </Group>
+
+        {otherProjects.length > 0 ? (
+          <Group id="other-projects-title" title="Unlisted and private projects" count={otherProjects.length}>
+            <ul className="td-list">
+              {otherProjects.map((project) => (
+                <ProjectListItem key={project.id} project={project} href={`/p/${project.slug}`} />
+              ))}
+            </ul>
+          </Group>
+        ) : null}
+
+        <Group
+          id="inbox-title"
+          title="Inbox"
+          count={unread > 0 ? `${unread} unread` : 'nothing unread'}
+          href="/app/inbox"
+          hrefLabel="Open inbox"
+        >
+          {recent.length > 0 ? (
+            <ul className="td-list">
+              {recent.map((item) => (
+                <li key={item.id} className="td-row">
+                  <span className="td-dot" data-tone={item.read ? 'muted' : 'accent'} aria-hidden="true" />
+                  <div className="td-row-main">
+                    <p className={item.read ? 'm-0 text-[14px] text-[var(--text-secondary)]' : 'td-row-title'}>
+                      {item.read ? null : <span className="sr-only">Unread: </span>}
+                      {item.title}
+                    </p>
+                    {item.body ? <p className="td-row-sub">{item.body}</p> : null}
+                  </div>
+                  <div className="td-row-meta">
+                    <span>{formatDate(item.createdAt)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty title="Nothing in your inbox." body="Notifications about your projects arrive here." />
+          )}
+        </Group>
+
+        <Group
+          id="runners-title"
+          title="Your runners"
+          count={plural(runners.length, 'runner')}
+          href="/app/runners"
+          hrefLabel="Manage runners"
+        >
+          {runners.length > 0 ? (
+            <ul className="td-list">
+              {runners.map((runner) => (
+                <li key={runner.id} className="td-row">
+                  <Icon name="runner" className="shrink-0 text-[var(--text-muted)]" />
+                  <div className="td-row-main">
+                    <p className="td-row-title m-0">{runner.name}</p>
+                  </div>
+                  <div className="td-row-meta">
+                    <StatusTag kind="runner" status={runner.status} />
+                    <Tag tone="muted">{humanize(runner.ownership)}</Tag>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty
+              title="No runner paired."
+              body="Pair your own computer to run work you authorize."
+              actions={
+                <Link href="/app/runners" className="td-btn td-btn-sm">
+                  Go to runners
+                </Link>
+              }
+            />
+          )}
+        </Group>
       </main>
-    </div>
+    </AppFrame>
   );
 }

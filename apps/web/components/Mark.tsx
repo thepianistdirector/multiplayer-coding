@@ -1,16 +1,29 @@
-export function Mark({ className = 'mark' }: { className?: string }) {
+/**
+ * Tanduna mark: a rounded tile carrying the "T". The accent tone is the brand
+ * form used in navigation; the mono tone inherits the surrounding text color for
+ * footers and muted contexts. Original asset for this product; no third-party art.
+ */
+export function Mark({
+  className = 'td-mark',
+  size,
+  tone = 'accent',
+}: {
+  className?: string;
+  size?: number;
+  tone?: 'accent' | 'mono';
+}) {
+  const tile = tone === 'accent' ? 'var(--accent-primary)' : 'currentColor';
+  const glyph = tone === 'accent' ? 'var(--accent-ink)' : 'var(--bg-canvas)';
   return (
-    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d="M4 18V7.2L9.2 12 4 16.8M12 4.5v15M20 6.2v11.6L14.6 12 20 6.2Z"
-        fill="none"
-        stroke="#7b6df6"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <circle cx="4" cy="7.2" r="1.3" fill="#38bdf8" />
-      <circle cx="12" cy="12" r="1.4" fill="#7b6df6" />
-      <circle cx="20" cy="6.2" r="1.3" fill="#38bdf8" />
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+      style={size ? { width: size, height: size } : undefined}
+    >
+      <rect x="1" y="1" width="22" height="22" rx="6" fill={tile} />
+      <path d="M7 8.25h10M12 8.25V17" fill="none" stroke={glyph} strokeWidth="2.4" strokeLinecap="round" />
     </svg>
   );
 }

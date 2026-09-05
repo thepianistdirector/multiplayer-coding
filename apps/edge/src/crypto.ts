@@ -36,15 +36,27 @@ export async function digestPayload(value: unknown): Promise<string> {
 export async function signPayload(
   payload: unknown,
   seedHex = MOCK_PLATFORM_SEED_HEX,
+  publicKeyHex = MOCK_PLATFORM_PUBLIC_KEY_HEX,
 ): Promise<{ digestSha256: string; signatureHex: string; publicKeyHex: string; signedAt: string }> {
   const canonical = canonicalize(payload);
   const digestSha256 = await sha256Hex(canonical);
   const key = await importSigningKey(seedHex);
   const signature = await crypto.subtle.sign('Ed25519', key, new TextEncoder().encode(canonical));
+  const normalizedPublicKeyHex = normalizeEd25519KeyHex(publicKeyHex, 'public key');
+  const verifyingKey = await importVerifyingKey(normalizedPublicKeyHex);
+  const verified = await crypto.subtle.verify(
+    'Ed25519',
+    verifyingKey,
+    signature,
+    new TextEncoder().encode(canonical),
+  );
+  if (!verified) {
+    throw new Error('configured Ed25519 signing seed and public key do not match');
+  }
   return {
     digestSha256,
     signatureHex: bytesToHex(new Uint8Array(signature)),
-    publicKeyHex: MOCK_PLATFORM_PUBLIC_KEY_HEX,
+    publicKeyHex: normalizedPublicKeyHex,
     signedAt: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
   };
 }
@@ -80,12 +92,25 @@ export function newUuidV4(): string {
 }
 
 async function importSigningKey(seedHex: string): Promise<CryptoKey> {
-  const pkcs8 = concat(PKCS8_PREFIX, hexToBytes(seedHex));
+  const pkcs8 = concat(PKCS8_PREFIX, hexToBytes(normalizeEd25519KeyHex(seedHex, 'signing seed')));
   return crypto.subtle.importKey('pkcs8', pkcs8, { name: 'Ed25519' }, false, ['sign']);
 }
 
 async function importVerifyingKey(publicHex: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey('raw', hexToBytes(publicHex), { name: 'Ed25519' }, false, ['verify']);
+  return crypto.subtle.importKey(
+    'raw',
+    hexToBytes(normalizeEd25519KeyHex(publicHex, 'public key')),
+    { name: 'Ed25519' },
+    false,
+    ['verify'],
+  );
+}
+
+function normalizeEd25519KeyHex(value: string, label: string): string {
+  if (!/^[0-9a-f]{64}$/i.test(value)) {
+    throw new Error(`${label} must be exactly 64 hexadecimal characters`);
+  }
+  return value.toLowerCase();
 }
 
 export function bytesToHex(bytes: Uint8Array): string {
@@ -94,7 +119,7 @@ export function bytesToHex(bytes: Uint8Array): string {
 
 export function hexToBytes(hex: string): Uint8Array {
   const clean = hex.trim();
-  if (clean.length % 2 !== 0) {
+  if (clean.length === 0 || clean.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(clean)) {
     throw new Error('invalid hex');
   }
   const out = new Uint8Array(clean.length / 2);

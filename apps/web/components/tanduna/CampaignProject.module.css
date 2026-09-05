@@ -1,0 +1,811 @@
+.page {
+  width: min(1280px, 100%);
+  margin: 0 auto;
+  padding: 30px 42px 88px;
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.crumbs a:hover {
+  color: var(--text-primary);
+}
+
+.crumbs span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * Hero: identity on the left, the project's concept cover and a compact snapshot
+ * on the right. At 1280x720 the actions land near y=330 and the cover is fully
+ * visible; below 900px the cover comes first, then the identity, then the snapshot.
+ */
+.hero {
+  display: grid;
+  grid-template-areas:
+    'copy art'
+    'copy snapshot';
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
+  grid-template-rows: auto 1fr;
+  gap: 18px clamp(28px, 5vw, 64px);
+  align-items: start;
+  padding: 22px 0 44px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.heroCopy {
+  grid-area: copy;
+  min-width: 0;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.address {
+  margin: 0 0 10px;
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.hero h1 {
+  max-width: 720px;
+  margin: 0;
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 640;
+  letter-spacing: -0.05em;
+  line-height: 0.96;
+  overflow-wrap: anywhere;
+}
+
+.tagline {
+  max-width: 620px;
+  margin: 14px 0 0;
+  color: var(--text-body);
+  font-size: clamp(16px, 1.6vw, 19px);
+  line-height: 1.45;
+}
+
+/* First saved paragraph of the description; the full story remains in section 01. */
+.heroStory {
+  display: -webkit-box;
+  max-width: 600px;
+  margin: 10px 0 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 18px;
+}
+
+.membership,
+.joinHint {
+  max-width: 620px;
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.membership {
+  color: var(--accent-primary);
+}
+
+.heroArt {
+  display: grid;
+  grid-area: art;
+  gap: 8px;
+  min-width: 0;
+}
+
+.heroCover {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  container-type: inline-size;
+}
+
+.heroCaption {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.snapshot {
+  grid-area: snapshot;
+  padding: 14px 16px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent-primary) 30%, var(--border-strong));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-surface) 86%, var(--accent-primary) 5%);
+}
+
+.snapshotLabel {
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.snapshot dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin: 12px 0 10px;
+}
+
+.snapshot dl div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.snapshot dt {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.snapshot dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.snapshot > p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: clamp(40px, 8vw, 112px);
+  padding-top: 48px;
+}
+
+.mainColumn {
+  min-width: 0;
+}
+
+.mainColumn > section + section {
+  margin-top: 64px;
+}
+
+.sectionHeading {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 24px;
+}
+
+.sectionHeading > span {
+  padding-top: 5px;
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.sectionHeading h2 {
+  margin: 0;
+  font-size: clamp(25px, 3vw, 38px);
+  font-weight: 620;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+
+.sectionHeading p {
+  margin: 9px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.story > :global(.td-prose) {
+  max-width: 760px;
+  padding-left: 52px;
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.story > :global(.td-prose) h3 {
+  margin-top: 34px;
+  color: var(--text-primary);
+  font-size: 20px;
+}
+
+.storyFallback {
+  max-width: 720px;
+  margin: 0 0 0 52px;
+  color: var(--text-secondary);
+  font-size: 17px;
+  line-height: 1.7;
+}
+
+/*
+ * Saved story sections: the full plan in stored order, always expanded. Same
+ * measure and indent as the single-description story; each section is one
+ * heading and its saved Markdown, separated by editorial space rather than boxes.
+ */
+.storySections {
+  display: grid;
+  gap: 36px;
+  max-width: 760px;
+  padding-left: 52px;
+}
+
+.storySection {
+  min-width: 0;
+}
+
+.storySection > h3 {
+  margin: 0 0 10px;
+  color: var(--text-primary);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.storySection > :global(.td-prose) {
+  font-size: 16px;
+  line-height: 1.75;
+}
+
+.storySection > :global(.td-prose) h3 {
+  margin-top: 22px;
+  color: var(--text-primary);
+  font-size: 16px;
+}
+
+.storySection > :global(.td-prose) > :last-child {
+  margin-bottom: 0;
+}
+
+/*
+ * How you can help: three plain columns on a hairline, aligned with the story
+ * prose. Each column is one heading, one sentence, the one link that works today
+ * and one note. No boxes, no controls for planned behaviour.
+ */
+.paths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 28px;
+  margin: 0;
+  padding: 0 0 0 52px;
+  list-style: none;
+}
+
+.path {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px 0 6px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pathHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.path h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.path[data-planned='true'] h3 {
+  color: var(--text-secondary);
+}
+
+.path > p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.pathLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 32px;
+  color: var(--accent-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pathLink:hover {
+  color: var(--text-primary);
+}
+
+.path > .pathNote {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.capacityPanel {
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+}
+
+.proposalIntro {
+  padding: 28px 30px 0;
+}
+
+.proposalIntro > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.proposalIntro h3 {
+  margin: 18px 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.proposalIntro > p {
+  max-width: 760px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.alternativeNote {
+  margin-top: 14px !important;
+  color: var(--text-muted) !important;
+  font-size: 11px !important;
+}
+
+.capacityPreview {
+  padding: 24px 30px 28px;
+}
+
+.inlineLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 30px 28px;
+  color: var(--accent-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.inlineLink:hover {
+  color: var(--text-primary);
+}
+
+.activityBlock {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.activityBlock + .activityBlock {
+  margin-top: 34px;
+}
+
+.blockHead {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 9px;
+  align-items: center;
+  min-height: 48px;
+}
+
+.blockHead h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.blockHead > span {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.blockHead a {
+  justify-self: end;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.blockHead a:hover {
+  color: var(--text-primary);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  display: grid;
+  grid-template-columns: 13px minmax(0, 1fr) auto;
+  gap: 11px;
+  align-items: start;
+  padding: 14px 0;
+  border-top: 1px solid color-mix(in srgb, var(--border-subtle) 72%, transparent);
+}
+
+.rows li > svg,
+.rows li > :global(.td-dot) {
+  margin-top: 3px;
+  color: var(--text-muted);
+}
+
+.rows li > div {
+  min-width: 0;
+}
+
+.rows li > div > a {
+  display: block;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+
+.rows li > div > a:hover {
+  color: var(--accent-primary);
+}
+
+.rows li p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.rows code {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.emptyLine {
+  margin: 0;
+  padding: 20px 0;
+  border-top: 1px solid color-mix(in srgb, var(--border-subtle) 72%, transparent);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.sideColumn {
+  display: grid;
+  align-content: start;
+  gap: 38px;
+}
+
+.sideColumn section {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 18px;
+}
+
+.factSheet h2,
+.sideHead h2 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.factSheet dl {
+  margin: 16px 0 0;
+}
+
+.factSheet dl div {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.factSheet dt {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.factSheet dd {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+/* One line under the facts: what token crowdfunding still needs. Same muted scale as the facts. */
+.factNote {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--border-subtle) 72%, transparent);
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.sideHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.sideHead a,
+.sideHead > span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.sideHead a:hover {
+  color: var(--text-primary);
+}
+
+.people ul,
+.conversation ul {
+  display: grid;
+  gap: 12px;
+  margin: 17px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.people li > span:last-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.people b,
+.people small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.people b {
+  font-size: 11px;
+  font-weight: 550;
+}
+
+.people small,
+.people > p,
+.conversation > p,
+.morePeople {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.conversation li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--text-muted);
+}
+
+.conversation li a {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conversation li a:hover {
+  color: var(--accent-primary);
+}
+
+@media (max-width: 900px) {
+  .page {
+    padding-inline: 24px;
+  }
+
+  .hero {
+    grid-template-areas:
+      'art'
+      'copy'
+      'snapshot';
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    gap: 18px;
+    padding-top: 16px;
+  }
+
+  .heroCover {
+    aspect-ratio: 16 / 9;
+  }
+
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sideColumn {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .paths {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 650px) {
+  .page {
+    padding: 16px 16px 64px;
+  }
+
+  .hero {
+    gap: 12px;
+    padding: 10px 0 36px;
+  }
+
+  /* A 2:1 crop keeps identity, tagline, excerpt and actions inside 320x700. */
+  .heroCover {
+    aspect-ratio: 2 / 1;
+  }
+
+  .tags {
+    margin-bottom: 8px;
+  }
+
+  .address {
+    margin-bottom: 6px;
+  }
+
+  .hero h1 {
+    font-size: clamp(32px, 10vw, 44px);
+  }
+
+  .tagline {
+    margin-top: 8px;
+    font-size: 15px;
+  }
+
+  .heroStory {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
+  .actions {
+    margin-top: 14px;
+  }
+
+  .snapshot dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .layout {
+    gap: 58px;
+    padding-top: 40px;
+  }
+
+  .mainColumn > section + section {
+    margin-top: 56px;
+  }
+
+  .story > :global(.td-prose),
+  .storyFallback {
+    margin-left: 0;
+    padding-left: 0;
+  }
+
+  .storySections {
+    gap: 28px;
+    padding-left: 0;
+  }
+
+  .storySection > h3 {
+    font-size: 18px;
+  }
+
+  .storySection > :global(.td-prose) {
+    font-size: 15px;
+    line-height: 1.65;
+  }
+
+  .paths {
+    padding-left: 0;
+  }
+
+  .path {
+    padding: 16px 0 8px;
+  }
+
+  /* Same tap height as small-screen buttons. */
+  .pathLink {
+    min-height: 38px;
+  }
+
+  .proposalIntro {
+    padding: 22px 18px 0;
+  }
+
+  .capacityPreview {
+    padding: 22px 18px;
+  }
+
+  .inlineLink {
+    margin: 0 18px 22px;
+  }
+
+  .sideColumn {
+    grid-template-columns: 1fr;
+    gap: 34px;
+  }
+}
+
+@media (max-width: 390px) {
+  .hero h1 {
+    font-size: 32px;
+  }
+
+  .snapshot {
+    padding: 12px 14px 14px;
+  }
+
+  .sectionHeading {
+    grid-template-columns: 28px 1fr;
+    gap: 10px;
+  }
+
+  .rows li {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+
+  .rows li > :global(.td-tag),
+  .rows li > code {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

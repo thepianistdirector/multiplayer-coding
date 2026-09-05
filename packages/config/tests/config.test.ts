@@ -10,6 +10,12 @@ const productionSecrets = {
   LOCAL_SESSION_SECRET: 'rotated-session-secret-32-bytes-min',
   PERSISTENCE_MODE: 'postgres',
   DATABASE_URL: 'postgres://postgres:postgres@localhost:54322/multiplayer',
+  // Production refuses the mock GitHub provider, so every production fixture has
+  // to select the live one. The mock provider treats `mock-code:<login>` as proof
+  // of identity, which in production is a session for anyone who names a login.
+  AUTH_GITHUB_MODE: 'live',
+  GITHUB_OAUTH_CLIENT_ID: 'prod-oauth-client-id',
+  GITHUB_OAUTH_CLIENT_SECRET: 'prod-oauth-client-secret',
 };
 
 afterEach(() => {
@@ -38,13 +44,6 @@ describe('assertProductionConfig', () => {
     );
   });
 
-  it('throws unsupported in production for AUTH_MODE=supabase', () => {
-    const env = { ...productionSecrets, AUTH_MODE: 'supabase' };
-    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
-      /unsupported: AUTH_MODE=supabase/,
-    );
-  });
-
   it('throws unsupported in production for AUTH_EMAIL_MODE=live', () => {
     const env = { ...productionSecrets, AUTH_EMAIL_MODE: 'live' };
     expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
@@ -63,7 +62,7 @@ describe('assertProductionConfig', () => {
     };
     expect(() => assertProductionConfig(loadConfig(env), env)).not.toThrow();
     expect(warn).toHaveBeenCalledWith(
-      'unsupported: GITHUB_MODE=live, BILLING_MODE=live, STORAGE_MODE=r2, AUTH_MODE=supabase, AUTH_EMAIL_MODE=live is not implemented',
+      'unsupported: GITHUB_MODE=live, BILLING_MODE=live, STORAGE_MODE=r2, AUTH_EMAIL_MODE=live is not implemented',
     );
   });
 
@@ -87,10 +86,24 @@ describe('assertProductionConfig', () => {
     );
   });
 
-  it('accepts production mock modes with required secrets', () => {
-    expect(() =>
-      assertProductionConfig(loadConfig(productionSecrets), productionSecrets),
-    ).not.toThrow();
+  it('refuses to boot production while email delivery is a no-op', () => {
+    expect(() => assertProductionConfig(loadConfig(productionSecrets), productionSecrets)).toThrow(
+      /Production requires AUTH_EMAIL_MODE=live/,
+    );
+  });
+
+  it('refuses the mock GitHub identity provider in production', () => {
+    const env = { ...productionSecrets, AUTH_GITHUB_MODE: 'mock' };
+    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
+      /Production requires AUTH_GITHUB_MODE=live/,
+    );
+  });
+
+  it('throws for mock email in production', () => {
+    const env = { ...productionSecrets, AUTH_EMAIL_MODE: 'mock' };
+    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
+      /Production requires AUTH_EMAIL_MODE=live/,
+    );
   });
 
   it('throws when production is not postgres', () => {
@@ -127,6 +140,8 @@ describe('assertProductionConfig', () => {
 
   it('throws in production when AUTH_GITHUB_MODE=live is missing OAuth secrets', () => {
     const env = { ...productionSecrets, AUTH_GITHUB_MODE: 'live' };
+    delete (env as { GITHUB_OAUTH_CLIENT_ID?: string }).GITHUB_OAUTH_CLIENT_ID;
+    delete (env as { GITHUB_OAUTH_CLIENT_SECRET?: string }).GITHUB_OAUTH_CLIENT_SECRET;
     expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
       /AUTH_GITHUB_MODE=live requires GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET/,
     );
@@ -141,14 +156,16 @@ describe('assertProductionConfig', () => {
     );
   });
 
-  it('allows AUTH_GITHUB_MODE=live in production when OAuth secrets are set', () => {
+  it('accepts live GitHub credentials before failing on the unconfigured email boundary', () => {
     const env = {
       ...productionSecrets,
       AUTH_GITHUB_MODE: 'live',
       GITHUB_OAUTH_CLIENT_ID: 'client-id',
       GITHUB_OAUTH_CLIENT_SECRET: 'client-secret',
     };
-    expect(() => assertProductionConfig(loadConfig(env), env)).not.toThrow();
+    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
+      /Production requires AUTH_EMAIL_MODE=live/,
+    );
     expect(loadConfig(env).authGitHubMode).toBe('live');
   });
 

@@ -1,7 +1,7 @@
 import { appDatabaseUrl, createPool, createServicePool, migrate, TENANT_TABLES } from '@multiplayer/db';
 import type { Pool } from 'pg';
 import { defaultAdapters, MultiplayerApp, type AppAdapters } from '../../src/app.js';
-import type { AppContract } from '../../src/contract.js';
+import type { AppContract, TrustedSeeding } from '../../src/contract.js';
 import { emptyDatabase, type AppDatabase } from '../../src/models.js';
 import { PgApp } from '../../src/pg/app.js';
 import { seedApp } from '../../src/seed.js';
@@ -10,7 +10,9 @@ const ownerPools = new Map<string, Pool>();
 const appPools = new Map<string, Pool>();
 const servicePools = new Map<string, Pool>();
 
-export type TestApp = AppContract & { adapters: AppAdapters };
+// Fixtures hold the seeding capability; route-facing code is handed a plain
+// AppContract and so cannot reach createSeedUser at all.
+export type TestApp = AppContract & TrustedSeeding & { adapters: AppAdapters };
 
 export interface CreateTestAppOptions {
   adapters?: AppAdapters;
@@ -35,7 +37,7 @@ export async function ensureTestDatabase(url = requiredDatabaseUrl()): Promise<s
   const dbName = decodeURIComponent(parsed.pathname.replace(/^\//, ''));
   const adminUrl = new URL(url);
   adminUrl.pathname = '/postgres';
-  const admin = createPool(adminUrl.toString());
+  const admin = createPool(adminUrl.toString(), { max: 2 });
   try {
     const found = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [dbName]);
     if ((found.rowCount ?? 0) === 0) {
@@ -50,7 +52,7 @@ export async function ensureTestDatabase(url = requiredDatabaseUrl()): Promise<s
 function ownerPoolFor(url: string): Pool {
   let pool = ownerPools.get(url);
   if (!pool) {
-    pool = createPool(url);
+    pool = createPool(url, { max: 4 });
     ownerPools.set(url, pool);
   }
   return pool;
@@ -71,7 +73,7 @@ function appPoolFor(ownerUrl: string): Pool {
   const key = appDatabaseUrl(ownerUrl);
   let pool = appPools.get(key);
   if (!pool) {
-    pool = createPool(key);
+    pool = createPool(key, { max: 4 });
     appPools.set(key, pool);
   }
   return pool;
@@ -81,7 +83,7 @@ function servicePoolFor(ownerUrl: string): Pool {
   const key = `${ownerUrl}::service`;
   let pool = servicePools.get(key);
   if (!pool) {
-    pool = createServicePool(ownerUrl);
+    pool = createServicePool(ownerUrl, { max: 4 });
     servicePools.set(key, pool);
   }
   return pool;

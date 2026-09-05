@@ -194,7 +194,7 @@ describe('authorization and org billing', () => {
 
   it('grants jam.host from an explicit flag, not the sponsor username', async () => {
     const app = await createTestApp();
-    await app.createLocalUser({
+    await app.createSeedUser({
       id: 'usr_named_sponsor',
       email: 'named@local.test',
       username: 'sponsoruser',
@@ -202,7 +202,7 @@ describe('authorization and org billing', () => {
       password: 'password123',
       isJamHost: false,
     });
-    await app.createLocalUser({
+    await app.createSeedUser({
       id: 'usr_granted',
       email: 'granted@local.test',
       username: 'randomhost',
@@ -252,5 +252,84 @@ describe('authorization and org billing', () => {
         expectedArtifactType: 'pull_request',
       }),
     );
+  });
+
+  it('returns detached Wave-2 identity and membership objects', async () => {
+    const app = await createTestApp();
+    const owner = await app.createLocalUser({
+      email: 'detach-owner@local.test',
+      username: 'detachowner',
+      displayName: 'Detach Owner',
+      password: 'password123',
+    });
+    const member = await app.createLocalUser({
+      email: 'detach-member@local.test',
+      username: 'detachmember',
+      displayName: 'Detach Member',
+      password: 'password123',
+    });
+    const org = await app.createOrganization(owner.id, { name: 'Detached Org', slug: 'detached-org' });
+    const project = await app.createProject(owner.id, {
+      name: 'Detached Project',
+      slug: 'detached-project',
+      tagline: 'original',
+      descriptionMarkdown: 'original',
+      visibility: 'PUBLIC',
+      kind: 'OPEN_SOURCE',
+      organizationId: org.id,
+    });
+    const membership = await app.joinCommunity(member.id, project.id);
+    if (!membership) throw new Error('membership missing');
+    const requestUser = await app.createLocalUser({
+      email: 'detach-request@local.test',
+      username: 'detachrequest',
+      displayName: 'Detach Request',
+      password: 'password123',
+    });
+    const request = await app.requestToJoin(requestUser.id, project.id);
+
+    org.name = 'mutated';
+    project.name = 'mutated';
+    membership.role = 'OWNER';
+    request.status = 'APPROVED';
+
+    expect((await app.getOrganization('detached-org', owner.id)).name).toBe('Detached Org');
+    expect((await app.getPublicProject('detached-project', owner.id)).name).toBe('Detached Project');
+    expect((await app.joinCommunity(member.id, project.id))?.role).toBe('MEMBER');
+    expect((await app.requestToJoin(requestUser.id, project.id)).status).toBe('PENDING');
+  });
+
+  it('rejects nonexistent creators and foreign organization attachment', async () => {
+    const app = await createTestApp();
+    const owner = await app.createLocalUser({
+      email: 'org-owner@local.test',
+      username: 'orgowner',
+      displayName: 'Org Owner',
+      password: 'password123',
+    });
+    const outsider = await app.createLocalUser({
+      email: 'org-outsider@local.test',
+      username: 'orgoutsider',
+      displayName: 'Org Outsider',
+      password: 'password123',
+    });
+    const org = await app.createOrganization(owner.id, { name: 'Owned Org', slug: 'owned-org' });
+    const input = {
+      name: 'Forbidden Project',
+      slug: 'forbidden-project',
+      tagline: 'no',
+      descriptionMarkdown: 'no',
+      visibility: 'PUBLIC' as const,
+      kind: 'OPEN_SOURCE' as const,
+    };
+    await expect(
+      app.createProject(outsider.id, { ...input, organizationId: org.id }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      app.createProject(owner.id, { ...input, slug: 'missing-org-project', organizationId: 'org_missing' }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      app.createProject('usr_missing', { ...input, slug: 'missing-user-project' }),
+    ).rejects.toBeInstanceOf(DomainError);
   });
 });

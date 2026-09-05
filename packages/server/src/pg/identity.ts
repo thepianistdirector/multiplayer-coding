@@ -1,6 +1,5 @@
 import {
   assertCapability,
-  assertOwnedProjectQuota,
   canEnumerateInSearch,
   DomainError,
   isReservedUsername,
@@ -10,24 +9,24 @@ import {
   type EffectiveEntitlements,
 } from '@multiplayer/domain';
 import { hashPassword } from '../app.js';
+import { isPlaceholderEmail, isTransportSafeEmail, normalizeEmail } from '../auth/constants.js';
 import type { ViewerContext } from '../contract.js';
 import { createId, now } from '../ids.js';
-import type { AppDatabase, Organization, Project, User } from '../models.js';
+import { publicUser, type Organization, type Project, type StoredUser, type User } from '../models.js';
 import type {
   CreateLocalUserInput,
+  SeedUserInput,
   OrganizationMembersView,
   ProjectWorkspaceView,
   PublicProfileView,
 } from '../query-types.js';
 import {
   canViewOrganizationPg,
-  countOwnedActiveProjects,
   findOrganizationBySlug,
   insertGrantsFromPlan,
   isUniqueViolation,
   loadProjectBySlug,
   loadPublicProfiles,
-  loadUser,
   loadVisibleProjectBySlug,
   mapProject,
   mapProjectMember,
@@ -36,22 +35,32 @@ import {
   projectEntitlementsPg,
   projectOrgCapabilitiesPg,
   requireViewPg,
-  UnsupportedError,
   userEntitlementsPg,
   viewerPg,
-  writeAudit,
 } from './authz.js';
 import type { PgContext } from './client.js';
 import { withActor, withService } from './client.js';
+import { grantPersonalFree } from './personal-plan.js';
 
-const DEFAULT_CHANNELS = ['general', 'current-build', 'proposals', 'releases'] as const;
+function ownedProjectQuota(error: unknown): { used: number; max: number } | null {
+  if (!error || typeof error !== 'object' || (error as { code?: unknown }).code !== 'P0001') {
+    return null;
+  }
+  const detail = (error as { detail?: unknown }).detail;
+  if (typeof detail !== 'string') return null;
+  const match = /^used=(\d+),max=(\d+(?:\.\d+)?)$/.exec(detail);
+  if (!match) return null;
+  const used = Number(match[1]);
+  const max = Number(match[2]);
+  return Number.isFinite(used) && Number.isFinite(max) ? { used, max } : null;
+}
 
-/**
- * PgApp does not dump the database. `snapshot()` throws `UnsupportedError`
- * (`code: 'UNSUPPORTED'`). Query via AppContract methods instead.
- */
-export async function snapshot(_ctx: PgContext): Promise<AppDatabase> {
-  throw new UnsupportedError('snapshot');
+function isPrivilegeDenied(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === '42501'
+  );
 }
 
 export async function viewer(ctx: PgContext, userId: string | null): Promise<ViewerContext> {
@@ -156,37 +165,32 @@ export async function createOrganization(
   input: { name: string; slug: string },
 ): Promise<Organization> {
   return withActor(ctx.pool, userId, async (tx) => {
-    await loadUser(tx, userId);
-    const taken = await findOrganizationBySlug(tx, input.slug);
-    if (taken) throw new DomainError('CONFLICT', 'Organization slug taken');
-    const org: Organization = {
-      id: createId('org'),
-      slug: input.slug,
-      name: input.name,
-      billingAccountId: createId('bill'),
-      createdAt: now(),
-    };
     try {
-      await tx.query(
-        `INSERT INTO organizations (id, slug, name, billing_account_id, created_at)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [org.id, org.slug, org.name, org.billingAccountId, org.createdAt],
+      const result = await tx.query<Record<string, unknown>>(
+        `SELECT * FROM create_organization_guarded($1, $2, $3, $4, $5, $6, $7)`,
+        [
+          createId('org'),
+          input.slug,
+          input.name,
+          createId('bill'),
+          createId('cred'),
+          createId('aud'),
+          userId,
+        ],
       );
+      const row = result.rows[0];
+      if (!row) throw new DomainError('FORBIDDEN', 'Organization creation denied');
+      return {
+        id: String(row.id),
+        slug: String(row.slug),
+        name: String(row.name),
+        billingAccountId: String(row.billing_account_id),
+        createdAt: Number(row.created_at),
+      };
     } catch (error) {
       if (isUniqueViolation(error)) throw new DomainError('CONFLICT', 'Organization slug taken');
       throw error;
     }
-    await tx.query(
-      `INSERT INTO org_members (organization_id, user_id, role) VALUES ($1, $2, 'ORG_OWNER')`,
-      [org.id, userId],
-    );
-    await tx.query(
-      `INSERT INTO credit_accounts (id, owner_type, owner_id, balance_micro)
-       VALUES ($1, 'organization', $2, 0)`,
-      [createId('cred'), org.id],
-    );
-    await writeAudit(tx, userId, 'organization.create', 'organization', org.id);
-    return org;
   });
 }
 
@@ -205,89 +209,54 @@ export async function createProject(
     category?: string;
   },
 ): Promise<Project> {
-  const project = await withActor(ctx.pool, userId, async (tx) => {
-    await loadUser(tx, userId, { forUpdate: true });
-    const slugTaken = await tx.query('SELECT 1 FROM lookup_project_by_slug($1)', [input.slug]);
-    if ((slugTaken.rowCount ?? 0) > 0) {
-      throw new DomainError('CONFLICT', 'Project slug taken');
-    }
-    const ownedActive = await countOwnedActiveProjects(tx, userId);
-    assertOwnedProjectQuota(ownedActive, await userEntitlementsPg(tx, userId));
-    const createdAt = now();
-    const project: Project = {
-      id: createId('prj'),
-      organizationId: input.organizationId ?? null,
-      ownerUserId: userId,
-      slug: input.slug,
-      name: input.name,
-      tagline: input.tagline,
-      descriptionMarkdown: input.descriptionMarkdown,
-      visibility: input.visibility,
-      kind: input.kind,
-      status: 'ACTIVE',
-      licenseSpdx: input.licenseSpdx ?? (input.kind === 'OPEN_SOURCE' ? 'MIT' : null),
-      coverObjectKey: null,
-      category: input.category ?? 'tools',
-      createdAt,
-      archivedAt: null,
-    };
+  return withService(ctx.servicePool, userId, async (tx) => {
     try {
-      await tx.query(
-        `INSERT INTO projects (
-           id, organization_id, owner_user_id, slug, name, tagline, description_markdown,
-           visibility, kind, status, license_spdx, cover_object_key, category, created_at, archived_at
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+      const result = await tx.query<Record<string, unknown>>(
+        `SELECT * FROM create_project_guarded(
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::text[],$14
+        )`,
         [
-          project.id,
-          project.organizationId,
-          project.ownerUserId,
-          project.slug,
-          project.name,
-          project.tagline,
-          project.descriptionMarkdown,
-          project.visibility,
-          project.kind,
-          project.status,
-          project.licenseSpdx,
-          project.coverObjectKey,
-          project.category,
-          project.createdAt,
-          project.archivedAt,
+          createId('prj'),
+          input.organizationId ?? null,
+          input.slug,
+          input.name,
+          input.tagline,
+          input.descriptionMarkdown,
+          input.visibility,
+          input.kind,
+          input.licenseSpdx ?? (input.kind === 'OPEN_SOURCE' ? 'MIT' : null),
+          input.category ?? 'tools',
+          userId,
+          createId('cred'),
+          [createId('chn'), createId('chn'), createId('chn'), createId('chn')],
+          createId('aud'),
         ],
       );
+      const row = result.rows[0];
+      if (!row) throw new DomainError('FORBIDDEN', 'Project creation denied');
+      const project = mapProject(row);
+      await insertGrantsFromPlan(tx, {
+        source: 'project_plan',
+        planKey: 'project_free',
+        subjectType: 'project',
+        subjectId: project.id,
+      });
+      return project;
     } catch (error) {
       if (isUniqueViolation(error)) throw new DomainError('CONFLICT', 'Project slug taken');
+      const quota = ownedProjectQuota(error);
+      if (quota) {
+        throw new DomainError('QUOTA_EXCEEDED', 'Active owned project limit reached', {
+          used: quota.used,
+          max: quota.max,
+        });
+      }
+      if (isPrivilegeDenied(error)) {
+        throw new DomainError('FORBIDDEN', 'Project creation denied');
+      }
       throw error;
     }
-    await tx.query(
-      `INSERT INTO project_members (project_id, user_id, role, sponsored, created_at)
-       VALUES ($1, $2, 'OWNER', false, $3)`,
-      [project.id, userId, createdAt],
-    );
-    await tx.query(
-      `INSERT INTO credit_accounts (id, owner_type, owner_id, balance_micro)
-       VALUES ($1, 'project', $2, 0)`,
-      [createId('cred'), project.id],
-    );
-    for (const name of DEFAULT_CHANNELS) {
-      await tx.query(
-        `INSERT INTO channels (id, project_id, name, topic, kind)
-         VALUES ($1, $2, $3, $3, $4)`,
-        [createId('chn'), project.id, name, name === 'releases' ? 'announcement' : 'text'],
-      );
-    }
-    await writeAudit(tx, userId, 'project.create', 'project', project.id);
-    return project;
   });
-  await withService(ctx.servicePool, userId, (tx) =>
-    insertGrantsFromPlan(tx, {
-      source: 'project_plan',
-      planKey: 'project_free',
-      subjectType: 'project',
-      subjectId: project.id,
-    }),
-  );
-  return project;
 }
 
 export async function getProjectBySlug(
@@ -338,22 +307,51 @@ export async function createLocalUser(ctx: PgContext, input: CreateLocalUserInpu
   if (!isValidUsername(input.username) || isReservedUsername(input.username)) {
     throw new DomainError('INVALID_STATE', 'Invalid username');
   }
+  // Wave-2 auth matches emails case-insensitively, so the stored form must be
+  // canonical: otherwise Alice@x and alice@x are two accounts sharing one
+  // mailbox and a later OAuth/magic-link sign-in binds to whichever sorts first.
+  const email = normalizeEmail(input.email);
+  // Synthetic provider addresses are never user-registrable (see
+  // isPlaceholderEmail): squatting one wedges the victim's provider sign-in.
+  // Control characters are refused before any SQL so the caller gets a domain
+  // error instead of a raw driver error naming the encoding failure.
+  if (isPlaceholderEmail(email) || !isTransportSafeEmail(email)) {
+    throw new DomainError('INVALID_STATE', 'Invalid email');
+  }
   const id = input.id ?? createId('usr');
   const createdAt = now();
-  const user: User = {
+  const user: StoredUser = {
     id,
-    email: input.email,
+    email,
     username: normalizeUsername(input.username),
     displayName: input.displayName,
     passwordHash: hashPassword(input.password),
     bio: input.bio ?? `${input.displayName} on MULTIPLAYER`,
     locale: 'en',
-    isPlatformAdmin: input.isPlatformAdmin === true,
-    isJamHost: input.isJamHost === true,
+    // Never from the caller. 0019 forces both to false for app_user writes, so
+    // asking would silently not work anyway; createSeedUser sets them through a
+    // trusted call afterwards.
+    isPlatformAdmin: false,
+    isJamHost: false,
     createdAt,
     usernameClaimedAt: createdAt,
+    // Explicitly null, matching in-memory. Round 9 normalised the two other
+    // construction sites and missed this one, so signup returned an absent field on
+    // Postgres and a null one in memory — for a field the auth model branches on.
+    emailVerifiedAt: null,
   };
   await withActor(ctx.pool, id, async (tx) => {
+    // Signup queues on the address key like every other writer of an address.
+    //
+    // adopt_user_email and insert_unclaimed_user both take it; this insert did not, so
+    // signup was the one path that could interleave with an OAuth adoption rather than
+    // wait for it. A reviewer's interleaving: the adoption reads "still a placeholder",
+    // signup commits the same address, and the adoption then finds it taken and leaves
+    // the GitHub account stranded on its synthetic address forever. Serializing does not
+    // decide the winner — whoever commits first keeps the address and the other gets an
+    // ordinary CONFLICT or a false from the adoption — but it does mean the outcome is
+    // one of those two rather than a torn read.
+    await tx.query('SELECT lock_email_key($1)', [user.email]);
     try {
       await tx.query(
         `INSERT INTO users (
@@ -368,7 +366,7 @@ export async function createLocalUser(ctx: PgContext, input: CreateLocalUserInpu
           user.passwordHash,
           user.bio,
           user.isPlatformAdmin,
-          user.isJamHost === true,
+          user.isJamHost,
           user.createdAt,
         ],
       );
@@ -377,15 +375,29 @@ export async function createLocalUser(ctx: PgContext, input: CreateLocalUserInpu
       throw error;
     }
   });
-  await withService(ctx.servicePool, id, (tx) =>
-    insertGrantsFromPlan(tx, {
-      source: 'personal_plan',
-      planKey: 'personal_free',
-      subjectType: 'user',
-      subjectId: id,
-    }),
+  try {
+    await grantPersonalFree(ctx, id);
+  } catch {
+    // The account insert is already committed. Returning an error would make
+    // signup appear to have failed; password sign-in retries this idempotently.
+  }
+  return publicUser(user);
+}
+
+/**
+ * See AppContract.createSeedUser. Fixtures and local seeding only.
+ */
+export async function createSeedUser(ctx: PgContext, input: SeedUserInput): Promise<User> {
+  const user = await createLocalUser(ctx, input);
+  const isPlatformAdmin = input.isPlatformAdmin === true;
+  const isJamHost = input.isJamHost === true;
+  if (!isPlatformAdmin && !isJamHost) return user;
+  // Trusted call, because the insert above runs as app_user and the 0019 trigger
+  // strips privilege flags from anything that role writes.
+  await withService(ctx.servicePool, user.id, (tx) =>
+    tx.query('SELECT set_user_platform_flags($1, $2, $3)', [user.id, isPlatformAdmin, isJamHost]),
   );
-  return user;
+  return { ...user, isPlatformAdmin, isJamHost };
 }
 
 export async function listActorProjects(ctx: PgContext, userId: string): Promise<Project[]> {
@@ -400,7 +412,10 @@ export async function listActorProjects(ctx: PgContext, userId: string): Promise
   });
 }
 
-export async function getPublicProfile(ctx: PgContext, username: string): Promise<PublicProfileView> {
+export async function getPublicProfile(
+  ctx: PgContext,
+  username: string,
+): Promise<PublicProfileView> {
   return withActor(ctx.pool, null, async (tx) => {
     const result = await tx.query<{
       id: string;

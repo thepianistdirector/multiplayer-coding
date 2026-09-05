@@ -1,0 +1,482 @@
+import React from 'react';
+import Link from 'next/link';
+import type { JamSummary, Project, ScopedProposalView } from '@multiplayer/server';
+import { Empty } from './Empty';
+import { Icon } from './Icon';
+import { StatusTag, Tag } from './Tag';
+import { exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
+import { CROWDFUNDING_REQUIREMENT, CROWDFUNDING_STATE, formatDate, kindLabel, plural, visibilityLabel } from './labels';
+import styles from './DiscoveryCampaigns.module.css';
+
+export type DiscoveryFeaturedProject = {
+  project: Project;
+  proposal: ScopedProposalView | null;
+};
+
+/** Earlier name kept for existing imports. */
+export type DiscoveryFeaturedCampaign = DiscoveryFeaturedProject;
+
+/*
+ * Cover illustrations
+ *
+ * Each public project gets one of six conceptual scenes: a playable colony, a
+ * developer workshop, a collaborative sprite canvas, an orbital map, a data signal
+ * mesh and a field atlas. The scene is scored from the project's own words. Words in
+ * the name and slug weigh most (a project called "Pixel Commons" is about pixels
+ * before it is about games), the category next, the tagline least, so one broad
+ * word such as "simulation" cannot override a project's stated identity. Projects
+ * with no matching word take a stable scene from a hash of their slug.
+ *
+ * Every scene also has three stable variants (palette, composition tweak, mirror)
+ * chosen from the slug, so two projects that share a scene still look different.
+ * Every scene is decorative HTML/CSS: not a screenshot, not progress, not traction.
+ */
+export type SceneName = 'colony' | 'workshop' | 'canvas' | 'orbit' | 'signal' | 'atlas';
+export type SceneVariant = 1 | 2 | 3;
+export type ProjectArt = { scene: SceneName; variant: SceneVariant };
+
+/* Tie-break order: the more specific pictures first. */
+const SCENE_ORDER: readonly SceneName[] = ['orbit', 'canvas', 'colony', 'workshop', 'atlas', 'signal'];
+
+const SCENE_WORDS: Record<SceneName, RegExp> = {
+  colony: /\b(colony|colonies|games?|gaming|arcade|rpg|roguelike|quest|dungeon|puzzle|worlds?|play|playable|builder)\b/g,
+  canvas:
+    /\b(sprites?|pixels?|canvas|draw|drawing|paint|painting|art|artwork|animation|illustration|design|fonts?|typeface|palette|tileset)\b/g,
+  orbit:
+    /\b(orbit|orbits|orbital|space|satellites?|astro|astronomy|planets?|planetary|sky|stars?|telescope|rocket|lunar|mission)\b/g,
+  workshop:
+    /\b(tools?|tooling|cli|terminal|developer|developers|dev|editor|ide|build|compiler|linter|shell|sdk|runtime|framework|library|package|local|assistant|llm|inference|notebook|workspace)\b/g,
+  atlas:
+    /\b(maps?|mapping|geo|geographic|atlas|city|cities|civic|community|climate|trails?|garden|environment|routes?|transit|field|survey)\b/g,
+  signal:
+    /\b(data|datasets?|science|scientific|signal|signals|network|api|infra|infrastructure|server|analytics|ml|models?|audio|music|sensors?|research|observability|simulation|simulator|simulate|physics|metrics|telemetry)\b/g,
+};
+
+function wordScore(text: string, pattern: RegExp): number {
+  return (text.match(pattern) ?? []).length;
+}
+
+function slugHash(slug: string): number {
+  let hash = 0;
+  for (const char of slug) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash;
+}
+
+export function projectArt(project: Pick<Project, 'slug' | 'name' | 'category' | 'tagline'>): ProjectArt {
+  const name = `${project.name} ${project.slug.replace(/[-_]+/g, ' ')}`.toLowerCase();
+  const category = project.category.toLowerCase();
+  const tagline = project.tagline.toLowerCase();
+  let best: SceneName | null = null;
+  let bestScore = 0;
+  for (const scene of SCENE_ORDER) {
+    const pattern = SCENE_WORDS[scene];
+    const total =
+      3 * wordScore(name, pattern) + 2 * wordScore(category, pattern) + wordScore(tagline, pattern);
+    if (total > bestScore) {
+      best = scene;
+      bestScore = total;
+    }
+  }
+  const hash = slugHash(project.slug);
+  const scene = best ?? SCENE_ORDER[hash % SCENE_ORDER.length] ?? 'signal';
+  const variant = (((hash >>> 3) % 3) + 1) as SceneVariant;
+  return { scene, variant };
+}
+
+function dots(count: number) {
+  return Array.from({ length: count }, (_, index) => <b key={index} />);
+}
+
+/** Decorative cover art. The parent decides the size; the scene scales with container units. */
+export function ProjectScene({ scene, variant }: { scene: SceneName; variant: SceneVariant }) {
+  return (
+    <span className={styles.scene} data-scene={scene} data-variant={variant} aria-hidden="true">
+      {scene === 'colony' ? (
+        <>
+          <i className={styles.colonySun} />
+          <i className={styles.colonyGround} />
+          <i className={styles.colonyRiver} />
+          <i className={styles.colonyPath} />
+          <i className={styles.colonyBlocks}>{dots(5)}</i>
+          <i className={styles.colonyTrees}>{dots(4)}</i>
+          <i className={styles.colonyHud}>{dots(4)}</i>
+        </>
+      ) : scene === 'workshop' ? (
+        <>
+          <i className={styles.winFrame}>
+            <b className={styles.winBar}>{dots(3)}</b>
+            <b className={styles.winTree}>{dots(6)}</b>
+            <b className={styles.winCode}>{dots(8)}</b>
+            <b className={styles.winCursor} />
+          </i>
+          <i className={styles.winPanel}>{dots(3)}</i>
+        </>
+      ) : scene === 'canvas' ? (
+        <>
+          <i className={styles.artBoard}>
+            <b className={styles.sprite} />
+          </i>
+          <i className={styles.palette}>{dots(6)}</i>
+          <i className={styles.layers}>{dots(3)}</i>
+          <i className={styles.cursorA} />
+          <i className={styles.cursorB} />
+        </>
+      ) : scene === 'orbit' ? (
+        <>
+          <i className={styles.stars} />
+          <i className={styles.rings}>{dots(3)}</i>
+          <i className={styles.orbitBody} />
+          <i className={styles.moons}>{dots(3)}</i>
+          <i className={styles.arc} />
+          <i className={styles.ticks}>{dots(4)}</i>
+        </>
+      ) : scene === 'signal' ? (
+        <>
+          <i className={styles.links}>{dots(4)}</i>
+          <i className={styles.mesh}>{dots(5)}</i>
+          <i className={styles.bars}>{dots(12)}</i>
+          <i className={styles.readout}>{dots(2)}</i>
+        </>
+      ) : (
+        <>
+          <i className={styles.contours}>{dots(4)}</i>
+          <i className={styles.route} />
+          <i className={styles.pin} />
+          <i className={styles.compass} />
+          <i className={styles.scale}>{dots(3)}</i>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** The declared SPDX identifier, or the plain fact that none was declared. Never inferred from kind or visibility. */
+function declaredLicense(licenseSpdx: string | null): string {
+  return licenseSpdx ?? 'License not declared';
+}
+
+/** The actual kind first, then the saved free-text category when there is one: "Community jam · games". */
+function kindAndCategory(project: Pick<Project, 'kind' | 'category'>): string {
+  const kind = kindLabel(project.kind);
+  return project.category ? `${kind} · ${project.category}` : kind;
+}
+
+function featuredEstimate(proposal: ScopedProposalView | null) {
+  return (
+    proposal?.options.find(
+      (option) => option.estimatedTokens !== null || option.estimatedDeveloperMinutes !== null,
+    ) ?? null
+  );
+}
+
+/**
+ * Public discovery. Every PUBLIC project is listed as a project in preparation:
+ * token crowdfunding needs an open-source project with a public GitHub
+ * repository, and the records shown here carry no observed repository or license
+ * evidence, so no card, count or label calls a project an active campaign.
+ */
+export function DiscoveryCampaigns({
+  publicProjects,
+  otherProjects,
+  featured,
+  kinds,
+  categories,
+  filters,
+  jams,
+  viewer,
+}: {
+  /** Every PUBLIC result, independent of kind and license. None is a token campaign. */
+  publicProjects: Project[];
+  /** Viewer-visible results that are not public (unlisted, private), shown with their actual labels. */
+  otherProjects: Project[];
+  featured: DiscoveryFeaturedProject | null;
+  kinds: string[];
+  categories: string[];
+  filters: ExploreFilters;
+  jams: JamSummary[];
+  viewer: boolean;
+}) {
+  const filtered = Boolean(filters.q || filters.kind || filters.category);
+  const resultCount = publicProjects.length + otherProjects.length;
+  const remaining = featured
+    ? publicProjects.filter((project) => project.id !== featured.project.id)
+    : publicProjects;
+  const option = featuredEstimate(featured?.proposal ?? null);
+  const featuredStory = featured
+    ? firstStoryParagraph(featured.project.descriptionMarkdown, featured.project.tagline)
+    : '';
+
+  return (
+    <main className={styles.page}>
+      <header className={styles.masthead}>
+        <div className={styles.mastheadCopy}>
+          <p className={styles.eyebrow}>
+            {filters.kind ? kindLabel(filters.kind) : 'Public projects'}
+          </p>
+          <h1>Find a project. Give it agent time.</h1>
+        </div>
+        <form action="/explore" method="get" role="search" className={styles.search}>
+          <label htmlFor="explore-q" className="sr-only">
+            Find a project
+          </label>
+          <div className={`td-search ${styles.searchField}`}>
+            <Icon name="search" size={15} />
+            <input
+              id="explore-q"
+              name="q"
+              type="search"
+              defaultValue={filters.q}
+              placeholder="Search names, stories, or addresses"
+              autoComplete="off"
+              className="td-input"
+            />
+          </div>
+          {filters.kind ? <input type="hidden" name="kind" value={filters.kind} /> : null}
+          {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
+          <button type="submit" className="td-btn">
+            Search
+          </button>
+        </form>
+        {viewer ? (
+          <Link href="/app/projects/new" className={`td-btn td-btn-primary ${styles.start}`}>
+            Start a project
+          </Link>
+        ) : null}
+      </header>
+
+      <section className={styles.browse} aria-labelledby="browse-title">
+        <h2 id="browse-title" className="sr-only">
+          Filter projects
+        </h2>
+        <div className={styles.filterBar}>
+          <nav aria-label="Filter by project kind" className={styles.chips}>
+            <Link
+              href={exploreHref({ q: filters.q, category: filters.category })}
+              aria-current={filters.kind ? undefined : 'page'}
+            >
+              All projects
+            </Link>
+            {kinds.map((item) => (
+              <Link
+                key={item}
+                href={exploreHref({ q: filters.q, kind: item, category: filters.category })}
+                aria-current={filters.kind === item ? 'page' : undefined}
+              >
+                {kindLabel(item)}
+              </Link>
+            ))}
+          </nav>
+          {categories.length > 0 ? (
+            <nav aria-label="Filter by category" className={styles.chips}>
+              <Link
+                href={exploreHref({ q: filters.q, kind: filters.kind })}
+                aria-current={filters.category ? undefined : 'page'}
+              >
+                Every category
+              </Link>
+              {categories.map((item) => (
+                <Link
+                  key={item}
+                  href={exploreHref({ q: filters.q, kind: filters.kind, category: item })}
+                  aria-current={filters.category === item ? 'page' : undefined}
+                >
+                  {item}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+          {filtered ? (
+            <Link href="/explore" className={styles.clear}>
+              Clear filters
+            </Link>
+          ) : null}
+        </div>
+      </section>
+
+      {featured ? (
+        <section className={styles.stage} aria-labelledby="featured-title">
+          <Link
+            href={`/projects/${featured.project.slug}`}
+            className={styles.stageCover}
+            aria-hidden="true"
+            tabIndex={-1}
+          >
+            <ProjectScene {...projectArt(featured.project)} />
+            <span className={styles.coverNote}>Concept illustration</span>
+          </Link>
+          {/*
+            Identity, tagline and the primary action come first in DOM and on screen
+            so a 320x700 viewport reaches them before y=650. Story, facts and the
+            proposal signal with its preview link follow as details.
+          */}
+          <div className={styles.stageBody}>
+            <p className={styles.stageEyebrow}>
+              <Icon name="sparkle" size={13} />
+              {featured.proposal ? 'Featured · open proposal' : 'Featured project'}
+            </p>
+            <h2 id="featured-title">
+              <Link href={`/projects/${featured.project.slug}`}>{featured.project.name}</Link>
+            </h2>
+            <p className={styles.stageTagline}>{featured.project.tagline}</p>
+            <div className={styles.stageActions}>
+              <Link href={`/projects/${featured.project.slug}`} className="td-btn td-btn-primary td-btn-lg">
+                Explore the project
+              </Link>
+            </div>
+            <div className={styles.stageDetails}>
+              {featuredStory !== featured.project.tagline ? (
+                <p className={styles.stageStory}>{featuredStory}</p>
+              ) : null}
+              {/* Kind and declared license are separate facts; neither is implied by public visibility. */}
+              <ul className={styles.stageFacts}>
+                <li>{kindLabel(featured.project.kind)}</li>
+                <li>{declaredLicense(featured.project.licenseSpdx)}</li>
+                {featured.project.category ? <li>{featured.project.category}</li> : null}
+                <li>Crowdfunding {CROWDFUNDING_STATE.toLowerCase()}</li>
+              </ul>
+              {featured.proposal ? (
+                <div className={styles.stageProposal}>
+                  <div>
+                    <StatusTag kind="proposal" status={featured.proposal.proposal.status} />
+                    <b>{featured.proposal.proposal.title}</b>
+                  </div>
+                  {option ? (
+                    <p>
+                      Preview alternative: {option.label}
+                      {option.estimatedTokens
+                        ? ` · ${formatInteger(option.estimatedTokens.min)} - ${formatInteger(option.estimatedTokens.max)} tokens`
+                        : ' · token estimate not recorded'}
+                    </p>
+                  ) : (
+                    <p>No planning estimate is recorded for these alternatives.</p>
+                  )}
+                  <Link href={`/projects/${featured.project.slug}#capacity-title`} className={styles.stageProposalLink}>
+                    Try the capacity preview
+                    <Icon name="arrow-right" size={14} />
+                  </Link>
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
+      <section id="campaigns" className={styles.gridSection} aria-labelledby="campaign-title">
+        <div className={styles.sectionHead}>
+          <div>
+            <h2 id="campaign-title">{featured ? 'More public projects' : 'Public projects'}</h2>
+            <p>
+              Covers are concept illustrations, and every project here is in preparation. {CROWDFUNDING_REQUIREMENT}
+            </p>
+          </div>
+          <span>{plural(resultCount, 'result')}</span>
+        </div>
+
+        {remaining.length > 0 ? (
+          <div className={styles.grid}>
+            {remaining.map((project) => (
+              <article key={project.id} className={styles.card}>
+                <Link
+                  href={`/projects/${project.slug}`}
+                  className={styles.cardCover}
+                  aria-hidden="true"
+                  tabIndex={-1}
+                >
+                  <ProjectScene {...projectArt(project)} />
+                </Link>
+                <div className={styles.cardBody}>
+                  <p className={styles.cardMeta}>
+                    <span>{kindAndCategory(project)}</span>
+                    <span>{declaredLicense(project.licenseSpdx)}</span>
+                  </p>
+                  <h3>
+                    <Link href={`/projects/${project.slug}`}>{project.name}</Link>
+                  </h3>
+                  <p className={styles.cardTagline}>{project.tagline}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : featured ? (
+          <p className={styles.gridNote}>
+            {filtered ? 'One public project matches these filters.' : 'This is the only public project so far.'}
+          </p>
+        ) : (
+          <Empty
+            title={filtered ? 'No public projects match.' : 'No public projects yet.'}
+            body={filtered ? 'Try a shorter search or clear the filters.' : 'Projects with public visibility appear here.'}
+            actions={
+              filtered ? (
+                <Link href="/explore" className="td-btn td-btn-sm">
+                  Clear filters
+                </Link>
+              ) : viewer ? (
+                <Link href="/app/projects/new" className="td-btn td-btn-sm">
+                  Start a project
+                </Link>
+              ) : null
+            }
+          />
+        )}
+      </section>
+
+      {otherProjects.length > 0 ? (
+        <section className={styles.otherSection} aria-labelledby="other-title">
+          <div className={styles.sectionHead}>
+            <div>
+              <h2 id="other-title">Also visible to you</h2>
+              <p>Unlisted or private results outside the public list, shown with their actual visibility and kind.</p>
+            </div>
+          </div>
+          <div className={styles.otherGrid}>
+            {otherProjects.map((project) => (
+              <article key={project.id} className={styles.otherCard}>
+                <div className={styles.otherCover}>
+                  <ProjectScene {...projectArt(project)} />
+                </div>
+                <div className={styles.otherBody}>
+                  <div className={styles.otherTags}>
+                    <Tag dot={false}>{kindLabel(project.kind)}</Tag>
+                    <Tag dot={false} tone="muted">
+                      {visibilityLabel(project.visibility)}
+                    </Tag>
+                  </div>
+                  <h3>
+                    <Link href={`/projects/${project.slug}`}>{project.name}</Link>
+                  </h3>
+                  <p>{project.tagline}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {jams.length > 0 ? (
+        <section className={styles.jams} aria-labelledby="jams-title">
+          <div className={styles.sectionHead}>
+            <div>
+              <h2 id="jams-title">Build jams</h2>
+              <p>Time-bounded community events from the current catalog.</p>
+            </div>
+          </div>
+          <div className={styles.jamList}>
+            {jams.map((jam) => (
+              <Link key={jam.id} href={`/jams/${jam.slug}`} className={styles.jam}>
+                <Icon name="flag" size={15} />
+                <span>
+                  <b>{jam.name}</b>
+                  <small>{jam.description}</small>
+                </span>
+                <time dateTime={new Date(jam.endsAt).toISOString()}>Ends {formatDate(jam.endsAt)}</time>
+              </Link>
+            ))}
+          </div>
+          <Link href="/jams" className={styles.allJams}>
+            View all jams
+          </Link>
+        </section>
+      ) : null}
+    </main>
+  );
+}

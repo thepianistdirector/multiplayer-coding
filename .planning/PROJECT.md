@@ -72,7 +72,7 @@ Local mock mode must work without paid credentials (`GITHUB_MODE=mock`, `BILLING
 |----------|-----------|---------|
 | Supabase Postgres + RLS as tenant record | Low-cost beta, end-to-end tenant enforcement, SQL migrations authoritative | Accepted (ADR 0001); **not implemented** — file JSON is the runtime |
 | Sequence to 100% (ADR 0010) | Full master plan remains the destination; execute waves 0–10 slice-first | Accepted 2026-08-16 |
-| GitHub remains code source of truth | Do not build native Git hosting in v1 | — Pending |
+| GitHub remains code source of truth | Do not build native Git hosting in v1; preserve a Wave 4 portability seam | Accepted 2026-08-22 (ADR 0011) |
 | Supabase Realtime for chat; Cloudflare DO gateway for runners | Chat is cost-efficient on Supabase; runner events are bursty and long-lived | — Pending |
 | Local-first runner execution | Keep model credentials and Git credentials on the device | — Pending |
 | Signed pledge / immutable manifest / single-use lease | Prevent bait-and-switch and unauthorized remote execution | — Pending |
@@ -82,4 +82,4 @@ Local mock mode must work without paid credentials (`GITHUB_MODE=mock`, `BILLING
 | Image generation is design reference only | Generated rasters must not ship as interactive UI | — Pending |
 
 ---
-*Last updated: 2026-08-16 after initial project definition*
+*Last updated: 2026-08-22 after ADR 0011 owner decision*

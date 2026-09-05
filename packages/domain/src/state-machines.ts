@@ -38,9 +38,9 @@ const PROPOSAL: Partial<Record<ProposalStatus, readonly ProposalStatus[]>> = {
 };
 
 const TASK: Partial<Record<TaskStatus, readonly TaskStatus[]>> = {
-  BACKLOG: ['READY', 'CANCELLED'],
+  BACKLOG: ['READY', 'CLAIMED', 'CANCELLED'],
   READY: ['CLAIMED', 'BACKLOG', 'CANCELLED'],
-  CLAIMED: ['IN_PROGRESS', 'READY', 'CANCELLED'],
+  CLAIMED: ['IN_PROGRESS', 'READY', 'BACKLOG', 'CANCELLED'],
   IN_PROGRESS: ['BLOCKED', 'IN_REVIEW', 'DONE', 'CANCELLED'],
   BLOCKED: ['IN_PROGRESS', 'READY', 'CANCELLED'],
   IN_REVIEW: ['DONE', 'IN_PROGRESS', 'CANCELLED'],

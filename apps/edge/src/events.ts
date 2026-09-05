@@ -64,19 +64,13 @@ export function normalizeBatch(
       protocolVersion: event.protocolVersion,
       eventId: event.eventId || newUuidV4(),
       type: event.type,
-      projectId: event.projectId || context.projectId,
+      projectId: context.projectId,
+      runId: context.runId,
+      runnerId: context.runnerId,
       occurredAt: event.occurredAt,
       traceId: event.traceId || newUuidV4(),
       payload: event.payload,
     };
-    const runId = event.runId ?? context.runId;
-    const runnerId = event.runnerId ?? context.runnerId;
-    if (runId) {
-      next.runId = runId;
-    }
-    if (runnerId) {
-      next.runnerId = runnerId;
-    }
     if (event.sequence !== undefined) {
       next.sequence = event.sequence;
     }

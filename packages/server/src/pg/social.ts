@@ -1,28 +1,92 @@
 import {
-  assertExternalBuilderQuota,
   DomainError,
-  numericEntitlement,
+  isActiveBuilderRole,
+  PROJECT_ROLES,
   type ProjectRole,
 } from '@multiplayer/domain';
+import {
+  INVITE_TTL_MS,
+  isTransportSafeEmail,
+  normalizeEmail,
+} from '../auth/constants.js';
 import { createId, now } from '../ids.js';
 import type { ProjectInvite, ProjectMember } from '../models.js';
 import {
-  countSponsoredBuilders,
+  asEpoch,
+  asEpochOrNull,
   externalUnsponsoredBuilderCountPg,
   findProjectMember,
   loadProjectById,
   loadUser,
-  lookupInviteByToken,
-  lookupUserByEmail,
-  notifyMaintainersPg,
-  projectEntitlementsPg,
+  mapInvite,
+  requestBuilderAccessPg,
   requireCapPg,
   requireViewPg,
-  userNumericEntitlementPg,
-  writeNotification,
 } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
-import { withActor } from './client.js';
+import { parseQuotaDetail, withActor } from './client.js';
+
+const INVITE_NOT_FOUND = () => new DomainError('NOT_FOUND', 'Invite not found');
+
+type BuilderQuotaKind = 'sponsored' | 'unsponsored';
+
+function isPrivilegeDenied(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code: unknown }).code === '42501'
+  );
+}
+
+function builderQuotaKind(error: unknown): BuilderQuotaKind | null {
+  if (
+    typeof error !== 'object' ||
+    error === null ||
+    !('code' in error) ||
+    (error as { code?: unknown }).code !== 'P0001' ||
+    !('message' in error)
+  ) {
+    return null;
+  }
+  const message = (error as { message?: unknown }).message;
+  if (message === 'unsponsored active builder quota exceeded') return 'unsponsored';
+  if (message === 'sponsored builder quota exceeded') return 'sponsored';
+  return null;
+}
+
+function quotaError(kind: BuilderQuotaKind, used: number, max: number): DomainError {
+  if (kind === 'sponsored') {
+    return new DomainError('QUOTA_EXCEEDED', 'No sponsored builder slots remaining', { used, max });
+  }
+  return new DomainError('QUOTA_EXCEEDED', 'Unsponsored Active Builder limit reached', {
+    used,
+    max,
+    resolution: ['get_sponsored', 'upgrade_builder_plus'],
+  });
+}
+
+function mapInviteRow(row: Record<string, unknown>): ProjectInvite {
+  const invite = mapInvite(row);
+  if (typeof row.created_by_user_id === 'string') invite.createdByUserId = row.created_by_user_id;
+  if (row.expires_at != null) invite.expiresAt = asEpoch(row.expires_at);
+  invite.acceptedAt = asEpochOrNull(row.accepted_at);
+  invite.acceptedByUserId = typeof row.accepted_by_user_id === 'string' ? row.accepted_by_user_id : null;
+  invite.revokedAt = asEpochOrNull(row.revoked_at);
+  return { ...invite, token: '' };
+}
+
+async function hasLiveInviteForEmail(
+  tx: PoolClient,
+  projectId: string,
+  _email: string,
+): Promise<boolean> {
+  const result = await tx.query<{ has_matching_project_invite: boolean }>(
+    'SELECT has_matching_project_invite($1, $2)',
+    [projectId, 'MEMBER'],
+  );
+  return result.rows[0]?.has_matching_project_invite === true;
+}
 
 export async function followProject(ctx: PgContext, userId: string, projectId: string): Promise<void> {
   await withActor(ctx.pool, userId, async (tx) => {
@@ -54,35 +118,57 @@ export async function inviteToProject(
   return withActor(ctx.pool, actorId, async (tx) => {
     const project = await loadProjectById(tx, projectId);
     await requireCapPg(tx, actorId, projectId, 'project.invite');
+    if (project.archivedAt != null || project.status === 'ARCHIVED') {
+      throw new DomainError('INVALID_STATE', 'Archived projects cannot be invited to');
+    }
     // Ownership is never grantable through invites (parity with
     // MultiplayerApp). Runs after the capability gate so unauthorized callers
     // see the same collapsed errors on both backends.
     if (role === 'OWNER') {
       throw new DomainError('INVALID_STATE', 'Cannot invite as owner');
     }
-    const invite: ProjectInvite = {
-      id: createId('inv'),
-      projectId,
-      email,
-      role,
-      token: createId('invtok'),
-      createdAt: now(),
-    };
-    await tx.query(
-      `INSERT INTO invites (id, project_id, email, role, token, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [invite.id, invite.projectId, invite.email, invite.role, invite.token, invite.createdAt],
-    );
-    const invited = await lookupUserByEmail(tx, email);
-    if (invited) {
-      await writeNotification(
-        tx,
-        invited.id,
-        'Project invitation',
-        `You were invited to ${project.name}. Joining is free.`,
-      );
+    if (!(PROJECT_ROLES as readonly string[]).includes(role)) {
+      throw new DomainError('INVALID_STATE', 'Invalid project role');
     }
-    return invite;
+    if (isActiveBuilderRole(role)) {
+      await requireCapPg(tx, actorId, projectId, 'project.manage_roles');
+    }
+    if (role === 'SPONSOR') {
+      await requireCapPg(tx, actorId, projectId, 'treasury.manage');
+    }
+    const normalizedEmail = normalizeEmail(email);
+    if (!isTransportSafeEmail(normalizedEmail)) {
+      throw new DomainError('INVALID_INPUT', 'Invalid invite email');
+    }
+    const createdAt = now();
+    const id = createId('inv');
+    const minted = await tx.query(
+      'SELECT * FROM mint_project_invite($1, $2, $3, $4, $5, $6, $7)',
+      [
+        id,
+        projectId,
+        normalizedEmail,
+        role,
+        actorId,
+        createdAt,
+        createdAt + INVITE_TTL_MS,
+      ],
+    );
+    const row = minted.rows[0] as Record<string, unknown> | undefined;
+    if (!row) throw new DomainError('INVALID_STATE', 'Invite mint failed');
+    return {
+      id: String(row.out_id),
+      projectId: String(row.out_project_id),
+      email: String(row.out_email),
+      role,
+      token: String(row.out_token),
+      createdAt: asEpoch(row.out_created_at),
+      createdByUserId: String(row.out_created_by_user_id),
+      expiresAt: asEpoch(row.out_expires_at),
+      acceptedAt: null,
+      acceptedByUserId: null,
+      revokedAt: null,
+    };
   });
 }
 
@@ -92,20 +178,18 @@ export async function acceptInvite(
   token: string,
 ): Promise<ProjectInvite> {
   return withActor(ctx.pool, userId, async (tx) => {
-    const invite = await lookupInviteByToken(tx, token);
-    // Legacy OWNER-role invites (pre-guard rows) must never mint an owner.
-    if (!invite || invite.role === 'OWNER') throw new DomainError('NOT_FOUND', 'Invite not found');
-    const user = await loadUser(tx, userId);
-    if (user.email !== invite.email) throw new DomainError('FORBIDDEN', 'Invite email mismatch');
-    const existing = await findProjectMember(tx, invite.projectId, userId);
-    if (!existing) {
-      await tx.query(
-        `INSERT INTO project_members (project_id, user_id, role, sponsored, created_at)
-         VALUES ($1, $2, $3, false, $4)`,
-        [invite.projectId, userId, invite.role, now()],
-      );
-    }
-    return invite;
+    const consumed = await tx
+      .query('SELECT * FROM consume_project_invite($1, $2)', [token, userId])
+      .catch((error: unknown) => {
+        if (isPrivilegeDenied(error)) throw INVITE_NOT_FOUND();
+        if (builderQuotaKind(error) !== 'unsponsored') throw error;
+        const quota = parseQuotaDetail(error);
+        if (!quota) throw error;
+        throw quotaError('unsponsored', quota.used, quota.max);
+      });
+    const consumedRow = consumed.rows[0] as Record<string, unknown> | undefined;
+    if (!consumedRow) throw INVITE_NOT_FOUND();
+    return { ...mapInviteRow(consumedRow), token };
   });
 }
 
@@ -118,8 +202,12 @@ export async function requestBuilder(
     const project = await loadProjectById(tx, projectId);
     await requireViewPg(tx, userId, project);
     await joinCommunityTx(tx, userId, projectId);
-    const user = await loadUser(tx, userId);
-    await notifyMaintainersPg(tx, projectId, `${user.displayName} requested Builder access`);
+    try {
+      await requestBuilderAccessPg(tx, userId, projectId);
+    } catch (error) {
+      if (isPrivilegeDenied(error)) throw new DomainError('NOT_FOUND', 'Not found');
+      throw error;
+    }
     return { status: 'requested' as const };
   });
 }
@@ -129,11 +217,8 @@ export async function grantBuilder(
   actorId: string,
   projectId: string,
   userId: string,
-  sponsored = false,
 ): Promise<ProjectMember> {
-  return withActor(ctx.pool, actorId, (tx) =>
-    grantBuilderTx(tx, actorId, projectId, userId, sponsored),
-  );
+  return withActor(ctx.pool, actorId, (tx) => grantBuilderTx(tx, actorId, projectId, userId, false));
 }
 
 export async function sponsorBuilder(
@@ -142,22 +227,7 @@ export async function sponsorBuilder(
   projectId: string,
   userId: string,
 ): Promise<ProjectMember> {
-  return withActor(ctx.pool, actorId, async (tx) => {
-    await requireCapPg(tx, actorId, projectId, 'billing.manage');
-    const sponsoredUsed = await countSponsoredBuilders(tx, projectId);
-    const max = numericEntitlement(
-      await projectEntitlementsPg(tx, projectId),
-      'sponsored_builder_slots',
-      0,
-    );
-    if (sponsoredUsed >= max) {
-      throw new DomainError('QUOTA_EXCEEDED', 'No sponsored builder slots remaining', {
-        used: sponsoredUsed,
-        max,
-      });
-    }
-    return grantBuilderTx(tx, actorId, projectId, userId, true);
-  });
+  return withActor(ctx.pool, actorId, (tx) => grantBuilderTx(tx, actorId, projectId, userId, true));
 }
 
 export async function externalUnsponsoredBuilderCount(
@@ -172,27 +242,40 @@ async function joinCommunityTx(
   userId: string,
   projectId: string,
 ): Promise<ProjectMember | undefined> {
-  const project = await loadProjectById(tx, projectId);
+  let project;
+  try {
+    project = await loadProjectById(tx, projectId);
+  } catch (error) {
+    if (error instanceof DomainError && error.code === 'NOT_FOUND') {
+      throw new DomainError('NOT_FOUND', 'Not found');
+    }
+    throw error;
+  }
+  if (
+    project.archivedAt != null ||
+    project.status !== 'ACTIVE'
+  ) {
+    throw new DomainError('NOT_FOUND', 'Not found');
+  }
   if (project.visibility === 'PRIVATE') {
     const user = await loadUser(tx, userId);
-    const invited = await tx.query(
-      'SELECT 1 FROM invites WHERE project_id = $1 AND email = $2 LIMIT 1',
-      [projectId, user.email],
-    );
-    if ((invited.rowCount ?? 0) === 0 && project.ownerUserId !== userId) {
-      throw new DomainError('FORBIDDEN', 'Private projects require an invitation');
+    const invited = await hasLiveInviteForEmail(tx, projectId, user.email);
+    if (!invited && project.ownerUserId !== userId) {
+      throw new DomainError('NOT_FOUND', 'Not found');
     }
   } else if (project.visibility === 'UNLISTED') {
+    // Exact parity with MultiplayerApp.joinCommunity: requireView, whose
+    // access input is live-invite filtered in projectAccessFor.
     await requireViewPg(tx, userId, project);
   }
   const existing = await findProjectMember(tx, projectId, userId);
   if (!existing) {
-    const createdAt = now();
-    await tx.query(
-      `INSERT INTO project_members (project_id, user_id, role, sponsored, created_at)
-       VALUES ($1, $2, 'MEMBER', false, $3)`,
-      [projectId, userId, createdAt],
-    );
+    try {
+      await tx.query('SELECT join_project_community($1, $2, $3)', [projectId, userId, now()]);
+    } catch (error) {
+      if (isPrivilegeDenied(error)) throw new DomainError('NOT_FOUND', 'Not found');
+      throw error;
+    }
   }
   return (await findProjectMember(tx, projectId, userId)) ?? undefined;
 }
@@ -206,35 +289,30 @@ async function grantBuilderTx(
 ): Promise<ProjectMember> {
   const project = await loadProjectById(tx, projectId);
   await requireCapPg(tx, actorId, projectId, 'project.manage_roles');
-  if (!(await findProjectMember(tx, projectId, userId))) {
-    await joinCommunityTx(tx, userId, projectId);
+  if (sponsored) await requireCapPg(tx, actorId, projectId, 'billing.manage');
+  if (project.ownerUserId === userId) {
+    throw new DomainError('INVALID_STATE', 'Cannot change the owner role');
   }
-  const member = await findProjectMember(tx, projectId, userId);
-  if (!member) throw new DomainError('NOT_FOUND', 'Member not found');
-  if (project.ownerUserId !== userId && !sponsored) {
-    const unsponsored = await externalUnsponsoredBuilderCountPg(tx, userId);
-    const max = (await userNumericEntitlementPg(tx, userId, 'max_external_active_builder')) ?? 3;
-    assertExternalBuilderQuota({
-      unsponsoredExternalBuilderCount: unsponsored,
-      effective: {
-        numeric: { max_external_active_builder: max },
-        flags: {},
-        grants: [],
-      },
-      sponsored: false,
+  await tx
+    .query('SELECT grant_project_builder($1, $2, $3, $4, $5)', [
+      projectId,
+      userId,
+      actorId,
+      sponsored,
+      now(),
+    ])
+    .catch((error: unknown) => {
+      const kind = builderQuotaKind(error);
+      if (!kind) {
+        if (isPrivilegeDenied(error)) {
+          throw new DomainError('INVALID_STATE', 'Project must be active to grant Builder access');
+        }
+        throw error;
+      }
+      const quota = parseQuotaDetail(error);
+      if (!quota) throw error;
+      throw quotaError(kind, quota.used, quota.max);
     });
-  }
-  await tx.query(
-    `UPDATE project_members SET role = 'BUILDER', sponsored = $3
-     WHERE project_id = $1 AND user_id = $2`,
-    [projectId, userId, sponsored],
-  );
-  await writeNotification(
-    tx,
-    userId,
-    'Builder access granted',
-    `You can now pledge work on ${project.name}.`,
-  );
   const updated = await findProjectMember(tx, projectId, userId);
   if (!updated) throw new DomainError('NOT_FOUND', 'Member not found');
   return updated;

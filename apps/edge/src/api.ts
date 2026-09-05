@@ -1,9 +1,22 @@
-import { AuthError, requireAuth, requireRunner } from './auth.ts';
-import { assertEdgeConfig, corsHeaders } from './config.ts';
+import {
+  AuthError,
+  authorizeRun,
+  authorizeRunnerRun,
+  requireAuth,
+  requireRunner,
+} from './auth.ts';
+import { assertEdgeConfig, assertEdgeSigningReady, corsHeaders } from './config.ts';
 import { hashRunnerToken } from './crypto.ts';
 import { ingestEvents, EventError, type RunState } from './events.ts';
-import { claimLease, issueLease, LeaseError } from './leases.ts';
+import {
+  claimLease,
+  isRunnerEligibleForNewWork,
+  issueLease,
+  LeaseError,
+  pendingLeasesForRunner,
+} from './leases.ts';
 import { MemoryStore } from './memory.ts';
+import { hasActiveClaimedLeaseForRunner, runIdsBoundToRunner } from './run-access.ts';
 import {
   completePairing,
   pairingStatus,
@@ -50,6 +63,11 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
 
   const url = new URL(request.url);
   if (request.method === 'GET' && url.pathname === '/health') {
+    try {
+      await assertEdgeSigningReady(ctx.env);
+    } catch {
+      return json({ error: 'unavailable', code: 'UNAVAILABLE' }, 503, cors);
+    }
     return json({ ok: true, service: 'multiplayer-edge' }, 200, cors);
   }
 
@@ -112,15 +130,23 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
       const runner = await requireRunner(request, ctx.env, ctx.store, heartbeat[1]);
       const body = (await safeJson(request)) as { status?: RunnerStatus } | null;
       if (body?.status) {
-        runner.status = body.status;
-      } else if (runner.status === 'OFFLINE' || runner.status === 'PAIRING') {
-        runner.status = 'ONLINE';
+        if (!isRunnerTelemetryStatus(body.status)) {
+          throw new AuthError('invalid runner status', 400, 'INVALID_INPUT');
+        }
+        if (
+          !runner.paused &&
+          canHeartbeatUpdateStatus(ctx.store, runner.runnerId, runner.status)
+        ) {
+          runner.status = body.status;
+        }
       }
       runner.lastSeenAt = new Date().toISOString();
       ctx.store.putRunner(runner);
-      const pending = ctx.store
-        .allLeases()
-        .filter((lease) => lease.runnerId === runner.runnerId && !lease.claimed && !lease.revoked)
+      const pending = (
+        isRunnerEligibleForNewWork(runner)
+          ? pendingLeasesForRunner(ctx.store, runner.runnerId)
+          : []
+      )
         .map((lease) => {
           const token = ctx.store.leaseTokens.get(lease.leaseId);
           const summary: Record<string, unknown> = {
@@ -137,8 +163,9 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
           }
           return summary;
         });
+      const boundRunIds = runIdsBoundToRunner(ctx.store, runner.runnerId);
       const cancelRequests = [...ctx.store.runCancels.entries()]
-        .filter(([, flag]) => flag)
+        .filter(([runId, flag]) => flag && boundRunIds.has(runId))
         .map(([runId]) => runId);
       return json(
         { ok: true, serverTime: new Date().toISOString(), pendingLeases: pending, cancelRequests },
@@ -177,12 +204,14 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
         manifest: ExecutionManifest;
       };
       const seedHex = ctx.env.MOCK_PLATFORM_SEED_HEX;
+      const publicKeyHex = ctx.env.MOCK_PLATFORM_PUBLIC_KEY_HEX;
       const issued = await issueLease(ctx.store, {
         runnerId: body.runnerId,
         pledgeId: body.pledgeId,
         runId: body.runId,
         manifest: body.manifest,
         ...(seedHex ? { seedHex } : {}),
+        ...(publicKeyHex ? { publicKeyHex } : {}),
       });
       ctx.store.leaseTokens.set(issued.lease.leaseId, issued.token);
       return json(
@@ -203,39 +232,55 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
     }
     const claim = url.pathname.match(/^\/v1\/leases\/([^/]+)\/claim$/);
     if (request.method === 'POST' && claim?.[1]) {
-      const body = (await readJsonAfterAuth(request)) as {
-        runnerId: string;
+      const auth = await requireAuth(request, ctx.env, 'runner', { store: ctx.store });
+      const runnerId = auth.runnerId;
+      if (!runnerId) {
+        throw new AuthError('unauthorized', 401, 'UNAUTHORIZED');
+      }
+      const body = (await request.json()) as {
+        runnerId?: string;
         token: string;
         manifestDigest: string;
       };
-      await requireRunner(request, ctx.env, ctx.store, body.runnerId);
-      const result = await claimLease(ctx.store, { leaseId: claim[1], ...body });
+      const result = await claimLease(ctx.store, {
+        leaseId: claim[1],
+        runnerId,
+        token: body.token,
+        manifestDigest: body.manifestDigest,
+      });
       ctx.store.leaseTokens.delete(claim[1]);
       return json(result, 200, cors);
     }
     const eventsMatch = url.pathname.match(/^\/v1\/runs\/([^/]+)\/events$/);
     if (eventsMatch?.[1] && request.method === 'POST') {
-      const body = (await readJsonAfterAuth(request)) as {
-        runnerId: string;
+      const { binding } = await authorizeRunnerRun(request, ctx.env, ctx.store, eventsMatch[1]);
+      const body = (await request.json()) as {
+        runnerId?: string;
         projectId?: string;
         events: EventEnvelope[];
       };
-      await requireRunner(request, ctx.env, ctx.store, body.runnerId);
-      const state = ctx.runs.get(eventsMatch[1]) ?? {
-        runId: eventsMatch[1],
-        runnerId: body.runnerId,
-        projectId: body.projectId ?? 'unknown',
-        cancelRequested: ctx.store.runCancels.get(eventsMatch[1]) === true,
+      const existing = ctx.runs.get(binding.runId);
+      if (
+        existing &&
+        (existing.runnerId !== binding.runnerId || existing.projectId !== binding.projectId)
+      ) {
+        throw new AuthError('not found', 404, 'NOT_FOUND');
+      }
+      const state = existing ?? {
+        runId: binding.runId,
+        runnerId: binding.runnerId,
+        projectId: binding.projectId,
+        cancelRequested: ctx.store.runCancels.get(binding.runId) === true,
         lastSequence: 0,
         events: [],
       };
       const result = ingestEvents(state, body.events);
-      ctx.runs.set(eventsMatch[1], state);
+      ctx.runs.set(binding.runId, state);
       return json(result, 200, cors);
     }
     if (eventsMatch?.[1] && request.method === 'GET') {
-      await requireAuth(request, ctx.env, 'viewer', { store: ctx.store });
-      const state = ctx.runs.get(eventsMatch[1]);
+      const { binding } = await authorizeRun(request, ctx.env, ctx.store, eventsMatch[1]);
+      const state = ctx.runs.get(binding.runId);
       return json(
         { events: state?.events ?? [], cancelRequested: state?.cancelRequested === true },
         200,
@@ -244,14 +289,15 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
     }
     const cancelMatch = url.pathname.match(/^\/v1\/runs\/([^/]+)\/cancel$/);
     if (request.method === 'POST' && cancelMatch?.[1]) {
-      await requireAuth(request, ctx.env, 'viewer', { store: ctx.store });
-      ctx.store.runCancels.set(cancelMatch[1], true);
-      const state = ctx.runs.get(cancelMatch[1]);
+      await requireAuth(request, ctx.env, 'platform');
+      const { binding } = await authorizeRun(request, ctx.env, ctx.store, cancelMatch[1]);
+      ctx.store.runCancels.set(binding.runId, true);
+      const state = ctx.runs.get(binding.runId);
       if (state) {
         state.cancelRequested = true;
-        ctx.runs.set(cancelMatch[1], state);
+        ctx.runs.set(binding.runId, state);
       }
-      return json({ ok: true, runId: cancelMatch[1], cancelRequested: true }, 200, cors);
+      return json({ ok: true, runId: binding.runId, cancelRequested: true }, 200, cors);
     }
 
     readBearerOrUnauthorized(request);
@@ -287,4 +333,19 @@ async function safeJson(request: Request): Promise<unknown> {
     return null;
   }
   return JSON.parse(text) as unknown;
+}
+
+function isRunnerTelemetryStatus(status: RunnerStatus): boolean {
+  return status === 'ONLINE' || status === 'DEGRADED' || status === 'OFFLINE';
+}
+
+function canHeartbeatUpdateStatus(
+  store: MemoryStore,
+  runnerId: string,
+  status: RunnerStatus,
+): boolean {
+  if (status === 'ONLINE' || status === 'DEGRADED' || status === 'OFFLINE') {
+    return true;
+  }
+  return status === 'BUSY' && !hasActiveClaimedLeaseForRunner(store, runnerId);
 }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { withActor } from '../../src/pg/client.js';
+import { withService } from '../../src/pg/client.js';
 import { drainOutbox, enqueueOutbox, type OutboxJob } from '../../src/pg/outbox.js';
 import { openPgHarness, PG_ENABLED, resetHarness, type PgHarness } from './harness.js';
 
@@ -18,9 +18,41 @@ describe.skipIf(!PG_ENABLED)('outbox pg', () => {
     await harness?.close();
   });
 
+  it('reserves migration bookkeeping and queue mutation for trusted roles', async () => {
+    for (const statement of [
+      `INSERT INTO outbox (id, type, payload, created_at, attempts)
+       VALUES ('obx_forged', 'test', '{}'::jsonb, 0, 0)`,
+      `INSERT INTO webhook_deliveries (id, source, received_at)
+       VALUES ('delivery_forged', 'github', 0)`,
+      `DELETE FROM _migrations`,
+    ]) {
+      await expect(harness.app.pool.query(statement)).rejects.toMatchObject({ code: '42501' });
+    }
+
+    const acl = await harness.owner.query<{ role_name: string; privilege_type: string }>(
+      `SELECT grantee AS role_name, privilege_type
+         FROM information_schema.role_table_grants
+        WHERE table_schema = 'public'
+          AND table_name = '_migrations'
+          AND grantee IN ('app_user', 'app_service')`,
+    );
+    expect(acl.rows).toEqual([]);
+
+    const defaults = await harness.owner.query<{ n: number }>(
+      `SELECT count(*)::int AS n
+         FROM pg_default_acl d
+         CROSS JOIN LATERAL aclexplode(COALESCE(d.defaclacl, acldefault('r', d.defaclrole))) a
+         JOIN pg_roles r ON r.oid = a.grantee
+        WHERE d.defaclobjtype = 'r'
+          AND r.rolname IN ('app_user', 'app_service')
+          AND a.privilege_type IN ('INSERT', 'UPDATE', 'DELETE')`,
+    );
+    expect(defaults.rows[0]?.n).toBe(0);
+  });
+
   it('lets parallel drainers claim disjoint rows with FOR UPDATE SKIP LOCKED', async () => {
     const total = 10;
-    await withActor(harness.app.pool, 'outbox', async (tx) => {
+    await withService(harness.app.servicePool, 'outbox', async (tx) => {
       for (let i = 0; i < total; i += 1) {
         await enqueueOutbox(tx, { topic: 'test', payload: { i } });
       }
@@ -55,12 +87,12 @@ describe.skipIf(!PG_ENABLED)('outbox pg', () => {
       release();
     }, 4000);
     const [first, second] = await Promise.all([
-      drainOutbox(harness.app.pool, makeHandler(0), {
+      drainOutbox(harness.app.servicePool, makeHandler(0), {
         batchSize: 5,
         maxAttempts: 3,
         onBatchClaimed: (jobs) => onBatchClaimed(0, jobs),
       }),
-      drainOutbox(harness.app.pool, makeHandler(1), {
+      drainOutbox(harness.app.servicePool, makeHandler(1), {
         batchSize: 5,
         maxAttempts: 3,
         onBatchClaimed: (jobs) => onBatchClaimed(1, jobs),
@@ -93,7 +125,7 @@ describe.skipIf(!PG_ENABLED)('outbox pg', () => {
   });
 
   it('retries a failed job and dead-letters it after maxAttempts', async () => {
-    const id = await withActor(harness.app.pool, 'outbox', (tx) =>
+    const id = await withService(harness.app.servicePool, 'outbox', (tx) =>
       enqueueOutbox(tx, { topic: 'test', payload: { boom: true } }),
     );
 
@@ -101,7 +133,10 @@ describe.skipIf(!PG_ENABLED)('outbox pg', () => {
       throw new Error('boom');
     };
 
-    const first = await drainOutbox(harness.app.pool, boom, { batchSize: 1, maxAttempts: 3 });
+    const first = await drainOutbox(harness.app.servicePool, boom, {
+      batchSize: 1,
+      maxAttempts: 3,
+    });
     expect(first).toMatchObject({ claimed: 1, processed: 0, failed: 1, deadLettered: 0 });
     expect(await outboxRow(harness, id)).toMatchObject({
       attempts: 1,
@@ -110,19 +145,49 @@ describe.skipIf(!PG_ENABLED)('outbox pg', () => {
       last_error: 'boom',
     });
 
-    const second = await drainOutbox(harness.app.pool, boom, { batchSize: 1, maxAttempts: 3 });
+    const second = await drainOutbox(harness.app.servicePool, boom, {
+      batchSize: 1,
+      maxAttempts: 3,
+    });
     expect(second).toMatchObject({ claimed: 1, failed: 1, deadLettered: 0 });
     expect((await outboxRow(harness, id)).attempts).toBe(2);
 
-    const third = await drainOutbox(harness.app.pool, boom, { batchSize: 1, maxAttempts: 3 });
+    const third = await drainOutbox(harness.app.servicePool, boom, {
+      batchSize: 1,
+      maxAttempts: 3,
+    });
     expect(third).toMatchObject({ claimed: 1, failed: 1, deadLettered: 1 });
     const dead = await outboxRow(harness, id);
     expect(dead.attempts).toBe(3);
     expect(dead.processed_at).toBeNull();
     expect(dead.dead_lettered_at).not.toBeNull();
 
-    const fourth = await drainOutbox(harness.app.pool, boom, { batchSize: 1, maxAttempts: 3 });
+    const fourth = await drainOutbox(harness.app.servicePool, boom, {
+      batchSize: 1,
+      maxAttempts: 3,
+    });
     expect(fourth).toMatchObject({ claimed: 0, processed: 0, failed: 0, deadLettered: 0 });
+  });
+
+  it('rolls back a handler SQL error before recording the failed attempt', async () => {
+    const id = await withService(harness.app.servicePool, 'outbox', (tx) =>
+      enqueueOutbox(tx, { topic: 'test', payload: { sql: true } }),
+    );
+
+    const result = await drainOutbox(
+      harness.app.servicePool,
+      async (_job, tx) => {
+        await tx.query('SELECT 1 / 0');
+      },
+      { batchSize: 1, maxAttempts: 1 },
+    );
+
+    expect(result).toMatchObject({ claimed: 1, processed: 0, failed: 1, deadLettered: 1 });
+    expect(await outboxRow(harness, id)).toMatchObject({
+      attempts: 1,
+      processed_at: null,
+    });
+    expect((await outboxRow(harness, id)).dead_lettered_at).not.toBeNull();
   });
 });
 

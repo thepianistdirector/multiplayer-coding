@@ -1,0 +1,409 @@
+/*
+ * AI review-draft request panel and generated-draft region for the analysis
+ * editor (T044). Same visual system as globals.css: near-black canvas, one
+ * lifted surface, 1px borders, 8px radius, 13px working type, mint accent for
+ * focus and the single primary control. Status colour appears only in tag dots.
+ *
+ * Hierarchy on the page: the request panel is the one lifted surface
+ * (--bg-elevated + strong border) so it reads as a distinct tool. The generated
+ * draft sits back on the content surface inside a strong border with its own
+ * header strip. The manual editor follows under a hairline with its own heading,
+ * so saved-analysis controls are never inside the generated material.
+ */
+
+/* Request panel ----------------------------------------------------------- */
+.panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 14px 16px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.headIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent-primary);
+}
+
+.title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.headTags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.body {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.scope {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Progress ------------------------------------------------------------------ */
+.progress {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.progress p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent-primary);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+/* Notices (cancelled, disabled, failed, ready summary) ----------------------- */
+.notice {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  min-width: 0;
+  scroll-margin-top: 56px;
+}
+
+.notice p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice[data-tone='danger'] {
+  border-color: rgba(239, 100, 97, 0.5);
+}
+
+.notice[data-tone='warning'] {
+  border-color: rgba(232, 179, 60, 0.5);
+}
+
+.notice[data-tone='accent'] {
+  border-color: rgba(76, 201, 162, 0.5);
+}
+
+.noticeTitle {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+/* Generated draft region ----------------------------------------------------- */
+.draft {
+  margin-top: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  min-width: 0;
+  scroll-margin-top: 56px;
+}
+
+.draftHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 8px 8px 0 0;
+  background: rgba(255, 255, 255, 0.03);
+  min-width: 0;
+}
+
+.draftTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.draftBody {
+  display: grid;
+  gap: 16px;
+  padding: 14px;
+  min-width: 0;
+}
+
+.note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.warn {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--warning);
+  overflow-wrap: anywhere;
+}
+
+.block {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.blockTitle {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-primary);
+}
+
+.blockSub {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.prose {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-body);
+}
+
+.list li {
+  overflow-wrap: anywhere;
+}
+
+.list li + li {
+  margin-top: 2px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 3px 10px;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  min-width: 0;
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.facts dd b {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.facts ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.facts li + li {
+  margin-top: 1px;
+}
+
+.key {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 379px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1px 0;
+  }
+  .facts dt {
+    margin-top: 6px;
+  }
+  .facts dt:first-child {
+    margin-top: 0;
+  }
+}
+
+.reco {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  min-width: 0;
+}
+
+.recoHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.recoOption {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.recoOption b {
+  font-weight: 500;
+}
+
+.options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.option {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  min-width: 0;
+}
+
+.optionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.optionTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.footnote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Manual editor section (wraps the untouched saved-analysis form) ------------ */
+.manual {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border-subtle);
+  min-width: 0;
+  scroll-margin-top: 56px;
+}
+
+.manualTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 510;
+  color: var(--text-primary);
+}
+
+.manualSub {
+  margin: 4px 0 0;
+  max-width: 64ch;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}

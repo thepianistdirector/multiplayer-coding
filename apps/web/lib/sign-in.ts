@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { DomainError } from '@multiplayer/domain';
+import { isDomainError } from '@multiplayer/domain';
 import type { AppContract } from '@multiplayer/server';
 import { OriginError, assertSameOrigin } from './origin';
 import { SIGN_IN_RATE_LIMIT, SIGN_IN_WINDOW_MS, clientIp, consumeRateLimit } from './rate-limit';
@@ -46,12 +46,13 @@ export async function handleSignInRequest(
   try {
     const result = await app.signIn(email, password);
     await persist(app);
-    const url = new URL('/app', request.url);
-    const response = NextResponse.redirect(url, 303);
+    // The framework may normalize request.url to an internal host. A relative
+    // redirect keeps the browser on the origin that received its session cookie.
+    const response = new NextResponse(null, { status: 303, headers: { Location: '/app' } });
     response.cookies.set(SESSION_COOKIE, result.token, sessionCookieOptions());
     return response;
   } catch (error) {
-    if (error instanceof DomainError) {
+    if (isDomainError(error)) {
       return NextResponse.json({ error: { code: error.code, message: error.message } }, { status: 401 });
     }
     throw error;

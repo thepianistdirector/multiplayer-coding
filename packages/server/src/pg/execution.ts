@@ -49,15 +49,15 @@ import {
   assertChildVisibleByGuc,
   isUniqueViolation,
   loadProjectById,
+  loadPublicProfiles,
   loadUser,
   loadVisibleProjectBySlug,
-  notifyMaintainersPg,
+  notifyPledgeOfferPg,
   projectEntitlementsPg,
   projectOrgCapabilitiesPg,
   requireCapPg,
   setActor,
   userEntitlementsPg,
-  writeAudit,
 } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
 import { withActor } from './client.js';
@@ -266,12 +266,14 @@ function mapTask(row: Record<string, unknown>): Task {
     revisionId: asText(row.revision_id, 'revisionId'),
     revisionHash: asText(row.revision_hash, 'revisionHash'),
     fields: asJson<TaskRevisionFields>(row.fields, 'fields'),
+    claim: (row.claim ?? null) as Task['claim'],
+    modelRequirement: (row.model_requirement ?? null) as Task['modelRequirement'],
     createdAt: asEpoch(row.created_at),
   };
 }
 
 async function lookupRunnerById(tx: PoolClient, runnerId: string): Promise<Runner | null> {
-  const result = await tx.query('SELECT * FROM lookup_runner_by_id($1)', [runnerId]);
+  const result = await tx.query('SELECT * FROM lookup_runner_for_actor($1)', [runnerId]);
   const row = result.rows[0] as Record<string, unknown> | undefined;
   if (!row) return null;
   if (row.name == null) return null;
@@ -428,8 +430,11 @@ async function runnerSetTaskStatus(
 }
 
 async function lockProject(tx: PoolClient, projectId: string): Promise<void> {
-  const result = await tx.query('SELECT id FROM projects WHERE id = $1 FOR UPDATE', [projectId]);
-  if ((result.rowCount ?? 0) === 0) {
+  const result = await tx.query<{ lock_project_guarded: boolean }>(
+    'SELECT lock_project_guarded($1)',
+    [projectId],
+  );
+  if (result.rows[0]?.lock_project_guarded !== true) {
     throw new DomainError('NOT_FOUND', 'Project not found');
   }
 }
@@ -664,7 +669,6 @@ export async function offerPledge(
     const runner = await lookupRunnerById(tx, input.runnerId);
     if (!runner) throw new DomainError('NOT_FOUND', 'Runner not found');
     if (runner.status === 'REVOKED') throw new DomainError('FORBIDDEN', 'Runner revoked');
-    const user = await loadUser(tx, userId);
     const createdAt = now();
     const pledge: AgentPledge = {
       id: createId('plg'),
@@ -713,7 +717,7 @@ export async function offerPledge(
         pledge.createdAt,
       ],
     );
-    await notifyMaintainersPg(tx, project.id, `${user.displayName} offered a runner pledge`);
+    await notifyPledgeOfferPg(tx, pledge.id);
     return pledge;
   });
 }
@@ -868,7 +872,6 @@ export async function acceptPledge(
     );
     const leasedPledge = transitionPledge(accepted, 'LEASED');
     await updatePledgeStatus(tx, pledge.id, leasedPledge);
-    await writeAudit(tx, actorId, 'pledge.accept', 'pledge', pledge.id);
     return {
       kind: 'ok' as const,
       value: { pledge: { ...pledge, status: leasedPledge }, run, lease, token: issued.token, manifest: manifestRow },
@@ -1178,13 +1181,6 @@ export async function reviewPullRequest(
         }
       }
     }
-    await writeAudit(
-      tx,
-      userId,
-      approved ? 'pr.approve' : 'pr.changes_requested',
-      'pull_request',
-      pr.id,
-    );
     return { ...pr, state };
   });
 }
@@ -1290,12 +1286,14 @@ export async function getScopedRunView(
     const canCancel = viewerId
       ? (await projectOrgCapabilitiesPg(tx, viewerId, project)).has('run.cancel')
       : false;
+    const task = taskRow ? mapTask(taskRow) : null;
+    const names = await loadPublicProfiles(tx, task?.claim ? [task.claim.userId] : []);
     return {
       project,
       run: toRunSummary(run),
       events,
       pull: pullRow ? toPullSummary(mapPull(pullRow)) : null,
-      task: taskRow ? toTaskSummary(mapTask(taskRow)) : null,
+      task: task ? toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined) : null,
       canCancel,
     };
   });

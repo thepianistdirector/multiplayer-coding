@@ -3,10 +3,14 @@ import type {
   Capability,
   EffectiveEntitlements,
   ExecutionManifest,
+  ProposalAnalysisUpdateInput,
+  ProposalPollInput,
   ProjectRole,
   TaskRevisionFields,
 } from '@multiplayer/domain';
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
+import type { TaskWorkBrief } from './task-work-brief.js';
+import type { SupabaseVerifiedIdentity } from './auth/supabase-provider.js';
 import type {
   AgentPledge,
   AppDatabase,
@@ -31,17 +35,24 @@ import type {
   StoredLease,
   StoredManifest,
   Task,
+  TaskModelRequirement,
+  TaskReleaseReceipt,
   User,
 } from './models.js';
 import type {
   AuthSessionResult,
   CreateLocalUserInput,
+  SeedUserInput,
+  InboxNotification,
+  InboxPage,
+  InboxQuery,
   JamDetailView,
   JamSummary,
   OrganizationMembersView,
   ProjectBuildSlotListView,
   ProjectJoinLinkSummary,
   ProjectHomeView,
+  ProjectCampaignContentView,
   ProjectOverviewView,
   ProjectProposalListView,
   ProjectPullListView,
@@ -68,8 +79,34 @@ export interface ViewerContext {
   isPlatformAdmin: boolean;
 }
 
-export interface AppContract {
+/**
+ * Creates users with platform privileges. Fixtures and local seeding only.
+ *
+ * Deliberately NOT part of AppContract. Round 9 took the privilege fields off
+ * createLocalUser because signup is public and a spread request body would have
+ * honoured `isPlatformAdmin: true` from a stranger — but putting the replacement on
+ * AppContract only moved the door, since every route handler is handed an
+ * AppContract. A reviewer minted an administrator through it in one call.
+ *
+ * Keeping it on a separate interface makes the restriction something the compiler
+ * enforces rather than something a comment requests: code holding an AppContract
+ * cannot call this, so exposing it requires deliberately widening a signature.
+ */
+export interface TrustedSeeding {
+  createSeedUser(input: SeedUserInput): Promise<User>;
+}
+
+/**
+ * Dumping the whole store is an in-memory affordance, not a backend-agnostic one. It sat on
+ * AppContract, where Postgres could only answer by throwing UnsupportedError — the interface
+ * said every backend does this and one of the two never could. Callers that genuinely want a
+ * dump (persistence, fixtures) hold a MultiplayerApp already.
+ */
+export interface MemorySnapshot {
   snapshot(): Promise<AppDatabase>;
+}
+
+export interface AppContract {
   viewer(userId: string | null): Promise<ViewerContext>;
   capabilitiesFor(userId: string, project: Project): Promise<Set<Capability>>;
   requireView(userId: string | null, project: Project): Promise<void>;
@@ -85,6 +122,11 @@ export interface AppContract {
     taskId: string,
     userId: string | null,
   ): Promise<{ project: Project; task: Task }>;
+  getTaskWorkBrief(
+    projectSlug: string,
+    taskId: string,
+    viewerId: string | null,
+  ): Promise<TaskWorkBrief>;
   getScopedRun(
     projectSlug: string,
     runId: string,
@@ -112,6 +154,12 @@ export interface AppContract {
   getProjectBySlug(slug: string, userId: string | null): Promise<Project>;
   signIn(email: string, password: string): Promise<{ token: string; refreshToken: string; user: User }>;
   sessionUser(token: string | null): Promise<User | null>;
+  resolveSupabaseActor(identity: SupabaseVerifiedIdentity): Promise<User>;
+  completeSupabaseSignIn(input: {
+    identity: SupabaseVerifiedIdentity;
+    ip?: string | null;
+    userAgent?: string | null;
+  }): Promise<AuthSessionResult>;
   beginGitHubOAuth(input: {
     redirectTo?: string | null;
     reauthSessionToken?: string | null;
@@ -132,7 +180,38 @@ export interface AppContract {
     ip?: string | null;
     userAgent?: string | null;
   }): Promise<AuthSessionResult>;
-  claimUsername(userId: string, username: string): Promise<User>;
+  /**
+   * Sends a verification link for the signed-in account's own address.
+   *
+   * Session-gated rather than address-gated: an address parameter would let anyone
+   * mail anyone, and would answer whether an address is registered.
+   */
+  requestEmailVerification(sessionToken: string): Promise<{ requested: true }>;
+  /**
+   * Records mailbox proof for the account that requested the link.
+   *
+   * Deliberately requires a live session for the same account. Proof of the mailbox
+   * alone cannot be enough here: an attacker who registered somebody else's
+   * address would otherwise only need that person to click the link once, and the
+   * squat would become a proven account able to capture their provider sign-in.
+   * Requiring both means the same party demonstrated the mailbox and already held
+   * the account, which is exactly the claim being recorded — and unlike magic-link
+   * proof it does not retire the password, because there is nothing to transfer.
+   *
+   * Bound to the account rather than to the originating session id. Session identity
+   * buys nothing, since anyone holding any session for this account has already won,
+   * and requiring it would refuse the ordinary case of opening the link on a second
+   * signed-in device. This comment previously said "the same session", which the code
+   * has never done.
+   */
+  completeEmailVerification(input: { token: string; sessionToken: string }): Promise<User>;
+  /**
+   * Claims the onboarding username for the signed-in account.
+   *
+   * Takes the session token, not a user id: an id is not a secret, and after a
+   * claim transfer the previous holder is precisely the party who knows it.
+   */
+  claimUsername(sessionToken: string, username: string): Promise<User>;
   listSessions(sessionToken: string): Promise<SessionSummary[]>;
   revokeSession(sessionToken: string, sessionId: string): Promise<void>;
   revokeOtherSessions(sessionToken: string): Promise<{ revoked: number }>;
@@ -192,12 +271,7 @@ export interface AppContract {
   ): Promise<ProjectInvite>;
   acceptInvite(userId: string, token: string): Promise<ProjectInvite>;
   requestBuilder(userId: string, projectId: string): Promise<{ status: 'requested' }>;
-  grantBuilder(
-    actorId: string,
-    projectId: string,
-    userId: string,
-    sponsored?: boolean,
-  ): Promise<ProjectMember>;
+  grantBuilder(actorId: string, projectId: string, userId: string): Promise<ProjectMember>;
   sponsorBuilder(actorId: string, projectId: string, userId: string): Promise<ProjectMember>;
   externalUnsponsoredBuilderCount(userId: string): Promise<number>;
   postMessage(
@@ -206,12 +280,30 @@ export interface AppContract {
     body: string,
     nonce?: string,
   ): Promise<import('./models.js').Message>;
-  createProposal(userId: string, projectId: string, title: string, body: string): Promise<Proposal>;
+  createProposal(
+    userId: string,
+    projectId: string,
+    title: string,
+    body: string,
+    poll?: ProposalPollInput,
+  ): Promise<Proposal>;
+  updateProposalAnalysis(
+    userId: string,
+    proposalId: string,
+    input: ProposalAnalysisUpdateInput,
+  ): Promise<Proposal>;
   openVote(userId: string, proposalId: string): Promise<Proposal>;
   vote(userId: string, proposalId: string, option: string): Promise<void>;
   decideProposal(userId: string, proposalId: string, approved: boolean): Promise<Proposal>;
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields): Promise<Task>;
+  claimTask(userId: string, taskId: string, note?: string | null): Promise<Task>;
+  releaseTaskClaim(userId: string, taskId: string): Promise<Task | TaskReleaseReceipt>;
+  setTaskModelRequirement(
+    userId: string,
+    taskId: string,
+    requirement: TaskModelRequirement | null,
+  ): Promise<Task>;
   activateBuildSlot(
     userId: string,
     projectId: string,
@@ -297,6 +389,7 @@ export interface AppContract {
   ): Promise<BuildJam>;
   addJamTrack(actorId: string, jamId: string, name: string): Promise<JamTrack>;
   registerJamTeam(userId: string, jamId: string, name: string, projectId: string): Promise<JamTeam>;
+  listOwnJamTeams(userId: string, jamId: string): Promise<JamTeam[]>;
   submitJam(userId: string, teamId: string, title: string, demoUrl: string): Promise<JamSubmission>;
   scoreSubmission(
     judgeId: string,
@@ -306,6 +399,9 @@ export interface AppContract {
   ): Promise<JamScore>;
   jamGallery(jamId: string): Promise<Array<JamSubmission & { averageScore: number }>>;
   inbox(userId: string): Promise<Notification[]>;
+  queryInbox(userId: string, query?: InboxQuery): Promise<InboxPage>;
+  markNotificationRead(userId: string, notificationId: string, read: boolean): Promise<InboxNotification>;
+  archiveNotifications(userId: string, notificationIds: readonly string[]): Promise<InboxNotification[]>;
   createLocalUser(input: CreateLocalUserInput): Promise<User>;
   createRelease(
     userId: string,
@@ -379,6 +475,10 @@ export interface AppContract {
     projectSlug: string,
     viewerId: string | null,
   ): Promise<ProjectOverviewView>;
+  getProjectCampaignContent(
+    projectSlug: string,
+    viewerId: string | null,
+  ): Promise<ProjectCampaignContentView>;
   listOrganizationMembers(
     orgSlug: string,
     viewerId: string | null,

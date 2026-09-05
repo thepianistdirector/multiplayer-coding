@@ -1,0 +1,107 @@
+ M .planning/PROJECT.md
+ M .planning/STATE.md
+ M README.md
+ M apps/edge/src/api.ts
+ M apps/edge/src/auth.ts
+ M apps/edge/src/config.ts
+ M apps/edge/src/crypto.ts
+ M apps/edge/src/events.ts
+ M apps/edge/src/index.ts
+ M apps/edge/src/leases.ts
+ M apps/edge/test/auth.test.ts
+ M apps/edge/test/config.test.ts
+ M apps/edge/test/events.test.ts
+ M apps/edge/test/helpers.ts
+ M apps/edge/test/leases.test.ts
+ M apps/edge/test/worker.test.ts
+ M apps/web/app/api/v1/billing/webhook/route.ts
+ M apps/web/app/api/v1/github/webhook/route.ts
+ M apps/web/lib/sign-in.ts
+ M apps/web/tests/sign-in-security.test.ts
+ M docs/audits/2026-08-17-wave-2-spec.md
+ M docs/reviews/2026-08-17-wave-2-orchestrator-notes.md
+ M packages/config/src/index.ts
+ M packages/config/tests/config.test.ts
+ M packages/db/src/pool.ts
+ M packages/db/src/schema.ts
+ M packages/domain/src/visibility.ts
+ M packages/domain/tests/visibility.test.ts
+ M packages/server/src/app-queries.ts
+ M packages/server/src/app.ts
+ M packages/server/src/auth/app-methods.ts
+ M packages/server/src/auth/constants.ts
+ M packages/server/src/auth/providers.ts
+ M packages/server/src/auth/tokens.ts
+ M packages/server/src/contract.ts
+ M packages/server/src/models.ts
+ M packages/server/src/persist.ts
+ M packages/server/src/pg/app.ts
+ M packages/server/src/pg/auth.ts
+ M packages/server/src/pg/authz.ts
+ M packages/server/src/pg/client.ts
+ M packages/server/src/pg/economy.ts
+ M packages/server/src/pg/execution.ts
+ M packages/server/src/pg/governance.ts
+ M packages/server/src/pg/identity.ts
+ M packages/server/src/pg/membership.ts
+ M packages/server/src/pg/outbox.ts
+ M packages/server/src/pg/sessions.ts
+ M packages/server/src/pg/social.ts
+ M packages/server/src/query-types.ts
+ M packages/server/src/seed.ts
+ M packages/server/tests/auth-magic-link.test.ts
+ M packages/server/tests/auth-oauth.test.ts
+ M packages/server/tests/auth-providers.test.ts
+ M packages/server/tests/authorization.test.ts
+ M packages/server/tests/helpers/test-app.ts
+ M packages/server/tests/membership.test.ts
+ M packages/server/tests/onboarding.test.ts
+ M packages/server/tests/password.test.ts
+ M packages/server/tests/persist.test.ts
+ M packages/server/tests/pg/economy.pg.test.ts
+ M packages/server/tests/pg/execution.pg.test.ts
+ M packages/server/tests/pg/governance.pg.test.ts
+ M packages/server/tests/pg/harness.ts
+ M packages/server/tests/pg/identity.pg.test.ts
+ M packages/server/tests/pg/outbox.pg.test.ts
+ M packages/server/tests/pg/social.pg.test.ts
+ M packages/server/tests/rls-matrix.pg.test.ts
+ M packages/server/tests/sessions.test.ts
+ M packages/server/vitest.config.ts
+ M scripts/seed.mjs
+?? .codex/
+?? AGENTS.md
+?? TANDUNA-ASTRA-CONTINUE.md
+?? apps/edge/src/run-access.ts
+?? apps/edge/test/crypto.test.ts
+?? apps/web/tests/webhook-routes.test.ts
+?? docs/adr/0011-github-v1-authority-and-portability.md
+?? docs/handoffs/
+?? docs/product/2026-09-04-capacity-direction.md
+?? packages/db/migrations/0011_wave2_auth.sql
+?? packages/db/migrations/0012_wave2_sessions.sql
+?? packages/db/migrations/0013_wave2_membership.sql
+?? packages/db/migrations/0014_wave2_auth_hardening.sql
+?? packages/db/migrations/0015_wave2_auth_claims.sql
+?? packages/db/migrations/0016_wave2_claim_transfer.sql
+?? packages/db/migrations/0017_wave2_grant_cleanup.sql
+?? packages/db/migrations/0018_wave2_atomic_oauth_user.sql
+?? packages/db/migrations/0019_wave2_claim_locking.sql
+?? packages/db/migrations/0020_wave2_login_lock_split.sql
+?? packages/db/migrations/0021_wave2_transfer_credentials.sql
+?? packages/db/migrations/0022_wave2_atomic_completion.sql
+?? packages/db/migrations/0023_wave2_transfer_identity.sql
+?? packages/db/migrations/0024_wave2_guard_and_keys.sql
+?? packages/db/migrations/0025_wave2_grant_and_definer_sweep.sql
+?? packages/db/migrations/0026_wave2_credential_and_admission_authority.sql
+?? packages/db/migrations/0027_wave2_builder_transition_authority.sql
+?? packages/db/migrations/0028_wave2_recoverable_oauth_completion.sql
+?? packages/server/src/pg/personal-plan.ts
+?? packages/server/tests/auth-hardening.test.ts
+?? packages/server/tests/auth-memory-internals.test.ts
+?? packages/server/tests/pg/auth.pg.test.ts
+?? packages/server/tests/pg/membership.pg.test.ts
+?? packages/server/tests/pg/sessions.pg.test.ts
+?? pitch/
+?? scripts/typescript-loader.mjs
+?? scripts/typescript-loader.test.mjs

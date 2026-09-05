@@ -1,0 +1,123 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { insertUser, openPgHarness, resetHarness, type PgHarness } from './harness.js';
+
+describe.runIf(process.env.TEST_PG === '1')('postgres notification triage', () => {
+  let harness: PgHarness;
+
+  beforeAll(async () => {
+    harness = await openPgHarness();
+  });
+
+  beforeEach(async () => {
+    await resetHarness(harness);
+    await insertUser(harness.owner, {
+      id: 'usr_alice',
+      email: 'alice-notifications@local.test',
+      username: 'alicenotifications',
+    });
+  });
+
+  afterAll(async () => {
+    await harness.close();
+  });
+
+  async function insertNotification(input: {
+    id: string;
+    createdAt: number;
+    read?: boolean;
+    category?: string | null;
+    targetUrl?: string | null;
+    archivedAt?: number | null;
+  }) {
+    await harness.owner.query(
+      `INSERT INTO notifications (
+         id, user_id, title, body, read, category, target_url, read_at, archived_at, created_at
+       ) VALUES ($1, 'usr_alice', $2, $3, $4, $5, $6, NULL, $7, $8)`,
+      [
+        input.id,
+        input.id,
+        `${input.id} body`,
+        input.read ?? false,
+        input.category ?? null,
+        input.targetUrl ?? null,
+        input.archivedAt ?? null,
+        input.createdAt,
+      ],
+    );
+  }
+
+  it('preserves legacy null metadata and pages stably after a newer arrival', async () => {
+    await insertNotification({ id: 'ntf_b', createdAt: 300, category: 'REVIEW', targetUrl: '/p/neon/pulls/1' });
+    await insertNotification({ id: 'ntf_a', createdAt: 300, category: 'REVIEW', targetUrl: '/p/neon/pulls/2' });
+    await insertNotification({ id: 'ntf_c', createdAt: 200, category: 'TASK' });
+    await insertNotification({ id: 'ntf_legacy', createdAt: 100 });
+
+    const first = await harness.app.queryInbox('usr_alice', { limit: 2 });
+    expect(first.items.map((item) => item.id)).toEqual(['ntf_b', 'ntf_a']);
+    expect(first.nextCursor).not.toBeNull();
+
+    await insertNotification({ id: 'ntf_new', createdAt: 400, category: 'MENTION' });
+    const second = await harness.app.queryInbox('usr_alice', { limit: 2, cursor: first.nextCursor });
+    expect(second.items.map((item) => item.id)).toEqual(['ntf_c', 'ntf_legacy']);
+    expect(second.items[1]).toMatchObject({
+      category: null,
+      targetUrl: null,
+      readAt: null,
+      archivedAt: null,
+    });
+    expect(second.nextCursor).toBeNull();
+    expect((await harness.app.queryInbox('usr_alice', { limit: 2 })).items.map((item) => item.id)).toEqual([
+      'ntf_new',
+      'ntf_b',
+    ]);
+  });
+
+  it('filters active state and category while compatibility inbox includes archived rows', async () => {
+    await insertNotification({ id: 'ntf_unread_review', createdAt: 400, category: 'REVIEW' });
+    await insertNotification({ id: 'ntf_read_review', createdAt: 300, category: 'REVIEW', read: true });
+    await insertNotification({ id: 'ntf_unread_task', createdAt: 200, category: 'TASK' });
+    await insertNotification({ id: 'ntf_archived', createdAt: 100, category: 'REVIEW', archivedAt: 500 });
+
+    expect((await harness.app.queryInbox('usr_alice', { state: 'UNREAD' })).items.map((item) => item.id)).toEqual([
+      'ntf_unread_review',
+      'ntf_unread_task',
+    ]);
+    expect((await harness.app.queryInbox('usr_alice', { state: 'READ' })).items.map((item) => item.id)).toEqual([
+      'ntf_read_review',
+    ]);
+    expect((await harness.app.queryInbox('usr_alice', { category: 'REVIEW' })).items.map((item) => item.id)).toEqual([
+      'ntf_unread_review',
+      'ntf_read_review',
+    ]);
+    expect((await harness.app.queryInbox('usr_alice', { state: 'ARCHIVED' })).items.map((item) => item.id)).toEqual([
+      'ntf_archived',
+    ]);
+    expect((await harness.app.inbox('usr_alice')).map((item) => item.id)).toEqual([
+      'ntf_unread_review',
+      'ntf_read_review',
+      'ntf_unread_task',
+      'ntf_archived',
+    ]);
+  });
+
+  it('keeps read and bulk archive mutations idempotent', async () => {
+    await insertNotification({ id: 'ntf_b', createdAt: 200 });
+    await insertNotification({ id: 'ntf_a', createdAt: 100, read: true });
+
+    const firstRead = await harness.app.markNotificationRead('usr_alice', 'ntf_b', true);
+    expect(firstRead.read).toBe(true);
+    expect(firstRead.readAt).not.toBeNull();
+    expect((await harness.app.markNotificationRead('usr_alice', 'ntf_b', true)).readAt).toBe(firstRead.readAt);
+    expect(await harness.app.markNotificationRead('usr_alice', 'ntf_b', false)).toMatchObject({ read: false, readAt: null });
+    expect(await harness.app.markNotificationRead('usr_alice', 'ntf_b', false)).toMatchObject({ read: false, readAt: null });
+
+    const archived = await harness.app.archiveNotifications('usr_alice', ['ntf_a', 'ntf_b', 'ntf_a', 'ntf_missing']);
+    expect(archived.map((item) => item.id)).toEqual(['ntf_b', 'ntf_a']);
+    expect(archived.every((item) => item.archivedAt !== null)).toBe(true);
+    expect(archived.map((item) => item.read)).toEqual([false, true]);
+    const archivedAt = archived[0]?.archivedAt;
+    expect((await harness.app.archiveNotifications('usr_alice', ['ntf_b']))[0]?.archivedAt).toBe(archivedAt);
+    expect((await harness.app.queryInbox('usr_alice')).items).toEqual([]);
+    expect((await harness.app.queryInbox('usr_alice', { state: 'ARCHIVED' })).items).toHaveLength(2);
+  });
+});

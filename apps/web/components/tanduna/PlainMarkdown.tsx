@@ -1,0 +1,169 @@
+import Link from 'next/link';
+import { Fragment, type ReactNode } from 'react';
+
+/**
+ * Minimal, safe rendering of a Markdown description: headings, bullet lists and
+ * paragraphs, with the ordinary inline forms a saved story uses (links, inline
+ * code, bold and italic) rendered as real elements. No HTML is ever injected:
+ * everything is a React text node or a React element built here. Anything the
+ * inline pass does not recognise, including fenced code, stays as written.
+ */
+type Block = { kind: 'heading'; text: string } | { kind: 'list'; items: string[] } | { kind: 'paragraph'; text: string };
+
+export function parseBlocks(source: string, skipHeading?: string): Block[] {
+  const blocks: Block[] = [];
+  const chunks = source
+    .replace(/\r\n/g, '\n')
+    .split(/\n\s*\n/)
+    .map((chunk) => chunk.trim())
+    .filter((chunk) => chunk.length > 0);
+  for (const chunk of chunks) {
+    const heading = /^#{1,6}\s+(.+)$/.exec(chunk);
+    if (heading && !chunk.includes('\n')) {
+      const text = (heading[1] ?? '').trim();
+      if (skipHeading && text.toLowerCase() === skipHeading.toLowerCase()) continue;
+      blocks.push({ kind: 'heading', text });
+      continue;
+    }
+    const lines = chunk.split('\n');
+    if (lines.every((line) => /^[-*]\s+/.test(line))) {
+      blocks.push({ kind: 'list', items: lines.map((line) => line.replace(/^[-*]\s+/, '')) });
+      continue;
+    }
+    blocks.push({ kind: 'paragraph', text: chunk });
+  }
+  return blocks;
+}
+
+/** Text of everything except headings, used to detect a description that only repeats the tagline. */
+export function markdownBodyText(source: string, skipHeading?: string): string {
+  return parseBlocks(source, skipHeading)
+    .filter((block) => block.kind !== 'heading')
+    .map((block) => (block.kind === 'list' ? block.items.join(' ') : block.text))
+    .join(' ')
+    .trim();
+}
+
+/*
+ * Inline forms, in the order tried at any one position: `code`, [text](url),
+ * <url>, a bare http(s) URL, **strong** or __strong__, then *em* or _em_.
+ * Underscore emphasis needs a non-word character on both sides so identifiers
+ * such as snake_case stay intact; none of the forms may span a line break.
+ */
+const INLINE =
+  /(`[^`\n]+`)|(\[[^\]\n]+\]\([^)\s]+\))|(<https?:\/\/[^\s>]+>)|(https?:\/\/[^\s<>()[\]]+)|(\*\*[^*\n]+\*\*|(?<![\w_])__[^_\n]+__(?![\w_]))|((?<![\w*])\*[^*\n]+\*(?![\w*])|(?<![\w_])_[^_\n]+_(?![\w_]))/g;
+
+/** Shared look for a link inside saved prose: readable at the body colour, underlined, and breakable at any width. */
+const LINK_CLASS =
+  'text-[var(--text-primary)] underline decoration-[color:var(--border-strong)] underline-offset-[3px] hover:decoration-current [overflow-wrap:anywhere]';
+/** Shared look for inline code: a quiet chip at the surrounding size, never wider than its line. */
+const CODE_CLASS = 'rounded px-1 py-px text-[0.92em] text-[var(--text-primary)] bg-[rgba(255,255,255,0.06)] [overflow-wrap:anywhere]';
+
+/**
+ * One paragraph's worth of inline Markdown as React nodes. Recognised links
+ * become anchors, code becomes `<code>`, emphasis becomes `<strong>`/`<em>`;
+ * everything else is returned as the text it was, so no content is lost. Links
+ * inside a link label stay literal, which keeps anchors from nesting.
+ */
+export function renderInline(text: string, allowLinks = true): ReactNode[] {
+  // A fence is block syntax; the inline pass leaves the whole chunk as written.
+  if (text.includes('```')) return [text];
+  const nodes: ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(INLINE)) {
+    const index = match.index ?? 0;
+    if (index > last) nodes.push(text.slice(last, index));
+    const raw = match[0] ?? '';
+    nodes.push(inlineNode(raw, match, nodes.length, allowLinks));
+    last = index + raw.length;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
+/** Inline Markdown rendered in place, for a paragraph the caller owns. */
+export function InlineMarkdown({ text }: { text: string }) {
+  return <>{renderInline(text)}</>;
+}
+function inlineNode(raw: string, match: RegExpMatchArray, key: number, allowLinks: boolean): ReactNode {
+  const [, code, link, autolink, bare, strong] = match;
+  if (code) {
+    return (
+      <code key={key} className={CODE_CLASS}>
+        {raw.slice(1, -1)}
+      </code>
+    );
+  }
+  if (link) {
+    if (!allowLinks) return raw;
+    const close = raw.indexOf('](');
+    return anchor(raw.slice(close + 2, -1), raw.slice(1, close), raw, key);
+  }
+  if (autolink) return allowLinks ? anchor(raw.slice(1, -1), null, raw, key) : raw;
+  if (bare) {
+    if (!allowLinks) return raw;
+    // Sentence punctuation after a bare URL belongs to the sentence, not the address.
+    const href = raw.replace(/[.,;:!?'"]+$/, '');
+    return (
+      <Fragment key={key}>
+        {anchor(href, null, href, key)}
+        {raw.slice(href.length)}
+      </Fragment>
+    );
+  }
+  if (strong) return <strong key={key}>{renderInline(raw.slice(2, -2), allowLinks)}</strong>;
+  return <em key={key}>{renderInline(raw.slice(1, -1), allowLinks)}</em>;
+}
+
+/**
+ * A link for an http(s), mailto or site-relative address; any other address is
+ * not a link this renderer understands, so its source stays as written. A label
+ * that only repeats the address is shown without the scheme, which reads better
+ * in a narrow column and keeps the accessible name meaningful.
+ */
+function anchor(href: string, label: string | null, source: string, key: number): ReactNode {
+  if (!isLinkable(href)) return source;
+  const text =
+    label === null || label === href || label === href.replace(/\/$/, '') ? shortLabel(href) : renderInline(label, false);
+  if (href.startsWith('/')) {
+    return (
+      <Link key={key} href={href} className={LINK_CLASS}>
+        {text}
+      </Link>
+    );
+  }
+  return (
+    <a key={key} href={href} className={LINK_CLASS} rel="noreferrer">
+      {text}
+    </a>
+  );
+}
+
+function isLinkable(href: string): boolean {
+  return (
+    /^https?:\/\/[^\s/]+/i.test(href) ||
+    /^mailto:[^\s@]+@[^\s@]+$/i.test(href) ||
+    (href.startsWith('/') && !href.startsWith('//'))
+  );
+}
+
+function shortLabel(href: string): string {
+  return href.replace(/^(https?:\/\/|mailto:)/i, '').replace(/\/$/, '');
+}
+
+export function PlainMarkdown({ source, skipHeading }: { source: string; skipHeading?: string }) {
+  const nodes: ReactNode[] = parseBlocks(source, skipHeading).map((block, index) => {
+    if (block.kind === 'heading') return <h3 key={index}>{renderInline(block.text)}</h3>;
+    if (block.kind === 'list') {
+      return (
+        <ul key={index}>
+          {block.items.map((item, itemIndex) => (
+            <li key={itemIndex}>{renderInline(item)}</li>
+          ))}
+        </ul>
+      );
+    }
+    return <p key={index}>{renderInline(block.text)}</p>;
+  });
+  return <div className="td-prose">{nodes}</div>;
+}

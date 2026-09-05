@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Tanduna — Give your ideas a team</title>
+<meta name="description" content="Tanduna lets contributors dedicate bounded Codex or Claude Code capacity to public or private projects. Maintainers dispatch eligible work automatically on personal, team or hosted runners, and a person reviews every result.">
+<style>
+:root{--bg:#0d1117;--bg-2:#121922;--surface:#182029;--surface-2:#1f2a35;--border:#2c3844;--text:#e9eef3;--text-2:#b9c3cd;--text-3:#8a97a5;--accent:#f2b544;--accent-ink:#1a1206;--success:#5fd49b;--warning:#f0a95b;--danger:#f2777a;--info:#82b9ff;--serif:"IBM Plex Serif",Georgia,"Times New Roman",serif;--sans:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--r:10px;--wrap:1200px}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);min-width:320px}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:var(--serif);font-weight:500;line-height:1.15;margin:0 0 .5em;letter-spacing:-.01em;overflow-wrap:anywhere}
+h1{font-size:clamp(2rem,5vw,3.5rem)}h2{font-size:clamp(1.55rem,3.2vw,2.35rem)}h3{font-size:1.15rem}
+p{margin:0 0 1em;overflow-wrap:anywhere}
+a{color:var(--accent)}
+svg{max-width:100%}
+.mono{font-family:var(--mono);font-size:.86em}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.skip{position:absolute;left:8px;top:-60px;background:var(--accent);color:var(--accent-ink);padding:8px 12px;z-index:100;border-radius:6px;font-weight:600}.skip:focus{top:8px}
+.wrap{width:min(100% - 40px,var(--wrap));margin-inline:auto;min-width:0}
+.nav{position:sticky;top:0;z-index:50;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+.nav .wrap{display:flex;align-items:center;gap:12px 20px;min-height:60px;flex-wrap:wrap;padding-block:8px}
+.brand{display:inline-flex;align-items:center;gap:8px;font-family:var(--serif);font-weight:600;letter-spacing:.12em;text-decoration:none;color:var(--text)}
+.mark{color:var(--accent);flex:none}
+.nav ul{display:flex;gap:4px 18px;list-style:none;margin:0 0 0 auto;padding:0;flex-wrap:wrap}
+.nav ul a{color:var(--text-2);text-decoration:none;font-size:.9rem;padding:6px 0;display:inline-block}.nav ul a:hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 18px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font:600 .95rem var(--sans);text-decoration:none;cursor:pointer;min-height:44px;text-align:center}
+.btn:hover{border-color:var(--text-3)}
+.btn-primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.eyebrow{font:500 .75rem/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin:0 0 12px}
+.lede{color:var(--text-2);font-size:1.05rem;max-width:70ch}
+.hero{padding:64px 0 48px;border-bottom:1px solid var(--border);background:radial-gradient(60% 80% at 85% 15%,rgba(242,181,68,.09),transparent 60%)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:40px;align-items:center}
+.hero .lede{font-size:1.15rem}
+.hero-ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px}
+.pill{display:inline-block;font:500 .72rem/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);border:1px solid rgba(242,181,68,.45);border-radius:999px;padding:7px 11px;margin-bottom:18px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:28px 0 0;padding:0;list-style:none}
+.facts li{border-top:2px solid var(--border);padding-top:8px;font-size:.85rem;color:var(--text-3)}
+.facts b{display:block;color:var(--text);font-size:.92rem}
+.mech{margin:0;min-width:0}
+.mech svg{width:100%;height:auto;display:block}
+.mech text{font:10.5px var(--mono);fill:var(--text-2)}
+.mech .t1{font:600 13px var(--serif);fill:var(--text)}
+.mech .t3{fill:var(--text-3)}
+.mech .box{fill:var(--surface);stroke:var(--border)}
+.mech .core{fill:var(--surface-2);stroke:var(--accent);stroke-width:2}
+.mech .link{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:6 6;animation:flow 1.6s linear infinite}
+.mech .out{stroke:var(--success);stroke-width:1.5}
+@keyframes flow{to{stroke-dashoffset:-24}}
+.mech figcaption{font-size:.8rem;color:var(--text-3);margin-top:8px}
+.section{padding:64px 0}
+.band{background:var(--bg-2);border-block:1px solid var(--border)}
+.section-head{max-width:78ch;margin-bottom:32px}
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;counter-reset:step}
+.how>div{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;min-width:0}
+.how>div::before{counter-increment:step;content:"0" counter(step);font:500 .8rem var(--mono);color:var(--accent);display:block;margin-bottom:10px}
+.how p{color:var(--text-2);margin:0;font-size:.95rem}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.list li{display:grid;grid-template-columns:14px 1fr;gap:10px;color:var(--text-2)}
+.list li::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--accent);margin-top:8px}
+.list.goal li::before{background:var(--success)}.list.go li::before{background:var(--info)}
+.list b{color:var(--text)}
+.guard{margin-top:28px;padding:20px;border:1px dashed var(--border);border-radius:var(--r)}
+.guard .list{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.preview-head{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end;margin-bottom:24px}
+.notice{padding:16px;border:1px solid var(--warning);border-radius:var(--r);color:var(--text-2)}
+.shell{border:1px solid var(--border);border-radius:14px;background:var(--surface);overflow:hidden}
+.proj{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+.proj .eyebrow{margin:0 0 4px}
+.proj-name{font-family:var(--serif);font-size:1.25rem;font-weight:600;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.runner{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-left:auto}
+.proj .help{flex-basis:100%;margin:0}
+.switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;font-size:.9rem;margin:0}
+.switch input{appearance:none;-webkit-appearance:none;width:44px;height:24px;border-radius:12px;background:var(--border);margin:0;position:relative;transition:background .2s;cursor:pointer;flex:none}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.switch input:checked{background:var(--success)}.switch input:checked::after{transform:translateX(20px)}
+.demo-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;padding:20px;border-bottom:1px solid var(--border)}
+.task-title{font-size:1.2rem;margin:0}
+.task dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:.9rem;margin:12px 0 0}
+.task dt{color:var(--text-3)}.task dd{margin:0;color:var(--text-2)}
+.stepper{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;counter-reset:s}
+.stepper li{counter-increment:s;font-size:.8rem;color:var(--text-3);padding-top:10px;border-top:3px solid var(--border);overflow-wrap:anywhere}
+.stepper li::before{content:counter(s);display:block;font:500 .72rem var(--mono);margin-bottom:2px}
+.stepper li.is-done{border-color:var(--success);color:var(--text-2)}
+.stepper li.is-active{border-color:var(--accent);color:var(--text);font-weight:600}
+.demo-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.stage-col{padding:20px;border-right:1px solid var(--border);min-width:0}
+.trail-col{padding:20px;background:var(--bg-2);min-width:0}
+.role{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:.85rem;color:var(--text-3);margin-bottom:8px}
+.role b{color:var(--accent);font:500 .72rem var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.stage-title{font-size:1.4rem;margin:0 0 6px}
+.stage-text{color:var(--text-2)}
+.error{color:var(--danger);font-weight:600;margin:0 0 10px}.error:empty{margin:0}
+.panel{margin-top:8px}
+fieldset{border:0;padding:0;margin:0 0 16px;min-width:0}
+legend,.lab,label{display:block;font-weight:600;font-size:.9rem;margin-bottom:8px}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.choice{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start;border:1px solid var(--border);border-radius:8px;padding:10px 12px;cursor:pointer;background:var(--bg);font-weight:600;margin:0;min-width:0}
+.choice input{margin:4px 0 0;accent-color:var(--accent)}
+.choice small{display:block;color:var(--text-3);font-size:.78rem;font-weight:400}
+.choice.is-checked{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.field{margin-bottom:16px;min-width:0}
+.input{width:100%;max-width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font:1rem var(--mono);min-height:44px}
+.input:focus{border-color:var(--accent)}
+.help{color:var(--text-3);font-size:.85rem;margin:8px 0 0}
+.scope-line{color:var(--text-2);margin:0}
+.consent{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-weight:400;font-size:.9rem;margin:0 0 16px;cursor:pointer}
+.consent input{margin:3px 0 0;width:18px;height:18px;accent-color:var(--accent)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 8px}
+.reason{color:var(--warning);font-size:.85rem;margin:0}.reason:empty{display:none}
+.secondary{margin-top:20px;padding-top:16px;border-top:1px dashed var(--border);display:grid;gap:12px}
+.sec-item{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.sec-item .help{flex-basis:100%;margin:0}
+.who-acts{font:500 .7rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+.tag{display:inline-block;font:500 .72rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-2);background:var(--bg)}
+.tag:empty{display:none}
+.tag.ok,.tag[data-status=completed]{color:var(--success);border-color:var(--success)}
+.tag.warn,.tag[data-status=queued],.tag[data-status=changes_requested]{color:var(--warning);border-color:var(--warning)}
+.tag.review,.tag[data-status=review],.tag[data-status=pledged]{color:var(--accent);border-color:var(--accent)}
+.tag[data-status=running]{color:var(--info);border-color:var(--info)}
+.blk-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.blk-head b{font-family:var(--serif);font-size:1.05rem}
+.trail{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.trail-item{display:grid;grid-template-columns:auto auto 1fr;gap:10px;align-items:start;font-size:.9rem;color:var(--text-2);padding:6px 0;border-bottom:1px solid var(--border)}
+.trail-item .num{color:var(--text-3)}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:7px}
+.txt{overflow-wrap:anywhere;min-width:0}
+.result{margin-top:20px;padding:16px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface)}
+.result-title{font-family:var(--serif);font-size:1.1rem;margin:0 0 4px}
+.usage{display:grid;gap:8px;margin-top:12px}
+.usage-row{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;font-size:.85rem;color:var(--text-3)}
+.bar{height:8px;border-radius:4px;background:var(--border);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .4s}
+.val{font-family:var(--mono);color:var(--text-2);overflow-wrap:anywhere}
+.aud{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.aud>div,.tier{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:20px;min-width:0}
+.aud h3,.tier h3{margin:12px 0 6px}
+.aud p,.tier p{color:var(--text-2);margin:0;font-size:.95rem}
+.model{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px}
+.tiers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.price{font:500 .75rem var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--success)}
+.price.plan{color:var(--warning)}
+.foot-note{color:var(--text-3);font-size:.9rem;margin:16px 0 0}
+.never{list-style:none;margin:0;padding:20px;border:1px solid var(--border);border-radius:var(--r);background:var(--bg);display:grid;gap:10px;align-content:start}
+.never li{display:grid;grid-template-columns:18px 1fr;gap:10px;color:var(--text-2);font-size:.95rem}
+.never li:not(:first-child)::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);margin-top:9px;justify-self:center}
+.never h3{margin:0}
+.next{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.invite{margin-top:40px;padding:32px;border:1px solid var(--accent);border-radius:14px;background:linear-gradient(135deg,rgba(242,181,68,.1),transparent 60%)}
+.invite .big{font-family:var(--serif);font-size:clamp(1.4rem,3vw,2rem);line-height:1.2;margin-bottom:12px}
+.invite p{color:var(--text-2);max-width:70ch}
+footer{padding:40px 0;border-top:1px solid var(--border);color:var(--text-3);font-size:.85rem}
+footer p{max-width:90ch}
+@media(max-width:1000px){.hero .wrap,.demo-top,.demo-grid,.model,.next,.tiers{grid-template-columns:1fr}.aud,.how,.guard .list{grid-template-columns:repeat(2,minmax(0,1fr))}.stage-col{border-right:0;border-bottom:1px solid var(--border)}}
+@media(max-width:640px){.nav{position:static}.aud,.how,.guard .list,.facts{grid-template-columns:1fr}.section{padding:44px 0}.hero{padding:40px 0 32px}.stepper{gap:4px}.stepper li{font-size:.72rem}.wrap{width:min(100% - 28px,var(--wrap))}.proj,.stage-col,.trail-col,.demo-top{padding:14px}.invite{padding:20px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+@media print{:root{--bg:#fff;--bg-2:#fff;--surface:#fff;--surface-2:#f2f2f2;--border:#999;--text:#000;--text-2:#222;--text-3:#444;--accent:#6b4d00;--success:#0a6b3a;--warning:#8a4b00;--danger:#a11;--info:#004b99}.nav,.skip,.btn,.hero-ctas{display:none!important}.hero,.invite{background:none}.section{padding:24px 0}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Primary">
+  <div class="wrap">
+    <a class="brand" href="#top"><svg class="mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4.5 5.5h15M12 5.5v14.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg> Tanduna</a>
+    <ul>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#preview">Preview</a></li>
+      <li><a href="#who">Who it's for</a></li>
+      <li><a href="#model">Model</a></li>
+      <li><a href="#next">Next steps</a></li>
+    </ul>
+    <a class="btn btn-primary" href="#preview">Explore the product</a>
+  </div>
+</nav>
+
+<main id="main">
+
+<!-- HERO -->
+<section class="hero" id="top" aria-labelledby="hero-h">
+  <div class="wrap">
+    <div>
+      <span class="pill">Shared agent capacity for projects</span>
+      <h1 id="hero-h">Give your ideas a team.</h1>
+      <p class="lede">Tanduna lets you dedicate agent capacity to the projects you care about, public or private. Set a Codex or Claude Code allowance for a project, choose where it runs (your computer, a team runner or a hosted VM), and eligible work starts automatically within your limits. Every result comes back as a change a person can review.</p>
+      <div class="hero-ctas"><a class="btn btn-primary" href="#preview">Explore the product</a><a class="btn" href="#how">How it works</a></div>
+      <ul class="facts" aria-label="Key principles">
+        <li><b>Contribute with your own agent</b>Dedicate a token and time allowance to a project. Nothing is transferred.</li>
+        <li><b>Authorize once, work runs automatically</b>Maintainers dispatch eligible tasks to your runner, or they queue until it is back.</li>
+        <li><b>Every result is reviewable</b>Draft pull requests that a maintainer accepts or sends back. Nothing merges by itself.</li>
+      </ul>
+    </div>
+    <figure class="mech">
+      <svg viewBox="0 0 520 420" role="img" aria-labelledby="mech-t mech-d">
+        <title id="mech-t">The shared-project mechanism</title>
+        <desc id="mech-d">Several contributors each dedicate a capped allowance of their own agent to one project. The project dispatches eligible work and a draft pull request comes back for maintainer review.</desc>
+        <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="var(--success)"/></marker></defs>
+        <line class="link" x1="150" y1="96" x2="214" y2="164"/>
+        <line class="link" x1="370" y1="96" x2="306" y2="164"/>
+        <line class="link" x1="150" y1="324" x2="214" y2="256"/>
+        <line class="out" x1="306" y1="256" x2="370" y2="324" marker-end="url(#arr)"/>
+        <circle class="core" cx="260" cy="210" r="72"/>
+        <text class="t1" x="260" y="200" text-anchor="middle">Project</text>
+        <text x="260" y="218" text-anchor="middle">Shared capacity</text>
+        <text class="t3" x="260" y="234" text-anchor="middle">Reviewed work</text>
+        <rect class="box" x="10" y="24" width="192" height="72" rx="8"/>
+        <text x="22" y="46">Contributor A · Codex</text>
+        <text class="t3" x="22" y="64">My computer · queues</text>
+        <text x="22" y="82">≤ 80k tokens · 45 min</text>
+        <rect class="box" x="318" y="24" width="192" height="72" rx="8"/>
+        <text x="330" y="46">Contributor B · Claude</text>
+        <text class="t3" x="330" y="64">Team runner</text>
+        <text x="330" y="82">≤ 100k tokens · 60 min</text>
+        <rect class="box" x="10" y="324" width="192" height="72" rx="8"/>
+        <text x="22" y="346">Contributor C · Claude</text>
+        <text class="t3" x="22" y="364">Dedicated hosted VM</text>
+        <text x="22" y="382">≤ 50k tokens · 30 min</text>
+        <rect class="box" x="318" y="324" width="192" height="72" rx="8"/>
+        <text x="330" y="346">Draft pull request</text>
+        <text class="t3" x="330" y="364">Maintainer reviews it</text>
+        <text class="t3" x="330" y="382">No automatic merge</text>
+      </svg>
+      <figcaption>Bounded allowances flow into one project; reviewed work flows out.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- HOW -->
+<section class="section" id="how" aria-labelledby="how-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">How it works</p>
+      <h2 id="how-h">One loop: commit, dispatch, run, review.</h2>
+      <p class="lede">A contributor authorizes a project allowance once: an agent, a runner, and token and runtime ceilings. Within it, maintainers can dispatch as many eligible tasks as fit. Each dispatch carries a task-specific authorization tied to a task revision, and the project keeps the results and the record.</p>
+    </div>
+    <div class="how">
+      <div><h3>Commit</h3><p>A contributor picks an agent (Codex or Claude Code), where it runs, and token and runtime ceilings for a project. That project allowance is authorized once. Each eligible task the maintainers dispatch gets its own task-revision authorization derived from it, and the allowance can be revoked before a run starts.</p></div>
+      <div><h3>Dispatch</h3><p>When a maintainer dispatches an eligible task, the run starts automatically on the chosen runner. If a personal machine is offline, the run queues and starts by itself, once, when it reconnects. Team runners or isolated hosted VMs are alternate execution locations.</p></div>
+      <div><h3>Run</h3><p>The agent works inside the ceilings using accounts configured once in the chosen execution environment, through the authentication each provider supports. Personal-runner credentials stay in contributor-controlled environments. Hosted runners use separately authorized API or service identities configured for that environment. Tanduna does not import browser cookies or personal subscription sessions. Every run is scoped to its task and allowance. Not every consumer subscription can run on a hosted runner.</p></div>
+      <div><h3>Review</h3><p>Work comes back as reviewable changes, a draft pull request. A maintainer accepts the contribution or requests changes. Nothing merges or deploys by itself; the team keeps the merge.</p></div>
+    </div>
+    <div class="guard">
+      <ul class="list">
+        <li><span><b>Not a transfer.</b> Ceilings cap work under the contributor's own plan; nothing moves between accounts and nothing is resold.</span></li>
+        <li><span><b>One model, public or private.</b> Visibility, membership, scoped tasks, runner ownership and review are configured per project.</span></li>
+        <li><span><b>Free to participate.</b> Projects and organizations pay for parallel capacity, controls and hosted runtime.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- PREVIEW -->
+<section class="section band" id="preview" aria-labelledby="preview-h">
+  <div class="wrap">
+    <div class="preview-head">
+      <div class="section-head" style="margin-bottom:0">
+        <p class="eyebrow">Interactive product preview · example project</p>
+        <h2 id="preview-h">Commit capacity, watch it dispatch, review the result.</h2>
+        <p class="lede">A guided walkthrough of one task on an example project. Interactive preview using example data. No real accounts or agents are connected.</p>
+      </div>
+    </div>
+    <div id="demo-unavailable" class="notice" hidden>The interactive preview could not load. The rest of this page still describes the product.</div>
+    <div id="demo-shell" class="shell">
+      <div class="proj">
+        <div>
+          <p class="eyebrow">Example project</p>
+          <div class="proj-name"><span id="demo-project-name">Project</span><span class="tag" id="demo-visibility"></span></div>
+        </div>
+        <div class="runner">
+          <label class="switch" for="runner-toggle"><input type="checkbox" id="runner-toggle" role="switch" checked aria-describedby="runner-note"><span id="runner-label">My computer available</span></label>
+          <span class="tag ok" id="runner-state">Online</span>
+          <button type="button" class="btn" id="btn-reset">Reset preview</button>
+        </div>
+        <p class="help" id="runner-note">Switch off to see accepted work queue while your computer is offline, then switch on to watch it start by itself.</p>
+      </div>
+      <div class="demo-top">
+        <div class="task">
+          <div class="blk-head"><span class="mono" id="task-id">AST-42 · rev 1</span><span class="tag" id="task-status" data-status="open">Open</span></div>
+          <h3 class="task-title" id="task-title">Multilingual customer portal</h3>
+          <dl>
+            <dt>Commitment</dt><dd id="task-contrib">No commitment yet</dd>
+            <dt>Agent</dt><dd id="task-agent">—</dd>
+            <dt>Runner</dt><dd id="task-runner">—</dd>
+            <dt>Tokens</dt><dd id="task-tokens">—</dd>
+            <dt>Runtime</dt><dd id="task-minutes">—</dd>
+          </dl>
+        </div>
+        <div>
+          <div class="blk-head"><b>Task lifecycle</b><span class="mono">5 stages</span></div>
+          <ol id="stepper" class="stepper" aria-label="Task lifecycle">
+            <li>Commit</li><li>Accept</li><li>Run</li><li>Review</li><li>Record</li>
+          </ol>
+          <p class="help">Each stage is a real decision by a contributor, a maintainer or a runner. The page shows who acts and what the ceilings allow.</p>
+        </div>
+      </div>
+      <div class="demo-grid">
+        <div class="stage-col">
+          <p class="role"><b id="role-name">Contributor</b><span id="role-does">commits capacity</span></p>
+          <h3 class="stage-title" id="stage-title" tabindex="-1">Commit capacity to AST-42</h3>
+          <p class="stage-text" id="stage-text">Choose an agent, where it runs, and the ceilings. The moment a maintainer accepts, the run starts automatically inside those limits.</p>
+          <p class="error" id="demo-error" role="alert"></p>
+          <p class="sr-only" id="demo-status" role="status" aria-live="polite"></p>
+          <form id="pledge-form" class="panel" novalidate aria-labelledby="stage-title">
+            <fieldset>
+              <legend>Agent</legend>
+              <div class="choices">
+                <label class="choice"><input type="radio" name="agent" value="Codex"><span>Codex<small>Uses the OpenAI account on the runner</small></span></label>
+                <label class="choice is-checked"><input type="radio" name="agent" value="Claude Code" checked><span>Claude Code<small>Uses the Anthropic account on the runner</small></span></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Where it runs</legend>
+              <div class="choices">
+                <label class="choice is-checked"><input type="radio" name="device" value="personal" checked><span>My computer<small>Offline means the run queues</small></span></label>
+                <label class="choice"><input type="radio" name="device" value="team"><span>Team runner<small>Owned by the project or organization</small></span></label>
+                <label class="choice"><input type="radio" name="device" value="hosted"><span>Dedicated hosted VM<small>Concept: isolated, configured once</small></span></label>
+              </div>
+            </fieldset>
+            <div class="grid-2">
+              <div class="field">
+                <label for="max-tokens">Token ceiling</label>
+                <input class="input" id="max-tokens" name="tokens" type="number" inputmode="numeric" min="1" max="1000000000000" step="1" value="100000" aria-describedby="tokens-help">
+                <p class="help" id="tokens-help"><span class="mono" id="tokens-pretty">100,000 tokens</span>. A whole number from 1 to 1,000,000,000,000; the example run uses 42,000 tokens and 12 minutes, so a lower ceiling stops it short. Counted against <b id="tokens-agent">Claude Code</b>’s <span id="tokens-provider">that runner</span>. A limit, not a transfer; your plan's quotas still apply.</p>
+              </div>
+              <div class="field">
+                <label for="max-minutes">Runtime ceiling (minutes)</label>
+                <input class="input" id="max-minutes" name="minutes" type="number" inputmode="numeric" min="1" max="120" step="1" value="60" aria-describedby="minutes-help">
+                <p class="help" id="minutes-help">1 to 120 minutes. Independent of tokens: the run stops at whichever ceiling comes first.</p>
+              </div>
+            </div>
+            <div class="field">
+              <span class="lab">Permissions for this task</span>
+              <p class="scope-line mono">write: src/i18n, tests · no production access · opens a draft pull request only</p>
+            </div>
+            <label class="consent" for="consent">
+              <input type="checkbox" id="consent" name="consent">
+              <span>I preauthorise <b id="consent-agent">Claude Code</b> on <b id="consent-device">My computer</b> to run automatically for task AST-42 as soon as a maintainer accepts it, within the ceilings and permissions above. I can revoke this until the run starts.</span>
+            </label>
+            <div class="actions">
+              <button type="submit" class="btn btn-primary" id="btn-commit">Commit capacity</button>
+            </div>
+          </form>
+
+          <div id="panel-pledged" class="panel" hidden>
+            <div class="actions">
+              <button type="button" class="btn btn-primary" id="btn-accept">Accept &amp; dispatch</button>
+            </div>
+            <p class="help">One maintainer decision. The run is dispatched to the committed runner automatically; the contributor is not asked to start it.</p>
+          </div>
+
+          <div id="panel-queued" class="panel" hidden>
+            <div class="actions">
+              <button type="button" class="btn btn-primary" id="btn-online">Bring runner online</button>
+            </div>
+            <p class="help">Same as the availability switch above. The queued run starts by itself, once, when the runner reconnects. Revoking while queued means nothing runs on reconnect.</p>
+          </div>
+
+          <div id="panel-running" class="panel" hidden>
+            <div class="actions">
+              <button type="button" class="btn btn-primary" id="btn-complete" aria-describedby="complete-reason">Preview delivered work</button>
+            </div>
+            <p class="reason" id="complete-reason"></p>
+            <p class="help">Shows the example result: three files and twelve checks.</p>
+          </div>
+
+          <div id="panel-review" class="panel" hidden>
+            <div class="actions">
+              <button type="button" class="btn btn-primary" id="btn-approve">Accept contribution</button>
+              <button type="button" class="btn" id="btn-reject">Request changes</button>
+            </div>
+            <p class="help">Accepting records the contribution on the project and on the contributor's record. Merging stays with the team on GitHub.</p>
+          </div>
+
+          <div id="panel-done" class="panel" hidden>
+            <div class="actions">
+              <button type="button" class="btn" id="btn-replay-done">Replay preview</button>
+              <a class="btn" href="#who">See who this is for</a>
+            </div>
+          </div>
+
+          <div id="panel-changes" class="panel" hidden>
+            <div class="actions">
+              <button type="button" class="btn" id="btn-replay-changes">Replay preview</button>
+            </div>
+          </div>
+
+          <div id="panel-other" class="panel" hidden>
+            <p class="help">Stage <span class="mono" id="panel-other-status"></span> is outside the guided walkthrough.</p>
+            <div class="actions">
+              <button type="button" class="btn" id="btn-replay-other">Replay preview</button>
+            </div>
+          </div>
+
+          <div class="secondary" id="secondary-bar">
+            <div class="sec-item" id="sec-withdraw">
+              <span class="who-acts">Contributor</span>
+              <button type="button" class="btn" id="btn-withdraw" aria-describedby="withdraw-reason">Revoke commitment</button>
+              <span class="reason" id="withdraw-reason"></span>
+            </div>
+            <div class="sec-item" id="sec-revise">
+              <span class="who-acts">Maintainer</span>
+              <button type="button" class="btn" id="btn-revise" aria-describedby="revise-reason">Revise task</button>
+              <span class="reason" id="revise-reason"></span>
+              <span class="help">Only before a run starts. Bumps the task revision; any commitment made for the old revision is invalidated and must be given again.</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="trail-col" aria-labelledby="trail-h">
+          <div class="blk-head"><b id="trail-h">Activity trail</b><span class="mono" id="trail-count">0 events</span></div>
+          <ol id="trail" class="trail" aria-label="Activity trail"></ol>
+          <p id="trail-empty" class="help">Nothing yet. Commit capacity to start the trail.</p>
+          <div id="result" class="result" hidden>
+            <div class="blk-head"><b>Delivered work</b><span class="tag" id="result-status" data-status="">Awaiting review</span></div>
+            <p class="result-title" id="result-title">Multilingual customer portal</p>
+            <p class="help">Draft pull request on GitHub · <span id="result-files">3</span> files · <span id="result-checks">12</span> checks passed</p>
+            <div class="usage">
+              <div class="usage-row"><span>Tokens</span><div class="bar"><i id="bar-tokens"></i></div><span class="val" id="usage-tokens">—</span></div>
+              <div class="usage-row"><span>Minutes</span><div class="bar"><i id="bar-minutes"></i></div><span class="val" id="usage-minutes">—</span></div>
+            </div>
+            <p class="help">Sample usage against the ceilings, as a runner would report it. Not provider billing.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHO -->
+<section class="section band" id="who" aria-labelledby="who-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Who it's for</p>
+      <h2 id="who-h">The same loop works for a solo idea and for a company team.</h2>
+      <p class="lede">Public projects need discovery and contribution. Private projects need control and policy. It's one product: visibility, membership, scoped tasks, runner ownership and review, configured per project.</p>
+    </div>
+    <div class="aud">
+      <div><span class="tag">Public</span><h3>Open-source projects</h3><p>Open membership and tasks scoped for outside agents. Contributors commit capacity from their own machines; maintainers keep review and merge, and every accepted contribution builds a record.</p></div>
+      <div><span class="tag">Private</span><h3>Startups</h3><p>A small team with more accepted tasks than people. Allocate a team runner, invite trusted contributors, and get draft pull requests back for review instead of waiting on the next hire.</p></div>
+      <div><span class="tag">Private · organization</span><h3>Large companies</h3><p>Internal projects with organization-owned runners, policies for what agents may touch, and a trail of who committed what. The same loop, inside the company's own controls.</p></div>
+      <div><span class="tag">Public or unlisted</span><h3>Indie builders</h3><p>Ship a side project with your agent and your friends'. Everyone commits within limits; the project keeps the results and the credit.</p></div>
+      <div><span class="tag">Public</span><h3>Communities</h3><p>Civic tools, game mods, research code. Members vote on what matters, then back it with real capacity instead of just enthusiasm.</p></div>
+      <div><span class="tag">Unlisted</span><h3>People with an idea</h3><p>Start an unlisted project with one clear first task. Others can commit an agent run to help you find out whether the idea holds, before anyone is hired.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- MODEL -->
+<section class="section" id="model" aria-labelledby="model-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Business model</p>
+      <h2 id="model-h">Free to participate. Paid for capacity and coordination.</h2>
+      <p class="lede">Following, joining, chatting, voting, inviting and committing your own agent are free. Projects and organizations pay for parallel capacity and control. We don't sell model subscriptions; capacity is the unit, never seats.</p>
+    </div>
+    <div class="model">
+      <div>
+        <div class="tiers">
+          <div class="tier"><span class="price">Free</span><h3>Participation</h3><p>Follow, join, chat, vote, invite, review, and commit capacity from your own computer or your team's runner.</p></div>
+          <div class="tier"><span class="price">Paid by projects</span><h3>Project capacity</h3><p>Concurrent runs, task queues, more active commitments at once, and contribution history across the project.</p></div>
+          <div class="tier"><span class="price">Paid by organizations</span><h3>Coordination controls</h3><p>Runner ownership, policies for agents and write scopes, membership rules and an audit trail for private teams.</p></div>
+          <div class="tier"><span class="price plan">Separately priced</span><h3>Hosted runtime</h3><p>Dedicated hosted VMs configured once and kept available for accepted work. Priced as runtime capacity, not as tokens or subscriptions.</p></div>
+        </div>
+        <p class="foot-note">A future opportunity: sponsored community programs, where a company backs capacity for a public project it depends on.</p>
+      </div>
+      <ul class="never" aria-label="Why projects stay">
+        <li style="grid-template-columns:1fr"><h3>Why projects stay</h3></li>
+        <li>Project context: tasks, scopes and decisions live in one place, so each new task starts informed.</li>
+        <li>Trusted contributor relationships, built on bounded, revocable commitments.</li>
+        <li>Reviewable history: what was dispatched, by whom, and what was accepted.</li>
+        <li>Reusable capacity: an allowance authorized once carries into the next task.</li>
+        
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- NEXT -->
+<section class="section band" id="next" aria-labelledby="next-h">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Pilot and next steps</p>
+      <h2 id="next-h">What the first cohorts should prove, and where the next investment goes.</h2>
+    </div>
+    <div class="next">
+      <div>
+        <h3 style="margin-bottom:14px">Pilot goals</h3>
+        <ul class="list goal">
+          <li><span><b>Repeat use.</b> Projects that come back with a second and third task, and contributors who commit capacity more than once.</span></li>
+          <li><span><b>Accepted contributions.</b> A rising share of delivered runs that maintainers accept rather than send back.</span></li>
+          <li><span><b>Lower review burden.</b> Less maintainer time per accepted pull request, because scope, ceilings and checks arrive with the work.</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-bottom:14px">Where the next investment goes</h3>
+        <ul class="list go">
+          <li><span><b>The integrated run loop.</b> Commit to draft pull request across personal machines, team runners and the first dedicated hosted runners.</span></li>
+          <li><span><b>Product and private-team controls.</b> Project pages, task scoping, runner ownership, policies and audit for organizations.</span></li>
+          <li><span><b>First project cohorts.</b> Open-source, startup and community projects that use the loop repeatedly and shape what capacity is worth paying for.</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="invite">
+      <p class="eyebrow">Let's talk</p>
+      <p class="big">We'd like to discuss building Tanduna with you.</p>
+      <p>Tanduna turns spare agent capacity into reviewed contributions to real projects, with the project as the unit of value. If that's something you want to help build, the walkthrough above is the shortest version of the conversation.</p>
+      <div class="hero-ctas"><a class="btn btn-primary" href="#preview">Explore the product</a><a class="btn" href="#how">How it works</a></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="brand" style="color:var(--text-2)"><svg class="mark" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4.5 5.5h15M12 5.5v14.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg> Tanduna</span>
+    <p>This page describes a product in development. The interactive preview uses example data and connects to no account, provider, runner or service; usage figures are illustrative, not billing.</p>
+    <p>GitHub is a trademark of GitHub, Inc. Codex and Claude Code are named to identify tools a contributor may use; no partnership or endorsement is implied.</p>
+    <p>© 2026 Tanduna</p>
+  </div>
+</footer>
+
+<script src="./demo-model.js"></script>
+<script>
+(function () {
+  'use strict';
+  var g = typeof globalThis !== 'undefined' ? globalThis : window;
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = new Intl.NumberFormat('en-US');
+  var MAX_TOKENS = 1000000000000;
+  var DEVICE = { personal: 'My computer', team: 'Team runner', hosted: 'Dedicated hosted VM' };
+  var PROVIDER = { 'Codex': 'OpenAI account configured on that runner', 'Claude Code': 'Anthropic account configured on that runner' };
+  var STATUS = { open: 'Open', pledged: 'Committed', queued: 'Queued', running: 'Running', review: 'In review', completed: 'Contribution accepted', changes_requested: 'Changes requested' };
+  var RESULT_STATUS = { awaiting_review: 'Awaiting review', accepted: 'Contribution accepted', changes_requested: 'Changes requested' };
+  var STEP_INDEX = { open: 0, pledged: 1, queued: 2, running: 2, review: 3, completed: 4, changes_requested: 4 };
+  var ROLE = {
+    open: ['Contributor', 'commits capacity'],
+    pledged: ['Maintainer', 'accepts and dispatches'],
+    queued: ['Runner', 'waiting to reconnect'],
+    running: ['Runner', 'executing automatically'],
+    review: ['Maintainer', 'reviews delivered work'],
+    completed: ['Project', 'contribution recorded'],
+    changes_requested: ['Maintainer', 'sent back for changes']
+  };
+
+  var shell = $('demo-shell'), unavailable = $('demo-unavailable');
+  function showUnavailable() { if (unavailable) unavailable.hidden = false; if (shell) shell.hidden = true; }
+
+  var engine = g.MultiplayerDemo;
+  if (!engine || typeof engine.createState !== 'function' || typeof engine.transition !== 'function') { showUnavailable(); return; }
+  var state = null;
+  try { state = engine.createState(); } catch (e) { state = null; }
+  if (!state || typeof state !== 'object' || !state.task || !state.project) { showUnavailable(); return; }
+
+  var els = {
+    projectName: $('demo-project-name'), visibility: $('demo-visibility'),
+    runner: $('runner-toggle'), runnerLabel: $('runner-label'), runnerState: $('runner-state'), runnerNote: $('runner-note'),
+    btnReset: $('btn-reset'),
+    taskId: $('task-id'), taskTitle: $('task-title'), taskStatus: $('task-status'), taskContrib: $('task-contrib'), taskAgent: $('task-agent'), taskRunner: $('task-runner'), taskTokens: $('task-tokens'), taskMinutes: $('task-minutes'),
+    steps: Array.prototype.slice.call(document.querySelectorAll('#stepper li')),
+    roleName: $('role-name'), roleDoes: $('role-does'),
+    stageTitle: $('stage-title'), stageText: $('stage-text'),
+    error: $('demo-error'), status: $('demo-status'),
+    form: $('pledge-form'), tokens: $('max-tokens'), minutes: $('max-minutes'), consent: $('consent'),
+    tokensPretty: $('tokens-pretty'), tokensAgent: $('tokens-agent'), tokensProvider: $('tokens-provider'), consentAgent: $('consent-agent'), consentDevice: $('consent-device'),
+    panelPledged: $('panel-pledged'), panelQueued: $('panel-queued'), panelRunning: $('panel-running'), panelReview: $('panel-review'), panelDone: $('panel-done'), panelChanges: $('panel-changes'), panelOther: $('panel-other'), panelOtherStatus: $('panel-other-status'),
+    btnAccept: $('btn-accept'), btnOnline: $('btn-online'), btnComplete: $('btn-complete'), completeReason: $('complete-reason'),
+    btnApprove: $('btn-approve'), btnReject: $('btn-reject'),
+    btnReplayDone: $('btn-replay-done'), btnReplayChanges: $('btn-replay-changes'), btnReplayOther: $('btn-replay-other'),
+    secondary: $('secondary-bar'), secWithdraw: $('sec-withdraw'), btnWithdraw: $('btn-withdraw'), withdrawReason: $('withdraw-reason'), btnRevise: $('btn-revise'), reviseReason: $('revise-reason'),
+    trail: $('trail'), trailEmpty: $('trail-empty'), trailCount: $('trail-count'),
+    result: $('result'), resultTitle: $('result-title'), resultFiles: $('result-files'), resultChecks: $('result-checks'), resultStatus: $('result-status'),
+    usageTokens: $('usage-tokens'), usageMinutes: $('usage-minutes'), barTokens: $('bar-tokens'), barMinutes: $('bar-minutes')
+  };
+
+  function pledgeOf() { return state && state.pledge && typeof state.pledge === 'object' ? state.pledge : null; }
+  function isOnline() { return !(state && state.runner && state.runner.online === false); }
+  function checkedValue(name, fallback) { var r = els.form.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : fallback; }
+  function formAgent() { return checkedValue('agent', 'Claude Code'); }
+  function formDevice() { return checkedValue('device', 'personal'); }
+  function deviceLabel(d) { return DEVICE[d] || String(d); }
+  function humanNum(v) { var n = Number(v); return Number.isFinite(n) ? fmt.format(n) : '—'; }
+  function pct(a, b) { if (!b || b <= 0) return 0; return Math.max(0, Math.min(100, Math.round(a / b * 100))); }
+
+  function setError(msg) { els.error.textContent = msg || ''; }
+
+  function kindColor(k) {
+    if (/approve|accepted|complete|deliver|success|done/.test(k)) return 'var(--success)';
+    if (/reject|changes|error|fail|withdraw|revoke|revise|reset/.test(k)) return 'var(--danger)';
+    if (/run|dispatch|start|queue|offline|online|runner/.test(k)) return 'var(--warning)';
+    if (/pledge|commit|accept/.test(k)) return 'var(--accent)';
+    return 'var(--text-3)';
+  }
+
+  function stageCopy(status, ctx) {
+    switch (status) {
+      case 'open':
+        return { title: 'Commit capacity to ' + ctx.taskId, text: 'Choose an agent, where it runs, and the ceilings. The moment a maintainer accepts, the run starts automatically inside those limits. You will not be asked again.' };
+      case 'pledged':
+        return { title: 'Committed. Waiting for a maintainer.', text: ctx.agent + ' on ' + ctx.device + ' is preauthorised for ' + ctx.taskId + ' rev ' + ctx.rev + ': up to ' + ctx.tokens + ' tokens and ' + ctx.minutes + ' minutes, write scope src/i18n and tests. Accepting dispatches the run to that runner automatically.' };
+      case 'queued':
+        return { title: 'Accepted and queued.', text: ctx.device + ' is offline, so the dispatched run is waiting. It starts by itself when the runner reconnects, still capped at ' + ctx.tokens + ' tokens and ' + ctx.minutes + ' minutes. Until then the contributor can still revoke.' };
+      case 'running':
+        return ctx.online
+          ? { title: 'Running automatically on ' + ctx.device + '.', text: 'Accepted and dispatched in one step; no second click from the contributor. ' + ctx.agent + ' is working inside the ceilings with the account already configured on that runner. When it delivers, draft changes land here for review.' }
+          : { title: 'Running. Runner out of contact.', text: ctx.device + ' has gone offline, so the run status is unconfirmed. This page cannot tell whether execution is continuing; no cancellation has been recorded, and the ceilings still cap any work in progress. Status and delivery can be confirmed once the runner reconnects.' };
+      case 'review': {
+        var r = state.result || {};
+        return { title: 'Delivered work is ready for review.', text: 'Draft changes arrived from ' + ctx.device + ': ' + humanNum(r.files) + ' files, ' + humanNum(r.checks) + ' checks passed, ' + humanNum(r.minutesUsed) + ' of ' + ctx.minutes + ' minutes and ' + humanNum(r.tokensUsed) + ' of ' + ctx.tokens + ' tokens used. A maintainer accepts the contribution or requests changes. Nothing merges by itself.' };
+      }
+      case 'completed':
+        return { title: 'Contribution accepted.', text: 'Recorded on ' + ctx.project + ' and on the contributor\u2019s record. The draft pull request remains on GitHub for the team to merge when they decide. Nothing was deployed.' };
+      case 'changes_requested':
+        return { title: 'Changes requested.', text: 'The draft stays on GitHub with the review notes. The contributor can commit a new run against the updated task, and the project decides again.' };
+      default:
+        return { title: 'Stage: ' + status, text: 'This stage is not part of the guided walkthrough. Reset to replay.' };
+    }
+  }
+
+  function renderTrail() {
+    var events = Array.isArray(state.events) ? state.events : [];
+    els.trail.textContent = '';
+    events.forEach(function (ev, i) {
+      var li = document.createElement('li');
+      li.className = 'trail-item';
+      var kind = ev && typeof ev.kind === 'string' ? ev.kind.toLowerCase().replace(/[^a-z0-9_-]/g, '') : '';
+      li.setAttribute('data-kind', kind);
+      var num = document.createElement('span'); num.className = 'num mono'; num.textContent = (i + 1 < 10 ? '0' : '') + (i + 1);
+      var dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = kindColor(kind);
+      var txt = document.createElement('span'); txt.className = 'txt'; txt.textContent = ev && ev.label != null ? String(ev.label) : '';
+      li.appendChild(num); li.appendChild(dot); li.appendChild(txt);
+      els.trail.appendChild(li);
+    });
+    els.trailEmpty.hidden = events.length > 0;
+    els.trailCount.textContent = events.length + (events.length === 1 ? ' event' : ' events');
+  }
+
+  function renderResult(pledge) {
+    var r = state.result;
+    if (!r || typeof r !== 'object') { els.result.hidden = true; return; }
+    els.result.hidden = false;
+    els.resultTitle.textContent = r.title ? String(r.title) : 'Delivered work';
+    els.resultFiles.textContent = humanNum(r.files);
+    els.resultChecks.textContent = humanNum(r.checks);
+    var maxT = pledge ? Number(pledge.maxTokens) : 0, maxM = pledge ? Number(pledge.minutes) : 0;
+    var uT = Number(r.tokensUsed) || 0, uM = Number(r.minutesUsed) || 0;
+    els.usageTokens.textContent = fmt.format(uT) + ' / ' + (maxT > 0 ? fmt.format(maxT) : '—');
+    els.usageMinutes.textContent = fmt.format(uM) + ' / ' + (maxM > 0 ? fmt.format(maxM) : '—') + ' min';
+    els.barTokens.style.width = pct(uT, maxT) + '%';
+    els.barMinutes.style.width = pct(uM, maxM) + '%';
+    var st = typeof r.status === 'string' ? r.status : '';
+    els.resultStatus.textContent = RESULT_STATUS[st] || st || 'Delivered';
+    els.resultStatus.className = 'tag ' + (st === 'accepted' ? 'ok' : st === 'changes_requested' ? 'warn' : 'review');
+  }
+
+  function syncChoiceClasses() {
+    Array.prototype.forEach.call(els.form.querySelectorAll('.choice'), function (label) {
+      var input = label.querySelector('input');
+      label.classList.toggle('is-checked', !!(input && input.checked));
+    });
+  }
+
+  function syncFormCopy() {
+    var a = formAgent(), d = formDevice();
+    els.consentAgent.textContent = a;
+    els.consentDevice.textContent = deviceLabel(d);
+    els.tokensAgent.textContent = a;
+    els.tokensProvider.textContent = PROVIDER[a] || 'account configured on that runner';
+    var n = Number(els.tokens.value);
+    els.tokensPretty.textContent = els.tokens.value.trim() !== '' && Number.isFinite(n) && n > 0 ? fmt.format(n) + ' tokens' : 'Enter a whole number of tokens';
+    syncChoiceClasses();
+  }
+
+  function ensureFocus(prev) {
+    if (!prev || prev === document.body) return;
+    var visible = prev.isConnected && !prev.disabled && prev.offsetParent !== null && !prev.closest('[hidden]');
+    if (!visible) { try { els.stageTitle.focus({ preventScroll: true }); } catch (e) { els.stageTitle.focus(); } }
+  }
+
+  function render() {
+    var prev = document.activeElement;
+    var task = state.task || {}, pledge = pledgeOf();
+    var status = typeof task.status === 'string' ? task.status : 'open';
+    var online = isOnline();
+    var device = pledge && pledge.device ? pledge.device : formDevice();
+    var agent = pledge && pledge.agent ? String(pledge.agent) : formAgent();
+    var dLabel = deviceLabel(device);
+
+    els.projectName.textContent = state.project && state.project.name ? String(state.project.name) : 'Project';
+    els.visibility.textContent = state.project && state.project.visibility ? String(state.project.visibility) : '';
+
+    els.runner.checked = online;
+    els.runnerLabel.textContent = device === 'hosted' ? 'Hosted availability scenario' : dLabel + ' available';
+    els.runnerState.textContent = online ? 'Online' : 'Offline';
+    els.runnerState.className = 'tag ' + (online ? 'ok' : 'warn');
+    els.runnerNote.textContent = device === 'hosted'
+      ? 'Toggle availability to simulate a hosted outage. Hosted runners target continuous availability; this preview does not guarantee uptime.'
+      : device === 'team'
+        ? 'Switch off to see how accepted work waits for the team runner, then switch on to watch it start by itself.'
+        : 'Switch off to see accepted work queue while your computer is offline, then switch on to watch it start by itself.';
+
+    els.taskId.textContent = String(task.id || '') + ' · rev ' + String(task.revision != null ? task.revision : '—');
+    els.taskTitle.textContent = task.title ? String(task.title) : '';
+    els.taskStatus.textContent = STATUS[status] || status;
+    els.taskStatus.setAttribute('data-status', status);
+    els.taskContrib.textContent = pledge ? 'Committed for rev ' + String(pledge.taskRevision != null ? pledge.taskRevision : task.revision) : 'No commitment yet';
+    els.taskAgent.textContent = pledge ? agent + ' · ' + (PROVIDER[agent] || 'account configured on that runner') : '—';
+    els.taskRunner.textContent = pledge ? dLabel + ' · ' + (online ? 'online' : 'offline') : '—';
+    els.taskTokens.textContent = pledge ? '≤ ' + humanNum(pledge.maxTokens) + ' tokens' : '—';
+    els.taskMinutes.textContent = pledge ? '≤ ' + humanNum(pledge.minutes) + ' min' : '—';
+
+    var idx = Object.prototype.hasOwnProperty.call(STEP_INDEX, status) ? STEP_INDEX[status] : -1;
+    els.steps.forEach(function (li, i) {
+      li.classList.toggle('is-done', idx > i || status === 'completed');
+      li.classList.toggle('is-active', i === idx && status !== 'completed');
+      if (i === idx && status !== 'completed') li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+    });
+
+    var role = ROLE[status] || ['Preview', 'stage ' + status];
+    els.roleName.textContent = role[0];
+    els.roleDoes.textContent = role[1];
+
+    var ctx = {
+      taskId: String(task.id || ''), rev: String(task.revision != null ? task.revision : ''),
+      project: els.projectName.textContent, agent: agent, device: dLabel, online: online,
+      tokens: pledge ? humanNum(pledge.maxTokens) : '—', minutes: pledge ? humanNum(pledge.minutes) : '—'
+    };
+    var copy = stageCopy(status, ctx);
+    els.stageTitle.textContent = copy.title;
+    els.stageText.textContent = copy.text;
+
+    var panels = { open: els.form, pledged: els.panelPledged, queued: els.panelQueued, running: els.panelRunning, review: els.panelReview, completed: els.panelDone, changes_requested: els.panelChanges };
+    var known = Object.prototype.hasOwnProperty.call(panels, status);
+    Object.keys(panels).forEach(function (k) { panels[k].hidden = k !== status; });
+    els.panelOther.hidden = known;
+    if (!known) els.panelOtherStatus.textContent = status;
+
+    els.btnComplete.disabled = !online;
+    els.completeReason.textContent = online ? '' : 'Runner offline. Run status is unconfirmed until ' + dLabel + ' reconnects; no cancellation has been recorded.';
+
+    var showBar = status === 'open' || status === 'pledged' || status === 'queued' || status === 'running';
+    els.secondary.hidden = !showBar;
+    els.secWithdraw.hidden = status === 'open';
+    if (status === 'running') {
+      els.btnWithdraw.disabled = true;
+      els.withdrawReason.textContent = 'Not available during a run. The token and runtime ceilings cap how far it can go.';
+      els.btnRevise.disabled = true;
+      els.reviseReason.textContent = 'Not available once a run has started. Tasks are revised before execution.';
+    } else {
+      els.btnWithdraw.disabled = false;
+      els.withdrawReason.textContent = '';
+      els.btnRevise.disabled = false;
+      els.reviseReason.textContent = '';
+    }
+
+    renderTrail();
+    renderResult(pledge);
+    ensureFocus(prev);
+  }
+
+  function announce() {
+    var task = state.task || {};
+    var status = typeof task.status === 'string' ? task.status : '';
+    els.status.textContent = 'Task ' + String(task.id || '') + ': ' + (STATUS[status] || status) + '. ' + els.stageTitle.textContent;
+  }
+
+  function dispatch(action) {
+    var res;
+    try { res = engine.transition(state, action); } catch (e) { setError('The preview engine could not process that action.'); render(); return false; }
+    if (!res || typeof res !== 'object') { setError('The preview engine returned an unexpected response.'); render(); return false; }
+    if (res.error) { setError(String(res.error)); render(); return false; }
+    if (res.state && typeof res.state === 'object') state = res.state;
+    setError('');
+    render();
+    announce();
+    return true;
+  }
+
+  function doReset() {
+    var ok = dispatch({ type: 'RESET' });
+    if (!ok) {
+      try { state = engine.createState(); setError(''); render(); announce(); ok = true; } catch (e) { ok = false; }
+    }
+    if (ok) els.consent.checked = false;
+  }
+
+  els.form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var agentInput = els.form.querySelector('input[name="agent"]:checked');
+    var deviceInput = els.form.querySelector('input[name="device"]:checked');
+    if (!agentInput) { setError('Choose an agent.'); return; }
+    if (!deviceInput) { setError('Choose where the agent runs.'); return; }
+    var minutesRaw = els.minutes.value.trim(), tokensRaw = els.tokens.value.trim();
+    var minutes = minutesRaw === '' ? NaN : Number(minutesRaw);
+    var maxTokens = tokensRaw === '' ? NaN : Number(tokensRaw);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 120) { setError('Runtime ceiling must be a whole number of minutes from 1 to 120.'); els.minutes.focus(); return; }
+    if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > MAX_TOKENS) { setError('Token ceiling must be a whole number from 1 to 1,000,000,000,000.'); els.tokens.focus(); return; }
+    if (!els.consent.checked) { setError('Confirm the preauthorisation so the run can start automatically once a maintainer accepts.'); els.consent.focus(); return; }
+    dispatch({ type: 'PLEDGE_AGENT', agent: agentInput.value, device: deviceInput.value, minutes: minutes, maxTokens: maxTokens });
+  });
+
+  els.form.addEventListener('change', function () { syncFormCopy(); if (!pledgeOf()) render(); });
+  els.tokens.addEventListener('input', syncFormCopy);
+
+  els.runner.addEventListener('change', function () {
+    var wanted = els.runner.checked;
+    var ok = dispatch({ type: 'SET_RUNNER_ONLINE', online: wanted });
+    if (!ok) els.runner.checked = isOnline();
+  });
+
+  els.btnReset.addEventListener('click', doReset);
+  els.btnReplayDone.addEventListener('click', doReset);
+  els.btnReplayChanges.addEventListener('click', doReset);
+  els.btnReplayOther.addEventListener('click', doReset);
+  els.btnAccept.addEventListener('click', function () { dispatch({ type: 'ACCEPT' }); });
+  els.btnOnline.addEventListener('click', function () { dispatch({ type: 'SET_RUNNER_ONLINE', online: true }); });
+  els.btnComplete.addEventListener('click', function () { dispatch({ type: 'COMPLETE' }); });
+  els.btnApprove.addEventListener('click', function () { dispatch({ type: 'APPROVE' }); });
+  els.btnReject.addEventListener('click', function () { dispatch({ type: 'REJECT' }); });
+  els.btnWithdraw.addEventListener('click', function () { if (dispatch({ type: 'WITHDRAW' })) els.consent.checked = false; });
+  els.btnRevise.addEventListener('click', function () { if (dispatch({ type: 'REVISE_TASK' })) els.consent.checked = false; });
+
+  syncFormCopy();
+  render();
+})();
+</script>
+</body>
+</html>

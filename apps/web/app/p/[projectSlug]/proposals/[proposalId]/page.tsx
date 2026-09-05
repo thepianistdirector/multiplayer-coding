@@ -1,33 +1,99 @@
+import Link from 'next/link';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { capabilitiesForProjectRole, isDomainError, type ProjectRole } from '@multiplayer/domain';
+import { Icon } from '../../../../../components/tanduna/Icon';
+import { Bar, ContentTitle, Group } from '../../../../../components/tanduna/LocationBar';
+import { PlainMarkdown } from '../../../../../components/tanduna/PlainMarkdown';
+import { PollAdvisory } from '../../../../../components/tanduna/PollAdvisory';
+import {
+  PollOptionList,
+  PollOutcomeSummary,
+  optionLabel,
+  type PollPhase,
+} from '../../../../../components/tanduna/PollOptions';
+import {
+  PollWeighting,
+  formatMoment,
+  pollWeightTag,
+  type PollStandingState,
+} from '../../../../../components/tanduna/PollPolicy';
+import { VotingPower } from '../../../../../components/tanduna/VotingPower';
+import { SubmitButton } from '../../../../../components/tanduna/SubmitButton';
+import { StatusTag, Tag } from '../../../../../components/tanduna/Tag';
+import { humanize, plural, roleLabel } from '../../../../../components/tanduna/labels';
 import { currentActor, requireActor } from '../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound, loadOrNotFoundAsync } from '../../../../../lib/not-found';
-import { getScopedProposalView } from '../../../../../lib/scoped';
+import { POLICY_ROLES, isEqualWeightPolicy } from '../../../../../lib/poll-form';
+import { getScopedProposalView, loadProjectWorkspace } from '../../../../../lib/scoped';
 
-async function voteAction(formData: FormData) {
-  'use server';
-  const user = await requireActor();
-  const app = await getApp();
-  await loadOrNotFound(() => app.vote(user.id, String(formData.get('proposalId')), String(formData.get('option'))));
-  await saveApp(app);
+function proposalPath(slug: string, proposalId: string): string {
+  return `/p/${slug}/proposals/${proposalId}`;
 }
 
-async function openVoteAction(formData: FormData) {
+/** After the server accepts a change the screen must show it: this proposal, the list, and the overview counts. */
+function refreshProposal(slug: string, proposalId: string): void {
+  revalidatePath(proposalPath(slug, proposalId));
+  revalidatePath(`/p/${slug}/proposals`);
+  revalidatePath(`/p/${slug}`);
+}
+
+/** The proposal moved on since the page loaded: already opened or decided, or the option no longer exists. */
+function isStaleError(error: unknown): boolean {
+  return isDomainError(error) && (error.code === 'INVALID_STATE' || error.code === 'INVALID_INPUT');
+}
+
+async function castBallotAction(formData: FormData) {
   'use server';
   const user = await requireActor();
   const app = await getApp();
-  await loadOrNotFound(() => app.openVote(user.id, String(formData.get('proposalId'))));
+  const slug = String(formData.get('slug'));
+  const proposalId = String(formData.get('proposalId'));
+  const option = formData.get('option');
+  const path = proposalPath(slug, proposalId);
+  if (typeof option !== 'string' || option.length === 0) redirect(`${path}?notice=choose`);
+  try {
+    // Replaces any earlier ballot by this member; eligibility is the server's decision.
+    await loadOrNotFound(() => app.vote(user.id, proposalId, option));
+  } catch (error) {
+    if (isStaleError(error)) redirect(`${path}?notice=changed`);
+    throw error;
+  }
   await saveApp(app);
+  refreshProposal(slug, proposalId);
+}
+
+async function openVotingAction(formData: FormData) {
+  'use server';
+  const user = await requireActor();
+  const app = await getApp();
+  const slug = String(formData.get('slug'));
+  const proposalId = String(formData.get('proposalId'));
+  try {
+    await loadOrNotFound(() => app.openVote(user.id, proposalId));
+  } catch (error) {
+    if (isStaleError(error)) redirect(`${proposalPath(slug, proposalId)}?notice=changed`);
+    throw error;
+  }
+  await saveApp(app);
+  refreshProposal(slug, proposalId);
 }
 
 async function decideAction(formData: FormData) {
   'use server';
   const user = await requireActor();
   const app = await getApp();
-  await loadOrNotFound(() =>
-    app.decideProposal(user.id, String(formData.get('proposalId')), formData.get('approved') === 'yes'),
-  );
+  const slug = String(formData.get('slug'));
+  const proposalId = String(formData.get('proposalId'));
+  try {
+    await loadOrNotFound(() => app.decideProposal(user.id, proposalId, formData.get('approved') === 'yes'));
+  } catch (error) {
+    if (isStaleError(error)) redirect(`${proposalPath(slug, proposalId)}?notice=changed`);
+    throw error;
+  }
   await saveApp(app);
+  refreshProposal(slug, proposalId);
 }
 
 async function toTaskAction(formData: FormData) {
@@ -58,80 +124,348 @@ async function toTaskAction(formData: FormData) {
   redirect(`/p/${slug}/tasks/${task.id}`);
 }
 
+const DECISION_LINE: Record<string, string> = {
+  DRAFT: 'Draft.',
+  DISCUSSION: 'None yet.',
+  VOTING: 'None yet.',
+  DECIDED_APPROVED: 'Approved by a maintainer.',
+  DECIDED_REJECTED: 'Rejected by a maintainer.',
+  DEFERRED: 'Deferred.',
+  IMPLEMENTING: 'Approved. Work under way.',
+  DELIVERED: 'Approved and delivered.',
+  SUPERSEDED: 'Superseded.',
+  CANCELLED: 'Cancelled.',
+};
+
+/** What happens next, from status alone. */
+const NEXT_LINE: Record<string, string> = {
+  DRAFT: 'The author opens it for discussion.',
+  DISCUSSION: 'A maintainer opens voting.',
+  VOTING: 'A maintainer records the decision.',
+  DECIDED_APPROVED: 'A maintainer turns it into a task.',
+  DECIDED_REJECTED: 'Nothing further.',
+  DEFERRED: 'A maintainer resumes or closes it.',
+  IMPLEMENTING: 'Review on GitHub.',
+  DELIVERED: 'Nothing further.',
+  SUPERSEDED: 'Follow the replacing proposal.',
+  CANCELLED: 'Nothing further.',
+};
+
+/**
+ * Poll detail: the decision point. Header (status, weighting, phase), the saved
+ * body, then the poll on the left (standing, options, running result,
+ * recommendation) and the decision, rules and discussion on the right. Every
+ * mutation is a server action; the page never claims success before the
+ * authoritative response.
+ */
 export default async function ProposalPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ projectSlug: string; proposalId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { projectSlug, proposalId } = await params;
+  const query = await searchParams;
+  const notice = Array.isArray(query.notice) ? query.notice[0] : query.notice;
   const user = await currentActor();
   const app = await getApp();
-  const { proposal, yes, no, votes, canMaintain } = await loadOrNotFound(() =>
-    getScopedProposalView(app, projectSlug, proposalId, user?.id ?? null),
+  const viewerId = user?.id ?? null;
+  const {
+    project,
+    proposal,
+    options,
+    votes,
+    weightedTallies,
+    weightedOutcome,
+    totalVotes,
+    totalWeight,
+    currentViewerWeight,
+    canMaintain,
+  } = await loadOrNotFound(() => getScopedProposalView(app, projectSlug, proposalId, viewerId));
+  // Same viewer scope as the layout: member names and roles for the roster and the viewer's own standing.
+  const { channels, members } = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId));
+
+  const status = proposal.status;
+  const phase: PollPhase =
+    status === 'DRAFT' || status === 'DISCUSSION' ? 'before' : status === 'VOTING' ? 'open' : 'closed';
+  // Opened before weighted polls existed: ballots count 1 each and no roster was ever frozen.
+  const legacyNoRoster = proposal.pollMode === 'LEGACY_EQUAL' && proposal.voteOpenedAt === null && phase !== 'before';
+  const equalPolicy = isEqualWeightPolicy(proposal.pollPolicy);
+  const equalBallots = legacyNoRoster || equalPolicy;
+  const hasVotingRole = (role: string) => capabilitiesForProjectRole(role as ProjectRole).has('channel.write');
+  const eligibleRoleLabels = POLICY_ROLES.filter(hasVotingRole).map(roleLabel);
+  const votingMembersNow = members.filter((member) => hasVotingRole(member.role)).length;
+  const names = new Map(members.map((member) => [member.userId, member.displayName] as const));
+  const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
+  const viewerBallot = viewerId ? (votes.find((vote) => vote.userId === viewerId)?.option ?? null) : null;
+  const viewerBallotLabel = viewerBallot ? optionLabel(options, viewerBallot) : null;
+  const viewerEntry = viewerId ? (proposal.voteSnapshot.find((entry) => entry.userId === viewerId) ?? null) : null;
+  const recommendedKey = proposal.advisory?.recommendedOptionKey ?? null;
+  const weightTag = pollWeightTag({ legacyNoRoster, equal: equalPolicy });
+  const canEditAnalysis =
+    status === 'DISCUSSION' &&
+    viewerId !== null &&
+    (proposal.authorUserId === viewerId || canMaintain);
+
+  const standing: PollStandingState = !user
+    ? { kind: 'anonymous' }
+    : phase === 'open' && currentViewerWeight !== null
+      ? { kind: 'can-vote', weight: currentViewerWeight, entry: viewerEntry, equalBallots }
+      : !membership
+        ? { kind: 'not-member' }
+        : !hasVotingRole(membership.role)
+          ? { kind: 'role-excluded', role: membership.role }
+          : phase === 'before'
+            ? { kind: 'eligible-when-opens', role: membership.role }
+            : phase === 'open'
+              ? { kind: 'not-in-roster', openedAt: proposal.voteOpenedAt }
+              : { kind: 'closed' };
+  const canVote = standing.kind === 'can-vote';
+
+  const phaseLine =
+    phase === 'before'
+      ? 'In discussion'
+      : phase === 'open'
+        ? `Voting${proposal.voteOpenedAt !== null ? ` since ${formatMoment(proposal.voteOpenedAt)}` : ' open'} · ${plural(totalVotes, 'ballot')}`
+        : `${humanize(status)} · ${plural(totalVotes, 'ballot')}`;
+
+  const optionList = (
+    <PollOptionList
+      options={options}
+      tallies={weightedTallies}
+      outcome={weightedOutcome}
+      totalWeight={totalWeight}
+      phase={phase}
+      equalBallots={equalBallots}
+      recommendedKey={recommendedKey}
+      viewerBallot={viewerBallot}
+      choice={canVote ? { name: 'option' } : null}
+    />
   );
+
   return (
-    <main className="p-6">
-      <h1 className="text-xl font-semibold">{proposal.title}</h1>
-      <p className="mt-2 text-[var(--text-secondary)]">{proposal.body}</p>
-      <div className="mt-6 grid gap-3 md:grid-cols-2">
-        <section className="rounded-panel bg-[var(--bg-surface)] p-4">
-          <h2 className="font-medium">Community sentiment</h2>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">
-            {yes} yes · {no} no · {votes.length} ballots
+    <>
+      <Bar
+        crumbs={[
+          { label: project.name, href: `/p/${project.slug}` },
+          { label: 'Proposals', href: `/p/${project.slug}/proposals` },
+          { label: proposal.title },
+        ]}
+        meta={<span>rev {proposal.revision}</span>}
+        actions={
+          <>
+            {canEditAnalysis ? (
+              <Link href={`${proposalPath(project.slug, proposal.id)}/analysis`} className="td-btn td-btn-sm">
+                <Icon name="info" size={14} />
+                Edit analysis
+              </Link>
+            ) : null}
+            {proposal.advisory ? (
+              <a href="#recommendation" className="td-btn td-btn-ghost td-btn-sm">
+                <Icon name="sparkle" size={14} />
+                Recommendation
+              </a>
+            ) : null}
+          </>
+        }
+      />
+      <main className="td-content td-content-wide">
+        {notice === 'analysis-saved' ? (
+          <p role="status" className="td-notice mb-4" data-tone="success">
+            <b>Analysis saved.</b> Revision {proposal.revision}.
           </p>
-          {user && proposal.status === 'VOTING' ? (
-            <form action={voteAction} className="mt-3 flex gap-2">
-              <input type="hidden" name="proposalId" value={proposal.id} />
-              <button name="option" value="yes" className="rounded-control bg-[var(--accent-primary)] px-3 py-1 text-white">
-                Vote yes
-              </button>
-              <button name="option" value="no" className="rounded-control border border-[var(--border-strong)] px-3 py-1">
-                Vote no
-              </button>
-            </form>
-          ) : null}
-        </section>
-        <section className="rounded-panel bg-[var(--bg-surface)] p-4">
-          <h2 className="font-medium">Maintainer decision</h2>
-          <p className="mt-2">{proposal.status}</p>
-          {canMaintain && proposal.status === 'DISCUSSION' ? (
-            <form action={openVoteAction} className="mt-3">
-              <input type="hidden" name="proposalId" value={proposal.id} />
-              <button className="text-sm text-[var(--accent-secondary)]">Open vote</button>
-            </form>
-          ) : null}
-          {canMaintain && proposal.status === 'VOTING' ? (
-            <form action={decideAction} className="mt-3 flex gap-2">
-              <input type="hidden" name="proposalId" value={proposal.id} />
-              <button name="approved" value="yes" className="rounded-control bg-[var(--accent-primary)] px-3 py-1 text-white">
-                Accept
-              </button>
-              <button name="approved" value="no" className="rounded-control border border-[var(--border-strong)] px-3 py-1">
-                Reject
-              </button>
-            </form>
-          ) : null}
-        </section>
-        <section className="rounded-panel bg-[var(--bg-surface)] p-4">
-          <h2 className="font-medium">Resource commitments</h2>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">No credits pledged yet. Votes never start a run.</p>
-        </section>
-        <section className="rounded-panel bg-[var(--bg-surface)] p-4">
-          <h2 className="font-medium">Execution readiness</h2>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">
-            A popular poll is not executable authority. Convert to a task revision first.
+        ) : notice === 'changed' ? (
+          <p role="status" className="td-notice mb-4" data-tone="accent">
+            <b>This proposal changed since you loaded it.</b> Your last action was not applied.
           </p>
-          {canMaintain && proposal.status === 'DECIDED_APPROVED' ? (
-            <form action={toTaskAction} className="mt-3">
-              <input type="hidden" name="proposalId" value={proposal.id} />
-              <input type="hidden" name="slug" value={projectSlug} />
-              <button className="rounded-control bg-[var(--accent-primary)] px-3 py-1 text-white">
-                Create task from proposal
-              </button>
-            </form>
-          ) : null}
-        </section>
-      </div>
-    </main>
+        ) : notice === 'choose' ? (
+          <p role="status" className="td-notice mb-4" data-tone="danger">
+            <b>Choose an option</b> before casting your ballot.
+          </p>
+        ) : null}
+
+        <ContentTitle
+          title={proposal.title}
+          sub={phaseLine}
+          tags={
+            <>
+              <StatusTag kind="proposal" status={status} />
+              <Tag tone={weightTag.tone}>{weightTag.text}</Tag>
+              {proposal.advisory ? <Tag tone="info">Recommendation saved</Tag> : null}
+            </>
+          }
+        />
+        {proposal.body.trim() ? (
+          <div className="mt-4 max-w-[72ch]">
+            <PlainMarkdown source={proposal.body} />
+          </div>
+        ) : null}
+
+        <div className="td-split mt-6">
+          <div>
+            <Group id="poll-title" title={phase === 'open' ? 'Ballot' : 'Options'} count={plural(options.length, 'option')} flush>
+              <div className="grid gap-3">
+                {canVote ? (
+                  <form action={castBallotAction}>
+                    <input type="hidden" name="slug" value={project.slug} />
+                    <input type="hidden" name="proposalId" value={proposal.id} />
+                    <fieldset className="min-w-0 border-0 p-0">
+                      <legend className="sr-only">Choose one option</legend>
+                      {optionList}
+                    </fieldset>
+                    <div className="td-form-actions mt-3">
+                      <SubmitButton pendingLabel={viewerBallot ? 'Replacing ballot…' : 'Casting ballot…'}>
+                        {viewerBallot ? 'Replace ballot' : `Cast ballot · counts ${standing.kind === 'can-vote' ? standing.weight : 1}`}
+                      </SubmitButton>
+                      <p className="td-hint mt-0">Your latest ballot is the one that counts.</p>
+                    </div>
+                  </form>
+                ) : (
+                  optionList
+                )}
+                {phase !== 'before' ? (
+                  <PollOutcomeSummary
+                    outcome={weightedOutcome}
+                    options={options}
+                    totalVotes={totalVotes}
+                    totalWeight={totalWeight}
+                    phase={phase}
+                    equalBallots={equalBallots}
+                  />
+                ) : null}
+              </div>
+            </Group>
+
+            {proposal.advisory ? (
+              <section className="td-group" id="recommendation" aria-labelledby="recommendation-title">
+                <div className="td-group-head">
+                  <h2 id="recommendation-title">Recommendation</h2>
+                  <span className="td-group-count">author input, not a live run</span>
+                </div>
+                <PollAdvisory
+                  advisory={proposal.advisory}
+                  recommendedLabel={optionLabel(options, proposal.advisory.recommendedOptionKey)}
+                />
+              </section>
+            ) : null}
+          </div>
+
+          <aside aria-label="Your vote, decision and rules">
+            <section className="td-group !mt-0" aria-label="Your vote">
+              <VotingPower
+                standing={standing}
+                phase={phase}
+                policy={proposal.pollPolicy}
+                slug={project.slug}
+                viewerBallotLabel={viewerBallotLabel}
+                equalBallots={equalBallots}
+                cap={proposal.pollPolicy.totalWeightCap}
+              />
+            </section>
+
+            <section className="td-group" aria-labelledby="decision-title">
+              <div className="td-group-head">
+                <h2 id="decision-title">Decision</h2>
+              </div>
+              <dl className="td-rules">
+                <dt>Status</dt>
+                <dd>
+                  <StatusTag kind="proposal" status={status} />
+                </dd>
+                <dt>Recorded</dt>
+                <dd>{DECISION_LINE[status] ?? humanize(status)}</dd>
+                <dt>Next</dt>
+                <dd>{NEXT_LINE[status] ?? 'Nothing further.'}</dd>
+              </dl>
+
+              {canMaintain && status === 'DISCUSSION' ? (
+                <form action={openVotingAction} className="td-box mt-3">
+                  <input type="hidden" name="slug" value={project.slug} />
+                  <input type="hidden" name="proposalId" value={proposal.id} />
+                  <p className="td-box-title">Open voting</p>
+                  <p className="td-box-text">
+                    Freezes the roster at {plural(votingMembersNow, 'voter')} and their weights. Cannot be undone.
+                  </p>
+                  <div className="mt-3">
+                    <SubmitButton pendingLabel="Opening voting…">Open voting</SubmitButton>
+                  </div>
+                </form>
+              ) : null}
+
+              {canMaintain && status === 'VOTING' ? (
+                <div className="td-box mt-3">
+                  <p className="td-box-title">Record the decision</p>
+                  <p className="td-box-text">Closes voting. The tally stays visible.</p>
+                  <div className="td-form-actions mt-3">
+                    <form action={decideAction}>
+                      <input type="hidden" name="slug" value={project.slug} />
+                      <input type="hidden" name="proposalId" value={proposal.id} />
+                      <input type="hidden" name="approved" value="yes" />
+                      <SubmitButton pendingLabel="Approving…">Approve</SubmitButton>
+                    </form>
+                    <form action={decideAction}>
+                      <input type="hidden" name="slug" value={project.slug} />
+                      <input type="hidden" name="proposalId" value={proposal.id} />
+                      <input type="hidden" name="approved" value="no" />
+                      <SubmitButton pendingLabel="Rejecting…" className="td-btn">
+                        Reject
+                      </SubmitButton>
+                    </form>
+                  </div>
+                </div>
+              ) : null}
+
+
+              {status === 'DECIDED_APPROVED' ? (
+                <div className="td-box mt-3">
+                  <p className="td-box-title">Next</p>
+                  <p className="td-box-text">A maintainer turns this proposal into a task.</p>
+                  {canMaintain ? (
+                    <form action={toTaskAction} className="mt-3">
+                      <input type="hidden" name="proposalId" value={proposal.id} />
+                      <input type="hidden" name="slug" value={projectSlug} />
+                      <SubmitButton pendingLabel="Creating task…">Create task from proposal</SubmitButton>
+                    </form>
+                  ) : null}
+                </div>
+              ) : null}
+            </section>
+
+            <Group id="weighting-title" title="How ballots count">
+              <PollWeighting
+                policy={proposal.pollPolicy}
+                phase={phase}
+                legacyNoRoster={legacyNoRoster}
+                voteOpenedAt={proposal.voteOpenedAt}
+                snapshot={proposal.voteSnapshot}
+                names={names}
+                eligibleRoleLabels={eligibleRoleLabels}
+                votingMembersNow={votingMembersNow}
+              />
+            </Group>
+
+            <Group id="discuss-title" title="Discuss" count={channels.length}>
+              {channels.length > 0 ? (
+                <ul className="td-list">
+                  {channels.map((channel) => (
+                    <li key={channel.id} className="td-row !min-h-[36px]">
+                      <Icon name="hash" className="shrink-0 text-[var(--text-muted)]" />
+                      <div className="td-row-main">
+                        <Link href={`/p/${project.slug}/channels/${channel.id}`} className="td-row-title !text-[13px]">
+                          {channel.name}
+                        </Link>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="td-more">No channels yet.</p>
+              )}
+            </Group>
+          </aside>
+        </div>
+      </main>
+    </>
   );
 }

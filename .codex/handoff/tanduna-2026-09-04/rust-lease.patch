@@ -1,0 +1,819 @@
+--- a/crates/runner-protocol/src/types.rs
++++ b/crates/runner-protocol/src/types.rs
+@@ -1,4 +1,6 @@
+ use serde::{Deserialize, Serialize};
++
++use ed25519_dalek::SigningKey;
+ 
+ use crate::crypto::{digest_payload, hash_lease_token, new_uuid_v4, random_hex};
+ use crate::error::{ProtocolError, Result};
+@@ -367,7 +369,7 @@
+     pub expires_at: String,
+     pub revoked: bool,
+     pub claimed: bool,
+-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
++    #[serde(default)]
+     pub encrypted_secrets: Vec<EncryptedSecretBlob>,
+ }
+ 
+@@ -424,6 +426,7 @@
+     pub lease: ExecutionLease,
+     pub token: String,
+     pub signed_manifest: crate::crypto::Signed<ExecutionManifest>,
++    pub signed_lease: crate::crypto::Signed<ExecutionLease>,
+ }
+ 
+ impl LeaseDelivery {
+@@ -431,14 +434,16 @@
+         lease: ExecutionLease,
+         token: LeaseToken,
+         signed_manifest: crate::crypto::Signed<ExecutionManifest>,
++        signed_lease: crate::crypto::Signed<ExecutionLease>,
+     ) -> Result<Self> {
+-        if lease.token_hash != token.hash() {
++        if lease.token_hash != token.hash() || signed_lease.payload != lease {
+             return Err(ProtocolError::DigestMismatch);
+         }
+         let delivery = Self {
+             lease,
+             token: token.reveal().to_string(),
+             signed_manifest,
++            signed_lease,
+         };
+         delivery.assert_outbound_safe()?;
+         Ok(delivery)
+@@ -486,8 +491,9 @@
+     run_id: impl Into<String>,
+     signed_manifest: crate::crypto::Signed<ExecutionManifest>,
+     claim_window_secs: u64,
++    platform_signing_key: &SigningKey,
+ ) -> Result<(ExecutionLease, LeaseToken, LeaseDelivery)> {
+-    signed_manifest.verify()?;
++    signed_manifest.verify_with(&crate::crypto::public_key_hex(platform_signing_key))?;
+     let manifest_digest = signed_manifest.payload.digest()?;
+     if manifest_digest != signed_manifest.digest_sha256 {
+         return Err(ProtocolError::DigestMismatch);
+@@ -509,7 +515,9 @@
+         claimed: false,
+         encrypted_secrets: Vec::new(),
+     };
+-    let delivery = LeaseDelivery::from_parts(lease.clone(), token.clone(), signed_manifest)?;
++    let signed_lease = crate::crypto::Signed::sign(lease.clone(), platform_signing_key)?;
++    let delivery =
++        LeaseDelivery::from_parts(lease.clone(), token.clone(), signed_manifest, signed_lease)?;
+     Ok((lease, token, delivery))
+ }
+ 
+--- a/crates/runner-protocol/src/time.rs
++++ b/crates/runner-protocol/src/time.rs
+@@ -5,6 +5,89 @@
+         .duration_since(UNIX_EPOCH)
+         .map(|d| d.as_secs())
+         .unwrap_or(0)
++}
++
++pub fn now_unix_millis() -> u64 {
++    SystemTime::now()
++        .duration_since(UNIX_EPOCH)
++        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
++        .unwrap_or(0)
++}
++
++/// Parse the protocol's strict UTC timestamp form, with either no fractional
++/// seconds or exactly three millisecond digits.
++pub fn parse_rfc3339_utc_millis(value: &str) -> Option<u64> {
++    let bytes = value.as_bytes();
++    let valid_len = bytes.len() == 20 || bytes.len() == 24;
++    if !valid_len
++        || bytes.get(4) != Some(&b'-')
++        || bytes.get(7) != Some(&b'-')
++        || bytes.get(10) != Some(&b'T')
++        || bytes.get(13) != Some(&b':')
++        || bytes.get(16) != Some(&b':')
++        || bytes.last() != Some(&b'Z')
++        || (bytes.len() == 24 && bytes.get(19) != Some(&b'.'))
++    {
++        return None;
++    }
++    let number = |start: usize, end: usize| -> Option<u32> {
++        let part = bytes.get(start..end)?;
++        if !part.iter().all(u8::is_ascii_digit) {
++            return None;
++        }
++        std::str::from_utf8(part).ok()?.parse().ok()
++    };
++    let year = number(0, 4)?;
++    let month = number(5, 7)?;
++    let day = number(8, 10)?;
++    let hour = number(11, 13)?;
++    let minute = number(14, 16)?;
++    let second = number(17, 19)?;
++    let millis = if bytes.len() == 24 {
++        number(20, 23)?
++    } else {
++        0
++    };
++    if year < 1970
++        || !(1..=12).contains(&month)
++        || day == 0
++        || day > days_in_month(year, month)
++        || hour > 23
++        || minute > 59
++        || second > 59
++    {
++        return None;
++    }
++    let days = days_from_civil(year as i64, month as i64, day as i64);
++    let seconds = days
++        .checked_mul(86_400)?
++        .checked_add(i64::from(hour) * 3_600)?
++        .checked_add(i64::from(minute) * 60)?
++        .checked_add(i64::from(second))?;
++    u64::try_from(seconds)
++        .ok()?
++        .checked_mul(1_000)?
++        .checked_add(u64::from(millis))
++}
++
++fn days_in_month(year: u32, month: u32) -> u32 {
++    match month {
++        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
++        4 | 6 | 9 | 11 => 30,
++        2 if year % 400 == 0 || (year % 4 == 0 && year % 100 != 0) => 29,
++        2 => 28,
++        _ => 0,
++    }
++}
++
++fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
++    let year = year - i64::from(month <= 2);
++    let era = year.div_euclid(400);
++    let year_of_era = year - era * 400;
++    let adjusted_month = month + if month > 2 { -3 } else { 9 };
++    let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
++    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
++    era * 146_097 + day_of_era - 719_468
+ }
+ 
+ pub fn now_rfc3339() -> String {
+@@ -51,4 +134,22 @@
+         assert_eq!(unix_secs_to_rfc3339(1_700_000_000), "2023-11-14T22:13:20Z");
+         assert_eq!(unix_secs_to_rfc3339(1_750_000_000), "2025-06-15T15:06:40Z");
+     }
++
++    #[test]
++    fn parses_strict_utc_timestamps() {
++        assert_eq!(parse_rfc3339_utc_millis("1970-01-01T00:00:00Z"), Some(0));
++        assert_eq!(
++            parse_rfc3339_utc_millis("2025-06-15T15:06:40.123Z"),
++            Some(1_750_000_000_123)
++        );
++        for invalid in [
++            "2025-06-15T15:06:40.12Z",
++            "2025-06-15T15:06:40+00:00",
++            "2025-02-29T00:00:00Z",
++            "2025-06-15T24:00:00Z",
++            " 2025-06-15T15:06:40Z",
++        ] {
++            assert_eq!(parse_rfc3339_utc_millis(invalid), None, "{invalid}");
++        }
++    }
+ }
+--- a/crates/runner-protocol/src/lib.rs
++++ b/crates/runner-protocol/src/lib.rs
+@@ -19,7 +19,10 @@
+ };
+ pub use error::{ProtocolError, Result};
+ pub use forbidden::assert_outbound_safe;
+-pub use time::{add_seconds_rfc3339, now_rfc3339, now_unix, unix_secs_to_rfc3339};
++pub use time::{
++    add_seconds_rfc3339, now_rfc3339, now_unix, now_unix_millis, parse_rfc3339_utc_millis,
++    unix_secs_to_rfc3339,
++};
+ pub use types::*;
+ 
+ #[cfg(test)]
+--- a/crates/runner-core/src/engine.rs
++++ b/crates/runner-core/src/engine.rs
+@@ -5,10 +5,11 @@
+ 
+ use codex_adapter::{AdapterEvent, CodexAdapter, StartRequest};
+ use runner_protocol::{
+-    add_seconds_rfc3339, mock_platform_signing_key, new_uuid_v4, now_rfc3339, now_unix, sha256_hex,
+-    CapabilityReport, Checkpoint, EventEnvelope, ExecutionLease, ExecutionManifest, LeaseClaim,
+-    LeaseDelivery, PledgePayload, RunCompletion, RunPhase, RunStatus, RunnerKind, RunnerStatus,
+-    Signed, PROTOCOL_VERSION, RUNNER_VERSION,
++    add_seconds_rfc3339, mock_platform_signing_key, new_uuid_v4, now_rfc3339, now_unix,
++    now_unix_millis, parse_rfc3339_utc_millis, sha256_hex, CapabilityReport, Checkpoint,
++    EventEnvelope, ExecutionLease, ExecutionManifest, LeaseClaim, LeaseDelivery, PledgePayload,
++    RunCompletion, RunPhase, RunStatus, RunnerKind, RunnerStatus, Signed,
++    MOCK_PLATFORM_PUBLIC_KEY_HEX, PROTOCOL_VERSION, RUNNER_VERSION,
+ };
+ use sandbox::SandboxPolicy;
+ use tokio::sync::mpsc;
+@@ -171,6 +172,9 @@
+     }
+ 
+     pub fn pair_offline(&mut self) -> Result<String> {
++        // Offline simulation is the sole path that deliberately pins the public
++        // development key. Network pairing must configure its platform pin.
++        self.policy.platform_public_key_hex = Some(MOCK_PLATFORM_PUBLIC_KEY_HEX.to_string());
+         let mut identity = self.start_pairing()?;
+         identity.stored.status = RunnerStatus::Online;
+         let runner_id = identity.stored.runner_id.clone();
+@@ -250,8 +254,29 @@
+     }
+ 
+     pub fn claim_lease(&mut self, delivery: &LeaseDelivery) -> Result<Signed<LeaseClaim>> {
++        self.claim_lease_at(delivery, now_unix_millis())
++    }
++
++    pub fn claim_lease_automatically(
++        &mut self,
++        delivery: &LeaseDelivery,
++    ) -> Result<Signed<LeaseClaim>> {
++        if !self.policy.allow_auto_start || self.policy.require_manual_confirmation {
++            return Err(CoreError::PolicyDenied(
++                "automatic claim requires explicit runner policy".into(),
++            ));
++        }
++        self.claim_lease_at(delivery, now_unix_millis())
++    }
++
++    pub(crate) fn claim_lease_at(
++        &mut self,
++        delivery: &LeaseDelivery,
++        now_millis: u64,
++    ) -> Result<Signed<LeaseClaim>> {
++        let (lease, manifest, token, digest) =
++            self.validate_lease_delivery(delivery, now_millis)?;
+         self.ensure_not_revoked()?;
+-        let lease = &delivery.lease;
+         if lease.claimed
+             || self.claimed_lease_ids.contains(&lease.lease_id)
+             || self.claimed_token_hashes.contains(&lease.token_hash)
+@@ -261,27 +286,8 @@
+         self.ensure_can_accept_work()?;
+         let identity = self.identity.as_ref().ok_or(CoreError::NotPaired)?;
+         let signing_key = identity.signing_key().clone();
+-        if lease.runner_id != identity.stored.runner_id {
+-            return Err(CoreError::LeaseRunnerMismatch);
+-        }
+-        if lease.revoked {
+-            return Err(CoreError::LeaseRevoked);
+-        }
+-        let token = delivery.token();
+-        if token.hash() != lease.token_hash {
+-            return Err(CoreError::ManifestMismatch);
+-        }
+-        delivery.signed_manifest.verify()?;
+-        let digest = delivery.signed_manifest.payload.digest()?;
+-        if digest != lease.manifest_digest || digest != delivery.signed_manifest.digest_sha256 {
+-            return Err(CoreError::ManifestMismatch);
+-        }
+-        self.policy
+-            .validate_manifest(&delivery.signed_manifest.payload)?;
+-        let sandbox = SandboxPolicy::from_manifest(
+-            self.run_workspace(&lease.run_id),
+-            &delivery.signed_manifest.payload,
+-        )?;
++        self.policy.validate_manifest(manifest)?;
++        let sandbox = SandboxPolicy::from_manifest(self.run_workspace(&lease.run_id), manifest)?;
+         sandbox.assert_no_production_secrets()?;
+ 
+         self.claimed_lease_ids.insert(lease.lease_id.clone());
+@@ -293,11 +299,11 @@
+         self.current_run = Some(ActiveRun {
+             run_id: lease.run_id.clone(),
+             lease_id: lease.lease_id.clone(),
+-            project_id: delivery.signed_manifest.payload.project_id.clone(),
++            project_id: manifest.project_id.clone(),
+             status: RunStatus::Leased,
+             phase: RunPhase::LeaseReceived,
+             started_at_unix: now_unix(),
+-            max_wall_clock_seconds: delivery.signed_manifest.payload.max_wall_clock_seconds,
++            max_wall_clock_seconds: manifest.max_wall_clock_seconds,
+             manifest_digest: digest,
+             cancel_requested: false,
+             last_checkpoint: None,
+@@ -305,7 +311,7 @@
+         });
+         self.emit(
+             "lease_claimed",
+-            &delivery.signed_manifest.payload.project_id,
++            &manifest.project_id,
+             serde_json::json!({
+                 "lease_id": lease.lease_id,
+                 "run_id": lease.run_id,
+@@ -318,6 +324,81 @@
+         Ok(Signed::sign(claim, &signing_key)?)
+     }
+ 
++    fn validate_lease_delivery<'a>(
++        &self,
++        delivery: &'a LeaseDelivery,
++        now_millis: u64,
++    ) -> Result<(
++        &'a ExecutionLease,
++        &'a ExecutionManifest,
++        runner_protocol::LeaseToken,
++        String,
++    )> {
++        let pin = self
++            .policy
++            .platform_public_key_hex
++            .as_deref()
++            .ok_or(CoreError::InvalidSignature)?;
++        delivery
++            .signed_manifest
++            .verify_with(pin)
++            .map_err(|_| CoreError::InvalidSignature)?;
++        delivery
++            .signed_lease
++            .verify_with(pin)
++            .map_err(|_| CoreError::InvalidSignature)?;
++        let lease = &delivery.lease;
++        if delivery.signed_lease.payload != *lease {
++            return Err(CoreError::ManifestMismatch);
++        }
++        if !is_safe_id_component(&lease.run_id) || !is_safe_id_component(&lease.lease_id) {
++            return Err(CoreError::PolicyDenied(
++                "lease identifiers must be safe path components".into(),
++            ));
++        }
++        let manifest = &delivery.signed_manifest.payload;
++        if manifest.protocol_version != PROTOCOL_VERSION {
++            return Err(CoreError::UpdateRequired);
++        }
++        let identity = self.identity.as_ref().ok_or(CoreError::NotPaired)?;
++        if lease.runner_id != identity.stored.runner_id {
++            return Err(CoreError::LeaseRunnerMismatch);
++        }
++        if lease.revoked {
++            return Err(CoreError::LeaseRevoked);
++        }
++        if lease.claimed {
++            return Err(CoreError::LeaseReplay);
++        }
++        let token = delivery.token();
++        if token.hash() != lease.token_hash {
++            return Err(CoreError::ManifestMismatch);
++        }
++        let digest = manifest.digest()?;
++        if digest != lease.manifest_digest
++            || digest != delivery.signed_manifest.digest_sha256
++            || lease.manifest_id != manifest.manifest_id
++            || lease.pledge_id != manifest.accepted_pledge_id
++            || manifest.max_wall_clock_seconds == 0
++        {
++            return Err(CoreError::ManifestMismatch);
++        }
++        let issued_at =
++            parse_rfc3339_utc_millis(&lease.issued_at).ok_or(CoreError::LeaseExpired)?;
++        let claim_by = parse_rfc3339_utc_millis(&lease.claim_by).ok_or(CoreError::LeaseExpired)?;
++        let expires_at =
++            parse_rfc3339_utc_millis(&lease.expires_at).ok_or(CoreError::LeaseExpired)?;
++        if issued_at > claim_by
++            || claim_by > expires_at
++            || issued_at > now_millis
++            || now_millis >= claim_by
++            || now_millis >= expires_at
++        {
++            return Err(CoreError::LeaseExpired);
++        }
++        Ok((lease, manifest, token, digest))
++    }
++
+     pub fn refuse_if_manifest_mismatch(
+         &self,
+         lease: &ExecutionLease,
+@@ -336,7 +417,16 @@
+         adapter: &CodexAdapter,
+         simulate: bool,
+     ) -> Result<RunCompletion> {
++        let (_, manifest, _, digest) = self.validate_lease_delivery_for_execution(delivery)?;
++        self.policy.validate_manifest(manifest)?;
+         self.ensure_busy_run(&delivery.lease.run_id)?;
++        let active = self.current_run.as_ref().ok_or(CoreError::NotPaired)?;
++        if active.lease_id != delivery.lease.lease_id
++            || active.manifest_digest != digest
++            || active.project_id != manifest.project_id
++        {
++            return Err(CoreError::ManifestMismatch);
++        }
+         if self.timed_out() {
+             return self.fail_timeout();
+         }
+@@ -454,14 +544,79 @@
+         let identity = self.identity.as_ref().ok_or(CoreError::NotPaired)?;
+         let manifest = sample_manifest(&identity.stored.runner_id);
+         let signed = Signed::sign(manifest, &mock_platform_signing_key())?;
++        let key = mock_platform_signing_key();
+         let (_, _, delivery) = runner_protocol::issue_lease(
+             identity.stored.runner_id.clone(),
+             signed.payload.accepted_pledge_id.clone(),
+             new_uuid_v4(),
+             signed,
+             300,
++            &key,
+         )?;
+         Ok(delivery)
++    }
++
++    fn validate_lease_delivery_for_execution<'a>(
++        &self,
++        delivery: &'a LeaseDelivery,
++    ) -> Result<(
++        &'a ExecutionLease,
++        &'a ExecutionManifest,
++        runner_protocol::LeaseToken,
++        String,
++    )> {
++        let pin = self
++            .policy
++            .platform_public_key_hex
++            .as_deref()
++            .ok_or(CoreError::InvalidSignature)?;
++        delivery
++            .signed_manifest
++            .verify_with(pin)
++            .map_err(|_| CoreError::InvalidSignature)?;
++        delivery
++            .signed_lease
++            .verify_with(pin)
++            .map_err(|_| CoreError::InvalidSignature)?;
++        if delivery.signed_lease.payload != delivery.lease {
++            return Err(CoreError::ManifestMismatch);
++        }
++        if !is_safe_id_component(&delivery.lease.run_id)
++            || !is_safe_id_component(&delivery.lease.lease_id)
++        {
++            return Err(CoreError::PolicyDenied(
++                "lease identifiers must be safe path components".into(),
++            ));
++        }
++        let identity = self.identity.as_ref().ok_or(CoreError::NotPaired)?;
++        if delivery.lease.runner_id != identity.stored.runner_id {
++            return Err(CoreError::LeaseRunnerMismatch);
++        }
++        if delivery.lease.revoked {
++            return Err(CoreError::LeaseRevoked);
++        }
++        if delivery.signed_manifest.payload.protocol_version != PROTOCOL_VERSION {
++            return Err(CoreError::UpdateRequired);
++        }
++        let token = delivery.token();
++        if token.hash() != delivery.lease.token_hash {
++            return Err(CoreError::ManifestMismatch);
++        }
++        let digest = delivery.signed_manifest.payload.digest()?;
++        if digest != delivery.lease.manifest_digest
++            || digest != delivery.signed_manifest.digest_sha256
++            || delivery.lease.manifest_id != delivery.signed_manifest.payload.manifest_id
++            || delivery.lease.pledge_id != delivery.signed_manifest.payload.accepted_pledge_id
++            || delivery.signed_manifest.payload.max_wall_clock_seconds == 0
++        {
++            return Err(CoreError::ManifestMismatch);
++        }
++        Ok((
++            &delivery.lease,
++            &delivery.signed_manifest.payload,
++            token,
++            digest,
++        ))
+     }
+ 
+     pub fn checkpoint(&mut self, summary: &str) -> Result<Checkpoint> {
+@@ -703,6 +858,15 @@
+         .map_err(|e| CoreError::Io(e.to_string()))?;
+         Ok(workspace)
+     }
++}
++
++fn is_safe_id_component(value: &str) -> bool {
++    !value.is_empty()
++        && value != "."
++        && value != ".."
++        && !value.contains('/')
++        && !value.contains('\\')
++        && !value.contains('\0')
+ }
+ 
+ pub fn sample_manifest(runner_id: &str) -> ExecutionManifest {
+--- a/crates/runner-core/src/policy.rs
++++ b/crates/runner-core/src/policy.rs
+@@ -18,6 +18,8 @@
+     pub allow_auto_start: bool,
+     pub require_manual_confirmation: bool,
+     pub allow_unrestricted_network: bool,
++    #[serde(default)]
++    pub platform_public_key_hex: Option<String>,
+ }
+ 
+ impl RunnerPolicy {
+@@ -39,12 +41,18 @@
+             allow_auto_start: false,
+             require_manual_confirmation: true,
+             allow_unrestricted_network: false,
++            platform_public_key_hex: None,
+         }
+     }
+ 
+     pub fn validate_manifest(&self, manifest: &ExecutionManifest) -> Result<()> {
+-        if manifest.protocol_version > PROTOCOL_VERSION {
++        if manifest.protocol_version != PROTOCOL_VERSION {
+             return Err(CoreError::UpdateRequired);
++        }
++        if manifest.max_wall_clock_seconds == 0 {
++            return Err(CoreError::PolicyDenied(
++                "requested wall-clock must be positive".into(),
++            ));
+         }
+         if manifest.deploy_allowed {
+             return Err(CoreError::PolicyDenied("deploy is forbidden".into()));
+--- a/crates/runner-core/src/tests.rs
++++ b/crates/runner-core/src/tests.rs
+@@ -1,7 +1,8 @@
+ use runner_protocol::{
+-    mock_platform_signing_key, new_uuid_v4, sha256_hex, CommandCategory, CommandPolicy,
+-    ExecutionManifest, LeaseDelivery, NetworkMode, NetworkPolicy, NetworkPolicyMode, PledgePayload,
+-    PledgePermissions, RunnerKind, RunnerStatus, Signed, PROTOCOL_VERSION,
++    mock_platform_signing_key, new_uuid_v4, parse_rfc3339_utc_millis, public_key_hex, sha256_hex,
++    signing_key_from_hex, CommandCategory, CommandPolicy, ExecutionManifest, LeaseDelivery,
++    NetworkMode, NetworkPolicy, NetworkPolicyMode, PledgePayload, PledgePermissions, RunnerKind,
++    RunnerStatus, Signed, PROTOCOL_VERSION,
+ };
+ 
+ use crate::{sample_manifest, CoreError, Identity, RunnerEngine};
+@@ -23,19 +24,48 @@
+     engine: &RunnerEngine,
+     mutate: impl FnOnce(&mut ExecutionManifest),
+ ) -> LeaseDelivery {
++    delivery_for_key(engine, &mock_platform_signing_key(), mutate)
++}
++
++fn delivery_for_key(
++    engine: &RunnerEngine,
++    key: &ed25519_dalek::SigningKey,
++    mutate: impl FnOnce(&mut ExecutionManifest),
++) -> LeaseDelivery {
+     let runner_id = engine.identity().unwrap().stored.runner_id.clone();
+     let mut manifest = sample_manifest(&runner_id);
+     mutate(&mut manifest);
+-    let signed = Signed::sign(manifest, &mock_platform_signing_key()).unwrap();
++    let signed = Signed::sign(manifest, key).unwrap();
+     runner_protocol::issue_lease(
+         runner_id,
+         signed.payload.accepted_pledge_id.clone(),
+         new_uuid_v4(),
+         signed,
+         300,
++        key,
+     )
+     .unwrap()
+     .2
++}
++
++fn assert_claim_rejected_without_mutation(
++    engine: &mut RunnerEngine,
++    delivery: &LeaseDelivery,
++    now: u64,
++) {
++    let status = engine.status();
++    let events = engine.events.len();
++    assert!(engine.claim_lease_at(delivery, now).is_err());
++    assert_eq!(engine.status(), status);
++    assert_eq!(engine.events.len(), events);
++    assert!(engine.current_run.is_none());
++    let persisted = std::fs::read_to_string(engine.home.join("state.json")).unwrap();
++    if !delivery.lease.lease_id.is_empty() {
++        assert!(!persisted.contains(&delivery.lease.lease_id));
++    }
++    if !delivery.lease.token_hash.is_empty() {
++        assert!(!persisted.contains(&delivery.lease.token_hash));
++    }
+ }
+ 
+ #[tokio::test]
+@@ -67,6 +97,221 @@
+     engine.claim_lease(&delivery).unwrap();
+     let replay = engine.claim_lease(&delivery).unwrap_err();
+     assert!(matches!(replay, CoreError::LeaseReplay));
++    let _ = std::fs::remove_dir_all(home);
++}
++
++#[tokio::test]
++async fn accepts_only_the_explicit_nondefault_platform_pin() {
++    const SEED: &str = "4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb";
++    let key = signing_key_from_hex(SEED).unwrap();
++    let (mut engine, home) = paired_engine().await;
++    engine.policy.platform_public_key_hex = Some(public_key_hex(&key));
++    let delivery = delivery_for_key(&engine, &key, |_| {});
++    let now = parse_rfc3339_utc_millis(&delivery.lease.issued_at).unwrap();
++    engine.claim_lease_at(&delivery, now).unwrap();
++
++    let mut wrong_pin = RunnerEngine::init(temp_home(), RunnerKind::Personal).unwrap();
++    wrong_pin.pair_offline().unwrap();
++    assert_claim_rejected_without_mutation(&mut wrong_pin, &delivery, now);
++    let wrong_home = wrong_pin.home.clone();
++    let _ = std::fs::remove_dir_all(home);
++    let _ = std::fs::remove_dir_all(wrong_home);
++}
++
++#[tokio::test]
++async fn missing_pin_and_self_signed_delivery_fail_closed() {
++    const ATTACKER_SEED: &str = "c5aa8df43f9f837bedb7442f31dcb7b166d38535076f094b85ce3a2e0b4458f7";
++    let attacker = signing_key_from_hex(ATTACKER_SEED).unwrap();
++    let (mut engine, home) = paired_engine().await;
++    let trusted = delivery_for(&engine, |_| {});
++    let now = parse_rfc3339_utc_millis(&trusted.lease.issued_at).unwrap();
++    engine.policy.platform_public_key_hex = None;
++    assert_claim_rejected_without_mutation(&mut engine, &trusted, now);
++
++    engine.policy.platform_public_key_hex =
++        Some(runner_protocol::MOCK_PLATFORM_PUBLIC_KEY_HEX.into());
++    let self_signed = delivery_for_key(&engine, &attacker, |_| {});
++    assert_claim_rejected_without_mutation(&mut engine, &self_signed, now);
++    let _ = std::fs::remove_dir_all(home);
++}
++
++#[tokio::test]
++async fn unsigned_legacy_delivery_is_not_decodable() {
++    let (engine, home) = paired_engine().await;
++    let delivery = delivery_for(&engine, |_| {});
++    let mut json = serde_json::to_value(&delivery).unwrap();
++    json.as_object_mut().unwrap().remove("signedLease");
++    assert!(serde_json::from_value::<LeaseDelivery>(json).is_err());
++    let _ = std::fs::remove_dir_all(home);
++}
++
++#[tokio::test]
++async fn rejects_lease_and_manifest_tampering_before_mutation() {
++    let (engine, home) = paired_engine().await;
++    let delivery = delivery_for(&engine, |_| {});
++    let now = parse_rfc3339_utc_millis(&delivery.lease.issued_at).unwrap();
++
++    let mut candidates = Vec::new();
++    for mutate in [
++        |lease: &mut runner_protocol::ExecutionLease| lease.lease_id.push('x'),
++        |lease: &mut runner_protocol::ExecutionLease| lease.run_id.push('x'),
++        |lease: &mut runner_protocol::ExecutionLease| lease.runner_id.push('x'),
++        |lease: &mut runner_protocol::ExecutionLease| lease.pledge_id.push('x'),
++        |lease: &mut runner_protocol::ExecutionLease| lease.manifest_id.push('x'),
++        |lease: &mut runner_protocol::ExecutionLease| lease.manifest_digest.push('x'),
++        |lease: &mut runner_protocol::ExecutionLease| lease.token_hash.push('x'),
++        |lease: &mut runner_protocol::ExecutionLease| lease.claim_by.push('x'),
++        |lease: &mut runner_protocol::ExecutionLease| lease.expires_at.push('x'),
++    ] {
++        let mut candidate = delivery.clone();
++        mutate(&mut candidate.lease);
++        candidates.push(candidate);
++    }
++    let mut manifest_tampered = delivery.clone();
++    manifest_tampered
++        .signed_manifest
++        .payload
++        .task_revision_hash
++        .push('x');
++    candidates.push(manifest_tampered);
++    let mut signed_lease_tampered = delivery.clone();
++    signed_lease_tampered.signed_lease.payload.run_id.push('x');
++    candidates.push(signed_lease_tampered);
++    let mut token_tampered = delivery.clone();
++    token_tampered.token.push('x');
++    candidates.push(token_tampered);
++
++    for candidate in candidates {
++        let mut rejecting = RunnerEngine::load_or_init(home.clone()).unwrap();
++        assert_claim_rejected_without_mutation(&mut rejecting, &candidate, now);
++    }
++    let _ = std::fs::remove_dir_all(home);
++}
++
++#[tokio::test]
++async fn rejects_invalid_authoritative_bindings_protocol_policy_and_times() {
++    let key = mock_platform_signing_key();
++    let (engine, home) = paired_engine().await;
++    let delivery = delivery_for(&engine, |_| {});
++    let issued = parse_rfc3339_utc_millis(&delivery.lease.issued_at).unwrap();
++    let claim_by = parse_rfc3339_utc_millis(&delivery.lease.claim_by).unwrap();
++
++    let cases: Vec<Box<dyn Fn(&mut LeaseDelivery)>> = vec![
++        Box::new(|d| d.lease.manifest_id.push('x')),
++        Box::new(|d| d.lease.pledge_id.push('x')),
++        Box::new(|d| d.lease.runner_id.push('x')),
++        Box::new(|d| d.signed_manifest.payload.protocol_version = 0),
++        Box::new(|d| d.signed_manifest.payload.max_wall_clock_seconds = 0),
++        Box::new(|d| d.signed_manifest.payload.deploy_allowed = true),
++        Box::new(|d| d.lease.issued_at = "invalid".into()),
++        Box::new(|d| d.lease.issued_at = "2099-01-01T00:00:00Z".into()),
++        Box::new(|d| d.lease.claim_by = d.lease.issued_at.clone()),
++        Box::new(|d| d.lease.expires_at = "1970-01-01T00:00:00Z".into()),
++    ];
++    for alter in cases {
++        let mut candidate = delivery.clone();
++        alter(&mut candidate);
++        candidate.signed_manifest =
++            Signed::sign(candidate.signed_manifest.payload.clone(), &key).unwrap();
++        if candidate.signed_manifest.payload != delivery.signed_manifest.payload {
++            candidate.lease.manifest_digest = candidate.signed_manifest.digest_sha256.clone();
++        }
++        candidate.signed_lease = Signed::sign(candidate.lease.clone(), &key).unwrap();
++        let mut rejecting = RunnerEngine::load_or_init(home.clone()).unwrap();
++        assert_claim_rejected_without_mutation(&mut rejecting, &candidate, issued);
++    }
++
++    for now in [
++        claim_by,
++        parse_rfc3339_utc_millis(&delivery.lease.expires_at).unwrap(),
++    ] {
++        let mut rejecting = RunnerEngine::load_or_init(home.clone()).unwrap();
++        assert_claim_rejected_without_mutation(&mut rejecting, &delivery, now);
++    }
++    let _ = std::fs::remove_dir_all(home);
++}
++
++#[tokio::test]
++async fn rejects_authentic_signed_path_components_before_writing_run_state() {
++    let key = mock_platform_signing_key();
++    let (engine, home) = paired_engine().await;
++    let delivery = delivery_for(&engine, |_| {});
++    let now = parse_rfc3339_utc_millis(&delivery.lease.issued_at).unwrap();
++
++    for unsafe_id in [
++        "",
++        ".",
++        "..",
++        "../escape",
++        "nested/run",
++        "nested\\run",
++        "nul\0id",
++    ] {
++        for alter_run_id in [true, false] {
++            let mut candidate = delivery.clone();
++            if alter_run_id {
++                candidate.lease.run_id = unsafe_id.into();
++            } else {
++                candidate.lease.lease_id = unsafe_id.into();
++            }
++            candidate.signed_lease = Signed::sign(candidate.lease.clone(), &key).unwrap();
++            let mut rejecting = RunnerEngine::load_or_init(home.clone()).unwrap();
++            assert_claim_rejected_without_mutation(&mut rejecting, &candidate, now);
++            assert!(!rejecting.home.join("runs").join(unsafe_id).exists());
++        }
++    }
++    let _ = std::fs::remove_dir_all(home);
++}
++
++#[tokio::test]
++async fn automatic_claim_requires_both_local_opt_ins() {
++    let (mut engine, home) = paired_engine().await;
++    let delivery = delivery_for(&engine, |_| {});
++    assert!(matches!(
++        engine.claim_lease_automatically(&delivery).unwrap_err(),
++        CoreError::PolicyDenied(_)
++    ));
++    engine.policy.allow_auto_start = true;
++    assert!(matches!(
++        engine.claim_lease_automatically(&delivery).unwrap_err(),
++        CoreError::PolicyDenied(_)
++    ));
++    engine.policy.require_manual_confirmation = false;
++    engine.claim_lease_automatically(&delivery).unwrap();
++    let _ = std::fs::remove_dir_all(home);
++}
++
++#[tokio::test]
++async fn replay_is_rejected_after_reload() {
++    let (mut engine, home) = paired_engine().await;
++    let delivery = delivery_for(&engine, |_| {});
++    engine.claim_lease(&delivery).unwrap();
++    let mut loaded = RunnerEngine::load_or_init(home.clone()).unwrap();
++    assert!(matches!(
++        loaded.claim_lease(&delivery),
++        Err(CoreError::LeaseReplay)
++    ));
++    let _ = std::fs::remove_dir_all(home);
++}
++
++#[tokio::test]
++async fn execute_rejects_a_post_claim_delivery_substitution() {
++    let key = mock_platform_signing_key();
++    let (mut engine, home) = paired_engine().await;
++    let delivery = delivery_for(&engine, |_| {});
++    engine.claim_lease(&delivery).unwrap();
++
++    let mut substitute = delivery.clone();
++    substitute.signed_manifest.payload.task_revision_hash = sha256_hex(b"substitute");
++    substitute.signed_manifest =
++        Signed::sign(substitute.signed_manifest.payload.clone(), &key).unwrap();
++    substitute.lease.manifest_digest = substitute.signed_manifest.digest_sha256.clone();
++    substitute.signed_lease = Signed::sign(substitute.lease.clone(), &key).unwrap();
++    let err = engine
++        .execute(&substitute, &codex_adapter::CodexAdapter::simulated(), true)
++        .await
++        .unwrap_err();
++    assert!(matches!(err, CoreError::ManifestMismatch));
+     let _ = std::fs::remove_dir_all(home);
+ }
+ 

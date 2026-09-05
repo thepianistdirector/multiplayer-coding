@@ -1,6 +1,6 @@
-import { authorizeWebSocket } from './auth.ts';
+import { authorizeWebSocket, type WebSocketAuthorization } from './auth.ts';
 import { errorResponse, handleApi, json } from './api.ts';
-import { assertEdgeConfig, corsHeaders } from './config.ts';
+import { assertEdgeConfig, assertEdgeSigningReady, corsHeaders } from './config.ts';
 import type { RunState } from './events.ts';
 import { MemoryStore } from './memory.ts';
 import type { Env, LeaseRecord, PairingRecord, RunnerRecord } from './types.ts';
@@ -33,6 +33,11 @@ export default {
       return env.PAIRING_HUB.get(id).fetch(request);
     }
     if (url.pathname === '/health') {
+      try {
+        await assertEdgeSigningReady(env);
+      } catch {
+        return json({ error: 'unavailable', code: 'UNAVAILABLE' }, 503, cors);
+      }
       return json({ ok: true, service: 'multiplayer-edge' }, 200, cors);
     }
     if (!request.headers.get('authorization')?.startsWith('Bearer ')) {
@@ -72,13 +77,15 @@ export class PairingHub {
 
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get('upgrade') === 'websocket') {
+      let authorization: WebSocketAuthorization;
       try {
-        await authorizeWebSocket(request, this.env, this.store);
+        authorization = await authorizeWebSocket(request, this.env, this.store);
       } catch (err) {
         return errorResponse(err, corsHeaders(request, this.env));
       }
       const pair = new WebSocketPair();
-      this.ctx.acceptWebSocket(pair[1]);
+      pair[1].serializeAttachment(authorization);
+      this.ctx.acceptWebSocket(pair[1], [socketTag(authorization)]);
       return new Response(null, { status: 101, webSocket: pair[0] });
     }
     const response = await handleApi(request, {
@@ -91,24 +98,7 @@ export class PairingHub {
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    if (typeof message !== 'string') {
-      return;
-    }
-    try {
-      const parsed = JSON.parse(message) as { type?: string };
-      if (parsed.type === 'ping') {
-        ws.send(JSON.stringify({ type: 'pong', serverTime: new Date().toISOString() }));
-        return;
-      }
-    } catch {
-      ws.send(JSON.stringify({ type: 'error', error: 'invalid message' }));
-      return;
-    }
-    for (const client of this.ctx.getWebSockets()) {
-      if (client !== ws) {
-        client.send(message);
-      }
-    }
+    respondToWebSocketMessage(ws, message);
   }
 }
 
@@ -128,42 +118,42 @@ export class RunnerGateway {
 
 export class RunRoom {
   constructor(
-    private readonly ctx: DurableObjectState,
+    _ctx: DurableObjectState,
     private readonly env: Env,
   ) {
     assertEdgeConfig(env);
   }
 
   async fetch(request: Request): Promise<Response> {
-    // HTTP /v1/runs is owned by PairingHub. RunRoom only accepts already-authorized upgrades
-    // if a client hits this binding directly — still fail-closed without a valid bearer.
-    if (request.headers.get('upgrade') === 'websocket') {
-      try {
-        await authorizeWebSocket(request, this.env, new MemoryStore());
-      } catch (err) {
-        return errorResponse(err, corsHeaders(request, this.env));
-      }
-      const pair = new WebSocketPair();
-      this.ctx.acceptWebSocket(pair[1]);
-      return new Response(null, { status: 101, webSocket: pair[0] });
-    }
-    return handleApi(request, {
-      store: new MemoryStore(),
-      runs: new Map(),
-      env: this.env,
-    });
+    // PairingHub is the only authority for control-plane state and sockets.
+    return this.env.PAIRING_HUB.get(this.env.PAIRING_HUB.idFromName('global')).fetch(request);
   }
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    if (typeof message !== 'string') {
-      return;
-    }
-    for (const client of this.ctx.getWebSockets()) {
-      if (client !== ws) {
-        client.send(message);
+    // Existing hibernated sockets from earlier deployments remain fail-closed.
+    respondToWebSocketMessage(ws, message);
+  }
+}
+
+function respondToWebSocketMessage(ws: Pick<WebSocket, 'send'>, message: string | ArrayBuffer): void {
+  if (typeof message === 'string') {
+    try {
+      const parsed = JSON.parse(message) as { type?: string };
+      if (parsed.type === 'ping') {
+        ws.send(JSON.stringify({ type: 'pong', serverTime: new Date().toISOString() }));
+        return;
       }
+    } catch {
+      // Invalid and unsupported client messages intentionally share one response.
     }
   }
+  ws.send(JSON.stringify({ type: 'error', code: 'UNSUPPORTED_MESSAGE' }));
+}
+
+export function socketTag(authorization: WebSocketAuthorization): string {
+  return authorization.channel.kind === 'run'
+    ? `run:${authorization.channel.runId}`
+    : `runner:${authorization.channel.runnerId}`;
 }
 
 async function hydrateControlPlaneStore(storage: DurableObjectStorage, store: MemoryStore): Promise<void> {

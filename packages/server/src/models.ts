@@ -1,4 +1,12 @@
-import { INVITE_TTL_MS } from './auth/constants.js';
+import {
+  INVITE_TTL_MS,
+  isPlaceholderEmail,
+  isTransportSafeEmail,
+  normalizeEmail,
+} from './auth/constants.js';
+import { normalizeGitHubOAuthIdentity } from './auth/providers.js';
+import { hashToken } from './auth/tokens.js';
+import { normalizePollPolicy } from '@multiplayer/domain';
 import type {
   AuthorType,
   BuildSlotStatus,
@@ -7,6 +15,10 @@ import type {
   ExecutionManifest,
   OrgRole,
   PledgeStatus,
+  PollAdvisoryInput,
+  PollMode,
+  PollVoterSnapshot,
+  PollWeightPolicy,
   ProjectKind,
   ProjectRole,
   ProjectStatus,
@@ -19,25 +31,64 @@ import type {
   TaskStatus,
 } from '@multiplayer/domain';
 
+/**
+ * What a caller of the contract gets back. No password hash: the field used to be here and
+ * required, so `signIn` and `sessionUser` handed the hash to their caller, and the two
+ * backends did not even agree on what they handed over — Postgres reads users through a
+ * helper that omits the hash and substituted an empty string, while the in-memory backend
+ * returned the live stored value. A reviewer found the divergence by calling `sessionUser`
+ * on both. One route serializing a `User` would have published every hash it touched.
+ *
+ * The Wave 2 fields are required rather than optional. They were optional because rows
+ * written before this wave lack them, which is a fact about persisted input, not about what
+ * a reader may assume — `hydrateUser` is where that gap is closed.
+ */
 export interface User {
   id: string;
   email: string;
   username: string;
   displayName: string;
-  passwordHash: string;
   bio: string;
   locale: 'en' | 'es';
   isPlatformAdmin: boolean;
-  isJamHost?: boolean;
+  isJamHost: boolean;
   createdAt: number;
-  /** Absent on Wave-1 PG mappers; hydrateDatabase defaults missing values to createdAt. */
-  usernameClaimedAt?: number | null;
+  /** Null until onboarding claims a username; hydrateUser defaults a missing value to createdAt. */
+  usernameClaimedAt: number | null;
+  /**
+   * When control of this mailbox was proven (magic-link completion, or an OAuth
+   * provider reporting it verified). Null means the address is asserted but
+   * unproven, which is not a claim on the account: OAuth email-linking requires
+   * this to be set, or pre-registering somebody's address would capture their
+   * provider sign-in.
+   */
+  emailVerifiedAt: number | null;
+}
+
+/** A row in the in-memory store. The hash lives here and is never returned to a caller. */
+export interface StoredUser extends User {
+  passwordHash: string;
+}
+
+/** A user row as it may appear in a file written before this wave. */
+export type PersistedUser = Omit<StoredUser, 'isJamHost' | 'usernameClaimedAt' | 'emailVerifiedAt'> &
+  Partial<Pick<StoredUser, 'isJamHost' | 'usernameClaimedAt' | 'emailVerifiedAt'>>;
+
+/**
+ * Strips the hash and copies the row. The copy matters as much as the strip: the in-memory
+ * backend used to hand out live references, so an object a caller was holding changed
+ * underneath them when the account transferred, while Postgres returned a snapshot. Same
+ * interface, two different rules about time.
+ */
+export function publicUser(row: StoredUser): User {
+  const { passwordHash: _passwordHash, ...rest } = row;
+  return { ...rest };
 }
 
 export interface Session {
   id: string;
   userId: string;
-  /** In-memory Wave 2 stores hashToken(raw). PG Wave 1 still stores the raw token. */
+  /** SHA-256 of the raw token on both backends from migration 0012 onward. */
   token: string;
   createdAt: number;
   expiresAt: number;
@@ -70,20 +121,28 @@ export interface OAuthStateRecord {
   id: string;
   stateHash: string;
   provider: 'github';
-  purpose: 'sign_in' | 'reauth';
+  purpose: 'sign_in' | 'reauth' | 'verify';
   sessionId: string | null;
   redirectTo: string;
-  codeVerifier: string;
+  codeVerifier: string | null;
   createdAt: number;
   expiresAt: number;
   consumedAt: number | null;
+  claimHash: string | null;
+  claimExpiresAt: number | null;
+  stagedProviderUserId: string | null;
+  stagedLogin: string | null;
+  stagedEmail: string | null;
+  stagedDisplayName: string | null;
+  stagedAt: number | null;
+  completionExpiresAt: number | null;
 }
 
 export interface MagicLinkTokenRecord {
   id: string;
   email: string;
   userId: string | null;
-  purpose: 'sign_in' | 'reauth';
+  purpose: 'sign_in' | 'reauth' | 'verify';
   sessionId: string | null;
   redirectTo: string;
   tokenHash: string;
@@ -122,6 +181,17 @@ export interface JoinRequest {
   decidedByUserId: string | null;
 }
 
+export interface BuilderAccessRequest {
+  id: string;
+  projectId: string;
+  userId: string;
+  status: 'PENDING' | 'APPROVED';
+  version: number;
+  createdAt: number;
+  decidedAt: number | null;
+  decidedByUserId: string | null;
+}
+
 export interface Organization {
   id: string;
   slug: string;
@@ -134,6 +204,23 @@ export interface OrganizationMember {
   organizationId: string;
   userId: string;
   role: OrgRole;
+}
+
+export interface ProjectCampaignLink {
+  label: string;
+  url: string;
+}
+
+export interface ProjectCampaignStorySection {
+  heading: string;
+  bodyMarkdown: string;
+}
+
+export interface ProjectCampaignContentRecord {
+  projectId: string;
+  coverAltText: string | null;
+  links: ProjectCampaignLink[] | null;
+  storySections: ProjectCampaignStorySection[] | null;
 }
 
 export interface Project {
@@ -176,6 +263,11 @@ export interface ProjectInvite {
   revokedAt?: number | null;
 }
 
+/** Durable invite state. Bearer material is returned once and never persisted. */
+export interface StoredProjectInvite extends Omit<ProjectInvite, 'token'> {
+  tokenHash: string;
+}
+
 export interface Channel {
   id: string;
   projectId: string;
@@ -204,13 +296,64 @@ export interface Proposal {
   body: string;
   status: ProposalStatus;
   revision: number;
+  pollMode: PollMode;
+  pollPolicy: PollWeightPolicy;
+  advisory: PollAdvisoryInput | null;
+  voteOpenedAt: number | null;
+  voteSnapshot: PollVoterSnapshot[];
   createdAt: number;
+}
+
+export interface ProposalOption {
+  id: string;
+  proposalId: string;
+  key: string;
+  label: string;
+  explanation: string;
+  estimatedTokenMin: number | null;
+  estimatedTokenMax: number | null;
+  estimateBasis: string | null;
+  estimateProvenance: string | null;
+  estimatedDeveloperMinutesMin: number | null;
+  estimatedDeveloperMinutesMax: number | null;
+  developerEstimateBasis: string | null;
+  developerEstimateProvenance: string | null;
+  risks: string[];
+  sortOrder: number;
 }
 
 export interface ProposalVote {
   proposalId: string;
   userId: string;
   option: string;
+}
+
+export interface TaskClaim {
+  userId: string;
+  claimedAt: number;
+  note: string | null;
+  previousStatus: 'BACKLOG' | 'READY';
+}
+
+export interface TaskReleaseReceipt {
+  id: string;
+  status: TaskStatus;
+  claim: null;
+  released: true;
+}
+
+export const TASK_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type TaskEffortLevel = (typeof TASK_EFFORT_LEVELS)[number];
+
+export interface TaskModelOption {
+  provider: string;
+  model: string;
+  minEffort: TaskEffortLevel | null;
+}
+
+export interface TaskModelRequirement {
+  allowed: TaskModelOption[];
+  note: string | null;
 }
 
 export interface Task {
@@ -222,6 +365,8 @@ export interface Task {
   revisionId: string;
   revisionHash: string;
   fields: TaskRevisionFields;
+  claim: TaskClaim | null;
+  modelRequirement: TaskModelRequirement | null;
   createdAt: number;
 }
 
@@ -363,12 +508,27 @@ export interface JamScore {
   rubric: string;
 }
 
+export type NotificationCategory =
+  | 'GENERAL'
+  | 'MENTION'
+  | 'REPLY'
+  | 'PROJECT'
+  | 'PROPOSAL'
+  | 'TASK'
+  | 'REVIEW'
+  | 'RELEASE'
+  | 'JAM';
+
 export interface Notification {
   id: string;
   userId: string;
   title: string;
   body: string;
   read: boolean;
+  category?: NotificationCategory | null;
+  targetUrl?: string | null;
+  readAt?: number | null;
+  archivedAt?: number | null;
   createdAt: number;
 }
 
@@ -407,24 +567,27 @@ export interface WebhookDelivery {
 }
 
 export interface AppDatabase {
-  users: User[];
+  users: StoredUser[];
   sessions: Session[];
   refreshTokens: RefreshTokenRecord[];
   oauthIdentities: OAuthIdentityRecord[];
   oauthStates: OAuthStateRecord[];
   magicLinkTokens: MagicLinkTokenRecord[];
   joinRequests: JoinRequest[];
+  builderAccessRequests: BuilderAccessRequest[];
   projectJoinLinks: ProjectJoinLinkRecord[];
   emails: EmailRecord[];
   organizations: Organization[];
   organizationMembers: OrganizationMember[];
   projects: Project[];
+  projectCampaignContents: ProjectCampaignContentRecord[];
   projectMembers: ProjectMember[];
-  projectInvites: ProjectInvite[];
+  projectInvites: StoredProjectInvite[];
   projectFollows: Array<{ projectId: string; userId: string }>;
   channels: Channel[];
   messages: Message[];
   proposals: Proposal[];
+  proposalOptions: ProposalOption[];
   proposalVotes: ProposalVote[];
   tasks: Task[];
   buildSlots: BuildSlot[];
@@ -450,10 +613,17 @@ export interface AppDatabase {
   webhookDeliveries: WebhookDelivery[];
 }
 
-function hydrateUser(user: User): User {
+function hydrateUser(user: PersistedUser): StoredUser {
   return {
     ...user,
     usernameClaimedAt: user.usernameClaimedAt === undefined ? user.createdAt : user.usernameClaimedAt,
+    // A user row written before this wave has neither field. Left absent, a file-backed
+    // app answered `undefined` where every other construction site answers null or false
+    // — for a field the auth model branches on. Migrated Postgres rows read null/false,
+    // so this is where the two agree. Pre-wave rows are treated as unproven, which is
+    // what they are: nothing verified them.
+    emailVerifiedAt: user.emailVerifiedAt === undefined ? null : user.emailVerifiedAt,
+    isJamHost: user.isJamHost === true,
   };
 }
 
@@ -468,14 +638,206 @@ function hydrateSession(session: Session): Session {
   };
 }
 
-function hydrateInvite(invite: ProjectInvite): ProjectInvite {
+type PersistedOAuthState = Omit<
+  OAuthStateRecord,
+  | 'claimHash'
+  | 'claimExpiresAt'
+  | 'stagedProviderUserId'
+  | 'stagedLogin'
+  | 'stagedEmail'
+  | 'stagedDisplayName'
+  | 'stagedAt'
+  | 'completionExpiresAt'
+> &
+  Partial<
+    Pick<
+      OAuthStateRecord,
+      | 'claimHash'
+      | 'claimExpiresAt'
+      | 'stagedProviderUserId'
+      | 'stagedLogin'
+      | 'stagedEmail'
+      | 'stagedDisplayName'
+      | 'stagedAt'
+      | 'completionExpiresAt'
+    >
+  >;
+
+function hydrateOAuthState(state: PersistedOAuthState): OAuthStateRecord {
+  const claimHash = state.claimHash ?? null;
+  const claimExpiresAt = state.claimExpiresAt ?? null;
+  if (
+    (claimHash != null && !/^[0-9a-f]{64}$/.test(claimHash)) ||
+    (claimHash == null) !== (claimExpiresAt == null)
+  ) {
+    throw new Error('OAuth state has invalid claim material');
+  }
+  const stagedAt = state.stagedAt ?? null;
+  const completionExpiresAt = state.completionExpiresAt ?? null;
+  let stagedProviderUserId = state.stagedProviderUserId ?? null;
+  let stagedLogin = state.stagedLogin ?? null;
+  let stagedEmail = state.stagedEmail ?? null;
+  let stagedDisplayName = state.stagedDisplayName ?? null;
+  if (stagedAt != null) {
+    if (
+      completionExpiresAt == null ||
+      state.codeVerifier != null ||
+      claimHash != null ||
+      stagedProviderUserId == null ||
+      stagedLogin == null ||
+      stagedDisplayName == null
+    ) {
+      throw new Error('OAuth state has invalid staged identity');
+    }
+    const identity = normalizeGitHubOAuthIdentity({
+      provider: 'github',
+      providerUserId: stagedProviderUserId,
+      login: stagedLogin,
+      email: stagedEmail,
+      displayName: stagedDisplayName,
+    });
+    if (identity.email != null) {
+      if (!isTransportSafeEmail(identity.email)) {
+        throw new Error('OAuth state has invalid staged identity');
+      }
+      identity.email = isPlaceholderEmail(identity.email) ? null : normalizeEmail(identity.email);
+    }
+    stagedProviderUserId = identity.providerUserId;
+    stagedLogin = identity.login;
+    stagedEmail = identity.email;
+    stagedDisplayName = identity.displayName;
+  } else if (
+    completionExpiresAt != null ||
+    stagedProviderUserId != null ||
+    stagedLogin != null ||
+    stagedEmail != null ||
+    stagedDisplayName != null
+  ) {
+    throw new Error('OAuth state has incomplete staged identity');
+  }
   return {
-    ...invite,
+    id: state.id,
+    stateHash: state.stateHash,
+    provider: state.provider,
+    purpose: state.purpose,
+    sessionId: state.sessionId,
+    redirectTo: state.redirectTo,
+    codeVerifier: state.codeVerifier,
+    createdAt: state.createdAt,
+    expiresAt: state.expiresAt,
+    consumedAt: state.consumedAt,
+    claimHash,
+    claimExpiresAt,
+    stagedProviderUserId,
+    stagedLogin,
+    stagedEmail,
+    stagedDisplayName,
+    stagedAt,
+    completionExpiresAt,
+  };
+}
+
+type PersistedProjectInvite = StoredProjectInvite | (ProjectInvite & { tokenHash?: never });
+
+function hydrateInvite(invite: PersistedProjectInvite): StoredProjectInvite {
+  const persisted = invite as ProjectInvite & { token?: unknown; tokenHash?: unknown };
+  let tokenHash: string;
+  if (typeof persisted.tokenHash === 'string' && /^[0-9a-f]{64}$/.test(persisted.tokenHash)) {
+    tokenHash = persisted.tokenHash;
+  } else if (typeof persisted.token === 'string' && persisted.token.length > 0) {
+    tokenHash = hashToken(persisted.token);
+  } else {
+    throw new Error('Project invite has invalid credential material');
+  }
+  const { token: _legacyToken, ...durable } = persisted;
+  return {
+    ...durable,
+    tokenHash,
     createdByUserId: invite.createdByUserId ?? '',
     expiresAt: invite.expiresAt ?? invite.createdAt + INVITE_TTL_MS,
     acceptedAt: invite.acceptedAt ?? null,
     acceptedByUserId: invite.acceptedByUserId ?? null,
     revokedAt: invite.revokedAt ?? null,
+  };
+}
+
+type PersistedProposal = Omit<
+  Proposal,
+  'pollMode' | 'pollPolicy' | 'advisory' | 'voteOpenedAt' | 'voteSnapshot'
+> &
+  Partial<
+    Pick<Proposal, 'pollMode' | 'pollPolicy' | 'advisory' | 'voteOpenedAt' | 'voteSnapshot'>
+  >;
+
+function hydrateProposal(proposal: PersistedProposal): Proposal {
+  return {
+    ...proposal,
+    pollMode: proposal.pollMode ?? 'LEGACY_EQUAL',
+    pollPolicy: normalizePollPolicy(proposal.pollPolicy),
+    advisory: proposal.advisory ?? null,
+    voteOpenedAt: proposal.voteOpenedAt ?? null,
+    voteSnapshot: proposal.voteSnapshot ?? [],
+  };
+}
+
+function legacyProposalOptions(proposalId: string, recordedOptions: readonly string[]): ProposalOption[] {
+  const keys = [...new Set(['yes', 'no', ...recordedOptions])];
+  return keys.map((key, sortOrder) => ({
+    id: `opt_legacy_${proposalId}_${key}`,
+    proposalId,
+    key,
+    label: key === 'yes' ? 'Yes' : key === 'no' ? 'No' : key,
+    explanation: '',
+    estimatedTokenMin: null,
+    estimatedTokenMax: null,
+    estimateBasis: null,
+    estimateProvenance: null,
+    estimatedDeveloperMinutesMin: null,
+    estimatedDeveloperMinutesMax: null,
+    developerEstimateBasis: null,
+    developerEstimateProvenance: null,
+    risks: [],
+    sortOrder,
+  }));
+}
+
+type PersistedProposalOption = Omit<
+  ProposalOption,
+  | 'estimatedDeveloperMinutesMin'
+  | 'estimatedDeveloperMinutesMax'
+  | 'developerEstimateBasis'
+  | 'developerEstimateProvenance'
+> &
+  Partial<
+    Pick<
+      ProposalOption,
+      | 'estimatedDeveloperMinutesMin'
+      | 'estimatedDeveloperMinutesMax'
+      | 'developerEstimateBasis'
+      | 'developerEstimateProvenance'
+    >
+  >;
+
+function hydrateProposalOption(option: PersistedProposalOption): ProposalOption {
+  return {
+    ...option,
+    estimatedDeveloperMinutesMin: option.estimatedDeveloperMinutesMin ?? null,
+    estimatedDeveloperMinutesMax: option.estimatedDeveloperMinutesMax ?? null,
+    developerEstimateBasis: option.developerEstimateBasis ?? null,
+    developerEstimateProvenance: option.developerEstimateProvenance ?? null,
+  };
+}
+
+type PersistedNotification = Omit<Notification, 'category' | 'targetUrl' | 'readAt' | 'archivedAt'> &
+  Partial<Pick<Notification, 'category' | 'targetUrl' | 'readAt' | 'archivedAt'>>;
+
+function hydrateNotification(notification: PersistedNotification): Notification {
+  return {
+    ...notification,
+    category: notification.category ?? null,
+    targetUrl: notification.targetUrl ?? null,
+    readAt: notification.readAt ?? null,
+    archivedAt: notification.archivedAt ?? null,
   };
 }
 
@@ -488,17 +850,20 @@ export function emptyDatabase(): AppDatabase {
     oauthStates: [],
     magicLinkTokens: [],
     joinRequests: [],
+    builderAccessRequests: [],
     projectJoinLinks: [],
     emails: [],
     organizations: [],
     organizationMembers: [],
     projects: [],
+    projectCampaignContents: [],
     projectMembers: [],
     projectInvites: [],
     projectFollows: [],
     channels: [],
     messages: [],
     proposals: [],
+    proposalOptions: [],
     proposalVotes: [],
     tasks: [],
     buildSlots: [],
@@ -525,19 +890,61 @@ export function emptyDatabase(): AppDatabase {
   };
 }
 
-export function hydrateDatabase(partial: Partial<AppDatabase> = {}): AppDatabase {
+/** The shape a file on disk may have: user rows written before this wave lack three fields. */
+export type PersistedDatabase = Omit<
+  AppDatabase,
+  'users' | 'projectInvites' | 'oauthStates' | 'proposals' | 'proposalOptions' | 'notifications' | 'tasks'
+> & {
+  tasks: Array<Omit<Task, 'claim' | 'modelRequirement'> & Partial<Pick<Task, 'claim' | 'modelRequirement'>>>;
+  users: PersistedUser[];
+  projectInvites: PersistedProjectInvite[];
+  oauthStates: PersistedOAuthState[];
+  proposals: PersistedProposal[];
+  proposalOptions: PersistedProposalOption[];
+  notifications: PersistedNotification[];
+};
+
+export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDatabase {
   const base = emptyDatabase();
+  const proposals = (partial.proposals ?? base.proposals).map(hydrateProposal);
+  const proposalOptions = (partial.proposalOptions ?? base.proposalOptions).map(hydrateProposalOption);
+  for (const proposal of proposals) {
+    if (proposal.pollMode === 'LEGACY_EQUAL') {
+      const recordedOptions = (partial.proposalVotes ?? base.proposalVotes)
+        .filter((vote) => vote.proposalId === proposal.id)
+        .map((vote) => vote.option);
+      const present = new Set(
+        proposalOptions
+          .filter((option) => option.proposalId === proposal.id)
+          .map((option) => option.key),
+      );
+      proposalOptions.push(
+        ...legacyProposalOptions(proposal.id, recordedOptions).filter(
+          (option) => !present.has(option.key),
+        ),
+      );
+    }
+  }
   return {
     ...base,
     ...partial,
     users: (partial.users ?? base.users).map(hydrateUser),
     sessions: (partial.sessions ?? base.sessions).map(hydrateSession),
+    tasks: (partial.tasks ?? base.tasks).map((task) => ({
+      ...task,
+      claim: task.claim ?? null,
+      modelRequirement: task.modelRequirement ?? null,
+    })),
     projectInvites: (partial.projectInvites ?? base.projectInvites).map(hydrateInvite),
     refreshTokens: partial.refreshTokens ?? base.refreshTokens,
     oauthIdentities: partial.oauthIdentities ?? base.oauthIdentities,
-    oauthStates: partial.oauthStates ?? base.oauthStates,
+    oauthStates: (partial.oauthStates ?? base.oauthStates).map(hydrateOAuthState),
+    proposals,
+    proposalOptions,
+    notifications: (partial.notifications ?? base.notifications).map(hydrateNotification),
     magicLinkTokens: partial.magicLinkTokens ?? base.magicLinkTokens,
     joinRequests: partial.joinRequests ?? base.joinRequests,
+    builderAccessRequests: partial.builderAccessRequests ?? base.builderAccessRequests,
     projectJoinLinks: partial.projectJoinLinks ?? base.projectJoinLinks,
     emails: partial.emails ?? base.emails,
     webhookDeliveries: partial.webhookDeliveries ?? [],

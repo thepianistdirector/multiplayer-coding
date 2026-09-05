@@ -1,0 +1,233 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Mark } from '../Mark';
+import { Brand } from './Brand';
+import { DisclosureMenu } from './DisclosureMenu';
+import { Icon } from './Icon';
+import { NavLink } from './NavLink';
+
+export type Viewer = { displayName: string; username: string } | null;
+
+/** The product is a public beta; the label states that beside the brand and never acts as a control. */
+export function BetaTag() {
+  return (
+    <span className="td-beta" title="Tanduna is in public beta">
+      Beta
+    </span>
+  );
+}
+
+/** Site-wide links for the small-screen menu of the marketing chrome. */
+export function GlobalLinks({ viewer }: { viewer: Viewer }) {
+  return (
+    <nav aria-label="Site" className="td-nav">
+      {viewer ? (
+        <NavLink href="/app" exact className="td-nav-link">
+          <Icon name="home" />
+          <span className="td-nav-label">Home</span>
+        </NavLink>
+      ) : null}
+      <NavLink href="/explore" className="td-nav-link">
+        <Icon name="compass" />
+        <span className="td-nav-label">Explore</span>
+      </NavLink>
+      <NavLink href="/jams" className="td-nav-link">
+        <Icon name="flag" />
+        <span className="td-nav-label">Jams</span>
+      </NavLink>
+      <NavLink href="/guide" className="td-nav-link">
+        <Icon name="info" />
+        <span className="td-nav-label">Getting started</span>
+      </NavLink>
+      {viewer ? (
+        <>
+          <NavLink href="/app/inbox" className="td-nav-link">
+            <Icon name="inbox" />
+            <span className="td-nav-label">Inbox</span>
+          </NavLink>
+          <NavLink href="/app/runners" className="td-nav-link">
+            <Icon name="runner" />
+            <span className="td-nav-label">Runners</span>
+          </NavLink>
+        </>
+      ) : (
+        <>
+          <Link href="/auth/sign-in" className="td-nav-link">
+            <Icon name="arrow-right" />
+            <span className="td-nav-label">Sign in</span>
+          </Link>
+          <Link href="/auth/sign-up" className="td-nav-link">
+            <Icon name="plus" />
+            <span className="td-nav-label">Create account</span>
+          </Link>
+        </>
+      )}
+    </nav>
+  );
+}
+
+/**
+ * Top row of every workspace sidebar: brand, search (discovery) and the one
+ * creation action that belongs to the current context.
+ */
+export function SidebarHeader({
+  viewer,
+  create,
+}: {
+  viewer: Viewer;
+  create?: { href: string; label: string } | undefined;
+}) {
+  return (
+    <div className="td-sidebar-head">
+      <Link href={viewer ? '/app' : '/'} className="td-ws">
+        <Mark size={18} />
+        <span>Tanduna</span>
+        <BetaTag />
+      </Link>
+      <Link href="/explore" className="td-iconbtn" aria-label="Explore projects" title="Explore projects">
+        <Icon name="search" />
+      </Link>
+      {create ? (
+        <Link href={create.href} className="td-iconbtn td-iconbtn-raised" aria-label={create.label} title={create.label}>
+          <Icon name="compose" />
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Marketing and discovery chrome: a quiet 64px top navigation over a full-width
+ * page. Used by the landing, Explore and the public project page. Explore, Jams
+ * and the guide sit left; sign-in and account creation (or the workspace) right.
+ * Below 768px everything moves into the menu.
+ */
+export function SiteFrame({ viewer, children }: { viewer: Viewer; children: ReactNode }) {
+  return (
+    <>
+      <a className="td-skip" href="#content">
+        Skip to content
+      </a>
+      <header className="td-sitenav">
+        <div className="td-wrap td-sitenav-inner">
+          <Brand href={viewer ? '/app' : '/'} />
+          <BetaTag />
+          <nav aria-label="Primary" className="td-sitenav-links">
+            <NavLink href="/explore" className="td-sitelink">
+              Explore
+            </NavLink>
+            <NavLink href="/jams" className="td-sitelink">
+              Jams
+            </NavLink>
+            <NavLink href="/guide" className="td-sitelink">
+              Guide
+            </NavLink>
+          </nav>
+          <div className="td-sitenav-right">
+            {viewer ? (
+              <Link href="/app" className="td-btn td-btn-hero td-sitenav-btn">
+                Open workspace
+              </Link>
+            ) : (
+              <>
+                <Link href="/auth/sign-in" className="td-btn td-btn-ghost td-sitenav-btn">
+                  Sign in
+                </Link>
+                <Link href="/auth/sign-up" className="td-btn td-btn-hero td-sitenav-btn">
+                  Create account
+                </Link>
+              </>
+            )}
+            <DisclosureMenu
+              label={<Icon name="menu" />}
+              summaryAriaLabel="Menu"
+              className="td-menu md:hidden"
+              summaryClassName="td-iconbtn"
+            >
+              {viewer ? <p className="td-nav-empty">Signed in as {viewer.displayName}</p> : null}
+              <GlobalLinks viewer={viewer} />
+            </DisclosureMenu>
+          </div>
+        </div>
+      </header>
+      <div id="content" tabIndex={-1} className="min-w-0 outline-none">
+        {children}
+      </div>
+    </>
+  );
+}
+
+/**
+ * Workspace chrome: a stable 220px sidebar on the app canvas and a rounded content
+ * panel beside it. Pages render their own location bar as the panel's first child.
+ * Below 768px the sidebar content moves into a menu on a compact top strip, and an
+ * optional `subnav` (the project's sections) stays visible under that strip.
+ */
+export function AppFrame({
+  viewer,
+  sidebar,
+  menu,
+  subnav,
+  children,
+}: {
+  viewer: Viewer;
+  sidebar: ReactNode;
+  menu?: ReactNode;
+  subnav?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <a className="td-skip" href="#content">
+        Skip to content
+      </a>
+      <div className="td-app" data-sidebar="true">
+        <aside className="td-sidebar hidden md:flex" aria-label="Navigation">
+          {sidebar}
+        </aside>
+        <div className="min-w-0">
+          <div className="td-mobilebar">
+            <Link href={viewer ? '/app' : '/'} className="td-ws">
+              <Mark size={18} />
+              <span>Tanduna</span>
+              <BetaTag />
+            </Link>
+            <DisclosureMenu
+              label={<Icon name="menu" />}
+              summaryAriaLabel="Menu"
+              className="td-menu ml-auto"
+              summaryClassName="td-iconbtn"
+            >
+              {viewer ? <p className="td-nav-empty">Signed in as {viewer.displayName}</p> : null}
+              {menu ?? sidebar}
+            </DisclosureMenu>
+          </div>
+          {subnav}
+          <div id="content" tabIndex={-1} className="td-panel">
+            {children}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Compatibility entry point: with a sidebar it is the workspace, without one the site. */
+export function Frame({
+  viewer,
+  sidebar,
+  menu,
+  children,
+}: {
+  viewer: Viewer;
+  sidebar?: ReactNode;
+  menu?: ReactNode;
+  children: ReactNode;
+}) {
+  if (!sidebar) return <SiteFrame viewer={viewer}>{children}</SiteFrame>;
+  return (
+    <AppFrame viewer={viewer} sidebar={sidebar} menu={menu}>
+      {children}
+    </AppFrame>
+  );
+}

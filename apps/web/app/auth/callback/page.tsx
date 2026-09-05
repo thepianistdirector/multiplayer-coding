@@ -1,0 +1,30 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { AuthCallback } from '../../../components/tanduna/AuthCallback';
+import { AuthShell } from '../../../components/tanduna/AuthShell';
+
+export const metadata: Metadata = {
+  title: 'Completing sign-in · Tanduna',
+  robots: { index: false, follow: false },
+};
+
+/**
+ * Landing point for the GitHub provider and for email confirmation and recovery
+ * links. The client component reads what the link carried and asks the server
+ * to establish the session; this page only frames it.
+ */
+export default function CallbackPage() {
+  return (
+    <AuthShell
+      title="Finishing sign-in"
+      lede="This page completes a GitHub sign-in, an email confirmation or a password recovery link."
+      footer={
+        <p>
+          Stuck? <Link href="/auth/sign-in">Return to sign in</Link>
+        </p>
+      }
+    >
+      <AuthCallback />
+    </AuthShell>
+  );
+}

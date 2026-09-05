@@ -1,0 +1,42 @@
+--- a/packages/server/src/pg/auth.ts
++++ b/packages/server/src/pg/auth.ts
+@@ -742,7 +742,7 @@
+ async function resolveSupabaseIdentity(
+   ctx: PgContext,
+   identity: SupabaseVerifiedIdentity,
+-): Promise<{ user: User; isNewUser: boolean }> {
++): Promise<{ user: User; isNewUser: boolean; decidedAt: number }> {
+   const userId = supabaseAppUserId(identity.subject);
+   const email = normalizeEmail(identity.email);
+   if (!isTransportSafeEmail(email) || !Number.isFinite(identity.verifiedAt)) {
+@@ -751,6 +751,12 @@
+ 
+   const completed = await withSignupRaceRetry(() =>
+     withService(ctx.servicePool, null, async (tx) => {
++      // Session issuance uses the database clock. Capture the account decision
++      // there too so a faster application host does not reject a valid sign-in.
++      const decision = await tx.query<{ decided_at: string }>(
++        "SELECT floor(extract(epoch from clock_timestamp()) * 1000)::bigint::text AS decided_at",
++      );
++      const decidedAt = Number(decision.rows[0]!.decided_at);
+       let user = await lookupAuthUserById(tx, userId);
+       const emailOwner = await lookupAuthUserByEmailCi(tx, email);
+       if (emailOwner && emailOwner.id !== userId) {
+@@ -771,7 +777,7 @@
+         user = (await lookupAuthUserById(tx, user.id)) ?? user;
+       }
+ 
+-      return { user, isNewUser };
++      return { user, isNewUser, decidedAt };
+     }),
+   );
+   try {
+@@ -802,7 +808,7 @@
+     issueSessionTx(tx, resolved.user.id, {
+       ip: input.ip ?? null,
+       userAgent: input.userAgent ?? null,
+-    }, now()),
++    }, resolved.decidedAt),
+   );
+   return {
+     token: issued.token,

@@ -1,4 +1,7 @@
-import Link from 'next/link';
+import { Empty } from '../../../../components/tanduna/Empty';
+import { Bar, ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
+import { ProjectWorkListReleases } from '../../../../components/tanduna/ProjectWorkList';
+import { plural } from '../../../../components/tanduna/labels';
 import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
@@ -10,19 +13,28 @@ export default async function ReleasesPage({ params }: { params: Promise<{ proje
   const app = await getApp();
   const { project, releases } = await loadOrNotFound(() => listProjectReleases(app, projectSlug, user?.id ?? null));
   return (
-    <main className="p-6">
-      <h1 className="text-xl font-semibold">Releases</h1>
-      <p className="text-[var(--text-secondary)]">Published releases for {project.name}.</p>
-      <ul className="mt-4 space-y-2">
-        {releases.map((release) => (
-          <li key={release.id}>
-            <Link href={`/projects/${project.slug}/releases/${release.id}`}>
-              {release.title} · {release.tag}
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {releases.length === 0 ? <p className="mt-4 text-[var(--text-muted)]">No releases yet.</p> : null}
-    </main>
+    <>
+      <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Releases' }]} />
+      <main className="td-content td-content-wide">
+        <ContentTitle
+          title="Releases"
+          count={releases.length}
+
+        />
+
+        {releases.length > 0 ? (
+          <Group id="published-releases-title" title="Published" count={plural(releases.length, 'release')}>
+            <ProjectWorkListReleases slug={project.slug} releases={releases} />
+          </Group>
+        ) : (
+          <div className="mt-6">
+            <Empty
+              title="No releases yet."
+              body="Published versions appear here."
+            />
+          </div>
+        )}
+      </main>
+    </>
   );
 }

@@ -1,0 +1,546 @@
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+import type {
+  ChannelSummary,
+  MemberSummary,
+  Project,
+  ProposalSummary,
+  ReleaseSummary,
+  ScopedProposalView,
+  TaskSummary,
+} from '@multiplayer/server';
+import { Avatar } from './Avatar';
+import { CampaignCapacityPreview } from './CampaignCapacityPreview';
+import { ProjectScene, projectArt } from './DiscoveryCampaigns';
+import { Empty } from './Empty';
+import { Icon } from './Icon';
+import { PlainMarkdown, markdownBodyText } from './PlainMarkdown';
+import { StatusDot, StatusTag, Tag } from './Tag';
+import {
+  CROWDFUNDING_REQUIREMENT,
+  CROWDFUNDING_STATE,
+  REPOSITORY_NOT_RECORDED,
+  humanize,
+  isMaintainerRole,
+  isOpenProposal,
+  isOpenTask,
+  isPublicProject,
+  kindLabel,
+  licenseLabel,
+  participationLabel,
+  plural,
+  roleLabel,
+  roleRank,
+  visibilityLabel,
+} from './labels';
+import { firstStoryParagraph } from '../../lib/campaign-discovery';
+import styles from './CampaignProject.module.css';
+
+/** One saved story section from the campaign content read: a heading and its Markdown body, in stored order. */
+export type StorySection = { heading: string; bodyMarkdown: string };
+
+/**
+ * Public presentation of one project. Every public project uses this story-first
+ * layout, whatever its kind or license; those stay separate facts in the hero tags
+ * and the fact sheet. Token crowdfunding needs an open-source project with a
+ * public GitHub repository, and project reads carry no observed repository or
+ * license evidence, so every public project shows the same "In preparation"
+ * state. Nothing here is inferred from slug, kind, declared license or task
+ * repository IDs. Unlisted and private projects a member can open use the same
+ * layout with plain wording and without the public-only sections.
+ *
+ * Contribution paths link only to places that exist today: tasks, proposals,
+ * channels, releases and the theoretical capacity preview. A public project's
+ * task links open the public task page, where the saved Markdown brief can be
+ * downloaded; unlisted and private projects keep their workspace task pages. The
+ * brief is saved instructions only. Capacity pledges, local execution, waves and
+ * model restrictions remain upcoming and get no control.
+ */
+export function CampaignProject({
+  project,
+  tasks,
+  releases,
+  proposals,
+  members,
+  channels,
+  storySections,
+  capacityProposal,
+  membershipLabel,
+  actions,
+  joinHint,
+}: {
+  project: Project;
+  tasks: TaskSummary[];
+  releases: ReleaseSummary[];
+  proposals: ProposalSummary[];
+  members: MemberSummary[];
+  channels: ChannelSummary[];
+  /** Saved full story (stage, vision, milestone, roles, proposed waves), or null when none is saved. */
+  storySections: readonly StorySection[] | null;
+  capacityProposal: ScopedProposalView | null;
+  membershipLabel: string | null;
+  actions: ReactNode;
+  joinHint: string | null;
+}) {
+  const isPublic = isPublicProject(project);
+  // "Unfinished" is every task not DONE or CANCELLED. It includes BACKLOG, which is a
+  // plan the maintainers have not marked ready, so only READY tasks are offered as
+  // work to take. This reads saved status alone, never slug or kind.
+  const openTasks = tasks.filter((task) => isOpenTask(task.status));
+  const closedTasks = tasks.length - openTasks.length;
+  const readyTasks = openTasks.filter((task) => task.status === 'READY');
+  const backlogTasks = openTasks.filter((task) => task.status === 'BACKLOG');
+  const openProposals = [...proposals].reverse().filter((proposal) => isOpenProposal(proposal.status));
+  const maintainers = members
+    .filter((member) => isMaintainerRole(member.role))
+    .sort((a, b) => roleRank(a.role) - roleRank(b.role));
+  const hasStory = markdownBodyText(project.descriptionMarkdown, project.name).length > 0;
+  // Saved story sections, in stored order, skipping any that are blank in both fields.
+  // When at least one exists it is the full story; otherwise the description stands.
+  // Text is rendered as saved: a "Proposed wave" section is a plan, not a schedule.
+  const sections = (storySections ?? []).filter(
+    (section) => section.heading.trim().length > 0 || section.bodyMarkdown.trim().length > 0,
+  );
+  // First saved paragraph of the description, shown in the hero so the project is
+  // understood before the first screen ends. The full story stays in section 01.
+  const storyExcerpt = firstStoryParagraph(project.descriptionMarkdown, project.tagline);
+  const art = projectArt(project);
+  const tasksHref = `/p/${project.slug}/tasks`;
+  // Public projects open the public task page (with the brief download); other
+  // projects keep the workspace task page. The list links stay on the workspace.
+  const taskHref = (taskId: string) =>
+    isPublic ? `/projects/${project.slug}/tasks/${taskId}` : `/p/${project.slug}/tasks/${taskId}`;
+  const proposalsHref = `/p/${project.slug}/proposals`;
+  // Section numbers follow what is actually rendered: public projects add help and capacity.
+  const sectionNumber = (index: number) => String(index).padStart(2, '0');
+  const activityIndex = isPublic ? 4 : 2;
+
+  return (
+    <main className={styles.page}>
+      <nav aria-label="Breadcrumb" className={styles.crumbs}>
+        <Link href="/explore">Explore</Link>
+        <Icon name="chevron-right" size={12} />
+        <span aria-current="page">{project.name}</span>
+      </nav>
+
+      <header className={styles.hero}>
+        <div className={styles.heroCopy}>
+          <div className={styles.tags}>
+            <Tag tone={isPublic ? 'success' : 'muted'}>{visibilityLabel(project.visibility)}</Tag>
+            <Tag dot={false}>{kindLabel(project.kind)}</Tag>
+            {isPublic ? <Tag tone="warning">{CROWDFUNDING_STATE}</Tag> : null}
+          </div>
+          <p className={styles.address}>tanduna / {project.slug}</p>
+          <h1>{project.name}</h1>
+          <p className={styles.tagline}>{project.tagline}</p>
+          {storyExcerpt !== project.tagline ? <p className={styles.heroStory}>{storyExcerpt}</p> : null}
+          <div className={styles.actions}>
+            {actions}
+            {isPublic && capacityProposal ? (
+              <a href="#capacity-title" className="td-btn td-btn-ghost td-btn-lg">
+                Try capacity preview
+              </a>
+            ) : null}
+          </div>
+          {membershipLabel ? <p className={styles.membership}>{membershipLabel}</p> : null}
+          {joinHint ? <p className={styles.joinHint}>{joinHint}</p> : null}
+        </div>
+
+        <div className={styles.heroArt}>
+          <div className={styles.heroCover}>
+            <ProjectScene {...art} />
+          </div>
+          <p className={styles.heroCaption}>Concept illustration of the project theme, not a product screenshot.</p>
+        </div>
+
+        <aside className={styles.snapshot} aria-label="Project snapshot">
+          <span className={styles.snapshotLabel}>Project snapshot</span>
+          <dl>
+            <div>
+              <dt>Open proposals</dt>
+              <dd>{openProposals.length}</dd>
+            </div>
+            <div>
+              <dt>Unfinished tasks</dt>
+              <dd>{openTasks.length}</dd>
+            </div>
+            <div>
+              <dt>Releases</dt>
+              <dd>{releases.length}</dd>
+            </div>
+            <div>
+              <dt>Members</dt>
+              <dd>{members.length}</dd>
+            </div>
+          </dl>
+          <p>
+            {isPublic
+              ? 'Current project records, not funds, commitments or progress. Token crowdfunding has not opened for this project.'
+              : 'These counts come from the current project records.'}
+          </p>
+        </aside>
+      </header>
+
+      <div className={styles.layout}>
+        <div className={styles.mainColumn}>
+          <section className={styles.story} aria-labelledby="story-title">
+            <div className={styles.sectionHeading}>
+              <span>{sectionNumber(1)}</span>
+              <div>
+                <h2 id="story-title">{isPublic ? 'The project story' : 'About this project'}</h2>
+                <p>
+                  {isPublic
+                    ? 'Why this work exists and where people and their agents could help. A plan, not finished software.'
+                    : 'The project description.'}
+                </p>
+              </div>
+            </div>
+            {sections.length > 0 ? (
+              <div className={styles.storySections}>
+                {sections.map((section, index) => (
+                  <section key={`${index}:${section.heading}`} className={styles.storySection}>
+                    {section.heading.trim() ? <h3>{section.heading}</h3> : null}
+                    {section.bodyMarkdown.trim() ? <PlainMarkdown source={section.bodyMarkdown} /> : null}
+                  </section>
+                ))}
+              </div>
+            ) : hasStory ? (
+              <PlainMarkdown source={project.descriptionMarkdown} skipHeading={project.name} />
+            ) : (
+              <p className={styles.storyFallback}>{project.tagline}</p>
+            )}
+          </section>
+
+          {isPublic ? (
+            <section className={styles.help} aria-labelledby="help-title">
+              <div className={styles.sectionHeading}>
+                <span>{sectionNumber(2)}</span>
+                <div>
+                  <h2 id="help-title">How you can help</h2>
+                  <p>
+                    Reading, joining, discussion and voting are open now. {CROWDFUNDING_REQUIREMENT}
+                  </p>
+                </div>
+              </div>
+              <ul className={styles.paths}>
+                {readyTasks.length > 0 ? (
+                  <li className={styles.path}>
+                    <h3>Take a task, bring your agents</h3>
+                    <p>
+                      Pick a ready task, read its acceptance criteria and saved revision, and hand the work to your own
+                      coding agent. Maintainers review what comes back.
+                    </p>
+                    <Link href={tasksHref} className={styles.pathLink}>
+                      Browse {plural(readyTasks.length, 'ready task')}
+                      <Icon name="arrow-right" size={14} />
+                    </Link>
+                    <p className={styles.pathNote}>
+                      Open a task to read it and download its saved Markdown brief. The brief is saved instructions; it
+                      does not reserve the task, run anything or verify the result, and the repository location comes
+                      from a maintainer.
+                      {backlogTasks.length > 0
+                        ? ` ${plural(backlogTasks.length, 'further task is', 'further tasks are')} still in the backlog.`
+                        : ''}
+                    </p>
+                  </li>
+                ) : (
+                  <li className={styles.path}>
+                    <h3>Review the planned work</h3>
+                    <p>
+                      {backlogTasks.length > 0
+                        ? `${plural(backlogTasks.length, 'saved task is', 'saved tasks are')} in the backlog: plans the maintainers have not marked ready. Read them to see the shape of the work and where you could help later.`
+                        : openTasks.length > 0
+                          ? 'No task is marked ready yet. Read the unfinished tasks to see the shape of the work.'
+                          : 'No tasks have been saved yet. The story and proposals describe the work so far.'}
+                    </p>
+                    <Link href={tasksHref} className={styles.pathLink}>
+                      {backlogTasks.length > 0
+                        ? `Read ${plural(backlogTasks.length, 'planned task')}`
+                        : 'See the task list'}
+                      <Icon name="arrow-right" size={14} />
+                    </Link>
+                    <p className={styles.pathNote}>
+                      Each saved task still downloads its Markdown planning brief. Nothing is ready to hand to an agent
+                      until a maintainer marks a task ready and names the repository.
+                    </p>
+                  </li>
+                )}
+                <li className={styles.path}>
+                  <h3>Steer the direction</h3>
+                  <p>
+                    Members discuss alternatives, compare saved estimates and vote. Maintainers decide what becomes a
+                    task.
+                  </p>
+                  <Link href={proposalsHref} className={styles.pathLink}>
+                    {openProposals.length > 0
+                      ? `Read ${plural(openProposals.length, 'open proposal')}`
+                      : 'See proposals'}
+                    <Icon name="arrow-right" size={14} />
+                  </Link>
+                  <p className={styles.pathNote}>
+                    {membershipLabel
+                      ? 'As a member you can propose and vote.'
+                      : 'Reading is open to everyone. Join for free to propose and vote.'}
+                  </p>
+                </li>
+                <li className={styles.path} data-planned="true">
+                  <div className={styles.pathHead}>
+                    <h3>Pledge agent capacity</h3>
+                    <Tag tone="muted">Upcoming</Tag>
+                  </div>
+                  <p>
+                    A bounded allowance in API-equivalent dollars, backed by your own agent subscription or API and
+                    linked from your computer. It is a work limit the maintainers can assign against, not a payment
+                    or a donation.
+                  </p>
+                  {capacityProposal ? (
+                    <a href="#capacity-title" className={styles.pathLink}>
+                      Try the theoretical capacity preview
+                      <Icon name="arrow-right" size={14} />
+                    </a>
+                  ) : null}
+                  <p className={styles.pathNote}>
+                    Not available yet. There is nothing to install or pledge today, and it opens only once the project
+                    meets the crowdfunding requirement.
+                  </p>
+                </li>
+              </ul>
+            </section>
+          ) : null}
+
+          {isPublic ? (
+            <section className={styles.capacity} aria-labelledby="capacity-title">
+              <div className={styles.sectionHeading}>
+                <span>{sectionNumber(3)}</span>
+                <div>
+                  <h2 id="capacity-title">Explore one proposed direction</h2>
+                  <p>Compare a theoretical capacity with one alternative from a current proposal.</p>
+                </div>
+              </div>
+              {capacityProposal ? (
+                <div className={styles.capacityPanel}>
+                  <div className={styles.proposalIntro}>
+                    <div>
+                      <StatusTag kind="proposal" status={capacityProposal.proposal.status} />
+                      {capacityProposal.proposal.advisory ? <Tag tone="info">Recommendation recorded</Tag> : null}
+                    </div>
+                    <h3>{capacityProposal.proposal.title}</h3>
+                    {capacityProposal.proposal.body.trim() ? <p>{capacityProposal.proposal.body}</p> : null}
+                    <p className={styles.alternativeNote}>
+                      The choices below are alternatives within this proposal. They are not approved roadmap items or a
+                      sequence of milestones, and a saved recommendation is advisory.
+                    </p>
+                  </div>
+                  <div className={styles.capacityPreview}>
+                    <CampaignCapacityPreview
+                      options={capacityProposal.options}
+                      recommendation={capacityProposal.proposal.advisory}
+                    />
+                  </div>
+                  <Link
+                    href={`/p/${project.slug}/proposals/${capacityProposal.proposal.id}`}
+                    className={styles.inlineLink}
+                  >
+                    Open the proposal and conversation
+                    <Icon name="arrow-right" size={14} />
+                  </Link>
+                </div>
+              ) : (
+                <Empty
+                  title="No structured capacity preview yet."
+                  body="A preview appears when an open proposal records alternatives and their planning estimates."
+                  actions={
+                    <Link href={proposalsHref} className="td-btn td-btn-sm">
+                      View proposals
+                    </Link>
+                  }
+                />
+              )}
+            </section>
+          ) : null}
+
+          <section className={styles.activity} aria-labelledby="activity-title">
+            <div className={styles.sectionHeading}>
+              <span>{sectionNumber(activityIndex)}</span>
+              <div>
+                <h2 id="activity-title">Ideas becoming work</h2>
+                <p>Current proposals, tasks and releases from the saved project records.</p>
+              </div>
+            </div>
+
+            <div className={styles.activityBlock}>
+              <div className={styles.blockHead}>
+                <h3>Open proposals</h3>
+                <span>{openProposals.length}</span>
+                <Link href={proposalsHref}>All proposals</Link>
+              </div>
+              {openProposals.length > 0 ? (
+                <ul className={styles.rows}>
+                  {openProposals.map((proposal) => (
+                    <li key={proposal.id}>
+                      <StatusDot kind="proposal" status={proposal.status} />
+                      <div>
+                        <Link href={`/p/${project.slug}/proposals/${proposal.id}`}>{proposal.title}</Link>
+                        {proposal.body.trim() ? <p>{proposal.body}</p> : null}
+                      </div>
+                      <StatusTag kind="proposal" status={proposal.status} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={styles.emptyLine}>Nothing open right now. Members can propose a direction in the workspace.</p>
+              )}
+            </div>
+
+            <div className={styles.activityBlock}>
+              <div className={styles.blockHead}>
+                <h3>Unfinished tasks</h3>
+                <span>
+                  {openTasks.length}
+                  {openTasks.length > 0 ? ` · ${readyTasks.length} ready · ${backlogTasks.length} in backlog` : ''}
+                </span>
+                <Link href={tasksHref}>All tasks</Link>
+              </div>
+              {openTasks.length > 0 ? (
+                <ul className={styles.rows}>
+                  {openTasks.map((task) => (
+                    <li key={task.id}>
+                      <StatusDot kind="task" status={task.status} />
+                      <div>
+                        <Link href={taskHref(task.id)}>{task.title}</Link>
+                        <p>
+                          {plural(task.acceptanceCriteria.length, 'acceptance criterion', 'acceptance criteria')} · revision{' '}
+                          {task.revision}
+                        </p>
+                      </div>
+                      <StatusTag kind="task" status={task.status} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={styles.emptyLine}>
+                  {closedTasks > 0
+                    ? `${plural(closedTasks, 'task')} completed or cancelled.`
+                    : 'No tasks have been opened yet.'}
+                </p>
+              )}
+            </div>
+
+            <div className={styles.activityBlock}>
+              <div className={styles.blockHead}>
+                <h3>Releases</h3>
+                <span>{releases.length}</span>
+                {releases.length > 0 ? <Link href={`/p/${project.slug}/releases`}>All releases</Link> : null}
+              </div>
+              {releases.length > 0 ? (
+                <ul className={styles.rows}>
+                  {releases.map((release) => (
+                    <li key={release.id}>
+                      <Icon name="tag" size={15} />
+                      <div>
+                        <Link href={`/projects/${project.slug}/releases/${release.id}`}>{release.title}</Link>
+                        {release.body.trim() ? <p>{release.body}</p> : null}
+                      </div>
+                      <code>{release.tag}</code>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={styles.emptyLine}>No release has been published yet.</p>
+              )}
+            </div>
+          </section>
+        </div>
+
+        <aside className={styles.sideColumn} aria-label="Project details">
+          <section className={styles.factSheet}>
+            <h2>Project facts</h2>
+            <dl>
+              <div>
+                <dt>Visibility</dt>
+                <dd>{visibilityLabel(project.visibility)}</dd>
+              </div>
+              <div>
+                <dt>Kind</dt>
+                <dd>{kindLabel(project.kind)}</dd>
+              </div>
+              <div>
+                <dt>Declared license</dt>
+                <dd>{licenseLabel(project.licenseSpdx)}</dd>
+              </div>
+              {isPublic ? (
+                <>
+                  <div>
+                    <dt>Public repository</dt>
+                    <dd>{REPOSITORY_NOT_RECORDED}</dd>
+                  </div>
+                  <div>
+                    <dt>Token crowdfunding</dt>
+                    <dd>{CROWDFUNDING_STATE}</dd>
+                  </div>
+                </>
+              ) : null}
+              <div>
+                <dt>Participation</dt>
+                <dd>{participationLabel(project)}</dd>
+              </div>
+              <div>
+                <dt>Category</dt>
+                <dd>{project.category || 'Not set'}</dd>
+              </div>
+              <div>
+                <dt>Project status</dt>
+                <dd>{humanize(project.status)}</dd>
+              </div>
+            </dl>
+            {isPublic ? <p className={styles.factNote}>{CROWDFUNDING_REQUIREMENT}</p> : null}
+          </section>
+
+          <section className={styles.people} aria-labelledby="people-title">
+            <div className={styles.sideHead}>
+              <h2 id="people-title">Maintainers</h2>
+              <Link href={`/p/${project.slug}/members`}>All members</Link>
+            </div>
+            {maintainers.length > 0 ? (
+              <ul>
+                {maintainers.slice(0, 6).map((member) => (
+                  <li key={member.userId}>
+                    <Avatar name={member.displayName} />
+                    <span>
+                      <b>{member.displayName}</b>
+                      <small>{roleLabel(member.role)}</small>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No maintainers are listed.</p>
+            )}
+            {members.length > maintainers.length ? (
+              <p className={styles.morePeople}>{plural(members.length - maintainers.length, 'more member')} in the workspace.</p>
+            ) : null}
+          </section>
+
+          <section className={styles.conversation} aria-labelledby="conversation-title">
+            <div className={styles.sideHead}>
+              <h2 id="conversation-title">Conversation</h2>
+              <span>{channels.length}</span>
+            </div>
+            {channels.length > 0 ? (
+              <ul>
+                {channels.map((channel) => (
+                  <li key={channel.id}>
+                    <Icon name="hash" size={14} />
+                    <Link href={`/p/${project.slug}/channels/${channel.id}`}>{channel.name}</Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>No channels yet.</p>
+            )}
+          </section>
+        </aside>
+      </div>
+    </main>
+  );
+}

@@ -32,6 +32,14 @@ export function getJamBySlug(app: AppContract, jamSlug: string) {
   return app.getJamBySlug(jamSlug);
 }
 
+export function listOwnJamTeams(
+  app: AppContract,
+  userId: string,
+  jamId: string,
+): Promise<Array<{ id: string; jamId: string; name: string; projectId: string }>> {
+  return app.listOwnJamTeams(userId, jamId);
+}
+
 export function listActorProjects(app: AppContract, userId: string) {
   return app.listActorProjects(userId);
 }
@@ -182,6 +190,14 @@ export function listPublicProjectOverview(
   viewerId: string | null,
 ) {
   return app.listPublicProjectOverview(projectSlug, viewerId);
+}
+
+export function getProjectCampaignContent(
+  app: AppContract,
+  projectSlug: string,
+  viewerId: string | null,
+): ReturnType<AppContract['getProjectCampaignContent']> {
+  return app.getProjectCampaignContent(projectSlug, viewerId);
 }
 
 export function listOrganizationMembers(

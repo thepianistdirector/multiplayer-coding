@@ -20,3 +20,12 @@ export {
 } from './providers.js';
 export { sanitizeRedirect } from './redirects.js';
 export { generatePkcePair, hashToken, randomToken } from './tokens.js';
+export {
+  createSupabaseAuthClient,
+  supabaseAppUserId,
+  type SupabaseAuthClient,
+  type SupabaseAuthClientOptions,
+  type SupabaseAuthSession,
+  type SupabaseSignUpResult,
+  type SupabaseVerifiedIdentity,
+} from './supabase-provider.js';

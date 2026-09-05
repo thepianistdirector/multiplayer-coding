@@ -1,63 +1,89 @@
-import Link from 'next/link';
-import { Rail } from '../../components/Shell';
+import type { AppContract, Project, ScopedProposalView } from '@multiplayer/server';
+import { DiscoveryCampaigns, type DiscoveryFeaturedProject } from '../../components/tanduna/DiscoveryCampaigns';
+import { SiteFrame } from '../../components/tanduna/Frame';
+import { isOpenProposal } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
-import { listPublicJams } from '../../lib/scoped';
+import { firstParam, isPublicProject } from '../../lib/campaign-discovery';
+import { getScopedProposalView, listProjectProposals, listPublicJams } from '../../lib/scoped';
+
+function hasPlanningEstimate(view: ScopedProposalView): boolean {
+  return view.options.some(
+    (option) => option.estimatedTokens !== null || option.estimatedDeveloperMinutes !== null,
+  );
+}
+
+async function loadFeaturedProject(
+  app: AppContract,
+  publicProjects: Project[],
+  viewerId: string | null,
+): Promise<DiscoveryFeaturedProject | null> {
+  let fallback: DiscoveryFeaturedProject | null = publicProjects[0]
+    ? { project: publicProjects[0], proposal: null }
+    : null;
+
+  const proposalGroups = await Promise.all(
+    publicProjects.slice(0, 6).map(async (project) => ({
+      project,
+      proposals: [...(await listProjectProposals(app, project.slug, viewerId)).proposals].reverse(),
+    })),
+  );
+  const candidates = proposalGroups.flatMap(({ project, proposals }) =>
+    proposals.map((proposal) => ({ project, proposal })),
+  );
+  const ordered = candidates.filter(({ proposal }) => isOpenProposal(proposal.status)).slice(0, 10);
+
+  for (const { project, proposal } of ordered) {
+    const detail = await getScopedProposalView(app, project.slug, proposal.id, viewerId);
+    if (!fallback?.proposal) fallback = { project, proposal: detail };
+    if (hasPlanningEstimate(detail)) return { project, proposal: detail };
+  }
+
+  return fallback;
+}
 
 export default async function ExplorePage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { q = '' } = await searchParams;
+  const params = await searchParams;
+  const q = firstParam(params.q).trim();
+  const kind = firstParam(params.kind);
+  const category = firstParam(params.category);
   const user = await currentActor();
   const app = await getApp();
   const viewerId = user?.id ?? null;
-  const projects = await app.searchProjects(viewerId, q);
-  const jam = (await listPublicJams(app))[0];
+  const [matches, jams] = await Promise.all([app.searchProjects(viewerId, q), listPublicJams(app)]);
+  const kinds = [...new Set(matches.map((project) => project.kind))].sort();
+  const categories = [
+    ...new Set(matches.map((project) => project.category).filter((item) => item.length > 0)),
+  ].sort();
+  const results = matches.filter(
+    (project) => (!kind || project.kind === kind) && (!category || project.category === category),
+  );
+  // Public results are what anyone can read, whatever their kind or license; none is
+  // a token campaign yet. Everything else the viewer may see (unlisted, private)
+  // stays in the secondary section.
+  const publicProjects = results.filter(isPublicProject);
+  const otherProjects = results.filter((project) => !isPublicProject(project));
+  const featured = await loadFeaturedProject(app, publicProjects, viewerId);
+  const now = Date.now();
+  const openJams = jams.filter((jam) => jam.endsAt > now).slice(0, 3);
+  const viewer = user ? { displayName: user.displayName, username: user.username } : null;
+
   return (
-    <div className="flex min-h-screen">
-      <Rail projects={(await app.searchProjects(viewerId)).slice(0, 6)} />
-      <div className="flex-1">
-        <div className="border-b border-[var(--border-subtle)] px-6 py-4">
-          <h1 className="text-xl font-semibold">Explore</h1>
-          <form>
-            <input
-              name="q"
-              defaultValue={q}
-              placeholder="Search public projects, needs, people, releases"
-              className="mt-3 w-full max-w-xl rounded-control border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2"
-            />
-          </form>
-        </div>
-        {jam ? (
-          <Link
-            href={`/jams/${jam.slug}`}
-            className="m-6 block overflow-hidden rounded-market border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6"
-          >
-            <div className="text-xs uppercase tracking-wide text-[var(--accent-secondary)]">Sponsored Build Jam</div>
-            <div className="text-2xl font-semibold">{jam.name}</div>
-            <p className="text-[var(--text-secondary)]">{jam.description}</p>
-          </Link>
-        ) : null}
-        <div className="grid gap-4 px-6 pb-10 md:grid-cols-2 xl:grid-cols-3">
-          {projects.map((project) => (
-            <Link
-              key={project.id}
-              href={`/projects/${project.slug}`}
-              className="rounded-panel border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
-            >
-              <div className="flex justify-between text-xs text-[var(--text-muted)]">
-                <span>{project.visibility}</span>
-                <span>{project.category}</span>
-              </div>
-              <h2 className="mt-2 text-lg font-medium">{project.name}</h2>
-              <p className="text-[var(--text-secondary)]">{project.tagline}</p>
-              <div className="mt-3 text-sm text-[var(--accent-secondary)]">Join for free</div>
-            </Link>
-          ))}
-        </div>
-      </div>
-    </div>
+    <SiteFrame viewer={viewer}>
+      <DiscoveryCampaigns
+        publicProjects={publicProjects}
+        otherProjects={otherProjects}
+        featured={featured}
+        kinds={kinds}
+        categories={categories}
+        filters={{ q, kind, category }}
+        jams={openJams}
+        viewer={Boolean(user)}
+      />
+    </SiteFrame>
   );
 }

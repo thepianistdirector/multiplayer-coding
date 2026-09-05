@@ -4,7 +4,7 @@ import { billingGrantPrefix, createBillingAdapter } from '@multiplayer/billing';
 import { DomainError } from '@multiplayer/domain';
 import { createGitHubAdapter } from '@multiplayer/github';
 import { defaultAdapters } from '../../src/app.js';
-import { withActor } from '../../src/pg/client.js';
+import { withActor, withService } from '../../src/pg/client.js';
 import { enqueueUserNotification } from '../../src/pg/economy.js';
 import { PgApp } from '../../src/pg/app.js';
 import { drainOutbox, processOutboxJob } from '../../src/pg/outbox.js';
@@ -86,16 +86,17 @@ describe.skipIf(!PG_ENABLED)('economy pg', () => {
       [sha256(passBody)],
     );
     expect(deliveries.rowCount).toBe(1);
-    const conflict = await withActor(harness.app.pool, null, (tx) =>
-      tx.query(
-        `INSERT INTO webhook_deliveries (id, source, received_at)
-         VALUES ($1, 'billing', $2)
-         ON CONFLICT (source, id) DO NOTHING
-         RETURNING id`,
-        [sha256(passBody), Date.now()],
+    await expect(
+      withActor(harness.app.pool, null, (tx) =>
+        tx.query(
+          `INSERT INTO webhook_deliveries (id, source, received_at)
+           VALUES ($1, 'billing', $2)
+           ON CONFLICT (source, id) DO NOTHING
+           RETURNING id`,
+          [sha256(passBody), Date.now()],
+        ),
       ),
-    );
-    expect(conflict.rowCount).toBe(0);
+    ).rejects.toMatchObject({ code: '42501' });
 
     const subBody = JSON.stringify({
       meta: {
@@ -380,11 +381,11 @@ describe.skipIf(!PG_ENABLED)('economy pg', () => {
       username: 'bob',
     });
 
-    await withActor(harness.app.pool, 'usr_alice', async (tx) => {
+    await withService(harness.app.servicePool, 'usr_alice', async (tx) => {
       await enqueueUserNotification(tx, 'usr_alice', 'Older', 'first');
     });
     await new Promise((resolve) => setTimeout(resolve, 5));
-    await withActor(harness.app.pool, 'usr_alice', async (tx) => {
+    await withService(harness.app.servicePool, 'usr_alice', async (tx) => {
       await enqueueUserNotification(tx, 'usr_alice', 'Newer', 'second');
       await enqueueUserNotification(tx, 'usr_bob', 'Other', 'hidden');
     });

@@ -1,0 +1,499 @@
+/*
+ * Public task brief: one saved task, read by a potential supporter before they
+ * download the Markdown brief for their own agent. Same page width and crumb
+ * language as the public campaign page. The composition is a compact detail
+ * (identity, objective, one action; then instructions and criteria beside a
+ * facts column), not a hero.
+ */
+.page {
+  width: min(1280px, 100%);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 26px 42px 88px;
+}
+
+/* Breadcrumb: Explore › project › task. The current crumb truncates; the h1 carries the full title. */
+.crumbs ol {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+
+.crumbs li {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.crumbs li[data-ancestor='parent'] {
+  max-width: 55%;
+}
+
+.crumbs li:last-child {
+  flex: 1 1 96px;
+}
+
+.crumbs a,
+.crumbs span {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumbs a {
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.crumbs a:hover {
+  color: var(--text-primary);
+}
+
+.crumbs span {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.crumbs svg {
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* Header ------------------------------------------------------------------ */
+.head {
+  padding: 16px 0 28px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.title {
+  max-width: 760px;
+  margin: 0;
+  font-size: clamp(26px, 3.2vw, 40px);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.objective {
+  max-width: 68ch;
+  margin-top: 12px;
+}
+
+.objective :global(.td-prose) {
+  color: var(--text-body);
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.objective :global(.td-prose) p {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+
+.objective :global(.td-prose) li {
+  white-space: pre-wrap;
+}
+
+.objective :global(.td-prose) h3 {
+  margin: 10px 0 4px;
+  font-size: 15px;
+}
+
+.objective :global(.td-prose) > :last-child {
+  margin-bottom: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.hint {
+  max-width: 64ch;
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+/* A second hint (backlog state) sits close under the first. */
+.hint + .hint {
+  margin-top: 4px;
+}
+
+/* Two columns: saved instructions and criteria, then the facts column ------- */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 40px clamp(40px, 6vw, 88px);
+  align-items: start;
+  padding-top: 32px;
+}
+
+.main {
+  min-width: 0;
+}
+
+.main > section + section {
+  margin-top: 40px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sectionHead h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+}
+
+.count {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/*
+ * Saved prose keeps its line structure. PlainMarkdown shows inline syntax and
+ * fences as written, so preserving newlines is what keeps saved code readable.
+ */
+.prose {
+  max-width: 72ch;
+}
+
+.prose :global(.td-prose) p,
+.prose :global(.td-prose) li {
+  white-space: pre-wrap;
+}
+
+.criteria {
+  display: grid;
+  gap: 8px;
+  max-width: 72ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: criterion;
+}
+
+.criteria li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  counter-increment: criterion;
+}
+
+.criteria li::before {
+  content: counter(criterion);
+  padding-top: 2px;
+  color: var(--accent-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.criteria p {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.emptyLine {
+  margin: 0;
+  padding: 4px 0;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+
+.none {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.value {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.value[data-empty='true'] {
+  color: var(--text-muted);
+}
+
+/* Facts column -------------------------------------------------------------- */
+.aside {
+  display: grid;
+  align-content: start;
+  gap: 26px;
+  min-width: 0;
+}
+
+.group {
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.group h2 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.group h3 {
+  margin: 14px 0 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.facts {
+  display: grid;
+  margin: 8px 0 0;
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 72%, transparent);
+}
+
+.facts > div:last-child {
+  border-bottom: 0;
+}
+
+.facts dt {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.facts dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.facts dd[data-empty='true'] {
+  color: var(--text-muted);
+}
+
+.mono {
+  color: var(--text-body);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.codeList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.codeList[data-ordered='true'] {
+  counter-reset: command;
+}
+
+.codeList[data-ordered='true'] li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 6px;
+  counter-increment: command;
+}
+
+.codeList[data-ordered='true'] li::before {
+  content: counter(command);
+  padding-top: 6px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* Saved paths, commands and values wrap at any point rather than overflow. */
+.code {
+  display: block;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text-body);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.notice svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent-primary);
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice a {
+  color: var(--accent-secondary);
+  text-decoration: none;
+}
+
+.notice a:hover {
+  text-decoration: underline;
+}
+
+.steps {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.steps li::marker {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.fine {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.fine b {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* Small screens --------------------------------------------------------------- */
+@media (max-width: 900px) {
+  .page {
+    padding-inline: 24px;
+  }
+
+  .layout {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+}
+
+@media (max-width: 650px) {
+  .page {
+    padding: 12px 16px 64px;
+  }
+
+  .head {
+    padding: 12px 0 22px;
+  }
+
+  .title {
+    font-size: clamp(24px, 7.5vw, 30px);
+  }
+
+  .objective :global(.td-prose) {
+    font-size: 15px;
+  }
+
+  .layout {
+    padding-top: 28px;
+  }
+
+  .main > section + section {
+    margin-top: 32px;
+  }
+}
+
+@media (max-width: 639px) {
+  /* Same rule as the location bar: deeper ancestors hide, the direct parent stays a link. */
+  .crumbs li[data-ancestor='far'] {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .actions {
+    display: grid;
+  }
+
+  .facts > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .criteria li {
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px;
+  }
+}

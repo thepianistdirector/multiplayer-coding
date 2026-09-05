@@ -1,0 +1,195 @@
+/*
+ * First steps after sign-in: a short welcome, three starting points side by
+ * side, a two-column status of what works today, and the way into the
+ * workspace. Site chrome above; page width matches the public pages.
+ */
+.page {
+  width: min(1120px, 100%);
+  min-width: 0;
+  margin: 0 auto;
+  padding: 48px 32px 96px;
+}
+
+.head {
+  max-width: 640px;
+}
+
+.kicker {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--accent-secondary);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(28px, 3.6vw, 44px);
+  line-height: 1.05;
+  font-weight: 510;
+  letter-spacing: -0.024em;
+  text-wrap: balance;
+}
+
+.lede {
+  margin: 16px 0 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--text-body);
+}
+
+.account {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.account b {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.paths {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.path {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.pathIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--accent-secondary);
+}
+
+.pathTitle {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 510;
+  letter-spacing: -0.012em;
+}
+
+.pathText {
+  margin: 0 0 6px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.path > :global(.td-btn) {
+  justify-self: start;
+}
+
+.pathMore {
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+
+.pathMore:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+
+.status {
+  margin-top: 48px;
+  padding-top: 32px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.statusTitle {
+  margin: 0 0 20px;
+  font-size: 20px;
+  font-weight: 510;
+  letter-spacing: -0.012em;
+}
+
+.statusGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 48px;
+}
+
+.statusHead {
+  margin: 0 0 10px;
+}
+
+.statusList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-body);
+}
+
+.statusList li::marker {
+  color: var(--text-muted);
+}
+
+.statusList a {
+  color: var(--accent-secondary);
+  text-decoration: none;
+}
+
+.statusList a:hover {
+  text-decoration: underline;
+}
+
+.statusNote {
+  margin: 20px 0 0;
+  max-width: 72ch;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 40px;
+}
+
+@media (max-width: 900px) {
+  .page {
+    padding: 32px 24px 72px;
+  }
+
+  .paths {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 650px) {
+  .page {
+    padding: 24px 16px 64px;
+  }
+
+  .statusGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .foot > * {
+    flex: 1 1 140px;
+  }
+}

@@ -47,6 +47,9 @@ export interface GitHubAdapterOptions {
 
 export function createGitHubAdapter(options: GitHubAdapterOptions = {}): GitHubAdapter {
   const mode = options.mode ?? 'mock';
+  if (mode === 'live') {
+    throw new Error('Live GitHub mode requires createLiveGitHubAdapter with an installation-scoped API client');
+  }
   const secret = options.webhookSecret ?? 'dev-github-webhook-secret';
   const pulls = new Map<string, DraftPullRequest>();
   let nextNumber = 1;
@@ -99,3 +102,6 @@ export function createGitHubAdapter(options: GitHubAdapterOptions = {}): GitHubA
 export function verifyGitHubWebhook(secret: string, signature: string, rawBody: string): boolean {
   return createGitHubAdapter({ webhookSecret: secret }).verifyWebhook(signature, rawBody);
 }
+
+export * from './app-client.js';
+export * from './live-adapter.js';
