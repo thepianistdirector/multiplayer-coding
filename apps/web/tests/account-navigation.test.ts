@@ -1,0 +1,81 @@
+import React, { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AppFrame, SidebarHeader, SiteFrame } from '../components/tanduna/Frame';
+import { requestAccountSignOut } from '../components/tanduna/AccountAction';
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
+
+const viewer = { displayName: 'Local Person', username: 'local-person' };
+describe('ordinary account navigation', () => {
+  beforeAll(() => vi.stubGlobal('React', React));
+  afterAll(() => vi.unstubAllGlobals());
+
+  it('requests sign-out with POST and accepts only the confirmed response', async () => {
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        Response.json({ status: 'signed_out', redirectTo: '/auth/sign-in?notice=signed-out' }),
+      );
+    await expect(requestAccountSignOut(request)).resolves.toBeUndefined();
+    expect(request).toHaveBeenCalledWith('/api/v1/auth/sign-out', {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+    });
+  });
+
+  it('keeps a rejected or unconfirmed response out of the success path', async () => {
+    for (const response of [
+      Response.json({ error: 'unavailable' }, { status: 503 }),
+      Response.json({ status: 'signed_out' }),
+      Response.json({ status: 'pending', redirectTo: '/auth/sign-in?notice=signed-out' }),
+    ]) {
+      await expect(
+        requestAccountSignOut(vi.fn<typeof fetch>().mockResolvedValue(response)),
+      ).rejects.toThrow('Sign-out was not confirmed');
+    }
+  });
+
+  it('propagates response loss instead of reporting sign-out success', async () => {
+    await expect(
+      requestAccountSignOut(vi.fn<typeof fetch>().mockRejectedValue(new Error('Lost response'))),
+    ).rejects.toThrow('Lost response');
+  });
+
+  for (const signedIn of [false, true]) {
+    it(`keeps a ${signedIn ? 'sign-out POST' : 'sign-in link'} in the public header outside the disclosure`, () => {
+      const html = renderToStaticMarkup(
+        createElement(SiteFrame, { viewer: signedIn ? viewer : null, children: 'Page' }),
+      );
+      const headerBeforeMenu = html.split('<details')[0]!;
+      if (signedIn) {
+        expect(headerBeforeMenu).toContain('action="/api/v1/auth/sign-out" method="post"');
+        expect(headerBeforeMenu).toContain('>Sign out</button>');
+      } else {
+        expect(headerBeforeMenu).toContain(
+          'class="td-btn td-btn-sm shrink-0" href="/auth/sign-in"',
+        );
+        expect(headerBeforeMenu).not.toContain('>Sign out</button>');
+      }
+    });
+
+    it(`keeps the ${signedIn ? 'signed-in' : 'signed-out'} workspace account action in desktop and mobile chrome`, () => {
+      const who = signedIn ? viewer : null;
+      const html = renderToStaticMarkup(
+        createElement(AppFrame, {
+          viewer: who,
+          sidebar: createElement(SidebarHeader, { viewer: who }),
+          children: 'Workspace',
+        }),
+      );
+      const sidebar = html.split('</aside>')[0]!;
+      const mobileBeforeMenu = html.split('class="td-mobilebar"')[1]!.split('<details')[0]!;
+      const action = signedIn
+        ? 'action="/api/v1/auth/sign-out" method="post"'
+        : 'href="/auth/sign-in"';
+      expect(sidebar).toContain(action);
+      expect(mobileBeforeMenu).toContain(action);
+      if (signedIn) expect(sidebar).toContain('Signed in as Local Person');
+    });
+  }
+});

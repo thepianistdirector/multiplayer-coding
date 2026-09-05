@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Mark } from '../Mark';
+import { AccountAction } from './AccountAction';
 import { Brand } from './Brand';
 import { DisclosureMenu } from './DisclosureMenu';
 import { Icon } from './Icon';
@@ -78,6 +79,7 @@ export function SidebarHeader({
   create?: { href: string; label: string } | undefined;
 }) {
   return (
+    <>
     <div className="td-sidebar-head">
       <Link href={viewer ? '/app' : '/'} className="td-ws">
         <Mark size={18} />
@@ -93,6 +95,11 @@ export function SidebarHeader({
         </Link>
       ) : null}
     </div>
+      <div className="mb-3 flex min-w-0 items-center justify-between gap-2 px-2">
+        {viewer ? <span className="min-w-0 truncate text-[12px] text-[var(--text-secondary)]" title={`Signed in as ${viewer.displayName}`}>{viewer.displayName}</span> : <span className="text-[12px] text-[var(--text-secondary)]">Your account</span>}
+        <AccountAction signedIn={viewer !== null} />
+      </div>
+    </>
   );
 }
 
@@ -100,7 +107,7 @@ export function SidebarHeader({
  * Marketing and discovery chrome: a quiet 64px top navigation over a full-width
  * page. Used by the landing, Explore and the public project page. Explore, Jams
  * and the guide sit left; sign-in and account creation (or the workspace) right.
- * Below 768px everything moves into the menu.
+ * Below 768px discovery links move into the menu; the account action stays visible.
  */
 export function SiteFrame({ viewer, children }: { viewer: Viewer; children: ReactNode }) {
   return (
@@ -109,7 +116,7 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
         Skip to content
       </a>
       <header className="td-sitenav">
-        <div className="td-wrap td-sitenav-inner">
+        <div className="td-wrap td-sitenav-inner !gap-3 md:!gap-5">
           <Brand href={viewer ? '/app' : '/'} />
           <BetaTag />
           <nav aria-label="Primary" className="td-sitenav-links">
@@ -130,14 +137,12 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
               </Link>
             ) : (
               <>
-                <Link href="/auth/sign-in" className="td-btn td-btn-ghost td-sitenav-btn">
-                  Sign in
-                </Link>
                 <Link href="/auth/sign-up" className="td-btn td-btn-hero td-sitenav-btn">
                   Create account
                 </Link>
               </>
             )}
+            <AccountAction signedIn={viewer !== null} />
             <DisclosureMenu
               label={<Icon name="menu" />}
               summaryAriaLabel="Menu"
@@ -192,6 +197,7 @@ export function AppFrame({
               <span>Tanduna</span>
               <BetaTag />
             </Link>
+            <AccountAction signedIn={viewer !== null} />
             <DisclosureMenu
               label={<Icon name="menu" />}
               summaryAriaLabel="Menu"
