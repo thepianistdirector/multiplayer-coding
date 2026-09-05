@@ -122,19 +122,20 @@ test('the crowdfunding prerequisite names the open-source license and public Git
   expect(CROWDFUNDING_PREREQUISITE).not.toMatch(/MIT|verified|ready|eligible|\$/);
 });
 
-test('the upcoming creator plan catalog states the confirmed amounts and nothing about the current account', () => {
+test('the beta creator policy preserves free projects and labels future paid publication', () => {
   const text = CREATOR_PLAN_LINES.join(' ');
   expect(CREATOR_PLAN_LINES).toHaveLength(4);
-  expect(CREATOR_PLAN_LINES[0]).toBe('One active published campaign is free.');
+  expect(CREATOR_PLAN_LINES[0]).toBe('Public projects created during beta stay free.');
   expect(text).toContain('$25/month');
   expect(text).toContain('three active published campaigns');
   expect(text).toContain('$10/month');
   expect(text).toMatch(/Archiving a campaign will free its slot/);
   expect(text).not.toMatch(/\$\d+ per (user|seat|member)|inference|hosting|private/i);
 
-  expect(CREATOR_PLAN_STATUS).toMatch(/pricing is a quote/);
+  expect(CREATOR_PLAN_STATUS).toMatch(/Publishing new projects after beta will require a paid creator account/);
   expect(CREATOR_PLAN_STATUS).toMatch(/checkout is not active/);
-  expect(CREATOR_PLAN_STATUS).toMatch(/free beta account allows three active owned projects/);
+  expect(CREATOR_PLAN_STATUS).toMatch(/Create additional public projects free during beta/);
+  expect(CREATOR_PLAN_STATUS).toContain('They stay free after beta.');
   expect(CREATOR_PLAN_STATUS).toMatch(/Joining is free/);
   expect(CREATOR_PLAN_STATUS).not.toMatch(/your plan|your current plan|slots? (left|remaining|used)/i);
 });

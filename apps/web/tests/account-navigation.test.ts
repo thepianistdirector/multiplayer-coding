@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppFrame, SidebarHeader, SiteFrame } from '../components/tanduna/Frame';
 import { requestAccountSignOut } from '../components/tanduna/AccountAction';
+import { AppNavLinks } from '../components/tanduna/AppNav';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
 
@@ -10,6 +11,18 @@ const viewer = { displayName: 'Local Person', username: 'local-person' };
 describe('ordinary account navigation', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
+
+  it('sends workspace brand links to the landing while keeping Home at the account hub', () => {
+    const html = renderToStaticMarkup(createElement(AppFrame, {
+      viewer,
+      sidebar: createElement(AppNavLinks, { viewer, projects: [] }),
+      children: 'Workspace',
+    }));
+    const brands = [...html.matchAll(/<a\b[^>]*class="td-ws"[^>]*>/g)].map(([tag]) => tag);
+    expect(brands).toHaveLength(3);
+    for (const brand of brands) expect(brand).toContain('href="/"');
+    expect(html).toMatch(/href="\/app"[^>]*>[\s\S]*?Home<\/span>/);
+  });
 
   it('requests sign-out with POST and accepts only the confirmed response', async () => {
     const request = vi

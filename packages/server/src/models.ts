@@ -224,6 +224,8 @@ export interface ProjectCampaignContentRecord {
 }
 
 export interface Project {
+  /** Grandfathered public project created during the free beta. */
+  betaFree?: boolean;
   id: string;
   organizationId: string | null;
   ownerUserId: string;
@@ -928,6 +930,9 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
   return {
     ...base,
     ...partial,
+    projects: (partial.projects ?? base.projects).map((project) => ({
+      ...project, betaFree: project.betaFree ?? project.visibility === 'PUBLIC',
+    })),
     users: (partial.users ?? base.users).map(hydrateUser),
     sessions: (partial.sessions ?? base.sessions).map(hydrateSession),
     tasks: (partial.tasks ?? base.tasks).map((task) => ({

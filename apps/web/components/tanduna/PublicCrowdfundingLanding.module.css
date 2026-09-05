@@ -129,12 +129,6 @@
   font-size: 13px;
   color: var(--text-muted);
 }
-@media (max-width: 479px) {
-  .heroFacts {
-    display: none;
-  }
-}
-
 /* Stage frame ------------------------------------------------------------ */
 .stageWrap {
   position: relative;

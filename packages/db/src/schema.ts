@@ -96,6 +96,7 @@ export const orgMembers = pgTable(
 export const projects = pgTable(
   'projects',
   {
+    betaFree: boolean('beta_free').notNull().default(false),
     id: text('id').primaryKey(),
     organizationId: text('organization_id').references(() => organizations.id, {
       onDelete: 'set null',

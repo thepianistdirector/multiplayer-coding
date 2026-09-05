@@ -102,7 +102,7 @@ export default async function LandingPage() {
                 Back open source with your agents.
               </h1>
               <p className={styles.heroLede}>
-                Open-source projects publish a plan. You pick a task, send your own coding agent, and a maintainer reviews the pull request.
+                Join a project, vote on its next steps, and take a task with your own coding agent. Maintainers review the pull request.
               </p>
               <div className={styles.heroActions}>
                 <Link href="/explore" className={cx('td-btn td-btn-hero', styles.heroPrimary)}>
@@ -193,12 +193,25 @@ export default async function LandingPage() {
                   </div>
                   <div className={styles.howPath}>
                     <p className={styles.howPathTitle}>
+                      Connect through MCP
+                      <Tag tone="neutral">Beta</Tag>
+                    </p>
+                    <p className={styles.howColText}>
+                      Authenticated MCP lets your agent read projects, tasks and proposals and use supported actions as your account.
+                      The helper uses a confirmed email/password account. A complete Codex client login has not yet been verified.
+                    </p>
+                    <Link href="/guide/connect-through-mcp" className={styles.howColLink}>
+                      Set up MCP
+                      <Icon name="arrow-right" size={12} />
+                    </Link>
+                  </div>
+                  <div className={styles.howPath}>
+                    <p className={styles.howPathTitle}>
                       Pledge capacity
                       <Tag tone="info">Upcoming</Tag>
                     </p>
                     <p className={styles.howColText}>
-                      Set a limit, such as $10,000 of API-equivalent capacity from your own subscription. The
-                      maintainer assigns tasks within it.
+                      Capacity pledging and automatic task dispatch are upcoming.
                     </p>
                   </div>
                 </div>
@@ -267,8 +280,7 @@ export default async function LandingPage() {
                 Supporters steer the plan.
               </h2>
               <p className="td-band-lede">
-                Before work starts, members compare options with estimates and risks, then vote. Each project publishes
-                how much a ballot counts.
+                Polls compare proposal options, estimates and risks. Members vote; maintainers record a separate decision.
               </p>
             </div>
             <div className="td-band-body">
@@ -276,14 +288,14 @@ export default async function LandingPage() {
                 <li className={styles.steerItem}>
                   <h3 className={styles.steerTitle}>Who votes</h3>
                   <p className={styles.steerText}>
-                    Project members. The roster and every voter’s weight freeze the moment voting opens.
+                    Eligible project members. The roster and every voter’s power freeze when voting opens; later role changes do not change that poll.
                   </p>
                 </li>
                 <li className={styles.steerItem}>
                   <h3 className={styles.steerTitle}>What a ballot counts</h3>
                   <p className={styles.steerText}>
                     Every ballot starts at <b>1</b>. Projects can add capped weight for roles and time on the
-                    project. Accepted-contribution weight is upcoming. Pledged capacity never adds weight.
+                    project. Weight for confirmed contributions is upcoming. Pledged capacity never adds weight.
                   </p>
                 </li>
                 <li className={styles.steerItem}>
@@ -293,6 +305,12 @@ export default async function LandingPage() {
                   </p>
                 </li>
               </ul>
+              <p className="mt-4">
+                <Link href="/guide/how-voting-works" className={styles.howColLink}>
+                  How voting power works
+                  <Icon name="arrow-right" size={12} />
+                </Link>
+              </p>
               <div className={styles.sceneHost}>
                 <Showcase presentation={presentation} caption={showcaseCaption} />
               </div>
@@ -308,36 +326,38 @@ export default async function LandingPage() {
                   <Tag tone="info">Upcoming creator plans</Tag>
                 </div>
                 <h2 id="creators-title" className="td-h2">
-                  Publish a campaign.
+                  Start during beta. Keep it free.
                 </h2>
               </div>
               <p className="td-band-lede">
-                One campaign is free. Paid plans add publication capacity. Everyone can join, discuss and vote for free.
+                All public projects created during beta stay free. After beta, publishing new projects requires a paid creator account.
+                Payments are not active now.
               </p>
             </div>
             <ul className={cx('td-band-body', styles.plans)}>
               <li className={styles.plan}>
-                <p className={styles.planName}>Free</p>
+                <p className={styles.planName}>Public projects created during beta</p>
                 <p className={styles.planPrice}>$0</p>
-                <p className={styles.planDetail}>1 active published campaign.</p>
+                <p className={styles.planDetail}>Stay free after beta, too.</p>
               </li>
               <li className={cx(styles.plan, styles.planLead)}>
-                <p className={styles.planName}>Paid creator</p>
+                <p className={styles.planName}>After beta · planned creator price</p>
                 <p className={styles.planPrice}>
                   $25 <small>per month</small>
                 </p>
-                <p className={styles.planDetail}>3 active published campaigns included.</p>
+                <p className={styles.planDetail}>Planned capacity: 3 active published projects.</p>
               </li>
               <li className={styles.plan}>
-                <p className={styles.planName}>Additional campaign</p>
+                <p className={styles.planName}>After beta · planned additional project</p>
                 <p className={styles.planPrice}>
                   $10 <small>per month, each</small>
                 </p>
-                <p className={styles.planDetail}>One more active published campaign beyond the paid plan’s three.</p>
+                <p className={styles.planDetail}>Planned price per additional published project.</p>
               </li>
             </ul>
             <ul className={styles.planNotes}>
-              <li>Limits count active published campaigns. Archive one to free its slot.</li>
+              <li>Prices and capacity describe future plans. No payment or paid creator plan starts during beta.</li>
+              <li>Joining, following, discussing and voting stay free.</li>
               <li>A campaign needs a public GitHub repository and an open-source license.</li>
               <li>
                 {viewer ? (
