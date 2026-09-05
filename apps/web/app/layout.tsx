@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { HomeHistoryRecovery } from '../components/tanduna/HomeHistoryRecovery';
 import type { Metadata } from 'next';
 import './globals.css';
 import { FocusScroll } from '../components/tanduna/FocusScroll';
@@ -12,6 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="min-h-screen antialiased">
         <FocusScroll />
+        <Suspense fallback={null}><HomeHistoryRecovery /></Suspense>
         {children}
       </body>
     </html>

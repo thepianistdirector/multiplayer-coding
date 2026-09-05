@@ -203,6 +203,7 @@ export interface PullSummary {
 }
 
 export interface ProposalSummary {
+  approvedOptionKey?: string | null;
   id: string;
   authorUserId: string;
   title: string;
@@ -487,6 +488,7 @@ export function toPullSummary(pull: {
 }
 
 export function toProposalSummary(proposal: {
+  approvedOptionKey?: string | null;
   id: string;
   authorUserId: string;
   title: string;
@@ -506,6 +508,7 @@ export function toProposalSummary(proposal: {
     body: proposal.body,
     status: proposal.status,
     revision: proposal.revision,
+    approvedOptionKey: proposal.approvedOptionKey ?? null,
     pollMode: proposal.pollMode,
     pollPolicy: proposal.pollPolicy,
     advisory: proposal.advisory,

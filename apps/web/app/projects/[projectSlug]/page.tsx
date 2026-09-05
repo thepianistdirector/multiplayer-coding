@@ -24,7 +24,10 @@ async function follow(previous: ProjectFollowState, formData: FormData) {
     actorId: async () => (await requireActor()).id,
     app: getApp,
     persist: saveApp,
-    revalidate: (slug) => revalidatePath(`/projects/${slug}`),
+    revalidate: (slug) => {
+      revalidatePath(`/projects/${slug}`);
+      revalidatePath('/app');
+    },
   });
 }
 
