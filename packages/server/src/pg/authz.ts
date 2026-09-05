@@ -196,6 +196,7 @@ export function mapUser(row: Record<string, unknown>): User {
 
 export function mapProject(row: Record<string, unknown>): Project {
   return {
+    betaFree: row.beta_free === true,
     id: asText(row.id, 'id'),
     organizationId: asTextOrNull(row.organization_id, 'organizationId'),
     ownerUserId: asText(row.owner_user_id, 'ownerUserId'),

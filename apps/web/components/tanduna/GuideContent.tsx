@@ -164,7 +164,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     ],
     limits: [
       'Creating a project publishes no campaign and starts no plan.',
-      'Accounts have a limit on active owned projects. The form explains it if you reach it; it is not the upcoming creator plan.',
+      'Create additional public projects free during beta. Projects created during beta stay free; publishing new projects after beta will require a paid creator account. Payments are not active.',
       'Tanduna does not host code. GitHub remains the record of branches, commits, pull requests, checks and releases.',
     ],
     extra: 'creator-plans',

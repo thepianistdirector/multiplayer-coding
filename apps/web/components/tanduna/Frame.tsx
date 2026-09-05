@@ -81,7 +81,7 @@ export function SidebarHeader({
   return (
     <>
     <div className="td-sidebar-head">
-      <Link href={viewer ? '/app' : '/'} className="td-ws">
+      <Link href="/" className="td-ws">
         <Mark size={18} />
         <span>Tanduna</span>
         <BetaTag />
@@ -192,7 +192,7 @@ export function AppFrame({
         </aside>
         <div className="min-w-0">
           <div className="td-mobilebar">
-            <Link href={viewer ? '/app' : '/'} className="td-ws">
+            <Link href="/" className="td-ws">
               <Mark size={18} />
               <span>Tanduna</span>
               <BetaTag />

@@ -196,7 +196,7 @@ export function validateProjectForm(values: ProjectFormValues): ProjectValidatio
  * counts slots, archives a campaign or opens a checkout yet.
  */
 export const CREATOR_PLAN_LINES: readonly string[] = [
-  'One active published campaign is free.',
+  'Public projects created during beta stay free.',
   'Creator plan: $25/month includes three active published campaigns.',
   'Each further active published campaign is $10/month.',
   'Archiving a campaign will free its slot.',
@@ -204,7 +204,7 @@ export const CREATOR_PLAN_LINES: readonly string[] = [
 
 /** The one caveat shown with the catalog. Plain words, no integration terms. */
 export const CREATOR_PLAN_STATUS =
-  'Creator pricing is a quote; checkout is not active. The current free beta account allows three active owned projects. Campaign publication limits will apply when creator plans launch. Joining is free.';
+  'Create additional public projects free during beta. They stay free after beta. Publishing new projects after beta will require a paid creator account; checkout is not active. Joining is free.';
 
 /**
  * What a public project needs before token crowdfunding can open. Creating a

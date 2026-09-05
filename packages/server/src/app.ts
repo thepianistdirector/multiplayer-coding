@@ -569,7 +569,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     const ownedActive = this.db.projects.filter(
       (project) => project.ownerUserId === userId && project.status === 'ACTIVE' && !project.archivedAt,
     ).length;
-    assertOwnedProjectQuota(ownedActive, await this.userEntitlements(userId));
+    // Public beta projects remain free; non-public project policy is unchanged.
+    if (input.visibility !== 'PUBLIC') {
+      assertOwnedProjectQuota(ownedActive, await this.userEntitlements(userId));
+    }
     const project: Project = {
       id: createId('prj'),
       organizationId: input.organizationId ?? null,
@@ -582,6 +585,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       kind: input.kind,
       status: 'ACTIVE',
       licenseSpdx: input.licenseSpdx ?? (input.kind === 'OPEN_SOURCE' ? 'MIT' : null),
+      betaFree: input.visibility === 'PUBLIC',
       coverObjectKey: null,
       category: input.category ?? 'tools',
       createdAt: now(),
