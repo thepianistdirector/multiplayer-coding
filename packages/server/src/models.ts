@@ -949,6 +949,7 @@ export function emptyDatabase(): AppDatabase {
     proposalOptions: [],
     proposalVotes: [],
     tasks: [],
+    taskPublicationDrafts: [],
     taskPublications: [],
     taskPublicationEntries: [],
     buildSlots: [],
@@ -1022,6 +1023,7 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     githubRepositoryCandidates: partial.githubRepositoryCandidates ?? base.githubRepositoryCandidates,
     repositories: partial.repositories ?? base.repositories,
     sessions: (partial.sessions ?? base.sessions).map(hydrateSession),
+    taskPublicationDrafts: partial.taskPublicationDrafts ?? [],
     taskPublications: (partial.taskPublications ?? []).map((publication) => ({ ...publication, reviewAttempt: publication.reviewAttempt ?? null })),
     taskPublicationEntries: partial.taskPublicationEntries ?? (partial.tasks ?? []).map((task) => ({
       taskId: task.id, projectId: task.projectId, state: 'LEGACY_UNREVIEWED' as const, publicationId: null,

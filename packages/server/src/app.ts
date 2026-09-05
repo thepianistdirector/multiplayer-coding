@@ -1,8 +1,11 @@
 import * as taskListPage from './task-list-page.js';
+import * as publicationPlans from './task-publication-plans.js';
+import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
+import * as publicationDrafts from './task-publication-drafts.js';
 import { approvedOptionForDecision } from './proposal-decision.js';
 import * as sourceControl from './source-control.js';
 import * as taskPublications from './task-publications.js';
-import type { SubmitTaskPublicationInput, TaskPublicationReviewRecovery } from './task-publication-types.js';
+import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublicationReviewRecovery } from './task-publication-types.js';
 import type { TaskPublicationReviewAdapter } from './task-publication-review.js';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
@@ -1138,6 +1141,19 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       },
     });
     return proposal;
+  }
+
+  listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
+    return publicationPlans.listPublishedTaskPlans(this, projectSlug, viewerId, input);
+  }
+  getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null> {
+    return publicationDrafts.getTaskPublicationDraft(this, projectSlug, proposalId, viewerId);
+  }
+  saveTaskPublicationDraft(userId: string, projectId: string, input: SaveTaskPublicationDraftInput) {
+    return publicationDrafts.saveTaskPublicationDraft(this, userId, projectId, input);
+  }
+  submitTaskPublicationDraft(userId: string, projectId: string, input: SubmitTaskPublicationDraftInput) {
+    return publicationDrafts.submitTaskPublicationDraft(this, userId, projectId, input);
   }
 
   submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput) {

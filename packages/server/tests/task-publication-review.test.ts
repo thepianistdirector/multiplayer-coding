@@ -8,10 +8,11 @@ import {
   type TaskPublicationReviewRequest,
   type TaskPublicationReviewState,
   type TaskPublicationSnapshot,
+  type TaskPublicationSnapshotV1,
 } from '../src/task-publication-review.js';
 import type { PollAnalysisFetch } from '../src/poll-analysis.js';
 
-function snapshot(): TaskPublicationSnapshot {
+function snapshot(): TaskPublicationSnapshotV1 {
   const fields = {
     title: 'Explain membership',
     goal: 'Explain how a person joins',

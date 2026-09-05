@@ -14,6 +14,7 @@ import {
   type TaskPublicationReviewAdapter,
   type TaskPublicationReviewState,
   type TaskPublicationSnapshot,
+  type TaskPublicationSnapshotV1,
 } from './task-publication-review.js';
 import type {
   SubmitTaskPublicationInput,
@@ -26,6 +27,7 @@ import type {
 
 export function publicationStore(db: AppDatabase): TaskPublicationStore {
   const store = db as AppDatabase & Partial<TaskPublicationStore>;
+  store.taskPublicationDrafts ??= [];
   store.taskPublications ??= [];
   store.taskPublicationEntries ??= [];
   return store as AppDatabase & TaskPublicationStore;
@@ -88,7 +90,12 @@ export function taskPublicationSummary(
 ): TaskPublicationSummary {
   const index =
     publication?.request.snapshot.tasks.findIndex((task) => task.taskId === entry.taskId) ?? -1;
+  const snapshot = publication?.request.snapshot;
+  const task = index < 0 ? null : snapshot?.tasks[index];
+  const waveIndex = snapshot?.schemaVersion === 2 && task && 'waveId' in task
+    ? snapshot.waves.findIndex((wave) => wave.id === task.waveId) : -1;
   return {
+    wave: snapshot?.schemaVersion === 2 && waveIndex >= 0 ? { ...snapshot.waves[waveIndex]!, position: waveIndex + 1 } : null,
     state: entry.state,
     publicationId: entry.publicationId,
     reviewStatus: publication?.review.status ?? null,
@@ -204,7 +211,7 @@ export function buildPublicationSnapshot(
   ) {
     throw new DomainError('INVALID_INPUT', 'Dependencies must refer to the selected task set');
   }
-  return {
+  const snapshot: TaskPublicationSnapshotV1 = {
     schemaVersion: 1,
     projectId,
     approval: {
@@ -235,10 +242,26 @@ export function buildPublicationSnapshot(
       };
     }),
   };
+  if (input.waves === undefined) return snapshot;
+  const namedTaskIds = input.waves.flatMap((wave) => [...wave.taskIds]);
+  const ordered = [...namedTaskIds, ...input.taskIds.filter((id) => !namedTaskIds.includes(id))];
+  if (new Set(namedTaskIds).size !== namedTaskIds.length || namedTaskIds.some((id) => !input.taskIds.includes(id)) || canonicalize(ordered) !== canonicalize(input.taskIds)) {
+    throw new DomainError('INVALID_INPUT', 'Wave assignments must match the selected task order');
+  }
+  return { ...snapshot, schemaVersion: 2,
+    waves: input.waves.map(({ id, name }) => ({ id, name })),
+    tasks: snapshot.tasks.map((task) => ({ ...task, waveId: input.waves!.find((wave) => wave.taskIds.includes(task.taskId))?.id ?? null })),
+  };
+
 }
 
 export function publicationInput(publication: TaskPublication): SubmitTaskPublicationInput {
   return {
+    ...(publication.request.snapshot.schemaVersion === 2 ? {
+      waves: publication.request.snapshot.waves.map((wave) => ({ ...wave,
+        taskIds: publication.request.snapshot.tasks.filter((task) => 'waveId' in task && task.waveId === wave.id).map((task) => task.taskId),
+      })),
+    } : {}),
     proposalId: publication.proposalId,
     optionKey: publication.optionKey,
     taskIds: publication.request.snapshot.tasks.map((task) => task.taskId),
@@ -289,6 +312,7 @@ export async function submitTaskPublication(
   userId: string,
   projectId: string,
   supplied: SubmitTaskPublicationInput,
+  beforeCommit?: () => void,
 ): Promise<TaskPublication> {
   const input = structuredClone(supplied);
   const project = app.db.projects.find((item) => item.id === projectId);
@@ -312,6 +336,7 @@ export async function submitTaskPublication(
         'CONFLICT',
         'This poll already has a different immutable task publication',
       );
+    beforeCommit?.();
     return structuredClone(existing);
   }
   if (proposal.status !== 'DISCUSSION' || proposal.voteOpenedAt !== null)
@@ -352,6 +377,7 @@ export async function submitTaskPublication(
       throw new DomainError('INVALID_STATE', 'Only unclaimed draft tasks can be submitted');
     return entry;
   });
+  beforeCommit?.();
   store.taskPublications.push(record);
   for (const entry of entries) {
     entry.state = 'SUBMITTED';

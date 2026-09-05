@@ -33,7 +33,7 @@ import type { PgContext, PoolClient } from './client.js';
 import { withActor } from './client.js';
 import { mapProposal, mapProposalOption, mapTask } from './governance.js';
 
-function mapPublication(row: Record<string, unknown>): TaskPublication {
+export function mapPublication(row: Record<string, unknown>): TaskPublication {
   return {
     id: String(row.id),
     projectId: String(row.project_id),
@@ -190,9 +190,10 @@ export async function submitTaskPublication(
   userId: string,
   projectId: string,
   supplied: SubmitTaskPublicationInput,
+  transaction?: PoolClient,
 ): Promise<TaskPublication> {
   const input = structuredClone(supplied);
-  return withActor(ctx.pool, userId, async (tx) => {
+  const perform = async (tx: PoolClient) => {
     await requireCapPg(tx, userId, projectId, 'task.create');
     const proposalRows = await tx.query(
       'SELECT * FROM proposals WHERE id = $1 AND project_id = $2 FOR UPDATE',
@@ -277,7 +278,8 @@ export async function submitTaskPublication(
       [input.taskIds, publication.id, proposal.id],
     );
     return publication;
-  });
+  };
+  return transaction ? perform(transaction) : withActor(ctx.pool, userId, perform);
 }
 
 export async function getTaskPublication(
