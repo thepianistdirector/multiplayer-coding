@@ -298,7 +298,7 @@ export interface AppContract {
   vote(userId: string, proposalId: string, option: string): Promise<void>;
   decideProposal(userId: string, proposalId: string, approved: boolean): Promise<Proposal>;
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
-  updateTask(userId: string, taskId: string, fields: TaskRevisionFields): Promise<Task>;
+  updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number): Promise<Task>;
   claimTask(userId: string, taskId: string, note?: string | null): Promise<Task>;
   releaseTaskClaim(userId: string, taskId: string): Promise<Task | TaskReleaseReceipt>;
   setTaskModelRequirement(

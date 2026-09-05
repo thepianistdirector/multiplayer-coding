@@ -700,11 +700,15 @@ export async function updateTask(
   userId: string,
   taskId: string,
   fields: TaskRevisionFields,
+  expectedRevision?: number,
 ): Promise<Task> {
   return withActor(ctx.pool, userId, async (tx) => {
     const initial = mapTask(await loadTaskRow(tx, taskId));
     await requireCapPg(tx, userId, initial.projectId, 'task.create');
     const task = await lockTask(tx, taskId);
+    if (expectedRevision !== undefined && expectedRevision !== task.revision) {
+      throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
+    }
     const nextHash = await hashTaskRevision(fields);
     task.revision += 1;
     task.revisionId = createId('trev');

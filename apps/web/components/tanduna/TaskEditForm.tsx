@@ -1,0 +1,78 @@
+'use client';
+
+import Link from 'next/link';
+import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
+import { guardFormAction } from '../../lib/conversation-form';
+import { TASK_EDIT_LIMITS, taskEditUncertain, type TaskEditAction, type TaskEditState, type TaskEditValues } from '../../lib/task-edit-form';
+import { SubmitButton } from './SubmitButton';
+
+type ResponseState = TaskEditState & { responseNumber: number };
+const TEXT_FIELDS = [
+  { field: 'title', label: 'Title', rows: 0 },
+  { field: 'goal', label: 'Goal', rows: 2 },
+  { field: 'body', label: 'Work instructions', rows: 6 },
+] as const;
+export function TaskEditForm({ action, slug, taskId, initialValues }: {
+  action: TaskEditAction; slug: string; taskId: string; initialValues: TaskEditValues;
+}) {
+  const guarded = useMemo(() => guardFormAction(action, (_error, data) => taskEditUncertain(data)), [action]);
+  const recoverable = useMemo(() => async (previous: ResponseState, data: FormData): Promise<ResponseState> => ({ ...(await guarded(previous, data)), responseNumber: previous.responseNumber + 1 }), [guarded]);
+  const [state, formAction, pending] = useActionState<ResponseState, FormData>(recoverable, { status: 'idle', responseNumber: 0 });
+  const [values, setValues] = useState(initialValues);
+  const summary = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (state.status !== 'idle') summary.current?.focus(); }, [state]);
+  const errors = state.status === 'invalid' ? state.errors : [];
+  const criteriaError = errors.find((item) => item.field === 'acceptanceCriteria')?.message;
+  const focusCriterion = (index: number) => requestAnimationFrame(() => document.getElementById(`task-edit-criterion-${index}`)?.focus());
+  const moveCriterion = (index: number, offset: number) => {
+    setValues((current) => {
+      const criteria = [...current.acceptanceCriteria];
+      const target = index + offset;
+      if (target < 0 || target >= criteria.length) return current;
+      [criteria[index], criteria[target]] = [criteria[target]!, criteria[index]!];
+      return { ...current, acceptanceCriteria: criteria };
+    });
+    focusCriterion(index + offset);
+  };
+  const taskPath = `/p/${slug}/tasks/${taskId}`;
+  return (
+    <form key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
+      <input type="hidden" name="slug" value={slug} />
+      <input type="hidden" name="taskId" value={taskId} />
+      <input type="hidden" name="expectedRevision" value={values.expectedRevision} />
+      {state.status !== 'idle' ? (
+        <div ref={summary} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
+          {state.status === 'invalid' ? <><p>Check the highlighted fields.</p><ul>{errors.map(({ field, message }) => <li key={`${field}:${message}`}><a href={`#task-edit-${field}`}>{message}</a></li>)}</ul></> : <p>{state.message}</p>}
+          <a href={taskPath} target="_blank" rel="noreferrer">Check saved task in another tab</a>
+        </div>
+      ) : null}
+      <fieldset disabled={pending} className="grid min-w-0 gap-5">
+        <legend className="sr-only">Task instructions</legend>
+        {TEXT_FIELDS.map(({ field, label, rows }) => {
+          const id = `task-edit-${field}`;
+          const error = errors.find((item) => item.field === field)?.message;
+          const shared = { id, name: field, value: values[field], required: true, maxLength: TASK_EDIT_LIMITS[field], className: 'td-input w-full', 'aria-invalid': error ? true as const : undefined, 'aria-describedby': error ? `${id}-error` : undefined, onChange: (event: { currentTarget: { value: string } }) => { const value = event.currentTarget.value; setValues((current) => ({ ...current, [field]: value })); } };
+          return <div key={field} className="grid gap-2"><label htmlFor={id} className="td-label">{label}</label>{rows ? <textarea {...shared} rows={rows} /> : <input {...shared} autoComplete="off" />}{error ? <p id={`${id}-error`} className="td-error">{error}</p> : null}</div>;
+        })}
+        <fieldset id="task-edit-acceptanceCriteria" tabIndex={-1} className="grid min-w-0 gap-3" aria-describedby={criteriaError ? 'task-edit-criteria-error' : 'task-edit-criteria-hint'}>
+          <legend className="td-label">Acceptance criteria</legend>
+          <p id="task-edit-criteria-hint" className="td-hint">One observable result per item. Markdown and line breaks are kept. Items appear in this order in the saved brief.</p>
+          {values.acceptanceCriteria.map((criterion, index) => (
+            <div key={index} className="grid min-w-0 gap-2">
+              <label htmlFor={`task-edit-criterion-${index}`} className="td-label">Criterion {index + 1}</label>
+              <textarea id={`task-edit-criterion-${index}`} name="acceptanceCriteria" rows={3} value={criterion} required maxLength={TASK_EDIT_LIMITS.acceptanceCriteria} className="td-input w-full" aria-invalid={criteriaError ? true : undefined} onChange={(event) => { const value = event.currentTarget.value; setValues((current) => ({ ...current, acceptanceCriteria: current.acceptanceCriteria.map((item, position) => position === index ? value : item) })); }} />
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="td-btn td-btn-sm" disabled={index === 0} aria-label={`Move criterion ${index + 1} up`} onClick={() => moveCriterion(index, -1)}>Move up</button>
+                <button type="button" className="td-btn td-btn-sm" disabled={index === values.acceptanceCriteria.length - 1} aria-label={`Move criterion ${index + 1} down`} onClick={() => moveCriterion(index, 1)}>Move down</button>
+                <button type="button" className="td-btn td-btn-sm" disabled={values.acceptanceCriteria.length === 1} aria-label={`Remove criterion ${index + 1}`} onClick={() => { setValues((current) => ({ ...current, acceptanceCriteria: current.acceptanceCriteria.filter((_, position) => position !== index) })); focusCriterion(Math.max(0, index - 1)); }}>Remove</button>
+              </div>
+            </div>
+          ))}
+          {criteriaError ? <p id="task-edit-criteria-error" className="td-error">{criteriaError}</p> : null}
+          <button type="button" className="td-btn td-btn-sm justify-self-start" onClick={() => { setValues((current) => ({ ...current, acceptanceCriteria: [...current.acceptanceCriteria, ''] })); focusCriterion(values.acceptanceCriteria.length); }}>Add criterion</button>
+        </fieldset>
+        <div className="flex flex-wrap items-center gap-3"><SubmitButton pendingLabel="Saving revision…">Save revision</SubmitButton><Link href={taskPath} className="td-btn td-btn-ghost">Cancel</Link></div>
+      </fieldset>
+    </form>
+  );
+}

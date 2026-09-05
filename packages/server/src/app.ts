@@ -1111,11 +1111,15 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return task;
   }
 
-  async updateTask(userId: string, taskId: string, fields: TaskRevisionFields) {
+  async updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number) {
     const task = this.db.tasks.find((item) => item.id === taskId);
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
     await this.requireCap(userId, this.project(task.projectId), 'task.create');
     const nextHash = await hashTaskRevision(fields);
+    // Compare after the awaited hash, immediately before the synchronous mutation.
+    if (expectedRevision !== undefined && expectedRevision !== task.revision) {
+      throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
+    }
     task.revision += 1;
     task.revisionId = createId('trev');
     task.revisionHash = nextHash;

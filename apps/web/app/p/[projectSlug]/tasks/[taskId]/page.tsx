@@ -149,6 +149,11 @@ export default async function TaskPage({
         meta={<span>rev {task.revision}</span>}
         actions={
           <>
+            {canMaintain ? (
+              <Link href={`${taskPath(project.slug, task.id)}/edit`} className="td-btn td-btn-sm">
+                Edit task
+              </Link>
+            ) : null}
             <Link href={publicHref} className="td-btn td-btn-ghost td-btn-sm">
               Public page
             </Link>

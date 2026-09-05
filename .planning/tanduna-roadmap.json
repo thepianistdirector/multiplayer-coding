@@ -4,8 +4,8 @@
   "updatedAt": "2026-09-05",
   "baseline": {
     "branch": "codex/tanduna-remote-20260905",
-    "head": "2796637cb3e60079abe9df0dff1738d001fa1c5a",
-    "workingTree": "Reviewed R5 collaboration and copy changes verified locally and prepared for commit. R3 remains last verified live; deployment packaging needs Vercel monorepo source inclusion. Current mutable status is STATE.md."
+    "head": "c8ce3f0b2e1fb0e9bf6c5bba370b3c448ecbe6af",
+    "workingTree": "Reviewed ordinary task editor verified locally and prepared for commit. R3 remains last verified live; current release status and missing Vercel setting are in STATE.md."
   },
   "scope": "Current priority: open-source crowdfunding backed by a verified public GitHub repository, campaign waves/tasks, agent-capacity pledges and downloadable task briefs. Public project visibility alone does not establish crowdfunding eligibility. Private-project work is paused. Known control/runner execution dependencies remain deferred under no-cyber direction; only applicable ordinary product work enters active dispatch.",
   "aliases": {
@@ -2666,13 +2666,14 @@
         "pnpm --filter @multiplayer/web exec vitest run tests/task-form.test.ts",
         "Browser: create a task with three ordered criteria, edit it from two tabs to trigger one stale rejection, force one transport failure, retry, and verify the authoritative revision and retained draft at 390 px and 320 px."
       ],
-      "currentEvidence": "Creation subset in2796637 has exact ordinary tests, production build and root taskcreate\u2192reload\u2192Markdown browser PASS. Existing createTask savesREADY. Ordinary title/goal/body/criteria revision editor is being built in isolated checkout with optional expectedRevision under existing mutation lock; technical configuration/protocols remain unchanged. No editor integration or acceptance yet.",
+      "currentEvidence": "Creation and ordinary title/goal/body/criteria revision editor implemented and independently reviewed. Root web6/file3/Postgres3, typecheck/build, two-tab stale rejection, multiline reorder/removal, saved brief/reload and lost-response-after-write recovery passed at1440/390/320. Existing createTask savesREADY. Technical configuration stays byte-for-byte; no execution control editor or new protocol work. Production release remains unverified.",
       "gate": "DEFERRED",
       "decision": "Existing execution-relevant task revision edits remain deferred. Planning-only metadata is handled independently by T053/T054.",
-      "status": "PLANNED",
+      "status": "RUNTIME_VERIFIED",
       "evidence": [
         "docs/handoffs/remote-review/2026-09-05-task-create-review.md",
-        "docs/handoffs/2026-09-05-remote-app-continuation.md"
+        "docs/handoffs/2026-09-05-remote-app-continuation.md",
+        "docs/handoffs/remote-review/2026-09-05-task-revision-editor-review.md"
       ],
       "execution": {
         "builder": null,

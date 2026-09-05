@@ -116,7 +116,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T067](#t067) | W1 | Fable | PLANNED | Add profile settings and enrich the public profile | T066 |
 | [T068](#t068) | W1 | Astra | PLANNED | Add organization metadata settings without role controls | — |
 | [T069](#t069) | W1 | Astra | PLANNED | Make organization-scoped project creation and member profile links usable | T066 |
-| [T070](#t070) | W2 | Fable | DEFERRED | Add task creation and revision editing for ordinary backlog work | T119, T142 |
+| [T070](#t070) | W2 | Fable | RUNTIME_VERIFIED | Add task creation and revision editing for ordinary backlog work | T119, T142 |
 | [T071](#t071) | W2 | Astra | RUNTIME_VERIFIED | Add task list filtering, ordering, and pagination | T053 |
 | [T073](#t073) | W2 | Astra | PLANNED | Link task discussion and preserve planning activity history | T053, T061 |
 | [T074](#t074) | W3 | Astra | PLANNED | Expand the GitHub pull-request cache and reconciliation read model | — |
@@ -2341,11 +2341,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T070 · Add task creation and revision editing for ordinary backlog work
 
-**W2 · Fable · PLANNED · DEFERRED**
+**W2 · Fable · RUNTIME_VERIFIED · DEFERRED**
 
 **Dependencies:** T119, T142. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Creation subset in2796637 has exact ordinary tests, production build and root taskcreate→reload→Markdown browser PASS. Existing createTask savesREADY. Ordinary title/goal/body/criteria revision editor is being built in isolated checkout with optional expectedRevision under existing mutation lock; technical configuration/protocols remain unchanged. No editor integration or acceptance yet.
+**Current evidence:** Creation and ordinary title/goal/body/criteria revision editor implemented and independently reviewed. Root web6/file3/Postgres3, typecheck/build, two-tab stale rejection, multiline reorder/removal, saved brief/reload and lost-response-after-write recovery passed at1440/390/320. Existing createTask savesREADY. Technical configuration stays byte-for-byte; no execution control editor or new protocol work. Production release remains unverified.
 
 **Owned paths / expected outputs:**
 
@@ -2375,6 +2375,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 - docs/handoffs/remote-review/2026-09-05-task-create-review.md
 - docs/handoffs/2026-09-05-remote-app-continuation.md
+- docs/handoffs/remote-review/2026-09-05-task-revision-editor-review.md
 
 <a id="t071"></a>
 
