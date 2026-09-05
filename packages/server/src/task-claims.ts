@@ -1,6 +1,13 @@
 import { DomainError, transitionTask } from '@multiplayer/domain';
 import { TASK_EFFORT_LEVELS, type Task, type TaskModelRequirement } from './models.js';
 
+/** Maintainer visibility of a draft does not open it for claiming. */
+export function requireClaimablePublicationState(state: string | undefined): void {
+  if (state !== 'PUBLISHED' && state !== 'LEGACY_UNREVIEWED') {
+    throw new DomainError('INVALID_STATE', 'Task claims open after review and publication');
+  }
+}
+
 function boundedText(value: unknown, field: string, max: number): string {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > max) {
     throw new DomainError('INVALID_INPUT', `${field} must contain 1–${max} characters`);

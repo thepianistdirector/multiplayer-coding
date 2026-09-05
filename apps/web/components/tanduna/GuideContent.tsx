@@ -190,7 +190,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     steps: [
       {
         title: 'Find a task',
-        body: 'Open a project from Explore, then its task list. A task marked Ready has been cleared by a maintainer. A Backlog task is planned work: you can claim it to coordinate, then confirm readiness with a maintainer before implementation.',
+        body: 'Open a project from Explore, then its task list. Check the publication label and saved instructions before starting. Published Ready and Backlog tasks can be claimed to coordinate work. Legacy tasks are explicitly unreviewed; draft plans await publication.',
         action: { label: 'Explore projects', href: '/explore' },
       },
       {
@@ -199,7 +199,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Claim the task',
-        body: 'Join the project, then use Claim task in its workspace. Add an optional note so others know your plan. Release the claim if you stop, while the task is still in the Claimed state. A claim coordinates work; it does not start an agent run.',
+        body: 'Join the project, then use Claim task in its workspace or authorize your connected agent to call tanduna.tasks.claim. Add an optional note so others know your plan. If you stop, release the claim in the workspace or with tanduna.tasks.release while it remains claimed. A claim coordinates work; it does not start an agent run.',
       },
       {
         title: 'Download the Markdown brief',

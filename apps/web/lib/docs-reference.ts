@@ -92,9 +92,9 @@ export function docsFullMarkdown(): string {
     '## MCP tool reference',
     MCP_STATUS,
     'These definitions come from the same tool inventory as the endpoint. Read operations return saved product data. Write operations act as your signed-in account under existing product rules; a successful tool result does not imply code execution, GitHub review, release or payment.',
-    'Start with tanduna.projects.search, then tanduna.projects.get and tanduna.tasks.list. Use IDs returned by those reads with tanduna.tasks.get or tanduna.tasks.brief. Downloading a brief does not claim the task; claim/release is currently a web interaction.',
+    'Start with tanduna.projects.search, then tanduna.projects.get and tanduna.tasks.list. Use IDs returned by those reads with tanduna.tasks.get or tanduna.tasks.brief. Downloading a brief does not claim the task. With the person’s authorization, use tanduna.tasks.claim to coordinate work and tanduna.tasks.release when stopping. Read the saved task after an uncertain response before retrying.',
     'For updates, read the current task first. tanduna.tasks.update replaces the complete revision fields rather than applying a partial patch. Keep fields you are not changing. It is distinct from the narrower web task editor.',
-    'Repository selection, task claims, review evidence, execution, pledges and billing are not exposed by these tools. Direct Codex OAuth login is not an established setup path; use the helper guide for the current beta path.',
+    'Repository selection, review evidence, execution, pledges and billing are not exposed by these tools. Direct Codex OAuth login is not an established setup path; use the helper guide for the current beta path.',
     ...TANDUNA_MCP_TOOLS.map((tool) => [
       `### ${tool.name}`,
       `${tool.annotations.readOnlyHint ? 'Read' : 'Write'}: ${tool.description}`,

@@ -106,7 +106,7 @@ import {
   type TaskReleaseReceipt,
   type User,
 } from './models.js';
-import { applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
+import { requireClaimablePublicationState, applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
 
 export interface AppAdapters {
   taskPublicationReview?: TaskPublicationReviewAdapter;
@@ -1216,6 +1216,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (!member || !capabilitiesForProjectRole(member.role).has('channel.write')) {
       throw new DomainError('FORBIDDEN', 'Project membership with channel.write is required');
     }
+    requireClaimablePublicationState(taskPublications.publicationEntry(this.db, task).state);
     return applyTaskClaim(task, userId, note, now());
   }
 

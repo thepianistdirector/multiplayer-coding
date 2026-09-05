@@ -34,7 +34,7 @@ import {
 import { createId, now } from '../ids.js';
 import { capturePollAnalytics } from '../analytics.js';
 import type { BuildSlot, Message, Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
-import { normalizeTaskNote, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from '../task-claims.js';
+import { requireClaimablePublicationState, normalizeTaskNote, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from '../task-claims.js';
 import type {
   ProjectBuildSlotListView,
   ProjectHomeView,
@@ -769,6 +769,8 @@ export async function claimTask(
     }
     const task = await lockTask(tx, taskId);
     await taskPublications.requireTaskPublicationVisible(tx, await loadProjectById(tx, task.projectId), task, userId);
+    const publication = await tx.query<{ state: string }>('SELECT state FROM task_publication_entries WHERE task_id = $1', [task.id]);
+    requireClaimablePublicationState(publication.rows[0]?.state);
     if (task.status === 'CLAIMED' && task.claim?.userId === userId) return task;
     if (task.claim || (task.status !== 'BACKLOG' && task.status !== 'READY')) {
       throw new DomainError('INVALID_STATE', 'Task cannot be claimed in its current state');
