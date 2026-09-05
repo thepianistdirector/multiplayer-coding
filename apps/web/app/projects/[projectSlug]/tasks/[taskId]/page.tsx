@@ -21,10 +21,11 @@ export default async function PublicTaskPage({
   const { project, task } = await loadOrNotFound(() =>
     app.getScopedTask(projectSlug, taskId, user?.id ?? null),
   );
+  const { task: summary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, user?.id ?? null));
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   return (
     <SiteFrame viewer={viewer}>
-      <PublicTaskBrief project={project} task={task} />
+      <PublicTaskBrief project={project} task={task} publication={summary.publication ?? null} />
     </SiteFrame>
   );
 }

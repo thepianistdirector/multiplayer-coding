@@ -309,7 +309,7 @@ export interface AppContract {
   vote(userId: string, proposalId: string, option: string): Promise<void>;
   decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string): Promise<Proposal>;
   submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput): Promise<TaskPublication>;
-  reviewTaskPublication(userId: string, publicationId: string): Promise<TaskPublication>;
+  reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED'): Promise<TaskPublication>;
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number): Promise<Task>;

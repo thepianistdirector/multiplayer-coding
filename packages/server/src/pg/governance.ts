@@ -1200,7 +1200,11 @@ export async function getScopedProposalView(
       ? await projectOrgCapabilitiesPg(tx, viewerId, project)
       : null;
     const canMaintain = viewerCapabilities?.has('proposal.decide') ?? false;
+    const publication = await tx.query<{ id: string }>(
+      'SELECT id FROM task_publications WHERE proposal_id = $1', [proposal.id],
+    );
     return {
+      publicationId: publication.rows[0]?.id ?? null,
       project,
       proposal: toProposalSummary(proposal),
       options,

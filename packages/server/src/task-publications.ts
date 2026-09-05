@@ -443,6 +443,7 @@ export async function reviewTaskPublication(
   userId: string,
   publicationId: string,
   persist?: TaskPublicationPersistence,
+  expectedReviewStatus?: 'FAILED',
 ): Promise<TaskPublication> {
   const record = publicationStore(app.db).taskPublications.find(
     (item) => item.id === publicationId,
@@ -481,6 +482,9 @@ export async function reviewTaskPublication(
     commit();
   };
   const initial = await withTaskPublicationWrite(app, async () => {
+    if (expectedReviewStatus && record.review.status !== expectedReviewStatus) {
+      throw new DomainError('CONFLICT', 'The review changed. Reload its current status before retrying.');
+    }
     if (record.status !== 'SUBMITTED') return structuredClone(record);
     const startedAt = recovery.clock();
     requireReviewRetryAvailable(record, startedAt, recovery.timeoutMs + recovery.graceMs);

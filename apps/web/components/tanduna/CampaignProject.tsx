@@ -1,3 +1,4 @@
+import { TaskPublicationStatus } from './TaskPublicationStatus';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type {
@@ -404,6 +405,7 @@ export function CampaignProject({
                       <StatusDot kind="task" status={task.status} />
                       <div>
                         <Link href={taskHref(task.id)}>{task.title}</Link>
+                        <TaskPublicationStatus publication={task.publication ?? null} />
                         <p>
                           {plural(task.acceptanceCriteria.length, 'acceptance criterion', 'acceptance criteria')} · revision{' '}
                           {task.revision}

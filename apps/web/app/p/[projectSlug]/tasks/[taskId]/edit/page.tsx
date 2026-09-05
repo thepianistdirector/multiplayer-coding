@@ -7,6 +7,7 @@ import { getApp } from '../../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../../lib/not-found';
 import { initialTaskEditValues } from '../../../../../../lib/task-edit-form';
 import { updateTaskAction } from './actions';
+import { taskPublicationFrozen } from '../../../../../../lib/task-publication-web';
 
 export default async function EditTask({ params }: { params: Promise<{ projectSlug: string; taskId: string }> }) {
   const { projectSlug, taskId } = await params;
@@ -14,12 +15,14 @@ export default async function EditTask({ params }: { params: Promise<{ projectSl
   const app = await getApp();
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(projectSlug, taskId, user.id));
   const capabilities = await app.capabilitiesFor(user.id, project);
+  const { task: summary } = await app.getScopedTaskView(projectSlug, taskId, user.id);
+  const frozen = taskPublicationFrozen(summary.publication);
   const taskPath = `/p/${project.slug}/tasks/${task.id}`;
   return <>
     <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Tasks', href: `/p/${project.slug}/tasks` }, { label: task.title, href: taskPath }, { label: 'Edit task' }]} />
     <main className="td-content td-content-narrow">
       <ContentTitle title="Edit task" sub={`Update the instructions from saved revision ${task.revision}.`} />
-      {capabilities.has('task.create') ? <TaskEditForm action={updateTaskAction} slug={project.slug} taskId={task.id} initialValues={initialTaskEditValues(task.revision, task.fields)} /> : (
+      {frozen ? <div className="mt-6"><Empty title="This submitted task is frozen." body="Create a new task version and poll to change its instructions." actions={<Link href={taskPath} className="td-btn td-btn-sm">Back to task</Link>} /></div> : capabilities.has('task.create') ? <TaskEditForm action={updateTaskAction} slug={project.slug} taskId={task.id} initialValues={initialTaskEditValues(task.revision, task.fields)} /> : (
         <div className="mt-6"><Empty title="A maintainer can edit this task." body="Ask a project maintainer to update the instructions." actions={<Link href={taskPath} className="td-btn td-btn-sm">Back to task</Link>} /></div>
       )}
     </main>

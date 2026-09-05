@@ -17,6 +17,17 @@ async function readResponse(response: Response) {
   return body;
 }
 
+/** Reconcile the displayed choice with the latest saved candidates and their expiry. */
+export function currentRepositoryCandidate(
+  candidates: readonly Candidate[],
+  selectedId: string,
+  now = Date.now(),
+): Candidate | null {
+  return candidates.find((candidate) =>
+    candidate.id === selectedId && Number.isFinite(candidate.expiresAt) && candidate.expiresAt > now,
+  ) ?? null;
+}
+
 /** A selection is displayed as saved only after the project endpoint confirms it. */
 export async function selectAndReadRepository(
   projectSlug: string,
@@ -65,6 +76,7 @@ export function GitHubRepositoryConnection({
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [installationUrl, setInstallationUrl] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState('');
+  const selectedCandidate = currentRepositoryCandidate(candidates, selectedId);
   const [pending, setPending] = useState<'loading' | 'discovering' | 'saving' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -82,6 +94,20 @@ export function GitHubRepositoryConnection({
     if (error) errorRef.current?.focus();
   }, [error]);
 
+  useEffect(() => {
+    if (!selectedId) return;
+    const candidate = currentRepositoryCandidate(candidates, selectedId);
+    if (!candidate) {
+      setSelectedId('');
+      return;
+    }
+    const timer = setTimeout(
+      () => setSelectedId((current) => current === candidate.id ? '' : current),
+      candidate.expiresAt - Date.now(),
+    );
+    return () => clearTimeout(timer);
+  }, [candidates, selectedId]);
+
   const loadCandidates = useCallback(async () => {
     if (busy.current) return;
     busy.current = true;
@@ -97,6 +123,7 @@ export function GitHubRepositoryConnection({
         throw new Error('Repository choices could not be loaded. Try again.');
       if (!active.current) return;
       setCandidates(result.candidates);
+      setSelectedId((current) => currentRepositoryCandidate(result.candidates, current)?.id ?? '');
       setInstallationUrl(result.installationUrl);
       setLoaded(true);
     } catch (cause) {
@@ -137,7 +164,12 @@ export function GitHubRepositoryConnection({
     }
   };
   const save = async () => {
-    if (busy.current || !selectedId) return;
+    if (busy.current) return;
+    if (!currentRepositoryCandidate(candidates, selectedId)) {
+      setSelectedId('');
+      setError('This repository choice expired or is no longer available. Reload choices and choose again.');
+      return;
+    }
     busy.current = true;
     setPending('saving');
     setError(null);
@@ -246,7 +278,7 @@ export function GitHubRepositoryConnection({
               >
                 <option value="">Choose a public repository</option>
                 {candidates.map((candidate) => (
-                  <option key={candidate.id} value={candidate.id}>
+                  <option key={candidate.id} value={candidate.id} disabled={candidate.expiresAt <= Date.now()}>
                     {candidate.fullName}
                   </option>
                 ))}
@@ -254,7 +286,7 @@ export function GitHubRepositoryConnection({
               {selectedId ? (
                 <p className="break-all text-sm">
                   Selected:{' '}
-                  {candidates.find((candidate) => candidate.id === selectedId)?.fullName ??
+                  {selectedCandidate?.fullName ??
                     'This choice is no longer listed. Find repositories again.'}
                 </p>
               ) : null}
@@ -264,7 +296,7 @@ export function GitHubRepositoryConnection({
               <button
                 className="td-btn td-btn-primary td-btn-sm"
                 type="submit"
-                disabled={!selectedId || pending !== null}
+                disabled={!selectedCandidate || pending !== null}
               >
                 {pending === 'saving' ? 'Saving repository…' : 'Connect selected repository'}
               </button>

@@ -155,12 +155,31 @@ const GITHUB_LOGIN_TIMEOUT_MS = 5 * 60 * 1_000;
 export function parseLauncherArguments(args) {
   const separator = args.indexOf('--');
   const options = separator < 0 ? args : args.slice(0, separator);
-  if (options.some((option) => option !== '--github' && option !== '--help')) {
-    throw new Error('Unknown helper option. Use --github, --help, or -- before Codex arguments.');
+  let client;
+  let github = false;
+  let help = false;
+  for (let index = 0; index < options.length; index += 1) {
+    const option = options[index];
+    if (option === '--github') github = true;
+    else if (option === '--help') help = true;
+    else if (option === '--client') {
+      const selected = options[++index];
+      if (selected !== 'codex' && selected !== 'claude') {
+        throw new Error('--client requires codex or claude.');
+      }
+      if (client && client !== selected) throw new Error('Choose only one --client.');
+      client = selected;
+    } else {
+      throw new Error(
+        'Unknown helper option. Use --client codex|claude, --github, --help, or -- before client arguments.',
+      );
+    }
   }
   return {
-    github: options.includes('--github'),
-    help: options.includes('--help'),
+    github,
+    help,
+    ...(client ? { client } : {}),
+    // Retain the existing export shape for callers using the default Codex launcher.
     codexArgs: separator < 0 ? [] : args.slice(separator + 1),
   };
 }
@@ -270,7 +289,7 @@ export async function loginWithGitHub(
         }
         if (settled) return;
         outgoing.end(
-          'GitHub sign-in finished. Return to the terminal to use Codex. You may close this tab.',
+          'GitHub sign-in finished. Return to the terminal to use your chosen agent. You may close this tab.',
         );
         // Only the short-lived access token leaves this function. No refresh or GitHub provider token is retained.
         complete(null, payload.access_token);
@@ -335,13 +354,77 @@ export async function launchCodexWithAccessToken(
   });
 }
 
+/** Inline session configuration: the token value is supplied only in the child environment. */
+export function claudeLaunchArguments(mcpUrl, clientArgs = []) {
+  const config = {
+    mcpServers: {
+      [MCP_NAME]: {
+        type: 'http',
+        url: mcpUrl,
+        headers: { Authorization: 'Bearer ${TANDUNA_ACCESS_TOKEN}' },
+      },
+    },
+  };
+  // The next option ends the variadic JSON list before any forwarded prompt or literal --.
+  return ['--mcp-config', JSON.stringify(config), '--strict-mcp-config', ...clientArgs];
+}
+
+function claudeStartupError(error) {
+  return new Error(
+    error?.code === 'ENOENT'
+      ? 'Claude Code was not found on PATH. Install Claude Code, then run this helper again.'
+      : 'Could not start Claude Code. Check that the claude command runs, then retry.',
+  );
+}
+
+export function inspectClaudeCli(runCommand = spawnSync) {
+  const result = runCommand('claude', ['--help'], { encoding: 'utf8', timeout: 15_000 });
+  if (result.error) throw claudeStartupError(result.error);
+  if (result.status !== 0) throw claudeStartupError();
+  if (
+    !['--mcp-config', '--strict-mcp-config'].every((flag) => String(result.stdout).includes(flag))
+  ) {
+    throw new Error(
+      'This Claude Code version lacks session MCP configuration. Update Claude Code, then retry.',
+    );
+  }
+}
+
+export async function launchClaudeWithAccessToken(
+  accessToken,
+  mcpUrl,
+  clientArgs,
+  { environment = process.env, spawnProcess = spawn } = {},
+) {
+  const clientEnvironment = { ...environment, [TOKEN_ENV]: accessToken };
+  delete clientEnvironment.TANDUNA_URL;
+  return new Promise((resolve, reject) => {
+    let child;
+    try {
+      child = spawnProcess('claude', claudeLaunchArguments(mcpUrl, clientArgs), {
+        stdio: 'inherit',
+        env: clientEnvironment,
+      });
+    } catch (error) {
+      reject(claudeStartupError(error));
+      return;
+    }
+    child.once('error', (error) => reject(claudeStartupError(error)));
+    child.once('exit', (code, signal) => resolve({ code, signal }));
+  });
+}
+
 async function main() {
   const options = parseLauncherArguments(process.argv.slice(2));
   if (options.help) {
-    console.log(`Usage: [TANDUNA_URL=https://tanduna.com] node tanduna-mcp-codex-login.mjs [--github] [-- CODEX_ARGS...]
+    console.log(`Usage: [TANDUNA_URL=https://tanduna.com] node tanduna-mcp-codex-login.mjs [--client codex|claude] [--github] [-- CLIENT_ARGS...]
 
 Fetches Tanduna's public MCP configuration, signs in with your chosen method,
-ensures the named Codex MCP entry is compatible, and launches Codex with a short-lived token.
+and launches your chosen agent with a short-lived token. Node 22 is recommended.
+--client codex: default; reuses a compatible named MCP entry or adds it if absent.
+--client claude: launches Claude Code with Tanduna-only MCP configuration for this
+session. Other MCP configurations are ignored for this session and remain unchanged.
+Install your chosen CLI first. Claude mode does not require Codex.
 Default: sign in with a confirmed Tanduna email and password.
 --github: use the existing GitHub sign-in in your browser; no password prompt.
 The browser and helper must run on the same computer. GitHub login listens only on
@@ -349,7 +432,13 @@ ${GITHUB_CALLBACK_URL}, waits up to five minutes, and can be cancelled with Ctrl
 Tanduna must permit this callback; actual client login is not yet verified.
 This identifies your Tanduna account; it does not connect a repository.
 Passwords and tokens are not printed or persisted. No refresh token is retained.
-When the session expires, exit Codex and run the helper again.`);
+When the session expires, exit your agent and run the helper again.
+Examples:
+  node tanduna-mcp-codex-login.mjs --client claude --github
+  node tanduna-mcp-codex-login.mjs --client claude
+  node tanduna-mcp-codex-login.mjs --github -- --help
+For a connection check without a model request, open Claude's /mcp menu after
+launch, inspect Tanduna's connection and tools, then exit without sending a prompt.`);
     return;
   }
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
@@ -366,11 +455,17 @@ When the session expires, exit Codex and run the helper again.`);
   }
   const config = exactPublicConfig(await configResponse.json());
 
-  const inspected = inspectCodexMcpGet(
-    spawnSync('codex', ['mcp', 'get', MCP_NAME, '--json'], { encoding: 'utf8' }),
-    config.mcpUrl,
-  );
-  if (inspected.state === 'conflict') throw new Error(inspected.message);
+  const client = options.client ?? 'codex';
+  let inspected;
+  if (client === 'claude') {
+    inspectClaudeCli();
+  } else {
+    inspected = inspectCodexMcpGet(
+      spawnSync('codex', ['mcp', 'get', MCP_NAME, '--json'], { encoding: 'utf8' }),
+      config.mcpUrl,
+    );
+    if (inspected.state === 'conflict') throw new Error(inspected.message);
+  }
 
   let accessToken;
   if (options.github) {
@@ -395,13 +490,16 @@ When the session expires, exit Codex and run the helper again.`);
     accessToken = await loginWithPassword(config, email, password);
   }
 
-  if (inspected.state === 'absent') {
+  if (inspected?.state === 'absent') {
     const added = spawnSync('codex', codexAddArguments(config.mcpUrl), { stdio: 'inherit' });
     if (added.error) throw added.error;
     if (added.status !== 0) throw new Error('Codex could not add the Tanduna MCP configuration');
   }
 
-  const result = await launchCodexWithAccessToken(accessToken, options.codexArgs);
+  const result =
+    client === 'claude'
+      ? await launchClaudeWithAccessToken(accessToken, config.mcpUrl, options.codexArgs)
+      : await launchCodexWithAccessToken(accessToken, options.codexArgs);
   if (result.signal) process.kill(process.pid, result.signal);
   else process.exitCode = result.code ?? 1;
 }

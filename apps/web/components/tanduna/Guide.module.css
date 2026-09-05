@@ -925,7 +925,8 @@
     overflow-x: auto;
     scrollbar-width: thin;
     -webkit-overflow-scrolling: touch;
-    padding-bottom: 4px;
+    padding: 6px;
+    scroll-padding-inline: 6px;
   }
 
   .navList li {
@@ -933,7 +934,7 @@
   }
 
   .navLink {
-    min-height: 34px;
+    min-height: 44px;
     padding: 0 10px;
     border: 1px solid var(--border-subtle);
     border-radius: 999px;

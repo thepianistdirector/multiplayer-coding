@@ -886,6 +886,7 @@ h3 {
     background: var(--bg-canvas);
     border-bottom: 1px solid var(--border-subtle);
     overflow-x: auto;
+    scroll-padding-inline: 6px;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
@@ -1040,6 +1041,7 @@ h3 {
     padding: 4px 12px;
     border-bottom: 1px solid var(--border-subtle);
     overflow-x: auto;
+    scroll-padding-inline: 6px;
     scrollbar-width: thin;
     -webkit-overflow-scrolling: touch;
   }
@@ -2155,34 +2157,52 @@ h3 {
 
   /* Small screens: larger targets, same proportions --------------------------- */
   @media (max-width: 767px) {
+    .td-mobilebar {
+      height: 52px;
+    }
+    .td-subnav {
+      top: 52px;
+      padding-block: 6px;
+    }
+    .td-viewbar {
+      padding-block: 6px;
+    }
+    .td-mobilebar .td-ws {
+      height: 44px;
+    }
+    .td-menu-panel {
+      max-height: calc(100vh - 52px);
+    }
     .td-btn {
-      min-height: 38px;
+      min-height: 44px;
     }
     .td-btn-sm {
-      min-height: 34px;
+      min-height: 44px;
     }
-    .td-nav-link {
-      min-height: 36px;
+    .td-nav-link,
+    .td-mini-nav .td-nav-link {
+      min-height: 44px;
     }
     .td-row {
       min-height: 44px;
     }
     .td-seg-item,
     .td-chip {
-      min-height: 32px;
+      min-width: 44px;
+      min-height: 44px;
     }
     .td-iconbtn {
-      width: 36px;
-      height: 36px;
+      width: 44px;
+      height: 44px;
     }
     .td-crumbs a,
     .td-crumb-static,
     .td-crumb-current {
-      min-height: 36px;
-      line-height: 36px;
+      min-height: 44px;
+      line-height: 44px;
     }
     .td-input {
-      min-height: 40px;
+      min-height: 44px;
       font-size: 16px;
     }
   }

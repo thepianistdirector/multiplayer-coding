@@ -120,6 +120,29 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
     return { project, first, second, proposal, input };
   }
 
+
+  it('atomically requeues only failed reviews and exposes the bound marker for reviewed polls', async () => {
+    const { project, proposal, input } = await fixture();
+    const publication = await harness.app.submitTaskPublication('owner', project.id, input);
+    const binding = { requestId: publication.request.requestId, snapshotHash: publication.request.snapshotHash, scope: 'TEXTUAL_PREPUBLICATION_REVIEW' as const };
+    const updateReview = (review: unknown) => harness.owner.query('UPDATE task_publications SET review = $2::jsonb WHERE id = $1', [publication.id, JSON.stringify(review)]);
+    await updateReview({ ...binding, status: 'FAILED', reason: 'network' });
+    expect((await harness.app.reviewTaskPublication('owner', publication.id, 'FAILED')).review.status).toBe('PENDING');
+    for (const status of ['CHANGES_REQUESTED', 'RUNNING']) {
+      await updateReview({ ...binding, status, startedAt: 1 });
+      await expect(harness.app.reviewTaskPublication('owner', publication.id, 'FAILED')).rejects.toMatchObject({ code: 'CONFLICT' });
+      expect((await harness.app.getTaskPublication(project.slug, publication.id, 'owner')).review.status).toBe(status);
+    }
+    await updateReview({ ...binding, status: 'PENDING', reason: 'disabled' });
+    harness.app.adapters.taskPublicationReview = reviewer('provider');
+    try {
+      await harness.app.reviewTaskPublication('owner', publication.id);
+      expect((await harness.app.getScopedProposalView(project.slug, proposal.id, 'member')).publicationId).toBe(publication.id);
+    } finally {
+      delete harness.app.adapters.taskPublicationReview;
+    }
+  });
+
   it('creates draft entries atomically and gates ordinary lists, task details, public overview and briefs', async () => {
     const { project, first } = await fixture();
     expect((await harness.app.listProjectTasks(project.slug, 'member')).tasks).toEqual([]);

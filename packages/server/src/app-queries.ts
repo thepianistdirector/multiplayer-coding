@@ -476,6 +476,7 @@ export async function getScopedProposalView(
   const canMaintain = viewerCapabilities?.has('proposal.decide') ?? false;
   return {
     project,
+    publicationId: app.db.taskPublications.find((entry) => entry.proposalId === proposal.id)?.id ?? null,
     proposal: toProposalSummary(proposal),
     options,
     votes,

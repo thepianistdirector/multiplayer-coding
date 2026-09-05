@@ -1,3 +1,4 @@
+import { TaskPublicationStatus } from './TaskPublicationStatus';
 import Link from 'next/link';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
@@ -110,6 +111,7 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
             <Link href={`/p/${slug}/tasks/${task.id}`} className="td-row-title">
               {task.title}
             </Link>
+            <TaskPublicationStatus publication={task.publication ?? null} />
             <p className="td-row-facts">
               {task.claim ? (
                 <span className="td-row-claim">

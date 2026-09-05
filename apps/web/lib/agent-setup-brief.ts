@@ -1,0 +1,12 @@
+export const AGENT_SETUP_BRIEF = `Help me configure and use Tanduna with my coding agent.
+
+Start by reading https://tanduna.com/llms-full.txt and https://tanduna.com/guide/connect-through-mcp. Use the current documented commands and tools; do not invent endpoints or capabilities.
+
+1. Detect whether I use Codex or Claude Code and check that Node.js and that client are installed. Explain any missing prerequisite and help install it using its official instructions.
+2. Ask me to register or sign in at https://tanduna.com. I must personally complete email confirmation or GitHub consent and choose my username. Never ask me to paste passwords, session tokens, browser cookies or provider keys into this conversation.
+3. Download and inspect https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs. Run the helper locally on the same computer as my browser. For Codex use node tanduna-mcp-codex-login.mjs; for Claude Code add --client claude. Add --github for GitHub sign-in. Otherwise I enter my confirmed Tanduna email/password directly in the local terminal. The helper starts a new client process with a short-lived Tanduna session; keep that process open. Do not overwrite conflicting client configuration. When the session expires, rerun the helper.
+4. In the authenticated client, verify the Tanduna MCP server connects, list its actual tools, and make a read-only tanduna.projects.search call. Report the observed result. A downloaded helper or saved configuration alone is not a successful connection.
+5. Help me choose a public project, read its plan and current tasks, and explain my next step. Before any project creation, message, vote or other write, agree on the concrete action with me. Use returned IDs and current schemas. Claim/release tasks and repository selection use the web workspace where no MCP tool exists. Read and download the saved task brief before doing implementation work.
+6. If I create a campaign, guide me to select a public GitHub repository I personally own with an established open-source license. I must complete any GitHub App installation/consent in my browser. Projects created during beta stay free forever; new publications after beta will require a paid creator account. Billing is not active.
+
+Keep GitHub authoritative for code, branches, pull requests, checks and releases. Never claim capacity was pledged, code executed, a task reviewed, or work accepted without actual evidence. If something fails, explain the exact failed step and recovery; do not silently switch accounts, providers or paid routes.`;

@@ -1,6 +1,6 @@
 # Tanduna MCP public-beta adapter
 
-Status: the MCP endpoint and public login helper are deployed at https://tanduna.com (R8). A complete Codex client login through the helper has not yet been verified. Direct Codex OAuth login is upcoming, and this adapter does not cover the full platform.
+Status: the authenticated MCP endpoint is deployed. The current candidate supports Codex and Claude Code with password or GitHub helper sign-in. Root verified an actual Codex project-search tool call and Claude Code HTTP connection against the real handler/local PostgreSQL fixture; its identity provider was explicitly a fixture. A complete production Supabase→helper→client sign-in remains unverified. Direct client OAuth is not the helper path, and the adapter does not expose the full platform.
 
 Start with the [public documentation](https://tanduna.com/docs) or the canonical [MCP setup guide](https://tanduna.com/guide/connect-through-mcp). Agents can read the [short Markdown index](https://tanduna.com/llms.txt) and [full guide with current tool schemas](https://tanduna.com/llms-full.txt).
 
@@ -34,7 +34,7 @@ The adapter does not expose invitations, member-role administration, organizatio
 
 ## Beta helper setup
 
-The public launcher is the current beta setup path for a confirmed Tanduna email/password account, with Node.js and Codex already installed. End-to-end Codex login remains unverified. GitHub-only accounts cannot use this helper; continue in the web workspace. Creating another email account does not link it to an existing GitHub account.
+The public launcher is the current beta setup path for a confirmed Tanduna email/password account, with Node.js and Codex already installed. End-to-end Codex login remains unverified. GitHub accounts can use the optional helper command `node tanduna-mcp-codex-login.mjs --github`. The browser and helper must run on the same computer; actual GitHub helper login remains unverified. Creating another email account does not link it to an existing GitHub account.
 
 Run these three commands:
 
@@ -64,7 +64,7 @@ For a local Tanduna instance, point only the public-config lookup at the local o
 TANDUNA_URL='http://127.0.0.1:3100' node "$HOME/.local/share/tanduna/tanduna-mcp-codex-login.mjs"
 ```
 
-The access token comes from this explicit Supabase login, not from a Tanduna browser session. Do not copy a browser cookie, put a token in the URL, or store a literal token in Codex configuration. The launcher intentionally does not retain a refresh token; after access-token expiry, exit and run it again. GitHub-only users keep using the web workspace; direct OAuth login is not an available alternative today.
+The access token comes from this explicit Supabase login, not from a Tanduna browser session. Do not copy a browser cookie, put a token in the URL, or store a literal token in Codex configuration. The launcher intentionally does not retain a refresh token; after access-token expiry, exit and run it again. The optional `--github` flow uses the existing GitHub identity provider with PKCE and returns to `http://127.0.0.1:43821/tanduna-mcp/callback`. Tanduna must permit that exact callback. This is separate from direct Codex MCP OAuth login, which remains unavailable. No repository is connected by helper sign-in.
 
 To exercise only the transport handshake and tool inventory without mutations:
 
@@ -108,3 +108,15 @@ Accessed 2026-09-05:
 - [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 - [Supabase OAuth 2.1 Server](https://supabase.com/docs/guides/auth/oauth-server)
 - [Supabase MCP authentication](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication)
+
+## Task publication
+
+New tasks are saved as maintainer drafts. Use the task workspace to submit an immutable task set against one exact option of a poll still in discussion, including roadmap order and dependencies. The scheduled remote reviewer is planned to inspect pending submissions about every five minutes when activated; pending status alone does not prove it is running or has reviewed anything. A passing recorded review allows voting, and maintainer approval of the exact reviewed option publishes the tasks. Changes require new task versions and a new poll. Legacy tasks remain explicitly unreviewed. A textual plan review does not execute code or confirm accepted contributions. These publication actions are currently web controls, not new MCP tools.
+
+## Claude Code and agent onboarding
+
+Use the same helper with `--client claude`, optionally adding `--github`. Node22 is recommended. Claude Code receives `--mcp-config` JSON containing a literal environment-variable reference in its Authorization header, followed by `--strict-mcp-config` and user arguments. The actual bearer is supplied only to the child environment. This session does not write permanent Claude settings. Its unrelated MCP configurations are ignored only for that session. `--client codex` is explicit default behavior; existing Codex configuration checks remain unchanged.
+
+The landing, documentation index and MCP guide offer **Copy setup for my agent**. The brief points at current canonical docs, lets the agent configure local prerequisites/client settings, and leaves registration, email confirmation, GitHub consent and credential entry to the person. It requires an actual connected-server/tool-list/read-only search check, not a success claim based on copying commands. Clipboard-denied recovery exposes selectable text.
+
+Claude Code2.1.261 `mcp list` does not consume session-only `--mcp-config`; root used an isolated temporary configuration containing only the local fixture URL and environment placeholder to verify its real HTTP transport. It reported Connected and the fixture recorded initialize. No Fable/model request or Claude provider login was invoked. Codex0.153.4 initialized, listed15tools and called `tanduna.projects.search` successfully as the local fixture actor. Neither observation proves production helper sign-in.

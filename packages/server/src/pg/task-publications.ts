@@ -305,6 +305,7 @@ export async function reviewTaskPublication(
   ctx: PgContext,
   userId: string,
   publicationId: string,
+  expectedReviewStatus?: 'FAILED',
 ): Promise<TaskPublication> {
   const adapters = ctx.adapters as {
     taskPublicationReview?: TaskPublicationReviewAdapter;
@@ -315,6 +316,9 @@ export async function reviewTaskPublication(
   const initial = await withActor(ctx.pool, userId, async (tx) => {
     const record = await loadPublication(tx, publicationId, true);
     await requireCapPg(tx, userId, record.projectId, 'task.create');
+    if (expectedReviewStatus && record.review.status !== expectedReviewStatus) {
+      throw new DomainError('CONFLICT', 'The review changed. Reload its current status before retrying.');
+    }
     if (record.status !== 'SUBMITTED') return record;
     const startedAt = recovery.clock();
     requireReviewRetryAvailable(record, startedAt, recovery.timeoutMs + recovery.graceMs);

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AgentSetupButton } from './AgentSetupButton';
 import { BETA_POLICY, DOCS_QUICKSTART, MCP_STATUS, searchDocumentation } from '../../lib/docs-reference';
 import { guideHref } from './GuideContent';
 import { Icon } from './Icon';
@@ -14,6 +15,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
         <p className={styles.eyebrow}>Tanduna docs</p>
         <h1>Build together, one task at a time.</h1>
         <p className={styles.lede}>Find your next step, from joining a project to working with your agent.</p>
+        <AgentSetupButton />
         <nav aria-label="Documentation shortcuts" className={styles.links}>
           <a href={searching ? '/docs#guides' : '#guides'}>Guides</a><a href={searching ? '/docs#mcp' : '#mcp'}>MCP reference</a><a href="/llms-full.txt">Plain Markdown</a>
         </nav>

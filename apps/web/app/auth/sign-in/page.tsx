@@ -27,9 +27,9 @@ function localReviewAccounts(): DemoAccount[] {
   ];
 }
 
-export default async function SignInPage() {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ notice?: string | string[] }> }) {
   const mode = readAuthMode();
-  const user = await currentActor();
+  const [user, params] = await Promise.all([currentActor(), searchParams]);
 
   if (user) {
     const needsUsername = user.usernameClaimedAt === null;
@@ -78,6 +78,9 @@ export default async function SignInPage() {
         </p>
       }
     >
+      {params.notice === 'signed-out' ? (
+        <p role="status" className="td-notice mb-5">You’re signed out.</p>
+      ) : null}
       <AuthSignInForm mode={mode} demoAccounts={mode === 'local' ? localReviewAccounts() : null} />
     </AuthShell>
   );

@@ -1140,8 +1140,8 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return taskPublications.submitTaskPublication(this, userId, projectId, input);
   }
 
-  reviewTaskPublication(userId: string, publicationId: string) {
-    return taskPublications.reviewTaskPublication(this, userId, publicationId);
+  reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED') {
+    return taskPublications.reviewTaskPublication(this, userId, publicationId, undefined, expectedReviewStatus);
   }
 
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null) {

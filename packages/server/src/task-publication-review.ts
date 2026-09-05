@@ -47,7 +47,9 @@ export interface TaskPublicationReviewFinding {
   readonly detail: string;
 }
 
-export interface TaskPublicationReviewEvidence {
+export type TaskPublicationReviewEvidence = TaskPublicationResponsesEvidence | import('./task-publication-codex.js').CodexTaskReviewEvidence;
+
+export interface TaskPublicationResponsesEvidence {
   /** An injected transport always produces fixture evidence, even if it returns a passing verdict. */
   readonly kind: 'provider' | 'fixture';
   readonly responseId: string;
@@ -113,7 +115,7 @@ export type TaskPublicationReviewAdapterOptions =
     };
 
 export interface TaskPublicationReviewAdapter {
-  readonly mode: 'disabled' | 'responses';
+  readonly mode: 'disabled' | 'responses' | 'codex_cli';
   review(
     request: TaskPublicationReviewRequest,
     options?: {

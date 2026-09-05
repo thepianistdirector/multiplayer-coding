@@ -1,3 +1,4 @@
+import { AgentSetupButton } from './AgentSetupButton';
 import { Icon } from './Icon';
 import { Tag } from './Tag';
 import styles from './Guide.module.css';
@@ -14,7 +15,7 @@ export const MCP_ENDPOINT = 'https://tanduna.com/api/mcp';
 export const MCP_HELPER_URL = 'https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs';
 export const MCP_HELPER_FILE = 'tanduna-mcp-codex-login.mjs';
 
-const COMMANDS = [`curl -fsS ${MCP_HELPER_URL} -o ${MCP_HELPER_FILE}`, `node ${MCP_HELPER_FILE}`];
+const COMMANDS = [`curl -fsS ${MCP_HELPER_URL} -o ${MCP_HELPER_FILE}`, `# Codex, with GitHub sign-in`, `node ${MCP_HELPER_FILE} --github`, `# Or Claude Code, with GitHub sign-in`, `node ${MCP_HELPER_FILE} --client claude --github`];
 
 type ToolGroup = { area: string; tools: string[]; meaning: string };
 
@@ -47,9 +48,10 @@ export function GuideMcpSetup() {
         <Tag tone="accent">Beta</Tag>
       </div>
       <p className={styles.sectionLede}>
-        Beta helper for confirmed email/password accounts. A complete Codex client login has not yet been verified.
+        Connect Codex or Claude Code to your Tanduna account. Give your agent the setup brief, then complete sign-in yourself.
       </p>
 
+      <AgentSetupButton />
       <dl className={styles.setup}>
         <div className={styles.setupRow}>
           <dt>Server address</dt>
@@ -64,9 +66,9 @@ export function GuideMcpSetup() {
         <div className={styles.setupRow}>
           <dt>Sign-in</dt>
           <dd>
-            <span className={styles.setupValue}>Your confirmed Tanduna email and password, typed into the helper locally</span>
+            <span className={styles.setupValue}>GitHub in your browser, or confirmed Tanduna email/password in your terminal</span>
             <span className={styles.setupDetail}>
-              Accounts that sign in only with GitHub cannot use the beta helper yet; they keep using the web workspace. Signing in from Codex directly through OAuth is upcoming.
+              Use --github for browser sign-in. Omit it for email/password. Register, confirm your email if needed, and finish username setup on the web first.
             </span>
           </dd>
         </div>
@@ -95,21 +97,31 @@ export function GuideMcpSetup() {
         <div className={styles.setupRow}>
           <dt>Claude Code</dt>
           <dd>
-            <span className={styles.pending}>Not covered</span>
-            <span className={styles.setupDetail}>The beta helper starts Codex only. No verified setup exists for other agents yet.</span>
+            <span className={styles.setupValue}>Use --client claude</span>
+            <span className={styles.setupDetail}>The helper supplies Tanduna MCP settings for that Claude Code session. It does not write a permanent Claude configuration or change your other sessions.</span>
           </dd>
         </div>
       </dl>
 
-      <h3 className={styles.subTitle}>Run these two commands</h3>
+      <h3 className={styles.subTitle}>Choose your client</h3>
       <pre className={styles.commands} tabIndex={0}>
         <code>{COMMANDS.join('\n')}</code>
       </pre>
       <ul className={styles.plainList}>
-        <li>Requires Node and Codex installed on the computer where you run them.</li>
-        <li>The helper asks for your email and password in the terminal, then starts Codex with a short-lived access token in that process’s environment.</li>
-        <li>It does not print or save your password or the token. When the token expires, close Codex and run the helper again.</li>
-        <li>An existing Tanduna MCP entry with different settings is preserved, not overwritten.</li>
+        <li>Requires Node.js (22 recommended) and your chosen client installed. Run the helper on the same computer as your browser.</li>
+        <li>With --github, finish consent in your browser while the terminal stays open. Otherwise, enter your Tanduna email and password directly in the terminal. The helper starts your chosen client with a short-lived session.</li>
+        <li>It does not print or save your password or the token. When the session expires, close that client process and run the helper again.</li>
+        <li>A conflicting Codex entry is preserved. Review or rename it before trying again; the helper explains the conflict.</li>
+      </ul>
+
+      <h3 className={styles.subTitle}>Check the connection</h3>
+      <p className={styles.sectionLede}>Open your client’s MCP menu (in Claude Code, /mcp), confirm Tanduna connects and inspect the available tools. Ask your agent to run tanduna.projects.search before making any changes. Registration and client setup are separate: a saved configuration alone is not a working session.</p>
+      <h3 className={styles.subTitle}>If sign-in stalls</h3>
+      <ul className={styles.plainList}>
+        <li>GitHub returns to http://127.0.0.1:43821/tanduna-mcp/callback on this computer. If the browser does not open, use the URL shown in your terminal.</li>
+        <li>If port 43821 is busy, close the earlier helper and retry. For remote terminals, run the helper on the computer with your browser instead.</li>
+        <li>A 401 means the session needs a fresh login. For a 403, check your project membership and whether your role permits the action.</li>
+        <li>Keep passwords and tokens out of agent conversations. Complete client account login yourself when Codex or Claude Code requires it.</li>
       </ul>
 
       <h3 className={styles.subTitle}>What the tools cover</h3>
@@ -139,8 +151,7 @@ export function GuideMcpSetup() {
         <Icon name="info" size={14} />
         <p>
           Tanduna will never ask you to paste browser cookies, session tokens copied from another site, or your
-          provider’s API keys. The helper asks for your Tanduna email and password only, on your own machine. If a
-          page or message asks for anything else, it is not Tanduna.
+          provider’s API keys. Complete GitHub consent in your browser or enter Tanduna email/password locally. Your agent never needs your provider account credentials.
         </p>
       </div>
     </section>

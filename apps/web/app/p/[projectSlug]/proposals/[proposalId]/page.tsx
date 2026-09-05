@@ -1,3 +1,6 @@
+import { TaskPublicationPlan } from '../../../../../components/tanduna/TaskPublicationPlan';
+import { publicationAllowsVoting } from '../../../../../lib/task-publication-web';
+import { decideAction } from './decision-actions';
 import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -80,21 +83,6 @@ async function openVotingAction(formData: FormData) {
   refreshProposal(slug, proposalId);
 }
 
-async function decideAction(formData: FormData) {
-  'use server';
-  const user = await requireActor();
-  const app = await getApp();
-  const slug = String(formData.get('slug'));
-  const proposalId = String(formData.get('proposalId'));
-  try {
-    await loadOrNotFound(() => app.decideProposal(user.id, proposalId, formData.get('approved') === 'yes'));
-  } catch (error) {
-    if (isStaleError(error)) redirect(`${proposalPath(slug, proposalId)}?notice=changed`);
-    throw error;
-  }
-  await saveApp(app);
-  refreshProposal(slug, proposalId);
-}
 
 async function toTaskAction(formData: FormData) {
   'use server';
@@ -182,10 +170,12 @@ export default async function ProposalPage({
     totalWeight,
     currentViewerWeight,
     canMaintain,
+    publicationId,
   } = await loadOrNotFound(() => getScopedProposalView(app, projectSlug, proposalId, viewerId));
   // Same viewer scope as the layout: member names and roles for the roster and the viewer's own standing.
   const { channels, members } = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId));
 
+  const publication = publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, publicationId, viewerId)) : null;
   const status = proposal.status;
   const phase: PollPhase =
     status === 'DRAFT' || status === 'DISCUSSION' ? 'before' : status === 'VOTING' ? 'open' : 'closed';
@@ -204,7 +194,7 @@ export default async function ProposalPage({
   const recommendedKey = proposal.advisory?.recommendedOptionKey ?? null;
   const weightTag = pollWeightTag({ legacyNoRoster, equal: equalPolicy });
   const canEditAnalysis =
-    status === 'DISCUSSION' &&
+    !publicationId && status === 'DISCUSSION' &&
     viewerId !== null &&
     (proposal.authorUserId === viewerId || canMaintain);
 
@@ -304,6 +294,7 @@ export default async function ProposalPage({
 
         <div className="td-split mt-6">
           <div>
+            {publication ? <TaskPublicationPlan publication={publication} optionLabel={optionLabel(options, publication.optionKey)} /> : null}
             <Group id="poll-title" title={phase === 'open' ? 'Ballot' : 'Options'} count={plural(options.length, 'option')} flush>
               <div className="grid gap-3">
                 {canVote ? (
@@ -379,7 +370,12 @@ export default async function ProposalPage({
                 <dd>{NEXT_LINE[status] ?? 'Nothing further.'}</dd>
               </dl>
 
-              {canMaintain && status === 'DISCUSSION' ? (
+              {publication ? <div className="td-box mt-3">
+                <p className="td-box-title">Linked task publication</p>
+                <p className="td-box-text">This frozen task set implements {optionLabel(options, publication.optionKey)} ({publication.optionKey}). A recorded passing review is required before voting. Approval of this exact option publishes the tasks.</p>
+                {canMaintain ? <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">{publication.request.snapshot.tasks.map((task) => <li key={task.taskId}><Link className="td-link" href={`/p/${projectSlug}/tasks/${task.taskId}`}>{task.fields.title}</Link></li>)}</ol> : null}
+              </div> : null}
+              {canMaintain && status === 'DISCUSSION' && publicationAllowsVoting(publication) ? (
                 <form action={openVotingAction} className="td-box mt-3">
                   <input type="hidden" name="slug" value={project.slug} />
                   <input type="hidden" name="proposalId" value={proposal.id} />
@@ -402,6 +398,12 @@ export default async function ProposalPage({
                       <input type="hidden" name="slug" value={project.slug} />
                       <input type="hidden" name="proposalId" value={proposal.id} />
                       <input type="hidden" name="approved" value="yes" />
+                      {publication ? <label className="mb-3 block text-sm">Reviewed option to approve
+                        <select name="approvedOptionKey" required defaultValue="" className="td-input mt-2 w-full min-w-0">
+                          <option value="">Choose the reviewed option</option>
+                          <option value={publication.optionKey}>{optionLabel(options, publication.optionKey)} ({publication.optionKey})</option>
+                        </select>
+                      </label> : null}
                       <SubmitButton pendingLabel="Approving…">Approve</SubmitButton>
                     </form>
                     <form action={decideAction}>
@@ -417,7 +419,7 @@ export default async function ProposalPage({
               ) : null}
 
 
-              {status === 'DECIDED_APPROVED' ? (
+              {status === 'DECIDED_APPROVED' && !publication ? (
                 <div className="td-box mt-3">
                   <p className="td-box-title">Next</p>
                   <p className="td-box-text">A maintainer turns this proposal into a task.</p>

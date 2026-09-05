@@ -132,6 +132,32 @@ async function fixture() {
 }
 
 describe('ordinary task publication lifecycle', () => {
+  it('requeues only the expected failed review and preserves newer terminal or running state', async () => {
+    const { app, project, input } = await fixture();
+    const submitted = await app.submitTaskPublication('owner', project.id, input);
+    const stored = app.db.taskPublications.find((item) => item.id === submitted.id)!;
+    const binding = { requestId: submitted.request.requestId, snapshotHash: submitted.request.snapshotHash, scope: 'TEXTUAL_PREPUBLICATION_REVIEW' as const };
+    stored.review = { ...binding, status: 'FAILED', reason: 'network' };
+    expect((await app.reviewTaskPublication('owner', submitted.id, 'FAILED')).review.status).toBe('PENDING');
+    const reviewed = reviewFixture(stored.request, 'provider');
+    if (reviewed.status !== 'PASSED') throw new Error('Expected terminal test fixture');
+    const changed = { ...reviewed, status: 'CHANGES_REQUESTED' as const };
+    stored.review = changed;
+    await expect(app.reviewTaskPublication('owner', submitted.id, 'FAILED')).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(stored.review).toBe(changed);
+    stored.review = { ...binding, status: 'RUNNING', startedAt: 1 };
+    await expect(app.reviewTaskPublication('owner', submitted.id, 'FAILED')).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(stored.review.status).toBe('RUNNING');
+  });
+
+  it('returns the bound publication marker in a readable reviewed poll', async () => {
+    const { app, project, poll, input } = await fixture();
+    const publication = await app.submitTaskPublication('owner', project.id, input);
+    app.adapters.taskPublicationReview = reviewer('provider');
+    await app.reviewTaskPublication('owner', publication.id);
+    expect((await app.getScopedProposalView(project.slug, poll.id, 'member')).publicationId).toBe(publication.id);
+  });
+
   it('keeps new tasks out of member/public lists, details, overview and briefs while maintainers can author them', async () => {
     const { app, project, first } = await fixture();
     expect((await app.listProjectTasks(project.slug, 'member')).tasks).toEqual([]);

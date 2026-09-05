@@ -4,7 +4,7 @@ import type { JamSummary, Project, ScopedProposalView } from '@multiplayer/serve
 import { Empty } from './Empty';
 import { Icon } from './Icon';
 import { StatusTag, Tag } from './Tag';
-import { exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
+import { capacitySlider, exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
 import { CROWDFUNDING_REQUIREMENT, CROWDFUNDING_STATE, formatDate, kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
 
@@ -202,6 +202,7 @@ export function DiscoveryCampaigns({
     ? publicProjects.filter((project) => project.id !== featured.project.id)
     : publicProjects;
   const option = featuredEstimate(featured?.proposal ?? null);
+  const capacityAvailable = featured?.proposal?.options.some((item) => capacitySlider(item.estimatedTokens) !== null) ?? false;
   const featuredStory = featured
     ? firstStoryParagraph(featured.project.descriptionMarkdown, featured.project.tagline)
     : '';
@@ -226,7 +227,7 @@ export function DiscoveryCampaigns({
               name="q"
               type="search"
               defaultValue={filters.q}
-              placeholder="Search names, stories, or addresses"
+              placeholder="Search names, taglines, or slugs"
               autoComplete="off"
               className="td-input"
             />
@@ -351,7 +352,7 @@ export function DiscoveryCampaigns({
                     <p>No planning estimate is recorded for these alternatives.</p>
                   )}
                   <Link href={`/projects/${featured.project.slug}#capacity-title`} className={styles.stageProposalLink}>
-                    Try the capacity preview
+                    {capacityAvailable ? 'Try the capacity preview' : 'Read proposal alternatives'}
                     <Icon name="arrow-right" size={14} />
                   </Link>
                 </div>

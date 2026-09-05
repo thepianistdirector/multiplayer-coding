@@ -316,6 +316,7 @@ export interface ProjectProposalListView {
 }
 
 export interface ScopedProposalView {
+  publicationId?: string | null;
   project: Project;
   proposal: ProposalSummary;
   options: ProposalOptionSummary[];

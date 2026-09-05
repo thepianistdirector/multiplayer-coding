@@ -294,8 +294,8 @@ export class PgApp implements AppContract, TrustedSeeding {
   submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput) {
     return taskPublications.submitTaskPublication(this.ctx(), userId, projectId, input);
   }
-  reviewTaskPublication(userId: string, publicationId: string) {
-    return taskPublications.reviewTaskPublication(this.ctx(), userId, publicationId);
+  reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED') {
+    return taskPublications.reviewTaskPublication(this.ctx(), userId, publicationId, expectedReviewStatus);
   }
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null) {
     return taskPublications.getTaskPublication(this.ctx(), projectSlug, publicationId, viewerId);
