@@ -105,3 +105,5 @@ export function verifyGitHubWebhook(secret: string, signature: string, rawBody: 
 
 export * from './app-client.js';
 export * from './live-adapter.js';
+
+export * from './user-client.js';

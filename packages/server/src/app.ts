@@ -1,3 +1,4 @@
+import * as sourceControl from './source-control.js';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
   assertBuildSlotQuota,
@@ -104,6 +105,7 @@ import {
 import { applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
 
 export interface AppAdapters {
+  githubConnection: sourceControl.GitHubConnectionAdapter;
   github: GitHubAdapter;
   billing: BillingAdapter;
   storage: ObjectStore;
@@ -120,6 +122,7 @@ export function defaultAdapters(): AppAdapters {
   }
   return {
     github: createGitHubAdapter({ mode: 'mock' }),
+    githubConnection: sourceControl.createDisabledGitHubConnectionAdapter(),
     billing: createBillingAdapter({ mode: 'mock' }),
     storage: createMemoryObjectStore(),
     realtime: createInProcessRealtime(),
@@ -149,6 +152,34 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   async snapshot(): Promise<AppDatabase> {
     return structuredClone(this.db);
+  }
+
+  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null) {
+    return sourceControl.beginGitHubRepositoryConnection(this, actorId, projectSlug);
+  }
+
+  completeGitHubRepositoryConnection(actorId: string, input: { state: string; code: string; signal?: AbortSignal }) {
+    return sourceControl.completeGitHubRepositoryConnection(this, actorId, input);
+  }
+
+  cancelGitHubRepositoryConnection(actorId: string, state: string) {
+    return sourceControl.cancelGitHubRepositoryConnection(this, actorId, state);
+  }
+
+  getSourceControlIdentity(actorId: string) {
+    return sourceControl.getSourceControlIdentity(this, actorId);
+  }
+
+  listGitHubRepositoryCandidates(actorId: string, projectSlug: string) {
+    return sourceControl.listGitHubRepositoryCandidates(this, actorId, projectSlug);
+  }
+
+  connectGitHubRepository(actorId: string, input: { projectSlug: string; candidateId: string }) {
+    return sourceControl.connectGitHubRepository(this, actorId, input);
+  }
+
+  getProjectRepositoryConnection(projectSlug: string, viewerId: string | null) {
+    return sourceControl.getProjectRepositoryConnection(this, projectSlug, viewerId);
   }
 
   private user(userId: string): User {

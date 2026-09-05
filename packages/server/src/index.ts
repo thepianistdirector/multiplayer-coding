@@ -121,3 +121,7 @@ export type {
   User,
 } from './models.js';
 export { persistDatabase, loadDatabase, createFileBackedApp, migrateLegacyPasswordHashes } from './persist.js';
+
+export { createDisabledGitHubConnectionAdapter, createLiveGitHubConnectionAdapter, githubConnectionAdapterFromEnv } from './source-control.js';
+export type { GitHubConnectionAdapter, GitHubConnectionCompletion, LiveGitHubConnectionOptions } from './source-control.js';
+export type { SourceControlIdentityRecord, GitHubConnectionStateRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';

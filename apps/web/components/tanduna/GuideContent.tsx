@@ -154,7 +154,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Connect the repository to Tanduna',
-        body: 'A separate GitHub App installation will connect the project’s selected repositories so issues, pull requests, reviews and checks appear against tasks. Installation and reconciliation are not wired yet, so there is no button for it. Signing in with GitHub identifies you and connects no repository.',
+        body: 'Project overview shows the GitHub repository connection status. When the Tanduna GitHub App is configured, choose Find my repositories, authorize GitHub and select a public repository personally owned by your GitHub account. Organization and collaborator-owned repositories are excluded. Use Missing a repository? to add a repository to the App installation, then find repositories again. A repository is connected only after selection is saved; GitHub sign-in alone does not connect it. Repository sync, pull requests and checks in Tanduna remain upcoming.',
         upcoming: true,
       },
       {

@@ -1,3 +1,5 @@
+import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
+import type { GitHubConnectionCompletion } from './source-control.js';
 import type { BillingEvent } from '@multiplayer/billing';
 import type {
   Capability,
@@ -107,6 +109,14 @@ export interface MemorySnapshot {
 }
 
 export interface AppContract {
+  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null): Promise<{ authorizationUrl: string; expiresAt: number }>;
+  completeGitHubRepositoryConnection(actorId: string, input: { state: string; code: string; signal?: AbortSignal }): Promise<GitHubConnectionCompletion>;
+  cancelGitHubRepositoryConnection(actorId: string, state: string): Promise<{ connectionId: string; projectSlug: string | null }>;
+  getSourceControlIdentity(actorId: string): Promise<SourceControlIdentityRecord | null>;
+  listGitHubRepositoryCandidates(actorId: string, projectSlug: string): Promise<GitHubRepositoryCandidateRecord[]>;
+  connectGitHubRepository(actorId: string, input: { projectSlug: string; candidateId: string }): Promise<ProjectRepositoryConnection>;
+  getProjectRepositoryConnection(projectSlug: string, viewerId: string | null): Promise<ProjectRepositoryConnection | null>;
+
   viewer(userId: string | null): Promise<ViewerContext>;
   capabilitiesFor(userId: string, project: Project): Promise<Set<Capability>>;
   requireView(userId: string | null, project: Project): Promise<void>;

@@ -568,7 +568,80 @@ export interface WebhookDelivery {
   receivedAt: number;
 }
 
+export interface SourceControlIdentityRecord {
+  id: string;
+  userId: string;
+  provider: 'github';
+  providerUserId: string;
+  providerNodeId: string;
+  login: string;
+  createdAt: number;
+  refreshedAt: number;
+}
+
+export interface GitHubConnectionStateRecord {
+  id: string;
+  stateHash: string;
+  userId: string;
+  projectId: string | null;
+  createdAt: number;
+  expiresAt: number;
+  consumedAt: number | null;
+}
+
+export interface GitHubRepositoryCandidateRecord {
+  id: string;
+  connectionId: string;
+  userId: string;
+  projectId: string;
+  installationId: number;
+  installationAccountId: number;
+  installationAccountNodeId: string;
+  installationAccountLogin: string;
+  repositoryId: number;
+  repositoryNodeId: string;
+  name: string;
+  fullName: string;
+  ownerId: number;
+  ownerNodeId: string;
+  ownerLogin: string;
+  htmlUrl: string;
+  defaultBranch: string;
+  permissions: Partial<Record<'admin' | 'maintain' | 'push' | 'pull', boolean>> | null;
+  expiresAt: number;
+}
+
+export interface ProjectRepositoryConnection {
+  id: string;
+  projectId: string;
+  provider: 'github';
+  installationId: number;
+  providerRepositoryId: string;
+  repositoryNodeId: string;
+  ownerProviderId: string;
+  ownerNodeId: string;
+  ownerLogin: string;
+  name: string;
+  fullName: string;
+  htmlUrl: string;
+  defaultBranch: string;
+  visibility: 'PUBLIC';
+  licenseKey: string | null;
+  licenseName: string | null;
+  licenseSpdx: string | null;
+  licenseHtmlUrl: string | null;
+  licensePath: string | null;
+  connectedByUserId: string;
+  createdAt: number;
+  refreshedAt: number;
+}
+
 export interface AppDatabase {
+  sourceControlIdentities: SourceControlIdentityRecord[];
+  githubConnectionStates: GitHubConnectionStateRecord[];
+  githubRepositoryCandidates: GitHubRepositoryCandidateRecord[];
+  repositories: ProjectRepositoryConnection[];
+
   users: StoredUser[];
   sessions: Session[];
   refreshTokens: RefreshTokenRecord[];
@@ -845,6 +918,10 @@ function hydrateNotification(notification: PersistedNotification): Notification 
 
 export function emptyDatabase(): AppDatabase {
   return {
+    sourceControlIdentities: [],
+    githubConnectionStates: [],
+    githubRepositoryCandidates: [],
+    repositories: [],
     users: [],
     sessions: [],
     refreshTokens: [],
@@ -934,6 +1011,10 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
       ...project, betaFree: project.betaFree ?? project.visibility === 'PUBLIC',
     })),
     users: (partial.users ?? base.users).map(hydrateUser),
+    sourceControlIdentities: partial.sourceControlIdentities ?? base.sourceControlIdentities,
+    githubConnectionStates: partial.githubConnectionStates ?? base.githubConnectionStates,
+    githubRepositoryCandidates: partial.githubRepositoryCandidates ?? base.githubRepositoryCandidates,
+    repositories: partial.repositories ?? base.repositories,
     sessions: (partial.sessions ?? base.sessions).map(hydrateSession),
     tasks: (partial.tasks ?? base.tasks).map((task) => ({
       ...task,

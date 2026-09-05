@@ -2,6 +2,8 @@ import path from 'node:path';
 import { loadConfig, type AppConfig } from '@multiplayer/config';
 import {
   createAnalyticsAdapter,
+  githubConnectionAdapterFromEnv,
+  type GitHubConnectionAdapter,
   createFileBackedApp,
   createPgRuntime,
   MultiplayerApp,
@@ -16,7 +18,7 @@ const DATA_FILE = path.resolve(process.cwd(), process.env.DATA_DIR ?? '../../.da
 const globalForApp = globalThis as unknown as { __mpApp?: Promise<AppContract> };
 
 export interface AnalyticsRuntimeApp extends AppContract {
-  adapters: { analytics?: AnalyticsAdapter };
+  adapters: { analytics?: AnalyticsAdapter; githubConnection?: GitHubConnectionAdapter };
 }
 
 export interface AppRuntimeFactories {
@@ -52,6 +54,7 @@ export async function createConfiguredAppRuntime(
 ): Promise<AnalyticsRuntimeApp> {
   const config = loadConfig(env);
   const analytics = factories.createAnalyticsAdapter(analyticsOptions(config));
+  const githubConnection = githubConnectionAdapterFromEnv(env);
   let app: AnalyticsRuntimeApp;
 
   if (config.persistenceMode === 'postgres') {
@@ -63,6 +66,7 @@ export async function createConfiguredAppRuntime(
   }
 
   app.adapters.analytics = analytics;
+  app.adapters.githubConnection = githubConnection;
   return app;
 }
 

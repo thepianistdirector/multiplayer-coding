@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { GitHubRepositoryConnection } from '../../../components/tanduna/GitHubRepositoryConnection';
+import { publicRepositoryConnection } from '../../../lib/github-connection-handlers';
 import { Empty } from '../../../components/tanduna/Empty';
 import { Icon } from '../../../components/tanduna/Icon';
 import { Bar, ContentTitle, Group } from '../../../components/tanduna/LocationBar';
@@ -45,7 +47,7 @@ import {
  * releases. Properties, people and channels sit in the right column. Every row
  * opens a real page; every empty state names the next action.
  */
-export default async function ProjectHome({ params }: { params: Promise<{ projectSlug: string }> }) {
+export default async function ProjectHome({ params, searchParams }: { params: Promise<{ projectSlug: string }>; searchParams: Promise<{ github?: string }> }) {
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
@@ -75,6 +77,9 @@ export default async function ProjectHome({ params }: { params: Promise<{ projec
   const shownReleases = releases.slice(0, 3);
   const titleOf = (taskId: string) => tasks.find((task) => task.id === taskId)?.title ?? 'Task';
   const isPublic = isPublicProject(project);
+  const connection = await loadOrNotFound(() => app.getProjectRepositoryConnection(projectSlug, viewerId));
+  const canConnect = viewerId ? (await app.capabilitiesFor(viewerId, project)).has('repo.connect') : false;
+  const callbackStatus = (await searchParams).github;
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   const tasksHref = `/p/${project.slug}/tasks`;
   const proposalsHref = `/p/${project.slug}/proposals`;
@@ -132,6 +137,12 @@ export default async function ProjectHome({ params }: { params: Promise<{ projec
           actions={nextStep}
         />
 
+        <div className="mt-6 rounded-lg border border-[var(--border)] p-4">
+          <GitHubRepositoryConnection key={project.slug} projectSlug={project.slug}
+            initialConnection={publicRepositoryConnection(connection)} canConnect={canConnect}
+            enabled={process.env.GITHUB_CONNECTION_MODE === 'live'}
+            {...(callbackStatus ? { callbackStatus } : {})} />
+        </div>
         <div className="td-split mt-6">
           <div>
             <Group
@@ -343,7 +354,7 @@ export default async function ProjectHome({ params }: { params: Promise<{ projec
                 {isPublic ? (
                   <>
                     <dt>Public repository</dt>
-                    <dd>{REPOSITORY_NOT_RECORDED}</dd>
+                    <dd>{connection ? <a href={connection.htmlUrl} className="td-link break-all">{connection.fullName}</a> : REPOSITORY_NOT_RECORDED}</dd>
                     <dt>Token crowdfunding</dt>
                     <dd>{CROWDFUNDING_STATE}</dd>
                   </>

@@ -1,3 +1,4 @@
+import * as sourceControl from './source-control.js';
 import type {
   Capability,
   ProjectRole,
@@ -41,6 +42,34 @@ export class PgApp implements AppContract, TrustedSeeding {
         process.env.DATABASE_URL ?? process.env.TEST_PG_URL ?? serviceDatabaseUrl('postgres://localhost/multiplayer'),
       );
     this.adapters = options.adapters ?? defaultAdapters();
+  }
+
+  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null) {
+    return sourceControl.beginGitHubRepositoryConnection(this.ctx(), actorId, projectSlug);
+  }
+
+  completeGitHubRepositoryConnection(actorId: string, input: { state: string; code: string; signal?: AbortSignal }) {
+    return sourceControl.completeGitHubRepositoryConnection(this.ctx(), actorId, input);
+  }
+
+  cancelGitHubRepositoryConnection(actorId: string, state: string) {
+    return sourceControl.cancelGitHubRepositoryConnection(this.ctx(), actorId, state);
+  }
+
+  getSourceControlIdentity(actorId: string) {
+    return sourceControl.getSourceControlIdentity(this.ctx(), actorId);
+  }
+
+  listGitHubRepositoryCandidates(actorId: string, projectSlug: string) {
+    return sourceControl.listGitHubRepositoryCandidates(this.ctx(), actorId, projectSlug);
+  }
+
+  connectGitHubRepository(actorId: string, input: { projectSlug: string; candidateId: string }) {
+    return sourceControl.connectGitHubRepository(this.ctx(), actorId, input);
+  }
+
+  getProjectRepositoryConnection(projectSlug: string, viewerId: string | null) {
+    return sourceControl.getProjectRepositoryConnection(this.ctx(), projectSlug, viewerId);
   }
 
   private ctx(): PgContext {
