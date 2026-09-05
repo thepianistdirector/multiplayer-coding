@@ -11,6 +11,10 @@ import type { SavedTask } from '../../../../../components/tanduna/PublicTaskBrie
 import briefStyles from '../../../../../components/tanduna/PublicTaskBrief.module.css';
 import { TaskClaimForm, TaskModelForm } from '../../../../../components/tanduna/TaskForms';
 import { claimAction, releaseAction, modelRequirementAction } from './actions';
+import { TaskPublicationWorkspace } from '../../../../../components/tanduna/TaskPublicationWorkspace';
+import { TaskPublicationStatus } from '../../../../../components/tanduna/TaskPublicationStatus';
+import { submitTaskPublicationAction, reviewTaskPublicationAction, getTaskPublicationAction } from '../publication-actions';
+import { publicationReviewMode, taskPublicationFrozen } from '../../../../../lib/task-publication-web';
 import { StatusTag, Tag } from '../../../../../components/tanduna/Tag';
 import { ModelRequirementList, modelName, ModelInstructionHelp } from '../../../../../components/tanduna/TaskModel';
 import { formatMoment } from '../../../../../components/tanduna/PollPolicy';
@@ -120,7 +124,15 @@ export default async function TaskPage({
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   const caps = membership ? capabilitiesForProjectRole(membership.role as ProjectRole) : null;
   const canMaintain = caps?.has('task.create') ?? false;
-  const canClaim = (caps?.has('channel.write') ?? false) && (task.status === 'BACKLOG' || task.status === 'READY');
+  const { task: taskSummary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
+  const frozen = taskPublicationFrozen(taskSummary.publication);
+  const publication = canMaintain && taskSummary.publication?.publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, taskSummary.publication!.publicationId!, viewerId)) : null;
+  const publicationTasks = canMaintain && !publication ? (await app.listProjectTasks(projectSlug, viewerId)).tasks.filter((item) => !taskPublicationFrozen(item.publication)) : [];
+  const proposalRows = canMaintain && !publication ? (await app.listProjectProposals(projectSlug, viewerId)).proposals.filter((item) => item.status === 'DISCUSSION') : [];
+  const publicationPolls = (await Promise.all(proposalRows.map(async (item) => { const view = await app.getScopedProposalView(projectSlug, item.id, viewerId); return { id: item.id, title: item.title, status: item.status, publicationId: view.publicationId, options: view.options.map((option) => ({ key: option.key, label: option.label, body: option.explanation })) }; }))).filter((item) => !item.publicationId);
+  const reviewMode = publicationReviewMode(app);
+  const unpublished = taskSummary.publication?.state === 'DRAFT' || taskSummary.publication?.state === 'SUBMITTED';
+  const canClaim = !unpublished && (caps?.has('channel.write') ?? false) && (task.status === 'BACKLOG' || task.status === 'READY');
   // Rows written before claims existed carry no field; treat both as unset.
   const claim = task.claim ?? null;
   const claimant = claim ? (members.find((member) => member.userId === claim.userId)?.displayName ?? claim.userId) : null;
@@ -149,13 +161,13 @@ export default async function TaskPage({
         meta={<span>rev {task.revision}</span>}
         actions={
           <>
-            {canMaintain ? (
+            {canMaintain && !frozen ? (
               <Link href={`${taskPath(project.slug, task.id)}/edit`} className="td-btn td-btn-sm">
                 Edit task
               </Link>
             ) : null}
             <Link href={publicHref} className="td-btn td-btn-ghost td-btn-sm">
-              Public page
+              {unpublished ? 'Preview page' : 'Public page'}
             </Link>
             <a href={briefHref} className="td-btn td-btn-sm" title="Download the saved brief (Markdown)">
               <Icon name="list" size={14} />
@@ -186,11 +198,16 @@ export default async function TaskPage({
               ) : null}
             </>
           }
-          sub={stateLine(task)}
+          sub={taskSummary.publication?.state === 'DRAFT' ? 'Draft task. Submit its plan for review before publication.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted plan. Publication follows review and approval of its exact poll option.' : stateLine(task)}
         />
 
+        <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} /></div>
+        {frozen ? <p className="td-notice mt-4">Submitted task content and model instructions are frozen. Create a new task version and poll to change them.</p> : null}
         <div className="td-split mt-6">
           <div>
+            {canMaintain ? <Group id="publication-title" title="Task publication" flush>
+              <TaskPublicationWorkspace key={`${task.id}:${publication?.id ?? 'draft'}`} initialTaskId={task.id} tasks={publicationTasks} polls={publicationPolls} initialPublication={publication} reviewAvailable={reviewMode === 'manual'} reviewMode={reviewMode} actions={{ submit: submitTaskPublicationAction.bind(null, projectSlug), review: reviewTaskPublicationAction.bind(null, projectSlug), get: getTaskPublicationAction.bind(null, projectSlug) }} />
+            </Group> : null}
             <Group id="objective-title" title="Objective" flush>
               {goal ? (
                 <div className="max-w-[72ch]">
@@ -249,7 +266,7 @@ export default async function TaskPage({
                 <TaskClaimForm action={claimAction} slug={project.slug} taskId={task.id} />
               ) : (
                 <p className="td-more !mt-0">
-                  {!user ? (
+                  {unpublished ? 'Claims open after task publication.' : !user ? (
                     <>
                       Nobody yet. <Link href="/auth/sign-in">Sign in</Link> and join the project to take it.
                     </>
@@ -273,7 +290,7 @@ export default async function TaskPage({
                 <p className="td-more !mt-0">No model instructions saved.</p>
               )}
               <ModelInstructionHelp />
-              {canMaintain ? (
+              {canMaintain && !frozen ? (
                 <details className="td-details mt-3">
                   <summary>{requirement ? 'Edit instructions' : 'Set model instructions'}</summary>
                   <div className="td-details-body">

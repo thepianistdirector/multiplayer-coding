@@ -9,7 +9,7 @@ export type SavedTaskFilters = {
   available: boolean;
 };
 type Query = Record<string, string | string[] | undefined>;
-type FilterableTask = Pick<TaskSummary, 'id' | 'title' | 'status' | 'claim'>;
+type FilterableTask = Pick<TaskSummary, 'id' | 'title' | 'status' | 'claim' | 'publication'>;
 
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? '';
@@ -33,7 +33,8 @@ export function hasTaskFilters(filters: SavedTaskFilters): boolean {
 
 /** A coordination claim is possible in these saved states; it does not imply execution readiness. */
 export function isAvailableToClaim(task: FilterableTask): boolean {
-  return (task.status === 'BACKLOG' || task.status === 'READY') && task.claim == null;
+  const unpublished = task.publication?.state === 'DRAFT' || task.publication?.state === 'SUBMITTED';
+  return !unpublished && (task.status === 'BACKLOG' || task.status === 'READY') && task.claim == null;
 }
 
 /** Filtering retains the existing order and never mutates the source rows. No pagination is performed. */

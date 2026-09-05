@@ -60,6 +60,7 @@ export default async function TasksPage({
           actions={canCreate ? <Link href={`${base}/new`} className="td-btn td-btn-primary">New task</Link> : undefined}
         />
 
+        {canCreate ? <p className="td-more">Open a task to submit it, or an ordered task set with dependencies, against a poll in discussion. Draft and submitted work stays with maintainers until review and approval publish it.</p> : null}
         {tasks.length > 0 ? <>
           <TaskFilters key={taskFilterHref(base, filters)} base={base} filters={filters} />
           <p role="status" className="td-more">{plural(shown.length, 'matching task')} of {viewCount} in this view.</p>

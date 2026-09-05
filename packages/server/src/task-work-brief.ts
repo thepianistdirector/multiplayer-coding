@@ -1,4 +1,5 @@
 import type { Project, Task } from './models.js';
+import type { TaskPublicationSummary } from './task-publication-types.js';
 
 export interface TaskWorkBrief {
   filename: string;
@@ -37,9 +38,12 @@ function acceptanceCriteria(values: readonly string[]): string {
     .join('\n\n');
 }
 
-export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string): TaskWorkBrief {
+export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string, publication?: TaskPublicationSummary): TaskWorkBrief {
   const fields = task.fields;
   const requirement = task.modelRequirement;
+  const reviewLabel = publication?.reviewEvidenceKind === 'fixture'
+    ? `fixture ${publication.reviewStatus} (not actual provider evidence)`
+    : publication?.reviewStatus ?? 'not submitted for review';
   const models = requirement?.allowed.map((option) =>
     `- ${option.provider} / ${option.model}${option.minEffort ? ` · minimum effort ${option.minEffort}` : ''}`,
   ).join('\n');
@@ -85,13 +89,23 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     fenced(String(task.revision)),
     '',
+    '### Publication',
+    '',
+    publication?.state === 'PUBLISHED'
+      ? 'Published after a textual task-plan review and approval of the linked poll option. This does not verify implementation or completed checks.'
+      : publication?.state === 'LEGACY_UNREVIEWED'
+        ? 'Legacy task — no Tanduna prepublication review is recorded.'
+        : `Maintainer draft — ${reviewLabel}. Not published to collaborators.`,
+    '',
+    ...(publication?.snapshotHash ? ['### Publication content hash', '', fenced(publication.snapshotHash), ''] : []),
+    ...(publication?.roadmapPosition ? ['### Roadmap position', '', String(publication.roadmapPosition), ''] : []),
     '### Wave',
     '',
     'Unassigned.',
     '',
     '### Prerequisites',
     '',
-    'Not configured.',
+    publication?.dependsOnTaskIds.length ? savedList(publication.dependsOnTaskIds) : 'Not configured.',
     '',
     '### Required model',
     '',

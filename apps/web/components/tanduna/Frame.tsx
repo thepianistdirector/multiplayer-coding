@@ -117,7 +117,7 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
       </a>
       <header className="td-sitenav">
         <div className="td-wrap td-sitenav-inner !gap-3 md:!gap-5">
-          <Brand href={viewer ? '/app' : '/'} />
+          <Brand href="/" />
           <BetaTag />
           <nav aria-label="Primary" className="td-sitenav-links">
             <NavLink href="/explore" className="td-sitelink">

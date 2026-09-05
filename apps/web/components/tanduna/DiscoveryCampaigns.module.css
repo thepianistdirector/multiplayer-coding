@@ -2151,7 +2151,8 @@
   .filterBar {
     flex-wrap: nowrap;
     overflow-x: auto;
-    padding: 4px 2px 6px;
+    padding: 6px;
+    scroll-padding-inline: 6px;
     scrollbar-width: thin;
     -webkit-overflow-scrolling: touch;
   }
@@ -2232,5 +2233,21 @@
 
   .winCursor {
     animation: none;
+  }
+}
+
+/* Keep primary discovery controls easy to reach on small screens. */
+@media (max-width: 767px) {
+  .start,
+  .chips a,
+  .clear,
+  .search > button,
+  .searchField > :global(.td-input) {
+    min-height: 44px;
+  }
+  .chips a,
+  .clear {
+    min-width: 44px;
+    justify-content: center;
   }
 }

@@ -1,3 +1,6 @@
+import * as sourceControl from './source-control.js';
+import * as taskPublications from './task-publications.js';
+import type { SubmitTaskPublicationInput } from '../task-publication-types.js';
 import type {
   Capability,
   ProjectRole,
@@ -42,6 +45,34 @@ export class PgApp implements AppContract, TrustedSeeding {
         process.env.DATABASE_URL ?? process.env.TEST_PG_URL ?? serviceDatabaseUrl('postgres://localhost/multiplayer'),
       );
     this.adapters = options.adapters ?? defaultAdapters();
+  }
+
+  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null) {
+    return sourceControl.beginGitHubRepositoryConnection(this.ctx(), actorId, projectSlug);
+  }
+
+  completeGitHubRepositoryConnection(actorId: string, input: { state: string; code: string; signal?: AbortSignal }) {
+    return sourceControl.completeGitHubRepositoryConnection(this.ctx(), actorId, input);
+  }
+
+  cancelGitHubRepositoryConnection(actorId: string, state: string) {
+    return sourceControl.cancelGitHubRepositoryConnection(this.ctx(), actorId, state);
+  }
+
+  getSourceControlIdentity(actorId: string) {
+    return sourceControl.getSourceControlIdentity(this.ctx(), actorId);
+  }
+
+  listGitHubRepositoryCandidates(actorId: string, projectSlug: string) {
+    return sourceControl.listGitHubRepositoryCandidates(this.ctx(), actorId, projectSlug);
+  }
+
+  connectGitHubRepository(actorId: string, input: { projectSlug: string; candidateId: string }) {
+    return sourceControl.connectGitHubRepository(this.ctx(), actorId, input);
+  }
+
+  getProjectRepositoryConnection(projectSlug: string, viewerId: string | null) {
+    return sourceControl.getProjectRepositoryConnection(this.ctx(), projectSlug, viewerId);
   }
 
   private ctx(): PgContext {
@@ -258,8 +289,17 @@ export class PgApp implements AppContract, TrustedSeeding {
   vote(userId: string, proposalId: string, option: string) {
     return governance.vote(this.ctx(), userId, proposalId, option);
   }
-  decideProposal(userId: string, proposalId: string, approved: boolean) {
-    return governance.decideProposal(this.ctx(), userId, proposalId, approved);
+  decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string) {
+    return governance.decideProposal(this.ctx(), userId, proposalId, approved, approvedOptionKey);
+  }
+  submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput) {
+    return taskPublications.submitTaskPublication(this.ctx(), userId, projectId, input);
+  }
+  reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED') {
+    return taskPublications.reviewTaskPublication(this.ctx(), userId, publicationId, expectedReviewStatus);
+  }
+  getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null) {
+    return taskPublications.getTaskPublication(this.ctx(), projectSlug, publicationId, viewerId);
   }
   createTask(userId: string, projectId: string, fields: TaskRevisionFields) {
     return governance.createTask(this.ctx(), userId, projectId, fields);

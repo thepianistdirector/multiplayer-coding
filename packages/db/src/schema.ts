@@ -302,6 +302,29 @@ export const taskRevisions = pgTable('task_revisions', {
   createdAt: epochMs('created_at').notNull(),
 });
 
+export const taskPublications = pgTable('task_publications', {
+  id: text('id').primaryKey(),
+  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  proposalId: text('proposal_id').notNull().unique().references(() => proposals.id, { onDelete: 'cascade' }),
+  optionKey: text('option_key').notNull(),
+  status: text('status').notNull(),
+  request: jsonb('request').notNull(),
+  review: jsonb('review').notNull(),
+  reviewAttempt: jsonb('review_attempt'),
+  createdBy: text('created_by').notNull().references(() => users.id),
+  createdAt: epochMs('created_at').notNull(),
+  publishedAt: epochMs('published_at'),
+});
+
+export const taskPublicationEntries = pgTable('task_publication_entries', {
+  taskId: text('task_id').primaryKey().references(() => tasks.id, { onDelete: 'cascade' }),
+  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  state: text('state').notNull().default('DRAFT'),
+  publicationId: text('publication_id').references(() => taskPublications.id, { onDelete: 'cascade' }),
+  proposalId: text('proposal_id').references(() => proposals.id, { onDelete: 'cascade' }),
+  pollVisible: boolean('poll_visible').notNull().default(false),
+});
+
 export const buildSlots = pgTable('build_slots', {
   id: text('id').primaryKey(),
   projectId: text('project_id')
@@ -435,8 +458,99 @@ export const repositories = pgTable('repositories', {
     .references(() => projects.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
   externalId: text('external_id'),
+  provider: text('provider'),
+  installationId: bigint('installation_id', { mode: 'number' }),
+  providerRepositoryId: text('provider_repository_id'),
+  repositoryNodeId: text('repository_node_id'),
+  ownerProviderId: text('owner_provider_id'),
+  ownerNodeId: text('owner_node_id'),
+  ownerLogin: text('owner_login'),
+  fullName: text('full_name'),
+  htmlUrl: text('html_url'),
+  defaultBranch: text('default_branch'),
+  visibility: text('visibility'),
+  licenseKey: text('license_key'),
+  licenseName: text('license_name'),
+  licenseSpdx: text('license_spdx'),
+  licenseHtmlUrl: text('license_html_url'),
+  licensePath: text('license_path'),
+  connectedByUserId: text('connected_by_user_id').references(() => users.id),
   createdAt: epochMs('created_at').notNull(),
+  refreshedAt: epochMs('refreshed_at'),
 });
+
+export const sourceControlIdentities = pgTable(
+  'source_control_identities',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    providerUserId: text('provider_user_id').notNull(),
+    providerNodeId: text('provider_node_id').notNull(),
+    login: text('login').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+    refreshedAt: epochMs('refreshed_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('source_control_identities_provider_user_idx').on(
+      table.provider,
+      table.providerUserId,
+    ),
+    uniqueIndex('source_control_identities_user_provider_idx').on(table.userId, table.provider),
+  ],
+);
+
+export const githubConnectionStates = pgTable('github_connection_states', {
+  id: text('id').primaryKey(),
+  stateHash: text('state_hash').notNull().unique(),
+  userId: text('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+  createdAt: epochMs('created_at').notNull(),
+  expiresAt: epochMs('expires_at').notNull(),
+  consumedAt: epochMs('consumed_at'),
+});
+
+export const githubRepositoryCandidates = pgTable(
+  'github_repository_candidates',
+  {
+    id: text('id').primaryKey(),
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => githubConnectionStates.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    installationId: bigint('installation_id', { mode: 'number' }).notNull(),
+    installationAccountId: bigint('installation_account_id', { mode: 'number' }).notNull(),
+    installationAccountNodeId: text('installation_account_node_id').notNull(),
+    installationAccountLogin: text('installation_account_login').notNull(),
+    repositoryId: bigint('repository_id', { mode: 'number' }).notNull(),
+    repositoryNodeId: text('repository_node_id').notNull(),
+    name: text('name').notNull(),
+    fullName: text('full_name').notNull(),
+    ownerId: bigint('owner_id', { mode: 'number' }).notNull(),
+    ownerNodeId: text('owner_node_id').notNull(),
+    ownerLogin: text('owner_login').notNull(),
+    htmlUrl: text('html_url').notNull(),
+    defaultBranch: text('default_branch').notNull(),
+    permissions: jsonb('permissions'),
+    expiresAt: epochMs('expires_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('github_repository_candidates_connection_repo_idx').on(
+      table.connectionId,
+      table.installationId,
+      table.repositoryId,
+    ),
+  ],
+);
 
 export const releases = pgTable('releases', {
   id: text('id').primaryKey(),
@@ -741,6 +855,8 @@ export const schema = {
   proposalRevisions,
   tasks,
   taskRevisions,
+  taskPublications,
+  taskPublicationEntries,
   buildSlots,
   runners,
   pledges,
@@ -750,6 +866,9 @@ export const schema = {
   runEvents,
   pulls,
   repositories,
+  sourceControlIdentities,
+  githubConnectionStates,
+  githubRepositoryCandidates,
   releases,
   entitlementGrants,
   creditAccounts,
@@ -789,6 +908,8 @@ export const TENANT_TABLES = [
   'proposal_revisions',
   'tasks',
   'task_revisions',
+  'task_publications',
+  'task_publication_entries',
   'build_slots',
   'runners',
   'pledges',
@@ -798,6 +919,9 @@ export const TENANT_TABLES = [
   'run_events',
   'pulls',
   'repositories',
+  'source_control_identities',
+  'github_connection_states',
+  'github_repository_candidates',
   'releases',
   'entitlement_grants',
   'credit_accounts',

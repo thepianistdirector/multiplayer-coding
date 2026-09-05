@@ -1,0 +1,271 @@
+import type { GitHubAppClient, GitHubUserClient } from '@multiplayer/github';
+import { DomainError } from '@multiplayer/domain';
+import { describe, expect, it, vi } from 'vitest';
+import { defaultAdapters, MultiplayerApp } from '../src/app.js';
+import {
+  githubConnectionAdapterFromEnv,
+  type GitHubConnectionAdapter,
+} from '../src/source-control.js';
+import { createSeededTestApp } from './helpers/test-app.js';
+
+const account = { id: 7, nodeId: 'U_7', login: 'octo', htmlUrl: 'https://github.com/octo' };
+const installation = {
+  id: 99,
+  account,
+  repositorySelection: 'selected' as const,
+  permissions: { contents: 'write' },
+  targetType: 'User',
+  htmlUrl: 'https://github.com/settings/installations/99',
+  suspendedAt: null,
+};
+const publicRepository = {
+  id: 42,
+  nodeId: 'R_42',
+  name: 'neon-colony',
+  fullName: 'octo/neon-colony',
+  owner: account,
+  private: false,
+  htmlUrl: 'https://github.com/octo/neon-colony',
+  defaultBranch: 'main',
+  permissions: { admin: false, maintain: true, push: true, pull: true },
+};
+
+function connectionAdapter(over: { privateFacts?: boolean } = {}) {
+  const userClient: GitHubUserClient = {
+    authorizationUrl: vi.fn((state) => `https://github.test/oauth?state=${encodeURIComponent(state)}`),
+    exchangeCode: vi.fn(async () => ({
+      accessToken: 'ghu_callback_only',
+      tokenType: 'bearer',
+      scope: [],
+      expiresInSeconds: 28_800,
+      refreshToken: 'ghr_callback_only',
+      refreshTokenExpiresInSeconds: 15_897_600,
+    })),
+    getAuthenticatedUser: vi.fn(async () => ({
+      id: 7,
+      nodeId: 'U_7',
+      login: 'octo',
+      name: 'Octo Cat',
+      avatarUrl: 'https://avatars.github.test/7',
+      htmlUrl: 'https://github.com/octo',
+    })),
+    listInstallations: vi.fn(async () => [installation]),
+    listInstallationRepositories: vi.fn(async () => [
+      { installationId: 99, installationAccount: account, repository: publicRepository },
+      {
+        installationId: 99,
+        installationAccount: account,
+        repository: {
+          ...publicRepository,
+          id: 43,
+          nodeId: 'R_43',
+          name: 'private-project',
+          fullName: 'octo/private-project',
+          private: true,
+        },
+      },
+    ]),
+  };
+  const appClient = {
+    getRepositoryFacts: vi.fn(async () => ({
+      repository: { ...publicRepository, private: over.privateFacts === true },
+      license: {
+        key: 'agpl-3.0',
+        name: 'GNU Affero General Public License v3.0',
+        spdxId: 'AGPL-3.0',
+        htmlUrl: 'https://github.com/octo/neon-colony/blob/main/LICENSE',
+        path: 'LICENSE',
+      },
+    })),
+  } as unknown as GitHubAppClient;
+  const adapter: GitHubConnectionAdapter = { mode: 'live', userClient, appClient };
+  return { adapter, userClient, appClient };
+}
+
+function stateFrom(authorizationUrl: string): string {
+  const state = new URL(authorizationUrl).searchParams.get('state');
+  if (!state) throw new Error('missing state');
+  return state;
+}
+
+describe('GitHub repository connection', () => {
+  it('discovers only public repositories personally owned by the linked GitHub user', async () => {
+    const fake = connectionAdapter();
+    vi.mocked(fake.userClient.listInstallationRepositories).mockResolvedValue([
+      { installationId: 99, installationAccount: account, repository: publicRepository },
+      { installationId: 99, installationAccount: account, repository: { ...publicRepository, id: 43, private: true } },
+      { installationId: 99, installationAccount: account, repository: { ...publicRepository, id: 44, owner: { ...account, id: 8, login: 'organization' }, fullName: 'organization/repo', permissions: { admin: true } } },
+      { installationId: 99, installationAccount: account, repository: { ...publicRepository, id: 45, owner: { ...account, id: 9 }, permissions: { admin: true } } },
+    ]);
+    const app = await createSeededTestApp({ adapters: { ...defaultAdapters(), githubConnection: fake.adapter } });
+    const begun = await app.beginGitHubRepositoryConnection('usr_bob', 'neon-colony');
+    const result = await app.completeGitHubRepositoryConnection('usr_bob', { state: stateFrom(begun.authorizationUrl), code: 'fixture-code' });
+    expect(result.candidates.map((candidate) => candidate.repositoryId)).toEqual([42]);
+    expect(result.identity.providerUserId).toBe('7');
+  });
+
+  it('rechecks refreshed personal ownership before saving a selected repository', async () => {
+    const fake = connectionAdapter();
+    const app = await createSeededTestApp({ adapters: { ...defaultAdapters(), githubConnection: fake.adapter } });
+    const begun = await app.beginGitHubRepositoryConnection('usr_bob', 'neon-colony');
+    const result = await app.completeGitHubRepositoryConnection('usr_bob', { state: stateFrom(begun.authorizationUrl), code: 'fixture-code' });
+    const before = await app.getProjectRepositoryConnection('neon-colony', 'usr_bob');
+    vi.mocked(fake.appClient.getRepositoryFacts).mockResolvedValue({ repository: { ...publicRepository, owner: { ...account, id: 8 } }, license: null });
+    await expect(app.connectGitHubRepository('usr_bob', { projectSlug: 'neon-colony', candidateId: result.candidates[0]!.id })).rejects.toThrow('Organization repositories are not supported');
+    expect(await app.getProjectRepositoryConnection('neon-colony', 'usr_bob')).toEqual(before);
+    vi.mocked(fake.appClient.getRepositoryFacts).mockResolvedValue({ repository: publicRepository, license: null });
+    await expect(app.connectGitHubRepository('usr_bob', { projectSlug: 'neon-colony', candidateId: result.candidates[0]!.id })).resolves.toMatchObject({ ownerProviderId: '7', licenseSpdx: null });
+  });
+
+  it('is explicitly disabled by default and rejects incomplete live configuration', () => {
+    expect(githubConnectionAdapterFromEnv({})).toEqual({ mode: 'disabled' });
+    expect(() => githubConnectionAdapterFromEnv({ GITHUB_CONNECTION_MODE: 'live' })).toThrow(
+      'GITHUB_CONNECTION_MODE=live requires',
+    );
+    const complete = {
+      GITHUB_CONNECTION_MODE: 'live',
+      GITHUB_APP_ID: '123',
+      GITHUB_APP_PRIVATE_KEY: 'fixture-key',
+      GITHUB_APP_CLIENT_ID: 'client-id',
+      GITHUB_APP_CLIENT_SECRET: 'client-secret',
+      GITHUB_APP_USER_AUTH_REDIRECT_URI:
+        'https://tanduna.test/api/v1/github/connections/callback',
+      GITHUB_APP_USER_AGENT: 'Tanduna test',
+      GITHUB_APP_SLUG: 'tanduna-connect',
+    };
+    expect(() =>
+      githubConnectionAdapterFromEnv({ ...complete, GITHUB_APP_SLUG: 'invalid slug' }),
+    ).toThrow('GITHUB_APP_SLUG is invalid');
+    expect(githubConnectionAdapterFromEnv(complete)).toMatchObject({ mode: 'live' });
+  });
+
+  it('links a signed-in contributor identity without requiring project access or discovering repositories', async () => {
+    const fake = connectionAdapter();
+    const app = await createSeededTestApp({
+      adapters: { ...defaultAdapters(), githubConnection: fake.adapter },
+    });
+    const begun = await app.beginGitHubRepositoryConnection('usr_alice');
+    const completed = await app.completeGitHubRepositoryConnection('usr_alice', {
+      state: stateFrom(begun.authorizationUrl),
+      code: 'oauth-code',
+    });
+
+    expect(completed).toMatchObject({
+      projectSlug: null,
+      identity: { userId: 'usr_alice', providerUserId: '7', providerNodeId: 'U_7', login: 'octo' },
+      candidates: [],
+    });
+    expect(completed.connectionId).toMatch(/^ghc_/);
+    expect(await app.getSourceControlIdentity('usr_alice')).toMatchObject({ login: 'octo' });
+    expect(fake.userClient.listInstallations).not.toHaveBeenCalled();
+    expect(app).toBeInstanceOf(MultiplayerApp);
+    expect(JSON.stringify((app as MultiplayerApp).db)).not.toContain('ghu_callback_only');
+    expect(JSON.stringify((app as MultiplayerApp).db)).not.toContain('ghr_callback_only');
+  });
+
+  it('requires repo.connect only for selection, intersects user and installation access, then refreshes public repository and license facts', async () => {
+    const fake = connectionAdapter();
+    const app = await createSeededTestApp({
+      adapters: { ...defaultAdapters(), githubConnection: fake.adapter },
+    });
+    await expect(
+      app.beginGitHubRepositoryConnection('usr_alice', 'neon-colony'),
+    ).resolves.toMatchObject({ authorizationUrl: expect.stringContaining('state=') });
+
+    const begun = await app.beginGitHubRepositoryConnection('usr_bob', 'neon-colony');
+    const controller = new AbortController();
+    const completed = await app.completeGitHubRepositoryConnection('usr_bob', {
+      state: stateFrom(begun.authorizationUrl),
+      code: 'oauth-code',
+      signal: controller.signal,
+    });
+    expect(completed.projectSlug).toBe('neon-colony');
+    expect(completed.candidates).toHaveLength(1);
+    expect(completed.candidates[0]).toMatchObject({
+      installationId: 99,
+      repositoryId: 42,
+      fullName: 'octo/neon-colony',
+      permissions: { maintain: true, push: true, pull: true },
+    });
+    await expect(
+      app.connectGitHubRepository('usr_alice', {
+        projectSlug: 'neon-colony',
+        candidateId: completed.candidates[0]!.id,
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    const connected = await app.connectGitHubRepository('usr_bob', {
+      projectSlug: 'neon-colony',
+      candidateId: completed.candidates[0]!.id,
+    });
+    expect(connected).toMatchObject({
+      provider: 'github',
+      installationId: 99,
+      providerRepositoryId: '42',
+      fullName: 'octo/neon-colony',
+      visibility: 'PUBLIC',
+      licenseSpdx: 'AGPL-3.0',
+    });
+    expect(await app.getProjectRepositoryConnection('neon-colony', null)).toEqual(connected);
+    expect(fake.appClient.getRepositoryFacts).toHaveBeenCalledWith(
+      99,
+      'octo',
+      'neon-colony',
+    );
+    expect(fake.userClient.exchangeCode).toHaveBeenCalledWith('oauth-code', controller.signal);
+    expect(fake.userClient.getAuthenticatedUser).toHaveBeenCalledWith(
+      'ghu_callback_only',
+      controller.signal,
+    );
+    expect(fake.userClient.listInstallations).toHaveBeenCalledWith(
+      'ghu_callback_only',
+      controller.signal,
+    );
+    expect(fake.userClient.listInstallationRepositories).toHaveBeenCalledWith(
+      'ghu_callback_only',
+      installation,
+      controller.signal,
+    );
+  });
+
+  it('consumes an explicitly cancelled connection without calling GitHub', async () => {
+    const fake = connectionAdapter();
+    const app = await createSeededTestApp({
+      adapters: { ...defaultAdapters(), githubConnection: fake.adapter },
+    });
+    const begun = await app.beginGitHubRepositoryConnection('usr_alice');
+    const state = stateFrom(begun.authorizationUrl);
+    await expect(app.cancelGitHubRepositoryConnection('usr_alice', state)).resolves.toMatchObject({
+      projectSlug: null,
+    });
+    await expect(
+      app.completeGitHubRepositoryConnection('usr_alice', { state, code: 'oauth-code' }),
+    ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    expect(fake.userClient.exchangeCode).not.toHaveBeenCalled();
+  });
+
+  it('rejects replayed callbacks and a repository that became private before selection', async () => {
+    const fake = connectionAdapter({ privateFacts: true });
+    const app = await createSeededTestApp({
+      adapters: { ...defaultAdapters(), githubConnection: fake.adapter },
+    });
+    const begun = await app.beginGitHubRepositoryConnection('usr_bob', 'neon-colony');
+    const input = { state: stateFrom(begun.authorizationUrl), code: 'oauth-code' };
+    const completed = await app.completeGitHubRepositoryConnection('usr_bob', input);
+    await expect(app.completeGitHubRepositoryConnection('usr_bob', input)).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+    });
+    await expect(
+      app.connectGitHubRepository('usr_bob', {
+        projectSlug: 'neon-colony',
+        candidateId: completed.candidates[0]!.id,
+      }),
+    ).rejects.toEqual(
+      expect.objectContaining<Partial<DomainError>>({
+        code: 'INVALID_INPUT',
+        message: 'Only public GitHub repositories can be connected',
+      }),
+    );
+    expect(await app.getProjectRepositoryConnection('neon-colony', null)).toBeNull();
+  });
+});

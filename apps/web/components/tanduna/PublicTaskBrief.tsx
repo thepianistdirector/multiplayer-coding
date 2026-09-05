@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { AppContract, Project } from '@multiplayer/server';
 import { Empty } from './Empty';
+import { TaskPublicationStatus, type TaskPublicationStatusData } from './TaskPublicationStatus';
 import { Icon } from './Icon';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
@@ -60,7 +61,7 @@ function CodeList({ values, ordered = false }: { values: readonly string[]; orde
  * needs an open-source license and a public GitHub repository, and neither is
  * read here. Execution, runner and protocol details stay out.
  */
-export function PublicTaskBrief({ project, task }: { project: Project; task: SavedTask }) {
+export function PublicTaskBrief({ project, task, publication }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null }) {
   const fields = task.fields;
   const goal = fields.goal.trim();
   const body = fields.body.trim();
@@ -70,6 +71,7 @@ export function PublicTaskBrief({ project, task }: { project: Project; task: Sav
   const membersHref = `/p/${project.slug}/members`;
   // BACKLOG is the saved planning state; the task vocabulary has no draft value.
   const inBacklog = task.status === 'BACKLOG';
+  const unpublished = publication?.state === 'DRAFT' || publication?.state === 'SUBMITTED';
 
   return (
     <main className={styles.page}>
@@ -115,12 +117,13 @@ export function PublicTaskBrief({ project, task }: { project: Project; task: Sav
           </Link>
         </div>
         <p className={styles.hint}>
-          {inBacklog
+          {unpublished ? 'Unpublished task plan. Claims open after review and approval publish this task.' : inBacklog
             ? 'Backlog task. Claim it in the workspace to coordinate the planned work.'
             : 'Saved instructions for your agent. Claiming work is a separate step in the workspace.'}
         </p>
       </header>
 
+      <div className="mb-6"><TaskPublicationStatus publication={publication ?? null} /></div>
       <div className={styles.layout}>
         <div className={styles.main}>
           <section aria-labelledby="instructions-title">

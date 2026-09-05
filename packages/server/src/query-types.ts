@@ -1,3 +1,4 @@
+import type { TaskPublicationSummary } from './task-publication-types.js';
 import type {
   ExecutionManifest,
   PollAdvisoryInput,
@@ -141,6 +142,7 @@ export interface MessageSummary {
 }
 
 export interface TaskSummary {
+  publication?: TaskPublicationSummary;
   id: string;
   title: string;
   status: string;
@@ -314,6 +316,7 @@ export interface ProjectProposalListView {
 }
 
 export interface ScopedProposalView {
+  publicationId?: string | null;
   project: Project;
   proposal: ProposalSummary;
   options: ProposalOptionSummary[];

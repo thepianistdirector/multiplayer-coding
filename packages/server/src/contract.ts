@@ -1,3 +1,6 @@
+import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
+import type { GitHubConnectionCompletion } from './source-control.js';
+import type { SubmitTaskPublicationInput, TaskPublication } from './task-publication-types.js';
 import type { BillingEvent } from '@multiplayer/billing';
 import type {
   Capability,
@@ -107,6 +110,14 @@ export interface MemorySnapshot {
 }
 
 export interface AppContract {
+  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null): Promise<{ authorizationUrl: string; expiresAt: number }>;
+  completeGitHubRepositoryConnection(actorId: string, input: { state: string; code: string; signal?: AbortSignal }): Promise<GitHubConnectionCompletion>;
+  cancelGitHubRepositoryConnection(actorId: string, state: string): Promise<{ connectionId: string; projectSlug: string | null }>;
+  getSourceControlIdentity(actorId: string): Promise<SourceControlIdentityRecord | null>;
+  listGitHubRepositoryCandidates(actorId: string, projectSlug: string): Promise<GitHubRepositoryCandidateRecord[]>;
+  connectGitHubRepository(actorId: string, input: { projectSlug: string; candidateId: string }): Promise<ProjectRepositoryConnection>;
+  getProjectRepositoryConnection(projectSlug: string, viewerId: string | null): Promise<ProjectRepositoryConnection | null>;
+
   viewer(userId: string | null): Promise<ViewerContext>;
   capabilitiesFor(userId: string, project: Project): Promise<Set<Capability>>;
   requireView(userId: string | null, project: Project): Promise<void>;
@@ -296,7 +307,10 @@ export interface AppContract {
   ): Promise<Proposal>;
   openVote(userId: string, proposalId: string): Promise<Proposal>;
   vote(userId: string, proposalId: string, option: string): Promise<void>;
-  decideProposal(userId: string, proposalId: string, approved: boolean): Promise<Proposal>;
+  decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string): Promise<Proposal>;
+  submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput): Promise<TaskPublication>;
+  reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED'): Promise<TaskPublication>;
+  getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number): Promise<Task>;
   claimTask(userId: string, taskId: string, note?: string | null): Promise<Task>;

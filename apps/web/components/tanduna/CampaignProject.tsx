@@ -1,3 +1,4 @@
+import { TaskPublicationStatus } from './TaskPublicationStatus';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type {
@@ -57,6 +58,7 @@ export type StorySection = { heading: string; bodyMarkdown: string };
  * model restrictions remain upcoming and get no control.
  */
 export function CampaignProject({
+  repository,
   project,
   tasks,
   releases,
@@ -70,6 +72,7 @@ export function CampaignProject({
   joinHint,
 }: {
   project: Project;
+  repository?: { htmlUrl: string; fullName: string; licenseSpdx: string | null } | null;
   tasks: TaskSummary[];
   releases: ReleaseSummary[];
   proposals: ProposalSummary[];
@@ -402,6 +405,7 @@ export function CampaignProject({
                       <StatusDot kind="task" status={task.status} />
                       <div>
                         <Link href={taskHref(task.id)}>{task.title}</Link>
+                        <TaskPublicationStatus publication={task.publication ?? null} />
                         <p>
                           {plural(task.acceptanceCriteria.length, 'acceptance criterion', 'acceptance criteria')} · revision{' '}
                           {task.revision}
@@ -466,7 +470,7 @@ export function CampaignProject({
                 <>
                   <div>
                     <dt>Public repository</dt>
-                    <dd>{REPOSITORY_NOT_RECORDED}</dd>
+                    <dd>{repository ? <a href={repository.htmlUrl} className="td-link break-all">{repository.fullName}</a> : REPOSITORY_NOT_RECORDED}</dd>
                   </div>
                   <div>
                     <dt>Token crowdfunding</dt>

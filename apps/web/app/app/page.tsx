@@ -44,8 +44,9 @@ export default async function AppHome() {
     listPersonalRunners(app, user.id),
     app.listFollowedPublicProjects(user.id),
   ]);
-  const unread = inbox.filter((item) => !item.read).length;
-  const recent = [...inbox].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
+  const activeInbox = inbox.filter((item) => item.archivedAt == null);
+  const unread = activeInbox.filter((item) => !item.read).length;
+  const recent = [...activeInbox].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
   const viewer = { displayName: user.displayName, username: user.username };
   const navProjects = projects.map((project) => ({
     slug: project.slug,

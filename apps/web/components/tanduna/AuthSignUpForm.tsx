@@ -91,7 +91,7 @@ export function AuthSignUpForm() {
             A confirmation link was sent to <b>{confirmedEmail}</b>. Open it on this device to finish creating your
             account; the link returns you to Tanduna and signs you in.
           </p>
-          <p>If it does not arrive within a few minutes, check your spam folder or go back and submit again.</p>
+          <p>If it does not arrive within a few minutes, check your spam folder. To request another link for the same address, choose “Try again with this email”, re-enter your password and select Create account.</p>
           <PanelActions>
             <button
               type="button"
@@ -101,7 +101,7 @@ export function AuthSignUpForm() {
                 setOutcome(null);
               }}
             >
-              Use a different email
+              Try again with this email
             </button>
             <FormLink href="/auth/sign-in">Back to sign in</FormLink>
           </PanelActions>

@@ -53,7 +53,7 @@ export type GuideSectionData = {
 
 /** The GitHub clarification, in the words used wherever a repository or voting credit is mentioned. */
 export const GITHUB_IDENTITY_NOTE =
-  'Signing in with GitHub identifies you. A separate GitHub App installation, still upcoming, is what connects a project’s selected repositories for issues, pull requests, reviews and checks. An account link, a pledge or an opened pull request by itself grants no voting credit; that needs your GitHub identity on your account and a maintainer’s confirmation of accepted work under the project’s published weights.';
+  'Signing in with GitHub identifies you. A separate GitHub App authorization and installation lets you select a personally owned public repository for a project. Repository sync, linked pull requests, reviews and checks in Tanduna remain upcoming. An account link, a pledge or an opened pull request by itself grants no voting credit; that needs your GitHub identity on your account and a maintainer’s confirmation of accepted work under the project’s published weights.';
 
 export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
@@ -140,13 +140,18 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
         action: { label: 'How voting works', href: '/guide/how-voting-works' },
       },
       {
-        title: 'Open voting, then record the decision',
-        body: 'Opening voting freezes the roster and weights and cannot be undone. Recording a decision closes voting; the tally stays visible as it was. The decision is yours to record; the poll is the signal.',
+        title: 'Save draft tasks with acceptance criteria',
+        body: 'Open Tasks and choose New task. Save the objective, instructions, acceptance criteria and scope before publication. Draft tasks are visible to maintainers. Edit task and model instructions remain available until the task is submitted.',
+        note: 'Record the repository and base commit needed for the work. A connected project repository does not automatically fill the task’s execution fields. The saved brief shows missing fields explicitly.',
       },
       {
-        title: 'Publish tasks with acceptance criteria',
-        body: 'Open Tasks and choose New task, or create a task from an approved proposal. New tasks are saved as Ready and start no agent. Maintainers can use Edit task to change the title, goal, instructions and ordered acceptance criteria. If another editor saves first, your entries stay in the form so you can compare them with the saved task in another tab.',
-        note: 'While repository connection is unavailable, put the public repository URL and base commit in the work instructions and share them in the project channel. The separate repository fields may still show missing. The new-task form can save paths and validation commands; Edit task preserves those fields. Model and minimum-effort instructions can be saved from the task workspace and appear in its public page and Markdown brief. Wave editing is upcoming.',
+        title: 'Submit a frozen task set for review',
+        body: 'Open a task and use Task publication. Choose a poll still in discussion, its exact option, the tasks in roadmap order and their dependencies. Confirm submission to freeze the tasks and poll. The submitted plan remains private to maintainers until its review and poll approval allow publication.',
+        note: 'The remote reviewer is planned to check pending work about every five minutes when activated. Until it is running, submissions stay pending. If a review fails, use Retry queued review in the task workspace; requested changes need a new task set and poll. A review covers written instructions, acceptance criteria, dependencies and model requirements; it does not execute or accept code. Changes require new task versions and a new poll.',
+      },
+      {
+        title: 'Open voting, then publish the approved task set',
+        body: 'A linked task set needs a recorded passing review before its poll can open. Opening voting freezes the roster and weights. A maintainer records the decision and selects the exact reviewed option when approving; that publishes the linked tasks. Rejecting leaves the submitted set unpublished. Older unlinked polls keep their existing decision flow.',
       },
       {
         title: 'Publish the code under an open-source license',
@@ -154,8 +159,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Connect the repository to Tanduna',
-        body: 'A separate GitHub App installation will connect the project’s selected repositories so issues, pull requests, reviews and checks appear against tasks. Installation and reconciliation are not wired yet, so there is no button for it. Signing in with GitHub identifies you and connects no repository.',
-        upcoming: true,
+        body: 'Project overview shows the GitHub repository connection status. When the Tanduna GitHub App is configured, choose Find my repositories, authorize GitHub and select a public repository personally owned by your GitHub account. Organization and collaborator-owned repositories are excluded. Use Missing a repository? to add a repository to the App installation, then find repositories again. A repository is connected only after selection is saved; GitHub sign-in alone does not connect it. Repository sync, pull requests and checks in Tanduna remain upcoming.',
+        note: 'If repository connection is unavailable, keep working on GitHub and try again once Tanduna’s connector is configured. You do not need to create an App or provide credentials.',
       },
       {
         title: 'Review what comes back',
@@ -272,48 +277,48 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
     slug: 'connect-through-mcp',
     title: 'Connect through MCP',
-    short: 'Let Codex read and act on your Tanduna projects, tasks and proposals through a beta MCP connection.',
+    short: 'Let Codex or Claude Code read and act on your Tanduna projects, tasks and proposals through a beta MCP connection.',
     lede:
-      'MCP, the Model Context Protocol, lets a coding agent such as Codex call tools from a server. Tanduna’s MCP endpoint exposes a scoped set of tools that act as you, with your normal permissions. The connection is in beta: a downloadable helper signs you in locally and starts Codex with a short-lived token.',
+      'MCP, the Model Context Protocol, lets a coding agent such as Codex or Claude Code call tools from a server. Tanduna’s MCP endpoint exposes a scoped set of tools that act as you, with your normal permissions. The connection is in beta: a downloadable helper signs you in locally and starts your chosen client with a short-lived token.',
     icon: 'sparkle',
     needs: [
-      'A confirmed email and password account on Tanduna. Accounts that sign in only with GitHub cannot use the beta helper yet and keep using the web workspace.',
-      'Node and Codex installed on your own computer.',
-      'A terminal. The helper asks for your email and password locally; nothing is typed into a web page or copied from a browser.',
+      'A Tanduna account using confirmed email/password or GitHub sign-in. The optional --github helper path uses a browser on the same computer.',
+      'Node and Codex or Claude Code installed on your own computer.',
+      'A terminal on your own computer. Use the local email/password prompt by default, or --github to authorize in your browser. Do not run the helper on a different remote machine.',
     ],
     steps: [
       {
-        title: 'Have a confirmed email and password account',
-        body: 'The beta helper signs in with an email and password only. Use an account you created with email and whose confirmation link you have opened. If you already have one, sign in to check it works; if you are new, create one with email. An account that signs in only with GitHub cannot use the helper yet: keep using the web workspace. Creating a second account with email does not link to or upgrade a GitHub account.',
+        title: 'Choose your existing sign-in method',
+        body: 'Use your existing Tanduna account. With email/password, confirm the account first and run the helper without extra options. With GitHub, run node tanduna-mcp-codex-login.mjs --github and continue in a browser on the same computer. Creating a second email account does not link it to your GitHub account.',
         action: { label: 'Sign in', href: '/auth/sign-in' },
         secondaryActions: [
           { label: 'Create an account with email', href: '/auth/sign-up' },
-          { label: 'Web workspace, for GitHub-only accounts', href: '/app' },
+          { label: 'Web workspace', href: '/app' },
         ],
-        note: 'Signing in from Codex directly through OAuth, which would cover GitHub accounts, is upcoming.',
+        note: 'The --github option is a helper sign-in path. Direct Codex MCP OAuth login remains unavailable.',
       },
       {
         title: 'Download and run the helper',
-        body: 'Run the two commands in the setup block below from a terminal. The helper loads Tanduna’s public MCP configuration, asks for your email and password locally, adds a named Tanduna MCP server to Codex if one is absent (an existing entry with different settings is left alone), then starts Codex with a short-lived access token in that process’s environment. It never prints or saves your password or the token.',
+        body: 'Download the helper using the setup block below. Run it normally for Codex, or add --client claude for Claude Code. Add --github for browser sign-in, or omit it to enter confirmed email/password locally. The helper reads public configuration, leaves conflicting Codex settings unchanged and starts your chosen client with a short-lived access token only after sign-in succeeds. It does not print or save passwords or tokens. Confirm the connected server and make a read-only search in the new client session before relying on the connection.',
         beta: true,
       },
       {
         title: 'Use the tools as yourself',
-        body: 'Inside Codex you can search, read, create and join projects; list, read, create and update tasks and fetch a task’s brief; list, read and create proposals, open a vote and cast a ballot; and post a channel message. Each call runs with your permissions, exactly as on the web.',
-        note: 'When the token expires, close Codex and run the helper again. Nothing is renewed silently.',
+        body: 'In your authenticated client you can search, read, create and join projects; list, read, create and update tasks and fetch a task’s brief; list, read and create proposals, open a vote and cast a ballot; and post a channel message. Each call runs with your permissions, exactly as on the web.',
+        note: 'When the token expires, close your client and run the helper again. Nothing is renewed silently.',
       },
       {
         title: 'Sign in from Codex directly',
-        body: 'A full Codex MCP login through OAuth, without the helper, is upcoming. Until it ships, the helper is the only connection path, email plus password is the only credential it accepts, and GitHub-only accounts use the web workspace.',
+        body: 'Direct Codex MCP OAuth login without the helper remains unavailable. Use the helper’s email/password or --github option; the latter is GitHub identity sign-in through Supabase, not direct MCP OAuth registration.',
         upcoming: true,
       },
     ],
     limits: [
       'The MCP tools cover projects, tasks, proposals and channel posts only. Billing, treasury, runners, capacity dispatch, releases, GitHub management and admin functions are not exposed.',
-      'The helper does not add a password to, link, or upgrade an account created with GitHub. There is no such step on Tanduna today.',
+      'The helper does not merge accounts or connect a project repository. GitHub browser sign-in returns to http://127.0.0.1:43821/tanduna-mcp/callback on the same computer; Tanduna must permit that callback.',
       'MCP does not run your agent for you and moves no tokens or capacity.',
       'You will never be asked to paste browser cookies or provider API keys into Tanduna, and the helper never asks for them either.',
-      'A complete Codex client login through the beta helper has not yet been verified.',
+      'If browser sign-in stalls, check the same-computer requirement and callback configuration; close another helper using port 43821, cancel with Ctrl+C and retry. The helper times out after five minutes.',
     ],
     extra: 'mcp-setup',
   },
@@ -355,9 +360,9 @@ export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = 
   {
     term: 'Repository connection',
     meaning:
-      'An upcoming GitHub App installation that links a project’s repositories for issues, pull requests, reviews and checks. Signing in with GitHub does not connect a repository.',
+      'A saved selection of a personally owned public GitHub repository after separate GitHub App authorization and installation. Signing in with GitHub does not connect a repository; linked issues, pull requests, reviews and checks remain upcoming.',
   },
-  { term: 'MCP', meaning: 'Model Context Protocol: how a coding agent calls Tanduna’s scoped tools as you. In beta for Codex.' },
+  { term: 'MCP', meaning: 'Model Context Protocol: how a coding agent calls Tanduna’s scoped tools as you. In beta for Codex and Claude Code.' },
 ];
 
 /** What a person can rely on today, what is in beta, and what is still planned, in the guide’s own words. */
@@ -371,13 +376,13 @@ export const GUIDE_STATUS = {
     'Maintainers open votes, record decisions and review pull requests.',
   ],
   beta: [
-    'Connecting Codex to Tanduna through MCP with the downloadable helper, for confirmed email and password accounts. GitHub-only accounts use the web workspace for now.',
+    'Selecting a personally owned public repository through the project’s GitHub connection controls, when the connector is configured.',
+    'Connecting Codex or Claude Code through the downloadable helper, using confirmed email/password or optional --github browser sign-in on the same computer.',
   ],
   upcoming: [
     'Pledging agent capacity to a project.',
     'Automatic dispatch of tasks to a paired runner on your computer.',
     'Codex MCP login through OAuth, without the helper.',
-    'A GitHub App installation that connects a project’s repositories.',
     'Voting weight from maintainer-confirmed accepted work.',
     'Creator plans for publishing campaigns.',
   ],

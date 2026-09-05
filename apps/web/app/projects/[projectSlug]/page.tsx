@@ -88,6 +88,7 @@ export default async function PublicProjectPage({
     loadOrNotFound(() => listProjectProposals(app, projectSlug, viewerId)),
     loadOrNotFound(() => getProjectCampaignContent(app, projectSlug, viewerId)),
   ]);
+  const repository = await loadOrNotFound(() => app.getProjectRepositoryConnection(projectSlug, viewerId));
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   // Every public project gets the public presentation and its theoretical proposal
   // preview, whatever its kind or license; that presentation is not a crowdfunding
@@ -129,6 +130,7 @@ export default async function PublicProjectPage({
   return (
     <SiteFrame viewer={viewer}>
       <CampaignProject
+        repository={repository ? { htmlUrl: repository.htmlUrl, fullName: repository.fullName, licenseSpdx: repository.licenseSpdx } : null}
         project={project}
         tasks={tasks}
         releases={releases}

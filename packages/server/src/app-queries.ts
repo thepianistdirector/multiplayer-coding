@@ -1,3 +1,4 @@
+import { canReadTaskPublication, getTaskPublicationSummary, publicationForProposal, publicationHasProviderPass, requireProposalPublicationVisible, requireTaskPublicationVisible } from './task-publications.js';
 import {
   DomainError,
   grantFromPlan,
@@ -265,11 +266,14 @@ export async function listProjectTasks(
   viewerId: string | null,
 ): Promise<ProjectTaskListView> {
   const project = await app.getPublicProject(projectSlug, viewerId);
+  const rows = app.db.tasks.filter((task) => task.projectId === project.id);
+  const visibility = await Promise.all(rows.map((task) => canReadTaskPublication(app, project, task, viewerId)));
   return {
     project,
-    tasks: app.db.tasks.filter((task) => task.projectId === project.id).map((task) =>
-      toTaskSummary(task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName),
-    ),
+    tasks: rows.filter((_task, index) => visibility[index]).map((task) => ({
+      ...toTaskSummary(task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName),
+      publication: getTaskPublicationSummary(app.db, task),
+    })),
   };
 }
 
@@ -306,6 +310,7 @@ export async function getScopedTaskView(
   viewerId: string | null,
 ): Promise<ScopedTaskView> {
   const { project, task } = await app.getScopedTask(projectSlug, taskId, viewerId);
+  await requireTaskPublicationVisible(app, project, task, viewerId);
   const pledges = app.db.pledges
     .filter((pledge) => pledge.taskId === task.id)
     .map((pledge) => ({
@@ -321,7 +326,7 @@ export async function getScopedTaskView(
     : [];
   return {
     project,
-    task: toTaskSummary(task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName),
+    task: Object.assign(toTaskSummary(task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName), { publication: getTaskPublicationSummary(app.db, task) }),
     pledges,
     runners,
   };
@@ -334,7 +339,8 @@ export async function getTaskWorkBrief(
   viewerId: string | null,
 ): Promise<TaskWorkBrief> {
   const { project, task } = await app.getScopedTask(projectSlug, taskId, viewerId);
-  return createTaskWorkBrief(project, task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName);
+  await requireTaskPublicationVisible(app, project, task, viewerId);
+  return createTaskWorkBrief(project, task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName, getTaskPublicationSummary(app.db, task));
 }
 
 export async function getScopedRunView(
@@ -359,7 +365,7 @@ export async function getScopedRunView(
     run: toRunSummary(run),
     events,
     pull: pullRow ? toPullSummary(pullRow) : null,
-    task: taskRow ? toTaskSummary(taskRow, app.db.users.find((user) => user.id === taskRow.claim?.userId)?.displayName) : null,
+    task: taskRow && (await canReadTaskPublication(app, project, taskRow, viewerId)) ? toTaskSummary(taskRow, app.db.users.find((user) => user.id === taskRow.claim?.userId)?.displayName) : null,
     canCancel,
   };
 }
@@ -388,10 +394,12 @@ export async function listProjectProposals(
   viewerId: string | null,
 ): Promise<ProjectProposalListView> {
   const project = await app.getPublicProject(projectSlug, viewerId);
+  const maintainer = viewerId !== null && (await app.capabilitiesFor(viewerId, project)).has('task.create');
   return {
     project,
     proposals: app.db.proposals
       .filter((item) => item.projectId === project.id)
+      .filter((item) => { const publication = publicationForProposal(app.db, item.id); return maintainer || !publication || publicationHasProviderPass(publication); })
       .map(toProposalSummary),
   };
 }
@@ -403,6 +411,7 @@ export async function getScopedProposalView(
   viewerId: string | null,
 ): Promise<ScopedProposalView> {
   const { project, proposal } = await app.getScopedProposal(projectSlug, proposalId, viewerId);
+  await requireProposalPublicationVisible(app, project, proposal, viewerId);
   const votes = app.db.proposalVotes
     .filter((vote) => vote.proposalId === proposal.id)
     .map((vote) => ({ proposalId: vote.proposalId, userId: vote.userId, option: vote.option }));
@@ -467,6 +476,7 @@ export async function getScopedProposalView(
   const canMaintain = viewerCapabilities?.has('proposal.decide') ?? false;
   return {
     project,
+    publicationId: app.db.taskPublications.find((entry) => entry.proposalId === proposal.id)?.id ?? null,
     proposal: toProposalSummary(proposal),
     options,
     votes,
@@ -520,7 +530,7 @@ export async function getScopedBuildSlotView(
   return {
     project,
     slot: toSlotSummary(slot),
-    task: taskRow ? toTaskSummary(taskRow, app.db.users.find((user) => user.id === taskRow.claim?.userId)?.displayName) : null,
+    task: taskRow && (await canReadTaskPublication(app, project, taskRow, viewerId)) ? toTaskSummary(taskRow, app.db.users.find((user) => user.id === taskRow.claim?.userId)?.displayName) : null,
     runs,
   };
 }

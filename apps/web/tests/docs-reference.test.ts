@@ -30,8 +30,9 @@ describe('ordinary public documentation', () => {
     expect(schemas).toHaveLength(15);
     expect(schemas[4].required).toEqual(['projectSlug', 'taskId']);
     expect(schemas[14].required).toEqual(['projectSlug', 'taskId', 'fields']);
-    expect(markdown).toContain('A complete Codex client login has not yet been verified');
-    expect(markdown).toContain('GitHub-only accounts use the web workspace');
+    expect(markdown).toContain('Connect Codex or Claude Code through the local login helper');
+    expect(markdown).toContain('--client claude --github');
+    expect(markdown).toContain('A downloaded helper or saved configuration alone is not a successful connection');
     expect(markdown).toContain('Public projects created during beta stay free forever');
     expect(markdown).toContain('curl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs');
     expect(markdown).toContain('node tanduna-mcp-codex-login.mjs');

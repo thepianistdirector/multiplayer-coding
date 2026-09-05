@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { AgentSetupButton } from '../components/tanduna/AgentSetupButton';
 import type {
   AppContract,
   Project,
@@ -198,12 +199,13 @@ export default async function LandingPage() {
                     </p>
                     <p className={styles.howColText}>
                       Authenticated MCP lets your agent read projects, tasks and proposals and use supported actions as your account.
-                      The helper uses a confirmed email/password account. A complete Codex client login has not yet been verified.
+                      Use the setup brief with Codex or Claude Code; complete your sign-in in your own browser or terminal.
                     </p>
                     <Link href="/guide/connect-through-mcp" className={styles.howColLink}>
                       Set up MCP
                       <Icon name="arrow-right" size={12} />
                     </Link>
+                    <AgentSetupButton />
                   </div>
                   <div className={styles.howPath}>
                     <p className={styles.howPathTitle}>

@@ -1,13 +1,16 @@
-import { GUIDE_SECTIONS, guideHref, type GuideSectionData } from '../components/tanduna/GuideContent';
+import { AGENT_SETUP_BRIEF } from './agent-setup-brief';
+import { GUIDE_SECTIONS, GUIDE_GLOSSARY, PREPARED_PROJECTS, PREPARED_PROJECTS_LICENSE, guideHref, type GuideSectionData } from '../components/tanduna/GuideContent';
 import { TANDUNA_MCP_TOOLS } from './mcp-tools';
 
 export const DOCS_ORIGIN = 'https://tanduna.com';
-export const MCP_STATUS = 'The MCP endpoint and login helper are public. A complete Codex client login has not yet been verified. The helper requires a confirmed email/password account; GitHub-only accounts use the web workspace.';
+export const MCP_STATUS = 'Connect Codex or Claude Code through the local login helper. Sign in with GitHub in your browser or use a confirmed Tanduna email/password in your terminal. The authenticated MCP endpoint exposes the tools below; configuration alone does not prove a connection.';
 export const BETA_POLICY = 'Public projects created during beta stay free forever. Create additional public projects free during beta. Publishing new projects after beta will require a paid creator account. Billing is not active.';
 const MCP_SETUP = [
-  'With Node.js and Codex installed, download the public helper and run it from your terminal:',
-  '```sh\ncurl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs -o tanduna-mcp-codex-login.mjs\nnode tanduna-mcp-codex-login.mjs\n```',
-  'Running the helper can add a named Tanduna MCP entry to your local Codex configuration if it is absent. It prompts for your confirmed Tanduna email/password and starts Codex with a short-lived session. Existing conflicting configuration is left unchanged. When the session expires, exit and run the helper again.',
+  'Install Node.js and your chosen client, Codex or Claude Code. Download the helper on the same computer as your browser:',
+  '```sh\ncurl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs -o tanduna-mcp-codex-login.mjs\n# Codex with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --github\n# Claude Code with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --client claude --github\n```',
+  'Omit --github to enter a confirmed Tanduna email/password directly in the local terminal. The helper starts your chosen client with a short-lived token. Codex reuses or adds a compatible named entry; Claude Code uses process-scoped configuration. Conflicting Codex configuration is preserved. On session expiry, exit the client and rerun the helper.',
+  'GitHub sign-in opens your local browser and returns to http://127.0.0.1:43821/tanduna-mcp/callback. Keep the terminal running. If the port is occupied, close the previous helper; if the browser does not open, use the displayed URL on this computer. Complete registration and username setup on the web before using tools.',
+  'Verify the connected server in the client, inspect its tools, and call tanduna.projects.search before relying on it. A401 requires a fresh login; a403 may mean your project role does not allow the action. No direct client OAuth registration is required by this helper.',
 ].join('\n\n');
 
 export const DOCS_QUICKSTART = [
@@ -23,8 +26,9 @@ export function searchDocumentation(query: string) {
     guides: GUIDE_SECTIONS.filter((section) => matches([
       section.title, section.short, section.lede, ...section.needs, ...section.limits,
       ...section.steps.flatMap((step) => [step.title, step.body, step.note ?? '']),
+      section.extra === 'mcp-setup' ? MCP_SETUP : '',
     ].join(' '))),
-    tools: TANDUNA_MCP_TOOLS.filter((tool) => matches(`${tool.name} ${tool.title} ${tool.description} MCP`)),
+    tools: TANDUNA_MCP_TOOLS.filter((tool) => matches(`${tool.name} ${tool.title} ${tool.description} MCP ${JSON.stringify(tool.inputSchema)}`)),
   };
 }
 
@@ -42,6 +46,8 @@ export function docsIndexMarkdown(): string {
     ...DOCS_QUICKSTART.map((step) => `- ${link(step.title, step.href)}: ${step.body}`),
     '## Guides',
     ...GUIDE_SECTIONS.map((section) => `- ${link(section.title, guideHref(section.slug))}: ${section.short}`),
+    '## Agent setup brief',
+    AGENT_SETUP_BRIEF,
     '## MCP',
     MCP_STATUS,
     `Endpoint: ${DOCS_ORIGIN}/api/mcp. Use tools/list for the current tool schemas.`,
@@ -78,6 +84,11 @@ export function docsFullMarkdown(): string {
   return [
     docsIndexMarkdown().trim(),
     ...GUIDE_SECTIONS.map(guideMarkdown),
+    '## Public planning projects',
+    `These projects publish planning repositories under ${PREPARED_PROJECTS_LICENSE}; this does not claim completed software or capacity execution.`,
+    ...PREPARED_PROJECTS.map((project) => `- ${link(project.name, '/projects/' + project.slug)} · [Planning repository](${project.repository})`),
+    '## Glossary',
+    ...GUIDE_GLOSSARY.map((entry) => `- **${entry.term}**: ${entry.meaning}`),
     '## MCP tool reference',
     MCP_STATUS,
     'These definitions come from the same tool inventory as the endpoint. Read operations return saved product data. Write operations act as your signed-in account under existing product rules; a successful tool result does not imply code execution, GitHub review, release or payment.',
