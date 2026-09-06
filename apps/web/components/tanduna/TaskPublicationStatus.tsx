@@ -1,3 +1,6 @@
+import type { TaskPrerequisite } from '../../lib/task-prerequisites';
+import { TaskPrerequisites } from './TaskPrerequisites';
+
 export interface TaskPublicationStatusData {
   wave?: { id: string; name: string; position: number } | null;
   state: 'LEGACY_UNREVIEWED' | 'DRAFT' | 'SUBMITTED' | 'PUBLISHED';
@@ -20,9 +23,11 @@ export function hasPublishedProviderReview(value?: TaskPublicationStatusData | n
 }
 
 export function TaskPublicationStatus({
-  publication,
+  publication, prerequisites, taskHrefBase,
 }: {
   publication?: TaskPublicationStatusData | null;
+  prerequisites?: readonly TaskPrerequisite[];
+  taskHrefBase?: string;
 }) {
   const reviewed = hasPublishedProviderReview(publication);
   const label = reviewed
@@ -68,6 +73,9 @@ export function TaskPublicationStatus({
         </p>
       ) : null}
       {publication?.wave && publication.snapshotHash ? <p>Wave {publication.wave.position}: {publication.wave.name}</p> : publication?.state === 'LEGACY_UNREVIEWED' || publication?.snapshotHash ? <p className="td-muted">Unassigned — no wave was recorded.</p> : null}
+      {publication?.dependsOnTaskIds.length ? prerequisites && taskHrefBase ? (
+        <TaskPrerequisites taskIds={publication.dependsOnTaskIds} prerequisites={prerequisites} taskHrefBase={taskHrefBase} />
+      ) : <p className="td-muted">{publication.dependsOnTaskIds.length} prerequisite{publication.dependsOnTaskIds.length === 1 ? '' : 's'} recorded. Open the task to check recorded statuses before starting.</p> : null}
       {publication?.snapshotHash ? (
         <details>
           <summary className="cursor-pointer">Publication review record</summary>

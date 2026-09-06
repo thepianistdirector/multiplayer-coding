@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { AppContract, Project } from '@multiplayer/server';
+import type { TaskPrerequisite } from '../../lib/task-prerequisites';
 import { Empty } from './Empty';
 import { TaskPublicationStatus, type TaskPublicationStatusData } from './TaskPublicationStatus';
 import { Icon } from './Icon';
@@ -63,7 +64,7 @@ function CodeList({ values, ordered = false }: { values: readonly string[]; orde
  * needs an open-source license and a public GitHub repository, and neither is
  * read here. Execution, runner and protocol details stay out.
  */
-export function PublicTaskBrief({ project, task, publication }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null }) {
+export function PublicTaskBrief({ project, task, publication, prerequisites }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[] }) {
   const fields = task.fields;
   const goal = fields.goal.trim();
   const body = fields.body.trim();
@@ -125,7 +126,7 @@ export function PublicTaskBrief({ project, task, publication }: { project: Proje
         </p>
       </header>
 
-      <div className="mb-6"><TaskPublicationStatus publication={publication ?? null} /></div>
+      <div className="mb-6"><TaskPublicationStatus publication={publication ?? null} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>
       <div className={styles.layout}>
         <div className={styles.main}>
           <section aria-labelledby="instructions-title">
