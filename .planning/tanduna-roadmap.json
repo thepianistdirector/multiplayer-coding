@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Tanduna",
-  "updatedAt": "2026-09-05",
+  "updatedAt": "2026-09-06",
   "baseline": {
     "branch": "codex/tanduna-remote-20260905",
     "head": "10b8e9f",
@@ -5863,6 +5863,44 @@
       "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra reviews frozen source and runtime; root reproduces and integrates only owned changes.",
       "acceptanceComplete": true
+    },
+    {
+      "id": "T156",
+      "title": "Let MCP agents discuss work, check feedback and wait for critical decisions",
+      "wave": "W1",
+      "owner": "Astra",
+      "paths": [
+        "apps/web/lib/mcp-tools.ts",
+        "apps/web/lib/docs-reference.ts",
+        "docs/product/tanduna-mcp.md",
+        "packages/server/src/contract.ts"
+      ],
+      "dependsOn": [],
+      "acceptance": [
+        "Post scoped questions/progress with task and PR context; safe nonce retry after an uncertain response.",
+        "Read conversations/replies incrementally with bounded results and actual message IDs. Document polling; stateless MCP does not itself wake an agent.",
+        "Pause dependent work for unresolved critical decisions; independent work may continue. Resolution authority awaits owner preference.",
+        "Preserve existing capabilities and GitHub authority for PRs, reviews, issues and commits; require provider confirmation for write claims.",
+        "Document proactive updates, follow-up cadence, waiting and chat/poll/GitHub choices in the copyable agent setup and detailed guide.",
+        "Focused ordinary tests plus actual supported client calls and browser/database readback before release claims."
+      ],
+      "tests": [
+        "Exact owned ordinary MCP conversation tests, named before execution.",
+        "Actual Codex/Claude calls and ordinary browser/database readback for the accepted slice."
+      ],
+      "currentEvidence": "Owner requested2026-09-06. Existing MCP posts channel messages and creates/reads polls; dedicated history/reply tools and critical-decision workflow are not implemented.",
+      "gate": "READY",
+      "status": "PLANNED",
+      "evidence": [],
+      "execution": {
+        "builder": null,
+        "critic": null,
+        "workspace": null
+      },
+      "resource": "mcp-community",
+      "model": "gpt-6-astra / high / native Codex subagent",
+      "verification": "Different Astra reviews frozen consequential changes; root reproduces material client/runtime evidence.",
+      "acceptanceComplete": false
     }
   ]
 }
