@@ -8,6 +8,7 @@ import type { MultiplayerApp } from './app.js';
 import { createId, now } from './ids.js';
 import type { AppDatabase, Project, Proposal, ProposalOption, Task } from './models.js';
 import {
+  applyPlanningPublicationFeedback,
   createTaskPublicationReviewAdapter,
   createTaskPublicationReviewRequest,
   hasProviderPassedTaskPublicationReview,
@@ -92,10 +93,10 @@ export function taskPublicationSummary(
     publication?.request.snapshot.tasks.findIndex((task) => task.taskId === entry.taskId) ?? -1;
   const snapshot = publication?.request.snapshot;
   const task = index < 0 ? null : snapshot?.tasks[index];
-  const waveIndex = snapshot?.schemaVersion === 2 && task && 'waveId' in task
+  const waveIndex = snapshot && snapshot.schemaVersion !== 1 && task && 'waveId' in task
     ? snapshot.waves.findIndex((wave) => wave.id === task.waveId) : -1;
   return {
-    wave: snapshot?.schemaVersion === 2 && waveIndex >= 0 ? { ...snapshot.waves[waveIndex]!, position: waveIndex + 1 } : null,
+    wave: snapshot && snapshot.schemaVersion !== 1 && waveIndex >= 0 ? { ...snapshot.waves[waveIndex]!, position: waveIndex + 1 } : null,
     state: entry.state,
     publicationId: entry.publicationId,
     reviewStatus: publication?.review.status ?? null,
@@ -178,6 +179,7 @@ export function buildPublicationSnapshot(
   options: readonly ProposalOption[],
   tasks: readonly Task[],
   input: SubmitTaskPublicationInput,
+  version: 1 | 2 | 3 = 3,
 ): TaskPublicationSnapshot {
   if (
     proposal.projectId !== projectId ||
@@ -242,22 +244,28 @@ export function buildPublicationSnapshot(
       };
     }),
   };
-  if (input.waves === undefined) return snapshot;
-  const namedTaskIds = input.waves.flatMap((wave) => [...wave.taskIds]);
+  if (version === 1) return snapshot;
+  if (version === 2 && input.waves === undefined) return snapshot;
+  const waves = input.waves ?? [];
+  const namedTaskIds = waves.flatMap((wave) => [...wave.taskIds]);
   const ordered = [...namedTaskIds, ...input.taskIds.filter((id) => !namedTaskIds.includes(id))];
   if (new Set(namedTaskIds).size !== namedTaskIds.length || namedTaskIds.some((id) => !input.taskIds.includes(id)) || canonicalize(ordered) !== canonicalize(input.taskIds)) {
     throw new DomainError('INVALID_INPUT', 'Wave assignments must match the selected task order');
   }
-  return { ...snapshot, schemaVersion: 2,
-    waves: input.waves.map(({ id, name }) => ({ id, name })),
-    tasks: snapshot.tasks.map((task) => ({ ...task, waveId: input.waves!.find((wave) => wave.taskIds.includes(task.taskId))?.id ?? null })),
+  const named = { ...snapshot, schemaVersion: 2 as const,
+    waves: waves.map(({ id, name }) => ({ id, name })),
+    tasks: snapshot.tasks.map((task) => ({ ...task, waveId: waves.find((wave) => wave.taskIds.includes(task.taskId))?.id ?? null })),
   };
-
+  if (version === 2) return named;
+  return { ...named, schemaVersion: 3, tasks: named.tasks.map(task => {
+    const current = tasks.find(item => item.id === task.taskId)!;
+    return { ...task, planningRequirements: structuredClone(current.planningRequirements ?? null), planningSourceEvidence: structuredClone(current.planningSourceEvidence ?? null) };
+  }) };
 }
 
 export function publicationInput(publication: TaskPublication): SubmitTaskPublicationInput {
   return {
-    ...(publication.request.snapshot.schemaVersion === 2 ? {
+    ...(publication.request.snapshot.schemaVersion !== 1 ? {
       waves: publication.request.snapshot.waves.map((wave) => ({ ...wave,
         taskIds: publication.request.snapshot.tasks.filter((task) => 'waveId' in task && task.waveId === wave.id).map((task) => task.taskId),
       })),
@@ -285,6 +293,7 @@ export function requireCurrentPublicationSnapshot(
     options,
     tasks,
     publicationInput(publication),
+    publication.request.snapshot.schemaVersion,
   );
   if (canonicalize(current) !== canonicalize(publication.request.snapshot)) {
     throw new DomainError(
@@ -322,14 +331,15 @@ export async function submitTaskPublication(
     (item) => item.id === input.proposalId && item.projectId === projectId,
   );
   if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
+  const existing = publicationForProposal(app.db, proposal.id);
   const snapshot = buildPublicationSnapshot(
     projectId,
     proposal,
     app.db.proposalOptions,
     app.db.tasks,
     input,
+    existing?.request.snapshot.schemaVersion ?? 3,
   );
-  const existing = publicationForProposal(app.db, proposal.id);
   if (existing) {
     if (canonicalize(snapshot) !== canonicalize(existing.request.snapshot))
       throw new DomainError(
@@ -555,7 +565,7 @@ export async function reviewTaskPublication(
     requireCurrentReviewAttempt(record, attempt.id, recovery.clock());
     requirePublicationReviewBinding(record, result);
     const next = structuredClone(record);
-    next.review = structuredClone(result);
+    next.review = structuredClone(applyPlanningPublicationFeedback(record.request, result));
     next.status = publicationHasProviderPass(next) ? 'REVIEWED' : 'SUBMITTED';
     // The live record remains RUNNING while terminal evidence is written; poll gates stay closed.
     await stage(next);

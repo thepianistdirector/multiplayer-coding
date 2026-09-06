@@ -16,7 +16,7 @@ describe('ordinary task revision editor', () => {
   beforeEach(async () => {
     app = await createTestApp();
     await app.createSeedUser({ id: 'usr_owner', email: 'owner@task-edit.test', username: 'owner', displayName: 'Owner', password: 'password123' });
-    const project = await app.createProject('usr_owner', { name: 'Task editing', slug: 'task-editing', tagline: 'Edit saved work', descriptionMarkdown: 'Task editing fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    const project = await app.createSeedProject('usr_owner', { name: 'Task editing', slug: 'task-editing', tagline: 'Edit saved work', descriptionMarkdown: 'Task editing fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     taskId = (await app.createTask('usr_owner', project.id, fields)).id;
   });
   it('updates the saved revision and downloaded brief while retaining claim and model metadata', async () => {

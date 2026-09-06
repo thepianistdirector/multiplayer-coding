@@ -1,6 +1,6 @@
 # Tanduna executable roadmap
 
-This roadmap contains **144 distinct tasks**. The canonical task state is [tanduna-roadmap.json](./tanduna-roadmap.json); this Markdown view is generated from it with `node scripts/roadmap-status.mjs --write-doc`. The previous roadmap is preserved as [ROADMAP-2026-08-17.md](./ROADMAP-2026-08-17.md). Current runtime and integration context remain in [STATE.md](./STATE.md).
+This roadmap contains **145 distinct tasks**. The canonical task state is [tanduna-roadmap.json](./tanduna-roadmap.json); this Markdown view is generated from it with `node scripts/roadmap-status.mjs --write-doc`. The previous roadmap is preserved as [ROADMAP-2026-08-17.md](./ROADMAP-2026-08-17.md). Current runtime and integration context remain in [STATE.md](./STATE.md).
 
 ## Product contract and current boundary
 
@@ -43,7 +43,7 @@ UI acceptance includes the primary ordinary action, relevant empty/invalid/stale
 
 ## Current queue
 
-Accepted task anchors: **17**. Active: **1**. Eligible and surface-free: **1**. Eligible but waiting for an owned surface: **13**.
+Accepted task anchors: **17**. Active: **1**. Eligible and surface-free: **1**. Eligible but waiting for an owned surface: **14**.
 
 - **T150** · Fable · Refocus the landing on public crowdfunding · landing-ui
 
@@ -197,6 +197,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T153](#t153) | W4 | Astra | Accepted | Implement the confirmed public creator catalog and quote | — |
 | [T154](#t154) | W1 | Fable | Accepted | Align the core product UI with public crowdfunding | T003 |
 | [T155](#t155) | W1 | Fable | Accepted | Distinguish open-source crowdfunding eligibility from public project visibility | T003 |
+| [T156](#t156) | W1 | Astra | PLANNED | Let MCP agents discuss work, check feedback and wait for critical decisions | — |
 
 ## Detailed tasks
 
@@ -677,7 +678,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Dependencies:** T003, T014. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Public Follow/Unfollow with authoritative readback, keyboard activation, failed request recovery/retry and reload passed independently and by root at1440/390/320. Followed-project feed is not implemented; combined task remains partial.
+**Current evidence:** Follow/unfollow and followedPUBLICprojects Home list implemented. Separate membership/follow reads, actual rows, cachedHome invalidation, keyboard/navigation/reload and1440/390/320 runtime passed independently/root. Query preserves existing search visibility; no event/update feed or scalability claim. Next deployment pending; fullroadmap task not treated as complete.
 
 **Owned paths / expected outputs:**
 
@@ -703,6 +704,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 **Recorded evidence:**
 
 - docs/handoffs/remote-review/2026-09-05-r5-collaboration-review.md
+- docs/handoffs/remote-review/2026-09-05-followed-home-review.md
 
 <a id="t016"></a>
 
@@ -5047,5 +5049,38 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 **Independent validation:** Different Astra reviews frozen source and runtime; root reproduces and integrates only owned changes.
 
 **Current worker:** Fable5.1 High session 38e2a7b1-be57-47af-afc5-02d0e02afc18. **Critic:** astra_campaign_repo_contract; story follow-up astra_project_lists_ui. **Workspace:** `/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/fable-public-product-builder`.
+
+<a id="t156"></a>
+
+### T156 · Let MCP agents discuss work, check feedback and wait for critical decisions
+
+**W1 · Astra · PLANNED · READY**
+
+**Dependencies:** None. **Owned resource:** mcp-community. **Route:** gpt-6-astra / high / native Codex subagent.
+
+**Current evidence:** Owner requested2026-09-06. Existing MCP posts channel messages and creates/reads polls; dedicated history/reply tools and critical-decision workflow are not implemented.
+
+**Owned paths / expected outputs:**
+
+- `apps/web/lib/mcp-tools.ts`
+- `apps/web/lib/docs-reference.ts`
+- `docs/product/tanduna-mcp.md`
+- `packages/server/src/contract.ts`
+
+**Acceptance:**
+
+- Post scoped questions/progress with task and PR context; safe nonce retry after an uncertain response.
+- Read conversations/replies incrementally with bounded results and actual message IDs. Document polling; stateless MCP does not itself wake an agent.
+- Pause dependent work for unresolved critical decisions; independent work may continue. Resolution authority awaits owner preference.
+- Preserve existing capabilities and GitHub authority for PRs, reviews, issues and commits; require provider confirmation for write claims.
+- Document proactive updates, follow-up cadence, waiting and chat/poll/GitHub choices in the copyable agent setup and detailed guide.
+- Focused ordinary tests plus actual supported client calls and browser/database readback before release claims.
+
+**Tests and runtime proof:**
+
+- Exact owned ordinary MCP conversation tests, named before execution.
+- Actual Codex/Claude calls and ordinary browser/database readback for the accepted slice.
+
+**Independent validation:** Different Astra reviews frozen consequential changes; root reproduces material client/runtime evidence.
 
 Duplicate inventory entries were consolidated before dispatch: T022 → T061; T024 → T053; T025 → T054; T026 → T056; T058 → T027; T072 → T053; T004 → T120.

@@ -79,7 +79,7 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
 
   it('posts a message, is idempotent on nonce, and rejects outsider/observer writes', async () => {
     await seedActors(harness);
-    const project = await harness.app.createProject('usr_owner', projectInput('gov-chat'));
+    const project = await harness.app.createSeedProject('usr_owner', projectInput('gov-chat'));
     await harness.app.joinCommunity('usr_member', project.id);
     await harness.app.joinCommunity('usr_obs', project.id);
     await harness.owner.query(
@@ -113,7 +113,7 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
 
   it('runs create → openVote → vote → decide and enforces the state machine', async () => {
     await seedActors(harness);
-    const project = await harness.app.createProject('usr_owner', projectInput('gov-prop'));
+    const project = await harness.app.createSeedProject('usr_owner', projectInput('gov-prop'));
     await harness.app.joinCommunity('usr_member', project.id);
 
     const proposal = await harness.app.createProposal(
@@ -139,9 +139,18 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
 
     const voting = await harness.app.openVote('usr_owner', proposal.id);
     expect(voting.status).toBe('VOTING');
-    await expect(harness.app.openVote('usr_owner', proposal.id)).rejects.toMatchObject({
-      code: 'INVALID_STATE',
-    });
+    // Reopening an already opened vote is an intentional idempotent retry.
+    // It must retain the original electorate, time and proposal revision.
+    const beforeReplay = await harness.owner.query(
+      'SELECT status, poll_mode, vote_opened_at, vote_snapshot, revision FROM proposals WHERE id = $1',
+      [proposal.id],
+    );
+    expect(await harness.app.openVote('usr_owner', proposal.id)).toEqual(voting);
+    const afterReplay = await harness.owner.query(
+      'SELECT status, poll_mode, vote_opened_at, vote_snapshot, revision FROM proposals WHERE id = $1',
+      [proposal.id],
+    );
+    expect(afterReplay.rows).toEqual(beforeReplay.rows);
 
     await harness.app.vote('usr_member', proposal.id, 'yes');
     await harness.app.vote('usr_member', proposal.id, 'no');
@@ -160,8 +169,11 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
     });
     const decided = await harness.app.decideProposal('usr_owner', proposal.id, true);
     expect(decided.status).toBe('DECIDED_APPROVED');
+    await expect(harness.app.openVote('usr_owner', proposal.id)).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+    });
 
-    const rejectedProject = await harness.app.createProject('usr_owner', projectInput('gov-prop-2'));
+    const rejectedProject = await harness.app.createSeedProject('usr_owner', projectInput('gov-prop-2'));
     const other = await harness.app.createProposal('usr_owner', rejectedProject.id, 'No', 'Nope');
     await harness.app.openVote('usr_owner', other.id);
     const rejected = await harness.app.decideProposal('usr_owner', other.id, false);
@@ -170,8 +182,8 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
 
   it('rejects outsider and anon proposal mutations with NOT_FOUND or FORBIDDEN parity', async () => {
     await seedActors(harness);
-    const pub = await harness.app.createProject('usr_owner', projectInput('gov-pub-prop'));
-    const priv = await harness.app.createProject(
+    const pub = await harness.app.createSeedProject('usr_owner', projectInput('gov-pub-prop'));
+    const priv = await harness.app.createSeedProject(
       'usr_owner',
       projectInput('gov-priv-prop', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
     );
@@ -205,7 +217,7 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
 
   it('creates a task and invalidates matching pledges and unclaimed leases on update', async () => {
     await seedActors(harness);
-    const project = await harness.app.createProject('usr_owner', projectInput('gov-task'));
+    const project = await harness.app.createSeedProject('usr_owner', projectInput('gov-task'));
     await harness.app.joinCommunity('usr_member', project.id);
 
     await expect(
@@ -304,7 +316,7 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
 
   it('enforces the 5-slot cap, unlocks with a Capacity Pass, and serializes SLOT-03 races', async () => {
     await seedActors(harness);
-    const project = await harness.app.createProject('usr_owner', projectInput('gov-slots'));
+    const project = await harness.app.createSeedProject('usr_owner', projectInput('gov-slots'));
     await harness.app.joinCommunity('usr_member', project.id);
 
     await expect(
@@ -358,8 +370,8 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
 
   it('scopes tasks, proposals, and slots and hides private projects from outsiders', async () => {
     await seedActors(harness);
-    const pub = await harness.app.createProject('usr_owner', projectInput('gov-scope-pub'));
-    const priv = await harness.app.createProject(
+    const pub = await harness.app.createSeedProject('usr_owner', projectInput('gov-scope-pub'));
+    const priv = await harness.app.createSeedProject(
       'usr_owner',
       projectInput('gov-scope-priv', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
     );
@@ -374,6 +386,22 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
     const secretProp = await harness.app.createProposal('usr_owner', priv.id, 'Secret prop', 'Body');
     const slot = await harness.app.activateBuildSlot('usr_owner', pub.id, 'Public slot', task.id);
     const secretSlot = await harness.app.activateBuildSlot('usr_owner', priv.id, 'Secret slot');
+
+    // A newly authored task stays DRAFT even in a public project. Exercise that
+    // negative before explicitly modeling historical pre-publication content.
+    await expect(harness.app.getScopedTask(pub.slug, task.id, null)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(harness.app.getScopedTask(pub.slug, task.id, 'usr_out')).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    const legacy = await harness.owner.query<{ task_id: string }>(
+      `UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED'
+       WHERE task_id = $1 AND state = 'DRAFT' AND publication_id IS NULL
+       RETURNING task_id`,
+      [task.id],
+    );
+    expect(legacy.rows).toEqual([{ task_id: task.id }]);
 
     const scopedTask = await harness.app.getScopedTask(pub.slug, task.id, null);
     expect(scopedTask.task.title).toBe('Public task');
@@ -410,7 +438,7 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
 
   it('rejects private-channel writes from outsiders without disclosing existence', async () => {
     await seedActors(harness);
-    const priv = await harness.app.createProject(
+    const priv = await harness.app.createSeedProject(
       'usr_owner',
       projectInput('gov-priv-chat', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
     );

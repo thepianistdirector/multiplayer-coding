@@ -1,3 +1,4 @@
+import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { MultiplayerApp } from '../src/app.js';
@@ -14,6 +15,7 @@ const reviewer: TaskPublicationReviewAdapter = { mode: 'responses', async review
 } };
 async function plan(app: TestApp, projectId: string, title: string, state: 'pending' | 'reviewed' | 'published' | 'rejected', v2 = true) {
   const task = await app.createTask('owner', projectId, { ...fields, title });
+  await preparePublicationReadFixture(app, { id: projectId }, [task]);
   const poll = await app.createProposal('owner', projectId, title, `Saved poll ${title}`);
   let publication;
   if (v2) {
@@ -31,8 +33,8 @@ describe('ordinary published task plan listing', () => {
     await app.createSeedUser({ id: 'owner', email: 'planowner@local.test', username: 'planowner', displayName: 'Owner', password: 'password123' });
     Object.assign(app.adapters, { taskPublicationReview: reviewer });
     const projectInput = (slug: string) => ({ name: slug, slug, tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC' as const, kind: 'OPEN_SOURCE' as const });
-    const project = await app.createProject('owner', projectInput('published-plans'));
-    const other = await app.createProject('owner', projectInput('other-plans'));
+    const project = await app.createSeedProject('owner', projectInput('published-plans'));
+    const other = await app.createSeedProject('owner', projectInput('other-plans'));
     expect(await app.listPublishedTaskPlans(project.slug, null)).toEqual({ plans: [], nextCursor: null, reset: false });
     const a = await plan(app, project.id, 'Foundation', 'published');
     const b = await plan(app, project.id, 'Release', 'published');

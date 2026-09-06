@@ -1,3 +1,4 @@
+import { prepareTaskPlanningFixture } from '../helpers/task-planning-fixture.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import {
@@ -94,13 +95,14 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
   });
 
   async function fixture() {
-    const project = await harness.app.createProject('owner', projectInput('publication-pg'));
+    const project = await harness.app.createSeedProject('owner', projectInput('publication-pg'));
     await harness.app.joinCommunity('member', project.id);
     const first = await harness.app.createTask('owner', project.id, fields);
     const second = await harness.app.createTask('owner', project.id, {
       ...fields,
       title: 'Second ordered task',
     });
+    await prepareTaskPlanningFixture(harness.app, project, [first, second], harness.owner);
     const proposal = await harness.app.createProposal(
       'owner',
       project.id,
@@ -168,7 +170,7 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
       ...fields,
       title: 'Edited draft',
     });
-    expect(edited.revision).toBe(2);
+    expect(edited.revision).toBe(first.revision + 1);
   });
 
   it('keeps the exact linked poll private and pending when disabled, and rejects fixture passes', async () => {
@@ -280,7 +282,7 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
     const read = await publications.getTaskPublication(ctx, project.slug, publication.id, 'owner');
     expect(read.request).toEqual(publication.request);
     expect((await harness.app.getScopedTask(project.slug, first.id, 'owner')).task.fields).toEqual(
-      fields,
+      first.fields,
     );
   });
 

@@ -8,7 +8,9 @@ import { Empty } from './Empty';
 import { Icon } from './Icon';
 import { Bar, ContentTitle, Group } from './LocationBar';
 import { ProjectPeople, type MemberEntry, type ChannelEntry } from './ProjectNav';
+import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { ProjectWorkListTasks } from './ProjectWorkList';
+import type { ProjectMedia } from '../../lib/project-media-form';
 import { StatusDot, StatusTag, Tag } from './Tag';
 import { CROWDFUNDING_STATE, REPOSITORY_NOT_RECORDED, humanize, kindLabel, licenseLabel, plural, roleLabel, visibilityLabel } from './labels';
 
@@ -38,10 +40,15 @@ export interface ProjectOverviewPresentationProps {
   canEditStory?: boolean;
   connectionEnabled: boolean;
   callbackStatus: string | null;
+  /** The saved gallery in its order, first image as cover; empty when none is saved. */
+  images?: ProjectMedia[];
+  /** Whether this viewer may open the gallery editor. Independent of `canEditStory`. */
+  canEditImages?: boolean;
 }
 
 /** Resolved display data owns its host JSX locally; scoped reads stay in the server page. */
-export function ProjectOverviewPresentation({ project, signedIn, membershipRole, isPublic, memberCount, readinessLabel, openTasks, openTaskCount, openProposals, proposalCount, shownRuns, activeRunCount, runCount, shownPulls, pullCount, shownReleases, releaseCount, buildSlots, members, channels, connection, canConnect, canEditStory = false, connectionEnabled, callbackStatus }: ProjectOverviewPresentationProps) {
+export function ProjectOverviewPresentation({ project, signedIn, membershipRole, isPublic, memberCount, readinessLabel, openTasks, openTaskCount, openProposals, proposalCount, shownRuns, activeRunCount, runCount, shownPulls, pullCount, shownReleases, releaseCount, buildSlots, members, channels, connection, canConnect, canEditStory = false, connectionEnabled, callbackStatus, images = [], canEditImages = false }: ProjectOverviewPresentationProps) {
+  const imagesHref = `/p/${project.slug}/images`;
   const tasksHref = `/p/${project.slug}/tasks`;
   const proposalsHref = `/p/${project.slug}/proposals`;
   const publicHref = `/projects/${project.slug}`;
@@ -72,6 +79,7 @@ export function ProjectOverviewPresentation({ project, signedIn, membershipRole,
               {isPublic ? 'Public page' : 'About'}
             </Link>
             {canEditStory ? <Link href={`/p/${project.slug}/story`} className="td-btn td-btn-sm">Edit story</Link> : null}
+            {canEditImages ? <Link href={imagesHref} className="td-btn td-btn-sm">Edit images</Link> : null}
             {signedIn ? (
               <Link href={`/p/${project.slug}/proposals/new`} className="td-btn td-btn-sm">
                 <Icon name="plus" size={14} />
@@ -102,6 +110,20 @@ export function ProjectOverviewPresentation({ project, signedIn, membershipRole,
             enabled={connectionEnabled}
             {...(callbackStatus ? { callbackStatus } : {})} />
         </div>
+        {images.length > 0 ? (
+          <section className="td-group mt-6" aria-labelledby="images-title">
+            <div className="td-group-head">
+              <h2 id="images-title">Images</h2>
+              <span className="td-group-count">{images.length}</span>
+              {canEditImages ? (
+                <Link href={imagesHref} className="td-link ml-auto text-[12px]">
+                  Edit images
+                </Link>
+              ) : null}
+            </div>
+            <ProjectMediaGallery images={images} projectName={project.name} />
+          </section>
+        ) : null}
         <div className="td-split mt-6">
           <div>
             <Group

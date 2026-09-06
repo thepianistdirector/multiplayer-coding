@@ -1,0 +1,35 @@
+# Independent prerequisite presentation review
+
+**APPROVED — no remaining findings for the bounded prerequisite presentation change.** Final frozen seven-file patch `/tmp/tanduna-prerequisite-presentation-r2.patch`, base2c2b115, reviewed in isolated `/tmp/tanduna-prerequisite-review`. The separately frozen Frame/PublicTaskBrief rendering directives were applied as integration context. This reviewer did not author the prerequisite implementation or edit primary/backend/provider state.
+
+**Resolved P3:** the initial `td-link` class had no definition, leaving title links visually indistinguishable from ordinary text. The author supplied `/tmp/tanduna-prerequisite-link-style-delta.patch`: one class-string replacement adds explicit underline/offset, hover decoration and focus-visible outline using the existing focus-ring variable. No global CSS changed. This reviewer applied the frozen delta, confirmed the full R2 patch differs from the initial seven-file patch only by that class string (excluding Git blob metadata), and reran the9new ordinary tests successfully. No data, routing or behavior delta remains.
+
+## Source review
+
+- Zero prerequisites make zero calls. Up to five distinct IDs use at most five concurrent existing scoped detail reads. Larger sets use one existing100-row page plus at most five missing-ID reads, never follow a cursor, and leave remaining IDs explicitly not loaded. This bounds AppContract invocations and returned page rows; the existing page getter still computes project totals internally, so this is not a constant database-work claim.
+- Original project slug and viewer flow into every existing getter. Only returned task ID/title/recognized status reach the presentation. Detail identity mismatches and NOT_FOUND/FORBIDDEN become unavailable with null title/status. Ordinary detail errors become failed/Unknown with refresh advice. Bulk-page failure marks every unresolved entry failed without unbounded fallback. Unrecognized statuses are Unknown. Missing metadata and deliberately unqueried rows have no invented title or link.
+- The UI displays recorded statuses, explicitly disclaims completion verification and implementation authority, and derives no readiness or completion from titles, IDs, claims or dependency position. CANCELLED/DONE remain displayed source statuses rather than inferred permission.
+- The small public/workspace route changes load metadata only after their existing scoped task reads. Title links retain the respective `/projects/:slug/tasks/:id` and `/p/:slug/tasks/:id` families and encode the ID segment. The source getter authority is unchanged; this is not an Auth/RLS audit.
+- Frozen dependency IDs, review hash, roadmap order and waves remain untouched in the original record disclosure and task facts. New title/status context appears before that disclosure. Existing list cards make no new reads and use an honest count/detail prompt. Downloaded Markdown and claim/readiness enforcement are unchanged.
+- Component imports of loader metadata are type-only, and client-boundary props remain plain serializable data. Combined production build with both rendering directives passes.
+
+## Independent checks
+
+**AUTOMATED PASS:** unchanged dependencies installed offline with the frozen lockfile, no new versions/downloads. Node22.23.2.
+
+1. `pnpm --filter @multiplayer/web exec vitest run tests/task-prerequisites.test.ts tests/task-publication-ui.test.ts -t 'ordinary recorded task prerequisites|ordinary task publication presentation'` — **16 PASS**, comprising9new and7existing cases.
+2. `pnpm --filter @multiplayer/web exec vitest run tests/task-publication-recovery.test.ts tests/task-voting-presentation.test.ts -t 'describes unpublished Backlog briefs|shows saved dependencies and roadmap order|renders saved model and effort'` — **3 PASS**,6unselected.
+3. Combined production build with file/local/analytics-disabled/review-disabled configuration — **PASS** including compilation, lint/type validation, generation and tracing. `/tmp/tanduna-prerequisite-review-build.log`; existing Next ESLint-plugin configuration warning remains.
+4. `git diff --check` — **PASS**.
+
+**Existing ordinary getter evidence:** copied local SUBMITTED fixture only. `loadTaskPrerequisites` over actual file-backed getters returns unavailable/null title/null status for the anonymous viewer, and saved BLOCKED/IN_REVIEW titles/statuses for its owner. No app write was invoked. `/tmp/tanduna-prerequisite-review-evidence/getters.mjs` and `getters.json`.
+
+**RUNTIME VERIFIED, local combined source:** production runtime3374, independent frozen fixture copy. **13 checks PASS** across public-brief and workspace detail at1440/390/320: complete linked titles, recorded statuses, explanatory notice, correct route family, keyboard focus/Enter navigation, reload, no horizontal overflow and unchanged frozen request. Zero page errors and bad responses. `/tmp/tanduna-prerequisite-review-evidence/browser.cjs`, `report.json`, and route/width screenshots. Public320 and workspace1440 screenshots visually inspected.
+
+**Additional anonymous/missing-fixture runtime:7 checks PASS** at3375/3376 using independent copies of the author's explicitly synthetic stored publication-state fixtures, all three widths. Readable rows show exact linked titles/statuses; the missing variant shows Unavailable/Unknown without its old title/link/status. The UI truthfully labels the fixture review; this is not provider approval. Both frozen requests stay unchanged and errors are empty. Evidence: `/tmp/tanduna-prerequisite-review-evidence/public-browser.cjs`, `public-report.json`, and public/missing-anonymous screenshots. No publication mutation or provider invocation was performed by this reviewer.
+
+No source finding was inferred from the earlier broad hydration issue; the rendering directives are separate review context. No backend/schema/global CSS change, broad security/Auth/RLS/runner suite, new dependency/provider, production write, paid continuation, commit, push, deployment or delegation occurred. Root owns final combined integration and external verification.
+
+## Final R2 disposition
+
+Source review APPROVED for `/tmp/tanduna-prerequisite-presentation-r2.patch`. The independent combined build and20browser checks above were run before the cosmetic class-string delta; the9new tests and diff check were rerun afterward. The final underline/focus styling is verified in source; author compiled-style browser proof was read at `/tmp/tanduna-prerequisite-evidence/link-r2-report.json`:3checksPASS, underline/4pxoffset, hover2px decoration, visible2px focus outline/4pxoffset, exact keyboard Enter navigation at320px, errors[]. This is author-attributed evidence, not represented as independently rerun here. This small presentational correction does not change the validated lookup, state, link target or metadata behavior. Root must preserve the separate rendering directives during normal-hunk integration and verify the exact final build/deployment. Approval here does not claim provider review eligibility, global hydration correction or production readiness.

@@ -1,4 +1,5 @@
 import { TaskPublicationStatus } from './TaskPublicationStatus';
+import { taskWorkStatus } from '../../lib/task-work-status';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type {
@@ -19,7 +20,9 @@ import { Icon } from './Icon';
 import { PlainMarkdown, markdownBodyText } from './PlainMarkdown';
 import { PlanMeter } from './PlanMeter';
 import { planProgress } from '../../lib/landing-campaigns';
+import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { StatusDot, StatusTag, Tag } from './Tag';
+import { mediaPreviewUrl, type ProjectMedia } from '../../lib/project-media-form';
 import {
   CROWDFUNDING_STATE,
   REPOSITORY_NOT_RECORDED,
@@ -45,9 +48,8 @@ export type StorySection = { heading: string; bodyMarkdown: string };
  * Public presentation of one project. Every public project uses this story-first
  * layout, whatever its kind or license; those stay separate facts in the hero tags
  * and the fact sheet. Token crowdfunding needs an open-source project with a
- * public GitHub repository, and project reads carry no observed repository or
- * license evidence, so every public project shows the same "In preparation"
- * state. Nothing here is inferred from slug, kind, declared license or task
+ * public GitHub repository. Saved repository and license observations are shown
+ * separately; capacity pledging remains "In preparation". Nothing here is inferred from slug, kind, declared license or task
  * repository IDs. Unlisted and private projects a member can open use the same
  * layout with plain wording and without the public-only sections.
  *
@@ -55,8 +57,14 @@ export type StorySection = { heading: string; bodyMarkdown: string };
  * channels, releases and the theoretical capacity preview. A public project's
  * task links open the public task page, where the saved Markdown brief can be
  * downloaded; unlisted and private projects keep their workspace task pages. The
- * brief is saved instructions only. Capacity pledges, local execution, waves and
- * model restrictions remain upcoming and get no control.
+ * brief is saved instructions only. Capacity pledges and local execution remain
+ * upcoming; published waves and model instructions do not prove execution.
+ *
+ * When the maintainers saved images, the first is the hero cover with its own
+ * alt text and caption, and the rest follow the story as a plain gallery. They
+ * are shown as what they are: uploaded images, a concept reference where marked,
+ * never a generated cover or a screenshot. Without saved images the page keeps
+ * its earlier cover exactly: the prepared reference image or the decorative scene.
  */
 export function CampaignProject({
   repository,
@@ -72,9 +80,12 @@ export function CampaignProject({
   membershipLabel,
   actions,
   joinHint,
+  images = [],
 }: {
   project: Project;
   repository?: { htmlUrl: string; fullName: string; licenseSpdx: string | null } | null;
+  /** The saved gallery in its order, first image as cover; empty or omitted when none is saved. */
+  images?: ProjectMedia[];
   tasks: TaskSummary[];
   releases: ReleaseSummary[];
   proposals: ProposalSummary[];
@@ -91,12 +102,13 @@ export function CampaignProject({
   const isPublic = isPublicProject(project);
   const capacityAvailable = capacityProposal?.options.some((option) => capacitySlider(option.estimatedTokens) !== null) ?? false;
   // "Unfinished" is every task not DONE or CANCELLED. It includes BACKLOG, which is a
-  // plan the maintainers have not marked ready, so only READY tasks are offered as
-  // work to take. This reads saved status alone, never slug or kind.
+  // plan the maintainers have not marked ready. Unpublished drafts and submissions
+  // are not offered as ready work, regardless of their underlying work status.
   const openTasks = tasks.filter((task) => isOpenTask(task.status));
   const closedTasks = tasks.length - openTasks.length;
-  const readyTasks = openTasks.filter((task) => task.status === 'READY');
-  const backlogTasks = openTasks.filter((task) => task.status === 'BACKLOG');
+  const readyTasks = openTasks.filter((task) => taskWorkStatus(task.status, task.publication) === 'READY');
+  const unpublishedTasks = openTasks.filter((task) => task.publication?.state === 'DRAFT' || task.publication?.state === 'SUBMITTED');
+  const backlogTasks = openTasks.filter((task) => taskWorkStatus(task.status, task.publication) === 'BACKLOG');
   const openProposals = [...proposals].reverse().filter((proposal) => isOpenProposal(proposal.status));
   const maintainers = members
     .filter((member) => isMaintainerRole(member.role))
@@ -111,19 +123,28 @@ export function CampaignProject({
   // First saved paragraph of the description, shown in the hero so the project is
   // understood before the first screen ends. The full story stays in section 01.
   const storyExcerpt = firstStoryParagraph(project.descriptionMarkdown, project.tagline);
-  // The four prepared projects show their AI-generated reference image (exact slug
-  // map, static asset); every other project keeps its decorative scene.
-  const cover = generatedCover(project.slug);
-  const art = cover ? null : projectArt(project);
+  // A saved gallery's first image is the cover. Otherwise the four prepared projects
+  // show their AI-generated reference image (exact slug map, static asset) and every
+  // other project keeps its decorative scene, exactly as before.
+  const uploadedCover = images[0] ?? null;
+  const moreImages = images.length > 1;
+  const cover = uploadedCover ? null : generatedCover(project.slug);
+  const art = uploadedCover || cover ? null : projectArt(project);
   const tasksHref = `/p/${project.slug}/tasks`;
   // Public projects open the public task page (with the brief download); other
   // projects keep the workspace task page. The list links stay on the workspace.
   const taskHref = (taskId: string) =>
     isPublic ? `/projects/${project.slug}/tasks/${taskId}` : `/p/${project.slug}/tasks/${taskId}`;
   const proposalsHref = `/p/${project.slug}/proposals`;
-  // Section numbers follow what is actually rendered: public projects add help and capacity.
-  const sectionNumber = (index: number) => String(index).padStart(2, '0');
-  const activityIndex = isPublic ? 4 : 2;
+  // Section numbers follow what is actually rendered: a gallery beyond the cover adds
+  // one section after the story; public projects add help and capacity.
+  const sectionOrder = [
+    'story',
+    ...(moreImages ? ['images'] : []),
+    ...(isPublic ? ['help', 'capacity'] : []),
+    'activity',
+  ];
+  const sectionNumber = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2, '0');
 
   return (
     <main className={styles.page}>
@@ -157,9 +178,29 @@ export function CampaignProject({
         </div>
 
         <div className={styles.heroArt}>
-          <div className={styles.heroCover}>
-            {cover ? <GeneratedCover cover={cover} priority /> : art ? <ProjectScene {...art} /> : null}
-          </div>
+          {uploadedCover ? (
+            <a
+              href={mediaPreviewUrl(uploadedCover.id)}
+              target="_blank"
+              rel="noreferrer"
+              className={styles.heroCover}
+              style={{ display: 'block' }}
+              aria-label={`Open the cover image at full size in a new tab: ${uploadedCover.altText}`}
+            >
+              <img
+                src={mediaPreviewUrl(uploadedCover.id)}
+                alt={uploadedCover.altText}
+                style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                loading="eager"
+                decoding="async"
+              />
+            </a>
+          ) : (
+            <div className={styles.heroCover}>
+              {cover ? <GeneratedCover cover={cover} priority /> : art ? <ProjectScene {...art} /> : null}
+            </div>
+          )}
+          {uploadedCover?.caption.trim() ? <p className={styles.heroCaption}>{uploadedCover.caption}</p> : null}
         </div>
 
         <aside className={styles.snapshot} aria-label="Plan progress">
@@ -185,7 +226,7 @@ export function CampaignProject({
         <div className={styles.mainColumn}>
           <section className={styles.story} aria-labelledby="story-title">
             <div className={styles.sectionHeading}>
-              <span>{sectionNumber(1)}</span>
+              <span>{sectionNumber('story')}</span>
               <div>
                 <h2 id="story-title">{isPublic ? 'The story' : 'About this project'}</h2>
               </div>
@@ -206,10 +247,26 @@ export function CampaignProject({
             )}
           </section>
 
+          {moreImages ? (
+            <section aria-labelledby="images-title">
+              <div className={styles.sectionHeading}>
+                <span>{sectionNumber('images')}</span>
+                <div>
+                  <h2 id="images-title">Images</h2>
+                  <p>
+                    {plural(images.length - 1, 'more image')} saved by the maintainers, after the cover above. Each is
+                    described in its own words; a concept reference is marked as one.
+                  </p>
+                </div>
+              </div>
+              <ProjectMediaGallery images={images} projectName={project.name} omitCover />
+            </section>
+          ) : null}
+
           {isPublic ? (
             <section className={styles.help} aria-labelledby="help-title">
               <div className={styles.sectionHeading}>
-                <span>{sectionNumber(2)}</span>
+                <span>{sectionNumber('help')}</span>
                 <div>
                   <h2 id="help-title">How to help</h2>
                 </div>
@@ -257,7 +314,7 @@ export function CampaignProject({
           {isPublic ? (
             <section className={styles.capacity} aria-labelledby="capacity-title">
               <div className={styles.sectionHeading}>
-                <span>{sectionNumber(3)}</span>
+                <span>{sectionNumber('capacity')}</span>
                 <div>
                   <h2 id="capacity-title">Next decision</h2>
                 </div>
@@ -301,7 +358,7 @@ export function CampaignProject({
 
           <section className={styles.activity} aria-labelledby="activity-title">
             <div className={styles.sectionHeading}>
-              <span>{sectionNumber(activityIndex)}</span>
+              <span>{sectionNumber('activity')}</span>
               <div>
                 <h2 id="activity-title">Activity</h2>
               </div>
@@ -336,7 +393,7 @@ export function CampaignProject({
                 <h3>Open tasks</h3>
                 <span>
                   {openTasks.length}
-                  {openTasks.length > 0 ? ` · ${readyTasks.length} ready · ${backlogTasks.length} in backlog` : ''}
+                  {openTasks.length > 0 ? ` · ${readyTasks.length} ready · ${backlogTasks.length} in backlog${unpublishedTasks.length ? ` · ${unpublishedTasks.length} awaiting publication` : ''}` : ''}
                 </span>
                 <Link href={tasksHref}>All tasks</Link>
               </div>
@@ -344,7 +401,7 @@ export function CampaignProject({
                 <ul className={styles.rows}>
                   {openTasks.map((task) => (
                     <li key={task.id}>
-                      <StatusDot kind="task" status={task.status} />
+                      <StatusDot kind="task" status={taskWorkStatus(task.status, task.publication)} />
                       <div>
                         <Link href={taskHref(task.id)}>{task.title}</Link>
                         <TaskPublicationStatus publication={task.publication ?? null} />
@@ -352,7 +409,7 @@ export function CampaignProject({
                           {plural(task.acceptanceCriteria.length, 'criterion', 'criteria')} · rev {task.revision}
                         </p>
                       </div>
-                      <StatusTag kind="task" status={task.status} />
+                      <StatusTag kind="task" status={taskWorkStatus(task.status, task.publication)} />
                     </li>
                   ))}
                 </ul>
@@ -417,8 +474,12 @@ export function CampaignProject({
                 <>
                   <div>
                     <dt>Public repository</dt>
-                    <dd>{repository ? <a href={repository.htmlUrl} className="td-link break-all">{repository.fullName}</a> : REPOSITORY_NOT_RECORDED}</dd>
+                    <dd>{repository ? <a href={repository.htmlUrl} className="break-all underline underline-offset-4 hover:text-[var(--accent-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{repository.fullName}</a> : REPOSITORY_NOT_RECORDED}</dd>
                   </div>
+                  {repository ? <div>
+                    <dt>Repository license</dt>
+                    <dd>{repository.licenseSpdx ?? 'Not detected'}</dd>
+                  </div> : null}
                 </>
               ) : null}
               <div>

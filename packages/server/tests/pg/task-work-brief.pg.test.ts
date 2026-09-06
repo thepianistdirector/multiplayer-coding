@@ -46,7 +46,7 @@ describe.skipIf(!PG_ENABLED)('saved task work brief pg', () => {
   });
 
   it('reads the saved task fields and returns stable Markdown without protocol metadata', async () => {
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_owner',
       projectInput('field-atlas', { name: 'Field **Atlas**', category: 'civic' }),
     );
@@ -80,7 +80,7 @@ describe.skipIf(!PG_ENABLED)('saved task work brief pg', () => {
     [null, 'No repository ID is saved in this task revision.'],
     ['repo_different', 'The saved task repository ID differs from this connection.'],
   ])('ordinary connected repository task brief pg preserves saved ID %s and current location', async (repositoryId, label) => {
-    const project = await harness.app.createProject('usr_owner', projectInput('connected-brief'));
+    const project = await harness.app.createSeedProject('usr_owner', projectInput('connected-brief'));
     const task = await harness.app.createTask('usr_owner', project.id, { ...fields, repositoryId });
     await harness.owner.query(`INSERT INTO repositories (
       id, project_id, name, external_id, created_at, provider, installation_id,

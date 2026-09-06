@@ -1,0 +1,185 @@
+{
+  "checks": [
+    {
+      "route": "/projects/manyfold-lands",
+      "width": 1440,
+      "images": 1
+    },
+    {
+      "route": "/projects/drift-concord",
+      "width": 1440,
+      "images": 1
+    },
+    {
+      "route": "/projects/wonder-relay",
+      "width": 1440,
+      "images": 1
+    },
+    {
+      "route": "/projects/context-harbor",
+      "width": 1440,
+      "images": 1
+    },
+    {
+      "route": "/projects/intent-relay",
+      "width": 1440,
+      "images": 1
+    },
+    {
+      "route": "/projects/rehearsal-worlds",
+      "width": 1440,
+      "images": 1
+    },
+    {
+      "route": "/projects/folio-commons",
+      "width": 1440,
+      "images": 1
+    },
+    {
+      "route": "/projects/compute-commons",
+      "width": 1440,
+      "images": 1
+    },
+    {
+      "route": "/projects/renewal-engine",
+      "width": 1440,
+      "images": 1
+    },
+    {
+      "route": "/projects/matter-commons",
+      "width": 1440,
+      "images": 1
+    },
+    {
+      "route": "/projects/commonwild",
+      "width": 1440,
+      "images": 1
+    },
+    {
+      "route": "/projects/story-editor",
+      "width": 1440,
+      "images": 0
+    },
+    {
+      "route": "/projects/manyfold-lands",
+      "width": 390,
+      "images": 1
+    },
+    {
+      "route": "/projects/drift-concord",
+      "width": 390,
+      "images": 1
+    },
+    {
+      "route": "/projects/wonder-relay",
+      "width": 390,
+      "images": 1
+    },
+    {
+      "route": "/projects/context-harbor",
+      "width": 390,
+      "images": 1
+    },
+    {
+      "route": "/projects/intent-relay",
+      "width": 390,
+      "images": 1
+    },
+    {
+      "route": "/projects/rehearsal-worlds",
+      "width": 390,
+      "images": 1
+    },
+    {
+      "route": "/projects/folio-commons",
+      "width": 390,
+      "images": 1
+    },
+    {
+      "route": "/projects/compute-commons",
+      "width": 390,
+      "images": 1
+    },
+    {
+      "route": "/projects/renewal-engine",
+      "width": 390,
+      "images": 1
+    },
+    {
+      "route": "/projects/matter-commons",
+      "width": 390,
+      "images": 1
+    },
+    {
+      "route": "/projects/commonwild",
+      "width": 390,
+      "images": 1
+    },
+    {
+      "route": "/projects/story-editor",
+      "width": 390,
+      "images": 0
+    },
+    {
+      "route": "/projects/manyfold-lands",
+      "width": 320,
+      "images": 1
+    },
+    {
+      "route": "/projects/drift-concord",
+      "width": 320,
+      "images": 1
+    },
+    {
+      "route": "/projects/wonder-relay",
+      "width": 320,
+      "images": 1
+    },
+    {
+      "route": "/projects/context-harbor",
+      "width": 320,
+      "images": 1
+    },
+    {
+      "route": "/projects/intent-relay",
+      "width": 320,
+      "images": 1
+    },
+    {
+      "route": "/projects/rehearsal-worlds",
+      "width": 320,
+      "images": 1
+    },
+    {
+      "route": "/projects/folio-commons",
+      "width": 320,
+      "images": 1
+    },
+    {
+      "route": "/projects/compute-commons",
+      "width": 320,
+      "images": 1
+    },
+    {
+      "route": "/projects/renewal-engine",
+      "width": 320,
+      "images": 1
+    },
+    {
+      "route": "/projects/matter-commons",
+      "width": 320,
+      "images": 1
+    },
+    {
+      "route": "/projects/commonwild",
+      "width": 320,
+      "images": 1
+    },
+    {
+      "route": "/projects/story-editor",
+      "width": 320,
+      "images": 0
+    }
+  ],
+  "errors": []
+}

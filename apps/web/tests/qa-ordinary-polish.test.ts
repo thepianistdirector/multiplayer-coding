@@ -19,7 +19,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
-vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ inbox: mocks.inbox, listFollowedPublicProjects: async () => [] }) }));
+vi.mock('../lib/app-instance', () => ({
+  getApp: async () => ({ inbox: mocks.inbox, listFollowedPublicProjects: async () => [] }),
+}));
 vi.mock('../lib/scoped', () => ({
   listActorProjects: mocks.projects,
   listPersonalRunners: mocks.runners,

@@ -245,3 +245,67 @@ describe('ordinary connected repository task brief', () => {
     expect(JSON.stringify({ tasks: db.tasks, publications: db.taskPublications, entries: db.taskPublicationEntries })).toBe(frozen);
   });
 });
+
+describe('structured planning work brief', () => {
+  const pin = 'a'.repeat(40);
+  const preferred = { provider: 'fixture-a', model: 'preferred', effort: 'high' as const };
+  const fallback = { provider: 'fixture-b', model: 'fallback', effort: 'medium' as const };
+  const planning: NonNullable<Task['planningRequirements']> = {
+    schemaVersion: 1,
+    repository: { connectionId: 'repo_field_atlas', baseBranch: 'release/field-atlas', baseSha: pin },
+    models: { recommended: preferred, fallback, allowed: [preferred, fallback] },
+    deliverable: { kind: 'reviewed_document', description: '  Preserve exact text\r\n``````\n## saved heading 🧭  ' },
+    verification: {
+      automated: { commands: ['pnpm test -- --first', 'pnpm typecheck'], notApplicableReason: null },
+      manual: { steps: ['Walk through the first session.\r\nRecord every result.'], evidence: ['Attach the role notes.'], notApplicableReason: null },
+    },
+    acceptanceWorkflow: ['Contributor maps criteria to evidence.', 'Maintainer repeats material checks and records acceptance.'],
+    requiredSkills: [{ name: 'Field notes', repositoryUrl: 'https://example.test/skills', commitSha: pin, path: 'field/SKILL.md', downloadUrl: `https://example.test/raw/${pin}/field/SKILL.md` }],
+  };
+  const observations: NonNullable<Task['planningSourceEvidence']> = {
+    repository: { projectId: project.id, connectionId: 'repo_field_atlas', repositoryUrl: 'https://example.test/atlas', visibility: 'PUBLIC', baseBranch: 'release/field-atlas', baseSha: pin, observedAt: 1_800_000_000_123 },
+    skills: planning.requiredSkills.map(({ name: _name, ...skill }) => ({ ...skill, observedAt: 1_800_000_000_456 })),
+  };
+  function jsonBlocks(markdown: string): unknown[] {
+    const blocks: unknown[] = [];
+    const lines = markdown.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const match = /^(`{3,})json$/.exec(lines[i]!);
+      if (!match) continue;
+      const saved: string[] = [];
+      while (++i < lines.length && lines[i] !== match[1]) saved.push(lines[i]!);
+      expect(lines[i]).toBe(match[1]);
+      blocks.push(JSON.parse(saved.join('\n')));
+    }
+    return blocks;
+  }
+  it('exports every planning field and saved observation exactly, with safe fences and no source or model attestation', () => {
+    const savedTask = { ...task, planningRequirements: structuredClone(planning), planningSourceEvidence: structuredClone(observations) };
+    const before = JSON.stringify(savedTask);
+    const brief = createTaskWorkBrief(project, savedTask);
+    expect(jsonBlocks(brief.markdown)).toEqual([planning, observations]);
+    expect(brief.planning).toEqual({ requirements: planning, sourceEvidence: observations });
+    expect(brief.markdown).toContain('not a fresh source check');
+    expect(brief.markdown).not.toContain('Obtain the repository location');
+    expect(brief.markdown).toContain('does not create or approve a review, attest an executed model, report completed checks, or establish execution readiness');
+    expect(brief.markdown).toContain('```````json\n');
+    expect(brief.markdown).not.toContain('\n## saved heading');
+    brief.planning!.requirements.acceptanceWorkflow.reverse();
+    brief.planning!.sourceEvidence!.skills[0]!.observedAt = 0;
+    expect(JSON.stringify(savedTask)).toBe(before);
+  });
+  it('shows missing observations as JSON null without inventing timestamps or dropping incomplete draft text', () => {
+    const incomplete = { ...planning, repository: null, models: null, acceptanceWorkflow: [] };
+    const brief = createTaskWorkBrief(project, { ...task, planningRequirements: incomplete, planningSourceEvidence: null });
+    expect(jsonBlocks(brief.markdown)).toEqual([incomplete, null]);
+    expect(brief.planning!.sourceEvidence).toBeNull();
+    expect(brief.markdown).not.toContain('observedAt');
+  });
+  it('leaves absent and explicit-null legacy briefs byte-identical and adds no structured projection', () => {
+    const absent = createTaskWorkBrief(project, task);
+    const explicitNull = createTaskWorkBrief(project, { ...task, planningRequirements: null, planningSourceEvidence: null });
+    expect(explicitNull).toEqual(absent);
+    expect(explicitNull).not.toHaveProperty('planning');
+    expect(explicitNull.markdown).not.toContain('## Saved structured planning requirements');
+  });
+});

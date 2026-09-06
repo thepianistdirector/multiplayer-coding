@@ -70,7 +70,7 @@ describe('ordinary followed project published plan preview', () => {
     const app = new MultiplayerApp();
     await app.createSeedUser({ id: 'owner', email: 'activity-owner@local.test', username: 'activity_owner', displayName: 'Owner', password: 'password123' });
     await app.createSeedUser({ id: 'viewer', email: 'activity-viewer@local.test', username: 'activity_viewer', displayName: 'Viewer', password: 'password123' });
-    const saved = await app.createProject('owner', { name: 'Activity fixture', slug: 'activity-fixture', tagline: 'Local only', descriptionMarkdown: 'Fixture', kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: null });
+    const saved = await app.createSeedProject('owner', { name: 'Activity fixture', slug: 'activity-fixture', tagline: 'Local only', descriptionMarkdown: 'Fixture', kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: null });
     await app.followProject('viewer', saved.id);
     expect(await app.listActorProjects('viewer')).toEqual([]);
     const first = await app.listFollowedPublicProjects('viewer'); expect(first.map(p => p.id)).toEqual([saved.id]);

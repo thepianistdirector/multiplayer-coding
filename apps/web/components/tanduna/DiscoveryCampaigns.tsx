@@ -1,11 +1,13 @@
 import React from 'react';
 import Link from 'next/link';
 import type { JamSummary, Project, ScopedProposalView } from '@multiplayer/server';
+import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { StatusTag, Tag } from './Tag';
 import { capacitySlider, exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
+import type { ProjectMedia } from '../../lib/project-media-form';
 import { CROWDFUNDING_STATE, formatDate, kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
 
@@ -20,8 +22,11 @@ export type DiscoveryFeaturedCampaign = DiscoveryFeaturedProject;
 /*
  * Cover illustrations
  *
- * The four prepared projects with an AI-generated reference image (an exact slug
- * map in GeneratedCover) show that picture. Every other project gets one of six
+ * A project whose maintainers saved images shows the first of them as its cover,
+ * with their own alt text and caption, marked as a concept reference only when
+ * they marked it so (see DiscoveryProjectCover). Without a saved cover, the
+ * prepared projects with an AI-generated reference image (an exact slug map in
+ * GeneratedCover) show that picture. Every other project gets one of six
  * conceptual scenes: a playable colony, a
  * developer workshop, a collaborative sprite canvas, an orbital map, a data signal
  * mesh and a field atlas. The scene is scored from the project's own words. Words in
@@ -154,27 +159,47 @@ export function ProjectScene({ scene, variant }: { scene: SceneName; variant: Sc
 }
 
 /**
- * One project's cover: the reference image when the slug has one, else the
- * decorative scene. `note` adds the scene's corner label; the reference image
- * carries its own caption. `priority` loads the picture eagerly for the featured stage.
+ * One project's cover: the saved image when the maintainers chose one, else the
+ * reference image when the slug has one, else the decorative scene. The saved
+ * image falls back to that same art if it cannot be served. `note` adds the
+ * scene's corner label; the reference image carries its own caption. `priority`
+ * loads the picture eagerly for the featured stage.
  */
 function ProjectCover({
   project,
+  media = null,
   priority = false,
   note = false,
 }: {
   project: Pick<Project, 'slug' | 'name' | 'category' | 'tagline'>;
+  /** The first saved image, when the page supplied one for this project. */
+  media?: ProjectMedia | null;
   priority?: boolean;
   note?: boolean;
 }) {
   const cover = generatedCover(project.slug);
-  if (cover) return <GeneratedCover cover={cover} priority={priority} />;
-  return (
+  const art = cover ? (
+    <GeneratedCover cover={cover} priority={priority} />
+  ) : (
     <>
       <ProjectScene {...projectArt(project)} />
       {note ? <span className={styles.coverNote}>Concept illustration</span> : null}
     </>
   );
+  // Keyed by media id so a cover that failed earlier is tried again when it comes back after another one.
+  if (media) return <DiscoveryProjectCover key={media.id} media={media} priority={priority} showCaption={note} fallback={art} />;
+  return art;
+}
+
+/**
+ * The cover link is decorative when it only repeats the generated or scene art,
+ * and it is never a tab stop; the title link is the keyboard route. When the
+ * maintainers chose a cover, its alt text, caption, reference label and any
+ * unavailable status are their words, so the link stays in the reading order
+ * for assistive technology.
+ */
+function coverLinkA11y(media: ProjectMedia | null): { 'aria-hidden'?: 'true'; tabIndex: -1 } {
+  return media ? { tabIndex: -1 } : { 'aria-hidden': 'true', tabIndex: -1 };
 }
 
 /** The declared SPDX identifier, or the plain fact that none was declared. Never inferred from kind or visibility. */
@@ -211,6 +236,7 @@ export function DiscoveryCampaigns({
   filters,
   jams,
   viewer,
+  covers = {},
 }: {
   /** Every PUBLIC result, independent of kind and license. None is a token campaign. */
   publicProjects: Project[];
@@ -222,7 +248,11 @@ export function DiscoveryCampaigns({
   filters: ExploreFilters;
   jams: JamSummary[];
   viewer: boolean;
+  /** The first saved image per project id, as the page read it; null or absent means no saved cover. */
+  covers?: Record<string, ProjectMedia | null>;
 }) {
+  const coverFor = (project: Pick<Project, 'id'>): ProjectMedia | null =>
+    Object.prototype.hasOwnProperty.call(covers, project.id) ? (covers[project.id] ?? null) : null;
   const filtered = Boolean(filters.q || filters.kind || filters.category);
   const resultCount = publicProjects.length + otherProjects.length;
   const remaining = featured
@@ -326,10 +356,9 @@ export function DiscoveryCampaigns({
           <Link
             href={`/projects/${featured.project.slug}`}
             className={styles.stageCover}
-            aria-hidden="true"
-            tabIndex={-1}
+            {...coverLinkA11y(coverFor(featured.project))}
           >
-            <ProjectCover project={featured.project} priority note />
+            <ProjectCover project={featured.project} media={coverFor(featured.project)} priority note />
           </Link>
           {/*
             Identity, tagline and the primary action come first in DOM and on screen
@@ -401,10 +430,9 @@ export function DiscoveryCampaigns({
                 <Link
                   href={`/projects/${project.slug}`}
                   className={styles.cardCover}
-                  aria-hidden="true"
-                  tabIndex={-1}
+                  {...coverLinkA11y(coverFor(project))}
                 >
-                  <ProjectCover project={project} />
+                  <ProjectCover project={project} media={coverFor(project)} />
                 </Link>
                 <div className={styles.cardBody}>
                   <p className={styles.cardMeta}>
@@ -453,7 +481,7 @@ export function DiscoveryCampaigns({
             {otherProjects.map((project) => (
               <article key={project.id} className={styles.otherCard}>
                 <div className={styles.otherCover}>
-                  <ProjectCover project={project} />
+                  <ProjectCover project={project} media={coverFor(project)} />
                 </div>
                 <div className={styles.otherBody}>
                   <div className={styles.otherTags}>

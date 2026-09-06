@@ -1,0 +1,163 @@
+{
+  "scope": "Actual Codex client against real MCP handler and disposable local PostgreSQL; explicit fixture identity, no Supabase production login",
+  "projectId": "prj_b5af5140421ef0e23d9c61b9be5a4597",
+  "slug": "mcp-wave-1788649446626",
+  "pollId": "prp_544f161518be81ad025380c5f5d612e2",
+  "publicationId": "tpub_4a3b1a95c4828718aa8573e06547a1e3",
+  "licenseSpdx": null,
+  "revision": 2,
+  "waves": [
+    {
+      "id": "wave_beb60500ac2c6f8a4ef97b40e03e11f3",
+      "name": "Welcome copy",
+      "taskIds": [
+        "tsk_bd80df642184ad670c60f7da8556e648"
+      ]
+    },
+    {
+      "id": "wave_5132bb364f01bd36411dc4605ee71032",
+      "name": "Guide",
+      "taskIds": [
+        "tsk_a900b479601b2a9ad89af7bbf98de0a9"
+      ]
+    }
+  ],
+  "publicationStatus": "SUBMITTED",
+  "reviewStatus": "PENDING",
+  "snapshotHash": "d9be819205a04e764c62157dbeba78091c2ef658e853c65c6f0a30dacb7d8dd8",
+  "schemaVersion": 2,
+  "publishedPlans": 0,
+  "publicTasks": 0,
+  "calls": [
+    {
+      "file": "codex-mcp-wave-client-approval-stop.jsonl",
+      "runId": "01a073d0-9d6e-7a62-a019-2a0261548c05",
+      "calls": [
+        {
+          "tool": "tanduna.projects.search",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.projects.create",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.projects.get",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.proposals.list",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.tasks.list",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.tasks.create",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.tasks.create",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.proposals.create",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.task_plans.get_draft",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.proposals.get",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.task_plans.save_draft",
+          "status": "failed",
+          "error": {
+            "message": "MCP tool call requires approval, but approval policy is never"
+          }
+        }
+      ]
+    },
+    {
+      "file": "codex-mcp-wave-continued.jsonl",
+      "runId": "01a073d3-9283-7391-99f6-21196382d04a",
+      "calls": [
+        {
+          "tool": "tanduna.projects.get",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.tasks.get",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.task_plans.get_draft",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.proposals.get",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.tasks.get",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.task_plans.save_draft",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.task_plans.get_draft",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.task_plans.save_draft",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.task_plans.get_draft",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.task_plans.submit_draft",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.task_plans.list_published",
+          "status": "completed",
+          "error": null
+        },
+        {
+          "tool": "tanduna.task_plans.get_draft",
+          "status": "completed",
+          "error": null
+        }
+      ]
+    }
+  ],
+  "clientPermission": "Invocation-only explicit approval for save_draft on the localhost fixture; existing read-only execution sandbox and Tanduna controls unchanged. Initial never-policy refusal was not a server write."
+}

@@ -33,7 +33,10 @@ describe('analytics configuration', () => {
 
   it.each([
     [{ ANALYTICS_MODE: 'posthog', POSTHOG_PROJECT_TOKEN: 'phc_fixture' }, 'POSTHOG_HOST'],
-    [{ ANALYTICS_MODE: 'posthog', POSTHOG_HOST: 'https://eu.i.posthog.com' }, 'POSTHOG_PROJECT_TOKEN'],
+    [
+      { ANALYTICS_MODE: 'posthog', POSTHOG_HOST: 'https://eu.i.posthog.com' },
+      'POSTHOG_PROJECT_TOKEN',
+    ],
   ] as const)('rejects incomplete PostHog configuration %#', (env, missingKey) => {
     expect(() => loadConfig(env)).toThrow(`ANALYTICS_MODE=posthog requires ${missingKey}`);
   });
@@ -44,15 +47,18 @@ describe('analytics configuration', () => {
     );
   });
 
-  it.each(['posthog.example', 'ftp://posthog.example', ''])('rejects invalid PostHog host %j', (host) => {
-    expect(() =>
-      loadConfig({
-        ANALYTICS_MODE: 'posthog',
-        POSTHOG_HOST: host,
-        POSTHOG_PROJECT_TOKEN: 'phc_fixture',
-      }),
-    ).toThrow(host ? 'POSTHOG_HOST must be an absolute HTTP(S) URL' : 'requires POSTHOG_HOST');
-  });
+  it.each(['posthog.example', 'ftp://posthog.example', ''])(
+    'rejects invalid PostHog host %j',
+    (host) => {
+      expect(() =>
+        loadConfig({
+          ANALYTICS_MODE: 'posthog',
+          POSTHOG_HOST: host,
+          POSTHOG_PROJECT_TOKEN: 'phc_fixture',
+        }),
+      ).toThrow(host ? 'POSTHOG_HOST must be an absolute HTTP(S) URL' : 'requires POSTHOG_HOST');
+    },
+  );
 
   it.each(['0', '-1', '1.5', 'not-a-number', String(MAX_ANALYTICS_TIMEOUT_MS + 1)])(
     'rejects an unbounded or invalid timeout %s',

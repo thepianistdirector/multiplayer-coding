@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { FollowedProjects } from '../../components/tanduna/FollowedProjects';
 import { AppNavLinks } from '../../components/tanduna/AppNav';
+import { FollowedProjects } from '../../components/tanduna/FollowedProjects';
 import { Empty } from '../../components/tanduna/Empty';
 import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
 import { Icon } from '../../components/tanduna/Icon';

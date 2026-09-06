@@ -1,0 +1,53 @@
+{
+  "commit": "93a9c89",
+  "gitSourceFilesCompared": 336,
+  "flatFiles": 341,
+  "uploadFiles": 234,
+  "packedEntries": 109,
+  "reconstructedFilesWithoutPackagingHelpers": 341,
+  "r18ConfigurationParity": [
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "tsconfig.json",
+    "tailwind.config.ts"
+  ],
+  "r18MaterializerParity": true,
+  "changedSourcePaths": [
+    "apps/web/app/p/[projectSlug]/layout.tsx",
+    "apps/web/app/p/[projectSlug]/page.tsx",
+    "apps/web/app/p/[projectSlug]/tasks/[taskId]/page.tsx",
+    "apps/web/app/projects/[projectSlug]/tasks/[taskId]/page.tsx",
+    "apps/web/components/tanduna/ProjectNav.tsx",
+    "apps/web/components/tanduna/ProjectNavigation.tsx",
+    "apps/web/components/tanduna/ProjectOverviewPresentation.tsx",
+    "apps/web/components/tanduna/PublicTaskBrief.tsx",
+    "apps/web/components/tanduna/TaskPrerequisites.tsx",
+    "apps/web/components/tanduna/TaskPublicationStatus.tsx",
+    "apps/web/lib/task-prerequisites.ts",
+    "apps/web/tests/project-overview-presentation.test.ts",
+    "apps/web/tests/task-prerequisites.test.ts"
+  ],
+  "testsIntentionallyOmitted": [
+    "apps/web/tests/project-overview-presentation.test.ts",
+    "apps/web/tests/task-prerequisites.test.ts"
+  ],
+  "mappedProductDelta": [
+    "app/p/[projectSlug]/layout.tsx",
+    "app/p/[projectSlug]/page.tsx",
+    "app/p/[projectSlug]/tasks/[taskId]/page.tsx",
+    "app/projects/[projectSlug]/tasks/[taskId]/page.tsx",
+    "components/tanduna/ProjectNav.tsx",
+    "components/tanduna/ProjectNavigation.tsx",
+    "components/tanduna/ProjectOverviewPresentation.tsx",
+    "components/tanduna/PublicTaskBrief.tsx",
+    "components/tanduna/TaskPrerequisites.tsx",
+    "components/tanduna/TaskPublicationStatus.tsx",
+    "lib/task-prerequisites.ts"
+  ],
+  "independentlyReviewedSourceParity": true,
+  "excludedUploadOrReconstructedPaths": [],
+  "installCommand": "node materialize-workspace.mjs && corepack pnpm install --frozen-lockfile",
+  "buildCommand": "corepack pnpm build",
+  "result": "PASS"
+}

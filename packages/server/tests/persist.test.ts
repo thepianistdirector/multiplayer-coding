@@ -167,7 +167,7 @@ describe('legacy OWNER-role invites', () => {
       displayName: 'Inv',
       password: 'password123',
     });
-    const project = await app.createProject(owner.id, {
+    const project = await app.createSeedProject(owner.id, {
       name: 'Legacy',
       slug: 'legacy-proj',
       tagline: 't',
@@ -253,7 +253,7 @@ describe('invite bearer persistence', () => {
       displayName: 'Invitee',
       password: 'password123',
     });
-    const project = await app.createProject(owner.id, {
+    const project = await app.createSeedProject(owner.id, {
       name: 'Persist',
       slug: 'persist-invite',
       tagline: 't',

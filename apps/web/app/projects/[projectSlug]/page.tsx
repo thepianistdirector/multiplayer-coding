@@ -85,6 +85,7 @@ export default async function PublicProjectPage({
     loadOrNotFound(() => getProjectCampaignContent(app, projectSlug, viewerId)),
   ]);
   const repository = await loadOrNotFound(() => app.getProjectRepositoryConnection(projectSlug, viewerId));
+  const images = await loadOrNotFound(() => app.listProjectMedia(projectSlug, viewerId));
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   // Every public project gets the public presentation and its theoretical proposal
   // preview, whatever its kind or license; that presentation is not a crowdfunding
@@ -104,6 +105,7 @@ export default async function PublicProjectPage({
     join={join}
     follow={follow}
     campaign={{
+      images,
       repository: repository ? { htmlUrl: repository.htmlUrl, fullName: repository.fullName, licenseSpdx: repository.licenseSpdx } : null,
       project, tasks, releases, proposals, members, channels, storySections, relatedLinks: links, capacityProposal,
       membershipLabel: membership ? `Member as ${roleLabel(membership.role)}` : null,

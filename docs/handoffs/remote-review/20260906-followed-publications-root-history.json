@@ -1,0 +1,33 @@
+{
+  "checks": [
+    "Segmented Swedish-locale Home 1440 visit 0",
+    "Segmented Swedish-locale Home 1440 visit 1",
+    "Segmented Swedish-locale Home 1440 visit 2",
+    "Segmented Swedish-locale Home 1440 visit 3",
+    "Segmented Swedish-locale Home 1440 visit 4",
+    "Segmented Swedish-locale Home 1440 visit 5",
+    "Home Explore Back 1440 0",
+    "Home Explore Back 1440 1",
+    "Segmented Swedish-locale Home 390 visit 0",
+    "Segmented Swedish-locale Home 390 visit 1",
+    "Segmented Swedish-locale Home 390 visit 2",
+    "Segmented Swedish-locale Home 390 visit 3",
+    "Segmented Swedish-locale Home 390 visit 4",
+    "Segmented Swedish-locale Home 390 visit 5",
+    "Home Explore Back 390 0",
+    "Home Explore Back 390 1",
+    "Segmented Swedish-locale Home 320 visit 0",
+    "Segmented Swedish-locale Home 320 visit 1",
+    "Segmented Swedish-locale Home 320 visit 2",
+    "Segmented Swedish-locale Home 320 visit 3",
+    "Segmented Swedish-locale Home 320 visit 4",
+    "Segmented Swedish-locale Home 320 visit 5",
+    "Home Explore Back 320 0",
+    "Home Explore Back 320 1",
+    "Visible JavaScript-disabled Swedish-locale Home 1440",
+    "Visible JavaScript-disabled Swedish-locale Home 390",
+    "Visible JavaScript-disabled Swedish-locale Home 320"
+  ],
+  "errors": [],
+  "consoleErrors": []
+}

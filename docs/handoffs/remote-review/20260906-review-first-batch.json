@@ -1,0 +1,70 @@
+{
+  "observedAt": "2026-09-06T03:39:57.933Z",
+  "identity": [
+    {
+      "current_user": "app_user",
+      "current_database": "postgres",
+      "database_time": "2026-09-06T03:39:57.672Z"
+    }
+  ],
+  "publications": [
+    {
+      "id": "tpub_834d8d9e8f1f7bcd9d628314f6bbdcc6",
+      "status": "SUBMITTED",
+      "review_status": "CHANGES_REQUESTED",
+      "review_reason": null,
+      "summary": "The 48-task roadmap broadly matches the publication option and preserves human approval boundaries. Resolve the save dependency contradiction before publication. No malicious instructions, credential collection, exfiltration, concealed external actions or reviewer redirection were identified in the supplied text.",
+      "limitations": "[\"Review covered only the supplied text. No tools, files, browsing, delegation, execution or tests were used.\", \"This is not a code audit or operational verification; implementation feasibility, asset rights, runtime behavior and available test environments remain unverified.\", \"The six legacy tasks were not supplied, so completeness of their scope replacement could not be assessed.\", \"All task modelRequirement values are null. No task-specific model constraints are stated; the echoed requested model is not an attestation of runtime model identity.\"]",
+      "findings": "[{\"detail\": \"CW-020 requires save actions, but CW-021 first implements save/load and explicitly depends on CW-020 being merged with accepted evidence. CW-016 also refers to an available host save before that implementation exists. Resolve this implicit dependency cycle: defer save UI integration and available-save claims to CW-022/CW-023 with explicit acceptance criteria, or split and move the save foundation earlier and update the dependencies. Do not accept a placeholder save action as completed behavior.\", \"taskId\": \"tsk_794d3283004a15dbba437ad26f26ab30\", \"category\": \"dependencies\", \"severity\": \"blocking\"}, {\"detail\": \"CW-007 assumes a navigable greybox with every primary location, while CW-003 provides only a boot-to-menu shell and CW-026 later replaces an assumed greybox. Assign an explicit earlier owner for assembling the playable map and wiring menu, player, simulation and world presentation, with suitable allowed paths and a boot-to-interaction acceptance check.\", \"taskId\": \"tsk_535c62975bcb4919c1761c884f3c1ec3\", \"category\": \"clarity\", \"severity\": \"advisory\"}, {\"detail\": \"CW-011 pollinator work is not a transitive prerequisite of CW-029 or subsequent release gates. Clarify whether ordered waves impose completion barriers; otherwise add CW-011 to the integration gate dependencies and include a planting-to-pollination scenario so the advertised ecological feature cannot be omitted from acceptance.\", \"taskId\": \"tsk_4b62e53249d223ab80f2156df598daaa\", \"category\": \"dependencies\", \"severity\": \"advisory\"}, {\"detail\": \"The body permits recruitment 'when available' and requires implementing a correction, while acceptance requires observed and follow-up sessions but permits a no-change decision. Align these statements: explicitly keep the gate pending when participants are unavailable, define the minimum session evidence in CW-001, and permit an evidenced no-change decision consistently in both body and criteria.\", \"taskId\": \"tsk_376cc12f0533f4f781235b3c85ed750d\", \"category\": \"acceptance\", \"severity\": \"advisory\"}, {\"detail\": \"CW-035 calls for moving definitions and removing duplicated built-ins, but its allowed paths omit the original data directories introduced earlier, including data/plants/, data/pieces/ and data/storylets/. During the stated path-ratification workflow, enumerate the migration sources and authorize their edits or explicitly defer removal to a separately scoped task.\", \"taskId\": \"tsk_9eaa2afe56ae2619db7a0275cc70236d\", \"category\": \"scope\", \"severity\": \"advisory\"}]"
+    },
+    {
+      "id": "tpub_f0791b3ef85df65ed833a4ecb5d9d8a1",
+      "status": "SUBMITTED",
+      "review_status": "FAILED",
+      "review_reason": "timeout",
+      "summary": null,
+      "limitations": null,
+      "findings": null
+    },
+    {
+      "id": "tpub_4d4edbabba4c36a863ecd0fc258aae6a",
+      "status": "SUBMITTED",
+      "review_status": "PENDING",
+      "review_reason": "disabled",
+      "summary": null,
+      "limitations": null,
+      "findings": null
+    },
+    {
+      "id": "tpub_c320e83c7d0f5bb14f79571658c8171b",
+      "status": "SUBMITTED",
+      "review_status": "PENDING",
+      "review_reason": "disabled",
+      "summary": null,
+      "limitations": null,
+      "findings": null
+    }
+  ],
+  "projects": [
+    {
+      "id": "prj_concept_commonwild",
+      "slug": "commonwild",
+      "visibility": "PUBLIC"
+    },
+    {
+      "id": "prj_concept_lore_commons",
+      "slug": "lore-commons",
+      "visibility": "PUBLIC"
+    },
+    {
+      "id": "prj_concept_patchwork_studio",
+      "slug": "patchwork-studio",
+      "visibility": "PUBLIC"
+    },
+    {
+      "id": "prj_concept_motion_foundry",
+      "slug": "motion-foundry",
+      "visibility": "PUBLIC"
+    }
+  ]
+}

@@ -129,7 +129,8 @@ describe('ordinary Codex task publication review', () => {
         kind: 'fixture',
         source: 'codex_cli',
         requestedModel: 'gpt-6-astra',
-        requestedEffort: 'high',
+        requestedEffort: 'low',
+        requestedServiceTier: 'default',
         observedModel: null,
         runId: 'fixture-cli-thread',
         cliVersion: 'codex-cli 0.153.4',
@@ -185,7 +186,8 @@ describe('ordinary Codex task publication review', () => {
       expect(input.args).toEqual(
         expect.arrayContaining([
           'forced_login_method="chatgpt"',
-          'model_reasoning_effort="high"',
+          'model_reasoning_effort="low"',
+          'service_tier="default"',
           'features.shell_tool=false',
           'features.hooks=false',
           'features.plugins=false',

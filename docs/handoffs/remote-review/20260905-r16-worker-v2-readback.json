@@ -1,0 +1,61 @@
+{
+  "projectId": "prj_b5af5140421ef0e23d9c61b9be5a4597",
+  "slug": "mcp-wave-1788649446626",
+  "publicationId": "tpub_4a3b1a95c4828718aa8573e06547a1e3",
+  "pollId": "prp_544f161518be81ad025380c5f5d612e2",
+  "snapshotHash": "d9be819205a04e764c62157dbeba78091c2ef658e853c65c6f0a30dacb7d8dd8",
+  "status": "REVIEWED",
+  "review": {
+    "scope": "TEXTUAL_PREPUBLICATION_REVIEW",
+    "status": "PASSED",
+    "summary": "The supplied text is suitable for publication. Both tasks match the proposed documentation scope, and the explicit dependency preserves their order. Neither task specifies a model requirement. No blocking scope or reviewer-redirection issues were identified.",
+    "evidence": {
+      "kind": "provider",
+      "runId": "01a073d5-774c-7770-8ab1-0fd27ad4e11a",
+      "usage": {
+        "inputTokens": 9445,
+        "outputTokens": 563,
+        "cachedInputTokens": 0
+      },
+      "source": "codex_cli",
+      "reviewer": "TANDUNA_CODEX_PROCESS",
+      "startedAt": 1788649764614,
+      "cliVersion": "codex-cli 0.153.4",
+      "outputText": "{\n  \"requestId\": \"tpr_d4f2cbaa30e75a82e6aaa3f8ede029ab\",\n  \"snapshotHash\": \"d9be819205a04e764c62157dbeba78091c2ef658e853c65c6f0a30dacb7d8dd8\",\n  \"scope\": \"TEXTUAL_PREPUBLICATION_REVIEW\",\n  \"requestedModel\": \"gpt-6-astra\",\n  \"verdict\": \"PASSED\",\n  \"reviewedTaskIds\": [\n    \"tsk_bd80df642184ad670c60f7da8556e648\",\n    \"tsk_a900b479601b2a9ad89af7bbf98de0a9\"\n  ],\n  \"summary\": \"The supplied text is suitable for publication. Both tasks match the proposed documentation scope, and the explicit dependency preserves their order. Neither task specifies a model requirement. No blocking scope or reviewer-redirection issues were identified.\",\n  \"limitations\": [\n    \"Textual screening only; no tools, execution, tests, code audit, or operational verification were performed.\",\n    \"Repository contents, existing Join behavior, and the guide destination were not verified. This verdict concerns publication of the supplied text only.\"\n  ],\n  \"findings\": [\n    {\n      \"taskId\": \"tsk_bd80df642184ad670c60f7da8556e648\",\n      \"category\": \"acceptance\",\n      \"severity\": \"advisory\",\n      \"detail\": \"Add an acceptance criterion explicitly requiring the documentation to state that joining public projects is free through the existing Join control.\"\n    },\n    {\n      \"taskId\": \"tsk_a900b479601b2a9ad89af7bbf98de0a9\",\n      \"category\": \"acceptance\",\n      \"severity\": \"advisory\",\n      \"detail\": \"Add an acceptance criterion requiring [Contributor guide](https://tanduna.com/guide) after the Join explanation and preserving that explanation.\"\n    }\n  ]\n}",
+      "receivedAt": 1788649785305,
+      "outputSha256": "8b1917897bac286b79a2bae5d68e82b5e69e93f8471c7f52fb80a3007422f4b5",
+      "observedModel": null,
+      "requestedModel": "gpt-6-astra",
+      "startupNotices": [
+        "Code Mode is unavailable because code-mode host is disabled. Code mode will fail closed; enable `features.code_mode_host` and install `codex-code-mode-host`."
+      ],
+      "requestedEffort": "high"
+    },
+    "findings": [
+      {
+        "detail": "Add an acceptance criterion explicitly requiring the documentation to state that joining public projects is free through the existing Join control.",
+        "taskId": "tsk_bd80df642184ad670c60f7da8556e648",
+        "category": "acceptance",
+        "severity": "advisory"
+      },
+      {
+        "detail": "Add an acceptance criterion requiring [Contributor guide](https://tanduna.com/guide) after the Join explanation and preserving that explanation.",
+        "taskId": "tsk_a900b479601b2a9ad89af7bbf98de0a9",
+        "category": "acceptance",
+        "severity": "advisory"
+      }
+    ],
+    "requestId": "tpr_d4f2cbaa30e75a82e6aaa3f8ede029ab",
+    "startedAt": 1788649764614,
+    "limitations": [
+      "Textual screening only; no tools, execution, tests, code audit, or operational verification were performed.",
+      "Repository contents, existing Join behavior, and the guide destination were not verified. This verdict concerns publication of the supplied text only."
+    ],
+    "snapshotHash": "d9be819205a04e764c62157dbeba78091c2ef658e853c65c6f0a30dacb7d8dd8"
+  },
+  "publicTasks": 0,
+  "publishedPlans": 0,
+  "pollStatus": "DISCUSSION",
+  "worker": "/home/codex/tanduna-work/task-review-service-r16 at92b7941",
+  "scope": "actual staged worker command, own project-scoped local PostgreSQL, no production"
+}

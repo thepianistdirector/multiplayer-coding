@@ -17,7 +17,7 @@ const content: ProjectCampaignContentSnapshot = {
 async function fixture(save?: (app: MultiplayerApp) => Promise<void>) {
   const app = new MultiplayerApp();
   await app.createSeedUser({ id: 'story_owner', email: 'story-owner@local.test', username: 'story_owner', displayName: 'Story fixture owner', password: 'password123' });
-  const project = await app.createProject('story_owner', { name: 'Story fixture', slug: 'story-fixture', tagline: 'Local only', descriptionMarkdown: 'Original story', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null });
+  const project = await app.createSeedProject('story_owner', { name: 'Story fixture', slug: 'story-fixture', tagline: 'Local only', descriptionMarkdown: 'Original story', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null });
   const persist = vi.fn(async () => { if (save) await save(app); });
   const { POST } = createTandunaMcpHandlers({ getApp: async () => app, saveApp: persist, resolveActor: async () => ({ id: 'story_owner' }) as User });
   const call = async (tool: string, args: object) => {

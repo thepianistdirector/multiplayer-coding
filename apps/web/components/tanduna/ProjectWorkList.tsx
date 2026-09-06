@@ -1,3 +1,4 @@
+import { taskWorkStatus } from '../../lib/task-work-status';
 import { TaskPublicationStatus } from './TaskPublicationStatus';
 import Link from 'next/link';
 import { Avatar } from './Avatar';
@@ -7,20 +8,16 @@ import { StatusDot, StatusTag, Tag } from './Tag';
 import { humanize, isOpenTask, plural } from './labels';
 import type { PullSummary, ReleaseSummary, TaskSummary } from '../../lib/scoped';
 
-/**
- * What a contributor can do with the saved tasks, from the one fact the task
- * summary carries: status. A task is ready for work only when a maintainer has
- * marked it READY; BACKLOG is a plan. Nothing here reads a repository, a license
- * or a slug: a public repository elsewhere does not make a saved task ready, and
- * the brief itself states whether its repository and scope are configured.
- */
+/** Counts describe visible saved work after publication state has been considered. */
 export type TaskReadiness = {
-  /** Tasks a maintainer marked READY: work may start once the brief names its repository and scope. */
+  /** Published or legacy tasks marked READY; existing claim and execution gates still apply. */
   ready: number;
   /** Tasks already claimed, in progress, blocked or in review: taken, not open to a new contributor. */
   underway: number;
   /** Planned tasks not yet marked ready. */
   backlog: number;
+  /** Open drafts and submissions not yet published. */
+  unpublished: number;
   /** Done or cancelled. */
   closed: number;
   /** Every task that is not closed. */
@@ -31,14 +28,15 @@ const UNDERWAY = new Set(['CLAIMED', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW']);
 
 /** Counts over every saved task; pass the full list so closed work is known too. */
 export function taskReadiness(tasks: readonly TaskSummary[]): TaskReadiness {
-  const counts = { ready: 0, underway: 0, backlog: 0, closed: 0, open: 0 };
+  const counts = { ready: 0, underway: 0, backlog: 0, unpublished: 0, closed: 0, open: 0 };
   for (const task of tasks) {
     if (!isOpenTask(task.status)) {
       counts.closed += 1;
       continue;
     }
     counts.open += 1;
-    if (task.status === 'READY') counts.ready += 1;
+    if (task.publication?.state === 'DRAFT' || task.publication?.state === 'SUBMITTED') counts.unpublished += 1;
+    else if (task.status === 'READY') counts.ready += 1;
     else if (UNDERWAY.has(task.status)) counts.underway += 1;
     else counts.backlog += 1;
   }
@@ -62,17 +60,21 @@ export function readinessHelp(r: TaskReadiness): string {
     const rest = [
       r.underway > 0 ? `${plural(r.underway, 'task is', 'tasks are')} claimed or underway` : null,
       r.backlog > 0 ? `${plural(r.backlog, 'more task waits', 'more tasks wait')} in the backlog` : null,
+      r.unpublished > 0 ? `${plural(r.unpublished, 'task awaits', 'tasks await')} publication` : null,
     ].filter((part): part is string => part !== null);
     return `${plural(r.ready, 'task is', 'tasks are')} ready. Open one and deliver through the repository.${rest.length > 0 ? ` ${rest.join('; ')}.` : ''}`;
   }
+  const unpublished = r.unpublished > 0
+    ? `${plural(r.unpublished, 'task awaits', 'tasks await')} publication and cannot be claimed.`
+    : '';
   if (r.underway > 0) {
-    return `${plural(r.underway, 'task is', 'tasks are')} claimed or underway. ${
-      r.backlog > 0
-        ? `${plural(r.backlog, 'planned task waits', 'planned tasks wait')} in the backlog; ${PLANNED_WAIT}`
-        : 'Nothing else is planned yet.'
-    }`;
+    const planned = r.backlog > 0
+      ? `${plural(r.backlog, 'planned task waits', 'planned tasks wait')} in the backlog; ${PLANNED_WAIT}`
+      : r.unpublished > 0 ? '' : 'Nothing else is planned yet.';
+    return [`${plural(r.underway, 'task is', 'tasks are')} claimed or underway.`, planned, unpublished].filter(Boolean).join(' ');
   }
-  return `Every open task is still in the backlog; ${PLANNED_WAIT}`;
+  if (r.backlog === 0) return unpublished;
+  return `${r.unpublished > 0 ? 'Published or legacy plans wait in the backlog.' : 'Every open task is still in the backlog.'} ${PLANNED_WAIT}${unpublished ? ` ${unpublished}` : ''}`;
 }
 
 /** Short state line for a footnote: counts by state, or the reason nothing can be picked. */
@@ -82,6 +84,7 @@ export function readinessSummary(r: TaskReadiness): string {
     r.ready > 0 ? `${r.ready} Ready` : null,
     r.underway > 0 ? `${r.underway} claimed or underway` : null,
     r.backlog > 0 ? `${r.backlog} planned` : null,
+    r.unpublished > 0 ? `${r.unpublished} awaiting publication` : null,
   ].filter((part): part is string => part !== null);
   return `${parts.join(', ')}.`;
 }
@@ -91,6 +94,7 @@ export function readinessAction(r: TaskReadiness): string {
   if (r.ready > 0) return 'Pick a Ready task';
   if (r.underway > 0) return 'See tasks underway';
   if (r.backlog > 0) return 'Review planned tasks';
+  if (r.unpublished > 0) return 'See unpublished tasks';
   return 'See tasks';
 }
 
@@ -103,44 +107,47 @@ export function readinessAction(r: TaskReadiness): string {
 export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: TaskSummary[] }) {
   return (
     <ul className="td-list">
-      {tasks.map((task) => (
-        <li key={task.id} className="td-row">
-          <StatusDot kind="task" status={task.status} />
-          <div className="td-row-main">
-            <Link href={`/p/${slug}/tasks/${task.id}`} className="td-row-title">
-              {task.title}
-            </Link>
-            <TaskPublicationStatus publication={task.publication ?? null} />
-            <p className="td-row-facts">
-              {task.claim ? (
-                <span className="td-row-claim">
-                  <Avatar name={task.claim.displayName} />
-                  {task.claim.displayName}
+      {tasks.map((task) => {
+        const workStatus = taskWorkStatus(task.status, task.publication);
+        return (
+          <li key={task.id} className="td-row">
+            <StatusDot kind="task" status={workStatus} />
+            <div className="td-row-main">
+              <Link href={`/p/${slug}/tasks/${task.id}`} className="td-row-title">
+                {task.title}
+              </Link>
+              <TaskPublicationStatus publication={task.publication ?? null} />
+              <p className="td-row-facts">
+                {task.claim ? (
+                  <span className="td-row-claim">
+                    <Avatar name={task.claim.displayName} />
+                    {task.claim.displayName}
+                  </span>
+                ) : null}
+                <span>
+                  {task.acceptanceCriteria.length > 0
+                    ? plural(task.acceptanceCriteria.length, 'criterion', 'criteria')
+                    : 'No acceptance criteria'}
                 </span>
-              ) : null}
-              <span>
-                {task.acceptanceCriteria.length > 0
-                  ? plural(task.acceptanceCriteria.length, 'criterion', 'criteria')
-                  : 'No criteria'}
-              </span>
-              <span>rev {task.revision}</span>
-            </p>
-          </div>
-          <div className="td-row-meta">
-            <ModelChips requirement={task.modelRequirement} max={1} />
-            <StatusTag kind="task" status={task.status} />
-            <a
-              href={`/p/${slug}/tasks/${task.id}/brief`}
-              className="td-row-link"
-              title="Download the saved brief (Markdown)"
-              aria-label={`Download the saved brief for ${task.title} (Markdown)`}
-            >
-              <Icon name="list" size={12} />
-              Brief
-            </a>
-          </div>
-        </li>
-      ))}
+                <span>rev {task.revision}</span>
+              </p>
+            </div>
+            <div className="td-row-meta">
+              <ModelChips requirement={task.modelRequirement} max={1} />
+              <StatusTag kind="task" status={workStatus} />
+              <a
+                href={`/p/${slug}/tasks/${task.id}/brief`}
+                className="td-row-link"
+                title="Download the saved brief (Markdown)"
+                aria-label={`Download the saved brief for ${task.title} (Markdown)`}
+              >
+                <Icon name="list" size={12} />
+                Brief
+              </a>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

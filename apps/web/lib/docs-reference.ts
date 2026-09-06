@@ -4,7 +4,7 @@ import { TANDUNA_MCP_TOOLS } from './mcp-tools';
 
 export const DOCS_ORIGIN = 'https://tanduna.com';
 export const MCP_STATUS = 'Connect Codex or Claude Code through the local login helper. Sign in with GitHub in your browser or use a confirmed Tanduna email/password in your terminal. The authenticated MCP endpoint exposes the tools below; configuration alone does not prove a connection.';
-export const BETA_POLICY = 'Public projects created during beta stay free forever. Create additional public projects free during beta. Publishing new projects after beta will require a paid creator account. Billing is not active.';
+export const BETA_POLICY = 'Public projects created during beta stay free after beta. Reading, joining, discussing and voting are free. Creating a project charges nothing and starts no plan. Any price for publishing after beta has not been announced. Billing is not active.';
 const MCP_SETUP = [
   'Install Node.js and your chosen client, Codex or Claude Code. Download the helper on the same computer as your browser:',
   '```sh\ncurl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs -o tanduna-mcp-codex-login.mjs\n# Codex with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --github\n# Claude Code with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --client claude --github\n```',
@@ -81,8 +81,8 @@ function guideMarkdown(section: GuideSectionData): string {
     section.limits.map((limit) => `- ${limit}`).join('\n'),
     ...(section.extra === 'mcp-setup' ? ['### Helper commands', MCP_SETUP] : []),
     ...(section.extra === 'creator-plans' ? [
-      '### Future creator quote', BETA_POLICY,
-      ...CREATOR_PLAN_QUOTE.map((plan) => `- ${plan.plan}: ${plan.campaigns}; ${plan.amount}.`),
+      '### What it costs', BETA_POLICY,
+      ...CREATOR_PLAN_QUOTE.map((plan) => `- ${plan.plan} (applies to: ${plan.campaigns}): ${plan.amount}.`),
     ] : []),
     'Examples and interactive setup details are available in the canonical guide above.',
   ].join('\n\n');
@@ -104,7 +104,7 @@ export function docsFullMarkdown(): string {
     'Maintainers can prepare a poll-bound named-wave plan with tanduna.task_plans.get_draft and tanduna.task_plans.save_draft. Save requires expectedRevision (null only to create an absent draft); preserve returned wave IDs. After explicit agreement to freeze the saved plan, use tanduna.task_plans.submit_draft with expectedDraftRevision. Submission saves pending textual review, not execution, voting or publication. An actual passing review and exact-option poll approval are still required. Read separate approved plans with tanduna.task_plans.list_published; follow nextCursor using the same limit. After conflict or uncertain persistence, read the saved draft before retrying.',
     'To edit a public campaign story, use tanduna.projects.get and agree on the replacement with the person. Call tanduna.projects.update_story with projectSlug and complete expected/content snapshots: descriptionMarkdown, ordered storySections and links. Preserve the read snapshot exactly, including nulls; after a conflict or uncertain response, reread before retrying. The project.configure capability is required. Story changes do not edit frozen task plans, repository metadata or cover images.',
     'For updates, read the current task first. tanduna.tasks.update replaces the complete revision fields rather than applying a partial patch. Keep fields you are not changing. It is distinct from the narrower web task editor.',
-    'Repository selection, starting review providers, code execution, pledges and billing are not exposed by these tools. Published-plan readback includes recorded textual review evidence; it does not prove implemented or completed work. Direct Codex OAuth login is not an established setup path; use the helper guide for the current beta path.',
+    'Legacy-task supersession uses the web workspace and is not exposed by these tools. Repository selection, starting review providers, code execution, pledges and billing are not exposed by these tools. Published-plan readback includes recorded textual review evidence; it does not prove implemented or completed work. Direct Codex OAuth login is not an established setup path; use the helper guide for the current beta path.',
     ...TANDUNA_MCP_TOOLS.map((tool) => [
       `### ${tool.name}`,
       `${tool.annotations.readOnlyHint ? 'Read' : 'Write'}: ${tool.description}`,

@@ -5,6 +5,7 @@ import { isOpenProposal } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
 import { firstParam, isPublicProject } from '../../lib/campaign-discovery';
+import { loadPublicProjectCovers } from '../../lib/discovery-project-covers';
 import { getScopedProposalView, listProjectProposals, listPublicJams } from '../../lib/scoped';
 
 function hasPlanningEstimate(view: ScopedProposalView): boolean {
@@ -67,7 +68,10 @@ export default async function ExplorePage({
   // stays in the secondary section.
   const publicProjects = results.filter(isPublicProject);
   const otherProjects = results.filter((project) => !isPublicProject(project));
-  const featured = await loadFeaturedProject(app, publicProjects, viewerId);
+  const [featured, covers] = await Promise.all([
+    loadFeaturedProject(app, publicProjects, viewerId),
+    loadPublicProjectCovers(app, publicProjects),
+  ]);
   const now = Date.now();
   const openJams = jams.filter((jam) => jam.endsAt > now).slice(0, 3);
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
@@ -78,6 +82,7 @@ export default async function ExplorePage({
         publicProjects={publicProjects}
         otherProjects={otherProjects}
         featured={featured}
+        covers={covers}
         kinds={kinds}
         categories={categories}
         filters={{ q, kind, category }}

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
+import { MultiplayerApp } from '../src/app.js';
 import type { AppContract } from '../src/contract.js';
-import { createSeededTestApp, createTestApp } from './helpers/test-app.js';
+import { createSeededTestApp, createTestApp, ownerTestPool } from './helpers/test-app.js';
 
 async function floraTask(app: AppContract) {
   const { tasks } = await app.listProjectTasks('neon-colony', 'usr_bob');
@@ -24,6 +25,10 @@ describe('acceptance scenarios A–G', () => {
       publicKey: 'pub-alice',
     });
     const task = await floraTask(app);
+    // This simulated contribution uses an established legacy task, not a new publication draft.
+    await expect(app.getScopedTask('neon-colony', task.id, 'usr_reviewer')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find(entry => entry.taskId === task.id)!.state = 'LEGACY_UNREVIEWED';
+    else await ownerTestPool()!.query("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE task_id=$1", [task.id]);
     const pledge = await app.offerPledge('usr_alice', {
       taskId: task.id,
       runnerId: runner.id,
@@ -110,7 +115,7 @@ describe('acceptance scenarios A–G', () => {
     expect(org.billingAccountId).toBeTruthy();
   });
 
-  it('D: free limits, social join, sponsorship, and Capacity Pass', async () => {
+  it('D: public beta creation is free while private limits, social join, sponsorship, and Capacity Pass remain distinct', async () => {
     const app = await createTestApp();
     const seeded = await (await import('../src/seed.js')).seedApp(app);
     await seeded.createLocalUser({
@@ -121,7 +126,7 @@ describe('acceptance scenarios A–G', () => {
       password: 'password123',
       bio: '',
     });
-    await seeded.createProject('usr_free', {
+    await seeded.createSeedProject('usr_free', {
       name: 'One',
       slug: 'one',
       tagline: 't',
@@ -129,7 +134,7 @@ describe('acceptance scenarios A–G', () => {
       visibility: 'PUBLIC',
       kind: 'OPEN_SOURCE',
     });
-    await seeded.createProject('usr_free', {
+    await seeded.createSeedProject('usr_free', {
       name: 'Two',
       slug: 'two',
       tagline: 't',
@@ -137,7 +142,7 @@ describe('acceptance scenarios A–G', () => {
       visibility: 'PUBLIC',
       kind: 'OPEN_SOURCE',
     });
-    await seeded.createProject('usr_free', {
+    await seeded.createSeedProject('usr_free', {
       name: 'Three',
       slug: 'three',
       tagline: 't',
@@ -145,16 +150,18 @@ describe('acceptance scenarios A–G', () => {
       visibility: 'PUBLIC',
       kind: 'OPEN_SOURCE',
     });
-    await expect(
-      seeded.createProject('usr_free', {
-        name: 'Four',
-        slug: 'four',
-        tagline: 't',
-        descriptionMarkdown: 'd',
-        visibility: 'PUBLIC',
-        kind: 'OPEN_SOURCE',
-      }),
-    ).rejects.toThrow(/owned project/);
+    const fourthPublic = await seeded.createSeedProject('usr_free', {
+      name: 'Four', slug: 'four', tagline: 't', descriptionMarkdown: 'd', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
+    });
+    expect(fourthPublic).toMatchObject({ visibility: 'PUBLIC', betaFree: true });
+    // Existing private capacity is an entitlement boundary, not an announced publishing price.
+    await seeded.createLocalUser({ id: 'usr_private_limit', email: 'private-limit@local.test', username: 'privatelimit', displayName: 'Private limit fixture', password: 'password123', bio: '' });
+    for (let i = 1; i <= 3; i++) await seeded.createSeedProject('usr_private_limit', {
+      name: `Private ${i}`, slug: `private-limit-${i}`, tagline: 't', descriptionMarkdown: 'd', visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL',
+    });
+    await expect(seeded.createSeedProject('usr_private_limit', {
+      name: 'Private four', slug: 'private-limit-four', tagline: 't', descriptionMarkdown: 'd', visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL',
+    })).rejects.toThrow(/owned project/);
 
     const publicProjects = (await seeded.searchProjects(null)).filter(
       (project) => project.visibility === 'PUBLIC' && project.ownerUserId !== 'usr_free',

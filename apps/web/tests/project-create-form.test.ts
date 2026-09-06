@@ -45,10 +45,10 @@ test('validation reports each ordinary mistake next to its field and keeps enums
   });
   expect(result.ok).toBe(false);
   if (result.ok) return;
-  expect(result.errors.map((error) => error.field)).toEqual(['name', 'slug', 'tagline', 'visibility']);
+  expect(result.errors.map((error) => error.field)).toEqual(['repository', 'name', 'slug', 'tagline', 'visibility']);
 });
 
-test('a valid form becomes createProject input with optional keys only when set', () => {
+test('a valid repository-first form carries its candidate and optional project keys only when set', () => {
   const values = readProjectFormValues(
     (() => {
       const form = new FormData();
@@ -60,12 +60,18 @@ test('a valid form becomes createProject input with optional keys only when set'
       form.set('kind', 'OPEN_SOURCE');
       form.set('category', '');
       form.set('license', '  ');
+      form.set('repositoryCandidateId', 'candidate-owned');
+      form.set('orderedMediaIds', '[]');
+      form.set('imageDetails', '[]');
       return form;
     })(),
   );
   const result = validateProjectForm(values);
   expect(result.ok).toBe(true);
   if (!result.ok) return;
+  expect(result.repositoryCandidateId).toBe('candidate-owned');
+  expect(result.orderedMediaIds).toEqual([]);
+  expect(result.imageDetails).toEqual([]);
   expect(result.input).toEqual({
     name: 'Orbital Maps',
     slug: 'orbital-maps',
@@ -118,14 +124,12 @@ test('the crowdfunding prerequisite names the open-source license and public Git
   expect(CROWDFUNDING_PREREQUISITE).not.toMatch(/MIT|verified|ready|eligible|\$/);
 });
 
-test('the beta creator policy preserves free projects and labels future paid publication', () => {
+test('the beta promise stays explicit without inventing unresolved future prices or slots', () => {
   const text = CREATOR_PLAN_LINES.join(' ');
-  expect(CREATOR_PLAN_LINES).toHaveLength(4);
+  expect(CREATOR_PLAN_LINES).toHaveLength(2);
   expect(CREATOR_PLAN_LINES[0]).toBe('Public projects created during beta stay free.');
-  expect(text).toContain('$25/month');
-  expect(text).toContain('three active published campaigns');
-  expect(text).toContain('$10/month');
-  expect(text).toMatch(/Archiving a campaign will free its slot/);
+  expect(text).toContain('Joining a project is free.');
+  expect(text).not.toMatch(/\$|paid|slots?|three|archiv/i);
   expect(text).not.toMatch(/\$\d+ per (user|seat|member)|inference|hosting|private/i);
 
   expect(CREATOR_PLAN_STATUS).toMatch(/Free during beta/);

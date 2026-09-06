@@ -1,0 +1,9 @@
+# R8 account-controls release
+
+Source `235ec12` on private branch `codex/tanduna-release-node22` reached Vercel READY at 2026-09-05 19:50:43 UTC as `dpl_8UFjvEKpzpRJc92uBzabSSfEVNBh`, with tanduna.com alias and no alias error. URL: https://tanduna-cbmm6dc9i-lucassanbarin-7854s-projects.vercel.app. Build logs confirm the change from Node24 to Node22 and successful frozen-lockfile install/build.
+
+The source adds visible desktop/mobile sign-in and sign-out controls, retryable errors, durable ordinary session termination and corrected contribution guides. Independent source/transport/export reviews are adjacent. Root's ten exact ordinary tests pass. Source and mapped standalone Node22 builds pass. Actual local PostgreSQL browser checks cover both frames at1440/390/320, pending/failure/dismiss, response loss after logout, retry, signed-out reload, sign back in and native form without JavaScript. No page errors.
+
+Root live read-only verification: updated landing and visible header Sign in at1440/390/320; all four public campaigns, linked task pages and saved Markdown briefs; workspace Sign in at1440/390/320; guide and GitHub sign-in entry. Independent mobile390/320 checks agree, no page/console errors or overflow. Root's initial header count accidentally included a legitimate main-content sign-in CTA; the selector was scoped to header with no source change. Evidence: `/home/codex/tanduna-handoff/live-r8.json` and `/tmp/tanduna-r8-public/report.json`.
+
+Actual authenticated production logout was not exercised with Lucas's account. The owner reports a new email confirmation link was opened and the current workspace works; the original generic client-side crash's cause remains unknown. No new Supabase provider configuration, production campaign/account mutations, or schema changes were part of R8. The held followed-Home rapid-Back issue is excluded by branching from10b8e9f. The full MVP is not complete.

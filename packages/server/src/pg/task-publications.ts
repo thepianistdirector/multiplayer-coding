@@ -12,6 +12,7 @@ import {
   taskPublicationSummary,
 } from '../task-publications.js';
 import {
+  applyPlanningPublicationFeedback,
   createTaskPublicationReviewAdapter,
   createTaskPublicationReviewRequest,
   type TaskPublicationReviewAdapter,
@@ -210,14 +211,15 @@ export async function submitTaskPublication(
       [projectId, input.taskIds],
     );
     const selected = (tasks.rows as Record<string, unknown>[]).map(mapTask);
+    const existing = await publicationForProposal(tx, proposal.id);
     const snapshot = buildPublicationSnapshot(
       projectId,
       proposal,
       (options.rows as Record<string, unknown>[]).map(mapProposalOption),
       selected,
       input,
+      existing?.request.snapshot.schemaVersion ?? 3,
     );
-    const existing = await publicationForProposal(tx, proposal.id);
     if (existing) {
       if (canonicalize(snapshot) !== canonicalize(existing.request.snapshot))
         throw new DomainError(
@@ -353,7 +355,7 @@ export async function reviewTaskPublication(
   if (initial.status !== 'SUBMITTED' || initial.reviewAttempt === null) return initial;
   const attempt = initial.reviewAttempt;
   let lifecycleError: unknown;
-  let result;
+  let result: import('../task-publication-review.js').TaskPublicationReviewResult;
   try {
     result = await adapter.review(initial.request, {
       onRunning: async (state) => {
@@ -386,6 +388,7 @@ export async function reviewTaskPublication(
     await requireCapPg(tx, userId, record.projectId, 'task.create');
     requireCurrentReviewAttempt(record, attempt.id, recovery.clock());
     requirePublicationReviewBinding(record, result);
+    result = applyPlanningPublicationFeedback(record.request, result);
     record.review = result;
     record.status = publicationHasProviderPass(record) ? 'REVIEWED' : 'SUBMITTED';
     const saved = await tx.query(
