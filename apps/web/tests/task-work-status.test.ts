@@ -61,11 +61,11 @@ describe('ordinary publication-aware task readiness', () => {
 
   it('never offers to pick or claim an unpublished-only list and preserves empty and closed messaging', () => {
     const counts = taskReadiness([task('READY', draft), task('READY', submitted)]);
-    expect(readinessSummary(counts)).toBe('2 awaiting publication. None available to claim.');
+    expect(readinessSummary(counts)).toBe('2 awaiting publication.');
     expect(readinessAction(counts)).toBe('See unpublished tasks');
     expect(readinessHelp(counts)).toBe('2 tasks await publication and cannot be claimed.');
-    expect(readinessSummary(taskReadiness([]))).toBe('No tasks saved yet.');
-    expect(readinessSummary(taskReadiness([task('DONE', draft)]))).toContain('all saved tasks are done or cancelled');
+    expect(readinessSummary(taskReadiness([]))).toBe('No tasks yet.');
+    expect(readinessSummary(taskReadiness([task('DONE', draft)]))).toContain('All tasks done or cancelled');
     const mixed = taskReadiness([task('READY', draft), task('IN_PROGRESS')]);
     expect(readinessHelp(mixed)).toContain('1 task awaits publication and cannot be claimed.');
     expect(readinessSummary(mixed)).not.toContain('Ready');
@@ -81,6 +81,6 @@ describe('ordinary publication-aware task readiness', () => {
     }
     const html = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [task('READY', { ...draft, state: 'LEGACY_UNREVIEWED' })] }));
     expect(html).toContain('>Ready<');
-    expect(html).toContain('Legacy task');
+    expect(html).toContain('Unreviewed');
   });
 });

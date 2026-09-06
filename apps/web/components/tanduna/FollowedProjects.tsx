@@ -33,7 +33,7 @@ export function FollowedProjects({ projects, publications }: { projects: readonl
             <p className="td-row-facts"><span>{item.taskCount} {item.taskCount === 1 ? 'task' : 'tasks'}</span><span><time dateTime={new Date(item.publishedAt).toISOString()}>{formatMoment(item.publishedAt)}</time></span></p>
           </div>
         </li>)}
-      </ul> : publications.failedProjects === 0 ? <Empty title="No published plans in this preview." body="Published task plans from these projects will appear here. Following a project does not join it." /> : null}
+      </ul> : publications.failedProjects === 0 ? <Empty title="No published plans yet." /> : null}
     </Group> : null}
     </>
   );

@@ -314,10 +314,16 @@ export function ProjectRepositoryPicker({
         </p>
       ) : null}
       {error ? (
-        <div ref={errorRef} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
-          <p className="font-medium text-[var(--text-primary)]">GitHub did not answer as expected.</p>
-          <p>{error}</p>
-          <p>Your draft is kept. Reload choices, or authorize GitHub again.</p>
+        <div ref={errorRef} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone={/not configured/i.test(error) ? 'accent' : 'danger'}>
+          {/not configured/i.test(error) ? (
+            <p>Repository connection is not configured on this server.</p>
+          ) : (
+            <>
+              <p className="font-medium text-[var(--text-primary)]">GitHub did not answer as expected.</p>
+              <p>{error}</p>
+              <p>Your draft is kept. Reload choices, or authorize GitHub again.</p>
+            </>
+          )}
         </div>
       ) : null}
       {verifyFailed ? (

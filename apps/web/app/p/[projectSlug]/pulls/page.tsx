@@ -29,7 +29,6 @@ export default async function PullsPage({ params }: { params: Promise<{ projectS
           <div className="mt-6">
             <Empty
               title="No pull requests yet."
-              body="Pull requests from the project’s repository appear here."
             />
           </div>
         ) : (
@@ -38,7 +37,7 @@ export default async function PullsPage({ params }: { params: Promise<{ projectS
               {open.length > 0 ? (
                 <ProjectWorkListPulls slug={project.slug} repositoryPathId={project.id} pulls={open} />
               ) : (
-                <Empty title="No open pull requests." body="Merged and closed pull requests are listed below." />
+                <Empty title="No open pull requests." />
               )}
             </Group>
 

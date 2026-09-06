@@ -161,10 +161,7 @@ export function AuthSignInForm({ mode, demoAccounts, nextPath = null }: { mode: 
         <>
           <Divider />
           <ProviderButton href={authReturnEntry('/api/v1/auth/github', destination)}>Continue with GitHub</ProviderButton>
-          <p className={styles.fine}>
-            GitHub sign-in opens GitHub, then returns here. Tanduna receives your GitHub identity only; it never asks
-            for your provider keys or browser cookies.
-          </p>
+          <p className={styles.fine}>Opens GitHub and returns here. Tanduna receives your identity only.</p>
         </>
       ) : null}
 

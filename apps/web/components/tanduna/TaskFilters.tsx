@@ -73,11 +73,11 @@ export function TaskFilters({ base, filters }: { base: string; filters: SavedTas
       </div>
       {filters.available ? (
         <p id="task-available-help" className="td-hint !mt-0">
-          Unclaimed Backlog and Ready tasks. Confirm readiness before implementation.
+          Unclaimed Backlog and Ready tasks.
         </p>
       ) : (
         <span id="task-available-help" className="sr-only">
-          Unclaimed Backlog and Ready tasks; a claim coordinates work.
+          Unclaimed Backlog and Ready tasks.
         </span>
       )}
     </form>

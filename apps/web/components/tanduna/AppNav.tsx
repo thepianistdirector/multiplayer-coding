@@ -31,17 +31,9 @@ export function AppNavLinks({
           <Icon name="inbox" />
           <span className="td-nav-label">Inbox</span>
         </NavLink>
-        <NavLink href="/app/runners" className="td-nav-link">
-          <Icon name="runner" />
-          <span className="td-nav-label">Runners</span>
-        </NavLink>
         <NavLink href="/explore" className="td-nav-link">
           <Icon name="compass" />
           <span className="td-nav-label">Explore</span>
-        </NavLink>
-        <NavLink href="/jams" className="td-nav-link">
-          <Icon name="flag" />
-          <span className="td-nav-label">Jams</span>
         </NavLink>
       </nav>
       <div className="td-nav-group">

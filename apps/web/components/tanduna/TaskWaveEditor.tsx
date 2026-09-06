@@ -318,11 +318,7 @@ export function TaskWaveEditor({
       <h2 id={`${formId}-title`} className="text-lg font-medium">
         Named waves and task plan
       </h2>
-      <p className="text-sm td-muted">
-        Waves are ordered groups within this poll’s plan. Save preparation separately; submission
-        freezes its names, task assignments, dependencies and exact poll option for review and
-        voting.
-      </p>
+      <p className="text-sm td-muted">Ordered groups of tasks. Submission freezes the plan for review and voting.</p>
       {error ? (
         <p
           ref={errorRef}
@@ -389,14 +385,12 @@ export function TaskWaveEditor({
           </p>
           {pollStatus !== 'DISCUSSION' ? (
             <p className="td-notice">
-              Voting has opened or this poll is closed. This plan cannot be saved or submitted. Use
-              a new poll for changes.
+              Voting has opened, so this plan is read-only.
             </p>
           ) : null}
           {needsReload ? (
             <p className="td-notice">
-              Submission was not confirmed. Reload saved plan and status before making another
-              change.
+              Submission was not confirmed. Reload before changing anything.
             </p>
           ) : null}
           <form
@@ -453,10 +447,7 @@ export function TaskWaveEditor({
                 >
                   Add task to plan
                 </button>
-                <p className="text-sm td-muted">
-                  New selections start in Unassigned. Removing a task here removes its dependency
-                  references from this plan; it does not delete the task.
-                </p>
+                <p className="text-sm td-muted">New tasks start in Unassigned.</p>
               </div>
               {plan.waves.map((wave, index) => (
                 <section
@@ -513,10 +504,7 @@ export function TaskWaveEditor({
                       {wave.taskIds.map((id, i) => taskRow(id, wave.key, wave.taskIds, i))}
                     </ol>
                   ) : (
-                    <p className="text-sm td-muted">
-                      Empty wave. Assign tasks before submission. Removing a wave moves its tasks to
-                      Unassigned.
-                    </p>
+                    <p className="text-sm td-muted">Empty wave.</p>
                   )}
                 </section>
               ))}
@@ -538,9 +526,6 @@ export function TaskWaveEditor({
               </button>
               <section className="min-w-0 space-y-3" aria-label="Unassigned tasks">
                 <h3 className="font-medium">Unassigned</h3>
-                <p className="text-sm td-muted">
-                  Tasks without a named wave follow all named groups in the plan.
-                </p>
                 {plan.unassignedTaskIds.length ? (
                   <ol className="space-y-3">
                     {plan.unassignedTaskIds.map((id, i) =>
@@ -591,10 +576,7 @@ export function TaskWaveEditor({
               {pending === 'submit' ? 'Submitting saved plan…' : 'Submit saved plan for review'}
             </button>
             {reviewMode === 'disabled' ? (
-              <p className="text-sm td-muted">
-                Review is not activated here. A submitted plan stays pending until a reviewer is
-                available.
-              </p>
+              <p className="text-sm td-muted">Review is not enabled on this server; submissions stay pending.</p>
             ) : null}
           </div>
           <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">

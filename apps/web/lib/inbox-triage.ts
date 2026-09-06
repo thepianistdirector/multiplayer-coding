@@ -636,7 +636,7 @@ export function describeEmptyView(
     }
     return {
       title: 'Nothing in your inbox yet.',
-      body: 'Notifications about your projects, proposals, tasks, and reviews will appear here.',
+      body: '',
       links: [],
     };
   }

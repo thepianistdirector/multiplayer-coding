@@ -200,10 +200,7 @@ export function AuthSignUpForm({ nextPath = null }: { nextPath?: string | null }
 
       <Divider />
       <ProviderButton href={authReturnEntry('/api/v1/auth/github', destination)}>Continue with GitHub</ProviderButton>
-      <p className={styles.fine}>
-        Creating an account is free. It lets you join projects, discuss, vote and download task briefs. It starts no
-        plan and publishes nothing.
-      </p>
+      <p className={styles.fine}>Free. No plan starts.</p>
     </>
   );
 }

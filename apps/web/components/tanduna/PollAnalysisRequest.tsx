@@ -622,14 +622,7 @@ export function PollAnalysisRequest({
         </div>
 
         <div className={styles.body}>
-          <p>
-            Generate a draft analysis of the saved options for your review: a conclusion, assumptions, estimate
-            ranges with their basis, risks, and a recommended option when the facts support one.
-          </p>
-          <p>
-            Generating it saves nothing, applies nothing to the editor, casts no vote and authorizes no work. Only
-            the editor below saves anything.
-          </p>
+          <p>Generate a draft analysis of the options: conclusion, assumptions, estimates, risks and a recommended option. Nothing is saved until you save the editor below.</p>
           <p id={scopeId} className={styles.scope}>
             Reads the saved proposal at revision {proposalRevision} with its {optionCount} options. Option keys,
             labels and order stay as saved.
@@ -676,10 +669,7 @@ export function PollAnalysisRequest({
             <p id={noticeTitleId} className={styles.noticeTitle}>
               Draft generation is not configured.
             </p>
-            <p>
-              No analysis provider is enabled on this Tanduna instance, so no provider request was made. This is not
-              a permission or proposal problem. The manual editor below works as usual.
-            </p>
+            <p>No analysis provider is enabled on this server. The editor below works as usual.</p>
           </div>
         ) : null}
 
@@ -714,7 +704,7 @@ export function PollAnalysisRequest({
             <p id={noticeTitleId} className={styles.noticeTitle}>
               Draft generated from saved revision {draft.proposalRevision}.
             </p>
-            <p>Review it below. It is not saved, and the editor is unchanged.</p>
+            <p>Review it below. Nothing is saved yet.</p>
           </div>
         ) : null}
 

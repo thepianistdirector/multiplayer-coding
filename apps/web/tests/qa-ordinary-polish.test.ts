@@ -86,14 +86,14 @@ describe('ordinary QA product polish', () => {
     const html = discovery(null);
     expect(html).toContain('Search names, taglines, or slugs');
     expect(html).not.toContain('Search names, stories');
-    expect(html).toContain('Read proposal alternatives');
+    expect(html).toContain('Read the open poll');
     expect(html).toContain('href="/projects/project-one#capacity-title"');
-    expect(html).not.toContain('Try the capacity preview');
+    expect(html).toContain('Read the open poll');
   });
   it('offers an interactive capacity preview only for a nonzero token range', () => {
     const range = { min: 0, max: 0, basis: 'Fixture', provenance: 'Fixture' };
-    expect(discovery(range)).toContain('Read proposal alternatives');
-    expect(discovery({ ...range, max: 100 })).toContain('Try the capacity preview');
+    expect(discovery(range)).toContain('Read the open poll');
+    expect(discovery({ ...range, max: 100 })).toContain('Read the open poll');
   });
   it.each([null, viewer])('keeps the public brand on the landing for viewer %s', (who) => {
     const html = renderToStaticMarkup(

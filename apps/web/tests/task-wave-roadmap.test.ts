@@ -10,11 +10,11 @@ describe('published wave roadmap recovery',()=>{
  beforeEach(()=>{vi.stubGlobal('React',React);fake.list.mockResolvedValue({plans:[],nextCursor:null,reset:false});});afterEach(()=>vi.unstubAllGlobals());
  it('distinguishes an empty continuation from a project without plans and always offers latest',async()=>{
   const html=renderToStaticMarkup(await PublishedRoadmapPage({params:Promise.resolve({projectSlug:'project'}),searchParams:Promise.resolve({cursor:'saved-coordinate'})}));
-  expect(html).toContain('No published plans are on this page.');expect(html).not.toContain('No reviewed task plan has been published yet.');expect(html).toContain('href="/projects/project/roadmap">Latest plans');
+  expect(html).toContain('No published plans are on this page.');expect(html).not.toContain('No task plan has been published yet.');expect(html).toContain('href="/projects/project/roadmap">Latest plans');
   expect(fake.list).toHaveBeenCalledWith('project',null,{cursor:'saved-coordinate'});
  });
  it('shows first-page empty state and the server-reported cursor reset truthfully',async()=>{
-  const first=renderToStaticMarkup(await PublishedRoadmapPage({params:Promise.resolve({projectSlug:'project'}),searchParams:Promise.resolve({})}));expect(first).toContain('No reviewed task plan has been published yet.');
+  const first=renderToStaticMarkup(await PublishedRoadmapPage({params:Promise.resolve({projectSlug:'project'}),searchParams:Promise.resolve({})}));expect(first).toContain('No task plan has been published yet.');
   fake.list.mockResolvedValue({plans:[],nextCursor:null,reset:true});
   const reset=renderToStaticMarkup(await PublishedRoadmapPage({params:Promise.resolve({projectSlug:'project'}),searchParams:Promise.resolve({cursor:'bad'})}));expect(reset).toContain('Showing the latest published plans.');expect(reset).toContain('Latest plans');
  });

@@ -68,6 +68,9 @@ describe('ordinary legacy task supersession', () => {
   });
 
   it('records one planning closure with exact content, durable readback and stable retries', async () => {
+    const legacyOverview = await app.listPublicProjectOverview(slug, null);
+    expect(legacyOverview.tasks.find(row => row.id === old.id)).toEqual((await app.listProjectTasks(slug, null)).tasks.find(row => row.id === old.id));
+    expect(legacyOverview.tasks.find(row => row.id === old.id)?.publication?.state).toBe('LEGACY_UNREVIEWED');
     const result = await app.supersedeLegacyTask('maintainer', slug, input);
     expect(result.status).toBe('CANCELLED');
     expect(originalContent(result)).toEqual(originalContent(old));
@@ -79,6 +82,9 @@ describe('ordinary legacy task supersession', () => {
     expect(detail.task.supersession).toEqual(result.supersession);
     expect(detail.task.publication?.state).toBe('LEGACY_UNREVIEWED');
     expect(detail.task.publication?.publicationId).toBeNull();
+    const overview = await app.listPublicProjectOverview(slug, null);
+    expect(overview.tasks.find(row => row.id === old.id)).toEqual((await app.listProjectTasks(slug, null)).tasks.find(row => row.id === old.id));
+    expect(overview.tasks.find(row => row.id === old.id)?.supersession).toEqual(result.supersession);
     expect((await app.listProjectTaskPage(slug, null, { view: 'closed' })).tasks.find(row => row.id === old.id)?.supersession).toEqual(result.supersession);
     expect((await app.listProjectTaskPage(slug, null, { view: 'open' })).tasks.some(row => row.id === old.id)).toBe(false);
     const brief = await app.getTaskWorkBrief(slug, old.id, null);

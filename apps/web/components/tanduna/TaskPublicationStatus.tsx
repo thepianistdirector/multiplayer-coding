@@ -1,5 +1,6 @@
 import type { TaskPrerequisite } from '../../lib/task-prerequisites';
 import { TaskPrerequisites } from './TaskPrerequisites';
+import { plural } from './labels';
 
 export interface TaskPublicationStatusData {
   wave?: { id: string; name: string; position: number } | null;
@@ -22,6 +23,35 @@ export function hasPublishedProviderReview(value?: TaskPublicationStatusData | n
   );
 }
 
+/** The one or two words that describe where a task stands in review. */
+export function publicationLabel(publication?: TaskPublicationStatusData | null): string | null {
+  if (!publication) return null;
+  if (hasPublishedProviderReview(publication)) return 'Reviewed';
+  if (publication.state === 'LEGACY_UNREVIEWED') return 'Unreviewed';
+  if (publication.reviewEvidenceKind === 'fixture') return 'Fixture review';
+  switch (publication.reviewStatus) {
+    case 'RUNNING':
+      return 'Review running';
+    case 'CHANGES_REQUESTED':
+      return 'Changes requested';
+    case 'FAILED':
+      return 'Review failed';
+    case 'PASSED':
+      return publication.reviewEvidenceKind === 'provider' && publication.publicationId && publication.snapshotHash
+        ? 'Review passed'
+        : 'Review unconfirmed';
+    case 'PENDING':
+      return 'Review pending';
+    default:
+      return publication.state === 'DRAFT' ? 'Draft' : null;
+  }
+}
+
+/**
+ * One line of facts under a task title: review state, wave, prerequisites. On a
+ * task page (where `taskHrefBase` is given) the prerequisites are listed with
+ * their links and the frozen snapshot is available behind a disclosure.
+ */
 export function TaskPublicationStatus({
   publication, prerequisites, taskHrefBase,
 }: {
@@ -29,65 +59,31 @@ export function TaskPublicationStatus({
   prerequisites?: readonly TaskPrerequisite[];
   taskHrefBase?: string;
 }) {
-  const reviewed = hasPublishedProviderReview(publication);
-  const label = reviewed
-    ? 'Reviewed by Tanduna'
-    : publication?.state === 'LEGACY_UNREVIEWED'
-      ? 'Legacy task · Unreviewed'
-      : publication?.reviewEvidenceKind === 'fixture'
-        ? 'Fixture review only'
-        : publication?.reviewStatus === 'RUNNING'
-          ? 'Review running'
-          : publication?.reviewStatus === 'CHANGES_REQUESTED'
-            ? 'Review requested changes'
-            : publication?.reviewStatus === 'FAILED'
-              ? 'Review failed'
-              : publication?.reviewStatus === 'PASSED'
-                ? publication.reviewEvidenceKind === 'provider' &&
-                  publication.publicationId &&
-                  publication.snapshotHash
-                  ? 'Review passed · Awaiting publication'
-                  : 'Review evidence not confirmed'
-                : publication?.state === 'DRAFT'
-                  ? 'Draft · Unreviewed'
-                  : publication?.reviewStatus === 'PENDING'
-                    ? 'Review pending'
-                    : 'Review not recorded';
+  if (!publication) return null;
+  const label = publicationLabel(publication);
+  const wave = publication.wave && publication.snapshotHash ? `Wave ${publication.wave.position}: ${publication.wave.name}` : null;
+  const deps = publication.dependsOnTaskIds.length;
+  const listed = deps > 0 && prerequisites && taskHrefBase;
+  if (!label && !wave && deps === 0 && !(publication.snapshotHash && taskHrefBase)) return null;
   return (
     <div className="min-w-0 space-y-2 break-words text-sm">
-      <p className="font-medium">{label}</p>
-      {reviewed ? (
-        <p className="td-muted">
-          The published task instructions passed a provider review. This does not verify code
-          execution or accepted work.
+      {label || wave || (deps > 0 && !listed) ? (
+        <p className="td-row-facts">
+          {label ? <span>{label}</span> : null}
+          {wave ? <span>{wave}</span> : null}
+          {deps > 0 && !listed ? <span>{plural(deps, 'prerequisite')}</span> : null}
         </p>
       ) : null}
-      {publication?.state === 'LEGACY_UNREVIEWED' ? (
-        <p className="td-muted">
-          This task predates the publication review flow. No Tanduna review is recorded.
-        </p>
-      ) : null}
-      {publication?.reviewEvidenceKind === 'fixture' ? (
-        <p className="td-muted">
-          A test fixture is not a provider review and cannot approve publication.
-        </p>
-      ) : null}
-      {publication?.wave && publication.snapshotHash ? <p>Wave {publication.wave.position}: {publication.wave.name}</p> : publication?.state === 'LEGACY_UNREVIEWED' || publication?.snapshotHash ? <p className="td-muted">Unassigned — no wave was recorded.</p> : null}
-      {publication?.dependsOnTaskIds.length ? prerequisites && taskHrefBase ? (
+      {listed ? (
         <TaskPrerequisites taskIds={publication.dependsOnTaskIds} prerequisites={prerequisites} taskHrefBase={taskHrefBase} />
-      ) : <p className="td-muted">{publication.dependsOnTaskIds.length} prerequisite{publication.dependsOnTaskIds.length === 1 ? '' : 's'} recorded. Open the task to check recorded statuses before starting.</p> : null}
-      {publication?.snapshotHash ? (
+      ) : null}
+      {publication.snapshotHash && taskHrefBase ? (
         <details>
-          <summary className="cursor-pointer">Publication review record</summary>
+          <summary className="cursor-pointer">Review record</summary>
           <div className="mt-2 space-y-1">
-            <p>Snapshot hash identifies the frozen task set submitted for review.</p>
             <code className="block break-all text-xs">{publication.snapshotHash}</code>
-            {publication.roadmapPosition !== null ? (
-              <p>Roadmap position: {publication.roadmapPosition}</p>
-            ) : null}
-            {publication.dependsOnTaskIds.length ? (
-              <p className="break-all">Depends on: {publication.dependsOnTaskIds.join(', ')}</p>
-            ) : null}
+            {publication.roadmapPosition !== null ? <p>Roadmap position: {publication.roadmapPosition}</p> : null}
+            {deps > 0 ? <p className="break-all">Depends on: {publication.dependsOnTaskIds.join(', ')}</p> : null}
           </div>
         </details>
       ) : null}

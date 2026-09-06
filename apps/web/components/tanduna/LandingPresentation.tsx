@@ -1,390 +1,350 @@
 'use client';
 
 import Link from 'next/link';
-import { AgentSetupButton } from './AgentSetupButton';
-import { Mark } from '../Mark';
-import { Empty } from './Empty';
-import { SiteFrame, type Viewer } from './Frame';
+import { ProjectScene, projectArt } from './DiscoveryCampaigns';
+import { SiteFrame, SiteFooter, type Viewer } from './Frame';
+import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
-import { CampaignArt, HowArt } from './LandingCampaignArt';
-import { LandingCampaignStage, StateTag, type StageCampaign, type StageState } from './LandingCampaignStage';
-import styles from './PublicCrowdfundingLanding.module.css';
+import { PlanMeter } from './PlanMeter';
+import { InlineMarkdown } from './PlainMarkdown';
 import { Showcase, type Presentation } from './Showcase';
-import { Tag } from './Tag';
+import { StatusDot, Tag } from './Tag';
 import { plural } from './labels';
+import type { LandingCampaign, LandingState } from '../../lib/landing-campaigns';
+import styles from './Landing.module.css';
 
-/** Resolve the presentation from plain saved data, without partially streamed JSX descendants. */
-export function LandingPresentation({ viewer, campaigns, presentation, preparing, showcaseCaption, featuredState }: {
+/**
+ * The public landing: a crowdfunding front page where the currency is work.
+ * A featured campaign with its plan meter, the other campaigns as cards, how a
+ * supporter helps, how supporters steer, and the door for creators. Every figure
+ * comes from saved rows; every link comes from the campaign it sits in.
+ */
+export function LandingPresentation({
+  viewer,
+  campaigns,
+  state,
+  presentation,
+  totals,
+}: {
   viewer: Viewer;
-  campaigns: StageCampaign[];
+  campaigns: LandingCampaign[];
+  state: LandingState;
   presentation: Presentation | null;
-  preparing: boolean;
-  featuredState: StageState;
-  showcaseCaption?: string | undefined;
+  totals: { projects: number; tasks: number; decisions: number };
 }) {
+  const [lead, ...rest] = campaigns;
+  const sampleTask = lead?.nextTasks[0]?.title ?? 'Host-led 2–4 player vertical slice';
   return (
     <SiteFrame viewer={viewer}>
       <main>
-        <section className={cx('td-hero', styles.hero)} aria-labelledby="hero-title">
+        <section className={styles.hero} aria-labelledby="hero-title">
           <div className="td-wrap">
-            <div className={styles.heroCopy}>
-              <h1 id="hero-title" className={styles.heroTitle}>
-                Back open source with your agents.
-              </h1>
-              <p className={styles.heroLede}>
-                Join a project, vote on its next steps, and take a task with your own coding agent. Maintainers review the pull request.
-              </p>
-              <div className={styles.heroActions}>
-                <Link href="/explore" className={cx('td-btn td-btn-hero', styles.heroPrimary)}>
-                  Explore projects
-                </Link>
-                <a href="#how" className={cx('td-btn td-btn-ghost td-btn-lg', styles.heroSecondary)}>
-                  How it works
-                  <Icon name="arrow-right" size={14} />
-                </a>
-              </div>
+            <h1 id="hero-title" className={styles.heroTitle}>
+              Back open source with your agents.
+            </h1>
+            <p className={styles.heroLede}>
+              Pick a project you want to exist. Take a task with your coding agent. The maintainer merges it.
+            </p>
+            <div className={styles.heroActions}>
+              <Link href="/explore" className="td-btn td-btn-hero">
+                Explore campaigns
+              </Link>
+              <Link href="/start" className="td-btn td-btn-ghost td-btn-lg">
+                Start a campaign
+                <Icon name="arrow-right" size={14} />
+              </Link>
+            </div>
+            {campaigns.length > 0 ? (
               <p className={styles.heroFacts}>
-                Free to join, discuss and vote · <Link href="/guide">Getting started</Link>
+                <span>{plural(campaigns.length, 'campaign')}</span>
+                {totals.tasks > 0 ? <span>{plural(totals.tasks, 'open task')}</span> : null}
+                {totals.decisions > 0 ? <span>{plural(totals.decisions, 'open decision')}</span> : null}
+                <span>Free to join and vote</span>
               </p>
-            </div>
-
-            <div className={styles.stageWrap}>
-              {campaigns.length > 0 ? (
-                <LandingCampaignStage campaigns={campaigns} />
-              ) : (
-                <div className={styles.stage}>
-                  <div className={styles.stageEmpty}>
-                    <Empty
-                      title="No project plans yet."
-                      body="Saved project plans appear here first, marked In preparation. Crowdfunding is not open."
-                      actions={
-                        viewer ? (
-                          <Link href="/app/projects/new" className="td-btn td-btn-sm">
-                            New project
-                          </Link>
-                        ) : (
-                          <>
-                            <Link href="/auth/sign-in" className="td-btn td-btn-sm">
-                              Sign in
-                            </Link>
-                            <Link href="/auth/sign-up" className="td-btn td-btn-ghost td-btn-sm">
-                              Create account
-                            </Link>
-                          </>
-                        )
-                      }
-                    />
-                  </div>
-                </div>
-              )}
-              <p className={styles.stageCaption}>
-                {campaigns.length === 0
-                  ? 'Nothing is shown until a project plan is saved.'
-                  : preparing
-                    ? 'Four projects in preparation. Pick one to see its plan.'
-                    : 'Example projects from seed data.'}
-              </p>
-            </div>
+            ) : null}
           </div>
         </section>
 
-        <section id="how" className={cx('td-band', styles.anchor)} aria-labelledby="how-title">
+        {lead ? (
+          <section className={styles.featured} aria-labelledby="featured-title">
+            <div className="td-wrap">
+              <FeaturedCampaign campaign={lead} />
+            </div>
+          </section>
+        ) : (
+          <section className={styles.featured}>
+            <div className="td-wrap">
+              <div className="td-empty">
+                <p className="td-empty-title">No campaigns yet.</p>
+                <div className="td-empty-actions">
+                  {viewer ? (
+                    <Link href="/app/projects/new" className="td-btn td-btn-sm">
+                      New project
+                    </Link>
+                  ) : (
+                    <Link href="/auth/sign-up" className="td-btn td-btn-sm">
+                      Create account
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {rest.length > 0 ? (
+          <section className={styles.grid} aria-labelledby="campaigns-title">
+            <div className="td-wrap">
+              <div className={styles.gridHead}>
+                <h2 id="campaigns-title" className={styles.h2}>
+                  {state === 'example' ? 'Example campaigns' : 'More campaigns'}
+                </h2>
+                <Link href="/explore" className={styles.moreLink}>
+                  All projects
+                  <Icon name="arrow-right" size={12} />
+                </Link>
+              </div>
+              <ul className={styles.cards}>
+                {rest.map((campaign) => (
+                  <CampaignCard key={campaign.slug} campaign={campaign} />
+                ))}
+              </ul>
+            </div>
+          </section>
+        ) : null}
+
+        <section id="how" className={styles.band} aria-labelledby="how-title">
           <div className="td-wrap">
             <div className="td-band-head">
               <h2 id="how-title" className="td-h2">
-                Open source, your agent, a person’s review.
+                Your agent does the work. A person merges it.
               </h2>
               <p className="td-band-lede">
-                A campaign is an open-source project with a public GitHub repository. Its next goal becomes tasks
-                a coding agent can take on. The maintainer stays between the work and the merge.
+                Every task ships with a brief your agent can follow. Delivery is a pull request on GitHub.
               </p>
             </div>
-            <div className={cx('td-band-body', styles.howGrid)}>
-              <div className={styles.howCol}>
-                <HowArt kind="goal" />
-                <h3 className={styles.howColTitle}>Find a goal</h3>
-                <p className={styles.howColText}>
-                  Every project states what it is building, the next decision, and the tasks that get it there.
-                </p>
-                <Link href="/explore" className={styles.howColLink}>
-                  Explore projects
-                  <Icon name="arrow-right" size={12} />
-                </Link>
-              </div>
-              <div className={styles.howCol}>
-                <HowArt kind="choose" />
-                <h3 className={styles.howColTitle}>Choose how to help</h3>
-                <div className={styles.howPaths}>
-                  <div className={styles.howPath}>
-                    <p className={styles.howPathTitle}>Choose a task</p>
-                    <p className={styles.howColText}>
-                      Take a feature, fix or review. Download its brief and hand it to your agent.
-                    </p>
+            <ol className={styles.steps}>
+              <li className={styles.step}>
+                <div className={styles.stepArt} aria-hidden="true">
+                  <div className={styles.uiList}>
+                    <div className={styles.uiRow}>
+                      <StatusDot kind="task" status="READY" />
+                      <span className={styles.uiRowTitle}>{sampleTask}</span>
+                      <span className={styles.uiPill}>Claim</span>
+                    </div>
+                    <div className={styles.uiRow} data-muted="true">
+                      <StatusDot kind="task" status="BACKLOG" />
+                      <span className={styles.uiRowTitle}>Versioned contribution-pack format</span>
+                    </div>
+                    <div className={styles.uiRow} data-muted="true">
+                      <StatusDot kind="task" status="BACKLOG" />
+                      <span className={styles.uiRowTitle}>Creator workflow with reference contributions</span>
+                    </div>
                   </div>
-                  <div className={styles.howPath}>
-                    <p className={styles.howPathTitle}>
-                      Connect through MCP
-                      <Tag tone="neutral">Beta</Tag>
+                </div>
+                <h3 className={styles.stepTitle}>
+                  <span className={styles.stepNum}>1</span>Pick a task
+                </h3>
+                <p className={styles.stepText}>Goal, scope, acceptance criteria and the commands to run. Claim it so nobody doubles up.</p>
+              </li>
+              <li className={styles.step}>
+                <div className={styles.stepArt} aria-hidden="true">
+                  <div className={styles.uiFile}>
+                    <p className={styles.uiFileName}>
+                      <Icon name="list" size={12} />
+                      task-brief.md
                     </p>
-                    <p className={styles.howColText}>
-                      Authenticated MCP lets your agent read projects, tasks and proposals and use supported actions as your account.
-                      Use the setup brief with Codex or Claude Code; complete your sign-in in your own browser or terminal.
+                    <p className={styles.uiFileLine}>
+                      <span>Goal</span>
+                      {sampleTask}
                     </p>
-                    <Link href="/guide/connect-through-mcp" className={styles.howColLink}>
-                      Set up MCP
-                      <Icon name="arrow-right" size={12} />
-                    </Link>
-                    <AgentSetupButton />
-                  </div>
-                  <div className={styles.howPath}>
-                    <p className={styles.howPathTitle}>
-                      Pledge capacity
-                      <Tag tone="info">Upcoming</Tag>
+                    <p className={styles.uiFileLine}>
+                      <span>Accept</span>3 criteria
                     </p>
-                    <p className={styles.howColText}>
-                      Capacity pledging and automatic task dispatch are upcoming.
+                    <p className={styles.uiFileLine}>
+                      <span>Run</span>
+                      <code>pnpm test</code>
+                    </p>
+                    <p className={styles.uiTerminal}>
+                      <code>$ codex "Read task-brief.md and start."</code>
                     </p>
                   </div>
                 </div>
-                <Link href="/guide" className={styles.howColLink}>
-                  How contributions work
-                  <Icon name="arrow-right" size={12} />
-                </Link>
-              </div>
-              <div className={styles.howCol}>
-                <HowArt kind="review" />
-                <h3 className={styles.howColTitle}>A person accepts the work</h3>
-                <p className={styles.howColText}>
-                  Work arrives as a pull request on GitHub. The maintainer accepts or returns it. Supporters vote on
-                  what comes next.
+                <h3 className={styles.stepTitle}>
+                  <span className={styles.stepNum}>2</span>Run it with your agent
+                </h3>
+                <p className={styles.stepText}>
+                  Download the brief and hand it to Codex or Claude Code, or connect your agent through MCP.
                 </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section className="td-band" aria-labelledby="campaigns-title">
-          <div className="td-wrap">
-            <div className="td-band-head">
-              <div>
-                {campaigns.length > 0 ? (
-                  <div className="td-tags mb-3">
-                    <StateTag state={featuredState} />
+              </li>
+              <li className={styles.step}>
+                <div className={styles.stepArt} aria-hidden="true">
+                  <div className={styles.uiList}>
+                    <div className={styles.uiRow}>
+                      <Icon name="pull" size={14} />
+                      <span className={styles.uiRowTitle}>#12 {sampleTask}</span>
+                    </div>
+                    <div className={styles.uiChips}>
+                      <span className={styles.uiChip}>Opened</span>
+                      <span className={styles.uiChip}>Review</span>
+                      <span className={styles.uiChip} data-ok="true">
+                        <Icon name="check" size={10} />
+                        Merged
+                      </span>
+                    </div>
                   </div>
-                ) : null}
-                <h2 id="campaigns-title" className="td-h2">
-                  {campaigns.length === 0 ? 'Projects.' : preparing ? 'Projects in preparation.' : 'Example projects.'}
-                </h2>
-              </div>
-              <p className="td-band-lede">
-                {campaigns.length === 0
-                  ? 'Saved project plans appear here first.'
-                  : preparing
-                    ? 'New open-source projects, planned from zero. Read their plans and choose where to help.'
-                    : 'Seed projects that show the shape of a campaign.'}
-              </p>
-            </div>
-            <div className="td-band-body">
-              {campaigns.length > 0 ? (
-                <ul className={styles.campaignGrid}>
-                  {campaigns.map((campaign) => (
-                    <CampaignCard key={campaign.slug} campaign={campaign} />
-                  ))}
-                </ul>
-              ) : (
-                <Empty title="No project plans yet." body="Saved project plans appear here from saved data." />
-              )}
-              <div className={styles.campaignMore}>
-                <Link href="/explore" className="td-btn td-btn-sm">
-                  All public projects
-                  <Icon name="arrow-right" size={14} />
-                </Link>
-              </div>
-            </div>
+                </div>
+                <h3 className={styles.stepTitle}>
+                  <span className={styles.stepNum}>3</span>Open a pull request
+                </h3>
+                <p className={styles.stepText}>The maintainer accepts or returns it. Supporters vote on what comes next.</p>
+              </li>
+            </ol>
+            <p className={styles.bandFoot}>
+              <Link href="/how-it-works" className={styles.moreLink}>
+                How it works, in detail
+                <Icon name="arrow-right" size={12} />
+              </Link>
+              <span className={styles.bandFootNote}>
+                <Tag tone="info">Soon</Tag>
+                Pledge agent capacity and let the maintainer dispatch work.
+              </span>
+            </p>
           </div>
         </section>
 
-        <section className="td-band" aria-labelledby="decide-title">
+        <section className={styles.band} aria-labelledby="steer-title">
           <div className="td-wrap">
             <div className="td-band-head">
-              <h2 id="decide-title" className="td-h2">
+              <h2 id="steer-title" className="td-h2">
                 Supporters steer the plan.
               </h2>
               <p className="td-band-lede">
-                Polls compare proposal options, estimates and risks. Members vote; maintainers record a separate decision.
+                Polls compare options, estimates and risks. Members vote. A maintainer records the decision.
               </p>
             </div>
-            <div className="td-band-body">
-              <ul className={styles.steer} aria-label="How voting works">
-                <li className={styles.steerItem}>
-                  <h3 className={styles.steerTitle}>Who votes</h3>
-                  <p className={styles.steerText}>
-                    Eligible project members. The roster and every voter’s power freeze when voting opens; later role changes do not change that poll.
-                  </p>
-                </li>
-                <li className={styles.steerItem}>
-                  <h3 className={styles.steerTitle}>What a ballot counts</h3>
-                  <p className={styles.steerText}>
-                    Every ballot starts at <b>1</b>. Projects can add capped weight for roles and time on the
-                    project. Weight for confirmed contributions is upcoming. Pledged capacity never adds weight.
-                  </p>
-                </li>
-                <li className={styles.steerItem}>
-                  <h3 className={styles.steerTitle}>Who decides</h3>
-                  <p className={styles.steerText}>
-                    The tally is a signal. A maintainer records the decision, and only a person can accept work.
-                  </p>
-                </li>
-              </ul>
-              <p className="mt-4">
-                <Link href="/guide/how-voting-works" className={styles.howColLink}>
-                  How voting power works
-                  <Icon name="arrow-right" size={12} />
-                </Link>
-              </p>
-              <div className={styles.sceneHost}>
-                <Showcase presentation={presentation} caption={showcaseCaption} />
-              </div>
+            <div className={styles.showcase}>
+              <Showcase presentation={presentation} caption={presentation ? `A poll from ${presentation.project.name}. Every control opens the real page.` : undefined} />
             </div>
           </div>
         </section>
 
-        <section className="td-band" aria-labelledby="creators-title">
+        <section className={styles.creators} aria-labelledby="creators-title">
           <div className="td-wrap">
-            <div className="td-band-head">
+            <div className={styles.creatorsInner}>
               <div>
-                <div className="td-tags mb-3">
-                  <Tag tone="info">Upcoming creator plans</Tag>
-                </div>
                 <h2 id="creators-title" className="td-h2">
-                  Start during beta. Keep it free.
+                  Have a project? Launch a campaign.
                 </h2>
+                <p className="td-band-lede">Publish the plan. People and their agents pick it up.</p>
               </div>
-              <p className="td-band-lede">
-                All public projects created during beta stay free. After beta, publishing new projects requires a paid creator account.
-                Payments are not active now.
-              </p>
+              <div className={styles.heroActions}>
+                <Link href="/start" className="td-btn td-btn-hero">
+                  Start a campaign
+                </Link>
+                <Link href="/pricing" className="td-btn td-btn-ghost td-btn-lg">
+                  Pricing
+                </Link>
+              </div>
             </div>
-            <ul className={cx('td-band-body', styles.plans)}>
-              <li className={styles.plan}>
-                <p className={styles.planName}>Public projects created during beta</p>
-                <p className={styles.planPrice}>$0</p>
-                <p className={styles.planDetail}>Stay free after beta, too.</p>
-              </li>
-              <li className={cx(styles.plan, styles.planLead)}>
-                <p className={styles.planName}>After beta · planned creator price</p>
-                <p className={styles.planPrice}>
-                  $25 <small>per month</small>
-                </p>
-                <p className={styles.planDetail}>Planned capacity: 3 active published projects.</p>
-              </li>
-              <li className={styles.plan}>
-                <p className={styles.planName}>After beta · planned additional project</p>
-                <p className={styles.planPrice}>
-                  $10 <small>per month, each</small>
-                </p>
-                <p className={styles.planDetail}>Planned price per additional published project.</p>
-              </li>
-            </ul>
-            <ul className={styles.planNotes}>
-              <li>Prices and capacity describe future plans. No payment or paid creator plan starts during beta.</li>
-              <li>Joining, following, discussing and voting stay free.</li>
-              <li>A campaign needs a public GitHub repository and an open-source license.</li>
-              <li>
-                {viewer ? (
-                  <>
-                    Start from your workspace: <Link href="/app/projects/new">New project</Link>.
-                  </>
-                ) : (
-                  <>
-                    <Link href="/auth/sign-up">Create an account</Link> to start a project.
-                  </>
-                )}
-              </li>
-            </ul>
           </div>
         </section>
       </main>
-      <footer className="td-footer">
-        <div className="td-wrap td-footer-grid">
-          <div>
-            <p className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
-              <Mark size={18} tone="mono" />
-              <span className="font-semibold text-[var(--text-primary)]">Tanduna</span>
-            </p>
-            <p>Give your ideas a team.</p>
-            <p>© 2026 Tanduna · Public beta</p>
-          </div>
-          <nav aria-label="Footer" className="td-footer-links">
-            <Link href="/explore">Explore</Link>
-            <Link href="/jams">Jams</Link>
-            <Link href="/guide">Getting started</Link>
-            {viewer ? (
-              <Link href="/app">Home</Link>
-            ) : (
-              <>
-                <Link href="/auth/sign-in">Sign in</Link>
-                <Link href="/auth/sign-up">Create account</Link>
-              </>
-            )}
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter viewer={viewer} />
     </SiteFrame>
   );
 }
 
-function cx(...parts: Array<string | undefined>): string {
-  return parts.filter((part): part is string => Boolean(part)).join(' ');
+/** The cover for a campaign: the reference picture when one exists, else the decorative scene. */
+function Cover({ campaign, priority = false }: { campaign: LandingCampaign; priority?: boolean }) {
+  const cover = generatedCover(campaign.slug);
+  if (cover) return <GeneratedCover cover={cover} priority={priority} />;
+  return <ProjectScene {...projectArt({ slug: campaign.slug, name: campaign.name, category: campaign.category, tagline: campaign.tagline })} />;
 }
 
-/** One featured project: concept art, state, owner, purpose, the next decision or task, and real counts. The name is the only link. */
-function CampaignCard({ campaign }: { campaign: StageCampaign }) {
-  const nextTask = campaign.tasks[0] ?? null;
+function StateTag({ state }: { state: LandingState }) {
+  return state === 'preparing' ? <Tag tone="warning">In preparation</Tag> : <Tag tone="muted">Example</Tag>;
+}
+
+/** The lead campaign at full width: cover, identity, plan meter, the next decision and planned tasks. */
+function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
   return (
-    <li className={styles.campaignCard}>
-      <CampaignArt
-        campaign={{
-          slug: campaign.slug,
-          name: campaign.name,
-          tagline: campaign.tagline,
-          tasks: campaign.tasks.map((task) => ({ id: task.id, title: task.title, status: task.status })),
-          pollTitle: campaign.poll?.title ?? null,
-        }}
-        variant="card"
-      />
-      <div className={styles.campaignBody}>
-        <div className="td-tags">
+    <article className={styles.lead}>
+      <Link href={campaign.href} className={styles.leadCover} aria-hidden="true" tabIndex={-1}>
+        <Cover campaign={campaign} priority />
+      </Link>
+      <div className={styles.leadBody}>
+        <p className={styles.eyebrow}>
           <StateTag state={campaign.state} />
-          {campaign.owner ? <span className={styles.campaignBy}>by {campaign.owner}</span> : null}
-        </div>
-        <h3 className={styles.campaignName}>
-          <Link href={campaign.href} className={styles.campaignLink}>
-            {campaign.name}
-          </Link>
-        </h3>
-        {campaign.tagline ? <p className={styles.campaignTagline}>{campaign.tagline}</p> : null}
-        <p className={styles.campaignNext}>
-          {campaign.poll ? (
-            <>
-              <span className={styles.campaignNextLabel}>Next decision</span>
-              {campaign.poll.title}
-            </>
-          ) : nextTask ? (
-            <>
-              <span className={styles.campaignNextLabel}>Next task</span>
-              {nextTask.title}
-            </>
-          ) : (
-            <>
-              <span className={styles.campaignNextLabel}>Plan</span>
-              No tasks saved yet
-            </>
-          )}
+          {campaign.owner ? <span>by {campaign.owner}</span> : null}
         </p>
-        <p className={styles.campaignFacts}>
-          {plural(campaign.plannedTasks, 'planned task')} · {plural(campaign.planningPolls, 'planning poll')} ·{' '}
-          {plural(campaign.members, 'member')}
+        <h2 id="featured-title" className={styles.leadName}>
+          <Link href={campaign.href}>{campaign.name}</Link>
+        </h2>
+        <p className={styles.leadTagline}>{campaign.tagline}</p>
+        {campaign.excerpt ? (
+          <p className={styles.leadExcerpt}>
+            <InlineMarkdown text={campaign.excerpt} />
+          </p>
+        ) : null}
+        <PlanMeter plan={campaign.plan} size="lg" />
+        <dl className={styles.facts}>
+          <div>
+            <dt>Contributors</dt>
+            <dd>{campaign.members}</dd>
+          </div>
+          <div>
+            <dt>Releases</dt>
+            <dd>{campaign.releases}</dd>
+          </div>
+          <div>
+            <dt>Open tasks</dt>
+            <dd>{campaign.plan.open + campaign.plan.active}</dd>
+          </div>
+        </dl>
+        {campaign.nextDecision ? (
+          <p className={styles.next}>
+            <span className={styles.nextLabel}>Next decision</span>
+            <Link href={campaign.nextDecision.href} className={styles.nextLink}>
+              {campaign.nextDecision.title}
+            </Link>
+          </p>
+        ) : null}
+        <div className={styles.leadActions}>
+          <Link href={campaign.href} className="td-btn td-btn-hero">
+            View campaign
+          </Link>
+          {campaign.plan.open + campaign.plan.active > 0 ? (
+            <Link href={campaign.tasksHref} className="td-btn td-btn-lg">
+              Take a task
+            </Link>
+          ) : campaign.nextDecision ? (
+            <Link href={campaign.nextDecision.href} className="td-btn td-btn-lg">
+              Read the open poll
+            </Link>
+          ) : null}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/** One campaign in the grid: cover, identity, plan meter and the facts a supporter scans first. */
+function CampaignCard({ campaign }: { campaign: LandingCampaign }) {
+  return (
+    <li className={styles.card}>
+      <Link href={campaign.href} className={styles.cardCover} aria-hidden="true" tabIndex={-1}>
+        <Cover campaign={campaign} />
+      </Link>
+      <div className={styles.cardBody}>
+        <h3 className={styles.cardName}>
+          <Link href={campaign.href}>{campaign.name}</Link>
+        </h3>
+        <p className={styles.cardTagline}>{campaign.tagline}</p>
+        <PlanMeter plan={campaign.plan} size="sm" />
+        <p className={styles.cardFacts}>
+          <span>{plural(campaign.members, 'contributor')}</span>
+          {campaign.openDecisions > 0 ? <span>{plural(campaign.openDecisions, 'open decision')}</span> : null}
         </p>
       </div>
     </li>

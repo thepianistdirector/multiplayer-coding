@@ -89,8 +89,8 @@ describe('ordinary GitHub repository picker', () => {
       }),
     );
     expect(html).toContain('No repository connected.');
-    expect(html).toContain('Choose a repository below to connect it');
-    expect(html).toContain('Organization repositories');
+    expect(html).toContain('Choose a repository.');
+    expect(html).toContain('owned by your GitHub account');
     expect(html).not.toContain('Repository connection saved and confirmed.');
   });
   it('keeps unknown observed license distinct and configured availability truthful', () => {
@@ -102,9 +102,9 @@ describe('ordinary GitHub repository picker', () => {
         enabled: false,
       }),
     );
-    expect(html).toContain('Observed repository license: Not established.');
-    expect(html).toContain('does not enable pledges');
-    expect(html).toContain('not configured yet');
+    expect(html).toContain('License: none found');
+    expect(html).toContain('An open-source license is required');
+    expect(html).toContain('not configured on this server');
     expect(html).not.toContain('Find my repositories');
   });
   it('recovers an uncertain selection by reading saved state without another POST', async () => {

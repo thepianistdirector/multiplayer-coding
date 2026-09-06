@@ -12,7 +12,7 @@ import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { ProjectWorkListTasks } from './ProjectWorkList';
 import type { ProjectMedia } from '../../lib/project-media-form';
 import { StatusDot, StatusTag, Tag } from './Tag';
-import { CROWDFUNDING_STATE, REPOSITORY_NOT_RECORDED, humanize, kindLabel, licenseLabel, participationLabel, plural, roleLabel, visibilityLabel } from './labels';
+import { CROWDFUNDING_STATE, REPOSITORY_NOT_RECORDED, humanize, kindLabel, licenseLabel, plural, roleLabel, visibilityLabel } from './labels';
 
 export interface ProjectOverviewPresentationProps {
   project: { slug: string; name: string; tagline: string; visibility: string; kind: string; licenseSpdx: string | null; category: string | null };
@@ -164,7 +164,6 @@ export function ProjectOverviewPresentation({ project, signedIn, membershipRole,
                 <Empty
                   align="start"
                   title={proposalCount === 0 ? 'No proposals yet.' : 'Nothing open right now.'}
-                  body="Members propose what to build next and vote on it."
                   actions={
                     <Link href={signedIn ? `/p/${project.slug}/proposals/new` : proposalsHref} className="td-btn td-btn-sm">
                       {signedIn ? 'New proposal' : 'See proposals'}
@@ -186,7 +185,6 @@ export function ProjectOverviewPresentation({ project, signedIn, membershipRole,
                 <Empty
                   align="start"
                   title="No open tasks."
-                  body="Maintainers create tasks from approved proposals."
                   actions={
                     <Link href={tasksHref} className="td-btn td-btn-sm">
                       See all tasks
@@ -229,7 +227,6 @@ export function ProjectOverviewPresentation({ project, signedIn, membershipRole,
                 <Empty
                   align="start"
                   title="No runs yet."
-                  body="Agent execution and capacity pledging are upcoming."
                 />
               )}
             </Group>
@@ -270,7 +267,6 @@ export function ProjectOverviewPresentation({ project, signedIn, membershipRole,
                 <Empty
                   align="start"
                   title="No pull requests yet."
-                  body="Pull requests from the project’s repository appear here."
                 />
               )}
             </Group>
@@ -324,16 +320,12 @@ export function ProjectOverviewPresentation({ project, signedIn, membershipRole,
                 </dd>
                 <dt>Active runs</dt>
                 <dd>{activeRunCount}</dd>
-                <dt>Participation</dt>
-                <dd>{participationLabel(project)}</dd>
-                <dt>Declared license</dt>
+                <dt>License</dt>
                 <dd>{licenseLabel(project.licenseSpdx)}</dd>
                 {isPublic ? (
                   <>
                     <dt>Public repository</dt>
                     <dd>{connection ? <a href={connection.htmlUrl} className="td-link break-all">{connection.fullName}</a> : REPOSITORY_NOT_RECORDED}</dd>
-                    <dt>Token crowdfunding</dt>
-                    <dd>{CROWDFUNDING_STATE}</dd>
                   </>
                 ) : null}
                 <dt>Category</dt>
