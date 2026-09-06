@@ -3,6 +3,7 @@ import { DomainError, type EntitlementGrant, type PlanKey } from '@multiplayer/d
 import { capacityPassExpiry, grantFromPlan, PLAN_DEFINITIONS } from '@multiplayer/domain';
 import {
   createLemonSqueezyCheckout,
+  assertCheckoutEnabled,
   type LemonSqueezyCheckoutConfiguration,
   type LiveCheckoutResult,
   type MockCheckoutInput,
@@ -98,13 +99,15 @@ export function createBillingAdapter(options: BillingAdapterOptions = {}): Billi
         throw new DomainError('INVALID_INPUT', 'Billing webhook is missing data.id');
       }
       const type = mapEventName(parsed.meta?.event_name);
-      const planKey = (parsed.meta?.custom_data?.plan_key as PlanKey | undefined) ?? 'capacity_pass';
+      const planKey =
+        (parsed.meta?.custom_data?.plan_key as PlanKey | undefined) ?? 'capacity_pass';
       return {
         id: String(dataId),
         deliveryId: billingDeliveryId(rawBody),
         type,
         planKey,
-        subjectType: (parsed.meta?.custom_data?.subject_type as BillingEvent['subjectType']) ?? 'project',
+        subjectType:
+          (parsed.meta?.custom_data?.subject_type as BillingEvent['subjectType']) ?? 'project',
         subjectId: parsed.meta?.custom_data?.subject_id ?? 'unknown',
         variantId: parsed.data?.attributes?.variant_id ?? null,
       };
@@ -125,6 +128,7 @@ export function createBillingAdapter(options: BillingAdapterOptions = {}): Billi
     ...base,
     mode: 'mock',
     createCheckout(input) {
+      assertCheckoutEnabled();
       const plan = PLAN_DEFINITIONS[input.planKey];
       return {
         url: `/app/settings/billing?mockCheckout=${input.planKey}&subject=${input.subjectId}`,

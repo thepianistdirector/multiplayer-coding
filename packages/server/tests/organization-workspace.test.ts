@@ -1,3 +1,4 @@
+import * as domain from '@multiplayer/domain';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -26,7 +27,8 @@ const repository = {
   permissions: { admin: false, maintain: true, push: true, pull: true },
 };
 function provider() {
-  const facts = vi.fn(async () => ({ repository: { ...repository }, license: null }));
+  let selectedRepository = repository;
+  const facts = vi.fn(async () => ({ repository: { ...selectedRepository }, license: null }));
   const adapter: GitHubConnectionAdapter = {
     mode: 'live',
     userClient: {
@@ -57,7 +59,7 @@ function provider() {
         },
       ],
       listInstallationRepositories: async () => [
-        { installationId: 99, installationAccount: account, repository },
+        { installationId: 99, installationAccount: account, repository: selectedRepository },
       ],
     },
     appClient: { getRepositoryFacts: facts } as unknown as Extract<
@@ -65,7 +67,13 @@ function provider() {
       { mode: 'live' }
     >['appClient'],
   };
-  return { adapter, facts };
+  return {
+    adapter,
+    facts,
+    selectRepository(next: typeof repository) {
+      selectedRepository = next;
+    },
+  };
 }
 async function membership(
   app: TestApp,
@@ -405,6 +413,7 @@ describe('fixed organization repository-first creation', () => {
     'rechecks affiliation after the awaited private quota lookup and preserves durable staging on denial',
     async () => {
       const { app, fake, org } = await fixture();
+      vi.spyOn(domain, 'getProjectPricingPhase').mockReturnValue('AFTER_BETA');
       const local = app as MultiplayerApp;
       const choice = await candidate(app, 'member');
       fake.facts.mockResolvedValue({ repository: { ...repository, private: true }, license: null });
@@ -480,4 +489,114 @@ describe('fixed organization repository-first creation', () => {
       }
     },
   );
+});
+
+describe('beta repository-first capacity', () => {
+  it('creates 22 private and four public projects as an ordinary member, with replay and private isolation', async () => {
+    const { app, fake, org } = await fixture();
+    const checkout = vi.spyOn(app.adapters.billing, 'createCheckout');
+    const beforeEntitlements = await app.userEntitlements('member');
+    for (let n = 0; n < 26; n++) {
+      const isPrivate = n < 22;
+      const name = `beta-capacity-${n}`;
+      fake.selectRepository({
+        ...repository,
+        id: 1000 + n,
+        nodeId: `R_${1000 + n}`,
+        name,
+        fullName: `${account.login}/${name}`,
+        htmlUrl: `https://github.com/${account.login}/${name}`,
+        private: isPrivate,
+      });
+      const choice = await candidate(app, 'member');
+      const input = {
+        project: {
+          ...projectFields,
+          slug: name,
+          name,
+          organizationId: org.id,
+          visibility: isPrivate ? ('PRIVATE' as const) : ('PUBLIC' as const),
+          kind: isPrivate ? ('PRIVATE_COMMERCIAL' as const) : ('OPEN_SOURCE' as const),
+        },
+        repositoryCandidateId: choice.id,
+      };
+      const created = await app.createProjectWithRepository('member', input);
+      expect(created.repository.projectId).toBe(created.project.id);
+      expect(created.project).toMatchObject({
+        ownerUserId: 'member',
+        organizationId: org.id,
+        betaFree: !isPrivate,
+      });
+      const replay = await app.createProjectWithRepository('member', input);
+      expect(replay).toEqual(created);
+      expect(replay.project.id).toBe(created.project.id);
+      expect((await app.getPublicProject(name, 'member')).id).toBe(created.project.id);
+      for (const viewer of [null, 'other']) {
+        if (isPrivate)
+          await expect(app.getPublicProject(name, viewer)).rejects.toMatchObject({
+            code: 'NOT_FOUND',
+          });
+        else expect((await app.getPublicProject(name, viewer)).id).toBe(created.project.id);
+      }
+    }
+    expect(
+      (await app.searchProjects('member')).filter((p) => p.ownerUserId === 'member'),
+    ).toHaveLength(26);
+    expect(
+      (await app.searchProjects('other')).filter((p) => p.ownerUserId === 'member'),
+    ).toHaveLength(4);
+    expect(await app.userEntitlements('member')).toEqual(beforeEntitlements);
+    expect(checkout).not.toHaveBeenCalled();
+    // A later operator phase retains quota denial without consuming the candidate.
+    fake.selectRepository({
+      ...repository,
+      id: 2000,
+      nodeId: 'R_2000',
+      name: 'beta-retry',
+      fullName: `${account.login}/beta-retry`,
+      htmlUrl: `https://github.com/${account.login}/beta-retry`,
+      private: true,
+    });
+    const choice = await candidate(app, 'member');
+    const input = {
+      project: {
+        ...projectFields,
+        slug: 'beta-retry',
+        visibility: 'PRIVATE' as const,
+        kind: 'PRIVATE_COMMERCIAL' as const,
+        organizationId: org.id,
+      },
+      repositoryCandidateId: choice.id,
+    };
+    const choices = await app.listGitHubRepositoryCandidates('member');
+    const setPhase = async (phase: 'BETA' | 'AFTER_BETA') => {
+      if (app instanceof MultiplayerApp)
+        vi.spyOn(domain, 'getProjectPricingPhase').mockReturnValue(phase);
+      else
+        await ownerTestPool()!.query(
+          `CREATE OR REPLACE FUNCTION public.project_pricing_phase() RETURNS text LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$ SELECT '${phase}'::text $$`,
+        );
+    };
+    try {
+      await setPhase('AFTER_BETA');
+      await expect(app.createProjectWithRepository('member', input)).rejects.toMatchObject({
+        code: 'QUOTA_EXCEEDED',
+      });
+      expect(await app.listGitHubRepositoryCandidates('member')).toEqual(choices);
+      expect(
+        (await app.searchProjects('member')).filter((p) => p.ownerUserId === 'member'),
+      ).toHaveLength(26);
+    } finally {
+      await setPhase('BETA');
+    }
+    const recovered = await app.createProjectWithRepository('member', input);
+    expect(recovered.project).toMatchObject({
+      slug: 'beta-retry',
+      visibility: 'PRIVATE',
+      betaFree: false,
+      organizationId: org.id,
+    });
+    expect(await app.createProjectWithRepository('member', input)).toEqual(recovered);
+    expect(checkout).not.toHaveBeenCalled();
+  });
 });

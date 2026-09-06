@@ -1,5 +1,6 @@
+// Explicit future deployment fixture: beta blocking is covered separately.
 import { createHmac } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   assertBuildSlotQuota,
   DomainError,
@@ -16,7 +17,9 @@ import {
   type BillingEvent,
 } from '../src/index.js';
 
-function billingEvent(over: Partial<BillingEvent> & Pick<BillingEvent, 'id' | 'type'>): BillingEvent {
+function billingEvent(
+  over: Partial<BillingEvent> & Pick<BillingEvent, 'id' | 'type'>,
+): BillingEvent {
   return {
     deliveryId: over.deliveryId ?? `delivery_${over.id}_${over.type}`,
     planKey: 'project_boost',
@@ -59,9 +62,9 @@ describe('Lemon Squeezy billing adapter', () => {
     });
     const before = resolveEffectiveEntitlements(base, now);
     expect(before.numeric.active_build_slots).toBe(5);
-    expect(() =>
-      assertBuildSlotQuota({ activeQuotaConsumingSlots: 5, effective: before }),
-    ).toThrow(/Active Build Slot/);
+    expect(() => assertBuildSlotQuota({ activeQuotaConsumingSlots: 5, effective: before })).toThrow(
+      /Active Build Slot/,
+    );
 
     const applied = [...base, ...entitlementsFromBillingEvent(event, now)];
     const after = resolveEffectiveEntitlements(applied, now);
@@ -138,7 +141,11 @@ describe('Lemon Squeezy billing adapter', () => {
       planKey: 'capacity_pass',
       variantId: 'var_pass',
     });
-    const withSub = [...base, ...entitlementsFromBillingEvent(created, now), ...entitlementsFromBillingEvent(pass, now)];
+    const withSub = [
+      ...base,
+      ...entitlementsFromBillingEvent(created, now),
+      ...entitlementsFromBillingEvent(pass, now),
+    ];
     expect(resolveEffectiveEntitlements(withSub, now).numeric.active_build_slots).toBe(30);
 
     const cancel = billingEvent({
@@ -149,10 +156,14 @@ describe('Lemon Squeezy billing adapter', () => {
     const after = revokeBillingGrants(withSub, cancel, now);
     expect(after.length).toBe(withSub.length);
     expect(
-      after.filter((grant) => grant.id.startsWith(billingGrantPrefix('sub_1'))).every((grant) => grant.expiresAt === now),
+      after
+        .filter((grant) => grant.id.startsWith(billingGrantPrefix('sub_1')))
+        .every((grant) => grant.expiresAt === now),
     ).toBe(true);
     expect(
-      after.filter((grant) => grant.id.startsWith(billingGrantPrefix('ord_1'))).every((grant) => grant.expiresAt !== now),
+      after
+        .filter((grant) => grant.id.startsWith(billingGrantPrefix('ord_1')))
+        .every((grant) => grant.expiresAt !== now),
     ).toBe(true);
     expect(resolveEffectiveEntitlements(after, now).numeric.active_build_slots).toBe(15);
   });
@@ -171,7 +182,9 @@ describe('Lemon Squeezy billing adapter', () => {
     });
     const first = applyBillingEvent([], created, now, new Set());
     expect(first.duplicate).toBe(false);
-    expect(first.grants.some((grant) => grant.id.startsWith(billingGrantPrefix('sub_shared')))).toBe(true);
+    expect(
+      first.grants.some((grant) => grant.id.startsWith(billingGrantPrefix('sub_shared'))),
+    ).toBe(true);
     const second = applyBillingEvent(first.grants, cancelled, now, new Set([created.deliveryId]));
     expect(second.duplicate).toBe(false);
     expect(
@@ -179,6 +192,13 @@ describe('Lemon Squeezy billing adapter', () => {
         .filter((grant) => grant.id.startsWith(billingGrantPrefix('sub_shared')))
         .every((grant) => grant.expiresAt === now),
     ).toBe(true);
-    expect(resolveEffectiveEntitlements(second.grants, now).numeric.active_build_slots ?? 0).toBe(0);
+    expect(resolveEffectiveEntitlements(second.grants, now).numeric.active_build_slots ?? 0).toBe(
+      0,
+    );
   });
 });
+
+vi.mock('@multiplayer/domain', async (original) => ({
+  ...(await original<typeof import('@multiplayer/domain')>()),
+  getProjectPricingPhase: () => 'AFTER_BETA',
+}));

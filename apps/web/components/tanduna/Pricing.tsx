@@ -6,7 +6,12 @@ import { Icon } from './Icon';
 import { Tag } from './Tag';
 import styles from './Marketing.module.css';
 
-/** Creator plans. Prices describe the plan after beta; nothing is charged during it. */
+/**
+ * Creator plans. During beta everyone may create unlimited public and private
+ * projects for free: no fee, checkout or project count cap. Prices describe the
+ * plan for publishing campaigns after beta; nothing is charged during it. The
+ * stay-free promise covers public projects created during beta, not private ones.
+ */
 export function Pricing({ viewer }: { viewer: Viewer }) {
   const start = viewer ? '/app/projects/new' : '/auth/sign-up';
   return (
@@ -17,8 +22,9 @@ export function Pricing({ viewer }: { viewer: Viewer }) {
             <p className={styles.kicker}>Pricing</p>
             <h1 className={styles.title}>Free during beta. Free to support, always.</h1>
             <p className={styles.lede}>
-              Joining, discussing, voting and contributing never cost anything. After beta, publishing new
-              campaigns takes a creator plan.
+              Joining, discussing, voting and contributing never cost anything. During beta, everyone may create
+              unlimited public and private projects for free. After beta, publishing new campaigns takes a creator
+              plan.
             </p>
           </div>
         </header>
@@ -29,9 +35,9 @@ export function Pricing({ viewer }: { viewer: Viewer }) {
               <li className={styles.plan}>
                 <p className={styles.planName}>Beta</p>
                 <p className={styles.planPrice}>$0</p>
-                <p className={styles.planDetail}>Campaigns created during beta stay free after it.</p>
+                <p className={styles.planDetail}>Public projects created during beta stay free after it.</p>
                 <ul className={styles.planList}>
-                  <li>One published campaign</li>
+                  <li>Unlimited public and private projects</li>
                   <li>Unlimited supporters and tasks</li>
                   <li>Polls, briefs, MCP access</li>
                 </ul>
@@ -48,9 +54,9 @@ export function Pricing({ viewer }: { viewer: Viewer }) {
                 <p className={styles.planPrice}>
                   $25 <small>per month</small>
                 </p>
-                <p className={styles.planDetail}>Three active published campaigns.</p>
+                <p className={styles.planDetail}>Three active published campaigns after beta.</p>
                 <ul className={styles.planList}>
-                  <li>Everything in Beta</li>
+                  <li>Supporters, tasks, polls, briefs and MCP access</li>
                   <li>Three campaigns live at once</li>
                   <li>Archive one to free a slot</li>
                 </ul>
@@ -66,9 +72,9 @@ export function Pricing({ viewer }: { viewer: Viewer }) {
               </li>
             </ul>
             <ul className={styles.notes}>
-              <li>Plans count active published campaigns. Archiving frees a slot.</li>
+              <li>After beta, plans count active published campaigns. Archiving frees a slot.</li>
               <li>These are publication fees. Supporters and their agents are never charged.</li>
-              <li>No payment starts during beta.</li>
+              <li>No Tanduna fees during beta.</li>
             </ul>
           </div>
         </section>

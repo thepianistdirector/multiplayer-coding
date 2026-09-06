@@ -94,27 +94,27 @@ test('all three visibilities and all three kinds remain offered', () => {
   expect(emptyProjectFormValues()).toMatchObject({ visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
 });
 
-test('creating is free for every choice; kind never changes the sentence and no amount appears in it', () => {
+test('creating is free and unlimited during beta for every choice; kind never changes the sentence and no amount appears in it', () => {
   for (const visibility of VISIBILITIES) {
     const sentences = KINDS.map((kind) => pricingSentence({ visibility, kind }));
     expect(new Set(sentences).size).toBe(1);
     for (const sentence of sentences) {
-      expect(sentence).toMatch(/^Free to create\./);
+      expect(sentence).toMatch(/^Unlimited public and private projects, free during beta\.$/);
       expect(sentence).not.toMatch(/\$|€|\d+ per|per month/);
-      expect(sentence).not.toMatch(/open source|open-source|only private|paid/i);
+      expect(sentence).not.toMatch(/open source|open-source|only private|paid|limit reached|one project/i);
     }
   }
 });
 
-test('public visibility says no token campaign is published; unlisted and private mention no plan at all', () => {
+test('the sentence is the same for every visibility and names no plan, price or campaign', () => {
   const publicSentence = pricingSentence({ visibility: 'PUBLIC', kind: 'COMMUNITY_JAM' });
   expect(publicSentence).toBe(pricingSentence({ visibility: 'PUBLIC', kind: 'OPEN_SOURCE' }));
-  expect(publicSentence).toBe('Free to create.');
+  expect(publicSentence).toBe('Unlimited public and private projects, free during beta.');
 
   for (const visibility of ['UNLISTED', 'PRIVATE']) {
     const sentence = pricingSentence({ visibility, kind: 'PRIVATE_COMMERCIAL' });
-    expect(sentence).toBe('Free to create.');
-    expect(sentence).not.toMatch(/creator|private plan|pricing|campaign/i);
+    expect(sentence).toBe(publicSentence);
+    expect(sentence).not.toMatch(/creator|private plan|pricing|campaign|stay free after/i);
   }
 });
 
@@ -138,11 +138,11 @@ test('the beta promise stays explicit without inventing unresolved future prices
   expect(text).not.toMatch(/\$|paid|slots?|three|archiv/i);
   expect(text).not.toMatch(/\$\d+ per (user|seat|member)|inference|hosting|private/i);
 
-  expect(CREATOR_PLAN_STATUS).toMatch(/Free during beta/);
-  // The known promise is public-only; private-project commercial policy stays undecided and unstated.
+  expect(CREATOR_PLAN_STATUS).toMatch(/^Free during beta, with no project limit\./);
+  // The stay-free promise is public-only; private projects created during beta get no such promise.
   expect(CREATOR_PLAN_STATUS).toMatch(/Public projects created now stay free after it/);
-  expect(CREATOR_PLAN_STATUS).not.toMatch(/^Free during beta\. Projects created/);
-  expect(CREATOR_PLAN_STATUS).not.toMatch(/your plan|your current plan|slots? (left|remaining|used)/i);
+  expect(CREATOR_PLAN_STATUS).not.toMatch(/\. Projects created|private projects? (created|stay)/i);
+  expect(CREATOR_PLAN_STATUS).not.toMatch(/your plan|your current plan|slots? (left|remaining|used)|\$/i);
 });
 
 test('server rejections are worded from the real code and details', () => {

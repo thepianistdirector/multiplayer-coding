@@ -199,7 +199,10 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
             <div className={styles.ctaInner}>
               <div>
                 <h2 className={styles.h2}>Free during beta.</h2>
-                <p className={styles.sectionLede}>Public projects created during beta stay free after it.</p>
+                <p className={styles.sectionLede}>
+                  Create unlimited public and private projects for free. Public projects created during beta stay
+                  free after it.
+                </p>
               </div>
               <div className={styles.actions}>
                 <Link href={start} className="td-btn td-btn-hero">

@@ -1,5 +1,7 @@
 # Tanduna: project capacity and automatic execution
 
+**September 6 beta correction:** [Unlimited project creation during beta](./2026-09-06-unlimited-beta.md) supersedes the beta campaign cap and ordinary private-project creation pause below. Everyone may create unlimited public/private projects for free during beta. Existing after-beta pricing and public grandfathering remain unchanged; the earlier direction below is retained as history.
+
 **Current priority changed on 2026-09-05:** [Public crowdfunding direction](./2026-09-05-public-crowdfunding-direction.md) supersedes the commercial and private-project priority below. Private work is paused. Free creators may publish one active campaign; $25/month includes three, with $10/month per additional active campaign. The historical decisions below remain context, not current pricing or dispatch authority.
 
 Owner decisions recovered and confirmed on 2026-09-04. This document records the current product direction; it does not certify implementation or provider eligibility.

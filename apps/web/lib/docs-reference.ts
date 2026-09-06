@@ -4,7 +4,7 @@ import { TANDUNA_MCP_TOOLS } from './mcp-tools';
 
 export const DOCS_ORIGIN = 'https://tanduna.com';
 export const MCP_STATUS = 'Connect Codex or Claude Code through the local login helper. Sign in with GitHub in your browser or use a confirmed Tanduna email/password in your terminal. The authenticated MCP endpoint exposes the tools below; configuration alone does not prove a connection.';
-export const BETA_POLICY = 'Public projects created during beta stay free after it. Reading, joining, discussing and voting are free. Creator plans for publishing after beta are on the pricing page; nothing is charged during beta.';
+export const BETA_POLICY = 'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Reading, joining, discussing and voting are free. Creator plans for publishing after beta are on the pricing page; nothing is charged during beta.';
 const MCP_SETUP = [
   'Install Node.js and your chosen client, Codex or Claude Code. Download the helper on the same computer as your browser:',
   '```sh\ncurl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs -o tanduna-mcp-codex-login.mjs\n# Codex with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --github\n# Claude Code with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --client claude --github\n```',
@@ -58,7 +58,7 @@ export function docsIndexMarkdown(): string {
     link('MCP setup and limitations', '/guide/connect-through-mcp'),
     '## Product boundaries',
     BETA_POLICY,
-    'Campaigns require a public GitHub repository and an established open-source license. Public Tanduna visibility alone is insufficient. Capacity pledging, automatic execution and confirmed-contribution voting credit are upcoming.',
+    'Campaigns require a public GitHub repository and an established open-source license. Public Tanduna visibility alone is insufficient, and a private project is not a campaign. Capacity pledging, automatic execution and confirmed-contribution voting credit are upcoming.',
     'GitHub remains the authority for code, branches, pull requests, reviews, checks and releases. A downloaded brief is an instruction, not proof of model execution or accepted work.',
   ].join('\n\n') + '\n';
 }
