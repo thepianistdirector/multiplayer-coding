@@ -1,0 +1,149 @@
+{
+  "checks": [
+    {
+      "width": 1440,
+      "locale": "sv-SE",
+      "js": false,
+      "names": [
+        "Bob Maintainer",
+        "Rae Reviewer",
+        "Omar Observer",
+        "Åsa",
+        "Zed"
+      ],
+      "browserOrder": [
+        "Zed",
+        "Åsa"
+      ]
+    },
+    {
+      "width": 1440,
+      "locale": "en-US",
+      "js": true,
+      "names": [
+        "Bob Maintainer",
+        "Rae Reviewer",
+        "Omar Observer",
+        "Åsa",
+        "Zed"
+      ],
+      "browserOrder": [
+        "Åsa",
+        "Zed"
+      ]
+    },
+    {
+      "width": 1440,
+      "locale": "sv-SE",
+      "js": true,
+      "names": [
+        "Bob Maintainer",
+        "Rae Reviewer",
+        "Omar Observer",
+        "Åsa",
+        "Zed"
+      ],
+      "browserOrder": [
+        "Zed",
+        "Åsa"
+      ]
+    },
+    {
+      "width": 390,
+      "locale": "sv-SE",
+      "js": false,
+      "names": [
+        "Bob Maintainer",
+        "Rae Reviewer",
+        "Omar Observer",
+        "Åsa",
+        "Zed"
+      ],
+      "browserOrder": [
+        "Zed",
+        "Åsa"
+      ]
+    },
+    {
+      "width": 390,
+      "locale": "en-US",
+      "js": true,
+      "names": [
+        "Bob Maintainer",
+        "Rae Reviewer",
+        "Omar Observer",
+        "Åsa",
+        "Zed"
+      ],
+      "browserOrder": [
+        "Åsa",
+        "Zed"
+      ]
+    },
+    {
+      "width": 390,
+      "locale": "sv-SE",
+      "js": true,
+      "names": [
+        "Bob Maintainer",
+        "Rae Reviewer",
+        "Omar Observer",
+        "Åsa",
+        "Zed"
+      ],
+      "browserOrder": [
+        "Zed",
+        "Åsa"
+      ]
+    },
+    {
+      "width": 320,
+      "locale": "sv-SE",
+      "js": false,
+      "names": [
+        "Bob Maintainer",
+        "Rae Reviewer",
+        "Omar Observer",
+        "Åsa",
+        "Zed"
+      ],
+      "browserOrder": [
+        "Zed",
+        "Åsa"
+      ]
+    },
+    {
+      "width": 320,
+      "locale": "en-US",
+      "js": true,
+      "names": [
+        "Bob Maintainer",
+        "Rae Reviewer",
+        "Omar Observer",
+        "Åsa",
+        "Zed"
+      ],
+      "browserOrder": [
+        "Åsa",
+        "Zed"
+      ]
+    },
+    {
+      "width": 320,
+      "locale": "sv-SE",
+      "js": true,
+      "names": [
+        "Bob Maintainer",
+        "Rae Reviewer",
+        "Omar Observer",
+        "Åsa",
+        "Zed"
+      ],
+      "browserOrder": [
+        "Zed",
+        "Åsa"
+      ]
+    }
+  ],
+  "errors": []
+}
