@@ -4,7 +4,7 @@ Author: Fable 5.1 (UI/UX owner), working directly in the primary checkout on the
 
 ## Where the work is
 
-- Branch `fable/ui-rework-20260906`, five commits on top of `origin/main` at `9a9e491`. Not pushed. Codex integrates through its own review and PR flow.
+- Branch `fable/ui-rework-20260906`, pushed as PR #2 against `main`. It started from `9a9e491` and later merged `main` at `1f7003a` (the repository-first project creation, task supersession and uploaded covers), re-applying the short copy on top.
 - The local dirty tree from 2026-09-05 (275 modified files, most already merged upstream) is preserved on `backup/local-dirty-20260906` and can be deleted once Codex confirms nothing in it is still wanted. The only UI files with content not on `origin/main` were the 2026-09-05 landing and task pages, both superseded by this rework.
 - Screenshots: `.visual-progress/20260906-120153-*.png` on the Mac (landing, how-it-works, start, pricing, campaign page; desktop 1440 and mobile 390). Git-excluded.
 
@@ -41,12 +41,7 @@ Measured with the same crude inventory (JSX text nodes and capitalised string li
 
 ## Tests
 
-`pnpm --filter @multiplayer/web test`: 448 passed, 2 failed. `pnpm --filter @multiplayer/web typecheck`: clean.
-
-The two failures predate this branch and are not UI:
-
-- `tests/scoped.test.ts` "anonymous can read a public project": `listProjectTasks('neon-colony', null)` returns no tasks. Unchanged file, unchanged helper.
-- `tests/server-actions.test.ts`: `app/app/inbox/page.tsx` "must collapse domain errors to 404"; the file has never contained `loadOrNotFound` (checked against `origin/main`).
+After merging `main`: `pnpm --filter @multiplayer/web test` 548 passed, 0 failed; repo-wide `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test:unit` and the web production build pass locally, and every CI job on PR #2 is green. (Before the merge the branch carried two failures that predated it, `tests/scoped.test.ts` and the inbox case in `tests/server-actions.test.ts`; both are fixed on `main`.)
 
 Copy assertions updated to the new sentences: `campaign-discovery`, `github-repository-connection`, `task-filters`, `task-prerequisites`, `task-publication-ui`, `task-publication-recovery`, `project-create-form`, `docs-reference`, `task-wave-editor`, `conversation-return`, `followed-project-publications`, `task-wave-roadmap`, `plain-markdown` (its landing-stage case removed with the stage), `nav-routes` (the `not.toContain('/pricing')` line removed, superseded by the owner's decision). `tests/landing-stage-links.test.ts` is deleted with the component it tested.
 
