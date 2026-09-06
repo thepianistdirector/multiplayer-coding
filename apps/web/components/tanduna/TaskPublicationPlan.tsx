@@ -21,7 +21,7 @@ export function TaskPublicationPlan({ publication, optionLabel, projectSlug }: {
   const title = (id: string) => tasks.find((task) => task.taskId === id)?.fields.title ?? id;
   return <section className="td-group min-w-0 space-y-4 break-words" aria-labelledby={`${planId}-title`}>
     <div className="td-group-head"><h2 id={`${planId}-title`}>Frozen task plan</h2><span className="td-group-count">{tasks.length}</span></div>
-    <p className="text-sm">These immutable instructions implement {optionLabel} ({publication.optionKey}), in the roadmap order below. Approval of this exact option publishes the tasks; it does not execute or accept their work.</p>
+    <p className="text-sm">These immutable instructions implement {optionLabel} ({publication.optionKey}), in the roadmap order below.</p>
     {review?.summary ? <p className="text-sm">Recorded review: {review?.summary}</p> : null}
     {review?.findings?.length ? <div className="text-sm"><h3 className="font-medium">Review findings</h3><Values values={review?.findings.map((finding) => `${finding.severity === 'blocking' ? 'Required change' : 'Suggestion'}${finding.taskId ? ` · ${title(finding.taskId)}` : ''}: ${finding.detail}`)} /></div> : null}
     {review?.limitations?.length ? <div className="text-sm"><h3 className="font-medium">Review limitations</h3><Values values={review?.limitations} /></div> : null}

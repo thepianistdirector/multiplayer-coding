@@ -138,9 +138,9 @@ export function PollStanding({
     case 'anonymous':
       body =
         phase === 'open'
-          ? 'Sign in to vote. Each eligible member casts one ballot and can replace it while voting is open.'
+          ? 'Sign in to vote.'
           : phase === 'before'
-            ? 'Sign in and join the project to take part when voting opens.'
+            ? 'Sign in and join the project to vote.'
             : 'Voting has closed.';
       if (phase !== 'closed') {
         action = (
@@ -158,9 +158,9 @@ export function PollStanding({
     case 'not-member':
       body =
         phase === 'open'
-          ? 'Only members frozen into this poll’s roster can vote. Joining now includes you in polls that open after you join.'
+          ? 'Only members in this poll’s roster can vote. Joining now covers polls that open later.'
           : phase === 'before'
-            ? 'Join the project to vote when voting opens. Membership is free.'
+            ? 'Join the project to vote. Membership is free.'
             : 'Voting has closed.';
       if (phase !== 'closed') {
         action = (
@@ -174,12 +174,12 @@ export function PollStanding({
       body = `Your role (${roleLabel(standing.role)}) can read and discuss but does not vote in this project’s polls.`;
       break;
     case 'eligible-when-opens':
-      body = `As a ${roleLabel(standing.role)} you are eligible once a maintainer opens voting. Eligibility and weights are frozen at that moment.`;
+      body = `As a ${roleLabel(standing.role)} you can vote once voting opens.`;
       break;
     case 'not-in-roster':
       body = standing.openedAt
-        ? `You joined after the roster was frozen on ${formatMoment(standing.openedAt)}, so this poll does not include you. Polls that open from now on will.`
-        : 'You are not in this poll’s frozen roster, so it does not include you. Polls that open from now on will.';
+        ? `You joined after the roster froze on ${formatMoment(standing.openedAt)}, so this poll does not include you.`
+        : 'You are not in this poll’s roster. Polls that open from now on include you.';
       break;
     case 'can-vote': {
       tone = 'accent';

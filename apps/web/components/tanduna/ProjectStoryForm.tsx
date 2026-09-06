@@ -325,10 +325,7 @@ export function ProjectStoryForm({
         </fieldset>
         <fieldset id="story-links" tabIndex={-1} className="grid min-w-0 gap-4">
           <legend className="td-label">Related links</legend>
-          <p className="td-hint">
-            Link to a website, documentation or other project resources. These links do not connect
-            a GitHub repository.
-          </p>
+          <p className="td-hint">Website, documentation or other project resources.</p>
           {links?.map((link, index) => (
             <div
               key={link.key}

@@ -204,7 +204,7 @@ export const CREATOR_PLAN_LINES: readonly string[] = [
 
 /** The one caveat shown with the catalog. Plain words, no integration terms. */
 export const CREATOR_PLAN_STATUS =
-  'Create additional public projects free during beta. They stay free after beta. Publishing new projects after beta will require a paid creator account; checkout is not active. Joining is free.';
+  'Free during beta. Projects created now stay free after it.';
 
 /**
  * What a public project needs before token crowdfunding can open. Creating a
@@ -212,7 +212,7 @@ export const CREATOR_PLAN_STATUS =
  * and the form never claims otherwise.
  */
 export const CROWDFUNDING_PREREQUISITE =
-  'Creating a project does not publish a token campaign. Crowdfunding needs an open-source license and a public GitHub repository, confirmed later by the maintainers.';
+  'Crowdfunding opens once the project has an open-source license and a public GitHub repository.';
 
 /**
  * The commercial consequence of creating this project, in one line. Creation
@@ -223,9 +223,9 @@ export const CROWDFUNDING_PREREQUISITE =
  */
 export function pricingSentence(values: Pick<ProjectFormValues, 'visibility' | 'kind'>): string {
   if (values.visibility === 'PUBLIC') {
-    return 'Free to create. Nothing is charged, no creator plan starts and no token campaign is published.';
+    return 'Free to create.';
   }
-  return 'Free to create. Nothing is charged and no plan starts.';
+  return 'Free to create.';
 }
 
 /** Server rejection codes from `createProject`, worded for the form. Other errors are not handled here. */
@@ -246,8 +246,8 @@ export function rejectionMessage(
       reason: 'quota',
       message:
         used !== null && max !== null
-          ? `The current limit is ${max} active owned ${max === 1 ? 'project' : 'projects'} per account and you already own ${used}. This is a project limit, not the upcoming creator plan.`
-          : 'You have reached the current limit of active owned projects for your account. This is a project limit, not the upcoming creator plan.',
+          ? `Your account can own ${max} active ${max === 1 ? 'project' : 'projects'} and already owns ${used}.`
+          : 'Your account has reached its limit of active projects.',
     };
   }
   if (code === 'FORBIDDEN') return { reason: 'forbidden', message: message || 'You are not allowed to create this project.' };

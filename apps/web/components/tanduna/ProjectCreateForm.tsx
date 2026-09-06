@@ -31,14 +31,14 @@ type ProjectAction = (state: ProjectFormState, formData: FormData) => Promise<Pr
 
 const VISIBILITY_HELP: Record<string, string> = {
   PUBLIC:
-    'Listed in Explore with a public page. Anyone can read it and join for free. Public is a visibility, not a license or a token campaign.',
+    'Listed in Explore. Anyone can read it and join for free.',
   UNLISTED: 'Not listed in Explore. Members and invited people can open it.',
   PRIVATE: 'Members and invited people only. Not listed in Explore.',
 };
 
 const KIND_HELP: Record<string, string> = {
   OPEN_SOURCE:
-    'Code you intend to publish under an open license. MIT is recorded unless you name another under More details; recording it does not verify a repository.',
+    'Code published under an open license. MIT unless you name another under More details.',
   COMMUNITY_JAM: 'A community build, for example for a jam.',
   PRIVATE_COMMERCIAL: 'A commercial product built by a company or startup.',
 };
@@ -296,7 +296,6 @@ export function ProjectCreateForm({ action }: { action: ProjectAction }) {
           <Field
             field="description"
             label="Description"
-            hint="Headings and bullet lists are shown as plain text."
             value={values.description}
             onChange={(value) => setField('description', value)}
             error={errorFor('description')}
@@ -317,7 +316,7 @@ export function ProjectCreateForm({ action }: { action: ProjectAction }) {
             <Field
               field="license"
               label="License"
-              hint="SPDX identifier. Open source records MIT when blank."
+              hint="SPDX identifier. MIT when blank."
               value={values.license}
               onChange={(value) => setField('license', value)}
               error={errorFor('license')}
@@ -336,7 +335,6 @@ export function ProjectCreateForm({ action }: { action: ProjectAction }) {
             Cancel
           </Link>
         </div>
-        <p className="td-hint !mt-0">You become the owner; the project starts with four channels.</p>
       </div>
     </form>
   );

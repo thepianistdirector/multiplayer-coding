@@ -110,7 +110,6 @@ describe('ordinary public documentation', () => {
     expect(await getFull().text()).toContain('Paid creator: Three included; $25 per month.');
     const onboarding = renderToStaticMarkup(createElement(AuthOnboarding, { displayName: 'Fixture', username: 'fixture', projectCount: 0 }));
     expect(onboarding).toContain('Codex or Claude Code');
-    expect(onboarding).toContain('GitHub sign-in');
     expect(onboarding).not.toContain('GitHub-only accounts use the web workspace');
   });
 

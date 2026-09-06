@@ -152,10 +152,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
                 ))}
               </ol>
             ) : (
-              <Empty
-                title="No acceptance criteria saved."
-                body="This revision does not say what done means. Confirm it with a maintainer before starting work."
-              />
+              <Empty title="No acceptance criteria saved." />
             )}
           </section>
         </div>
@@ -166,24 +163,20 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
             {inBacklog ? (
               <ol className={styles.steps}>
                 <li>Read the plan and acceptance criteria.</li>
-                <li>Download the brief and coordinate with a maintainer.</li>
-                <li>
-                  Confirm the repository, scope and readiness before starting implementation.
-                </li>
+                <li>Download the brief.</li>
+                <li>Claim the task in the workspace to take it on.</li>
               </ol>
             ) : (
               <ol className={styles.steps}>
-                <li>Download the brief and give it to the coding agent you already use.</li>
-                <li>Work in the repository the maintainer names, from the saved base commit when there is one.</li>
-                <li>
-                  Open a pull request on GitHub for maintainer review.
-                </li>
+                <li>Download the brief and hand it to your coding agent.</li>
+                <li>Work in the named repository from the saved base commit.</li>
+                <li>Open a pull request for review.</li>
               </ol>
             )}
             <p className={styles.fine}>
-              Declared license: <b>{licenseLabel(project.licenseSpdx)}</b>. Confirm the repository’s license before contributing.
+              License: <b>{licenseLabel(project.licenseSpdx)}</b>
             </p>
-            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open task workspace</Link> to claim or release work.</p>
+            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open in the workspace</Link> to claim it.</p>
           </section>
 
           <section className={styles.group} aria-labelledby="task-title">
@@ -223,7 +216,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
             <div className={styles.notice}>
               <Icon name="info" size={14} />
               <p>
-                The task does not include a repository URL. Confirm the location with a <Link href={membersHref}>maintainer</Link> before starting.
+                No repository URL saved. Ask a <Link href={membersHref}>maintainer</Link>.
               </p>
             </div>
           </section>
