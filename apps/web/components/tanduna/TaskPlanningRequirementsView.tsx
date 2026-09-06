@@ -1,3 +1,17 @@
+'use client';
+
+/*
+ * This file is a client boundary on purpose. Do not remove the directive.
+ *
+ * When this view rendered as a Server Component under the public roadmap, the
+ * sections below arrived in the browser as separate streamed rows under the
+ * outer <div>. During hydration React claimed that <div> and moved its cursor
+ * to the first <p>; a not-yet-resolved child row then made React replay the
+ * <div> from scratch without moving the cursor back, so the second pass saw
+ * the wrong node and threw a hydration mismatch (React 418) even though the
+ * server HTML and the client tree were identical. Rendering the whole tree
+ * from plain props inside one client module avoids that shape.
+ */
 import type { ReactNode } from 'react';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from '@multiplayer/server';
 
