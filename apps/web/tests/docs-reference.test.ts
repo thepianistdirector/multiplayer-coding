@@ -7,7 +7,7 @@ import { DocsBrowser } from '../components/tanduna/DocsBrowser';
 import { GuideMcpSetup } from '../components/tanduna/GuideMcpSetup';
 import { GuideSection } from '../components/tanduna/GuideSection';
 import { AuthOnboarding } from '../components/tanduna/AuthOnboarding';
-import { GUIDE_SECTIONS, guideHref } from '../components/tanduna/GuideContent';
+import { GUIDE_SECTIONS, PREPARED_PROJECTS, guideHref } from '../components/tanduna/GuideContent';
 import { searchDocumentation } from '../lib/docs-reference';
 import { TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
 import { AGENT_SETUP_BRIEF } from '../lib/agent-setup-brief';
@@ -16,7 +16,7 @@ describe('ordinary public documentation', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('serves public Markdown with the twenty-two exact tools and usable schemas', async () => {
+  it('serves public Markdown with the twenty-seven exact tools and usable schemas', async () => {
     const index = getIndex();
     const full = getFull();
     expect(index.status).toBe(200);
@@ -26,9 +26,9 @@ describe('ordinary public documentation', () => {
     const names = [...markdown.matchAll(/^### (tanduna\.[a-z_.]+)$/gm)].map((match) => match[1]);
     expect(names).toEqual([
       'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.tasks.list',
-      'tanduna.tasks.get', 'tanduna.tasks.brief', 'tanduna.proposals.list',
-      'tanduna.proposals.get', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.join',
-      'tanduna.channels.post_message', 'tanduna.proposals.create', 'tanduna.proposals.open_vote',
+      'tanduna.tasks.get', 'tanduna.tasks.get_requirements', 'tanduna.tasks.set_requirements', 'tanduna.tasks.set_model_requirement', 'tanduna.tasks.brief', 'tanduna.proposals.list',
+      'tanduna.proposals.get', 'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.join',
+      'tanduna.channels.read', 'tanduna.channels.post_message', 'tanduna.proposals.create', 'tanduna.proposals.open_vote',
       'tanduna.proposals.vote', 'tanduna.tasks.create', 'tanduna.tasks.claim',
       'tanduna.tasks.release', 'tanduna.tasks.update',
       'tanduna.task_plans.get_draft',
@@ -37,13 +37,18 @@ describe('ordinary public documentation', () => {
       'tanduna.task_plans.list_published',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(22);
-    expect(schemas[4].required).toEqual(['projectSlug', 'taskId']);
-    expect(schemas[17].required).toEqual(['projectSlug', 'taskId', 'fields']);
+    expect(schemas).toHaveLength(27);
+    const schemaByName = new Map(names.map((name, index) => [name, schemas[index]]));
+    expect(TANDUNA_MCP_TOOLS.map(tool => tool.name)).toEqual(names);
+    for (const tool of TANDUNA_MCP_TOOLS) expect(schemaByName.get(tool.name), tool.name).toEqual(tool.inputSchema);
+    expect(schemaByName.get('tanduna.tasks.brief').required).toEqual(['projectSlug', 'taskId']);
+    expect(schemaByName.get('tanduna.tasks.update').required).toEqual(['projectSlug', 'taskId', 'fields']);
+    expect(schemaByName.get('tanduna.repositories.candidates').additionalProperties).toBe(false);
+    expect(schemaByName.get('tanduna.channels.read').properties.since.type).toBe('integer');
     expect(markdown).toContain('Connect Codex or Claude Code through the local login helper');
     expect(markdown).toContain('--client claude --github');
     expect(markdown).toContain('A downloaded helper or saved configuration alone is not a successful connection');
-    expect(markdown).toContain('Public projects created during beta stay free forever');
+    expect(markdown).toContain('Public projects created during beta stay free after beta');
     expect(markdown).toContain('curl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs');
     expect(markdown).toContain('node tanduna-mcp-codex-login.mjs');
   });
@@ -68,7 +73,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(22);
+    expect(html.match(/<details>/g)).toHaveLength(27);
     expect(html).toContain('Input schema');
   });
 
@@ -94,24 +99,53 @@ describe('ordinary public documentation', () => {
 
   it('finds supplementary project, quote and glossary content rendered in documentation', () => {
     expect(searchDocumentation('Commonwild').guides.map((guide) => guide.slug)).toContain('support-a-project');
-    expect(searchDocumentation('$25').guides.map((guide) => guide.slug)).toContain('start-a-project');
+    expect(searchDocumentation('Not announced').guides.map((guide) => guide.slug)).toContain('start-a-project');
     expect(searchDocumentation('paired program').glossary.map((entry) => entry.term)).toEqual(['Runner']);
     const html = renderToStaticMarkup(createElement(DocsBrowser, { query: 'paired program' }));
     expect(html).toContain('Runner');
     expect(html).not.toContain('No matching guides or tools.');
   });
 
-  it('aligns creator quote and onboarding with the current beta and client options', async () => {
+  it('states settled free participation and unannounced future publishing cost without paid prerequisites', async () => {
     const section = GUIDE_SECTIONS.find((guide) => guide.slug === 'start-a-project')!;
     const html = renderToStaticMarkup(createElement(GuideSection, { section }));
     expect(html).not.toContain('<th scope="row">Free</th>');
-    expect(html).toContain('stay free forever');
-    expect(html).toContain('$25 per month');
-    expect(await getFull().text()).toContain('Paid creator: Three included; $25 per month.');
+    const full = await getFull().text();
+    const index = await getIndex().text();
+    for (const text of [html, full, index]) {
+      expect(text).toContain('stay free after beta');
+      expect(text).toContain('Reading, joining, discussing and voting are free');
+      expect(text).toContain('Creating a project charges nothing and starts no plan');
+      expect(text).toMatch(/price for publishing after beta has not been announced/);
+      expect(text).toMatch(/billing is not active/i);
+      expect(text).not.toMatch(/\$\s*\d|\bpaid creator\b|\bthree included\b|\b3 (?:project|campaign) slots\b/i);
+    }
+    expect(html).toContain('Not announced');
+    expect(full).toContain('Your provider credentials stay on your machine');
+    expect(full).toContain('Tanduna never receives your agent’s API keys, subscription session or browser cookies');
+    expect(index).toContain('Public Tanduna visibility alone is insufficient');
+    expect(index).toContain('public GitHub repository and an established open-source license');
+    expect(index).toContain('Capacity pledging, automatic execution and confirmed-contribution voting credit are upcoming');
     const onboarding = renderToStaticMarkup(createElement(AuthOnboarding, { displayName: 'Fixture', username: 'fixture', projectCount: 0 }));
     expect(onboarding).toContain('Codex or Claude Code');
     expect(onboarding).toContain('GitHub sign-in');
     expect(onboarding).not.toContain('GitHub-only accounts use the web workspace');
+  });
+
+  it('lists all fourteen planning projects without implying implemented software or execution', async () => {
+    const section = GUIDE_SECTIONS.find(guide => guide.slug === 'support-a-project')!;
+    const html = renderToStaticMarkup(createElement(GuideSection, { section }));
+    const full = await getFull().text();
+    expect(PREPARED_PROJECTS).toHaveLength(14);
+    expect(new Set(PREPARED_PROJECTS.map(project => project.slug)).size).toBe(14);
+    for (const project of PREPARED_PROJECTS) {
+      expect(html).toContain(`href="/projects/${project.slug}"`);
+      expect(html).toContain(`href="${project.repository}"`);
+      expect(full).toContain(`https://tanduna.com/projects/${project.slug}`);
+      expect(full).toContain(project.repository);
+    }
+    expect(html).toContain('No product is built');
+    expect(full).toContain('does not claim completed software or capacity execution');
   });
 
   it('explains Claude session configuration and recovery before helper launch', async () => {

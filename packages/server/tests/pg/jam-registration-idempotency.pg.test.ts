@@ -40,8 +40,8 @@ describe.skipIf(!PG_ENABLED)('jam registration identity pg', () => {
   });
 
   it('serializes retries and restores the actor registration projection from saved rows', async () => {
-    const pixel = await harness.app.createProject('usr_alice', projectInput('pixel'));
-    const neon = await harness.app.createProject('usr_bob', projectInput('neon'));
+    const pixel = await harness.app.createSeedProject('usr_alice', projectInput('pixel'));
+    const neon = await harness.app.createSeedProject('usr_bob', projectInput('neon'));
     await harness.app.joinCommunity('usr_alice', neon.id);
     const jam = await harness.app.createJam('usr_sponsor', {
       slug: 'retry-jam',

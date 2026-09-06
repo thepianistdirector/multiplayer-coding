@@ -107,3 +107,5 @@ export * from './app-client.js';
 export * from './live-adapter.js';
 
 export * from './user-client.js';
+
+export * from './source-observation.js';

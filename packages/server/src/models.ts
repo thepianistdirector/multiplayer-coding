@@ -1,3 +1,6 @@
+import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from './task-planning-requirements.js';
+import type { ProjectMediaRecord } from './project-media.js';
+import type { TaskSupersession } from './task-supersession.js';
 import type { TaskPublicationStore } from './task-publication-types.js';
 import {
   INVITE_TTL_MS,
@@ -362,6 +365,10 @@ export interface TaskModelRequirement {
 }
 
 export interface Task {
+  planningRequirements?: TaskPlanningRequirements | null;
+  planningSourceEvidence?: TaskPlanningSourceEvidence | null;
+  /** Null/absent in older data; planning closure, not completed work. */
+  supersession?: TaskSupersession | null;
   id: string;
   projectId: string;
   title: string;
@@ -587,6 +594,7 @@ export interface GitHubConnectionStateRecord {
   stateHash: string;
   userId: string;
   projectId: string | null;
+  purpose: 'identity' | 'project_creation' | 'project_connection';
   createdAt: number;
   expiresAt: number;
   consumedAt: number | null;
@@ -596,7 +604,7 @@ export interface GitHubRepositoryCandidateRecord {
   id: string;
   connectionId: string;
   userId: string;
-  projectId: string;
+  projectId: string | null;
   installationId: number;
   installationAccountId: number;
   installationAccountNodeId: string;
@@ -610,8 +618,24 @@ export interface GitHubRepositoryCandidateRecord {
   ownerLogin: string;
   htmlUrl: string;
   defaultBranch: string;
+  visibility: 'PUBLIC' | 'PRIVATE';
   permissions: Partial<Record<'admin' | 'maintain' | 'push' | 'pull', boolean>> | null;
   expiresAt: number;
+  createdProjectId: string | null;
+  creationInput: {
+    project: {
+      name: string;
+      slug: string;
+      tagline: string;
+      descriptionMarkdown: string;
+      visibility: Project['visibility'];
+      kind: Project['kind'];
+      licenseSpdx: string | null;
+      organizationId: string | null;
+      category: string;
+    };
+    orderedMediaIds: string[];
+  } | null;
 }
 
 export interface ProjectRepositoryConnection {
@@ -628,7 +652,7 @@ export interface ProjectRepositoryConnection {
   fullName: string;
   htmlUrl: string;
   defaultBranch: string;
-  visibility: 'PUBLIC';
+  visibility: 'PUBLIC' | 'PRIVATE';
   licenseKey: string | null;
   licenseName: string | null;
   licenseSpdx: string | null;
@@ -640,6 +664,7 @@ export interface ProjectRepositoryConnection {
 }
 
 export interface AppDatabase extends TaskPublicationStore {
+  projectMedia: ProjectMediaRecord[];
   sourceControlIdentities: SourceControlIdentityRecord[];
   githubConnectionStates: GitHubConnectionStateRecord[];
   githubRepositoryCandidates: GitHubRepositoryCandidateRecord[];
@@ -922,6 +947,7 @@ function hydrateNotification(notification: PersistedNotification): Notification 
 
 export function emptyDatabase(): AppDatabase {
   return {
+    projectMedia: [],
     sourceControlIdentities: [],
     githubConnectionStates: [],
     githubRepositoryCandidates: [],
@@ -977,9 +1003,20 @@ export function emptyDatabase(): AppDatabase {
 }
 
 /** The shape a file on disk may have: user rows written before this wave lack three fields. */
+type PersistedGitHubConnectionState = Omit<GitHubConnectionStateRecord, 'purpose'> &
+  Partial<Pick<GitHubConnectionStateRecord, 'purpose'>>;
+type PersistedGitHubRepositoryCandidate = Omit<
+  GitHubRepositoryCandidateRecord,
+  'visibility' | 'createdProjectId' | 'creationInput'
+> & Partial<Pick<
+  GitHubRepositoryCandidateRecord,
+  'visibility' | 'createdProjectId' | 'creationInput'
+>>;
+
 export type PersistedDatabase = Omit<
   AppDatabase,
-  'users' | 'projectInvites' | 'oauthStates' | 'proposals' | 'proposalOptions' | 'notifications' | 'tasks'
+  'users' | 'projectInvites' | 'oauthStates' | 'proposals' | 'proposalOptions' | 'notifications' | 'tasks' |
+  'githubConnectionStates' | 'githubRepositoryCandidates'
 > & {
   tasks: Array<Omit<Task, 'claim' | 'modelRequirement'> & Partial<Pick<Task, 'claim' | 'modelRequirement'>>>;
   users: PersistedUser[];
@@ -988,6 +1025,8 @@ export type PersistedDatabase = Omit<
   proposals: PersistedProposal[];
   proposalOptions: PersistedProposalOption[];
   notifications: PersistedNotification[];
+  githubConnectionStates: PersistedGitHubConnectionState[];
+  githubRepositoryCandidates: PersistedGitHubRepositoryCandidate[];
 };
 
 export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDatabase {
@@ -1019,9 +1058,18 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     })),
     users: (partial.users ?? base.users).map(hydrateUser),
     sourceControlIdentities: partial.sourceControlIdentities ?? base.sourceControlIdentities,
-    githubConnectionStates: partial.githubConnectionStates ?? base.githubConnectionStates,
-    githubRepositoryCandidates: partial.githubRepositoryCandidates ?? base.githubRepositoryCandidates,
+    githubConnectionStates: (partial.githubConnectionStates ?? base.githubConnectionStates).map((state) => ({
+      ...state,
+      purpose: state.purpose ?? (state.projectId === null ? 'identity' : 'project_connection'),
+    })),
+    githubRepositoryCandidates: (partial.githubRepositoryCandidates ?? base.githubRepositoryCandidates).map((candidate) => ({
+      ...candidate,
+      visibility: candidate.visibility ?? 'PUBLIC',
+      createdProjectId: candidate.createdProjectId ?? null,
+      creationInput: candidate.creationInput ?? null,
+    })),
     repositories: partial.repositories ?? base.repositories,
+    projectMedia: partial.projectMedia ?? [],
     sessions: (partial.sessions ?? base.sessions).map(hydrateSession),
     taskPublicationDrafts: partial.taskPublicationDrafts ?? [],
     taskPublications: (partial.taskPublications ?? []).map((publication) => ({ ...publication, reviewAttempt: publication.reviewAttempt ?? null })),
@@ -1032,6 +1080,7 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
       ...task,
       claim: task.claim ?? null,
       modelRequirement: task.modelRequirement ?? null,
+      supersession: task.supersession ?? null,
     })),
     projectInvites: (partial.projectInvites ?? base.projectInvites).map(hydrateInvite),
     refreshTokens: partial.refreshTokens ?? base.refreshTokens,

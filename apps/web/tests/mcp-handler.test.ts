@@ -122,12 +122,17 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.projects.get',
       'tanduna.tasks.list',
       'tanduna.tasks.get',
+      'tanduna.tasks.get_requirements',
+      'tanduna.tasks.set_requirements',
+      'tanduna.tasks.set_model_requirement',
       'tanduna.tasks.brief',
       'tanduna.proposals.list',
       'tanduna.proposals.get',
+      'tanduna.repositories.candidates',
       'tanduna.projects.create',
       'tanduna.projects.update_story',
       'tanduna.projects.join',
+      'tanduna.channels.read',
       'tanduna.channels.post_message',
       'tanduna.proposals.create',
       'tanduna.proposals.open_vote',
@@ -193,10 +198,23 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     });
   });
 
+  it('lists only projected actor-bound repository choices and tells an agent how to authorize missing choices', async () => {
+    const listGitHubRepositoryCandidates = vi.fn().mockResolvedValue([{ id: 'choice', fullName: 'owner/repo', visibility: 'PRIVATE', installationAccountLogin: 'owner', expiresAt: 123, userId: 'hidden', installationId: 99 }]);
+    const { POST, saveApp } = setup(fakeApp({ listGitHubRepositoryCandidates }));
+    const call = () => POST(request({ jsonrpc: '2.0', id: 'choices', method: 'tools/call', params: { name: 'tanduna.repositories.candidates', arguments: {} } }));
+    expect(await responseBody(await call())).toMatchObject({ result: { isError: false, structuredContent: { candidates: [{ id: 'choice', fullName: 'owner/repo', visibility: 'PRIVATE', installationAccount: 'owner', expiresAt: 123 }], projectCreationUrl: '/app/projects/new' } } });
+    expect(listGitHubRepositoryCandidates).toHaveBeenCalledExactlyOnceWith(actor.id);
+    expect(saveApp).not.toHaveBeenCalled();
+    listGitHubRepositoryCandidates.mockResolvedValue([]);
+    const missing = JSON.stringify(await responseBody(await call()));
+    expect(missing).toContain('/app/projects/new');
+    expect(missing).toContain('No repository choice is available');
+  });
+
   it('awaits project creation, passes explicit null license metadata, then saves', async () => {
     const project = { id: 'prj_new', slug: 'new-project' };
-    const createProject = vi.fn().mockResolvedValue(project);
-    const app = fakeApp({ createProject });
+    const createProjectWithRepository = vi.fn().mockResolvedValue({ project, repository: { id: 'repo_new', provider: 'github', providerRepositoryId: '42', fullName: 'owner/repo', htmlUrl: 'https://github.com/owner/repo', defaultBranch: 'main', visibility: 'PUBLIC', refreshedAt: 123 } });
+    const app = fakeApp({ createProjectWithRepository });
     const { POST, saveApp } = setup(app);
     const response = await POST(request({
       jsonrpc: '2.0', id: 4, method: 'tools/call',
@@ -205,13 +223,14 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
         arguments: {
           name: 'New project', slug: 'new-project', tagline: 'A useful thing.',
           descriptionMarkdown: '# New project\n\nA useful thing.', visibility: 'PUBLIC',
-          kind: 'OPEN_SOURCE', licenseSpdx: null, organizationId: null, category: 'tools',
+          kind: 'OPEN_SOURCE', licenseSpdx: null, organizationId: null, category: 'tools', repositoryCandidateId: 'choice',
         },
       },
     }));
 
-    expect(createProject).toHaveBeenCalledExactlyOnceWith(actor.id, expect.objectContaining({
-      slug: 'new-project', licenseSpdx: null, organizationId: null,
+    expect(createProjectWithRepository).toHaveBeenCalledExactlyOnceWith(actor.id, expect.objectContaining({
+      project: expect.objectContaining({ slug: 'new-project', licenseSpdx: null, organizationId: null }),
+      repositoryCandidateId: 'choice', orderedMediaIds: [],
     }));
     expect(saveApp).toHaveBeenCalledExactlyOnceWith(app);
     expect(await responseBody(response)).toMatchObject({
@@ -311,8 +330,8 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
   });
 
   it('returns tool execution failures without saving or reporting success', async () => {
-    const createProject = vi.fn().mockRejectedValue(new DomainError('QUOTA_EXCEEDED', 'Limit reached'));
-    const app = fakeApp({ createProject });
+    const createProjectWithRepository = vi.fn().mockRejectedValue(new DomainError('QUOTA_EXCEEDED', 'Limit reached'));
+    const app = fakeApp({ createProjectWithRepository });
     const { POST, saveApp } = setup(app);
     const response = await POST(request({
       jsonrpc: '2.0', id: 9, method: 'tools/call',
@@ -320,7 +339,7 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
         name: 'tanduna.projects.create',
         arguments: {
           name: 'New project', slug: 'new-project', tagline: 'Useful.', descriptionMarkdown: 'Useful.',
-          visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null, category: 'tools',
+          visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null, category: 'tools', repositoryCandidateId: 'choice',
         },
       },
     }));

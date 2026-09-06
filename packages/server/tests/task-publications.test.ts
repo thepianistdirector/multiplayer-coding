@@ -1,3 +1,4 @@
+import { prepareTaskPlanningFixture } from './helpers/task-planning-fixture.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -100,7 +101,7 @@ async function fixture() {
     displayName: 'Publication Member',
     password: 'password123',
   });
-  const project = await app.createProject('owner', {
+  const project = await app.createSeedProject('owner', {
     name: 'Publication fixture',
     slug: 'publication-fixture',
     tagline: 'Ordinary fixture',
@@ -114,6 +115,7 @@ async function fixture() {
     ...fields,
     title: 'Review help text',
   });
+  await prepareTaskPlanningFixture(app, project, [first, second]);
   registerDraftTask(app.db, first);
   registerDraftTask(app.db, second);
   const poll = await app.createProposal(
@@ -285,9 +287,10 @@ describe('ordinary task publication lifecycle', () => {
     Object.assign(app.adapters, { taskPublicationReview: reviewer('provider') });
     await reviewTaskPublication(app, 'owner', publication.id);
     await app.openVote('owner', poll.id);
+    const savedModels = structuredClone(first.modelRequirement);
     first.modelRequirement = { allowed: [], note: 'A later unsaved requirement' };
     expect(() => decideTaskPublication(app, poll, true, input.optionKey)).toThrow('differs');
-    first.modelRequirement = null;
+    first.modelRequirement = savedModels;
     app.db.proposalOptions[0]!.label += ' changed';
     expect(() => decideTaskPublication(app, poll, true, input.optionKey)).toThrow('differs');
     expect((await app.listProjectTasks(project.slug, null)).tasks).toEqual([]);

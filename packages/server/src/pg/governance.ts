@@ -1,3 +1,4 @@
+import { requireNotSuperseded } from '../task-supersession.js';
 import { approvedOptionForDecision } from '../proposal-decision.js';
 import * as taskPublications from './task-publications.js';
 import { getProjectRepositoryConnection } from './source-control.js';
@@ -231,6 +232,9 @@ export function mapTask(row: Record<string, unknown>): Task {
     fields: mapTaskFields(row.fields),
     claim: (row.claim ?? null) as Task['claim'],
     modelRequirement: (row.model_requirement ?? null) as Task['modelRequirement'],
+    planningSourceEvidence: (row.planning_source_evidence ?? null) as Exclude<Task['planningSourceEvidence'], undefined>,
+    planningRequirements: (row.planning_requirements ?? null) as Exclude<Task['planningRequirements'], undefined>,
+    supersession: (row.supersession ?? null) as Exclude<Task['supersession'], undefined>,
     createdAt: asEpoch(row.created_at),
   };
 }
@@ -720,6 +724,7 @@ export async function updateTask(
     const initial = mapTask(await loadTaskRow(tx, taskId));
     await requireCapPg(tx, userId, initial.projectId, 'task.create');
     const task = await lockTask(tx, taskId);
+    requireNotSuperseded(task);
     await taskPublications.requireEditableTaskPublication(tx, taskId);
     if (expectedRevision !== undefined && expectedRevision !== task.revision) {
       throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
@@ -832,6 +837,7 @@ export async function setTaskModelRequirement(
     }
     const normalized = normalizeTaskModelRequirement(requirement);
     const task = await lockTask(tx, taskId);
+    requireNotSuperseded(task);
     await taskPublications.requireEditableTaskPublication(tx, taskId);
     requireCurrentTaskModelRequirement(task.modelRequirement, expectedRequirement);
     task.modelRequirement = normalized;

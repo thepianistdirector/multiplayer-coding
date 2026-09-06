@@ -1,5 +1,5 @@
 import { isDomainError } from '@multiplayer/domain';
-import type { AppContract, ProjectRepositoryConnection } from '@multiplayer/server';
+import type { AppContract, GitHubConnectionPurpose, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from '@multiplayer/server';
 import { buildGitHubAppInstallUrl } from './github-project-connection';
 import { assertSameOrigin, OriginError } from './origin';
 
@@ -37,10 +37,10 @@ function errorResponse(error: unknown): Response {
               ? 409
               : 400;
     const message = status === 404 ? 'Not found' : error.message;
-    return Response.json({ error: { code: error.code, message } }, { status });
+    return Response.json({ error: { code: error.code, message, reason: 'repository' } }, { status });
   }
   return Response.json(
-    { error: { code: 'PROVIDER_ERROR', message: 'GitHub request failed' } },
+    { error: { code: 'PROVIDER_ERROR', message: 'GitHub request failed', reason: 'repository' } },
     { status: 502 },
   );
 }
@@ -93,8 +93,16 @@ function wantsJson(request: Request): boolean {
     );
 }
 
-function returnPath(projectSlug: string | null, status: 'connected' | 'cancelled' | 'install_required') {
-  const path = projectSlug ? `/p/${encodeURIComponent(projectSlug)}` : '/app';
+function returnPath(
+  purpose: GitHubConnectionPurpose,
+  projectSlug: string | null,
+  status: 'connected' | 'cancelled' | 'install_required',
+) {
+  const path = purpose === 'project_creation'
+    ? '/app/projects/new'
+    : projectSlug
+      ? `/p/${encodeURIComponent(projectSlug)}`
+      : '/app';
   return `${path}?github=${status}`;
 }
 
@@ -129,6 +137,18 @@ export function publicRepositoryConnection(connection: ProjectRepositoryConnecti
   };
 }
 
+export function publicRepositoryCandidate(candidate: GitHubRepositoryCandidateRecord) {
+  return {
+    id: candidate.id,
+    fullName: candidate.fullName,
+    visibility: candidate.visibility,
+    defaultBranch: candidate.defaultBranch,
+    htmlUrl: candidate.htmlUrl,
+    installationAccount: candidate.installationAccountLogin,
+    expiresAt: candidate.expiresAt,
+  };
+}
+
 export async function handleGitHubConnectionStart(
   request: Request,
   app: AppContract,
@@ -142,9 +162,15 @@ export async function handleGitHubConnectionStart(
       body.projectSlug === undefined || body.projectSlug === null
         ? null
         : requiredString(body.projectSlug);
+    const purpose = body.purpose === undefined
+      ? undefined
+      : body.purpose === 'identity' || body.purpose === 'project_creation' || body.purpose === 'project_connection'
+        ? body.purpose
+        : (() => { throw Object.assign(new Error('Invalid purpose'), { responseStatus: 400 }); })();
     const result = await app.beginGitHubRepositoryConnection(
       await actorId(app, sessionToken),
       projectSlug,
+      purpose,
     );
     await save(app);
     return Response.json(result, { status: 201 });
@@ -172,7 +198,7 @@ export async function handleGitHubConnectionCallback(
       }
       return new Response(null, {
         status: 303,
-        headers: { Location: returnPath(cancelled.projectSlug, 'cancelled') },
+        headers: { Location: returnPath(cancelled.purpose, cancelled.projectSlug, 'cancelled') },
       });
     }
     if (url.searchParams.has('error')) {
@@ -191,8 +217,8 @@ export async function handleGitHubConnectionCallback(
       },
     );
     await save(app);
-    const needsInstallation = result.projectSlug !== null && result.candidates.length === 0;
-    const installUrl = result.projectSlug !== null ? installationUrl(env) : null;
+    const needsInstallation = result.purpose !== 'identity' && result.candidates.length === 0;
+    const installUrl = result.purpose !== 'identity' ? installationUrl(env) : null;
     if (wantsJson(request)) {
       return Response.json({ status: 'connected', ...result, installationUrl: installUrl });
     }
@@ -200,6 +226,7 @@ export async function handleGitHubConnectionCallback(
       status: 303,
       headers: {
         Location: returnPath(
+          result.purpose,
           result.projectSlug,
           needsInstallation ? 'install_required' : 'connected',
         ),
@@ -230,14 +257,15 @@ export async function handleGitHubConnectionCandidates(
   env: NodeJS.Dict<string> = process.env,
 ): Promise<Response> {
   try {
-    const projectSlug = requiredString(new URL(request.url).searchParams.get('projectSlug'));
+    const rawProjectSlug = new URL(request.url).searchParams.get('projectSlug');
+    const projectSlug = rawProjectSlug === null ? null : requiredString(rawProjectSlug);
     const candidates = await app.listGitHubRepositoryCandidates(
       await actorId(app, sessionToken),
       projectSlug,
     );
     return Response.json({
       projectSlug,
-      candidates,
+      candidates: candidates.map(publicRepositoryCandidate),
       installationUrl: installationUrl(env),
     });
   } catch (error) {
@@ -276,6 +304,29 @@ export async function handleProjectGitHubConnection(
     const connection = await app.getProjectRepositoryConnection(projectSlug, actor?.id ?? null);
     return Response.json({ connection: publicRepositoryConnection(connection) });
   } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+export async function handleGitHubConnectionVerify(
+  request: Request,
+  app: AppContract,
+  sessionToken: string | null,
+): Promise<Response> {
+  try {
+    assertSameOrigin(request);
+    const body = await jsonObject(request);
+    if (Object.keys(body).some((key) => key !== 'candidateId')) {
+      throw Object.assign(new Error('Unexpected request field'), { responseStatus: 400 });
+    }
+    const candidate = await app.verifyGitHubRepositoryCandidate(
+      await actorId(app, sessionToken), requiredString(body.candidateId),
+    );
+    return Response.json({ candidate: publicRepositoryCandidate(candidate) });
+  } catch (error) {
+    const inputError = unauthenticated(error) ?? badRequest(error);
+    if (inputError) return inputError;
+    reportRepositorySelectionFailure(error);
     return errorResponse(error);
   }
 }

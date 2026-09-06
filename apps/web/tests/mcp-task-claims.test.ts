@@ -19,7 +19,7 @@ function transport(app: AppContract, saveApp = vi.fn(async () => {})) {
 async function fixture() {
   const app = new MultiplayerApp();
   await app.createSeedUser({ id: 'owner', email: 'mcp-claims@local.test', username: 'mcpclaims', displayName: 'Claim fixture', password: 'password123' });
-  const project = await app.createProject('owner', { name: 'MCP claim fixture', slug: 'mcp-claim-fixture', tagline: 'Disposable ordinary fixture', descriptionMarkdown: 'Local only', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+  const project = await app.createSeedProject('owner', { name: 'MCP claim fixture', slug: 'mcp-claim-fixture', tagline: 'Disposable ordinary fixture', descriptionMarkdown: 'Local only', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
   const task = await app.createTask('owner', project.id, { title: 'Write a help paragraph', goal: 'Explain the contributor workflow', body: 'Write the agreed help paragraph.', acceptanceCriteria: ['The paragraph explains joining'], repositoryId: null, baseSha: null, allowedPaths: [], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null });
   // This fixture exercises an existing legacy task, without inventing a provider review.
   app.db.taskPublicationEntries.find(entry => entry.taskId === task.id)!.state = 'LEGACY_UNREVIEWED';

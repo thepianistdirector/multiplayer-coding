@@ -1,4 +1,5 @@
 import { DomainError } from '@multiplayer/domain';
+import type { GitHubRepositoryFacts } from '@multiplayer/github';
 import { hashToken, randomToken } from '../auth/tokens.js';
 import { createId, now } from '../ids.js';
 import type {
@@ -10,9 +11,17 @@ import {
   GITHUB_CONNECTION_TTL_MS,
   exchangeGitHubConnection,
   requireLiveGitHubConnectionAdapter,
-  isPersonallyOwnedPublicRepository,
+  isPersonallyOwnedRepository,
+  assertRepositoryVisibilityCompatible,
+  normalizeRepositoryFirstCreationIntent,
+  sameRepositoryFirstCreationIntent,
+  latestGitHubRepositoryCandidates,
   type GitHubConnectionCompletion,
+  type GitHubConnectionPurpose,
 } from '../source-control.js';
+import type { CreateProjectFields } from '../project-create.js';
+import { createProjectInTransaction } from './identity.js';
+import { attachProjectMedia } from './project-media.js';
 import {
   asEpoch,
   loadProjectById,
@@ -73,7 +82,7 @@ function candidateRow(row: Record<string, unknown>): GitHubRepositoryCandidateRe
     id: requiredText(row.id, 'candidate id'),
     connectionId: requiredText(row.connection_id, 'connection id'),
     userId: requiredText(row.user_id, 'candidate user'),
-    projectId: requiredText(row.project_id, 'candidate project'),
+    projectId: row.project_id === null ? null : requiredText(row.project_id, 'candidate project'),
     installationId: positiveInteger(row.installation_id, 'installation id'),
     installationAccountId: positiveInteger(
       row.installation_account_id,
@@ -96,8 +105,19 @@ function candidateRow(row: Record<string, unknown>): GitHubRepositoryCandidateRe
     ownerLogin: requiredText(row.owner_login, 'repository owner login'),
     htmlUrl: requiredText(row.html_url, 'repository URL'),
     defaultBranch: requiredText(row.default_branch, 'repository default branch'),
+    visibility:
+      row.visibility === 'PUBLIC' || row.visibility === 'PRIVATE'
+        ? row.visibility
+        : (() => { throw new DomainError('INVALID_STATE', 'Invalid repository visibility'); })(),
     permissions: permissions(row.permissions),
     expiresAt: asEpoch(row.expires_at),
+    createdProjectId: nullableText(row.created_project_id, 'created project id'),
+    creationInput:
+      row.creation_input === null || row.creation_input === undefined
+        ? null
+        : typeof row.creation_input === 'object' && !Array.isArray(row.creation_input)
+          ? structuredClone(row.creation_input) as NonNullable<GitHubRepositoryCandidateRecord['creationInput']>
+          : (() => { throw new DomainError('INVALID_STATE', 'Invalid repository creation input'); })(),
   };
 }
 
@@ -107,7 +127,7 @@ function nullableText(value: unknown, field: string): string | null {
 }
 
 function connectionRow(row: Record<string, unknown>): ProjectRepositoryConnection {
-  if (row.provider !== 'github' || row.visibility !== 'PUBLIC') {
+  if (row.provider !== 'github' || (row.visibility !== 'PUBLIC' && row.visibility !== 'PRIVATE')) {
     throw new DomainError('INVALID_STATE', 'Invalid project repository connection');
   }
   return {
@@ -124,7 +144,7 @@ function connectionRow(row: Record<string, unknown>): ProjectRepositoryConnectio
     fullName: requiredText(row.full_name, 'repository full name'),
     htmlUrl: requiredText(row.html_url, 'repository URL'),
     defaultBranch: requiredText(row.default_branch, 'repository default branch'),
-    visibility: 'PUBLIC',
+    visibility: row.visibility,
     licenseKey: nullableText(row.license_key, 'license key'),
     licenseName: nullableText(row.license_name, 'license name'),
     licenseSpdx: nullableText(row.license_spdx, 'license SPDX'),
@@ -137,16 +157,119 @@ function connectionRow(row: Record<string, unknown>): ProjectRepositoryConnectio
 }
 
 async function requireUser(tx: PoolClient, actorId: string): Promise<void> {
-  const result = await tx.query('SELECT id FROM users WHERE id = $1', [actorId]);
+  const result = await tx.query('SELECT id FROM lookup_user_for_actor($1, false)', [actorId]);
   if ((result.rowCount ?? 0) === 0) throw new DomainError('UNAUTHORIZED', 'Sign in required');
+}
+
+function assertStableCandidate(
+  candidate: GitHubRepositoryCandidateRecord,
+  facts: GitHubRepositoryFacts,
+): void {
+  const repository = facts.repository;
+  if (
+    repository.id !== candidate.repositoryId ||
+    repository.nodeId !== candidate.repositoryNodeId ||
+    repository.fullName !== candidate.fullName ||
+    repository.owner.id !== candidate.ownerId ||
+    repository.owner.nodeId !== candidate.ownerNodeId
+  ) {
+    throw new DomainError('CONFLICT', 'GitHub repository identity changed');
+  }
+}
+
+function assertPersonalIdentity(
+  identity: SourceControlIdentityRecord | null,
+  facts: GitHubRepositoryFacts,
+): asserts identity is SourceControlIdentityRecord {
+  if (
+    !identity ||
+    !isPersonallyOwnedRepository(facts.repository, identity.providerUserId) ||
+    facts.repository.owner.nodeId !== identity.providerNodeId
+  ) {
+    throw new DomainError(
+      'INVALID_INPUT',
+      'Choose a repository owned by your linked GitHub account. Organization repositories are not supported.',
+    );
+  }
+}
+
+async function insertRepositoryConnection(
+  tx: PoolClient,
+  actorId: string,
+  projectId: string,
+  candidate: GitHubRepositoryCandidateRecord,
+  facts: GitHubRepositoryFacts,
+  existing?: Record<string, unknown>,
+): Promise<ProjectRepositoryConnection> {
+  const at = now();
+  const id = existing?.id ? String(existing.id) : createId('repo');
+  const visibility = facts.repository.private ? 'PRIVATE' : 'PUBLIC';
+  const result = await tx.query(
+    `SELECT * FROM public.save_repository_connection_guarded($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
+    [
+      id,
+      projectId,
+      facts.repository.name,
+      String(facts.repository.id),
+      candidate.installationId,
+      facts.repository.nodeId,
+      String(facts.repository.owner.id),
+      facts.repository.owner.nodeId,
+      facts.repository.owner.login,
+      facts.repository.fullName,
+      facts.repository.htmlUrl,
+      facts.repository.defaultBranch,
+      visibility,
+      facts.license?.key ?? null,
+      facts.license?.name ?? null,
+      facts.license?.spdxId ?? null,
+      facts.license?.htmlUrl ?? null,
+      facts.license?.path ?? null,
+      actorId,
+      existing?.created_at ? asEpoch(existing.created_at) : at,
+      at,
+    ],
+  );
+  return connectionRow(result.rows[0] as Record<string, unknown>);
+}
+
+async function completedProjectCreation(
+  tx: PoolClient,
+  actorId: string,
+  candidate: GitHubRepositoryCandidateRecord,
+  intent: NonNullable<GitHubRepositoryCandidateRecord['creationInput']>,
+): Promise<{ project: import('../models.js').Project; repository: ProjectRepositoryConnection } | null> {
+  if (!candidate.createdProjectId) return null;
+  if (!sameRepositoryFirstCreationIntent(candidate.creationInput, intent)) {
+    throw new DomainError('CONFLICT', 'This repository choice was already used for a different project');
+  }
+  const project = await loadProjectById(tx, candidate.createdProjectId);
+  if (project.ownerUserId !== actorId) {
+    throw new DomainError('INVALID_STATE', 'The previously created project could not be recovered');
+  }
+  const repositoryResult = await tx.query(
+    `SELECT * FROM public.lookup_repository_connection_guarded($1)`,
+    [project.id],
+  );
+  const row = repositoryResult.rows[0] as Record<string, unknown> | undefined;
+  if (!row) throw new DomainError('INVALID_STATE', 'The previously created project could not be recovered');
+  return { project, repository: connectionRow(row) };
 }
 
 export async function beginGitHubRepositoryConnection(
   ctx: PgContext,
   actorId: string,
   projectSlug?: string | null,
+  explicitPurpose?: GitHubConnectionPurpose,
 ): Promise<{ authorizationUrl: string; expiresAt: number }> {
   const adapter = requireLiveGitHubConnectionAdapter(ctx.adapters.githubConnection);
+  const purpose = explicitPurpose ?? (projectSlug ? 'project_connection' : 'identity');
+  if (purpose === 'project_connection' && !projectSlug) {
+    throw new DomainError('INVALID_INPUT', 'Project connection requires a project');
+  }
+  if (purpose !== 'project_connection' && projectSlug) {
+    throw new DomainError('INVALID_INPUT', 'This GitHub connection purpose cannot target a project');
+  }
   const project = await withActor(ctx.pool, actorId, async (tx) => {
     await requireUser(tx, actorId);
     if (!projectSlug) return null;
@@ -158,12 +281,20 @@ export async function beginGitHubRepositoryConnection(
   const createdAt = now();
   const expiresAt = createdAt + GITHUB_CONNECTION_TTL_MS;
   await withService(ctx.servicePool, actorId, async (tx) => {
-    await tx.query('DELETE FROM github_connection_states WHERE expires_at <= $1', [createdAt]);
+    await tx.query(
+      `DELETE FROM github_connection_states state
+       WHERE state.expires_at <= $1
+         AND NOT EXISTS (
+           SELECT 1 FROM github_repository_candidates candidate
+           WHERE candidate.connection_id = state.id AND candidate.created_project_id IS NOT NULL
+         )`,
+      [createdAt],
+    );
     await tx.query(
       `INSERT INTO github_connection_states
-         (id, state_hash, user_id, project_id, created_at, expires_at, consumed_at)
-       VALUES ($1, $2, $3, $4, $5, $6, NULL)`,
-      [createId('ghc'), hashToken(state), actorId, project?.id ?? null, createdAt, expiresAt],
+         (id, state_hash, user_id, project_id, purpose, created_at, expires_at, consumed_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, NULL)`,
+      [createId('ghc'), hashToken(state), actorId, project?.id ?? null, purpose, createdAt, expiresAt],
     );
   });
   return { authorizationUrl: adapter.userClient.authorizationUrl(state), expiresAt };
@@ -185,6 +316,7 @@ export async function completeGitHubRepositoryConnection(
   });
   if (!state) throw new DomainError('INVALID_INPUT', 'GitHub connection state is invalid or expired');
   const projectId = state.project_id === null ? null : requiredText(state.project_id, 'connection project');
+  const purpose = requiredText(state.purpose, 'connection purpose') as GitHubConnectionPurpose;
   const project = projectId
     ? await withActor(ctx.pool, actorId, async (tx) => {
         const selected = await loadProjectById(tx, projectId);
@@ -195,7 +327,7 @@ export async function completeGitHubRepositoryConnection(
   const { githubUser, accessible } = await exchangeGitHubConnection(
     adapter,
     input.code,
-    project !== null,
+    purpose !== 'identity',
     input.signal,
   );
   const completedAt = now();
@@ -260,7 +392,7 @@ export async function completeGitHubRepositoryConnection(
     ]);
     const seen = new Set<string>();
     for (const item of accessible) {
-      if (!isPersonallyOwnedPublicRepository(item.repository, String(githubUser.id))) continue;
+      if (!isPersonallyOwnedRepository(item.repository, String(githubUser.id)) || (project?.visibility === 'PUBLIC' && item.repository.private)) continue;
       const key = `${item.installationId}:${item.repository.id}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -269,16 +401,17 @@ export async function completeGitHubRepositoryConnection(
            id, connection_id, user_id, project_id, installation_id,
            installation_account_id, installation_account_node_id, installation_account_login,
            repository_id, repository_node_id, name, full_name, owner_id, owner_node_id,
-           owner_login, html_url, default_branch, permissions, expires_at
+           owner_login, html_url, default_branch, visibility, permissions, expires_at,
+           created_project_id, creation_input
          ) VALUES (
            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-           $15, $16, $17, $18::jsonb, $19
+           $15, $16, $17, $18, $19::jsonb, $20, NULL, NULL
          )`,
         [
           createId('ghr'),
           connectionId,
           actorId,
-          project!.id,
+          project?.id ?? null,
           item.installationId,
           item.installationAccount.id,
           item.installationAccount.nodeId,
@@ -292,6 +425,7 @@ export async function completeGitHubRepositoryConnection(
           item.repository.owner.login,
           item.repository.htmlUrl,
           item.repository.defaultBranch,
+          item.repository.private ? 'PRIVATE' : 'PUBLIC',
           item.repository.permissions === null ? null : JSON.stringify(item.repository.permissions),
           expiresAt,
         ],
@@ -299,17 +433,17 @@ export async function completeGitHubRepositoryConnection(
     }
     return identityRow(linked);
   });
-  const candidates = project
-    ? await listGitHubRepositoryCandidates(ctx, actorId, project.slug)
-    : [];
-  return { connectionId, projectSlug: project?.slug ?? null, identity, candidates, expiresAt };
+  const candidates = purpose === 'identity'
+    ? []
+    : await listGitHubRepositoryCandidates(ctx, actorId, project?.slug ?? null);
+  return { connectionId, projectSlug: project?.slug ?? null, purpose, identity, candidates, expiresAt };
 }
 
 export async function cancelGitHubRepositoryConnection(
   ctx: PgContext,
   actorId: string,
   stateToken: string,
-): Promise<{ connectionId: string; projectSlug: string | null }> {
+): Promise<{ connectionId: string; projectSlug: string | null; purpose: GitHubConnectionPurpose }> {
   const cancelledAt = now();
   const state = await withService(ctx.servicePool, actorId, async (tx) => {
     const result = await tx.query(
@@ -328,6 +462,7 @@ export async function cancelGitHubRepositoryConnection(
   return {
     connectionId: requiredText(state.id, 'connection id'),
     projectSlug: project?.slug ?? null,
+    purpose: requiredText(state.purpose, 'connection purpose') as GitHubConnectionPurpose,
   };
 }
 
@@ -349,21 +484,69 @@ export async function getSourceControlIdentity(
 export async function listGitHubRepositoryCandidates(
   ctx: PgContext,
   actorId: string,
-  projectSlug: string,
+  projectSlug?: string | null,
 ): Promise<GitHubRepositoryCandidateRecord[]> {
-  const project = await withActor(ctx.pool, actorId, async (tx) => {
-    const selected = await loadProjectBySlug(tx, projectSlug);
-    await requireViewPg(tx, actorId, selected);
-    return selected;
-  });
+  const project = projectSlug
+    ? await withActor(ctx.pool, actorId, async (tx) => {
+        const selected = await loadProjectBySlug(tx, projectSlug);
+        await requireViewPg(tx, actorId, selected);
+        return selected;
+      })
+    : null;
   return withService(ctx.servicePool, actorId, async (tx) => {
     const result = await tx.query(
       `SELECT * FROM github_repository_candidates
-       WHERE user_id = $1 AND project_id = $2 AND expires_at > $3
+       WHERE user_id = $1 AND project_id IS NOT DISTINCT FROM $2
+         AND created_project_id IS NULL AND expires_at > $3
        ORDER BY full_name, installation_id`,
-      [actorId, project.id, now()],
+      [actorId, project?.id ?? null, now()],
     );
-    return (result.rows as Record<string, unknown>[]).map(candidateRow);
+    return latestGitHubRepositoryCandidates((result.rows as Record<string, unknown>[]).map(candidateRow));
+  });
+}
+
+/** Verify through the installation-scoped App before the browser unlocks details. */
+export async function verifyGitHubRepositoryCandidate(
+  ctx: PgContext,
+  actorId: string,
+  candidateId: string,
+): Promise<GitHubRepositoryCandidateRecord> {
+  const readCandidate = async (tx: PoolClient) => {
+    await requireUser(tx, actorId);
+    const result = await tx.query(
+      `SELECT * FROM github_repository_candidates
+       WHERE id = $1 AND user_id = $2 AND created_project_id IS NULL AND expires_at > $3`,
+      [candidateId, actorId, now()],
+    );
+    const row = result.rows[0] as Record<string, unknown> | undefined;
+    if (!row) throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+    return candidateRow(row);
+  };
+  const candidate = await withService(ctx.servicePool, actorId, readCandidate);
+  const adapter = requireLiveGitHubConnectionAdapter(ctx.adapters.githubConnection);
+  const facts = await adapter.appClient.getRepositoryFacts(
+    candidate.installationId, candidate.ownerLogin, candidate.name,
+  );
+  assertStableCandidate(candidate, facts);
+  return withService(ctx.servicePool, actorId, async (tx) => {
+    const current = await readCandidate(tx);
+    assertStableCandidate(current, facts);
+    const identityResult = await tx.query(
+      `SELECT * FROM source_control_identities WHERE user_id = $1 AND provider = 'github'`, [actorId],
+    );
+    const identity = identityResult.rows[0] as Record<string, unknown> | undefined;
+    assertPersonalIdentity(identity ? identityRow(identity) : null, facts);
+    if (current.projectId) {
+      const project = await loadProjectById(tx, current.projectId);
+      await withActor(ctx.pool, actorId, (actorTx) => requireViewPg(actorTx, actorId, project));
+      assertRepositoryVisibilityCompatible(project.visibility, facts.repository);
+    }
+    return {
+      ...current,
+      defaultBranch: facts.repository.defaultBranch,
+      htmlUrl: facts.repository.htmlUrl,
+      visibility: facts.repository.private ? 'PRIVATE' : 'PUBLIC',
+    };
   });
 }
 
@@ -393,86 +576,136 @@ export async function connectGitHubRepository(
     candidate.ownerLogin,
     candidate.name,
   );
-  if (
-    facts.repository.id !== candidate.repositoryId ||
-    facts.repository.nodeId !== candidate.repositoryNodeId ||
-    facts.repository.fullName !== candidate.fullName
-  ) {
-    throw new DomainError('CONFLICT', 'GitHub repository identity changed');
-  }
-  if (facts.repository.private) {
-    throw new DomainError('INVALID_INPUT', 'Only public GitHub repositories can be connected');
-  }
+  assertStableCandidate(candidate, facts);
+  assertRepositoryVisibilityCompatible(project.visibility, facts.repository);
   const identity = await getSourceControlIdentity(ctx, actorId);
-  if (!identity || !isPersonallyOwnedPublicRepository(facts.repository, identity.providerUserId)) {
-    throw new DomainError('INVALID_INPUT', 'Choose a public repository owned by your linked GitHub account. Organization repositories are not supported.');
-  }
-  return withActor(ctx.pool, actorId, async (tx) => {
+  assertPersonalIdentity(identity, facts);
+  return withService(ctx.servicePool, actorId, async (tx) => {
     const current = await loadProjectById(tx, project.id);
-    await requireCapPg(tx, actorId, current.id, 'repo.connect');
+    assertRepositoryVisibilityCompatible(current.visibility, facts.repository);
+    const lockedCandidate = await tx.query(
+      `SELECT * FROM github_repository_candidates
+       WHERE id = $1 AND user_id = $2 AND project_id = $3 AND expires_at > $4
+       FOR UPDATE`,
+      [candidate.id, actorId, current.id, now()],
+    );
+    const lockedRow = lockedCandidate.rows[0] as Record<string, unknown> | undefined;
+    if (!lockedRow) {
+      throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+    }
+    const locked = candidateRow(lockedRow);
+    assertStableCandidate(locked, facts);
+    const currentIdentityResult = await tx.query(
+      `SELECT * FROM source_control_identities
+       WHERE user_id = $1 AND provider = 'github' FOR UPDATE`,
+      [actorId],
+    );
+    const currentIdentityRow = currentIdentityResult.rows[0] as Record<string, unknown> | undefined;
+    assertPersonalIdentity(currentIdentityRow ? identityRow(currentIdentityRow) : null, facts);
     const existing = await tx.query(
-      `SELECT * FROM repositories WHERE project_id = $1 AND provider = 'github' FOR UPDATE`,
+      `SELECT * FROM public.lookup_repository_connection_guarded($1)`,
       [current.id],
     );
-    const at = now();
-    const id = existing.rows[0]?.id ? String(existing.rows[0].id) : createId('repo');
-    const result = await tx.query(
-      `INSERT INTO repositories (
-         id, project_id, name, external_id, provider, installation_id,
-         provider_repository_id, repository_node_id, owner_provider_id, owner_node_id,
-         owner_login, full_name, html_url, default_branch, visibility, license_key,
-         license_name, license_spdx, license_html_url, license_path, connected_by_user_id,
-         created_at, refreshed_at
-       ) VALUES (
-         $1, $2, $3, $4, 'github', $5, $4, $6, $7, $8, $9, $10, $11,
-         $12, 'PUBLIC', $13, $14, $15, $16, $17, $18, $19, $20
-       )
-       ON CONFLICT (project_id) WHERE provider IS NOT NULL DO UPDATE SET
-         name = EXCLUDED.name,
-         external_id = EXCLUDED.external_id,
-         provider = EXCLUDED.provider,
-         installation_id = EXCLUDED.installation_id,
-         provider_repository_id = EXCLUDED.provider_repository_id,
-         repository_node_id = EXCLUDED.repository_node_id,
-         owner_provider_id = EXCLUDED.owner_provider_id,
-         owner_node_id = EXCLUDED.owner_node_id,
-         owner_login = EXCLUDED.owner_login,
-         full_name = EXCLUDED.full_name,
-         html_url = EXCLUDED.html_url,
-         default_branch = EXCLUDED.default_branch,
-         visibility = EXCLUDED.visibility,
-         license_key = EXCLUDED.license_key,
-         license_name = EXCLUDED.license_name,
-         license_spdx = EXCLUDED.license_spdx,
-         license_html_url = EXCLUDED.license_html_url,
-         license_path = EXCLUDED.license_path,
-         connected_by_user_id = EXCLUDED.connected_by_user_id,
-         refreshed_at = EXCLUDED.refreshed_at
-       RETURNING *`,
-      [
-        id,
-        current.id,
-        facts.repository.name,
-        String(facts.repository.id),
-        candidate.installationId,
-        facts.repository.nodeId,
-        String(facts.repository.owner.id),
-        facts.repository.owner.nodeId,
-        facts.repository.owner.login,
-        facts.repository.fullName,
-        facts.repository.htmlUrl,
-        facts.repository.defaultBranch,
-        facts.license?.key ?? null,
-        facts.license?.name ?? null,
-        facts.license?.spdxId ?? null,
-        facts.license?.htmlUrl ?? null,
-        facts.license?.path ?? null,
-        actorId,
-        existing.rows[0]?.created_at ? asEpoch(existing.rows[0].created_at) : at,
-        at,
-      ],
+    const connection = await insertRepositoryConnection(
+      tx,
+      actorId,
+      current.id,
+      locked,
+      facts,
+      existing.rows[0] as Record<string, unknown> | undefined,
     );
-    return connectionRow(result.rows[0] as Record<string, unknown>);
+    const consumed = await tx.query(
+      'DELETE FROM github_repository_candidates WHERE id = $1 AND user_id = $2',
+      [locked.id, actorId],
+    );
+    if ((consumed.rowCount ?? 0) !== 1) {
+      throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+    }
+    return connection;
+  });
+}
+
+export async function createProjectWithRepository(
+  ctx: PgContext,
+  actorId: string,
+  input: {
+    project: CreateProjectFields;
+    repositoryCandidateId: string;
+    orderedMediaIds?: string[];
+  },
+): Promise<{ project: import('../models.js').Project; repository: ProjectRepositoryConnection }> {
+  const intent = normalizeRepositoryFirstCreationIntent(input.project, input.orderedMediaIds);
+  const candidate = await withService(ctx.servicePool, actorId, async (tx) => {
+    await requireUser(tx, actorId);
+    const result = await tx.query(
+      `SELECT * FROM github_repository_candidates
+       WHERE id = $1 AND user_id = $2 AND project_id IS NULL
+         AND (created_project_id IS NOT NULL OR expires_at > $3)`,
+      [input.repositoryCandidateId, actorId, now()],
+    );
+    const row = result.rows[0] as Record<string, unknown> | undefined;
+    if (!row) {
+      throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+    }
+    return candidateRow(row);
+  });
+  if (candidate.createdProjectId) {
+    return withService(ctx.servicePool, actorId, async (tx) => {
+      const completed = await completedProjectCreation(tx, actorId, candidate, intent);
+      if (!completed) throw new DomainError('INVALID_STATE', 'The previously created project could not be recovered');
+      return completed;
+    });
+  }
+  const adapter = requireLiveGitHubConnectionAdapter(ctx.adapters.githubConnection);
+  const facts = await adapter.appClient.getRepositoryFacts(
+    candidate.installationId,
+    candidate.ownerLogin,
+    candidate.name,
+  );
+  assertStableCandidate(candidate, facts);
+  assertRepositoryVisibilityCompatible(input.project.visibility, facts.repository);
+  const identity = await getSourceControlIdentity(ctx, actorId);
+  assertPersonalIdentity(identity, facts);
+
+  return withService(ctx.servicePool, actorId, async (tx) => {
+    const lockedResult = await tx.query(
+      `SELECT * FROM github_repository_candidates
+       WHERE id = $1 AND user_id = $2 AND project_id IS NULL
+         AND (created_project_id IS NOT NULL OR expires_at > $3)
+       FOR UPDATE`,
+      [candidate.id, actorId, now()],
+    );
+    const lockedRow = lockedResult.rows[0] as Record<string, unknown> | undefined;
+    if (!lockedRow) {
+      throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+    }
+    const locked = candidateRow(lockedRow);
+    const racedCompletion = await completedProjectCreation(tx, actorId, locked, intent);
+    if (racedCompletion) return racedCompletion;
+    if (locked.expiresAt <= now()) {
+      throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+    }
+    assertStableCandidate(locked, facts);
+    const identityResult = await tx.query(
+      `SELECT * FROM source_control_identities
+       WHERE user_id = $1 AND provider = 'github' FOR UPDATE`,
+      [actorId],
+    );
+    const currentIdentityRow = identityResult.rows[0] as Record<string, unknown> | undefined;
+    assertPersonalIdentity(currentIdentityRow ? identityRow(currentIdentityRow) : null, facts);
+    const project = await createProjectInTransaction(tx, actorId, input.project);
+    const repository = await insertRepositoryConnection(tx, actorId, project.id, locked, facts);
+    await attachProjectMedia(tx, actorId, project.id, input.orderedMediaIds ?? []);
+    const consumed = await tx.query(
+      `UPDATE github_repository_candidates
+       SET created_project_id = $1, creation_input = $2::jsonb
+       WHERE id = $3 AND user_id = $4 AND created_project_id IS NULL`,
+      [project.id, JSON.stringify(intent), locked.id, actorId],
+    );
+    if ((consumed.rowCount ?? 0) !== 1) {
+      throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+    }
+    return { project, repository };
   });
 }
 
@@ -485,7 +718,7 @@ export async function getProjectRepositoryConnection(
     const project = await loadProjectBySlug(tx, projectSlug);
     await requireViewPg(tx, viewerId, project);
     const result = await tx.query(
-      `SELECT * FROM repositories WHERE project_id = $1 AND provider = 'github'`,
+      `SELECT * FROM public.lookup_repository_connection_guarded($1)`,
       [project.id],
     );
     const row = result.rows[0] as Record<string, unknown> | undefined;

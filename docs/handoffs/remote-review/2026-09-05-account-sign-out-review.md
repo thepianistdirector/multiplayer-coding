@@ -1,0 +1,7 @@
+# Ordinary account sign-out review
+
+Different Astra (`project_follows`) approved the frozen transport, route and three focused tests, then reconfirmed the integration correction for `Accept: application/json`. It reproduced `pnpm --filter @multiplayer/web exec vitest run tests/account-sign-out.test.ts -t 'ordinary account sign-out'`: 3/3 passes. Root reproduced these plus seven account navigation tests, 10/10 total.
+
+The endpoint reuses the existing AppContract signOut operation and existing origin/session cookie helpers. A failed file persistence operation returns an unconfirmed response and retains the cookie; retry persists the earlier in-memory revocation even when the session already ended. Successful JSON requests return the exact signed_out/redirectTo result. Native POST returns303. No backend controls, schema, provider credentials or identity configuration changed.
+
+Root verified the exact release and mapped standalone production builds against disposable local PostgreSQL: both frames at1440/390/320; visible controls, pending without overflow, failure focus and dismissal; real logout whose response was lost after the write, successful retry, cleared cookie, signed-out reload, sign back in; native form without JavaScript. No page errors. The targeted checks did not include broad Auth/RLS/security suites. This is ordinary session lifecycle evidence, not a security assessment.

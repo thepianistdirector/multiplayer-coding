@@ -61,9 +61,14 @@ async function withUpgradeDatabase(run: (url: string, owner: Pool) => Promise<vo
     owner = createPool(databaseUrl.toString(), { max: 2 });
     await run(databaseUrl.toString(), owner);
   } finally {
-    await owner?.end();
-    await admin.query(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
-    await admin.end();
+    try {
+      await owner?.end();
+      // Pool shutdown can resolve before PostgreSQL finishes closing the socket.
+      // A normal drop preserves connection-leak failures without terminating it mid-close.
+      await admin.query(`DROP DATABASE IF EXISTS "${databaseName}"`);
+    } finally {
+      await admin.end();
+    }
   }
 }
 
@@ -88,7 +93,7 @@ describe.skipIf(!PG_ENABLED)('poll developer estimates pg', () => {
   });
 
   it('round-trips developer estimates and keeps unknown and zero distinct', async () => {
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_resource_owner',
       projectInput('poll-resources'),
     );

@@ -22,6 +22,8 @@ const IDS = {
   publicMessage: 'msg_public',
   asterTask: 'tsk_aster',
   publicTask: 'tsk_public',
+  asterDraft: 'tsk_aster_draft',
+  publicDraft: 'tsk_public_draft',
 };
 
 async function asUser<T>(
@@ -124,6 +126,20 @@ async function seedMatrix(owner: Pool): Promise<void> {
        ($1, $3, 'Secret launch', 'READY', 1, 'trev_a', 'hash_a', '{}', $5),
        ($2, $4, 'Public task', 'READY', 1, 'trev_p', 'hash_p', '{}', $5)`,
     [IDS.asterTask, IDS.publicTask, IDS.aster, IDS.public, now],
+  );
+  // These two rows model pre-0036 content. New inserts are deliberately DRAFT;
+  // make only the legacy fixtures public-readable under the publication policy.
+  await owner.query(
+    `UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED'
+     WHERE task_id = ANY($1::text[])`,
+    [[IDS.asterTask, IDS.publicTask]],
+  );
+  await owner.query(
+    `INSERT INTO tasks (id, project_id, title, status, revision, revision_id, revision_hash, fields, created_at)
+     VALUES
+       ($1, $3, 'Private draft', 'READY', 1, 'trev_ad', 'hash_ad', '{}', $5),
+       ($2, $4, 'Public project draft', 'READY', 1, 'trev_pd', 'hash_pd', '{}', $5)`,
+    [IDS.asterDraft, IDS.publicDraft, IDS.aster, IDS.public, now],
   );
 }
 
@@ -238,6 +254,23 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
       client.query<{ user_id: string }>('SELECT user_id FROM org_members ORDER BY user_id'),
     );
     expect(orgMembers.rows.map((row) => row.user_id)).toEqual([IDS.billing, IDS.owner].sort());
+  });
+
+  it('keeps new DRAFT tasks hidden even from a project member while the owner manages them', async () => {
+    const drafts = [IDS.asterDraft, IDS.publicDraft].sort();
+    const states = await owner.query<{ task_id: string; state: string }>(
+      'SELECT task_id, state FROM task_publication_entries WHERE task_id = ANY($1::text[]) ORDER BY task_id',
+      [drafts],
+    );
+    expect(states.rows).toEqual(drafts.map((task_id) => ({ task_id, state: 'DRAFT' })));
+    for (const actor of [null, IDS.outsider, IDS.member, IDS.billing]) {
+      const visible = await ids(actor, 'SELECT id FROM tasks ORDER BY id');
+      expect(visible).not.toContain(IDS.asterDraft);
+      expect(visible).not.toContain(IDS.publicDraft);
+    }
+    expect(await ids(IDS.owner, 'SELECT id FROM tasks ORDER BY id')).toEqual(
+      [IDS.asterTask, IDS.publicTask, ...drafts].sort(),
+    );
   });
 
   it('denies INSERT into Aster channels for outsiders and anon', async () => {

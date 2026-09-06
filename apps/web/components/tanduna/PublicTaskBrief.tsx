@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { taskWorkStatus } from '../../lib/task-work-status';
+import { TaskSupersessionNotice } from './TaskSupersessionNotice';
 import type { ReactNode } from 'react';
 import type { AppContract, Project } from '@multiplayer/server';
 import type { TaskPrerequisite } from '../../lib/task-prerequisites';
@@ -100,7 +102,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
 
       <header className={styles.head}>
         <div className={styles.tags}>
-          <StatusTag kind="task" status={task.status} />
+          <StatusTag kind="task" status={taskWorkStatus(task.status, publication)} />
           <Tag dot={false}>Revision {task.revision}</Tag>
         </div>
         <h1 className={styles.title}>{task.title}</h1>
@@ -120,12 +122,13 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
           </Link>
         </div>
         <p className={styles.hint}>
-          {unpublished ? 'Unpublished task plan. Claims open after review and approval publish this task.' : inBacklog
+          {task.supersession ? 'Preserved legacy instructions. This task is superseded and unavailable to claim.' : unpublished ? 'Unpublished task plan. Claims open after review and approval publish this task.' : inBacklog
             ? 'Backlog task. Claim it in the workspace to coordinate the planned work.'
             : 'Saved instructions for your agent. Claiming work is a separate step in the workspace.'}
         </p>
       </header>
 
+      <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
       <div className="mb-6"><TaskPublicationStatus publication={publication ?? null} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>
       <div className={styles.layout}>
         <div className={styles.main}>
@@ -166,8 +169,8 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
 
         <aside className={styles.aside} aria-label="Task details">
           <section className={styles.group} aria-labelledby="contributing-title">
-            <h2 id="contributing-title">{inBacklog ? 'Reviewing this plan' : 'Contributing'}</h2>
-            {inBacklog ? (
+            <h2 id="contributing-title">{task.supersession ? 'Preserved task' : unpublished || inBacklog ? 'Reviewing this plan' : 'Contributing'}</h2>
+            {task.supersession ? <p className={styles.hint}>Read the replacement plan above for current planning. This downloaded brief preserves the old instructions.</p> : unpublished || inBacklog ? (
               <ol className={styles.steps}>
                 <li>Read the plan and acceptance criteria.</li>
                 <li>Download the brief and coordinate with a maintainer.</li>
@@ -187,7 +190,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
             <p className={styles.fine}>
               Declared license: <b>{licenseLabel(project.licenseSpdx)}</b>. Confirm the repository’s license before contributing.
             </p>
-            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open task workspace</Link> to claim or release work.</p>
+            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open task workspace</Link>{task.supersession ? ' to read the preserved details.' : unpublished ? ' to follow publication.' : ' to claim or release work.'}</p>
           </section>
 
           <section className={styles.group} aria-labelledby="task-title">

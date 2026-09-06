@@ -1,4 +1,10 @@
+import { readFile, writeFile, mkdir, rename, unlink } from 'node:fs/promises';
+import { dirname, isAbsolute } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { requireCapPg } from './authz.js';
+import { isTaskReviewDue } from '../task-publication-worker.js';
 import {
+  isDomainError,
   PROJECT_ROLES,
   ORG_ROLES,
   capabilitiesForProjectRole,
@@ -127,4 +133,161 @@ export function createPlatformPublicTaskPublicationWorkerHost(options: {
       return options.app.reviewTaskPublication(actorId, id);
     },
   };
+}
+
+/** Public entry metadata is already readable; pending content stays in ordinary actor contexts. */
+export function createPublicEntryTaskPublicationWorkerHost(options: {
+  pool: Pool;
+  app: Pick<AppContract, 'reviewTaskPublication'>;
+  cursorFile: string;
+  /** Discovery rows, distinct from the review batch; deliberately bounded. */
+  scanLimit?: number;
+}): TaskPublicationWorkerHost {
+  const scanLimit = options.scanLimit ?? 25;
+  if (
+    !isAbsolute(options.cursorFile) ||
+    !Number.isInteger(scanLimit) ||
+    scanLimit < 1 ||
+    scanLimit > 25
+  )
+    throw new TypeError('An absolute cursor file and discovery limit1–25 are required');
+  const projectRoles = PROJECT_ROLES.filter((role) =>
+    capabilitiesForProjectRole(role).has('task.create'),
+  );
+  const selected = new Map<string, { actorId: string; projectId: string }>();
+  async function metadata(actorId: string, projectId: string, id: string, now: number) {
+    return withActor(options.pool, actorId, async (tx) => {
+      const project = await tx.query(
+        "SELECT id FROM projects WHERE id=$1 AND visibility='PUBLIC'",
+        [projectId],
+      );
+      if (!project.rowCount) return null;
+      await requireCapPg(tx, actorId, projectId, 'task.create');
+      const rows = await tx.query(
+        `SELECT id, project_id, created_by, status, review->>'status' AS review_status,
+        (review_attempt->>'retryAfter')::bigint AS retry_after
+        FROM task_publications WHERE id=$1 AND project_id=$2`,
+        [id, projectId],
+      );
+      const row = rows.rows[0];
+      if (!row) return null;
+      const item: TaskReviewQueueItem = {
+        id: String(row.id),
+        projectId: String(row.project_id),
+        status: row.status,
+        reviewStatus: row.review_status,
+        retryAfter: row.retry_after == null ? null : Number(row.retry_after),
+      };
+      return isTaskReviewDue(item, now) ? { item, creatorId: String(row.created_by) } : null;
+    });
+  }
+  function unavailable(error: unknown) {
+    return isDomainError(error) && (error.code === 'FORBIDDEN' || error.code === 'NOT_FOUND');
+  }
+  return {
+    async listDue(limit, now) {
+      if (
+        !Number.isSafeInteger(limit) ||
+        limit < 1 ||
+        limit > 10 ||
+        !Number.isSafeInteger(now) ||
+        now < 0
+      )
+        throw new TypeError('Invalid bounded queue query');
+      selected.clear();
+      const after = await readDiscoveryCursor(options.cursorFile);
+      const page = (cursor: string | null) =>
+        withActor(
+          options.pool,
+          null,
+          async (tx) =>
+            (
+              await tx.query(
+                `
+        WITH candidates AS (
+          SELECT DISTINCT e.publication_id COLLATE "C" AS id, e.project_id
+          FROM task_publication_entries e JOIN projects p ON p.id=e.project_id
+          WHERE p.visibility='PUBLIC' AND e.state='SUBMITTED' AND e.publication_id IS NOT NULL
+            AND ($1::text IS NULL OR e.publication_id COLLATE "C">$1::text COLLATE "C")
+          ORDER BY id LIMIT $2
+        )
+        SELECT c.id,c.project_id,m.user_id AS member_id FROM candidates c
+        LEFT JOIN LATERAL (
+          SELECT user_id FROM project_members WHERE project_id=c.project_id AND role=ANY($3::text[])
+          ORDER BY CASE role WHEN 'OWNER' THEN 0 WHEN 'ADMIN' THEN 1 ELSE 2 END, user_id COLLATE "C" LIMIT 1
+        ) m ON true ORDER BY c.id COLLATE "C"`,
+                [cursor, scanLimit, projectRoles],
+              )
+            ).rows,
+        );
+      let candidates = await page(after);
+      if (!candidates.length && after !== null) candidates = await page(null);
+      const due: TaskReviewQueueItem[] = [];
+      for (const row of candidates) {
+        const id = String(row.id),
+          projectId = String(row.project_id);
+        // Checkpoint only visited rows. Pending/RUNNING source records survive interruption.
+        await writeDiscoveryCursor(options.cursorFile, id);
+        if (!row.member_id) continue;
+        try {
+          const discovered = await metadata(String(row.member_id), projectId, id, now);
+          if (!discovered) continue;
+          const current = await metadata(discovered.creatorId, projectId, id, now);
+          if (!current || current.creatorId !== discovered.creatorId) continue;
+          selected.set(id, { actorId: current.creatorId, projectId });
+          due.push(current.item);
+          if (due.length >= limit) break;
+        } catch (error) {
+          if (!unavailable(error)) throw error;
+        }
+      }
+      return due;
+    },
+    async review(id) {
+      const candidate = selected.get(id);
+      selected.delete(id);
+      if (!candidate) throw new Error('Publication was not selected in this bounded sweep');
+      const current = await metadata(candidate.actorId, candidate.projectId, id, Date.now());
+      if (!current || current.creatorId !== candidate.actorId)
+        throw new Error('Publication is no longer due in the public queue');
+      return options.app.reviewTaskPublication(candidate.actorId, id);
+    },
+  };
+}
+
+async function readDiscoveryCursor(file: string): Promise<string | null> {
+  try {
+    const raw = await readFile(file, 'utf8');
+    if (raw.length > 1024) throw new Error('Invalid public review discovery cursor');
+    const value: unknown = JSON.parse(raw);
+    if (
+      !value ||
+      typeof value !== 'object' ||
+      Array.isArray(value) ||
+      Object.keys(value).length !== 2 ||
+      !('version' in value) ||
+      value.version !== 1 ||
+      !('after' in value) ||
+      typeof value.after !== 'string' ||
+      !value.after ||
+      value.after.length > 160
+    )
+      throw new Error('Invalid public review discovery cursor');
+    return value.after;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+async function writeDiscoveryCursor(file: string, after: string): Promise<void> {
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 });
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, JSON.stringify({ version: 1, after }), { flag: 'wx', mode: 0o600 });
+    await rename(temporary, file);
+  } finally {
+    await unlink(temporary).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+  }
 }

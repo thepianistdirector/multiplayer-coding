@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { MultiplayerApp } from '../src/app.js';
 import type { ProjectTaskPage, TaskPageRequest } from '../src/task-list-page.js';
 import { encodeTaskCursor, normalizeTaskPage } from '../src/task-list-page.js';
-import { taskPageFixture } from './helpers/task-page-fixture.js';
+import { taskPageFields, taskPageFixture } from './helpers/task-page-fixture.js';
 
 describe('bounded task pagination', () => {
   let fixture: Awaited<ReturnType<typeof taskPageFixture>>;
@@ -48,7 +49,7 @@ describe('bounded task pagination', () => {
       expect(pages[0]!.totals.all).toBe(viewer ? 1000 : 900);
       expect(pages[0]!.totals.all).toBe(legacy.tasks.length);
       expect(pages[0]!.totals.open + pages[0]!.totals.closed).toBe(legacy.tasks.length);
-      expect(pages[0]!.totals.ready + pages[0]!.totals.underway + pages[0]!.totals.backlog).toBe(
+      expect(pages[0]!.totals.ready + pages[0]!.totals.underway + pages[0]!.totals.backlog + pages[0]!.totals.unpublished).toBe(
         pages[0]!.totals.open,
       );
     }
@@ -98,8 +99,9 @@ describe('bounded task pagination', () => {
           open: 750,
           closed: 250,
           ready: 125,
-          underway: 500,
-          backlog: 125,
+          underway: 450,
+          backlog: 100,
+          unpublished: 75,
         });
       }
     }
@@ -169,7 +171,7 @@ describe('bounded task pagination', () => {
     expect(finalAgain.tasks).toEqual(pages.at(-1)!.tasks);
   });
   it('retains immutable publication metadata for page tasks and handles a project with no tasks', async () => {
-    const emptyProject = await fixture.app.createProject('qa22_owner', {
+    const emptyProject = await fixture.app.createSeedProject('qa22_owner', {
       name: 'Empty list',
       slug: 'pagination-empty',
       tagline: 'Empty task fixture',
@@ -211,4 +213,44 @@ describe('bounded task pagination', () => {
       reviewStatus: 'PENDING',
     });
   });
+  it('counts ordinary draft and submitted READY tasks as unpublished without changing saved status or availability', async () => {
+    const before = await load();
+    const draft = await fixture.app.createTask('qa22_owner', fixture.project.id, { ...taskPageFields, title: 'Ordinary readiness draft' });
+    const submission = await fixture.app.createTask('qa22_owner', fixture.project.id, { ...taskPageFields, title: 'Ordinary readiness submission' });
+    const poll = await fixture.app.createProposal('qa22_owner', fixture.project.id, 'Readiness fixture', 'Local ordinary publication counts.');
+    const view = await fixture.app.getScopedProposalView(fixture.project.slug, poll.id, 'qa22_owner');
+    await fixture.app.submitTaskPublication('qa22_owner', fixture.project.id, {
+      proposalId: poll.id, optionKey: view.options[0]!.key, taskIds: [submission.id], dependencies: [],
+    });
+    const page = await load({ q: 'Ordinary readiness', status: 'READY' });
+    expect(page.tasks).toHaveLength(2);
+    expect(page.tasks.find((task) => task.id === draft.id)).toMatchObject({ status: 'READY', publication: { state: 'DRAFT' } });
+    expect(page.tasks.find((task) => task.id === submission.id)).toMatchObject({ status: 'READY', publication: { state: 'SUBMITTED' } });
+    expect(page.totals.ready).toBe(before.totals.ready);
+    expect(page.totals.unpublished).toBe(before.totals.unpublished + 2);
+    expect(page.totals.open).toBe(before.totals.open + 2);
+    expect(page.totals.ready + page.totals.underway + page.totals.backlog + page.totals.unpublished).toBe(page.totals.open);
+    expect((await load({ q: 'Ordinary readiness', available: true })).tasks).toEqual([]);
+    expect((await load({ q: 'Ordinary readiness' }, null)).tasks).toEqual([]);
+    expect((await load({}, null)).totals.unpublished).toBe(0);
+  });
+
+  it.skipIf(process.env.TEST_PG === '1')('counts missing publication entries with the same DRAFT fallback as visible rows', async () => {
+    const app = fixture.app;
+    if (!(app instanceof MultiplayerApp)) throw new Error('File fixture required');
+    const project = await app.createSeedProject('qa22_owner', {
+      name: 'Missing publication entry', slug: 'missing-publication-entry',
+      tagline: 'Local compatibility fixture', descriptionMarkdown: '', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
+    });
+    const task = await app.createTask('qa22_owner', project.id, taskPageFields);
+    // Model a missing old file entry; the ordinary getter already presents this as DRAFT.
+    app.db.taskPublicationEntries = app.db.taskPublicationEntries.filter((entry) => entry.taskId !== task.id);
+    const page = await app.listProjectTaskPage(project.slug, 'qa22_owner');
+    expect(page.tasks).toHaveLength(1);
+    expect(page.tasks[0]).toMatchObject({ id: task.id, status: 'READY', publication: { state: 'DRAFT' } });
+    expect(page.totals).toEqual({ all: 1, open: 1, closed: 0, ready: 0, underway: 0, backlog: 0, unpublished: 1 });
+    expect((await app.listProjectTaskPage(project.slug, 'qa22_owner', { available: true })).tasks).toEqual([]);
+    expect((await app.listProjectTaskPage(project.slug, null)).totals.all).toBe(0);
+  });
+
 });

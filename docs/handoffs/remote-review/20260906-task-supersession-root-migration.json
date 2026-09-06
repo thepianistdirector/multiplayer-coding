@@ -1,0 +1,30 @@
+{
+  "database": "tanduna_root_supersession_20260906",
+  "migration": "0040_task_planning_supersession.sql",
+  "column": {
+    "data_type": "jsonb",
+    "is_nullable": "YES",
+    "column_default": null
+  },
+  "exactFunctionBodies": true,
+  "functions": [
+    {
+      "proname": "guard_task_supersession",
+      "prosecdef": false,
+      "proconfig": [
+        "search_path=pg_catalog, public, pg_temp"
+      ]
+    },
+    {
+      "proname": "supersede_legacy_task_guarded",
+      "prosecdef": true,
+      "proconfig": [
+        "search_path=pg_catalog, public, pg_temp"
+      ]
+    }
+  ],
+  "rows": {
+    "tasks": 2,
+    "annotated": 0
+  }
+}

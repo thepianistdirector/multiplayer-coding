@@ -13,7 +13,7 @@ it('returns the saved message time to a channel reader', async () => {
     isPlatformAdmin: false,
     isJamHost: false,
   });
-  const project = await app.createProject(user.id, {
+  const project = await app.createSeedProject(user.id, {
     name: 'Message time',
     slug: 'message-time',
     tagline: 'A local message display fixture.',

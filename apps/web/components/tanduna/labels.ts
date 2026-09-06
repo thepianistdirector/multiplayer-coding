@@ -180,22 +180,12 @@ export function participationLabel(project: Pick<ProjectFacts, 'visibility'>): s
   return isPublicProject(project) ? 'Free to join, discuss and vote' : 'Members and invited people';
 }
 
-/**
- * Token crowdfunding state shown for every public project. The rule is an
- * open-source project with a public GitHub repository, confirmed by maintainers.
- * Project reads expose neither an observed repository nor verified license facts,
- * so the state is the same for every record and is never derived from slug, kind,
- * declared license, link labels or a task's repository ID.
- */
+/** Capacity pledging remains in preparation; repository facts are displayed separately. */
 export const CROWDFUNDING_STATE = 'In preparation';
 
-/**
- * The requirement in two sentences, for creator, discovery, project and task
- * surfaces. A declared license may be shown beside it; the second sentence says
- * what is missing, confirmation, without erasing that declaration.
- */
+/** Campaign eligibility does not imply that capacity pledging is operational. */
 export const CROWDFUNDING_REQUIREMENT =
-  'Token crowdfunding needs an open-source license and a public GitHub repository, confirmed by the maintainers. Public repository and repository license confirmation are not recorded here yet.';
+  'Campaigns require a public GitHub repository and an established open-source license. Capacity pledging is not available yet.';
 
 /** What the public repository fact reads as while project records do not carry one. */
 export const REPOSITORY_NOT_RECORDED = 'Not recorded';

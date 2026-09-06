@@ -1,21 +1,121 @@
 import { useId } from 'react';
 import Link from 'next/link';
-import type { TaskPublication } from '@multiplayer/server';
+import type { TaskPlanningRequirements, TaskPlanningSourceEvidence, TaskPublication } from '@multiplayer/server';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList } from './TaskModel';
+import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
 
 function Values({ values }: { values: readonly string[] }) {
   return values.length ? <ol className="list-decimal space-y-1 pl-5">{values.map((value, index) => <li key={index} className="break-words">{value}</li>)}</ol> : <p className="td-muted">None saved.</p>;
 }
 
-/** Read-only snapshot returned by the scoped publication read; never links voters to unpublished tasks. */
+type FrozenSnapshot = TaskPublication['request']['snapshot'];
+/** One task of a frozen version 3 snapshot, with its planning requirements and source evidence. */
+type FrozenV3Task = Extract<FrozenSnapshot, { schemaVersion: 3 }>['tasks'][number];
+type PlanningChoice = NonNullable<TaskPlanningRequirements['models']>['allowed'][number];
+
+interface FrozenPlanning {
+  requirements: TaskPlanningRequirements | null;
+  evidence: TaskPlanningSourceEvidence | null;
+}
+
+function choice(value: Readonly<PlanningChoice>): PlanningChoice {
+  return { provider: value.provider, model: value.model, effort: value.effort };
+}
+
+/**
+ * Mutable copies of the frozen `planningRequirements` and `planningSourceEvidence`
+ * of one version 3 task, field by field, for the display component. The frozen
+ * snapshot is deeply read-only; copying is what makes the projection typed
+ * without a cast, and it changes nothing about the values.
+ */
+function frozenPlanning(task: FrozenV3Task): FrozenPlanning {
+  const r = task.planningRequirements;
+  const e = task.planningSourceEvidence;
+  const requirements: TaskPlanningRequirements | null =
+    r === null
+      ? null
+      : {
+          schemaVersion: 1,
+          repository:
+            r.repository === null
+              ? null
+              : { connectionId: r.repository.connectionId, baseBranch: r.repository.baseBranch, baseSha: r.repository.baseSha },
+          models:
+            r.models === null
+              ? null
+              : {
+                  recommended: r.models.recommended === null ? null : choice(r.models.recommended),
+                  fallback: r.models.fallback === null ? null : choice(r.models.fallback),
+                  allowed: r.models.allowed.map(choice),
+                },
+          deliverable: r.deliverable === null ? null : { kind: r.deliverable.kind, description: r.deliverable.description },
+          verification:
+            r.verification === null
+              ? null
+              : {
+                  automated: {
+                    commands: [...r.verification.automated.commands],
+                    notApplicableReason: r.verification.automated.notApplicableReason,
+                  },
+                  manual: {
+                    steps: [...r.verification.manual.steps],
+                    evidence: [...r.verification.manual.evidence],
+                    notApplicableReason: r.verification.manual.notApplicableReason,
+                  },
+                },
+          acceptanceWorkflow: [...r.acceptanceWorkflow],
+          requiredSkills: r.requiredSkills.map((skill) => ({
+            name: skill.name,
+            repositoryUrl: skill.repositoryUrl,
+            commitSha: skill.commitSha,
+            path: skill.path,
+            downloadUrl: skill.downloadUrl,
+          })),
+        };
+  const evidence: TaskPlanningSourceEvidence | null =
+    e === null
+      ? null
+      : {
+          repository:
+            e.repository === null
+              ? null
+              : {
+                  projectId: e.repository.projectId,
+                  connectionId: e.repository.connectionId,
+                  repositoryUrl: e.repository.repositoryUrl,
+                  visibility: e.repository.visibility,
+                  baseBranch: e.repository.baseBranch,
+                  baseSha: e.repository.baseSha,
+                  observedAt: e.repository.observedAt,
+                },
+          skills: e.skills.map((skill) => ({
+            repositoryUrl: skill.repositoryUrl,
+            commitSha: skill.commitSha,
+            path: skill.path,
+            downloadUrl: skill.downloadUrl,
+            observedAt: skill.observedAt,
+          })),
+        };
+  return { requirements, evidence };
+}
+
+/**
+ * Read-only snapshot returned by the scoped publication read; never links voters to unpublished tasks.
+ * Version 1 plans have no waves; versions 2 and 3 carry the same wave order, and version 3 adds
+ * each task's frozen planning requirements and the source observations recorded for them. Only
+ * these three versions exist.
+ */
 export function TaskPublicationPlan({ publication, optionLabel, projectSlug }: { publication: TaskPublication; optionLabel: string; projectSlug?: string }) {
   const planId = useId();
   const snapshot = publication.request.snapshot;
   const tasks = snapshot.tasks;
-  const groups = snapshot.schemaVersion === 2 ? [
-    ...snapshot.waves.map((wave, index) => ({ id: wave.id, label: `Wave ${index + 1}: ${wave.name}`, tasks: snapshot.tasks.filter(task => task.waveId === wave.id) })),
-    { id: 'unassigned', label: 'Unassigned', tasks: snapshot.tasks.filter(task => task.waveId === null) },
+  // Versions 2 and 3 both carry waves in roadmap order; version 1 has none.
+  const waved = snapshot.schemaVersion === 2 || snapshot.schemaVersion === 3 ? snapshot : null;
+  const planning = snapshot.schemaVersion === 3 ? new Map(snapshot.tasks.map((task) => [task.taskId, frozenPlanning(task)])) : null;
+  const groups = waved ? [
+    ...waved.waves.map((wave, index) => ({ id: wave.id, label: `Wave ${index + 1}: ${wave.name}`, tasks: waved.tasks.filter(task => task.waveId === wave.id) })),
+    { id: 'unassigned', label: 'Unassigned', tasks: waved.tasks.filter(task => task.waveId === null) },
   ].filter(group => group.tasks.length > 0) : [{ id: 'legacy', label: 'Unassigned — no wave was recorded.', tasks }];
   const review = publication.review.status === 'PASSED' || publication.review.status === 'CHANGES_REQUESTED' ? publication.review : null;
   const title = (id: string) => tasks.find((task) => task.taskId === id)?.fields.title ?? id;
@@ -25,7 +125,9 @@ export function TaskPublicationPlan({ publication, optionLabel, projectSlug }: {
     {review?.summary ? <p className="text-sm">Recorded review: {review?.summary}</p> : null}
     {review?.findings?.length ? <div className="text-sm"><h3 className="font-medium">Review findings</h3><Values values={review?.findings.map((finding) => `${finding.severity === 'blocking' ? 'Required change' : 'Suggestion'}${finding.taskId ? ` · ${title(finding.taskId)}` : ''}: ${finding.detail}`)} /></div> : null}
     {review?.limitations?.length ? <div className="text-sm"><h3 className="font-medium">Review limitations</h3><Values values={review?.limitations} /></div> : null}
-    {groups.map(group => <section key={group.id} className="min-w-0 space-y-3"><h3 className="font-medium break-words">{group.label}</h3>{group.tasks.map((task) => <details key={task.taskId} className="td-box min-w-0">
+    {groups.map(group => <section key={group.id} className="min-w-0 space-y-3"><h3 className="font-medium break-words">{group.label}</h3>{group.tasks.map((task) => {
+      const taskPlanning = planning?.get(task.taskId) ?? null;
+      return <details key={task.taskId} className="td-box min-w-0">
       <summary className="cursor-pointer break-words font-medium">{tasks.findIndex(item => item.taskId === task.taskId) + 1}. {task.fields.title}</summary>
       <div className="mt-4 space-y-4 text-sm">
         {publication.status === 'PUBLISHED' && projectSlug ? <p><Link className="td-link" href={`/projects/${projectSlug}/tasks/${task.taskId}`}>Open published task brief</Link></p> : null}
@@ -45,8 +147,10 @@ export function TaskPublicationPlan({ publication, optionLabel, projectSlug }: {
           <div><dt className="font-medium">Maximum execution permissions</dt><dd><Values values={task.fields.maxExecutionPermissions} /></dd></div>
           <div><dt className="font-medium">Expected artifact</dt><dd>{task.fields.expectedArtifactType?.replaceAll('_', ' ') ?? 'Not configured'}</dd></div>
         </dl>
+        {taskPlanning ? <div className="border-t border-[var(--border-subtle)] pt-4"><h3 className="mb-2 font-medium">Planning requirements</h3><TaskPlanningRequirementsView requirements={taskPlanning.requirements} evidence={taskPlanning.evidence} /></div> : null}
       </div>
-    </details>)}</section>)}
+    </details>;
+    })}</section>)}
     <details className="text-sm"><summary className="cursor-pointer">Frozen plan record</summary><p className="mt-2">This snapshot hash identifies the exact task set submitted for review:</p><code className="block break-all text-xs">{publication.request.snapshotHash}</code></details>
   </section>;
 }

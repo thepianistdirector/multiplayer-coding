@@ -1,0 +1,24 @@
+[
+  {
+    "base": "http://127.0.0.1:3356",
+    "route": "/",
+    "visible": true,
+    "rect": {
+      "width": 320,
+      "height": 8381.71875
+    },
+    "visibility": "visible",
+    "display": "block"
+  },
+  {
+    "base": "http://127.0.0.1:3356",
+    "route": "/projects/patchwork-studio",
+    "visible": true,
+    "rect": {
+      "width": 320,
+      "height": 4003.6875
+    },
+    "visibility": "visible",
+    "display": "block"
+  }
+]

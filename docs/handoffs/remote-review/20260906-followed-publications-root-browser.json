@@ -1,0 +1,15 @@
+{
+  "fixture": "Local synthetic persisted published state; no reviewer executed.",
+  "checks": [
+    "Home 1440: actual stored timestamp, correct poll link, keyboard navigation, no overflow, membership distinct",
+    "Read failure 1440: explicit retry, followed cards retained, no false empty or overflow",
+    "Home 390: actual stored timestamp, correct poll link, keyboard navigation, no overflow, membership distinct",
+    "Read failure 390: explicit retry, followed cards retained, no false empty or overflow",
+    "Home 320: actual stored timestamp, correct poll link, keyboard navigation, no overflow, membership distinct",
+    "Read failure 320: explicit retry, followed cards retained, no false empty or overflow",
+    "Actual UI unfollow removes saved project and publication preview; membership stays separate",
+    "Persisted unfollow and no membership readback"
+  ],
+  "errors": [],
+  "failure": null
+}

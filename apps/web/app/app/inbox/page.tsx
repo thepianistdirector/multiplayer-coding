@@ -1,4 +1,5 @@
-import type { InboxPage as InboxPageResult } from '@multiplayer/server';
+import { TaskReviewMessages } from '../../../components/tanduna/TaskReviewMessages';
+import type { TaskReviewMessagePage, InboxPage as InboxPageResult } from '@multiplayer/server';
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import { AppNavLinks } from '../../../components/tanduna/AppNav';
@@ -71,7 +72,8 @@ export default async function InboxPage({
 }) {
   const user = await requireActor();
   const app = await getApp();
-  const parsed = parseInboxSearchParams(await searchParams);
+  const params = await searchParams;
+  const parsed = parseInboxSearchParams(params);
   const problems = [...parsed.problems];
   let query = parsed.query;
 
@@ -90,6 +92,19 @@ export default async function InboxPage({
       throw error;
     }
   }
+
+  let reviewMessages: TaskReviewMessagePage | null = null;
+  const reviewCursor = params.reviewCursor;
+  try {
+    if (reviewCursor !== undefined && typeof reviewCursor !== 'string') throw new Error('Invalid review message cursor');
+    reviewMessages = await app.listTaskReviewMessages(user.id, { limit: 10, ...(reviewCursor ? { cursor: reviewCursor } : {}) });
+  } catch {
+    // This independent read must not hide ordinary notifications or report a failed review write.
+  }
+  const reviewLatestHref = buildInboxHref(query);
+  const reviewOlderHref = reviewMessages?.nextCursor
+    ? `${reviewLatestHref}${reviewLatestHref.includes('?') ? '&' : '?'}reviewCursor=${encodeURIComponent(reviewMessages.nextCursor)}`
+    : null;
 
   let emptyContext: InboxEmptyContext | null = null;
   if (page.items.length === 0) {
@@ -134,6 +149,8 @@ export default async function InboxPage({
             </p>
           </div>
         ) : null}
+
+        <TaskReviewMessages page={reviewMessages} olderHref={reviewOlderHref} latestHref={reviewLatestHref} />
 
         <div className={styles.filters}>
           <Seg

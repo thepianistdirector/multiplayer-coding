@@ -38,7 +38,8 @@ export function normalizeDraftPlan(input: SaveTaskPublicationDraftInput['plan'],
     return { taskId: row.taskId, dependsOnTaskIds: [...row.dependsOnTaskIds] };
   });
   if (new Set(dependencies.map((row) => row.taskId)).size !== dependencies.length) invalid('Dependency rows must be distinct');
-  return { optionKey: input.optionKey, waves, unassignedTaskIds: [...input.unassignedTaskIds], dependencies };
+  return { optionKey: input.optionKey, waves, unassignedTaskIds: [...input.unassignedTaskIds], dependencies,
+    ...(current?.plan.correctionSource ? { correctionSource: structuredClone(current.plan.correctionSource) } : {}) };
 }
 export function requireDraftTasks(plan: TaskPublicationDraftPlan, projectId: string, tasks: readonly Task[], state: (id: string) => { state: string; publicationId: string | null } | undefined): void {
   for (const id of draftTaskIds(plan)) {

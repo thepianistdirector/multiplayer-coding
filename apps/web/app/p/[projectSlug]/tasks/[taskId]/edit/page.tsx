@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { TaskSupersessionNotice } from '../../../../../../components/tanduna/TaskSupersessionNotice';
 import { Empty } from '../../../../../../components/tanduna/Empty';
 import { Bar, ContentTitle } from '../../../../../../components/tanduna/LocationBar';
 import { TaskEditForm } from '../../../../../../components/tanduna/TaskEditForm';
@@ -22,7 +23,7 @@ export default async function EditTask({ params }: { params: Promise<{ projectSl
     <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Tasks', href: `/p/${project.slug}/tasks` }, { label: task.title, href: taskPath }, { label: 'Edit task' }]} />
     <main className="td-content td-content-narrow">
       <ContentTitle title="Edit task" sub={`Update the instructions from saved revision ${task.revision}.`} />
-      {frozen ? <div className="mt-6"><Empty title="This submitted task is frozen." body="Create a new task version and poll to change its instructions." actions={<Link href={taskPath} className="td-btn td-btn-sm">Back to task</Link>} /></div> : capabilities.has('task.create') ? <TaskEditForm action={updateTaskAction} slug={project.slug} taskId={task.id} initialValues={initialTaskEditValues(task.revision, task.fields)} /> : (
+      {task.supersession ? <><TaskSupersessionNotice slug={project.slug} supersession={task.supersession} /><Link href={taskPath} className="td-btn">Read preserved task</Link></> : frozen ? <div className="mt-6"><Empty title="This submitted task is frozen." body="Create a new task version and poll to change its instructions." actions={<Link href={taskPath} className="td-btn td-btn-sm">Back to task</Link>} /></div> : capabilities.has('task.create') ? <TaskEditForm action={updateTaskAction} slug={project.slug} taskId={task.id} initialValues={initialTaskEditValues(task.revision, task.fields)} /> : (
         <div className="mt-6"><Empty title="A maintainer can edit this task." body="Ask a project maintainer to update the instructions." actions={<Link href={taskPath} className="td-btn td-btn-sm">Back to task</Link>} /></div>
       )}
     </main>

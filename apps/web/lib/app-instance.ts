@@ -3,7 +3,9 @@ import { loadConfig, type AppConfig } from '@multiplayer/config';
 import {
   createAnalyticsAdapter,
   githubConnectionAdapterFromEnv,
+  taskPlanningEvidenceAdapterFromEnv,
   type GitHubConnectionAdapter,
+  type TaskPlanningEvidenceAdapter,
   createFileBackedApp,
   createPgRuntime,
   MultiplayerApp,
@@ -18,7 +20,7 @@ const DATA_FILE = path.resolve(process.cwd(), process.env.DATA_DIR ?? '../../.da
 const globalForApp = globalThis as unknown as { __mpApp?: Promise<AppContract> };
 
 export interface AnalyticsRuntimeApp extends AppContract {
-  adapters: { analytics?: AnalyticsAdapter; githubConnection?: GitHubConnectionAdapter };
+  adapters: { analytics?: AnalyticsAdapter; githubConnection?: GitHubConnectionAdapter; taskPlanningEvidence?: TaskPlanningEvidenceAdapter };
 }
 
 export interface AppRuntimeFactories {
@@ -67,6 +69,9 @@ export async function createConfiguredAppRuntime(
 
   app.adapters.analytics = analytics;
   app.adapters.githubConnection = githubConnection;
+  const planningEvidence = taskPlanningEvidenceAdapterFromEnv(env, githubConnection);
+  if (planningEvidence) app.adapters.taskPlanningEvidence = planningEvidence;
+  else delete app.adapters.taskPlanningEvidence;
   return app;
 }
 

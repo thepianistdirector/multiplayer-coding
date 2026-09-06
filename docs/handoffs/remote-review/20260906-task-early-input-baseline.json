@@ -1,0 +1,11 @@
+{
+  "before": {
+    "title": "Entered before hydration",
+    "goal": "Keep the first typed words"
+  },
+  "after": {
+    "title": "",
+    "goal": ""
+  },
+  "errors": []
+}

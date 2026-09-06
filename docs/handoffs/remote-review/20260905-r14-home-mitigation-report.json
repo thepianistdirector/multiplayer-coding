@@ -1,0 +1,42 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "followBackTwice": "PASS",
+      "unfollowBackTwice": "PASS",
+      "ordinaryForwardRoutes": "PASS",
+      "normalLinksStayClientNavigation": "PASS",
+      "initialAndExplicitReloadNoLoop": "PASS",
+      "queryHashPreserved": "PASS",
+      "hashTraversalNoReload": "PASS",
+      "membershipUnchanged": "PASS",
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "followBackTwice": "PASS",
+      "unfollowBackTwice": "PASS",
+      "ordinaryForwardRoutes": "PASS",
+      "normalLinksStayClientNavigation": "PASS",
+      "initialAndExplicitReloadNoLoop": "PASS",
+      "queryHashPreserved": "PASS",
+      "hashTraversalNoReload": "PASS",
+      "membershipUnchanged": "PASS",
+      "overflow": false
+    },
+    {
+      "width": 320,
+      "followBackTwice": "PASS",
+      "unfollowBackTwice": "PASS",
+      "ordinaryForwardRoutes": "PASS",
+      "normalLinksStayClientNavigation": "PASS",
+      "initialAndExplicitReloadNoLoop": "PASS",
+      "queryHashPreserved": "PASS",
+      "hashTraversalNoReload": "PASS",
+      "membershipUnchanged": "PASS",
+      "overflow": false
+    }
+  ],
+  "errors": [],
+  "scope": "Restored local PostgreSQL fixture; memberships unchanged; no providers or production"
+}

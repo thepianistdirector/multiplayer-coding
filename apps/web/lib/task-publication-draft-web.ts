@@ -24,7 +24,7 @@ export async function requireTaskDraftResult<T>(
 export function editableTaskPlan(plan?: DraftPlanInput, initialTaskId?: string): EditableTaskPlan {
   return plan
     ? {
-        ...structuredClone(plan),
+        optionKey: plan.optionKey, unassignedTaskIds: [...plan.unassignedTaskIds], dependencies: structuredClone(plan.dependencies),
         waves: plan.waves.map((wave, index) => ({
           ...structuredClone(wave),
           key: wave.id ?? `loaded-${index}`,
@@ -39,7 +39,7 @@ export function editableTaskPlan(plan?: DraftPlanInput, initialTaskId?: string):
 }
 export function savedTaskPlanInput(plan: EditableTaskPlan): DraftPlanInput {
   return {
-    ...structuredClone(plan),
+    optionKey: plan.optionKey, unassignedTaskIds: [...plan.unassignedTaskIds], dependencies: structuredClone(plan.dependencies),
     waves: plan.waves.map(({ key: _key, ...wave }) => structuredClone(wave)),
   };
 }

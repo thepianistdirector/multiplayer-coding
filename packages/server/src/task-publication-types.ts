@@ -73,6 +73,7 @@ export interface TaskPublicationSummary {
 }
 
 export interface TaskPublicationDraftPlan {
+  correctionSource?: import('./task-publication-corrections.js').TaskPublicationCorrectionSource;
   optionKey: string | null;
   waves: { id: string; name: string; taskIds: string[] }[];
   unassignedTaskIds: string[];
@@ -89,7 +90,7 @@ export interface TaskPublicationDraft {
 export interface SaveTaskPublicationDraftInput {
   proposalId: string;
   expectedRevision: number | null;
-  plan: Omit<TaskPublicationDraftPlan, 'waves'> & {
+  plan: Omit<TaskPublicationDraftPlan, 'waves' | 'correctionSource'> & {
     /** Omit id for a newly authored wave; use the returned server id on subsequent saves. */
     waves: { id?: string; name: string; taskIds: string[] }[];
   };

@@ -1,0 +1,24 @@
+[
+  {
+    "base": "https://tanduna.com",
+    "route": "/",
+    "visible": true,
+    "rect": {
+      "width": 320,
+      "height": 9645.71875
+    },
+    "visibility": "visible",
+    "display": "block"
+  },
+  {
+    "base": "https://tanduna.com",
+    "route": "/projects/patchwork-studio",
+    "visible": true,
+    "rect": {
+      "width": 320,
+      "height": 9337.8125
+    },
+    "visibility": "visible",
+    "display": "block"
+  }
+]

@@ -1,9 +1,15 @@
 import type { Project, Task } from './models.js';
 import type { TaskPublicationSummary } from './task-publication-types.js';
+import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from './task-planning-requirements.js';
 
 export interface TaskWorkBrief {
   filename: string;
   markdown: string;
+  /** Present only for saved structured requirements; no new fields are added to legacy briefs. */
+  planning?: {
+    requirements: TaskPlanningRequirements;
+    sourceEvidence: TaskPlanningSourceEvidence | null;
+  };
 }
 
 /** Current project metadata, deliberately separate from the immutable task revision. */
@@ -48,6 +54,10 @@ function acceptanceCriteria(values: readonly string[]): string {
 
 export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string, publication?: TaskPublicationSummary, repository?: TaskWorkBriefRepository | null): TaskWorkBrief {
   const fields = task.fields;
+  const planning: TaskWorkBrief['planning'] = task.planningRequirements == null ? undefined : {
+    requirements: structuredClone(task.planningRequirements),
+    sourceEvidence: structuredClone(task.planningSourceEvidence ?? null),
+  };
   const connection = repository?.projectId === project.id ? repository : null;
   const requirement = task.modelRequirement;
   const reviewLabel = publication?.reviewEvidenceKind === 'fixture'
@@ -90,6 +100,16 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     fenced(task.status),
     '',
+    ...(task.supersession ? [
+      '### Planning supersession', '',
+      'Superseded, not completed. The original legacy instructions below remain unreviewed. This planning closure is not proof that execution adapters prevent future execution.', '',
+      'Replacement plan:', '', fenced(task.supersession.replacementPlanTitle), '',
+      'Replacement poll: /p/' + project.slug + '/proposals/' + task.supersession.replacementProposalId, '',
+      'Replacement publication: ' + task.supersession.replacementPublicationId, '',
+      'Replacement snapshot hash: ' + task.supersession.replacementSnapshotHash, '',
+      'Recorded by ' + task.supersession.createdBy + ' at ' + new Date(task.supersession.createdAt).toISOString(), '',
+      fenced(task.supersession.reason), '',
+    ] : []),
     '### Claimed by',
     '',
     task.claim ? fenced(`${claimantDisplayName ?? task.claim.userId} since ${new Date(task.claim.claimedAt).toISOString()}`) : 'Not claimed.',
@@ -144,7 +164,9 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     '### Repository location',
     '',
-    connection
+    planning
+      ? 'See saved structured planning requirements and host source observations below. An absent observation is not a verified repository location.'
+      : connection
       ? 'See current project repository context below. A repository location is not frozen in this task revision.'
       : 'Not configured. Obtain the repository location from the project maintainer before starting work.',
     '',
@@ -192,10 +214,27 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     savedValue(fields.expectedArtifactType),
     '',
+    ...(planning ? [
+      '## Saved structured planning requirements',
+      '',
+      'The JSON below preserves the current saved repository connection, branch and full base commit; preferred (recommended), fallback and permitted models with effort; deliverable; automated and manual testing instructions; ordered maintainer acceptance workflow; and pinned skill download links. JSON escapes preserve embedded line endings and exact saved text when decoded.',
+      '',
+      'These fields are included in new V3 textual review snapshots. This brief exports the saved task and does not create or approve a review, attest an executed model, report completed checks, or establish execution readiness.',
+      '',
+      fenced(JSON.stringify(planning.requirements, null, 2), 'json'),
+      '',
+      '### Saved host source observations',
+      '',
+      'Observation timestamps are the saved host-supplied values, not a fresh source check or proof of completed testing. Missing observations remain missing.',
+      '',
+      fenced(JSON.stringify(planning.sourceEvidence, null, 2), 'json'),
+      '',
+    ] : []),
   ].join('\n');
 
   return {
     filename: `${filenamePart(project.slug, 'project')}-${filenamePart(task.id, 'task')}-work-brief.md`,
     markdown,
+    ...(planning ? { planning } : {}),
   };
 }

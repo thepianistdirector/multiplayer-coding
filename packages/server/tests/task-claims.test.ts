@@ -121,7 +121,7 @@ describe('task claims and model requirements', () => {
         displayName: `Claim ${name}`, password: 'password123',
       });
     }
-    const project = await app.createProject('usr_owner', {
+    const project = await app.createSeedProject('usr_owner', {
       name: 'Task claims', slug: 'task-claims', tagline: 'Avoid duplicate work',
       descriptionMarkdown: 'Claim tasks.', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
     });
@@ -129,12 +129,22 @@ describe('task claims and model requirements', () => {
     await app.joinCommunity('usr_alice', projectId);
     await app.joinCommunity('usr_bob', projectId);
     task = await app.createTask('usr_owner', projectId, fields);
+    // This suite exercises pre-publication legacy claims; ordinary new drafts are covered separately.
+    if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find(entry => entry.taskId === task.id)!.state = 'LEGACY_UNREVIEWED';
+    else await ownerTestPool()!.query("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE task_id=$1", [task.id]);
   });
 
   it('initializes both fields to null and exposes an unclaimed, unconfigured brief', async () => {
     expect(task.claim).toBeNull();
     expect(task.modelRequirement).toBeNull();
-    expect(await savedTask()).toEqual(task);
+    // PostgreSQL reads explicitly hydrate optional null metadata; file rows may omit it.
+    const normalizeOptionalMetadata = (row: Task) => ({
+      ...row,
+      supersession: row.supersession ?? null,
+      planningRequirements: row.planningRequirements ?? null,
+      planningSourceEvidence: row.planningSourceEvidence ?? null,
+    });
+    expect(normalizeOptionalMetadata(await savedTask())).toEqual(normalizeOptionalMetadata(task));
     const { markdown } = await app.getTaskWorkBrief('task-claims', task.id, null);
     expect(markdown).toContain('### Claimed by\n\nNot claimed.');
     expect(markdown).toContain('### Required model\n\nNot configured.');
@@ -562,10 +572,12 @@ describe('task claims and model requirements', () => {
       await app.claimTask('usr_alice', task.id, 'Saved note');
       await app.setTaskModelRequirement('usr_owner', task.id, requirement);
       const original = structuredClone(await savedTask());
+      // Loading an older row also normalizes the optional supersession field.
+      const normalized = { ...original, supersession: original.supersession ?? null };
       await persistDatabase(app.db, file);
-      expect((await loadDatabase(file)).tasks[0]).toEqual(original);
+      expect((await loadDatabase(file)).tasks[0]).toEqual(normalized);
       const reloaded = await createFileBackedApp(file);
-      expect((await reloaded.getScopedTask('task-claims', task.id, 'usr_owner')).task).toEqual(original);
+      expect((await reloaded.getScopedTask('task-claims', task.id, 'usr_owner')).task).toEqual(normalized);
       const legacy = JSON.parse(await readFile(file, 'utf8'));
       delete legacy.tasks[0].claim;
       delete legacy.tasks[0].modelRequirement;

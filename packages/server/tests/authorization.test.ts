@@ -64,7 +64,7 @@ describe('authorization and org billing', () => {
     const app = await createSeededTestApp();
     const founder = 'usr_founder';
     const org = await app.createOrganization(founder, { name: 'Quota Org', slug: 'quota-org' });
-    const project = await app.createProject(founder, {
+    const project = await app.createSeedProject(founder, {
       name: 'Org Child',
       slug: 'org-child',
       tagline: 'inherits org billing',
@@ -269,7 +269,7 @@ describe('authorization and org billing', () => {
       password: 'password123',
     });
     const org = await app.createOrganization(owner.id, { name: 'Detached Org', slug: 'detached-org' });
-    const project = await app.createProject(owner.id, {
+    const project = await app.createSeedProject(owner.id, {
       name: 'Detached Project',
       slug: 'detached-project',
       tagline: 'original',
@@ -323,13 +323,13 @@ describe('authorization and org billing', () => {
       kind: 'OPEN_SOURCE' as const,
     };
     await expect(
-      app.createProject(outsider.id, { ...input, organizationId: org.id }),
+      app.createSeedProject(outsider.id, { ...input, organizationId: org.id }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(
-      app.createProject(owner.id, { ...input, slug: 'missing-org-project', organizationId: 'org_missing' }),
+      app.createSeedProject(owner.id, { ...input, slug: 'missing-org-project', organizationId: 'org_missing' }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(
-      app.createProject('usr_missing', { ...input, slug: 'missing-user-project' }),
+      app.createSeedProject('usr_missing', { ...input, slug: 'missing-user-project' }),
     ).rejects.toBeInstanceOf(DomainError);
   });
 });

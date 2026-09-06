@@ -76,9 +76,9 @@ test('token crowdfunding reads as in preparation with the open-source and public
   expect(CROWDFUNDING_STATE).toBe('In preparation');
   expect(CROWDFUNDING_REQUIREMENT).toMatch(/open-source license/);
   expect(CROWDFUNDING_REQUIREMENT).toMatch(/public GitHub repository/);
-  expect(CROWDFUNDING_REQUIREMENT).toMatch(/confirmed by the maintainers/);
-  // Confirmation is what is missing; a declared license shown beside this line is not denied.
-  expect(CROWDFUNDING_REQUIREMENT).toMatch(/Public repository and repository license confirmation are not recorded here yet/);
+  // Real connected-repository facts are shown separately; eligibility never implies live pledging.
+  expect(CROWDFUNDING_REQUIREMENT).toMatch(/Capacity pledging is not available yet/);
+  expect(CROWDFUNDING_REQUIREMENT).not.toMatch(/repository.*not recorded|confirmation.*not recorded/i);
   expect(CROWDFUNDING_REQUIREMENT).not.toMatch(/neither|no license|not declared/i);
   expect(CROWDFUNDING_REQUIREMENT).not.toMatch(/ready|eligible|verified|open now/i);
   expect(REPOSITORY_NOT_RECORDED).toBe('Not recorded');
