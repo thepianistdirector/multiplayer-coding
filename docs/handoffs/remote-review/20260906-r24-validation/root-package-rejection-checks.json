@@ -1,0 +1,32 @@
+[
+  {
+    "scenario": "html",
+    "result": "PASS",
+    "expectedFailure": "Static asset response rejected",
+    "noMediaWritten": true
+  },
+  {
+    "scenario": "redirect",
+    "result": "PASS",
+    "expectedFailure": "Static asset response rejected",
+    "noMediaWritten": true
+  },
+  {
+    "scenario": "oversized",
+    "result": "PASS",
+    "expectedFailure": "Static asset exceeds expected size",
+    "noMediaWritten": true
+  },
+  {
+    "scenario": "truncated",
+    "result": "PASS",
+    "expectedFailure": "Static asset content mismatch",
+    "noMediaWritten": true
+  },
+  {
+    "scenario": "corrupted",
+    "result": "PASS",
+    "expectedFailure": "Static asset content mismatch",
+    "noMediaWritten": true
+  }
+]

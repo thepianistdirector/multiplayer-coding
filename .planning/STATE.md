@@ -11,6 +11,51 @@ progress:
 
 # Project State
 
+## Replacement unified director — 2026-09-06
+
+- Native goal ACTIVE in task `01a07519-9ad7-7343-b729-80e83a894f0f`; complete inherited product objective, original orders, and continuation remain the acceptance scope.
+- Immutable first execution: **2026-09-06 05:03:44 UTC**. Autonomous new-action deadline: **2026-09-06 13:03:44 UTC**. At deadline finish necessary bounded safe cleanup, record achieved/pending state, and begin no new autonomous release/action without Lucas. Elapsed time never means goal achieved.
+- Sole integration checkout: `/home/codex/.codex/worktrees/66ef/tanduna`, inherited detached HEAD `23cee784fcc69a0debbf17b33288f02f334423e8`, five modified and five untracked correction UI paths preserved. Original primary and stopped replacement checkout remain protected. No previous root/service resumed.
+- Current mandate explicitly authorizes reviewed same-project integration/push/merge/publication within the window; historical no-publish and local ownership restrictions below are superseded only to that extent. No social posting/scheduling, purchases, paid continuation, unrelated credentials/providers or broad cyber program.
+- Original-order recovery completed with source-cited independent audit; candidates remain individually subject to integration/review. R24 READY05:43:04UTC after exact0040 production readback; public target checks pass, authenticated hosted correction mutation remains NOT TESTED.
+- Model migration report confirms root Astra High, Claude Fable5.1 Medium through Claude Max, reviewer Astra Low/default restored every five minutes. Effective current execution and runtime will be checked before dispatch; no new login authorized or required.
+
+### Original-orders disposition — recovered September 6
+
+All three original conversations were read in full by the independent recovery leaf, including nested remote master-prompt sections; root read original user requests/answers, source contract and the complete resulting disposition. Static source-cited evidence: docs/handoffs/remote-review/20260906-unified-original-orders.md. This checklist is the current mutable disposition; old roadmap statuses remain historical where source evidence differs.
+
+| Original order | Disposition / remaining acceptance |
+| --- | --- |
+| Original four repos, truthful stories and generated concepts | Preserved inherited publication and pinned README/skills evidence; do not recreate or build the four proposed products as an inferred task. Selected164 tasks/42waves still need full requirements, corrections and real new review/poll/publication. Preserve24legacy+48earlier Commonwild records. |
+| New ten public ideas/repos, three games/seven software | Preserved120drafts/60waves/210savededges, stories and concepts. Do not import again. Save prepared39extraedges via normal draft API and read back249 after requirements contract is available. |
+| Every selected task has repo/base/branch, model primary/fallback/effort, scope/artifact, QA/acceptance workflow and public skills | Pending compatible0041/0042. Audit284selected/72historical; fill actual structured fields, preserve IDs/frozen versions, no invented future base/harness or model attestation. Community Medium/High remains distinct from app Low/default reviewer. |
+| Reviewer cadence, simple checklist, rejection feedback, corrected draft/resubmit, legacy supersession | Low/default/public discovery already has fresh timer evidence. R24/0040 production deployed with exact public target evidence; authenticated hosted mutation still pending. Future due-item processing and actual corrected-plan transitions still pending. |
+| Repository-first public/private creation plus multiple chosen images | Preserve Core0043/Media0044/UI/integration candidates. Verify App path before details and again at atomic creation; recover OAuth/error input; private staged uploads, stable uploadKey, deliberate reload, six/eightMiB/twoMiB limits, metadata/order/cover/removal and conflict checks. Reviewed feature PR/main/production remains required. |
+| English X thread/skill/screenshots/video and latest14-project refresh | Prior assets preserved, R24 refresh video/screenshots/thread/zip prepared and verified. Copy stays unless facts changed. Linux render/review/package; Lucas publishes manually. No social posting/scheduling. |
+| Account entry/recovery, beta quota, favicon, Home/public navigation, polling/claims/briefs, docs and copy-agent onboarding | Existing release evidence retained; reconcile remaining ordinary QA against current source. Hosted Codex and Claude helper login/write/readback remains NOT TESTED end-to-end. |
+| T156 agent questions/progress/replies and critical decisions | Bounded conversation reads and durable workflow pending. Formal resolution semantics in HUMAN-TASKS; dependent work waits, independent work continues. GitHub owns PR/issues/reviews; stateless MCP does not schedule wakeups. |
+| Continue full applicable roadmap and evidence-supported QA fixes | Preserve all145canonical tasks/7aliases and unfinished ordinary product families. Stale story/pagination/media authorization entries must be reconciled from evidence; R24 is not full completion. Billing/private-capacity/runner/broad-cyber pauses remain except explicit bounded onboarding/media visibility scope. |
+
+### Current packet milestone — 05:54 UTC
+
+- R24 product source frozen1069ac8ce1fbbb6aae73700e3e5bec89fbbdfe0a, pushed and read back on codex/tanduna-unified-20260906. Earlier e9e7d00 UI commit followed by1069ac8 including reviewed actions; final archive must use1069ac8. Git lacked an author configuration; commit used explicit Codex attribution, no account/provider setting changed.
+- Final local evidence:39web,28file and28PG tests pass; three expected backend skips per server run. Node22build/typecheck pass. Eight complete PG browser groups plus three submitted-history widths pass; screenshots visually inspected; no unexpected console/page errors. Different-Astra P2 closed. Evidence docs/handoffs/remote-review/20260906-r24-validation.md.
+-0040 applied through existing Supabase management migration route05:41 UTC. Exact two function bodies match1069ac8 source, nullablejsonb supersession column and custom migration row confirmed. Counts unchanged14projects/356tasks/5publications, zero supersessions. No grants/credentials changed. R24 dpl_AVg2AGM19xhQ3sKxxSUnQRzMrLGY READY, production/tanduna.com/aliasError:null confirmed.15public route/layout/keyboard cases and14exactimages pass, no page/consoleerrors. Authenticated hosted correction mutation NOT TESTED; see20260906-r24-release.md. Connector returned empty meta despite submitted sourceCommit; source provenance is the exact root-verified254file payload and dispatch, not provider metadata.
+- Independent packaging root-accepted:378 exact Git source bytes,5 manifest transformations, all14images, five representative materializer failures, independent locked install/build and three-width packed runtime pass. Payload2699865bytes. Vercel build logs confirm118workspace sources/14verifiedPNGs materialized and locked install. Evidence20260906-r24-packaging-acceptance.md; no runtime fetch/new production dependency.
+- Source-complete original-order recovery is retained above. Separate isolated leaf implements0041/0042structured requirements; new V3 text review snapshots preserve V1/V2 bytes and block unobserved repo/base/skill facts. Host observation adapter and UI projection remain integration work. Fable follows the inherited onboarding UI TASK/FOLLOWUP in separate sanitized copy; no primary/source schema overlap.
+- Launch refresh: six new anonymous R23 screenshots captured and visually inspected, no page errors. Eight-post thread updated only obsolete four-project counts.15/30second Linux MP4 rerendered from post-R24 captures, exact durations/H264/1080p/30fps/silent/full decode and captions inspected. Refreshed8.69MBzip ready for Lucas; nothing published to X.
+- Evidence-supported follow-up: Explore currently shows a blanket missing repository/license-confirmation message despite14actual connections. Reconcile that copy/data projection in a later reviewed product slice; do not alter screenshots to conceal it.
+
+### Replacement execution evidence — 05:13 UTC
+
+- Full access restored in this same task; native goal and original deadline unchanged. Both included provider sessions are authenticated; Claude Max first-party reported, explicit Fable5.1/Medium invocation returned matching main modelUsage with no permission denials. No paid fallback or new login used.
+- Fresh systemd check: obsolete tanduna-mvp.service failed/MainPID0, not restarted. Reviewer timer active, latest 05:05 sweep exit0, six-minute unit timeout retained. Existing app-managed task remains sole integration root.
+- Fresh Vercel project/deployment reads confirm R23/dpl_BUGh8QofqsQxZaY4jy9knDDUWw6g READY, source9a9e4915acdff9d147b8ea28ec7354c50dd3a251, production/tanduna.com, aliasError null. No new release dispatched. Git ls-remote confirms main9a9e491 and remote development23cee784.
+- Locked dependencies installed from existing cache (330 packages reused, zero downloaded). Initial smoke failed only because this fresh checkout lacked React dependencies; after install, correction form8 tests and web typecheck PASS. Node22 production build PASS before the new review fix.
+- Fresh database tanduna_r24_tests_050344: exact correction/review-message/supersession suites28 PASS/3 backend-specific skips; no broad unrelated suites. Browser fixture uses separate new tanduna_r24_browser_050344.
+- Independent frozen-source review found P2: original rejection instructions remain actionable after corrected plan submission. Same primary is integrating bounded Fable correction; final review/regression/build/browser pending. Original frozen plan and retry identity behavior inspected without further source finding. Evidence /tmp/tanduna-r24-correction-review.md.
+- HUMAN-TASKS.md created and mirrored to /home/codex/tanduna-unified-20260906/HUMAN-TASKS.md. Pricing, critical decision semantics, sponsor consent and manual X publication are retained as human decisions/tasks. Other dependency-safe implementation continues.
+
 ## Current direction — 2026-09-05
 
 ### Current remote release status — 2026-09-06 04:12 UTC
