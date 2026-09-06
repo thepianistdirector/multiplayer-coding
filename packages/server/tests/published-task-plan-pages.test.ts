@@ -89,6 +89,12 @@ async function fixture(visibility: 'PUBLIC' | 'PRIVATE' = 'PUBLIC') {
       "INSERT INTO project_members(project_id,user_id,role,sponsored,created_at) VALUES($1,'member','BUILDER',false,1)",
       [project.id],
     );
+  if (!(app instanceof MultiplayerApp)) {
+    // Keep native eligibility guards, but give the planner accurate statistics for
+    // this reset fixture's empty manifest table instead of compiling its estimated
+    // RLS subplans with LLVM JIT once per task during bulk preparation.
+    await ownerTestPool()!.query('ANALYZE manifests');
+  }
   return { app, project };
 }
 async function plan(
