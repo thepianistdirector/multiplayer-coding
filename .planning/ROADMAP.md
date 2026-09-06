@@ -43,7 +43,7 @@ UI acceptance includes the primary ordinary action, relevant empty/invalid/stale
 
 ## Current queue
 
-Accepted task anchors: **17**. Active: **1**. Eligible and surface-free: **1**. Eligible but waiting for an owned surface: **14**.
+Accepted task anchors: **21**. Active: **1**. Eligible and surface-free: **1**. Eligible but waiting for an owned surface: **13**.
 
 - **T150** · Fable · Refocus the landing on public crowdfunding · landing-ui
 
@@ -112,9 +112,9 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T063](#t063) | W1 | Astra | PLANNED | Resolve mentions into message metadata and profile links | T060, T066 |
 | [T064](#t064) | W1 | Astra | PLANNED | Support message attachments with durable metadata and recovery | T060 |
 | [T065](#t065) | W1 | Fable | PLANNED | Complete realtime conversation reconciliation, presence, and draft continuity | T060, T061, T062, T063, T064, T023, T127, T139 |
-| [T066](#t066) | W1 | Astra | PLANNED | Persist editable profile details, skills, and links | — |
-| [T067](#t067) | W1 | Fable | PLANNED | Add profile settings and enrich the public profile | T066 |
-| [T068](#t068) | W1 | Astra | PLANNED | Add organization metadata settings without role controls | — |
+| [T066](#t066) | W1 | Astra | Accepted | Persist editable profile details, skills, and links | — |
+| [T067](#t067) | W1 | Fable | Accepted | Add profile settings and enrich the public profile | T066 |
+| [T068](#t068) | W1 | Astra | Accepted | Add organization metadata settings without role controls | — |
 | [T069](#t069) | W1 | Astra | PLANNED | Make organization-scoped project creation and member profile links usable | T066 |
 | [T070](#t070) | W2 | Fable | RUNTIME_VERIFIED | Add task creation and revision editing for ordinary backlog work | T119, T142 |
 | [T071](#t071) | W2 | Astra | RUNTIME_VERIFIED | Add task list filtering, ordering, and pagination | T053 |
@@ -173,7 +173,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T125](#t125) | W7 | Root | DECISION | Live product and service acceptance | T124, T099, T103, T117 |
 | [T126](#t126) | W1 | Fable | PLANNED | Design notification preferences and project mutes | T059 |
 | [T127](#t127) | W1 | Fable | PLANNED | Design paginated channel history and unread navigation | T060 |
-| [T128](#t128) | W1 | Fable | PLANNED | Design organization metadata settings | T068 |
+| [T128](#t128) | W1 | Fable | Accepted | Design organization metadata settings | T068 |
 | [T129](#t129) | W1 | Fable | PLANNED | Design organization project creation and member links | T069 |
 | [T130](#t130) | W3 | Fable | PLANNED | Design provider-confirmed pull review submission | T076 |
 | [T131](#t131) | W3 | Fable | PLANNED | Design release authoring and detailed public release presentation | T078 |
@@ -2211,15 +2211,15 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T066 · Persist editable profile details, skills, and links
 
-**W1 · Astra · PLANNED · READY**
+**W1 · Astra · RUNTIME_VERIFIED · READY**
 
 **Dependencies:** None. **Owned resource:** core-data. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** PublicProfileView exposes username, displayName, bio, and projects only; profile_skills and profile_links do not exist in the schema or contract.
+**Current evidence:** Profile fields and stable ordered skills/links are implemented through shared file/PostgreSQL AppContract updates with dirty-field compare-and-set, exact authored text, legacy repair and durable readback. Root and independent backend/concurrency/migration probes pass;0046 is applied and R27 deployed. This closes the bounded data task; hosted authenticated profile writes remain NOT TESTED.
 
 **Owned paths / expected outputs:**
 
-- `packages/db/migrations/NEXT_profile_details.sql`
+- `packages/db/migrations/0046_profile_details.sql`
 - `packages/server/src/models.ts`
 - `packages/server/src/query-types.ts`
 - `packages/server/src/contract.ts`
@@ -2242,15 +2242,19 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
 
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/20260906-r27-production-release.md
+
 <a id="t067"></a>
 
 ### T067 · Add profile settings and enrich the public profile
 
-**W1 · Fable · PLANNED · DEPENDENCY**
+**W1 · Fable · RUNTIME_VERIFIED · READY**
 
 **Dependencies:** T066. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** The accepted /u/[username] route is read-only and shows bio plus public projects; /app/settings/profile and a profile form are absent.
+**Current evidence:** Fable R3 profile editor/public projection is integrated and deployed in R27.24 focused form tests and independent legacy probes pass. Local real Next/actions/PostgreSQL browser evidence includes14 final recovery/legacy/layout passes and earlier passing conflict/lost-response cases; the initial readiness failure is preserved and corrected. Production anonymous public-profile checks pass. Hosted authenticated writes and Lucas visual acceptance remain NOT TESTED.
 
 **Owned paths / expected outputs:**
 
@@ -2274,19 +2278,23 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
 
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/20260906-r27-production-release.md
+
 <a id="t068"></a>
 
 ### T068 · Add organization metadata settings without role controls
 
-**W1 · Astra · PLANNED · READY**
+**W1 · Astra · AUTOMATED_PASS · READY**
 
 **Dependencies:** None. **Owned resource:** core-data. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** Organization contains only slug, name, billingAccountId, and createdAt; the accepted organization routes are read-only and no /o/[orgSlug]/settings route exists.
+**Current evidence:** Owner-only name/description/website contract is implemented and integrated locally. Root9 fresh PostgreSQL tests/2 file-only skips, independent12 file probes and full605 file/830 PostgreSQL/24 included RLS cases pass. Populated upgrade, atomic selected-field conflicts and recovery preserve organization identity/associations.0048 is prepared/rehearsed/reviewed only, not applied to production. This closes the bounded backend contract; T128 owns rendered acceptance.
 
 **Owned paths / expected outputs:**
 
-- `packages/db/migrations/NEXT_organization_profile.sql`
+- `packages/db/migrations/0048_organization_details.sql`
 - `packages/server/src/models.ts`
 - `packages/server/src/contract.ts`
 - `packages/server/src/app.ts`
@@ -2307,6 +2315,10 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - TEST_PG=1 DATABASE_URL="${TANDUNA_TASK_DATABASE_URL:?Set an isolated task database URL}" pnpm --filter @multiplayer/server exec vitest run tests/pg/organization-settings.pg.test.ts --fileParallelism=false
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/20260906-organization-settings.md
 
 <a id="t069"></a>
 
@@ -4233,11 +4245,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T128 · Design organization metadata settings
 
-**W1 · Fable · PLANNED · DEPENDENCY**
+**W1 · Fable · RUNTIME_VERIFIED · READY**
 
 **Dependencies:** T068. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Organization contains only slug, name, billingAccountId, and createdAt; the accepted organization routes are read-only and no /o/[orgSlug]/settings route exists.
+**Current evidence:** Fable R4 editor is integrated after independent closure of stale confirmation and newline recovery findings. Root650 web tests/build/types/lint pass; four actual Next/actions/PostgreSQL R3 failures become four R4 passes, plus39 general browser passes at1440/390/320. Independent9component cases and5 native boundary probes pass with meaningful old-source failures. Owner/dirty-fieldCAS/draft/focus/legacy behavior and concise labels are verified locally.0048 migration and production release remain pending; hosted authenticated organization writes and Lucas visual acceptance are NOT TESTED.
 
 **Owned paths / expected outputs:**
 
@@ -4260,6 +4272,10 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - Browser: update organization name, multiline description, and website; force one failed save, retry, reload overview/settings, and verify the slug and project/member lists did not change.
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/20260906-organization-settings.md
 
 <a id="t129"></a>
 

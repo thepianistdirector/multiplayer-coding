@@ -1,3 +1,4 @@
+import { organizationDetails, updateOrganizationDetails, type OrganizationDetailsPatch } from './organization-details.js';
 import { updateProfile, type ProfileDetailsPatch } from './profile-details.js';
 import * as channelConversation from './channel-conversation.js';
 import type { ChannelConversationQuery } from './channel-conversation.js';
@@ -370,7 +371,11 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (!org || !await this.canViewOrganization(org.id, userId)) {
       throw new DomainError('NOT_FOUND', 'Organization not found');
     }
-    return { ...org };
+    return organizationDetails(org);
+  }
+
+  updateOrganizationDetails(actorId: string, slug: string, input: OrganizationDetailsPatch, expected?: OrganizationDetailsPatch) {
+    return updateOrganizationDetails(this, actorId, slug, input, expected);
   }
 
   async listOrganizationProjects(orgId: string, userId: string | null) {
@@ -608,6 +613,8 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     }
     const org = {
       id: createId('org'),
+      description: '',
+      websiteUrl: null,
       slug: input.slug,
       name: input.name,
       billingAccountId: createId('bill'),

@@ -1,3 +1,4 @@
+import { parseOrganizationDetailsPatch, parseExpectedOrganizationFields, type OrganizationDetailsPatch } from '../organization-details.js';
 import { parseProfileDetailsPatch, parseExpectedProfileFields, requireExpectedProfileFields, type ProfileDetailsPatch } from '../profile-details.js';
 import {
   assertCapability,
@@ -25,6 +26,8 @@ import type {
 import {
   canViewOrganizationPg,
   findOrganizationBySlug,
+  findUser,
+  mapOrganization,
   insertGrantsFromPlan,
   isUniqueViolation,
   loadProjectBySlug,
@@ -182,13 +185,7 @@ export async function createOrganization(
       );
       const row = result.rows[0];
       if (!row) throw new DomainError('FORBIDDEN', 'Organization creation denied');
-      return {
-        id: String(row.id),
-        slug: String(row.slug),
-        name: String(row.name),
-        billingAccountId: String(row.billing_account_id),
-        createdAt: Number(row.created_at),
-      };
+      return mapOrganization(row);
     } catch (error) {
       if (isUniqueViolation(error)) throw new DomainError('CONFLICT', 'Organization slug taken');
       throw error;
@@ -583,5 +580,24 @@ export async function listOrganizationMembers(
         displayName: names.get(row.user_id) ?? row.user_id,
       })),
     };
+  });
+}
+
+export async function updateOrganizationDetails(ctx: PgContext, actorId: string, slug: string, input: OrganizationDetailsPatch, expectedInput?: OrganizationDetailsPatch): Promise<Organization> {
+  const patch = parseOrganizationDetailsPatch(input), expected = parseExpectedOrganizationFields(patch, expectedInput);
+  return withActor(ctx.pool, actorId, async tx => {
+    if (!(await findUser(tx, actorId))) throw new DomainError('UNAUTHORIZED', 'Sign in to edit organization details');
+    try {
+      const result = await tx.query('SELECT * FROM update_organization_details_guarded($1,$2::jsonb,$3::jsonb)', [slug, JSON.stringify(patch), expected === undefined ? null : JSON.stringify(expected)]);
+      if (!result.rows[0]) throw new DomainError('NOT_FOUND', 'Organization not found');
+      return mapOrganization(result.rows[0]);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === 'P0002') throw new DomainError('NOT_FOUND', 'Organization not found');
+      if (code === '42501') throw new DomainError('FORBIDDEN', 'Only the organization owner can edit these details');
+      if (code === '22023') throw new DomainError('INVALID_INPUT', 'Invalid organization metadata');
+      if (code === '40001') throw new DomainError('CONFLICT', 'Organization details changed. Reload before retrying these fields.');
+      throw error;
+    }
   });
 }

@@ -1,3 +1,4 @@
+import type { OrganizationDetailsPatch } from './organization-details.js';
 import type { ProfileDetailsPatch } from './profile-details.js';
 import type { ChannelConversationPage, ChannelConversationQuery } from './channel-conversation.js';
 import type { TaskPlanningRequirements, TaskPlanningCompleteness } from './task-planning-requirements.js';
@@ -149,6 +150,7 @@ export interface AppContract {
   userEntitlements(userId: string, at?: number): Promise<EffectiveEntitlements>;
   projectEntitlements(projectId: string, at?: number): Promise<EffectiveEntitlements>;
   canViewOrganization(orgId: string, userId: string | null): Promise<boolean>;
+  updateOrganizationDetails(actorId: string, slug: string, input: OrganizationDetailsPatch, expected?: OrganizationDetailsPatch): Promise<Organization>;
   getOrganization(slug: string, userId: string | null): Promise<Organization>;
   listOrganizationProjects(orgId: string, userId: string | null): Promise<Project[]>;
   getScopedTask(
