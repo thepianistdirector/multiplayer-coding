@@ -1,0 +1,29 @@
+# GitHub PR and history integration
+
+## Actual remote access and PR
+
+The owner-requested diagnostic task `01a076e3-4945-7431-a67a-16a876bd7d57` used the existing GitHub connector and confirmed authenticated `thepianistdirector`, repository `thepianistdirector/multiplayer-coding` (1342795799), PRIVATE visibility and existing admin/push permission. No login, personal token or key transfer was used.
+
+Lucas explicitly approved GitHub-specific **Allow all actions**. Plugin Management applied and read back that override, leaving the global low-risk default unchanged. The diagnostic CLI still required tool approval until its separate documented connector setting was set to `apps.connector_76869538009648d5b282a4bb21c3d157.default_tools_approval_mode="approve"` for that invocation only. Filesystem access stayed read-only; no blanket bypass flag or global config edit was used. Failed attempts and fresh empty-PR reads are retained.
+
+[PR #1](https://github.com/thepianistdirector/multiplayer-coding/pull/1) was actually created at 2026-09-06T13:39:04Z, non-draft, from `codex/tanduna-r25-repository-first` at `909b4abe813f9bcbe4080e589b661657d0ef7c4c` into `main` at `9a9e4915acdff9d147b8ea28ec7354c50dd3a251`. Root checked the actual tool result and exact submitted body against `/tmp/tanduna-r25-pr-050344/body.md`. JSON events/readbacks are in `/tmp/tanduna-github-connector-probe-050344/scoped-pr-events.jsonl`.
+
+## History reconciliation
+
+GitHub reported `mergeable_state:dirty`. Root cloned the exact candidate into `/tmp/tanduna-r25-main-integration-050344` and attempted an ordinary noncommitting merge of main. It produced76 conflicts, largely add/add from independently preserved release histories, and automatically introduced a duplicate Home import. Primary66ef remains clean at909; original protected worktrees are untouched.
+
+The decisive immutable-object comparison is main9a9e491 against feature ancestordf88266: all844 main paths are present; all package/script/workflow source bytes and modes match. The only app differences are Home import ordering and a test's formatting. Other differences are three planning files, updated MCP documentation and additional historical evidence. Independent review checked all24 main-only release commits and found no missing main-only artifact or behavior. df88266 is an ancestor of909.
+
+On that evidence, root retained exact reviewed909 content for the76 conflict paths and corrected the duplicate automatic import. Root reproduced the complete844-path comparison and exact resolved-index tree equality. Merge commit `8fe856a3540de8c1d7d3648466e9e4bffc3ca602` retains both exact parents and the identical909 tree. Joining histories introduces no source change. Exact resolution inventory: `/tmp/tanduna-r25-main-resolution-050344.json`; root check: `/tmp/tanduna-main-history-root-check-050344.json`. Independent immutable-source report: `/tmp/tanduna-r25-merge-history-review-050344/`.
+
+## CI setup failure and correction
+
+GitHub run34035476267 failed all seven JavaScript jobs at `pnpm/action-setup@v4`; install, build and test steps were skipped. Both observed Rust runs passed. Root inspected actual logs from five representative jobs: each rejected duplicate versions, action `10` versus package manifest `pnpm@10.0.0`. This is a setup failure, not evidence that the test suites ran and failed.
+
+The correction deletes only the seven `with: version:10` declarations in `.github/workflows/ci.yml`. The action uses the existing exact packageManager value. Independent review and root reproduction pass exact text and parsed-YAML equivalence checks: jobs, commands, Node22, frozen install, services, environments and all test/audit gates remain unchanged. Review: `/tmp/tanduna-ci-setup-review-050344/REVIEW.md`; root check: `/tmp/tanduna-ci-setup-root-check-050344.json`. Actual remote rerun remains required after pushing this correction. Raw logs, job step readbacks and diagnosis: `/tmp/tanduna-github-connector-probe-050344/ci-diagnostic-events.jsonl` and `CI-DIAGNOSTIC-RESULT.md`.
+
+Main branch metadata reports `protected:false`. Detailed protection read was403; ruleset read reported that the private repository's current plan does not support that feature. No visibility, subscription or branch-protection setting was changed, and no protection claim is made.
+
+## Current limits
+
+This record accepts PR creation and the documented local reconciliation only. Actual CI rerun, reviewed main merge, default-branch transition, ordered0041/0043/0044/0045 migrations and R25 production deployment still require matching evidence. Production remains the verified R24 release. The prior exact909 package/build/browser acceptance remains in `20260906-git-workflow-validation.md`; a later commit must be packaged and compared explicitly before release. No live284 task update, hosted authenticated acceptance or full-v1 completion is claimed.
