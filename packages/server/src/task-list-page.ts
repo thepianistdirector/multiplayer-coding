@@ -29,7 +29,7 @@ export interface ProjectTaskPage {
   project: Project;
   tasks: TaskSummary[];
   /** All visible saved tasks, before display filters. */
-  totals: TaskViewCounts & { ready: number; underway: number; backlog: number };
+  totals: TaskViewCounts & { ready: number; underway: number; backlog: number; unpublished: number };
   /** Search/status/availability matches, before selecting an open/closed view. */
   filteredCounts: TaskViewCounts;
   page: {
@@ -162,24 +162,26 @@ export async function listProjectTaskPage(
     candidates.map((task) => canReadTaskPublication(app, project, task, viewerId)),
   );
   const tasks = candidates.filter((_, index) => visible[index]);
-  const totals = { all: tasks.length, open: 0, closed: 0, ready: 0, underway: 0, backlog: 0 };
+  const totals = { all: tasks.length, open: 0, closed: 0, ready: 0, underway: 0, backlog: 0, unpublished: 0 };
   const filteredCounts = { all: 0, open: 0, closed: 0 };
   const q = filters.q.toLowerCase();
+  const publicationStates = new Map(
+    app.db.taskPublicationEntries.filter((entry) => entry.projectId === project.id).map((entry) => [entry.taskId, entry.state]),
+  );
   const matching = tasks
     .filter((task) => {
       const closed = taskIsClosed(task.status);
+      const state = publicationStates.get(task.id) ?? 'DRAFT';
       totals[closed ? 'closed' : 'open']++;
       if (!closed)
         totals[
-          task.status === 'READY' ? 'ready' : taskIsUnderway(task.status) ? 'underway' : 'backlog'
+          state === 'DRAFT' || state === 'SUBMITTED' ? 'unpublished'
+            : task.status === 'READY' ? 'ready' : taskIsUnderway(task.status) ? 'underway' : 'backlog'
         ]++;
       if (filters.status && filters.status !== task.status) return false;
       if (q && !task.title.toLowerCase().includes(q) && !task.id.toLowerCase().includes(q))
         return false;
       if (filters.available) {
-        const state = app.db.taskPublicationEntries.find(
-          (entry) => entry.taskId === task.id,
-        )?.state;
         if (
           task.claim != null ||
           !['BACKLOG', 'READY'].includes(task.status) ||

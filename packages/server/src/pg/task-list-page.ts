@@ -66,6 +66,7 @@ export function listProjectTaskPage(
     let reset = Boolean(input.cursor && !cursor);
     // The existing tasks SELECT policy supplies the same project/publication read scope as listProjectTasks.
     const closed = "t.status IN ('DONE', 'CANCELLED')";
+    const unpublished = "COALESCE(e.state IN ('DRAFT', 'SUBMITTED'), false)";
     const match = `($2::text = '' OR strpos(lower(t.title), lower($2)) > 0 OR strpos(lower(t.id), lower($2)) > 0)
       AND ($3::text = '' OR t.status = $3)
       AND (NOT $4::boolean OR (t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
@@ -77,9 +78,10 @@ export function listProjectTaskPage(
     const counts = await tx.query(
       `SELECT
       count(*) AS all, count(*) FILTER (WHERE NOT (${closed})) AS open, count(*) FILTER (WHERE ${closed}) AS closed,
-      count(*) FILTER (WHERE t.status = 'READY') AS ready,
-      count(*) FILTER (WHERE t.status IN ('CLAIMED', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW')) AS underway,
-      count(*) FILTER (WHERE t.status = 'BACKLOG') AS backlog,
+      count(*) FILTER (WHERE t.status = 'READY' AND NOT (${unpublished})) AS ready,
+      count(*) FILTER (WHERE t.status IN ('CLAIMED', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW') AND NOT (${unpublished})) AS underway,
+      count(*) FILTER (WHERE t.status = 'BACKLOG' AND NOT (${unpublished})) AS backlog,
+      count(*) FILTER (WHERE NOT (${closed}) AND ${unpublished}) AS unpublished,
       count(*) FILTER (WHERE ${match}) AS filtered_all,
       count(*) FILTER (WHERE ${match} AND NOT (${closed})) AS filtered_open,
       count(*) FILTER (WHERE ${match} AND ${closed}) AS filtered_closed,
@@ -96,6 +98,7 @@ export function listProjectTaskPage(
       ready: Number(c.ready),
       underway: Number(c.underway),
       backlog: Number(c.backlog),
+      unpublished: Number(c.unpublished),
     };
     const filteredCounts = {
       all: Number(c.filtered_all),

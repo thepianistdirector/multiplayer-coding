@@ -1,4 +1,5 @@
 import { TaskPublicationStatus } from './TaskPublicationStatus';
+import { taskWorkStatus } from '../../lib/task-work-status';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type {
@@ -45,9 +46,8 @@ export type StorySection = { heading: string; bodyMarkdown: string };
  * Public presentation of one project. Every public project uses this story-first
  * layout, whatever its kind or license; those stay separate facts in the hero tags
  * and the fact sheet. Token crowdfunding needs an open-source project with a
- * public GitHub repository, and project reads carry no observed repository or
- * license evidence, so every public project shows the same "In preparation"
- * state. Nothing here is inferred from slug, kind, declared license or task
+ * public GitHub repository. Saved repository and license observations are shown
+ * separately; capacity pledging remains "In preparation". Nothing here is inferred from slug, kind, declared license or task
  * repository IDs. Unlisted and private projects a member can open use the same
  * layout with plain wording and without the public-only sections.
  *
@@ -55,8 +55,8 @@ export type StorySection = { heading: string; bodyMarkdown: string };
  * channels, releases and the theoretical capacity preview. A public project's
  * task links open the public task page, where the saved Markdown brief can be
  * downloaded; unlisted and private projects keep their workspace task pages. The
- * brief is saved instructions only. Capacity pledges, local execution, waves and
- * model restrictions remain upcoming and get no control.
+ * brief is saved instructions only. Capacity pledges and local execution remain
+ * upcoming; published waves and model instructions do not prove execution.
  */
 export function CampaignProject({
   repository,
@@ -91,12 +91,13 @@ export function CampaignProject({
   const isPublic = isPublicProject(project);
   const capacityAvailable = capacityProposal?.options.some((option) => capacitySlider(option.estimatedTokens) !== null) ?? false;
   // "Unfinished" is every task not DONE or CANCELLED. It includes BACKLOG, which is a
-  // plan the maintainers have not marked ready, so only READY tasks are offered as
-  // work to take. This reads saved status alone, never slug or kind.
+  // plan the maintainers have not marked ready. Unpublished drafts and submissions
+  // are not offered as ready work, regardless of their underlying work status.
   const openTasks = tasks.filter((task) => isOpenTask(task.status));
   const closedTasks = tasks.length - openTasks.length;
-  const readyTasks = openTasks.filter((task) => task.status === 'READY');
-  const backlogTasks = openTasks.filter((task) => task.status === 'BACKLOG');
+  const readyTasks = openTasks.filter((task) => taskWorkStatus(task.status, task.publication) === 'READY');
+  const unpublishedTasks = openTasks.filter((task) => task.publication?.state === 'DRAFT' || task.publication?.state === 'SUBMITTED');
+  const backlogTasks = openTasks.filter((task) => taskWorkStatus(task.status, task.publication) === 'BACKLOG');
   const openProposals = [...proposals].reverse().filter((proposal) => isOpenProposal(proposal.status));
   const maintainers = members
     .filter((member) => isMaintainerRole(member.role))
@@ -259,7 +260,9 @@ export function CampaignProject({
                     <p>
                       {backlogTasks.length > 0
                         ? `${plural(backlogTasks.length, 'saved task is', 'saved tasks are')} in the backlog: plans you can read and claim to coordinate with the team.`
-                        : openTasks.length > 0
+                        : unpublishedTasks.length === openTasks.length && unpublishedTasks.length > 0
+                          ? 'These tasks are awaiting publication. Maintainers must complete review and poll approval before collaborators can claim them.'
+                          : openTasks.length > 0
                           ? 'No task is marked ready yet. Read the unfinished tasks to see the shape of the work.'
                           : 'No tasks have been saved yet. The story and proposals describe the work so far.'}
                     </p>
@@ -403,7 +406,7 @@ export function CampaignProject({
                 <h3>Unfinished tasks</h3>
                 <span>
                   {openTasks.length}
-                  {openTasks.length > 0 ? ` · ${readyTasks.length} ready · ${backlogTasks.length} in backlog` : ''}
+                  {openTasks.length > 0 ? ` · ${readyTasks.length} ready · ${backlogTasks.length} in backlog${unpublishedTasks.length ? ` · ${unpublishedTasks.length} awaiting publication` : ''}` : ''}
                 </span>
                 <Link href={tasksHref}>All tasks</Link>
               </div>
@@ -411,7 +414,7 @@ export function CampaignProject({
                 <ul className={styles.rows}>
                   {openTasks.map((task) => (
                     <li key={task.id}>
-                      <StatusDot kind="task" status={task.status} />
+                      <StatusDot kind="task" status={taskWorkStatus(task.status, task.publication)} />
                       <div>
                         <Link href={taskHref(task.id)}>{task.title}</Link>
                         <TaskPublicationStatus publication={task.publication ?? null} />
@@ -420,7 +423,7 @@ export function CampaignProject({
                           {task.revision}
                         </p>
                       </div>
-                      <StatusTag kind="task" status={task.status} />
+                      <StatusTag kind="task" status={taskWorkStatus(task.status, task.publication)} />
                     </li>
                   ))}
                 </ul>
@@ -485,8 +488,12 @@ export function CampaignProject({
                 <>
                   <div>
                     <dt>Public repository</dt>
-                    <dd>{repository ? <a href={repository.htmlUrl} className="td-link break-all">{repository.fullName}</a> : REPOSITORY_NOT_RECORDED}</dd>
+                    <dd>{repository ? <a href={repository.htmlUrl} className="break-all underline underline-offset-4 hover:text-[var(--accent-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{repository.fullName}</a> : REPOSITORY_NOT_RECORDED}</dd>
                   </div>
+                  {repository ? <div>
+                    <dt>Observed repository license</dt>
+                    <dd>{repository.licenseSpdx ?? 'Not detected'}</dd>
+                  </div> : null}
                   <div>
                     <dt>Token crowdfunding</dt>
                     <dd>{CROWDFUNDING_STATE}</dd>
