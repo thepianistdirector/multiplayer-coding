@@ -9,6 +9,8 @@ import type {
   PollWeightPolicy,
 } from '@multiplayer/domain';
 import type {
+  ProfileSkill,
+  ProfileLink,
   LedgerEntry,
   Notification,
   NotificationCategory,
@@ -256,6 +258,8 @@ export interface ReleaseSummary {
 }
 
 export interface PublicProfileView {
+  skills: ProfileSkill[];
+  links: ProfileLink[];
   username: string;
   displayName: string;
   bio: string;

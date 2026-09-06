@@ -1,3 +1,4 @@
+import { updateProfile, type ProfileDetailsPatch } from './profile-details.js';
 import * as channelConversation from './channel-conversation.js';
 import type { ChannelConversationQuery } from './channel-conversation.js';
 import { withTaskPublicationWrite } from './task-publication-file-persistence.js';
@@ -1919,6 +1920,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   listPersonalRunners(userId: string) {
     return queries.listPersonalRunners(this, userId);
   }
+  updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch) {
+    return updateProfile(this, actorId, input, expected);
+  }
+
   getPublicProfile(username: string) {
     return queries.getPublicProfile(this, username);
   }

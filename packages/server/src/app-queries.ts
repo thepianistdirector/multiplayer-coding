@@ -1,3 +1,4 @@
+import { parseProfileDetailsPatch } from './profile-details.js';
 import { canReadTaskPublication, getTaskPublicationSummary, publicationForProposal, publicationHasProviderPass, requireProposalPublicationVisible, requireTaskPublicationVisible } from './task-publications.js';
 import {
   DomainError,
@@ -210,10 +211,14 @@ export async function getPublicProfile(
 ): Promise<PublicProfileView> {
   const user = app.db.users.find((item) => item.username === username);
   if (!user) throw new DomainError('NOT_FOUND', 'User not found');
+  const details = app.db.profileDetails.find(row => row.userId === user.id);
+  const parsed = parseProfileDetailsPatch({ skills: details?.skills ?? [], links: details?.links ?? [] });
   return {
     username: user.username,
     displayName: user.displayName,
     bio: user.bio,
+    skills: parsed.skills!,
+    links: parsed.links!,
     projects: (await app.searchProjects(null)).filter((project) => project.ownerUserId === user.id),
   };
 }
