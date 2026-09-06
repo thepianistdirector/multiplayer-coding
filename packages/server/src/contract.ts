@@ -7,7 +7,7 @@ import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionRes
 import type { TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
-import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
+import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
 import type { SupersedeLegacyTaskInput } from './task-supersession.js';
 import type { CreateProjectFields } from './project-create.js';
@@ -331,6 +331,8 @@ export interface AppContract {
   decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string): Promise<Proposal>;
   listTaskReviewMessages(userId: string, query?: TaskReviewMessageQuery): Promise<TaskReviewMessagePage>;
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input?: PublishedTaskPlanRequest): Promise<PublishedTaskPlanPage>;
+  listPublishedTaskPlanHeaders(projectSlug: string, viewerId: string | null, input?: PublishedTaskPlanRequest): Promise<PublishedTaskPlanHeaderPage>;
+  getPublishedTaskPlanTaskPage(projectSlug: string, publicationId: string, viewerId: string | null, input?: PublishedTaskPlanTaskRequest): Promise<PublishedTaskPlanTaskPage>;
   getTaskPublicationCorrectionDraft(actorId: string, slug: string, input: TaskPublicationCorrectionLookup): Promise<TaskPublicationCorrectionResult | null>;
   createTaskPublicationCorrectionDraft(actorId: string, slug: string, input: CreateTaskPublicationCorrectionInput): Promise<TaskPublicationCorrectionResult>;
   getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null>;
