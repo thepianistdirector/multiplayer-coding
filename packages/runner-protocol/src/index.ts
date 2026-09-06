@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { DomainError, type ExecutionManifest } from '@multiplayer/domain';
+import { DomainError, digestManifest, assertManifestMatch, type ExecutionManifest } from '@multiplayer/domain';
 import type { AppContract } from '@multiplayer/server';
 
 const execFileAsync = promisify(execFile);
@@ -64,17 +64,20 @@ export async function executeSimulatedRun(
   app: AppContract,
   input: { runnerId: string; token: string; manifest: ExecutionManifest; digest: string },
 ): Promise<{ status: string; events: string[] }> {
+  const { runnerId, token, digest } = input;
+  const manifest = structuredClone(input.manifest);
+  assertManifestMatch(digest, await digestManifest(manifest));
   assertNoSecretsInPayload({
-    runnerId: input.runnerId,
-    manifestDigest: input.digest,
-    taskId: input.manifest.taskId,
+    runnerId,
+    manifestDigest: digest,
+    taskId: manifest.taskId,
   });
-  const claimed = await app.claimLease(input.runnerId, input.token, input.digest);
+  const claimed = await app.claimLease(runnerId, token, digest);
   if (!claimed.run) throw new DomainError('NOT_FOUND', 'Run missing after lease claim');
-  await app.markRunRunning(claimed.run.id, input.token);
-  await app.appendRunEvent(claimed.run.id, 'adapter', 'simulated', input.token);
-  await app.checkpointRun(claimed.run.id, 'workspace-ready', input.token);
-  const completed = await app.completeSimulatedRun(claimed.run.id, input.token);
+  await app.markRunRunning(claimed.run.id, token);
+  await app.appendRunEvent(claimed.run.id, 'adapter', 'simulated', token);
+  await app.checkpointRun(claimed.run.id, 'workspace-ready', token);
+  const completed = await app.completeSimulatedRun(claimed.run.id, token);
   const projects = await app.searchProjects(null);
   const project = projects.find((item) => item.id === claimed.run!.projectId);
   const events = project
@@ -97,21 +100,26 @@ export async function executeCodexAdapter(
     invoke?: (binary: string, manifest: ExecutionManifest) => Promise<{ output: string }>;
   },
 ): Promise<{ status: string; usedSimulatedFallback: boolean }> {
-  const detection = await (input.detect ?? detectLocalCodex)();
+  // Keep the verified delivery private across detection, claiming and invocation.
+  // Caller-owned objects can otherwise change after the digest check has completed.
+  const { runnerId, token, digest, detect = detectLocalCodex, invoke } = input;
+  const manifest = structuredClone(input.manifest);
+  assertManifestMatch(digest, await digestManifest(manifest));
+  const detection = await detect();
   if (!detection.available || !detection.binary) {
-    const simulated = await executeSimulatedRun(app, input);
+    const simulated = await executeSimulatedRun(app, { runnerId, token, manifest, digest });
     return { status: simulated.status, usedSimulatedFallback: true };
   }
-  const claimed = await app.claimLease(input.runnerId, input.token, input.digest);
+  const claimed = await app.claimLease(runnerId, token, digest);
   if (!claimed.run) throw new DomainError('NOT_FOUND', 'Run missing');
-  await app.markRunRunning(claimed.run.id, input.token);
-  const invocation = input.invoke ?? (async () => ({ output: 'simulated because host invoke is not wired' }));
-  const result = await invocation(detection.binary, input.manifest);
+  await app.markRunRunning(claimed.run.id, token);
+  const invocation = invoke ?? (async () => ({ output: 'simulated because host invoke is not wired' }));
+  const result = await invocation(detection.binary, manifest);
   if (parseProviderLimit(result.output)) {
-    await app.checkpointRun(claimed.run.id, 'provider-limit', input.token);
-    await app.blockProviderLimit(claimed.run.id, result.output.slice(0, 280), input.token);
+    await app.checkpointRun(claimed.run.id, 'provider-limit', token);
+    await app.blockProviderLimit(claimed.run.id, result.output.slice(0, 280), token);
     return { status: 'BLOCKED_PROVIDER_LIMIT', usedSimulatedFallback: false };
   }
-  await app.completeSimulatedRun(claimed.run.id, input.token);
+  await app.completeSimulatedRun(claimed.run.id, token);
   return { status: 'COMPLETED', usedSimulatedFallback: false };
 }
