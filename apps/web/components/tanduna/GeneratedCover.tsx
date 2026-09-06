@@ -1,7 +1,7 @@
 import styles from './GeneratedCover.module.css';
 
 /**
- * AI-generated reference images for the four prepared public projects.
+ * AI-generated reference images for the prepared public projects.
  *
  * These are ideas to build from zero: each picture shows what the project wants
  * to make, not software that exists. The map is exact by slug and static; there is
@@ -54,9 +54,79 @@ export const GENERATED_COVERS: Readonly<Record<string, GeneratedCoverRecord>> = 
     width: WIDTH,
     height: HEIGHT,
   },
+  'manyfold-lands': {
+    src: '/project-references/manyfold-lands-concept.png',
+    alt:
+      'AI-generated concept for Manyfold Lands: a waterside fantasy town with bridges, windmills and people building a wooden walkway. Planned product, not a screenshot.',
+    width: WIDTH,
+    height: HEIGHT,
+  },
+  'drift-concord': {
+    src: '/project-references/drift-concord-concept.png',
+    alt:
+      'AI-generated concept for Drift Concord: a spacecraft crew repairing machinery above a planet, with a damaged station outside. Planned product, not a screenshot.',
+    width: WIDTH,
+    height: HEIGHT,
+  },
+  'wonder-relay': {
+    src: '/project-references/wonder-relay-concept.png',
+    alt:
+      'AI-generated concept for Wonder Relay: cloth and wooden characters building a bridge beside a glowing portal and floating islands. Planned product, not a screenshot.',
+    width: WIDTH,
+    height: HEIGHT,
+  },
+  'context-harbor': {
+    src: '/project-references/context-harbor-concept.png',
+    alt:
+      'AI-generated concept for Context Harbor: categorized personal context cards linked to imagined writing, research and planning tools. Planned product, not a screenshot.',
+    width: WIDTH,
+    height: HEIGHT,
+  },
+  'intent-relay': {
+    src: '/project-references/intent-relay-concept.png',
+    alt:
+      'AI-generated concept for Intent Relay: an imagined supplier-order workflow with linked steps, proposed changes and a recovery panel. Planned product, not a screenshot.',
+    width: WIDTH,
+    height: HEIGHT,
+  },
+  'rehearsal-worlds': {
+    src: '/project-references/rehearsal-worlds-concept.png',
+    alt:
+      'AI-generated concept for Rehearsal Worlds: an imagined customer-return simulation connecting sales, support, a stockroom and a delivery bay. Planned product, not a screenshot.',
+    width: WIDTH,
+    height: HEIGHT,
+  },
+  'folio-commons': {
+    src: '/project-references/folio-commons-concept.png',
+    alt:
+      'AI-generated concept for Folio Commons: an imagined workspace linking a budget spreadsheet, report edits and presentation charts. Planned product, not a screenshot.',
+    width: WIDTH,
+    height: HEIGHT,
+  },
+  'compute-commons': {
+    src: '/project-references/compute-commons-concept.png',
+    alt:
+      'AI-generated concept for Compute Commons: an imagined shared-compute workbench with networked computers and a research job board. Planned product, not a screenshot.',
+    width: WIDTH,
+    height: HEIGHT,
+  },
+  'renewal-engine': {
+    src: '/project-references/renewal-engine-concept.png',
+    alt:
+      'AI-generated concept for Renewal Engine: a mechanical module swap beside old and proposed code panels and an illustrated behavior comparison. Planned product, not a screenshot.',
+    width: WIDTH,
+    height: HEIGHT,
+  },
+  'matter-commons': {
+    src: '/project-references/matter-commons-concept.png',
+    alt:
+      'AI-generated concept for Matter Commons: an exploded environmental sensor design beside a circuit diagram, parts list and manufacturing drawing. Planned product, not a screenshot.',
+    width: WIDTH,
+    height: HEIGHT,
+  },
 };
 
-/** The reference image for one of the four prepared projects, or null for any other slug. */
+/** The reference image for one of the prepared projects, or null for any other slug. */
 export function generatedCover(slug: string): GeneratedCoverRecord | null {
   return Object.prototype.hasOwnProperty.call(GENERATED_COVERS, slug) ? (GENERATED_COVERS[slug] ?? null) : null;
 }
