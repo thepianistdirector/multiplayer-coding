@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { authReturnEntry, conversationReturnPath } from '../../../lib/auth-return';
+import { cancelConversationReturn } from '../sign-in/actions';
 import { AuthOnboarding } from '../../../components/tanduna/AuthOnboarding';
 import { AuthShell } from '../../../components/tanduna/AuthShell';
 import { AuthUsernameForm } from '../../../components/tanduna/AuthUsernameForm';
@@ -18,13 +21,14 @@ export const metadata: Metadata = {
  * server has recorded the claim, the page shows the orientation: what Tanduna is
  * for and the three ways to begin. Every fact comes from the saved account.
  */
-export default async function OnboardingPage() {
+export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const next = conversationReturnPath((await searchParams).next);
   const user = await currentActor();
   if (!user) {
     return (
       <AuthShell title="Sign in to continue" lede="First steps are shown once you are signed in.">
         <div className="td-form-actions mt-7 justify-center">
-          <Link href="/auth/sign-in" className="td-btn td-btn-hero">
+          <Link href={authReturnEntry('/auth/sign-in', next)} className="td-btn td-btn-hero">
             Sign in
           </Link>
           <Link href="/guide" className="td-btn td-btn-lg">
@@ -41,15 +45,17 @@ export default async function OnboardingPage() {
         title="Choose your username"
         lede="This is how other members and maintainers will see you. You can read projects without one, but joining, posting and voting show your name."
         footer={
-          <p>
-            Not now? <Link href="/explore">Explore projects</Link> first; this step waits for you.
-          </p>
+          <div>
+            Not now? <Link href="/explore">Explore projects</Link> first; this step waits for you. {next ? <form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning to the conversation</button></form> : null}
+          </div>
         }
       >
-        <AuthUsernameForm initialUsername={user.username} email={user.email} />
+        <AuthUsernameForm nextPath={next} initialUsername={user.username} email={user.email} />
       </AuthShell>
     );
   }
+
+  if (next) redirect(next);
 
   const app = await getApp();
   const projects = await listActorProjects(app, user.id);

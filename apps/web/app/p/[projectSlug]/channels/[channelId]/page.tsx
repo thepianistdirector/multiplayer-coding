@@ -1,6 +1,9 @@
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
 import { isDomainError } from '@multiplayer/domain';
+import { authReturnEntry } from '../../../../../lib/auth-return';
+import { SubmitButton } from '../../../../../components/tanduna/SubmitButton';
+import { joinConversationAction } from './actions';
 import { Avatar } from '../../../../../components/tanduna/Avatar';
 import { Composer } from '../../../../../components/tanduna/Composer';
 import { Empty } from '../../../../../components/tanduna/Empty';
@@ -50,7 +53,12 @@ export default async function ChannelPage({
   const { project, channel, messages } = await loadOrNotFound(() =>
     getScopedChannel(app, projectSlug, channelId, user?.id ?? null),
   );
+  const destination = `/p/${project.slug}/channels/${channel.id}`;
+  const needsUsername = user?.usernameClaimedAt === null;
   const canWrite = user ? (await app.capabilitiesFor(user.id, project)).has('channel.write') : false;
+  const membership = user && !canWrite
+    ? (await loadOrNotFound(() => app.loadProjectWorkspace(project.slug, user.id))).members.find((member) => member.userId === user.id)
+    : undefined;
 
   return (
     <>
@@ -86,22 +94,31 @@ export default async function ChannelPage({
           </ol>
         )}
       </div>
-      {canWrite ? (
+      {canWrite && !needsUsername ? (
         <Composer action={sendAction} channelId={channel.id} channelName={channel.name} slug={project.slug} />
       ) : (
         <div className="td-composer">
-          <p className="td-notice">
-            {user ? (
+          <div className="td-notice">
+            {needsUsername ? (
+              <p><Link href={authReturnEntry('/auth/onboarding', destination)}>Choose your username</Link> before joining this conversation.</p>
+            ) : membership ? (
+              <p>You’re already a member of {project.name} as {humanize(membership.role)}. Your role can read this conversation but cannot post. Ask a project maintainer if you need to write.</p>
+            ) : user ? (
               <>
                 Join {project.name} to write in #{channel.name}. Membership is free.{' '}
-                <Link href={`/projects/${project.slug}`}>About and join</Link>
+                <Link href={`/projects/${project.slug}`}>About the project</Link>
+                <form action={joinConversationAction} className="mt-3">
+                  <input type="hidden" name="slug" value={project.slug} />
+                  <input type="hidden" name="channelId" value={channel.id} />
+                  <SubmitButton pendingLabel="Joining…">Join and return to conversation</SubmitButton>
+                </form>
               </>
             ) : (
               <>
-                <Link href="/auth/sign-in">Sign in</Link> and join the project to write in #{channel.name}.
+                <Link href={authReturnEntry('/auth/sign-in', destination)}>Sign in</Link> and join the project to write in #{channel.name}.
               </>
             )}
-          </p>
+          </div>
         </div>
       )}
     </>

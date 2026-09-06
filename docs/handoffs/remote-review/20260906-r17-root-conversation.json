@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "visitor channel sign-in preserves path",
+    "visitor failed password retains destination and email",
+    "visitor sign-in returns without automatic membership",
+    "visitor explicit join returns same channel composer",
+    "visitor actual post reloads exactly once",
+    "newcomer channel sign-in preserves path",
+    "newcomer failed password retains destination and email",
+    "newcomer username first; destination carried through save",
+    "newcomer sign-in returns without automatic membership",
+    "newcomer explicit join returns same channel composer",
+    "newcomer actual post reloads exactly once",
+    "explicit cancellation clears next and pending return cookie"
+  ],
+  "errors": [],
+  "failure": null
+}

@@ -1,0 +1,10 @@
+{
+  "base": "http://127.0.0.1:3356",
+  "checks": [
+    "Existing local fixture sign-in",
+    "Follow confirmed and retained after reload",
+    "Unfollow confirmed and retained after reload",
+    "Join confirmed and member state retained after reload"
+  ],
+  "errors": []
+}
