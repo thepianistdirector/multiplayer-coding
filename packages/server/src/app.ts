@@ -15,7 +15,7 @@ import { updateProjectCampaignContent } from './project-campaign-mutation.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import * as taskListPage from './task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
-import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
+import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
 import { supersedeLegacyTask, requireNotSuperseded, type SupersedeLegacyTaskInput } from './task-supersession.js';
 import { approvedOptionForDecision } from './proposal-decision.js';
@@ -1110,6 +1110,12 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   listTaskReviewMessages(userId: string, query: TaskReviewMessageQuery = {}): Promise<TaskReviewMessagePage> {
     return taskReviewMessages.listTaskReviewMessages(this, userId, query);
+  }
+  listPublishedTaskPlanHeaders(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanHeaderPage> {
+    return publicationPlans.listPublishedTaskPlanHeaders(this, projectSlug, viewerId, input);
+  }
+  getPublishedTaskPlanTaskPage(projectSlug: string, publicationId: string, viewerId: string | null, input: PublishedTaskPlanTaskRequest = {}): Promise<PublishedTaskPlanTaskPage> {
+    return publicationPlans.getPublishedTaskPlanTaskPage(this, projectSlug, publicationId, viewerId, input);
   }
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
     return publicationPlans.listPublishedTaskPlans(this, projectSlug, viewerId, input);

@@ -17,7 +17,7 @@ import type { TaskPageRequest } from '../task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
 import { supersedeLegacyTask } from './task-supersession.js';
 import type { SupersedeLegacyTaskInput } from '../task-supersession.js';
-import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from '../task-publication-plans.js';
+import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from '../task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
 import * as sourceControl from './source-control.js';
 import * as taskPublications from './task-publications.js';
@@ -326,6 +326,12 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   listTaskReviewMessages(userId: string, query: TaskReviewMessageQuery = {}): Promise<TaskReviewMessagePage> {
     return taskReviewMessages.listTaskReviewMessages(this.ctx(), userId, query);
+  }
+  listPublishedTaskPlanHeaders(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanHeaderPage> {
+    return publicationPlans.listPublishedTaskPlanHeaders(this.ctx(), projectSlug, viewerId, input);
+  }
+  getPublishedTaskPlanTaskPage(projectSlug: string, publicationId: string, viewerId: string | null, input: PublishedTaskPlanTaskRequest = {}): Promise<PublishedTaskPlanTaskPage> {
+    return publicationPlans.getPublishedTaskPlanTaskPage(this.ctx(), projectSlug, publicationId, viewerId, input);
   }
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
     return publicationPlans.listPublishedTaskPlans(this.ctx(), projectSlug, viewerId, input);

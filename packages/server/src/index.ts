@@ -139,7 +139,7 @@ export type { GitHubConnectionAdapter, GitHubConnectionCompletion, GitHubConnect
 export type { SourceControlIdentityRecord, GitHubConnectionStateRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
 export type { CreateProjectFields } from './project-create.js';
 
-export type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
+export type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeader, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 
 export { TASK_SUPERSESSION_LIMITS, parseSupersedeLegacyTaskInput, type SupersedeLegacyTaskInput, type TaskSupersession } from './task-supersession.js';
 
