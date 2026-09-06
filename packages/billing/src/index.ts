@@ -78,9 +78,10 @@ export function createBillingAdapter(): MockBillingAdapter;
 export function createBillingAdapter(options: MockBillingAdapterOptions): MockBillingAdapter;
 export function createBillingAdapter(options: LiveBillingAdapterOptions): LiveBillingAdapter;
 export function createBillingAdapter(options: BillingAdapterOptions = {}): BillingAdapter {
-  const secret = options.webhookSecret ?? 'dev-lemonsqueezy-secret';
+  const secret = options.webhookSecret;
   const base: BillingAdapterBase = {
     verifyWebhook(signature, rawBody) {
+      if (!secret?.trim()) return false;
       const digest = createHmac('sha256', secret).update(rawBody).digest('hex');
       const left = Buffer.from(digest);
       const right = Buffer.from(signature);

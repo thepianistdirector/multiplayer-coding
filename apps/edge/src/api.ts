@@ -7,7 +7,7 @@ import {
 } from './auth.ts';
 import { assertEdgeConfig, assertEdgeSigningReady, corsHeaders } from './config.ts';
 import { hashRunnerToken } from './crypto.ts';
-import { ingestEvents, EventError, type RunState } from './events.ts';
+import { ingestEvents, readEventBatch, EventError, type RunState } from './events.ts';
 import {
   claimLease,
   isRunnerEligibleForNewWork,
@@ -24,7 +24,7 @@ import {
   PairingError,
 } from './pairing.ts';
 import type { AuthEnv } from './auth.ts';
-import type { EventEnvelope, ExecutionManifest, RunnerKind, RunnerStatus } from './types.ts';
+import type { ExecutionManifest, RunnerKind, RunnerStatus } from './types.ts';
 
 export function json(data: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(data), {
@@ -254,11 +254,7 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
     const eventsMatch = url.pathname.match(/^\/v1\/runs\/([^/]+)\/events$/);
     if (eventsMatch?.[1] && request.method === 'POST') {
       const { binding } = await authorizeRunnerRun(request, ctx.env, ctx.store, eventsMatch[1]);
-      const body = (await request.json()) as {
-        runnerId?: string;
-        projectId?: string;
-        events: EventEnvelope[];
-      };
+      const events = await readEventBatch(request);
       const existing = ctx.runs.get(binding.runId);
       if (
         existing &&
@@ -274,7 +270,7 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
         lastSequence: 0,
         events: [],
       };
-      const result = ingestEvents(state, body.events);
+      const result = ingestEvents(state, events, ctx.runs);
       ctx.runs.set(binding.runId, state);
       return json(result, 200, cors);
     }

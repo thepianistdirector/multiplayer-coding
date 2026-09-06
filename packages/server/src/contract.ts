@@ -192,6 +192,8 @@ export interface AppContract {
     identity: SupabaseVerifiedIdentity;
     ip?: string | null;
     userAgent?: string | null;
+    /** Trusted caller only: provider password update and identity verification succeeded. */
+    passwordRecovery?: true;
   }): Promise<AuthSessionResult>;
   beginGitHubOAuth(input: {
     redirectTo?: string | null;

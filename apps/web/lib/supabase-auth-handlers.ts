@@ -134,8 +134,17 @@ export async function handleSupabaseCallback(
     const accessToken = body.accessToken ?? '';
     if (body.newPassword) await auth.updatePassword(accessToken, body.newPassword);
     const identity = await auth.verifyAccessToken(accessToken);
+    // A navigated callback URL is not evidence that this browser intended to
+    // sign in as its token's owner. Preview the verified account without writes.
+    if (!body.newPassword && body.confirmAccount !== 'true') {
+      return NextResponse.json(
+        { status: 'account_confirmation_required', email: identity.email },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
     const result = await app.completeSupabaseSignIn({
       identity,
+      ...(body.newPassword ? { passwordRecovery: true as const } : {}),
       ip: clientIp(request),
       userAgent: request.headers.get('user-agent'),
     });

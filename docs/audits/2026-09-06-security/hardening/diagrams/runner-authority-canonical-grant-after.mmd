@@ -1,0 +1,8 @@
+flowchart LR
+  Caller["Platform caller"] --> Edge["Edge lease authority"]
+  Runner["Runner client"] -->|"HTTPS and runner proof"| Edge
+  Edge -->|"Signed versioned execution grant"| Core["Rust runner core"]
+  Core -->|"Pinned authority; durable claim"| Handle["Consumed execution handle"]
+  Handle --> Adapter["Adapter boundary"]
+  Runner -->|"Run-scoped bounded events"| Events["Isolated event retention"]
+  Supplier["Delivery supplier"] -->|"No independent authority"| Core
