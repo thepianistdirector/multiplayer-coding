@@ -1,0 +1,27 @@
+{
+  "checks": [
+    "explicit choice / bounded10+2paging retains choice+reason / keyboard CTA / no overflow 1440",
+    "confirmed save / detail and direct editor closed / public history / original bytes preserved 1440",
+    "explicit choice / bounded10+2paging retains choice+reason / keyboard CTA / no overflow 390",
+    "confirmed save / detail and direct editor closed / public history / original bytes preserved 390",
+    "explicit choice / bounded10+2paging retains choice+reason / keyboard CTA / no overflow 320",
+    "confirmed save / detail and direct editor closed / public history / original bytes preserved 320",
+    "saved READY draft renders Draft in workspace and public detail",
+    "empty published picker gives prerequisite without fake alternative",
+    "two-tab changed revision rejects stale expected / keeps draft / explicit reload then save",
+    "list and mutation transport failures retain draft / explicit retry confirms",
+    "lost response after write remains uncertain until explicit saved readback"
+  ],
+  "errors": [],
+  "consoleErrors": [
+    "Failed to load resource: net::ERR_CONNECTION_FAILED",
+    "Failed to load resource: net::ERR_CONNECTION_FAILED",
+    "Failed to load resource: net::ERR_CONNECTION_FAILED"
+  ],
+  "expectedNetworkErrors": [
+    "Failed to load resource: net::ERR_CONNECTION_FAILED",
+    "Failed to load resource: net::ERR_CONNECTION_FAILED",
+    "Failed to load resource: net::ERR_CONNECTION_FAILED"
+  ],
+  "unexpectedConsoleErrors": []
+}

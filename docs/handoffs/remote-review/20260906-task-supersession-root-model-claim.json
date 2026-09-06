@@ -1,0 +1,7 @@
+{
+  "checks": [
+    "model-only edit conflicts without changing original baseline until explicit reload",
+    "new claim refuses supersession; explicit reload shows ineligible and retains disabled draft"
+  ],
+  "errors": []
+}

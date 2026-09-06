@@ -1,3 +1,6 @@
+import { taskWorkStatus } from '../../../../../lib/task-work-status';
+import { legacyTaskCanBeSuperseded } from '../../../../../lib/task-supersession-form';
+import { TaskSupersessionNotice } from '../../../../../components/tanduna/TaskSupersessionNotice';
 import Link from 'next/link';
 import { TASK_EFFORT_LEVELS } from '@multiplayer/server';
 import type { ReactNode } from 'react';
@@ -128,6 +131,7 @@ export default async function TaskPage({
   const { task: taskSummary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
   const prerequisites = await loadTaskPrerequisites(app, project.slug, taskSummary.publication?.dependsOnTaskIds ?? [], viewerId);
   const frozen = taskPublicationFrozen(taskSummary.publication);
+  const canSupersede = project.visibility === 'PUBLIC' && legacyTaskCanBeSuperseded(task, taskSummary.publication) && Boolean(viewerId && (await app.capabilitiesFor(viewerId, project)).has('task.create'));
   const publication = canMaintain && taskSummary.publication?.publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, taskSummary.publication!.publicationId!, viewerId)) : null;
   const proposalRows = canMaintain && !publication ? (await app.listProjectProposals(projectSlug, viewerId)).proposals.filter((item) => item.status === 'DISCUSSION') : [];
   const publicationPolls = (await Promise.all(proposalRows.map(async (item) => { const view = await app.getScopedProposalView(projectSlug, item.id, viewerId); return { id: item.id, title: item.title, status: item.status, publicationId: view.publicationId, options: view.options.map((option) => ({ key: option.key, label: option.label, body: option.explanation })) }; }))).filter((item) => !item.publicationId);
@@ -162,11 +166,12 @@ export default async function TaskPage({
         meta={<span>rev {task.revision}</span>}
         actions={
           <>
-            {canMaintain && !frozen ? (
+            {canMaintain && !frozen && !task.supersession ? (
               <Link href={`${taskPath(project.slug, task.id)}/edit`} className="td-btn td-btn-sm">
                 Edit task
               </Link>
             ) : null}
+            {canSupersede ? <Link href={`${taskPath(project.slug, task.id)}/supersede`} className="td-btn td-btn-sm">Mark superseded</Link> : null}
             <Link href={publicHref} className="td-btn td-btn-ghost td-btn-sm">
               {unpublished ? 'Preview page' : 'Public page'}
             </Link>
@@ -188,7 +193,7 @@ export default async function TaskPage({
           title={task.title}
           tags={
             <>
-              <StatusTag kind="task" status={task.status} />
+              <StatusTag kind="task" status={taskWorkStatus(task.status, taskSummary.publication)} />
               <Tag dot={false}>Revision {task.revision}</Tag>
               {requirement ? (
                 <Tag tone="info" dot={false}>
@@ -199,14 +204,15 @@ export default async function TaskPage({
               ) : null}
             </>
           }
-          sub={taskSummary.publication?.state === 'DRAFT' ? 'Draft task. Submit its plan for review before publication.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted plan. Publication follows review and approval of its exact poll option.' : stateLine(task)}
+          sub={task.supersession ? 'Superseded. Preserved instructions; unavailable to claim.' : taskSummary.publication?.state === 'DRAFT' ? 'Draft task. Submit its plan for review before publication.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted plan. Publication follows review and approval of its exact poll option.' : stateLine(task)}
         />
 
+        <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
         <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} prerequisites={prerequisites} taskHrefBase={`/p/${project.slug}/tasks`} /></div>
         {frozen ? <p className="td-notice mt-4">Submitted task content and model instructions are frozen. Create a new task version and poll to change them.</p> : null}
         <div className="td-split mt-6">
           <div>
-            {canMaintain ? <Group id="publication-title" title="Task publication" flush>
+            {canMaintain && !task.supersession ? <Group id="publication-title" title="Task publication" flush>
               <TaskPublicationWorkspace key={`${task.id}:${publication?.id ?? 'draft'}`} initialTaskId={task.id} tasks={[]} prepareBase={`/p/${projectSlug}/proposals`} initialTaskEligible={taskSummary.publication?.state === 'DRAFT' && taskSummary.claim === null} polls={publicationPolls} initialPublication={publication} reviewAvailable={reviewMode === 'manual'} reviewMode={reviewMode} actions={{ submit: submitTaskPublicationAction.bind(null, projectSlug), review: reviewTaskPublicationAction.bind(null, projectSlug), get: getTaskPublicationAction.bind(null, projectSlug) }} />
             </Group> : null}
             <Group id="objective-title" title="Objective" flush>
@@ -267,7 +273,7 @@ export default async function TaskPage({
                 <TaskClaimForm action={claimAction} slug={project.slug} taskId={task.id} />
               ) : (
                 <p className="td-more !mt-0">
-                  {unpublished ? 'Claims open after task publication.' : !user ? (
+                  {task.supersession ? 'Superseded. Unavailable to claim.' : unpublished ? 'Claims open after task publication.' : !user ? (
                     <>
                       Nobody yet. <Link href="/auth/sign-in">Sign in</Link> and join the project to take it.
                     </>
@@ -291,7 +297,7 @@ export default async function TaskPage({
                 <p className="td-more !mt-0">No model instructions saved.</p>
               )}
               <ModelInstructionHelp />
-              {canMaintain && !frozen ? (
+              {canMaintain && !frozen && !task.supersession ? (
                 <details className="td-details mt-3">
                   <summary>{requirement ? 'Edit instructions' : 'Set model instructions'}</summary>
                   <div className="td-details-body">
