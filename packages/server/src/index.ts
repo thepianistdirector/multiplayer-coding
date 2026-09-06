@@ -1,3 +1,6 @@
+export { PROFILE_DETAILS_LIMITS, parseProfileDetailsPatch } from './profile-details.js';
+export type { ProfileDetailsPatch } from './profile-details.js';
+export type { ProfileSkill, ProfileLink } from './models.js';
 export type { TaskReviewMessage, TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 export { PROJECT_CAMPAIGN_CONTENT_LIMITS, parseProjectCampaignContentSnapshot, parseExpectedProjectCampaignContentSnapshot, parseUpdateProjectCampaignContentInput } from './project-campaign-write.js';
 export type { ProjectCampaignContentSnapshot, UpdateProjectCampaignContentInput } from './project-campaign-write.js';

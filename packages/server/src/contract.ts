@@ -1,3 +1,4 @@
+import type { ProfileDetailsPatch } from './profile-details.js';
 import type { ChannelConversationPage, ChannelConversationQuery } from './channel-conversation.js';
 import type { TaskPlanningRequirements, TaskPlanningCompleteness } from './task-planning-requirements.js';
 import type { CreateStagedProjectMediaInput, ProjectMedia, ProjectMediaSelection, StagedProjectMedia, UpdateProjectMediaInput } from './project-media.js';
@@ -457,6 +458,7 @@ export interface AppContract {
   listFollowedPublicProjects(userId: string): Promise<Project[]>;
   listPersonalRunners(userId: string): Promise<RunnerSummary[]>;
   getPublicProfile(username: string): Promise<PublicProfileView>;
+  updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch): Promise<PublicProfileView>;
   loadProjectWorkspace(projectSlug: string, viewerId: string | null): Promise<ProjectWorkspaceView>;
   listProjectHome(projectSlug: string, viewerId: string | null): Promise<ProjectHomeView>;
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest): Promise<ProjectTaskPage>;

@@ -51,6 +51,12 @@ export const users = pgTable(
   ],
 );
 
+export const profileDetails = pgTable('profile_details', {
+  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  skills: jsonb('skills').notNull().default([]),
+  links: jsonb('links').notNull().default([]),
+});
+
 export const sessions = pgTable(
   'sessions',
   {
@@ -908,6 +914,7 @@ export const joinRequests = pgTable(
 );
 
 export const schema = {
+  profileDetails,
   users,
   sessions,
   organizations,
@@ -964,6 +971,7 @@ export const schema = {
 
 export const TENANT_TABLES = [
   'users',
+  'profile_details',
   'sessions',
   'organizations',
   'org_members',

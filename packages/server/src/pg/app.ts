@@ -1,3 +1,4 @@
+import type { ProfileDetailsPatch } from '../profile-details.js';
 import * as channelConversation from './channel-conversation.js';
 import type { ChannelConversationQuery } from '../channel-conversation.js';
 import * as taskPlanning from './task-planning-requirements.js';
@@ -539,6 +540,10 @@ export class PgApp implements AppContract, TrustedSeeding {
   listPersonalRunners(userId: string) {
     return execution.listPersonalRunners(this.ctx(), userId);
   }
+  updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch) {
+    return identity.updateProfile(this.ctx(), actorId, input, expected);
+  }
+
   getPublicProfile(username: string) {
     return identity.getPublicProfile(this.ctx(), username);
   }

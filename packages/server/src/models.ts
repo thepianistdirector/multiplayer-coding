@@ -663,7 +663,12 @@ export interface ProjectRepositoryConnection {
   refreshedAt: number;
 }
 
+export interface ProfileSkill { id: string; name: string }
+export interface ProfileLink { id: string; label: string; url: string }
+export interface UserProfileDetails { userId: string; skills: ProfileSkill[]; links: ProfileLink[] }
+
 export interface AppDatabase extends TaskPublicationStore {
+  profileDetails: UserProfileDetails[];
   projectMedia: ProjectMediaRecord[];
   sourceControlIdentities: SourceControlIdentityRecord[];
   githubConnectionStates: GitHubConnectionStateRecord[];
@@ -947,6 +952,7 @@ function hydrateNotification(notification: PersistedNotification): Notification 
 
 export function emptyDatabase(): AppDatabase {
   return {
+    profileDetails: [],
     projectMedia: [],
     sourceControlIdentities: [],
     githubConnectionStates: [],
@@ -1070,6 +1076,7 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     })),
     repositories: partial.repositories ?? base.repositories,
     projectMedia: partial.projectMedia ?? [],
+    profileDetails: partial.profileDetails ?? [],
     sessions: (partial.sessions ?? base.sessions).map(hydrateSession),
     taskPublicationDrafts: partial.taskPublicationDrafts ?? [],
     taskPublications: (partial.taskPublications ?? []).map((publication) => ({ ...publication, reviewAttempt: publication.reviewAttempt ?? null })),
