@@ -4,6 +4,7 @@ import * as taskListPage from './task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
+import { supersedeLegacyTask, requireNotSuperseded, type SupersedeLegacyTaskInput } from './task-supersession.js';
 import { approvedOptionForDecision } from './proposal-decision.js';
 import * as sourceControl from './source-control.js';
 import * as taskPublications from './task-publications.js';
@@ -1196,6 +1197,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return task;
   }
 
+  supersedeLegacyTask(actorId: string, projectSlug: string, input: SupersedeLegacyTaskInput): Promise<Task> {
+    return supersedeLegacyTask(this, actorId, projectSlug, input);
+  }
+
   async updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number) {
     const task = this.db.tasks.find((item) => item.id === taskId);
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
@@ -1205,6 +1210,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (expectedRevision !== undefined && expectedRevision !== task.revision) {
       throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
     }
+    requireNotSuperseded(task);
     taskPublications.requireEditableTaskPublication(this.db, taskId);
     task.revision += 1;
     task.revisionId = createId('trev');
@@ -1276,6 +1282,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (!member || !capabilitiesForProjectRole(member.role).has('task.create')) {
       throw new DomainError('FORBIDDEN', 'Project task.create capability is required');
     }
+    requireNotSuperseded(task);
     taskPublications.requireEditableTaskPublication(this.db, taskId);
     requireCurrentTaskModelRequirement(task.modelRequirement, expectedRequirement);
     task.modelRequirement = normalizeTaskModelRequirement(requirement);

@@ -1,3 +1,4 @@
+import type { TaskSupersession } from './task-supersession.js';
 import type { TaskPublicationStore } from './task-publication-types.js';
 import {
   INVITE_TTL_MS,
@@ -362,6 +363,8 @@ export interface TaskModelRequirement {
 }
 
 export interface Task {
+  /** Null/absent in older data; planning closure, not completed work. */
+  supersession?: TaskSupersession | null;
   id: string;
   projectId: string;
   title: string;
@@ -1032,6 +1035,7 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
       ...task,
       claim: task.claim ?? null,
       modelRequirement: task.modelRequirement ?? null,
+      supersession: task.supersession ?? null,
     })),
     projectInvites: (partial.projectInvites ?? base.projectInvites).map(hydrateInvite),
     refreshTokens: partial.refreshTokens ?? base.refreshTokens,

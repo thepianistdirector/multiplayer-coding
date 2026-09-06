@@ -2,6 +2,7 @@ import type { UpdateProjectCampaignContentInput } from './project-campaign-write
 import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
+import type { SupersedeLegacyTaskInput } from './task-supersession.js';
 import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublication } from './task-publication-types.js';
 import type { BillingEvent } from '@multiplayer/billing';
 import type {
@@ -322,6 +323,7 @@ export interface AppContract {
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number): Promise<Task>;
+  supersedeLegacyTask(actorId: string, projectSlug: string, input: SupersedeLegacyTaskInput): Promise<Task>;
   claimTask(userId: string, taskId: string, note?: string | null): Promise<Task>;
   releaseTaskClaim(userId: string, taskId: string): Promise<Task | TaskReleaseReceipt>;
   setTaskModelRequirement(

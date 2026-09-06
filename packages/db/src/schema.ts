@@ -277,6 +277,7 @@ export const proposalRevisions = pgTable('proposal_revisions', {
 });
 
 export const tasks = pgTable('tasks', {
+  supersession: jsonb('supersession'),
   id: text('id').primaryKey(),
   projectId: text('project_id')
     .notNull()

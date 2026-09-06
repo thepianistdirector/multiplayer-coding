@@ -133,3 +133,5 @@ export type { GitHubConnectionAdapter, GitHubConnectionCompletion, LiveGitHubCon
 export type { SourceControlIdentityRecord, GitHubConnectionStateRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
 
 export type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
+
+export { TASK_SUPERSESSION_LIMITS, parseSupersedeLegacyTaskInput, type SupersedeLegacyTaskInput, type TaskSupersession } from './task-supersession.js';

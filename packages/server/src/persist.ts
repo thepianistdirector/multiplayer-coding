@@ -92,6 +92,7 @@ export async function persistDatabase(
         ...task,
         claim: task.claim ?? null,
         modelRequirement: task.modelRequirement ?? null,
+        supersession: task.supersession ?? null,
       })),
       oauthStates: db.oauthStates.map(durableOAuthState),
       projectInvites: db.projectInvites.map((invite) => {

@@ -3,6 +3,8 @@ import type { UpdateProjectCampaignContentInput } from '../project-campaign-writ
 import * as taskListPage from './task-list-page.js';
 import type { TaskPageRequest } from '../task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
+import { supersedeLegacyTask } from './task-supersession.js';
+import type { SupersedeLegacyTaskInput } from '../task-supersession.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from '../task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
 import * as sourceControl from './source-control.js';
@@ -17,7 +19,7 @@ import type {
 } from '@multiplayer/domain';
 import { defaultAdapters, type AppAdapters } from '../app.js';
 import type { AppContract, TrustedSeeding } from '../contract.js';
-import type { Project, TaskModelRequirement } from '../models.js';
+import type { Project, Task, TaskModelRequirement } from '../models.js';
 import type { CreateLocalUserInput, SeedUserInput } from '../query-types.js';
 import { createServicePool, serviceDatabaseUrl } from '@multiplayer/db';
 import type { PgContext, Pool } from './client.js';
@@ -327,6 +329,10 @@ export class PgApp implements AppContract, TrustedSeeding {
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number) {
     return governance.updateTask(this.ctx(), userId, taskId, fields, expectedRevision);
   }
+  supersedeLegacyTask(actorId: string, projectSlug: string, input: SupersedeLegacyTaskInput): Promise<Task> {
+    return supersedeLegacyTask(this.ctx(), actorId, projectSlug, input);
+  }
+
   claimTask(userId: string, taskId: string, note?: string | null) {
     return governance.claimTask(this.ctx(), userId, taskId, note);
   }
