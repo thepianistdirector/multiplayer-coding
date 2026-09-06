@@ -50,13 +50,14 @@ export function createGitHubAdapter(options: GitHubAdapterOptions = {}): GitHubA
   if (mode === 'live') {
     throw new Error('Live GitHub mode requires createLiveGitHubAdapter with an installation-scoped API client');
   }
-  const secret = options.webhookSecret ?? 'dev-github-webhook-secret';
+  const secret = options.webhookSecret;
   const pulls = new Map<string, DraftPullRequest>();
   let nextNumber = 1;
 
   return {
     mode,
     verifyWebhook(signature: string, rawBody: string) {
+      if (!secret?.trim()) return false;
       const digest = `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`;
       const left = Buffer.from(digest);
       const right = Buffer.from(signature);

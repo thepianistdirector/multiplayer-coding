@@ -906,6 +906,7 @@ export const schema = {
 export const TENANT_TABLES = [
   'users',
   'sessions',
+  'session_recovery_fences',
   'organizations',
   'org_members',
   'projects',

@@ -107,8 +107,8 @@ describe('authorization and org billing', () => {
     });
     const accepted = await app.acceptPledge('usr_bob', pledge.id);
     await app.claimLease(runner.id, accepted.token, accepted.manifest.digest);
-    await app.markRunRunning(accepted.run.id);
-    const done = await app.completeSimulatedRun(accepted.run.id);
+    await app.markRunRunning(accepted.run.id, accepted.token);
+    const done = await app.completeSimulatedRun(accepted.run.id, accepted.token);
     expect(done.pullRequest.draft).toBe(true);
     await expect(app.getScopedPull('project-aster', String(done.pullRequest.number), 'usr_founder')).rejects.toThrow(
       DomainError,

@@ -39,10 +39,17 @@ describe('acceptance scenarios A–G', () => {
     const accepted = await app.acceptPledge('usr_bob', pledge.id);
     const claimed = await app.claimLease(runner.id, accepted.token, accepted.manifest.digest);
     expect(claimed.run?.status).toBe('STARTING');
-    await app.markRunRunning(accepted.run.id);
-    await app.appendRunEvent(accepted.run.id, 'log', 'flora tick implemented');
-    await app.checkpointRun(accepted.run.id, 'cp-1');
-    const done = await app.completeSimulatedRun(accepted.run.id);
+    // Visibility and a previous claim must never supply ambient runner authority.
+    await expect(app.markRunRunning(accepted.run.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.completeSimulatedRun(accepted.run.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.checkpointRun(accepted.run.id, 'unauthorized')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.appendRunEvent(accepted.run.id, 'log', 'unauthorized')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.blockProviderLimit(accepted.run.id, 'unauthorized')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.markRunRunning(accepted.run.id, 'wrong-token')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await app.markRunRunning(accepted.run.id, accepted.token);
+    await app.appendRunEvent(accepted.run.id, 'log', 'flora tick implemented', accepted.token);
+    await app.checkpointRun(accepted.run.id, 'cp-1', accepted.token);
+    const done = await app.completeSimulatedRun(accepted.run.id, accepted.token);
     expect(done.pullRequest.draft).toBe(true);
     expect(done.pullRequest.state).toBe('open');
     await app.reviewPullRequest('usr_reviewer', neon.id, done.pullRequest.id, true);
@@ -218,9 +225,9 @@ describe('acceptance scenarios A–G', () => {
     });
     const accepted = await app.acceptPledge('usr_bob', pledge.id);
     await app.claimLease(runner.id, accepted.token, accepted.manifest.digest);
-    await app.markRunRunning(accepted.run.id);
-    await app.checkpointRun(accepted.run.id, 'before-limit');
-    const blocked = await app.blockProviderLimit(accepted.run.id, 'Codex weekly limit');
+    await app.markRunRunning(accepted.run.id, accepted.token);
+    await app.checkpointRun(accepted.run.id, 'before-limit', accepted.token);
+    const blocked = await app.blockProviderLimit(accepted.run.id, 'Codex weekly limit', accepted.token);
     expect(blocked.status).toBe('BLOCKED_PROVIDER_LIMIT');
     expect(blocked.checkpoint).toBe('before-limit');
   });

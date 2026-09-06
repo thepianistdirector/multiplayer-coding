@@ -275,8 +275,10 @@ describe.skipIf(!PG_ENABLED)('execution pg', () => {
     });
     const accepted = await harness.app.acceptPledge('usr_founder', pledge.id);
     await harness.app.claimLease(runner.id, accepted.token, accepted.manifest.digest);
-    await harness.app.markRunRunning(accepted.run.id);
-    const done = await harness.app.completeSimulatedRun(accepted.run.id);
+    await expect(harness.app.markRunRunning(accepted.run.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(harness.app.completeSimulatedRun(accepted.run.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await harness.app.markRunRunning(accepted.run.id, accepted.token);
+    const done = await harness.app.completeSimulatedRun(accepted.run.id, accepted.token);
 
     await expect(
       harness.app.getScopedRun('project-aster', accepted.run.id, 'usr_out'),
@@ -306,9 +308,9 @@ describe.skipIf(!PG_ENABLED)('execution pg', () => {
     const { task, runner } = await seedPublicProject();
     const accepted = await acceptRun(task.id, runner.id);
     await harness.app.claimLease(runner.id, accepted.token, accepted.manifest.digest);
-    await harness.app.markRunRunning(accepted.run.id);
-    await harness.app.checkpointRun(accepted.run.id, 'before-limit');
-    const blocked = await harness.app.blockProviderLimit(accepted.run.id, 'Codex weekly limit');
+    await harness.app.markRunRunning(accepted.run.id, accepted.token);
+    await harness.app.checkpointRun(accepted.run.id, 'before-limit', accepted.token);
+    const blocked = await harness.app.blockProviderLimit(accepted.run.id, 'Codex weekly limit', accepted.token);
     expect(blocked.status).toBe('BLOCKED_PROVIDER_LIMIT');
     expect(blocked.checkpoint).toBe('before-limit');
     const events = await harness.owner.query<{ seq: number; type: string }>(
@@ -323,8 +325,8 @@ describe.skipIf(!PG_ENABLED)('execution pg', () => {
     const { project, task, runner } = await seedPublicProject();
     const accepted = await acceptRun(task.id, runner.id);
     await harness.app.claimLease(runner.id, accepted.token, accepted.manifest.digest);
-    await harness.app.markRunRunning(accepted.run.id);
-    const done = await harness.app.completeSimulatedRun(accepted.run.id);
+    await harness.app.markRunRunning(accepted.run.id, accepted.token);
+    const done = await harness.app.completeSimulatedRun(accepted.run.id, accepted.token);
     expect(await taskStatus(harness.owner, task.id)).toBe('IN_REVIEW');
 
     const rejected = await harness.app.reviewPullRequest(
@@ -361,9 +363,9 @@ describe.skipIf(!PG_ENABLED)('execution pg', () => {
     const { task, runner } = await seedPublicProject();
     const accepted = await acceptRun(task.id, runner.id);
     await harness.app.claimLease(runner.id, accepted.token, accepted.manifest.digest);
-    const first = await harness.app.appendRunEvent(accepted.run.id, 'log', 'a');
-    const second = await harness.app.appendRunEvent(accepted.run.id, 'log', 'b');
-    const third = await harness.app.appendRunEvent(accepted.run.id, 'log', 'c');
+    const first = await harness.app.appendRunEvent(accepted.run.id, 'log', 'a', accepted.token);
+    const second = await harness.app.appendRunEvent(accepted.run.id, 'log', 'b', accepted.token);
+    const third = await harness.app.appendRunEvent(accepted.run.id, 'log', 'c', accepted.token);
     expect([first.seq, second.seq, third.seq]).toEqual([1, 2, 3]);
   });
 

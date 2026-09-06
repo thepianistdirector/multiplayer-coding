@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import {
   AUTH_ENDPOINTS,
-  DEFAULT_AFTER_AUTH,
   isUncertainOutcome,
   postAuth,
   readCallbackParams,
@@ -19,6 +18,7 @@ import styles from './AuthForms.module.css';
 type Phase =
   | { kind: 'reading' }
   | { kind: 'working' }
+  | { kind: 'confirm'; accessToken: string; email: string; recovery: boolean }
   /** A recovery link: the token waits in memory until the person sets a new password. */
   | { kind: 'recovery'; accessToken: string }
   | { kind: 'failed'; outcome: Extract<AuthOutcome, { kind: 'error' }> }
@@ -31,10 +31,9 @@ type Phase =
  * confirmation link, or a recovery link. The browser arrives with an access
  * token in the URL fragment; it is read once and removed from the address bar.
  *
- * Sign-up confirmation and GitHub links post {accessToken} at once; the server
- * verifies the token, establishes the session and says where to go. A recovery
- * link (fragment type=recovery) posts nothing until the person has typed and
- * confirmed a new password; then one request carries {accessToken, newPassword}.
+ * Every link first previews its verified account without creating a session.
+ * An explicit confirmation then signs in, or opens the password form for a
+ * recovery link. The URL's type controls presentation only, never identity.
  * No success is shown until the server has answered.
  */
 export function AuthCallback({ nextPath = null }: { nextPath?: string | null }) {
@@ -66,24 +65,44 @@ export function AuthCallback({ nextPath = null }: { nextPath?: string | null }) 
       setPhase({ kind: 'empty' });
       return;
     }
-    if (params.type === 'recovery') {
-      setPhase({ kind: 'recovery', accessToken: params.accessToken });
-      return;
-    }
     setPhase({ kind: 'working' });
     void postAuth('callback', AUTH_ENDPOINTS.callback, { accessToken: params.accessToken }).then((outcome) => {
-      if (outcome.kind === 'navigate') {
-        window.location.assign(outcome.to);
+      if (outcome.kind === 'account_confirmation_required') {
+        setPhase({ kind: 'confirm', accessToken: params.accessToken, email: outcome.email, recovery: params.type === 'recovery' });
         return;
       }
       if (outcome.kind === 'error') {
         setPhase({ kind: 'failed', outcome });
         return;
       }
-      // The server accepted but named no destination: the ordinary signed-in home.
-      window.location.assign(DEFAULT_AFTER_AUTH);
+      setPhase({ kind: 'empty' });
     });
   }, []);
+
+  if (phase.kind === 'confirm') {
+    const pending = phase;
+    return (
+      <OutcomePanel title="Confirm your account" focusRef={noticeRef}>
+        <p>This link is for <strong>{pending.email}</strong>.</p>
+        <p>Continue only if this is the account you intend to use.</p>
+        <PanelActions>
+          <button type="button" className="td-btn td-btn-hero" onClick={() => {
+            if (pending.recovery) {
+              setPhase({ kind: 'recovery', accessToken: pending.accessToken });
+              return;
+            }
+            setPhase({ kind: 'working' });
+            void postAuth('callback', AUTH_ENDPOINTS.callback, { accessToken: pending.accessToken, confirmAccount: 'true' }).then((outcome) => {
+              if (outcome.kind === 'error') setPhase({ kind: 'failed', outcome });
+              else if (outcome.kind === 'navigate') window.location.assign(outcome.to);
+              else setPhase({ kind: 'empty' });
+            });
+          }}>Continue as {pending.email}</button>
+          <Link href={authReturnEntry('/auth/sign-in', nextPath)} className="td-btn">Use another account</Link>
+        </PanelActions>
+      </OutcomePanel>
+    );
+  }
 
   if (phase.kind === 'reading' || phase.kind === 'working') {
     return (

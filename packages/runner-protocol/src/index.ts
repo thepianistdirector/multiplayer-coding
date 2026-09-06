@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { DomainError, type ExecutionManifest } from '@multiplayer/domain';
+import { DomainError, digestManifest, assertManifestMatch, type ExecutionManifest } from '@multiplayer/domain';
 import type { AppContract } from '@multiplayer/server';
 
 const execFileAsync = promisify(execFile);
@@ -64,6 +64,7 @@ export async function executeSimulatedRun(
   app: AppContract,
   input: { runnerId: string; token: string; manifest: ExecutionManifest; digest: string },
 ): Promise<{ status: string; events: string[] }> {
+  assertManifestMatch(input.digest, await digestManifest(input.manifest));
   assertNoSecretsInPayload({
     runnerId: input.runnerId,
     manifestDigest: input.digest,
@@ -97,6 +98,7 @@ export async function executeCodexAdapter(
     invoke?: (binary: string, manifest: ExecutionManifest) => Promise<{ output: string }>;
   },
 ): Promise<{ status: string; usedSimulatedFallback: boolean }> {
+  assertManifestMatch(input.digest, await digestManifest(input.manifest));
   const detection = await (input.detect ?? detectLocalCodex)();
   if (!detection.available || !detection.binary) {
     const simulated = await executeSimulatedRun(app, input);

@@ -74,7 +74,7 @@ import { createGitHubAdapter, type GitHubAdapter, type NormalizedGitHubEvent } f
 import { createInProcessRealtime, type RealtimeTransport } from '@multiplayer/realtime';
 import { createMemoryObjectStore, type ObjectStore } from '@multiplayer/storage';
 import { createImageGenAdapter, type ImageGenAdapter } from '@multiplayer/image-gen';
-import { loadConfig } from '@multiplayer/config';
+import { configuredWebhookSecret, loadConfig } from '@multiplayer/config';
 import type { AppContract, MemorySnapshot, TrustedSeeding } from './contract.js';
 import * as queries from './app-queries.js';
 import * as wave2 from './auth/app-methods.js';
@@ -134,13 +134,15 @@ export interface AppAdapters {
 
 export function defaultAdapters(): AppAdapters {
   const config = loadConfig();
+  const githubWebhookSecret = configuredWebhookSecret(process.env.GITHUB_WEBHOOK_SECRET);
+  const billingWebhookSecret = configuredWebhookSecret(process.env.LEMONSQUEEZY_WEBHOOK_SECRET);
   if (config.authEmailMode === 'live') {
     throw new Error('Live email delivery adapter is not configured');
   }
   return {
-    github: createGitHubAdapter({ mode: 'mock' }),
+    github: createGitHubAdapter({ mode: 'mock', ...(githubWebhookSecret ? { webhookSecret: githubWebhookSecret } : {}) }),
     githubConnection: sourceControl.createDisabledGitHubConnectionAdapter(),
-    billing: createBillingAdapter({ mode: 'mock' }),
+    billing: createBillingAdapter({ mode: 'mock', ...(billingWebhookSecret ? { webhookSecret: billingWebhookSecret } : {}) }),
     storage: createMemoryObjectStore(),
     realtime: createInProcessRealtime(),
     imageGen: createImageGenAdapter({ IMAGE_GENERATION_ENABLED: 'false' }),
@@ -452,6 +454,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   async completeSupabaseSignIn(input: {
     identity: import('./auth/supabase-provider.js').SupabaseVerifiedIdentity;
+    passwordRecovery?: true;
     ip?: string | null;
     userAgent?: string | null;
   }) {
@@ -1596,7 +1599,23 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return { lease, run };
   }
 
-  async appendRunEvent(runId: string, type: string, body: string, _leaseToken?: string) {
+  private async requireRunLease(runId: string, token?: string) {
+    if (!token) throw new DomainError('FORBIDDEN', 'Lease token required');
+    const tokenHash = await hashLeaseToken(token);
+    const lease = this.db.leases.find((item) => item.runId === runId && item.tokenHash === tokenHash);
+    const runner = lease && this.db.runners.find((item) => item.id === lease.runnerId);
+    if (!lease || !lease.claimedAt || lease.revokedAt || lease.expiresAt <= now() || !runner || runner.status === 'REVOKED') {
+      throw new DomainError('FORBIDDEN', 'Lease token required');
+    }
+    return this.requireRun(runId);
+  }
+
+  async appendRunEvent(runId: string, type: string, body: string, leaseToken?: string) {
+    await this.requireRunLease(runId, leaseToken);
+    return this.appendAuthorizedRunEvent(runId, type, body);
+  }
+
+  private async appendAuthorizedRunEvent(runId: string, type: string, body: string) {
     const run = this.db.runs.find((item) => item.id === runId);
     if (!run) throw new DomainError('NOT_FOUND', 'Run not found');
     const seq = this.db.runEvents.filter((event) => event.runId === runId).length + 1;
@@ -1606,34 +1625,34 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return event;
   }
 
-  async markRunRunning(runId: string, _leaseToken?: string) {
-    const run = this.requireRun(runId);
+  async markRunRunning(runId: string, leaseToken?: string) {
+    const run = await this.requireRunLease(runId, leaseToken);
     run.status = transitionRun(run.status, 'RUNNING');
     return run;
   }
 
-  async checkpointRun(runId: string, checkpoint: string, _leaseToken?: string) {
-    const run = this.requireRun(runId);
+  async checkpointRun(runId: string, checkpoint: string, leaseToken?: string) {
+    const run = await this.requireRunLease(runId, leaseToken);
     run.checkpoint = checkpoint;
-    await this.appendRunEvent(runId, 'checkpoint', checkpoint);
+    await this.appendAuthorizedRunEvent(runId, 'checkpoint', checkpoint);
     return run;
   }
 
-  async blockProviderLimit(runId: string, summary: string, _leaseToken?: string) {
-    const run = this.requireRun(runId);
+  async blockProviderLimit(runId: string, summary: string, leaseToken?: string) {
+    const run = await this.requireRunLease(runId, leaseToken);
     run.status = transitionRun(run.status, 'BLOCKED_PROVIDER_LIMIT');
-    await this.appendRunEvent(runId, 'provider_limit', summary);
+    await this.appendAuthorizedRunEvent(runId, 'provider_limit', summary);
     return run;
   }
 
-  async completeSimulatedRun(runId: string, _leaseToken?: string) {
-    const run = this.requireRun(runId);
+  async completeSimulatedRun(runId: string, leaseToken?: string) {
+    const run = await this.requireRunLease(runId, leaseToken);
     const task = this.db.tasks.find((item) => item.id === run.taskId);
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
     const project = this.project(run.projectId);
     run.branch = `agent/${task.id.slice(0, 8)}`;
-    await this.appendRunEvent(runId, 'git.branch', run.branch);
-    await this.appendRunEvent(runId, 'tests', 'simulated tests passed');
+    await this.appendAuthorizedRunEvent(runId, 'git.branch', run.branch);
+    await this.appendAuthorizedRunEvent(runId, 'tests', 'simulated tests passed');
     const pr = await this.adapters.github.createDraftPullRequest({
       repositoryId: task.fields.repositoryId ?? project.id,
       repositoryName: `${project.slug}/repo`,
@@ -1661,7 +1680,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (task.status === 'CLAIMED') task.status = transitionTask(task.status, 'IN_PROGRESS');
     if (task.status === 'BLOCKED') task.status = transitionTask(task.status, 'IN_PROGRESS');
     if (task.status === 'IN_PROGRESS') task.status = transitionTask(task.status, 'IN_REVIEW');
-    await this.appendRunEvent(runId, 'pr.draft', pr.htmlUrl);
+    await this.appendAuthorizedRunEvent(runId, 'pr.draft', pr.htmlUrl);
     this.notify(run.pledgeId ? this.db.pledges.find((p) => p.id === run.pledgeId)?.contributorId ?? '' : '', 'Draft PR opened', pr.htmlUrl);
     return { run, pullRequest: pr };
   }
@@ -1694,7 +1713,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     const run = this.requireRun(runId);
     await this.requireCap(userId, this.project(run.projectId), 'run.cancel');
     run.status = transitionRun(run.status, 'CANCELLED');
-    await this.appendRunEvent(runId, 'cancelled', `cancelled by ${userId}`);
+    await this.appendAuthorizedRunEvent(runId, 'cancelled', `cancelled by ${userId}`);
     return run;
   }
 

@@ -1,0 +1,7 @@
+flowchart LR
+  Core["Rust runner core"] --> Policy["Sandbox policy data"]
+  Core --> Adapter["Codex adapter"]
+  Adapter -->|"Ambient subprocess"| Process["Codex process"]
+  Process --> Host["Host filesystem and environment"]
+  Process --> Network["Network"]
+  Policy -. "Checks not OS enforcement" .- Process
