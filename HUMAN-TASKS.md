@@ -1,6 +1,6 @@
 # Tanduna human handoff
 
-Native goal is active in task 01a07519-9ad7-7343-b729-80e83a894f0f. Original authority window: September6,2026 05:03:44–13:03:44UTC. Lucas explicitly added four hours on the resumed turn: current deadline17:03:44UTC (twelve total hours), with the original start preserved. All further work and communication in English. Mutable engineering disposition is .planning/STATE.md.
+The full objective remains unfinished in task 01a07519-9ad7-7343-b729-80e83a894f0f. Original authority window: September6,2026 05:03:44–13:03:44UTC, explicitly extended by four hours to17:03:44UTC. After a fresh continuation, Lucas authorized “5 more hours from now on”: the new window is **17:43:24–22:43:24 UTC on September6**, preserving the original timeline. The native goal tool still shows the earlier BLOCKED status and has no available resume operation; that stale status does not cancel the fresh owner instruction or imply completion. All further work and communication in English. Mutable engineering disposition is .planning/STATE.md.
 
 ## Launch publication — Lucas only
 
@@ -33,6 +33,8 @@ Authenticated hosted project/gallery writes and Codex/Claude helper login/write/
 
 ## Private GitHub and independent development
 
+At17:13:38UTC, documentation PR [#5](https://github.com/thepianistdirector/multiplayer-coding/pull/5) merged after all16checks passed. Main is `2f0d3809cabaca07e3623ec985f307888d93bdb0`; actual provider readbacks confirm its tree matches the reviewed documentation head. This publishes the final 284-contract handoff to main, including the retained browser failures and execution prerequisites. Production runtime remains the already deployed R25 candidate.
+
 The existing repository [thepianistdirector/multiplayer-coding](https://github.com/thepianistdirector/multiplayer-coding) is PRIVATE. The connected GitHub task authenticated as thepianistdirector and created/merged PR1 under Lucas's GitHub Allow all actions authorization. No personal token or new login was needed. Earlier connection blockers are resolved.
 
 README and CONTRIBUTING link the verified local setup, branch/PR workflow, deployment preparation and rollback guides. Use a separate clone and a `codex/` feature branch, push it, open a PR into `main`, run the relevant checks and merge reviewed work. Vercel Git integration remains disconnected; a push or merge does not deploy production. Use the documented exact prepared package for the existing project.
@@ -42,6 +44,8 @@ README and CONTRIBUTING link the verified local setup, branch/PR workflow, deplo
 The owner-requested GitHub diagnostic task is `01a076e3-4945-7431-a67a-16a876bd7d57`; this task remains the sole director. Original worktrees and the obsolete autonomous service remain preserved/stopped. Existing Codex/Claude logins remain in place; do not enable paid continuation or change credentials/providers.
 
 ## Retained task prerequisites and recovery
+
+The resumed hydration correction has passed local source/runtime checks, including a reproduced original failure and clean paired candidate cases. It is not yet deployed; the earlier hosted failures remain open until actual production readback. The [correction evidence](docs/handoffs/remote-review/20260906-roadmap-hydration-fix.md) records the narrow change and limits. T066 profile data is also under independent correction/review; no profile settings UI or new hosted profile write is claimed.
 
 The expanded public browser sweep found two React hydration #418 failures on Commonwild and Motion Foundry roadmap pages among 36 checks (34 passed). Independent investigation reproduced a failure before interaction. This remains an engineering issue; successful publication data, public brief readbacks and launch-video verification do not close it. Track the current diagnosis and remaining acceptance in `.planning/STATE.md`.
 
