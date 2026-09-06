@@ -21,15 +21,34 @@ export const SECURITY_HEADERS: Array<{ key: string; value: string }> = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Frame-Options', value: 'DENY' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  },
 ];
 
-export function nextSecurityHeaderSources(): Array<{
+export function nextSecurityHeaderSources(environment = process.env.NODE_ENV): Array<{
   source: string;
   headers: Array<{ key: string; value: string }>;
 }> {
+  // Next's development bundle uses eval for debugging. Keep every other mode
+  // on the production policy, including an unset or unexpected environment.
+  const headers =
+    environment === 'development'
+      ? SECURITY_HEADERS.map((header) =>
+          header.key === 'Content-Security-Policy'
+            ? {
+                ...header,
+                value: header.value.replace(
+                  "script-src 'self' 'unsafe-inline'",
+                  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+                ),
+              }
+            : header,
+        )
+      : SECURITY_HEADERS;
   return [
-    { source: '/:path*', headers: SECURITY_HEADERS },
-    { source: '/', headers: SECURITY_HEADERS },
+    { source: '/:path*', headers },
+    { source: '/', headers },
   ];
 }

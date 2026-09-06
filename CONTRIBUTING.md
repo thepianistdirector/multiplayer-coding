@@ -1,70 +1,62 @@
-<!-- generated-by: gsd-doc-writer -->
-# Contributing to MULTIPLAYER
+# Contributing to Tanduna
 
-Please read [SECURITY.md](SECURITY.md) before reporting vulnerabilities. Product behavior is defined in [docs/product/product-spec.md](docs/product/product-spec.md). Local setup is in [docs/operations/local-development.md](docs/operations/local-development.md).
+Start with [AGENTS.md](AGENTS.md), the latest entry in [.planning/STATE.md](.planning/STATE.md), and the source relevant to your change. Use English for code, documentation, commit messages and PR descriptions. [Local setup](docs/operations/local-development.md) and [the Git workflow](docs/operations/git-workflow.md) are the practical starting points.
 
-## Development setup
+## Own one bounded change
 
-See [docs/operations/local-development.md](docs/operations/local-development.md) for prerequisites and first-run instructions.
+Describe the problem and expected behavior before expanding its scope. Preserve existing user edits. Each person or agent works in a separate checkout and a descriptive `codex/…` branch; a reviewer reads a stable commit or snapshot. Do not run multiple writers against the same worktree, fixture file or test database.
 
-```bash
-pnpm install
-pnpm dev:services
-pnpm db:reset
-pnpm seed
-pnpm dev
+GitHub holds source review; `main` is the intended integration branch. Follow the dated bootstrap note in the Git guide until its transition is confirmed. Normal work uses small commits, a pushed feature branch and a PR targeting `main`, with an authorized maintainer review/merge decision. An agent may carry out a merge within the maintainer’s explicit existing authority after the required review and checks. A feature push or merge is separate from production deployment.
+
+Use ordinary merge updates in a clean checkout you own. Inspect conflicts and preserve both intended behaviors; do not reset, stash, clean, force-push, or replace someone else's work to make your task fit. See the Git guide for commands and recovery.
+
+## Implement at the right boundary
+
+- The web runtime uses `AppContract`; keep file fixtures and PostgreSQL behavior compatible where the contract promises parity.
+- Keep domain state transitions in domain/server code. Enforce authorization at actual queries/mutations and affected transport/RLS boundaries; a hidden control is not permission enforcement.
+- Keep GitHub-specific source-control details in the adapter/persistence seams. Do not spread provider types through unrelated domain/UI code.
+- Validate untrusted input with the existing parser/schema appropriate to the boundary. There is no `packages/contracts` package to import, and no mandate to replace the current parsers with a new validation library.
+- Show success only after the authoritative operation confirms it. Preserve entered intent on failure, and test recovery for user-visible changes.
+- Match existing TypeScript, Rust and UI conventions. Use existing i18n utilities where applicable and report actual language coverage without assuming it complete.
+- Keep credentials, private data and local provider configuration out of source, tests, logs and PRs. Document variable names and intended behavior without publishing values.
+
+## Check the changed behavior
+
+Run the smallest useful check first, then expand to support the claim. Commands run at repository root unless shown otherwise:
+
+| Change                    | Relevant checks                                                                                                                             |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Domain or adapter         | `corepack pnpm --filter @multiplayer/domain test` or the affected adapter's `test`; package `typecheck`/`lint`                              |
+| Product server            | `corepack pnpm --filter @multiplayer/server test`; affected PostgreSQL suites on a dedicated database                                       |
+| Web                       | `corepack pnpm --filter @multiplayer/web test`, `typecheck`, `lint`, and `build`; rendered/keyboard/error-recovery checks for changed flows |
+| Database or authorization | Fresh migration and populated upgrade checks, affected PostgreSQL/RLS boundaries and denied-role cases                                      |
+| Runner/edge/protocol      | Affected edge/package/Rust tests and actual target-runtime evidence for claims about execution                                              |
+| Documentation             | Check referenced commands against source, resolve links and run Prettier on changed Markdown                                                |
+
+Package-focused examples:
+
+```sh
+corepack pnpm --filter @multiplayer/server exec vitest run tests/task-planning-source-observer.test.ts
+corepack pnpm --filter @multiplayer/web typecheck
+corepack pnpm --filter @multiplayer/web lint
+corepack pnpm --filter @multiplayer/web build
+corepack pnpm exec prettier --ignore-path /dev/null --check README.md CONTRIBUTING.md
 ```
 
-Runner (simulated adapter, no paid credentials):
+The Markdown command explicitly bypasses the repository's broad legacy ignore list; an ordinary Prettier check would otherwise skip these documents. Root scripts also include `test:unit`, `test:integration`, `test:e2e`, `typecheck`, `lint`, `format:check`, and `rust:check`. PostgreSQL is not exercised by a normal file-backend pass; follow [the dedicated-database setup](docs/operations/local-development.md#optional-postgresql). Playwright uses port 3000 and may reuse an existing server, so verify which checkout and store it is testing. Do not run it against someone else's active server.
 
-```bash
-pnpm runner:dev
-cargo run -p runner-cli -- pair
-```
+Do not weaken an assertion, skip a relevant failing case or call an unrun check successful. Report inherited failures with reproductions and changed-behavior results separately. Format only your owned changes rather than rewriting the repository to clear unrelated formatting debt.
 
-Local mock mode works without paid credentials:
+## Prepare the PR and handoff
 
-```text
-GITHUB_MODE=mock
-BILLING_MODE=mock
-STORAGE_MODE=local
-AUTH_MODE=local
-PERSISTENCE_MODE=file
-```
+State the concrete problem, resulting behavior, important tradeoffs, changed scope and exact validation. Include a before/after example when it makes the change easier to review. For UI, include relevant rendered and interaction evidence; for schema changes, explain migration compatibility and rollback limits.
 
-## Coding standards
+A handoff names the branch and exact commit, PR, remaining working-tree edits, commands/results, failures/unknowns, migration requirements and next safe action. The current status remains in `.planning/STATE.md`; handoff evidence is history, not a competing roadmap. Update that state only for work you own and only after evidence.
 
-- TypeScript is `strict` with `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. No implicit `any`. No `as unknown as` bypasses. Discriminated unions for state machines and events.
-- Domain transitions live in `packages/domain`. UI must not set status strings arbitrarily.
-- Authorization is capability-based. Check capabilities on the server and in RLS. Hiding a button is not authorization.
-- Zod-validate every untrusted input. Use shared schemas from `packages/contracts` once that package exists.
-- Format with Prettier (`pnpm format`). Lint with `pnpm lint`. Typecheck with `pnpm typecheck`. Rust with `pnpm rust:check`.
-- English for code, comments, and commit messages. User-visible strings go through i18n (English complete, Spanish complete).
-- Do not commit secrets, service-role keys, or real provider tokens.
+Use [the deployment runbook](docs/operations/deployment.md) for a separately authorized release. No PR implies a merge, deployment, task publication, billing operation, external message or real runner execution. Report source implementation, automated pass, runtime verification and release verification at their actual evidence level.
 
-## PR guidelines
+## Reports and license
 
-- Branch from the default branch. Prefer descriptive names such as `feat/build-room-events` or `fix/lease-replay`.
-- Keep the repository runnable after each major slice. Do not leave `TODO`, placeholder buttons, dead routes, or fake charts on core paths.
-- Include tests for the layer you change: domain/unit for state machines and entitlements, integration/RLS for policies, Playwright for user flows, protocol tests for runner leases.
-- Document new environment variables in `.env.example` and [docs/operations/local-development.md](docs/operations/local-development.md).
-- Update [docs/implementation-status.md](docs/implementation-status.md) when a phase item lands.
-- Do not add v1 features that the spec lists as out of scope (native Git hosting, managed cloud agents, auto-merge, withdrawable wallets, equity).
+Use the access-controlled repository's issues/PRs for ordinary bugs. Include expected/actual behavior, reproducible steps, commit, environment, visibility/role and redacted logs. Follow [SECURITY.md](SECURITY.md) for vulnerability reports and avoid posting credentials or private project content.
 
-## Issue reporting
-
-Use GitHub Issues when the repository is published.
-
-Include:
-
-- What you expected and what happened
-- Exact local commands and mock-mode flags
-- Whether you used simulated or real Codex / GitHub / billing
-- Project visibility (public / unlisted / private) and the role you held
-- Request IDs or redacted logs — never paste provider tokens, cookies, or private task text from a private project
-
-Security issues go to the process in [SECURITY.md](SECURITY.md), not a public issue.
-
-## License
-
-Contributions are licensed under the [MIT License](LICENSE).
+Contributions are covered by the [MIT License](LICENSE).

@@ -340,33 +340,52 @@ export const taskRevisions = pgTable('task_revisions', {
 });
 
 export const taskPublicationDrafts = pgTable('task_publication_drafts', {
-  proposalId: text('proposal_id').primaryKey().references(() => proposals.id, { onDelete: 'cascade' }),
-  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  proposalId: text('proposal_id')
+    .primaryKey()
+    .references(() => proposals.id, { onDelete: 'cascade' }),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
   revision: integer('revision').notNull(),
   plan: jsonb('plan').notNull(),
-  updatedBy: text('updated_by').notNull().references(() => users.id),
+  updatedBy: text('updated_by')
+    .notNull()
+    .references(() => users.id),
   updatedAt: epochMs('updated_at').notNull(),
 });
 
 export const taskPublications = pgTable('task_publications', {
   id: text('id').primaryKey(),
-  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-  proposalId: text('proposal_id').notNull().unique().references(() => proposals.id, { onDelete: 'cascade' }),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  proposalId: text('proposal_id')
+    .notNull()
+    .unique()
+    .references(() => proposals.id, { onDelete: 'cascade' }),
   optionKey: text('option_key').notNull(),
   status: text('status').notNull(),
   request: jsonb('request').notNull(),
   review: jsonb('review').notNull(),
   reviewAttempt: jsonb('review_attempt'),
-  createdBy: text('created_by').notNull().references(() => users.id),
+  createdBy: text('created_by')
+    .notNull()
+    .references(() => users.id),
   createdAt: epochMs('created_at').notNull(),
   publishedAt: epochMs('published_at'),
 });
 
 export const taskPublicationEntries = pgTable('task_publication_entries', {
-  taskId: text('task_id').primaryKey().references(() => tasks.id, { onDelete: 'cascade' }),
-  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  taskId: text('task_id')
+    .primaryKey()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
   state: text('state').notNull().default('DRAFT'),
-  publicationId: text('publication_id').references(() => taskPublications.id, { onDelete: 'cascade' }),
+  publicationId: text('publication_id').references(() => taskPublications.id, {
+    onDelete: 'cascade',
+  }),
   proposalId: text('proposal_id').references(() => proposals.id, { onDelete: 'cascade' }),
   pollVisible: boolean('poll_visible').notNull().default(false),
 });

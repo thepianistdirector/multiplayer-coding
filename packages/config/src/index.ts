@@ -79,11 +79,7 @@ function normalizePostHogHost(value: string): string {
 function analyticsTimeout(value: string | undefined): number {
   if (value === undefined) return DEFAULT_ANALYTICS_TIMEOUT_MS;
   const timeoutMs = Number(value);
-  if (
-    !Number.isSafeInteger(timeoutMs) ||
-    timeoutMs <= 0 ||
-    timeoutMs > MAX_ANALYTICS_TIMEOUT_MS
-  ) {
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > MAX_ANALYTICS_TIMEOUT_MS) {
     throw new Error(
       `ANALYTICS_TIMEOUT_MS must be an integer between 1 and ${MAX_ANALYTICS_TIMEOUT_MS}`,
     );
