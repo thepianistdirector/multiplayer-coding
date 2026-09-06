@@ -1,6 +1,6 @@
 # Tanduna MCP public-beta adapter
 
-Status: the authenticated MCP endpoint is deployed. The current candidate supports Codex and Claude Code with password or GitHub helper sign-in. Root verified an actual Codex project-search tool call and Claude Code HTTP connection against the real handler/local PostgreSQL fixture; its identity provider was explicitly a fixture. A complete production Supabase→helper→client sign-in remains unverified. Direct client OAuth is not the helper path, and the adapter does not expose the full platform.
+Status: the authenticated MCP endpoint is deployed. The deployed adapter supports Codex and Claude Code with password or GitHub helper sign-in. Root verified an actual Codex project-search tool call and Claude Code HTTP connection against the real handler/local PostgreSQL fixture; its identity provider was explicitly a fixture. A complete production Supabase→helper→client sign-in remains unverified. Direct client OAuth is not the helper path, and the adapter does not expose the full platform.
 
 Start with the [public documentation](https://tanduna.com/docs) or the canonical [MCP setup guide](https://tanduna.com/guide/connect-through-mcp). Agents can read the [short Markdown index](https://tanduna.com/llms.txt) and [full guide with current tool schemas](https://tanduna.com/llms-full.txt).
 
@@ -10,7 +10,7 @@ Start with the [public documentation](https://tanduna.com/docs) or the canonical
 
 Every JSON-RPC `POST` requires a verified Supabase bearer actor. The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
 
-The current tool surface is intentionally finite:
+The current tool surface contains 21 tools:
 
 | Tool | Behavior |
 | --- | --- |
@@ -31,12 +31,16 @@ The current tool surface is intentionally finite:
 | `tanduna.tasks.claim` | Claim an available published or legacy task using its saved ID, with an optional coordination note. |
 | `tanduna.tasks.release` | Release a claim under existing claimant/maintainer rules; returns the saved task or a minimal release receipt. |
 | `tanduna.tasks.update` | Replace all fields of a scoped task with a new revision. Existing product behavior may invalidate execution pledges. |
+| `tanduna.task_plans.get_draft` | Read a maintainer's saved poll-bound plan and revision. |
+| `tanduna.task_plans.save_draft` | Save named waves, task assignments and dependencies against the expected draft revision. |
+| `tanduna.task_plans.submit_draft` | Freeze the exact saved revision with the person's agreement and queue textual review. Submission does not publish the tasks. |
+| `tanduna.task_plans.list_published` | Read a bounded page of published plans with their frozen waves and tasks. |
 
-The adapter does not expose invitations, member-role administration, organizations, releases, Build Jams, billing, treasury, repositories, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository selection and task-publication review use the web workspace. Capacity pledging, automatic execution and billing are not operational.
+The adapter does not expose invitations, member-role administration, organizations, releases, Build Jams, billing, treasury, repositories, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository selection and final maintainer publication decisions use the web workspace. Submitted plans await the configured textual review worker; no MCP tool can manufacture a review pass. Capacity pledging, automatic execution and billing are not operational.
 
 ## Beta helper setup
 
-The public launcher is the current beta setup path for a confirmed Tanduna email/password account, with Node.js and Codex already installed. End-to-end Codex login remains unverified. GitHub accounts can use the optional helper command `node tanduna-mcp-codex-login.mjs --github`. The browser and helper must run on the same computer; actual GitHub helper login remains unverified. Creating another email account does not link it to an existing GitHub account.
+The public launcher is the current beta setup path for a confirmed Tanduna email/password account, with Node.js and Codex already installed. End-to-end production Codex login remains unverified. GitHub accounts can use the optional helper command `node tanduna-mcp-codex-login.mjs --github`. The browser and helper must run on the same computer; actual GitHub helper login remains unverified. Creating another email account does not link it to an existing GitHub account.
 
 Run these three commands:
 
@@ -113,7 +117,9 @@ Accessed 2026-09-05:
 
 ## Task publication
 
-New tasks are saved as maintainer drafts. Use the task workspace to submit an immutable task set against one exact option of a poll still in discussion, including roadmap order and dependencies. The scheduled remote reviewer is planned to inspect pending submissions about every five minutes when activated; pending status alone does not prove it is running or has reviewed anything. A passing recorded review allows voting, and maintainer approval of the exact reviewed option publishes the tasks. Changes require new task versions and a new poll. Legacy tasks remain explicitly unreviewed. A textual plan review does not execute code or confirm accepted contributions. These publication actions are currently web controls, not new MCP tools.
+New tasks are saved as maintainer drafts. Prepare a plan in the poll’s task-plan editor or through the four `tanduna.task_plans` tools above. A saved plan records named waves, selected tasks, dependencies and the exact approval option for a poll still in discussion. Use the returned draft revision when saving or submitting; an uncertain response requires a fresh read before retrying. Submission freezes that saved content with the person's explicit agreement and queues textual review. It does not immediately publish tasks.
+
+A real passing recorded review permits voting. The maintainer then approves the exact reviewed option in the web workspace to publish the plan. Published plans appear on `/projects/{projectSlug}/roadmap` and through `tanduna.task_plans.list_published`. Changes to submitted content require new task versions and a new poll. Legacy tasks remain explicitly unreviewed; textual review does not execute code or confirm accepted contributions. Current worker/deployment evidence is recorded in `.planning/STATE.md`; pending status alone does not prove a review has run.
 
 ## Claude Code and agent onboarding
 
@@ -121,4 +127,4 @@ Use the same helper with `--client claude`, optionally adding `--github`. Node22
 
 The landing, documentation index and MCP guide offer **Copy setup for my agent**. The brief points at current canonical docs, lets the agent configure local prerequisites/client settings, and leaves registration, email confirmation, GitHub consent and credential entry to the person. It requires an actual connected-server/tool-list/read-only search check, not a success claim based on copying commands. Clipboard-denied recovery exposes selectable text.
 
-Claude Code2.1.261 `mcp list` does not consume session-only `--mcp-config`; root used an isolated temporary configuration containing only the local fixture URL and environment placeholder to verify its real HTTP transport. It reported Connected and the fixture recorded initialize. No Fable/model request or Claude provider login was invoked. Codex0.153.4 initialized, listed15tools and called `tanduna.projects.search` successfully as the local fixture actor. Neither observation proves production helper sign-in.
+Claude Code2.1.261 `mcp list` does not consume session-only `--mcp-config`; root used an isolated temporary configuration containing only the local fixture URL and environment placeholder to verify its real HTTP transport. It reported Connected and the fixture recorded initialize. No Fable/model request or Claude provider login was invoked. In the earlier 15-tool fixture, Codex0.153.4 initialized, listed those tools and called `tanduna.projects.search` successfully as the local fixture actor. Neither observation proves production helper sign-in.
