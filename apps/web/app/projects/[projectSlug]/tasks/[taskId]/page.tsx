@@ -1,3 +1,4 @@
+import { loadTaskPrerequisites } from '../../../../../lib/task-prerequisites';
 import { SiteFrame } from '../../../../../components/tanduna/Frame';
 import { PublicTaskBrief } from '../../../../../components/tanduna/PublicTaskBrief';
 import { currentActor } from '../../../../../lib/actor';
@@ -22,10 +23,11 @@ export default async function PublicTaskPage({
     app.getScopedTask(projectSlug, taskId, user?.id ?? null),
   );
   const { task: summary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, user?.id ?? null));
+  const prerequisites = await loadTaskPrerequisites(app, project.slug, summary.publication?.dependsOnTaskIds ?? [], user?.id ?? null);
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   return (
     <SiteFrame viewer={viewer}>
-      <PublicTaskBrief project={project} task={task} publication={summary.publication ?? null} />
+      <PublicTaskBrief project={project} task={task} publication={summary.publication ?? null} prerequisites={prerequisites} />
     </SiteFrame>
   );
 }

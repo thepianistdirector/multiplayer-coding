@@ -12,6 +12,7 @@ import briefStyles from '../../../../../components/tanduna/PublicTaskBrief.modul
 import { TaskClaimForm, TaskModelForm } from '../../../../../components/tanduna/TaskForms';
 import { claimAction, releaseAction, modelRequirementAction } from './actions';
 import { TaskPublicationWorkspace } from '../../../../../components/tanduna/TaskPublicationWorkspace';
+import { loadTaskPrerequisites } from '../../../../../lib/task-prerequisites';
 import { TaskPublicationStatus } from '../../../../../components/tanduna/TaskPublicationStatus';
 import { submitTaskPublicationAction, reviewTaskPublicationAction, getTaskPublicationAction } from '../publication-actions';
 import { publicationReviewMode, taskPublicationFrozen } from '../../../../../lib/task-publication-web';
@@ -125,6 +126,7 @@ export default async function TaskPage({
   const caps = membership ? capabilitiesForProjectRole(membership.role as ProjectRole) : null;
   const canMaintain = caps?.has('task.create') ?? false;
   const { task: taskSummary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
+  const prerequisites = await loadTaskPrerequisites(app, project.slug, taskSummary.publication?.dependsOnTaskIds ?? [], viewerId);
   const frozen = taskPublicationFrozen(taskSummary.publication);
   const publication = canMaintain && taskSummary.publication?.publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, taskSummary.publication!.publicationId!, viewerId)) : null;
   const proposalRows = canMaintain && !publication ? (await app.listProjectProposals(projectSlug, viewerId)).proposals.filter((item) => item.status === 'DISCUSSION') : [];
@@ -200,7 +202,7 @@ export default async function TaskPage({
           sub={taskSummary.publication?.state === 'DRAFT' ? 'Draft task. Submit its plan for review before publication.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted plan. Publication follows review and approval of its exact poll option.' : stateLine(task)}
         />
 
-        <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} /></div>
+        <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} prerequisites={prerequisites} taskHrefBase={`/p/${project.slug}/tasks`} /></div>
         {frozen ? <p className="td-notice mt-4">Submitted task content and model instructions are frozen. Create a new task version and poll to change them.</p> : null}
         <div className="td-split mt-6">
           <div>

@@ -1,0 +1,20 @@
+{
+  "checks": [
+    "p 1440: linked titles, recorded states, notice, no overflow",
+    "p 1440: keyboard link and reload",
+    "projects 1440: linked titles, recorded states, notice, no overflow",
+    "projects 1440: keyboard link and reload",
+    "p 390: linked titles, recorded states, notice, no overflow",
+    "p 390: keyboard link and reload",
+    "projects 390: linked titles, recorded states, notice, no overflow",
+    "projects 390: keyboard link and reload",
+    "p 320: linked titles, recorded states, notice, no overflow",
+    "p 320: keyboard link and reload",
+    "projects 320: linked titles, recorded states, notice, no overflow",
+    "projects 320: keyboard link and reload",
+    "frozen request unchanged after read-only browser journey"
+  ],
+  "errors": [],
+  "badResponses": [],
+  "failure": null
+}
