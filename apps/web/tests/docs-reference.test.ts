@@ -16,7 +16,7 @@ describe('ordinary public documentation', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('serves public Markdown with the twenty-one exact tools and usable schemas', async () => {
+  it('serves public Markdown with the twenty-two exact tools and usable schemas', async () => {
     const index = getIndex();
     const full = getFull();
     expect(index.status).toBe(200);
@@ -27,7 +27,7 @@ describe('ordinary public documentation', () => {
     expect(names).toEqual([
       'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.tasks.list',
       'tanduna.tasks.get', 'tanduna.tasks.brief', 'tanduna.proposals.list',
-      'tanduna.proposals.get', 'tanduna.projects.create', 'tanduna.projects.join',
+      'tanduna.proposals.get', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.join',
       'tanduna.channels.post_message', 'tanduna.proposals.create', 'tanduna.proposals.open_vote',
       'tanduna.proposals.vote', 'tanduna.tasks.create', 'tanduna.tasks.claim',
       'tanduna.tasks.release', 'tanduna.tasks.update',
@@ -37,9 +37,9 @@ describe('ordinary public documentation', () => {
       'tanduna.task_plans.list_published',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(21);
+    expect(schemas).toHaveLength(22);
     expect(schemas[4].required).toEqual(['projectSlug', 'taskId']);
-    expect(schemas[16].required).toEqual(['projectSlug', 'taskId', 'fields']);
+    expect(schemas[17].required).toEqual(['projectSlug', 'taskId', 'fields']);
     expect(markdown).toContain('Connect Codex or Claude Code through the local login helper');
     expect(markdown).toContain('--client claude --github');
     expect(markdown).toContain('A downloaded helper or saved configuration alone is not a successful connection');
@@ -68,7 +68,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(21);
+    expect(html.match(/<details>/g)).toHaveLength(22);
     expect(html).toContain('Input schema');
   });
 

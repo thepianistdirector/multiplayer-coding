@@ -14,6 +14,7 @@ import { Avatar } from './Avatar';
 import { CampaignCapacityPreview } from './CampaignCapacityPreview';
 import { ProjectScene, projectArt } from './DiscoveryCampaigns';
 import { Empty } from './Empty';
+import { GENERATED_COVER_NOTE, GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { PlainMarkdown, markdownBodyText } from './PlainMarkdown';
 import { StatusDot, StatusTag, Tag } from './Tag';
@@ -66,6 +67,7 @@ export function CampaignProject({
   members,
   channels,
   storySections,
+  relatedLinks,
   capacityProposal,
   membershipLabel,
   actions,
@@ -80,6 +82,7 @@ export function CampaignProject({
   channels: ChannelSummary[];
   /** Saved full story (stage, vision, milestone, roles, proposed waves), or null when none is saved. */
   storySections: readonly StorySection[] | null;
+  relatedLinks?: readonly { label: string; url: string }[] | null;
   capacityProposal: ScopedProposalView | null;
   membershipLabel: string | null;
   actions: ReactNode;
@@ -108,7 +111,10 @@ export function CampaignProject({
   // First saved paragraph of the description, shown in the hero so the project is
   // understood before the first screen ends. The full story stays in section 01.
   const storyExcerpt = firstStoryParagraph(project.descriptionMarkdown, project.tagline);
-  const art = projectArt(project);
+  // The four prepared projects show their AI-generated reference image (exact slug
+  // map, static asset); every other project keeps its decorative scene.
+  const cover = generatedCover(project.slug);
+  const art = cover ? null : projectArt(project);
   const tasksHref = `/p/${project.slug}/tasks`;
   // Public projects open the public task page (with the brief download); other
   // projects keep the workspace task page. The list links stay on the workspace.
@@ -152,9 +158,11 @@ export function CampaignProject({
 
         <div className={styles.heroArt}>
           <div className={styles.heroCover}>
-            <ProjectScene {...art} />
+            {cover ? <GeneratedCover cover={cover} priority /> : art ? <ProjectScene {...art} /> : null}
           </div>
-          <p className={styles.heroCaption}>Concept illustration of the project theme, not a product screenshot.</p>
+          <p className={styles.heroCaption}>
+            {cover ? GENERATED_COVER_NOTE : 'Concept illustration of the project theme, not a product screenshot.'}
+          </p>
         </div>
 
         <aside className={styles.snapshot} aria-label="Project snapshot">
@@ -452,6 +460,12 @@ export function CampaignProject({
         </div>
 
         <aside className={styles.sideColumn} aria-label="Project details">
+          {relatedLinks?.length ? <section className={styles.factSheet} aria-labelledby="related-links-title">
+            <h2 id="related-links-title">Related links</h2>
+            <ul className="grid min-w-0 gap-3 text-sm">
+              {relatedLinks.map((link, index) => <li key={`${index}:${link.url}`} className="min-w-0"><a className="inline-block underline underline-offset-4 decoration-[var(--text-muted)] [overflow-wrap:anywhere] hover:text-[var(--accent-primary)] hover:decoration-[var(--accent-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-primary)]" href={link.url} rel="noreferrer">{link.label}</a></li>)}
+            </ul>
+          </section> : null}
           <section className={styles.factSheet}>
             <h2>Project facts</h2>
             <dl>

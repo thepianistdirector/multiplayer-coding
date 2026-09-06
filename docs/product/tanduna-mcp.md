@@ -10,7 +10,7 @@ Start with the [public documentation](https://tanduna.com/docs) or the canonical
 
 Every JSON-RPC `POST` requires a verified Supabase bearer actor. The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
 
-The current tool surface contains 21 tools:
+The current tool surface contains 22 tools:
 
 | Tool | Behavior |
 | --- | --- |
@@ -22,6 +22,7 @@ The current tool surface contains 21 tools:
 | `tanduna.proposals.list` | List proposal summaries and poll states. |
 | `tanduna.proposals.get` | Read options, estimates, votes, and the weighted outcome. |
 | `tanduna.projects.create` | Create a Tanduna project. It does not create or publish a repository. |
+| `tanduna.projects.update_story` | Replace a public campaign description, ordered story sections and related links against its exact previously read content. Requires project.configure. |
 | `tanduna.projects.join` | Join a visible project under existing membership rules. |
 | `tanduna.channels.post_message` | Post to a scoped channel with a required client nonce for retry safety. |
 | `tanduna.proposals.create` | Create a discussion, optionally with alternative poll options. New options have null estimates and no recommendation. |
@@ -88,9 +89,11 @@ A Tanduna browser session is not a Codex MCP client session. `codex mcp login ta
 
 If the helper reports an existing conflicting Codex entry, inspect that local entry rather than overwriting it. If account confirmation is incomplete or sign-in fails, resolve it in the web workspace before retrying. If the short-lived session expires, exit the launched Codex process and run the helper again. Never treat a successful endpoint handshake or tool listing as proof that a complete client login succeeded.
 
-Start agent work by searching projects, reading one project, listing its tasks, and fetching a selected task's saved brief. Use IDs returned by these reads. Claim and release in the web workspace. Before `tanduna.tasks.update`, read the current revision and supply the complete required fields; the operation replaces those fields, rather than accepting a partial patch. A saved task, downloaded brief or successful write says nothing about what model ran, whether code was executed or whether maintainers accepted a contribution.
+Start agent work by searching projects, reading one project, listing its tasks, and fetching a selected task's saved brief. Use IDs returned by these reads. Claim and release through the supported MCP tools or web workspace. Before `tanduna.tasks.update`, read the current revision and supply the complete required fields; the operation replaces those fields, rather than accepting a partial patch. A saved task, downloaded brief or successful write says nothing about what model ran, whether code was executed or whether maintainers accepted a contribution.
 
 Public projects created during beta stay free forever. Additional public beta projects are free; publishing new projects after beta requires a paid creator account under the planned policy. Billing is not active. Campaign eligibility still requires a public GitHub repository and an established open-source license; creating a Tanduna project neither creates a repository nor opens capacity pledging.
+
+Your client may request approval before replacing a story, updating a task or releasing a claim. Review and approve the intended change in the client. An unattended client configured to refuse approval requests can reject these calls before they reach Tanduna; changing the tool listing or a successful read does not prove a write occurred.
 
 ## Transport and implementation notes
 
@@ -114,6 +117,12 @@ Accessed 2026-09-05:
 - [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
 - [Supabase OAuth 2.1 Server](https://supabase.com/docs/guides/auth/oauth-server)
 - [Supabase MCP authentication](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication)
+
+## Public campaign story editing
+
+Read `tanduna.projects.get` before a story change. Build the complete `expected` snapshot from `project.descriptionMarkdown`, `campaign.storySections` and `campaign.links`; preserve exact text, nulls and array order. Agree on the replacement with the person and call `tanduna.projects.update_story` with `projectSlug`, `expected` and the complete replacement `content`. The existing `project.configure` capability is required, and this operation is limited to public projects. Empty descriptions, empty arrays or null metadata can clear content. Nonempty story sections supply the full story; the description still supplies the introduction.
+
+A concurrent change rejects the stale save. After a conflict or uncertain result, read the saved project before retrying. Successful results return the authoritative campaign view after normal persistence. This operation does not upload covers or alter the project address, repository, license, frozen task plans or billing. New content text is limited to 300,000 UTF-8 bytes in total; the endpoint schema lists individual field and item limits.
 
 ## Task publication
 

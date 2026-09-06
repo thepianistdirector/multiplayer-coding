@@ -1,0 +1,33 @@
+{
+  "checks": [
+    {
+      "width": 1440,
+      "relatedLink": {
+        "decoration": "underline",
+        "outline": "solid",
+        "outlineWidth": "2px"
+      },
+      "editCta": true
+    },
+    {
+      "width": 390,
+      "relatedLink": {
+        "decoration": "underline",
+        "outline": "solid",
+        "outlineWidth": "2px"
+      },
+      "editCta": true
+    },
+    {
+      "width": 320,
+      "relatedLink": {
+        "decoration": "underline",
+        "outline": "solid",
+        "outlineWidth": "2px"
+      },
+      "editCta": true
+    },
+    "PostgreSQL final saved content and untouched CRLF readback"
+  ],
+  "errors": []
+}

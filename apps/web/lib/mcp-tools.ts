@@ -1,5 +1,6 @@
 import { isDomainError, type TaskRevisionFields } from '@multiplayer/domain';
 import type { AppContract, SaveTaskPublicationDraftInput } from '@multiplayer/server';
+import { parseUpdateProjectCampaignContentInput, PROJECT_CAMPAIGN_CONTENT_LIMITS } from '@multiplayer/server';
 
 type JsonObject = Record<string, unknown>;
 
@@ -138,6 +139,25 @@ function positiveRevision(value: unknown, label: string): number {
     throw new ToolInputError(`${label} must be a positive safe integer`);
   }
   return value;
+}
+
+function campaignContentSchema(expected = false): JsonObject {
+  const limits = PROJECT_CAMPAIGN_CONTENT_LIMITS;
+  const string = (maximum: number, nonBlank = false): JsonObject => ({
+    type: 'string',
+    ...(!expected ? { maxLength: maximum, ...(nonBlank ? { minLength: 1 } : {}) } : {}),
+  });
+  return objectSchema({
+    descriptionMarkdown: string(limits.descriptionCodepoints),
+    storySections: { anyOf: [{ type: 'null' }, {
+      type: 'array', ...(!expected ? { maxItems: limits.sections } : {}),
+      items: objectSchema({ heading: string(limits.sectionHeadingCodepoints, true), bodyMarkdown: string(limits.sectionBodyCodepoints, true) }, ['heading', 'bodyMarkdown']),
+    }] },
+    links: { anyOf: [{ type: 'null' }, {
+      type: 'array', ...(!expected ? { maxItems: limits.links } : {}),
+      items: objectSchema({ label: string(limits.linkLabelCodepoints, true), url: { ...string(limits.linkUrlCodepoints, true), ...(!expected ? { description: 'Absolute HTTP or HTTPS URL.' } : {}) } }, ['label', 'url']),
+    }] },
+  }, ['descriptionMarkdown', 'storySections', 'links']);
 }
 
 function boundedArray<T>(value: unknown, label: string, maximum: number, parse: (item: unknown, index: number) => T): T[] {
@@ -392,6 +412,26 @@ const tools: RegisteredTool[] = [
         category: text(input.category, 'category', 100),
       });
       return { project };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.projects.update_story',
+      title: 'Update a public campaign story',
+      description: 'Replace the description, ordered story sections and related links of a public project you can configure. Read tanduna.projects.get first: build expected from project.descriptionMarkdown, campaign.storySections and campaign.links, preserving null and array order. Pass the agreed replacement as content. Both complete snapshots are required; a stale snapshot rejects the save. New content has a combined 300000-byte UTF-8 text limit. Empty description, empty arrays or null metadata clear those fields. Story sections override the full description when present; the description still supplies the introduction. This does not change repository, license, cover, tasks or billing. After an uncertain result, read the saved story before retrying.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Public project slug.', 200),
+        expected: { ...campaignContentSchema(true), description: 'Complete prior snapshot from the latest project read; preserve saved bytes and null values.' },
+        content: { ...campaignContentSchema(), description: 'Complete replacement approved by the person. Text and array order are preserved.' },
+      }, ['projectSlug', 'expected', 'content']),
+      annotations: writeAnnotations({ destructive: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['projectSlug', 'expected', 'content']);
+      const parsed = parseUpdateProjectCampaignContentInput({ expected: input.expected, content: input.content });
+      return { campaign: await app.updateProjectCampaignContent(actorId, text(input.projectSlug, 'projectSlug', 200), parsed) };
     },
   },
   {

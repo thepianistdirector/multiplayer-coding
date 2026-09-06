@@ -35,12 +35,13 @@ export interface ProjectOverviewPresentationProps {
   channels: ChannelEntry[];
   connection: ComponentProps<typeof GitHubRepositoryConnection>['initialConnection'];
   canConnect: boolean;
+  canEditStory?: boolean;
   connectionEnabled: boolean;
   callbackStatus: string | null;
 }
 
 /** Resolved display data owns its host JSX locally; scoped reads stay in the server page. */
-export function ProjectOverviewPresentation({ project, signedIn, membershipRole, isPublic, memberCount, readinessLabel, openTasks, openTaskCount, openProposals, proposalCount, shownRuns, activeRunCount, runCount, shownPulls, pullCount, shownReleases, releaseCount, buildSlots, members, channels, connection, canConnect, connectionEnabled, callbackStatus }: ProjectOverviewPresentationProps) {
+export function ProjectOverviewPresentation({ project, signedIn, membershipRole, isPublic, memberCount, readinessLabel, openTasks, openTaskCount, openProposals, proposalCount, shownRuns, activeRunCount, runCount, shownPulls, pullCount, shownReleases, releaseCount, buildSlots, members, channels, connection, canConnect, canEditStory = false, connectionEnabled, callbackStatus }: ProjectOverviewPresentationProps) {
   const tasksHref = `/p/${project.slug}/tasks`;
   const proposalsHref = `/p/${project.slug}/proposals`;
   const publicHref = `/projects/${project.slug}`;
@@ -70,6 +71,7 @@ export function ProjectOverviewPresentation({ project, signedIn, membershipRole,
             <Link href={publicHref} className="td-btn td-btn-ghost td-btn-sm">
               {isPublic ? 'Public page' : 'About'}
             </Link>
+            {canEditStory ? <Link href={`/p/${project.slug}/story`} className="td-btn td-btn-sm">Edit story</Link> : null}
             {signedIn ? (
               <Link href={`/p/${project.slug}/proposals/new`} className="td-btn td-btn-sm">
                 <Icon name="plus" size={14} />

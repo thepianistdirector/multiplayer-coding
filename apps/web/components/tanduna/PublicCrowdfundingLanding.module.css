@@ -4,8 +4,8 @@
  * Imported by apps/web/app/page.tsx and the two landing-only components
  * (LandingCampaignStage, LandingCampaignArt). Global tokens and the shared
  * `.td-*` primitives in globals.css are untouched; these rules build the hero,
- * the project stage, concept artwork, the three-column explanation, the project
- * cards and the creator plans on top of them.
+ * the project stage, the project artwork frames, the three-column explanation,
+ * the project cards and the creator plans on top of them.
  *
  * Motion rules: every animated element is fully visible in its base style and the
  * keyframes only start from a hidden or offset state, so the global
@@ -615,79 +615,13 @@
   -webkit-backdrop-filter: blur(6px);
 }
 /*
- * Concept illustrations: one lit field per project so the four read as a set with
- * distinct light, the drawing filling the frame, and the first saved task as a
- * strip across the top.
+ * AI-generated reference images for the four prepared projects (see
+ * GeneratedCover): the frame stays the 16:9 art box; the shared cover fills it
+ * with the picture and its caption row. The image origin sits low, like the old
+ * drawing, so the card hover lifts the picture the same way.
  */
-.artConcept {
-  background:
-    radial-gradient(70% 85% at 18% 0%, rgba(76, 201, 162, 0.17), rgba(76, 201, 162, 0) 62%),
-    linear-gradient(180deg, #101216, #0a0b0d);
-}
-.artConcept[data-concept='island'] {
-  background:
-    radial-gradient(80% 90% at 50% 110%, rgba(76, 201, 162, 0.14), rgba(76, 201, 162, 0) 60%),
-    radial-gradient(60% 60% at 82% 0%, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 60%),
-    linear-gradient(180deg, #0f1318, #0a0b0d);
-}
-.artConcept[data-concept='motion'] {
-  background:
-    radial-gradient(70% 80% at 84% 0%, rgba(76, 201, 162, 0.15), rgba(76, 201, 162, 0) 60%),
-    radial-gradient(50% 60% at 10% 100%, rgba(232, 179, 60, 0.07), rgba(232, 179, 60, 0) 60%),
-    linear-gradient(180deg, #101216, #0a0b0d);
-}
-.artConcept[data-concept='sources'] {
-  background:
-    radial-gradient(70% 90% at 0% 30%, rgba(76, 201, 162, 0.13), rgba(76, 201, 162, 0) 60%),
-    radial-gradient(50% 50% at 100% 0%, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 60%),
-    linear-gradient(180deg, #111318, #0a0b0d);
-}
-.artConcept[data-concept='builder'] {
-  background:
-    radial-gradient(70% 80% at 100% 100%, rgba(76, 201, 162, 0.15), rgba(76, 201, 162, 0) 60%),
-    radial-gradient(50% 60% at 0% 0%, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 60%),
-    linear-gradient(180deg, #101216, #0a0b0d);
-}
-.artSvg {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
+.artGenerated img {
   transform-origin: 50% 60%;
-  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-.artStrip {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  top: 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 5px 9px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
-  background: rgba(15, 16, 17, 0.84);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  font-size: 11.5px;
-  color: var(--text-body);
-  min-width: 0;
-}
-.artStripLabel {
-  flex: none;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.artStripTitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* Interface illustration from saved tasks: a small tilted window on a lit field. */
 .artUi {
@@ -1290,7 +1224,7 @@
   transform: translateY(-2px);
   box-shadow: 0 40px 90px -50px rgba(0, 0, 0, 0.95);
 }
-.campaignCard:hover .artSvg {
+.campaignCard:hover .artGenerated img {
   transform: scale(1.03);
 }
 .campaignCard:hover .artWindow {
