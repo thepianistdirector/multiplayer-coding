@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "visible channel navigation and both registration links preserve conversation 1440",
+    "workspace Tanduna brand returns to landing 1440",
+    "visible channel navigation and both registration links preserve conversation 390",
+    "workspace Tanduna brand returns to landing 390",
+    "visible channel navigation and both registration links preserve conversation 320",
+    "workspace Tanduna brand returns to landing 320",
+    "MCP public login configuration200",
+    "MCP endpoint reachable and requests account login",
+    "tab icon served200"
+  ],
+  "errors": []
+}
