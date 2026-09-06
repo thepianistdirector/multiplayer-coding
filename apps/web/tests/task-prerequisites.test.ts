@@ -74,17 +74,17 @@ describe('ordinary recorded task prerequisites', () => {
     expect(prominent).toContain('href="/p/project/tasks/first"'); expect(prominent).toContain('Prepare the data format'); expect(prominent).toContain('Blocked'); expect(prominent).toContain('Ready'); expect(prominent).toContain('Unavailable prerequisite'); expect(prominent).toContain('Unknown');
     expect(prominent).not.toContain('href="/p/project/tasks/missing"'); expect(prominent).not.toContain(metadata.snapshotHash);
     expect(html).toContain('Wave 2'); expect(html).toContain('Second wave'); expect(html).toContain(metadata.snapshotHash);
-    expect(html).toContain('does not confirm prerequisites are satisfied or authorize implementation'); expect(metadata).toEqual(before);
+    expect(metadata).toEqual(before);
   });
 
   it('uses the public brief route for readable prerequisites and labels unqueried ones separately', () => {
     const html = renderToStaticMarkup(createElement(TaskPrerequisites, { taskIds: ['ready', 'partial'], prerequisites: [{ taskId: 'ready', title: 'Recorded prerequisite', status: 'DONE', read: 'available' }, { taskId: 'partial', title: null, status: null, read: 'not_loaded' }], taskHrefBase: '/projects/project/tasks' }));
-    expect(html).toContain('href="/projects/project/tasks/ready"'); expect(html).toContain('Done'); expect(html).toContain('not verification of completed work'); expect(html).toContain('lookup limit'); expect(html).toContain('Unknown'); expect(html).not.toContain('href="/projects/project/tasks/partial"');
+    expect(html).toContain('href="/projects/project/tasks/ready"'); expect(html).toContain('Done'); expect(html).toContain('Not checked'); expect(html).toContain('Unknown'); expect(html).not.toContain('href="/projects/project/tasks/partial"');
   });
 
   it('keeps list-card prerequisites honest when no metadata read was requested', () => {
     const html = renderToStaticMarkup(createElement(TaskPublicationStatus, { publication: metadata }));
-    expect(html).toContain('Open the task to check recorded statuses before starting.');
+    expect(html).toContain('3 prerequisites');
     expect(html).not.toContain('Recorded status: Ready');
   });
 });

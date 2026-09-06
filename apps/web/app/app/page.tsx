@@ -78,10 +78,7 @@ export default async function AppHome() {
         }
       />
       <main className="td-content td-content-wide">
-        <ContentTitle
-          title="Home"
-          sub={`Signed in as ${user.displayName}.`}
-        />
+        <ContentTitle title="Home" />
 
         <Group
           id="projects-title"
@@ -99,7 +96,6 @@ export default async function AppHome() {
           ) : (
             <Empty
               title="You are not in a public project yet."
-              body="Join one from Explore, or start your own."
               actions={
                 <>
                   <Link href="/explore" className="td-btn td-btn-sm td-btn-primary">
@@ -152,16 +148,16 @@ export default async function AppHome() {
               ))}
             </ul>
           ) : (
-            <Empty title="Nothing in your inbox." body="Notifications about your projects arrive here." />
+            <Empty title="Nothing in your inbox." />
           )}
         </Group>
 
         <Group
           id="runners-title"
-          title="Saved runner records"
+          title="Runners"
           count={runners.length}
           href="/app/runners"
-          hrefLabel="View runner records"
+          hrefLabel="All runners"
         >
           {runners.length > 0 ? (
             <ul className="td-list">
@@ -180,8 +176,7 @@ export default async function AppHome() {
             </ul>
           ) : (
             <Empty
-              title="Personal connector is upcoming."
-              body="Use a task’s saved Markdown brief with your own agent."
+              title="No runners yet."
               actions={
                 <Link href="/guide/work-with-your-agent" className="td-btn td-btn-sm">
                   Work with your agent

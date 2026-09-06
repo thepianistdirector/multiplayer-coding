@@ -51,9 +51,9 @@ function stateLine(task: SavedTask): string {
   if (task.status === 'DONE') return 'Done.';
   if (task.status === 'CANCELLED') return 'Cancelled.';
   if (task.status === 'READY') return 'Ready for a contributor.';
-  if (task.status === 'CLAIMED') return 'Claimed for coordination. No agent run is started by a claim.';
+  if (task.status === 'CLAIMED') return 'Claimed.';
   if (UNDERWAY.has(task.status)) return `${humanize(task.status)}.`;
-  return 'Backlog. You can claim it to coordinate the planned work.';
+  return 'Backlog. Claim it to take it on.';
 }
 
 function listWords(items: readonly string[]): string {
@@ -199,11 +199,11 @@ export default async function TaskPage({
               ) : null}
             </>
           }
-          sub={taskSummary.publication?.state === 'DRAFT' ? 'Draft task. Submit its plan for review before publication.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted plan. Publication follows review and approval of its exact poll option.' : stateLine(task)}
+          sub={taskSummary.publication?.state === 'DRAFT' ? 'Draft. Submit the plan for review to publish it.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted for review.' : stateLine(task)}
         />
 
         <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} prerequisites={prerequisites} taskHrefBase={`/p/${project.slug}/tasks`} /></div>
-        {frozen ? <p className="td-notice mt-4">Submitted task content and model instructions are frozen. Create a new task version and poll to change them.</p> : null}
+        {frozen ? <p className="td-notice mt-4">Submitted content is frozen. Create a new version to change it.</p> : null}
         <div className="td-split mt-6">
           <div>
             {canMaintain ? <Group id="publication-title" title="Task publication" flush>
@@ -239,7 +239,7 @@ export default async function TaskPage({
                   ))}
                 </ol>
               ) : (
-                <Empty align="start" title="No acceptance criteria saved." body="Ask a maintainer what done means before starting." />
+                <Empty align="start" title="No acceptance criteria saved." />
               )}
             </Group>
           </div>
@@ -267,7 +267,7 @@ export default async function TaskPage({
                 <TaskClaimForm action={claimAction} slug={project.slug} taskId={task.id} />
               ) : (
                 <p className="td-more !mt-0">
-                  {unpublished ? 'Claims open after task publication.' : !user ? (
+                  {unpublished ? 'Claims open after publication.' : !user ? (
                     <>
                       Nobody yet. <Link href="/auth/sign-in">Sign in</Link> and join the project to take it.
                     </>

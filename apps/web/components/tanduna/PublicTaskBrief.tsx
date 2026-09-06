@@ -119,11 +119,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
             Back to project
           </Link>
         </div>
-        <p className={styles.hint}>
-          {unpublished ? 'Unpublished task plan. Claims open after review and approval publish this task.' : inBacklog
-            ? 'Backlog task. Claim it in the workspace to coordinate the planned work.'
-            : 'Saved instructions for your agent. Claiming work is a separate step in the workspace.'}
-        </p>
+        {unpublished ? <p className={styles.hint}>Unpublished. Claims open after publication.</p> : null}
       </header>
 
       <div className="mb-6"><TaskPublicationStatus publication={publication ?? null} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>
@@ -197,7 +193,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
                 <code className={styles.mono}>{task.id}</code>
               </Fact>
               <Fact label="Wave" empty={!publication?.wave}>
-                {publication?.wave ? `${publication.wave.position}. ${publication.wave.name}` : 'Unassigned — no wave was recorded.'}
+                {publication?.wave ? `${publication.wave.position}. ${publication.wave.name}` : 'None'}
               </Fact>
               {publication?.roadmapPosition != null ? (
                 <Fact label="Roadmap position">{publication.roadmapPosition}</Fact>

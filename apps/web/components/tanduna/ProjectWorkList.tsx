@@ -45,7 +45,7 @@ export function taskReadiness(tasks: readonly TaskSummary[]): TaskReadiness {
   return counts;
 }
 
-const PLANNED_WAIT = 'claim a planned task to coordinate with the team; confirm readiness, repository and scope before implementation.';
+const PLANNED_WAIT = 'claim a planned task to take it on.';
 
 /**
  * One instruction that matches the saved state. Execution and delivery wording
@@ -55,36 +55,35 @@ const PLANNED_WAIT = 'claim a planned task to coordinate with the team; confirm 
 export function readinessHelp(r: TaskReadiness): string {
   if (r.open === 0) {
     return r.closed > 0
-      ? 'Every saved task is done or cancelled; nothing is open. New tasks appear when a maintainer creates them from approved proposals.'
-      : 'No tasks saved yet. They appear when a maintainer creates them from approved proposals.';
+      ? 'Every task is done or cancelled.'
+      : 'No tasks yet.';
   }
   if (r.ready > 0) {
     const rest = [
       r.underway > 0 ? `${plural(r.underway, 'task is', 'tasks are')} claimed or underway` : null,
       r.backlog > 0 ? `${plural(r.backlog, 'more task waits', 'more tasks wait')} in the backlog` : null,
     ].filter((part): part is string => part !== null);
-    return `${plural(r.ready, 'task is', 'tasks are')} marked Ready by a maintainer. Open one, check that its brief names the repository and scope, then deliver through that repository for the maintainer’s review. A brief reserves nothing.${rest.length > 0 ? ` ${rest.join('; ')}.` : ''}`;
+    return `${plural(r.ready, 'task is', 'tasks are')} ready. Open one and deliver through the repository.${rest.length > 0 ? ` ${rest.join('; ')}.` : ''}`;
   }
   if (r.underway > 0) {
     return `${plural(r.underway, 'task is', 'tasks are')} claimed or underway. ${
       r.backlog > 0
         ? `${plural(r.backlog, 'planned task waits', 'planned tasks wait')} in the backlog; ${PLANNED_WAIT}`
-        : 'Nothing further is planned yet.'
+        : 'Nothing else is planned yet.'
     }`;
   }
-  return `Every open task is still in the backlog. Review the plan and the saved briefs now; ${PLANNED_WAIT}`;
+  return `Every open task is still in the backlog; ${PLANNED_WAIT}`;
 }
 
 /** Short state line for a footnote: counts by state, or the reason nothing can be picked. */
 export function readinessSummary(r: TaskReadiness): string {
-  if (r.open === 0) return r.closed > 0 ? 'Nothing open; all saved tasks are done or cancelled.' : 'No tasks saved yet.';
+  if (r.open === 0) return r.closed > 0 ? 'All tasks done or cancelled.' : 'No tasks yet.';
   const parts = [
     r.ready > 0 ? `${r.ready} Ready` : null,
     r.underway > 0 ? `${r.underway} claimed or underway` : null,
     r.backlog > 0 ? `${r.backlog} planned` : null,
   ].filter((part): part is string => part !== null);
-  if (r.ready === 0 && r.underway === 0) return 'All planned; none marked Ready yet.';
-  return `${parts.join(', ')}.${r.ready === 0 && r.backlog === 0 ? ' None available to claim.' : ''}`;
+  return `${parts.join(', ')}.`;
 }
 
 /** Label for the one link to the task list, matching what a member can actually do there. */
@@ -122,7 +121,7 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
               <span>
                 {task.acceptanceCriteria.length > 0
                   ? plural(task.acceptanceCriteria.length, 'criterion', 'criteria')
-                  : 'No acceptance criteria'}
+                  : 'No criteria'}
               </span>
               <span>rev {task.revision}</span>
             </p>

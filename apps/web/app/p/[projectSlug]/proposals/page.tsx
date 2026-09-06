@@ -35,7 +35,7 @@ function phaseText(proposal: ProposalSummary): string {
     case 'DRAFT':
       return 'Draft';
     case 'DISCUSSION':
-      return 'In discussion, voting not opened';
+      return 'In discussion';
     case 'VOTING':
       return proposal.voteOpenedAt !== null ? `Voting since ${formatMoment(proposal.voteOpenedAt)}` : 'Voting open';
     default:
