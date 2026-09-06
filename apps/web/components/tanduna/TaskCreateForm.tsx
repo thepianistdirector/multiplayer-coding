@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
+import { useActionState, useEffect, useMemo, useRef } from 'react';
 import { guardFormAction } from '../../lib/conversation-form';
 import {
-  emptyTaskCreateValues, TASK_CREATE_LIMITS, taskCreateUncertain,
+  TASK_CREATE_LIMITS, taskCreateUncertain,
   type TaskCreateField, type TaskCreateState,
 } from '../../lib/task-create-form';
 import { SubmitButton } from './SubmitButton';
@@ -27,13 +27,14 @@ export function TaskCreateForm({ action, slug }: { action: TaskCreateAction; slu
     ...(await guarded(previous, data)), responseNumber: previous.responseNumber + 1,
   }), [guarded]);
   const [state, formAction, pending] = useActionState<ResponseState, FormData>(recoverable, { status: 'idle', responseNumber: 0 });
-  const [values, setValues] = useState(emptyTaskCreateValues);
   const summary = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (state.status !== 'idle') summary.current?.focus();
   }, [state]);
   const errors = state.status === 'invalid' ? state.errors : [];
 
+  // Keep browser-entered values intact while the server-rendered form hydrates.
+  // Each completed action remounts from its submitted values for error recovery.
   return (
     <form key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
       <input type="hidden" name="slug" value={slug} />
@@ -54,13 +55,9 @@ export function TaskCreateForm({ action, slug }: { action: TaskCreateAction; slu
           const error = errors.find((item) => item.field === field)?.message;
           const describedBy = [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
           const shared = {
-            id, name: field, value: values[field], required: !optional,
+            id, name: field, defaultValue: state.status === 'idle' ? '' : state.values[field], required: !optional,
             maxLength: TASK_CREATE_LIMITS[field], className: 'td-input w-full',
             'aria-invalid': error ? true as const : undefined, 'aria-describedby': describedBy,
-            onChange: (event: { currentTarget: { value: string } }) => {
-              const value = event.currentTarget.value;
-              setValues((current) => ({ ...current, [field]: value }));
-            },
           };
           return <div className="grid gap-2" key={field}>
             <label className="td-label" htmlFor={id}>{label}</label>
