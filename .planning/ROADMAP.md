@@ -2329,7 +2329,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Dependencies:** T066. **Owned resource:** core-data. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** Accepted bounded backend: verified nullable public usernames preserve existing visibility/roles; fixed-organization native creation/replay is covered. Reproduced file quota-await membership-removal race is closed before mutation with durable staging preservation. Root/independent26file/49PGincl24RLS and types/lint pass; full618file/842PG matrix passes. T129 rendered controls and OAuth/recovery are still in progress; no hosted write claim.
+**Current evidence:** Accepted bounded backend: verified nullable public usernames preserve existing visibility/roles; fixed-organization native creation/replay is covered. Reproduced file quota-await membership-removal race is closed before mutation with durable staging preservation. Root/independent26file/49PGincl24RLS and types/lint pass; full618file/842PG matrix passes. T129 rendered controls and OAuth/recovery have bounded local acceptance; hosted writes remain untested.
 
 **Owned paths / expected outputs:**
 
