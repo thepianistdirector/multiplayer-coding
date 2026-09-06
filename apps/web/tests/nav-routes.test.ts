@@ -35,6 +35,5 @@ test('filesystem still exposes the handmade product slices', () => {
   expect(routes.some((route) => route.startsWith('/admin'))).toBe(false);
   expect(routes.some((route) => route.startsWith('/manage'))).toBe(false);
   expect(routes).not.toContain('/search');
-  expect(routes).not.toContain('/pricing');
   expect(routes).not.toContain('/onboarding');
 });

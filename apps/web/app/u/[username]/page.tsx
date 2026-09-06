@@ -9,6 +9,7 @@ import { Tag } from '../../../components/tanduna/Tag';
 import { currentActor } from '../../../lib/actor';
 import { getApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
+import { PROFILE_SETTINGS_PATH, safeLinkHref } from '../../../lib/profile-form';
 import { getPublicProfile } from '../../../lib/scoped';
 
 export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
@@ -17,6 +18,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
   const app = await getApp();
   const profile = await loadOrNotFound(() => getPublicProfile(app, username));
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
+  const own = user?.username === profile.username;
 
   return (
     <SiteFrame viewer={viewer}>
@@ -46,10 +48,63 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
                   ) : null}
                 </>
               }
-              tags={user?.username === profile.username ? <Tag tone="accent">Your profile</Tag> : undefined}
+              tags={own ? <Tag tone="accent">Your profile</Tag> : undefined}
+              actions={
+                own ? (
+                  <Link href={PROFILE_SETTINGS_PATH} className="td-btn td-btn-sm">
+                    Edit
+                  </Link>
+                ) : undefined
+              }
             />
           </div>
         </header>
+
+        <Group id="skills-title" title="Skills" count={profile.skills.length}>
+          {profile.skills.length > 0 ? (
+            <ul className="td-tags m-0 list-none p-0 pt-1">
+              {profile.skills.map((skill) => (
+                <li
+                  key={skill.id}
+                  className="td-tag h-auto whitespace-normal py-1 leading-snug [overflow-wrap:anywhere]"
+                  data-dot="false"
+                >
+                  {skill.name}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty title="No skills listed." align="start" />
+          )}
+        </Group>
+
+        <Group id="links-title" title="Links" count={profile.links.length}>
+          {profile.links.length > 0 ? (
+            <ul className="td-list">
+              {profile.links.map((link) => {
+                const href = safeLinkHref(link.url);
+                return (
+                  <li key={link.id} className="td-row">
+                    <Icon name="external" className="shrink-0 text-[var(--text-muted)]" />
+                    <div className="td-row-main">
+                      {href ? (
+                        <a href={href} rel="nofollow noreferrer" className="td-row-title">
+                          {link.label}
+                          <span className="sr-only"> (external link)</span>
+                        </a>
+                      ) : (
+                        <span className="td-row-title">{link.label}</span>
+                      )}
+                      <p className="m-0 break-all text-[12.5px] text-[var(--text-secondary)]">{link.url}</p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <Empty title="No links listed." align="start" />
+          )}
+        </Group>
 
         <Group id="public-projects-title" title="Public projects" count={profile.projects.length}>
           {profile.projects.length > 0 ? (

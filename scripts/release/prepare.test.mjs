@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { gunzipSync } from 'node:zlib';
-import { committedReader, loadYaml, planRelease, prepareRelease, validateOutput, assertTransferLimits } from './prepare-lib.mjs';
+import { committedReader, loadYaml, planRelease, prepareRelease, validateOutput, assertTransferLimits, baselineDelta } from './prepare-lib.mjs';
 
 const sourceRepo = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: sourceRepo, encoding: 'utf8' }).trim();
@@ -60,6 +60,28 @@ before(() => {
   fs.symlinkSync(path.join(sourceRepo, 'node_modules'), path.join(repo, 'node_modules'), 'dir');
 });
 after(() => { if (sandbox) fs.rmSync(sandbox, { recursive: true, force: true }); });
+
+test('historical comparison accounts for reviewed non-web security paths and still rejects unknown siblings', () => {
+  const local = path.join(sandbox, 'non-web-history'); fs.mkdirSync(local);
+  const localGit = (...args) => execFileSync('git', ['-c', 'user.name=Release Tool Fixture', '-c', 'user.email=release-fixture@example.invalid', ...args], { cwd: local, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  localGit('-c', 'init.defaultBranch=fixture', 'init'); localGit('commit', '--allow-empty', '-m', 'Synthetic baseline');
+  const baseline = localGit('rev-parse', 'HEAD').trim();
+  const paths = ['apps/edge/src/api.ts', 'apps/edge/src/events.ts', 'crates/codex-adapter/src/lib.rs', 'crates/runner-cli/src/main.rs', 'crates/runner-core/src/engine.rs', 'crates/runner-core/src/tests.rs'];
+  for (const name of paths) { const target = path.join(local, name); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, 'synthetic non-web fixture\n'); }
+  localGit('add', '.'); localGit('commit', '-m', 'Reviewed non-web paths');
+  const accepted = localGit('rev-parse', 'HEAD').trim();
+  const comparison = baselineDelta(committedReader(local, accepted), [], baseline);
+  assert.equal(comparison.status, 'COMPARED'); assert.equal(comparison.changes.length, paths.length);
+  assert.deepEqual(comparison.changes.map(row => row.source).sort(), paths.sort());
+  assert(comparison.changes.every(row => row.disposition === 'reviewed edge or Rust surface excluded from web deployment'));
+  for (const name of ['apps/edge/src/unreviewed.ts', 'crates/runner-core/new-config.toml', 'apps/web/middleware.ts']) {
+    const target = path.join(local, name); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, 'unknown boundary\n');
+    localGit('add', name); localGit('commit', '-m', 'Unknown boundary fixture');
+    const current = localGit('rev-parse', 'HEAD').trim();
+    assert.throws(() => baselineDelta(committedReader(local, current), [], accepted), /Unaccounted committed delta/);
+    fs.unlinkSync(target); localGit('add', name); localGit('commit', '-m', 'Remove unknown fixture');
+  }
+});
 
 test('clean committed tree packages the full dependency closure and all five transformations', () => {
   const report = prepareRelease({ cwd: repo, commit, out: output('clean') });

@@ -176,7 +176,7 @@ describe('ordinary conversation return destination', () => {
     const channel = app.db.channels.find((item) => item.projectId === project.id)!;
     state.actor = observer;
     const html = renderToStaticMarkup(await ChannelPage({ params: Promise.resolve({ projectSlug: project.slug, channelId: channel.id }) }));
-    expect(html).toContain('Your role can read this conversation but cannot post.');
+    expect(html).toContain('can read this conversation but not post.');
     expect(html).toContain('Observer');
     expect(html).not.toContain('Join and return to conversation');
     expect(html).not.toContain('name="body"');

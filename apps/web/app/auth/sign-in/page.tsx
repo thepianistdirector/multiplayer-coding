@@ -66,7 +66,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       title="Sign in to Tanduna"
       lede={
         mode === 'supabase'
-          ? 'Join projects, discuss and vote, and take tasks with your own coding agent.'
+          ? 'Welcome back.'
           : 'Local review server. Only seeded accounts can sign in here.'
       }
       footer={

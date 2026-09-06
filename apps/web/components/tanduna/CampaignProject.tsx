@@ -15,14 +15,15 @@ import { Avatar } from './Avatar';
 import { CampaignCapacityPreview } from './CampaignCapacityPreview';
 import { ProjectScene, projectArt } from './DiscoveryCampaigns';
 import { Empty } from './Empty';
-import { GENERATED_COVER_NOTE, GeneratedCover, generatedCover } from './GeneratedCover';
+import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
-import { PlainMarkdown, markdownBodyText } from './PlainMarkdown';
+import { InlineMarkdown, PlainMarkdown, markdownBodyText } from './PlainMarkdown';
+import { PlanMeter } from './PlanMeter';
+import { planProgress } from '../../lib/landing-campaigns';
 import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { StatusDot, StatusTag, Tag } from './Tag';
 import { mediaPreviewUrl, type ProjectMedia } from '../../lib/project-media-form';
 import {
-  CROWDFUNDING_REQUIREMENT,
   CROWDFUNDING_STATE,
   REPOSITORY_NOT_RECORDED,
   humanize,
@@ -32,7 +33,6 @@ import {
   isPublicProject,
   kindLabel,
   licenseLabel,
-  participationLabel,
   plural,
   roleLabel,
   roleRank,
@@ -157,19 +157,19 @@ export function CampaignProject({
       <header className={styles.hero}>
         <div className={styles.heroCopy}>
           <div className={styles.tags}>
-            <Tag tone={isPublic ? 'success' : 'muted'}>{visibilityLabel(project.visibility)}</Tag>
+            {isPublic ? null : <Tag tone="muted">{visibilityLabel(project.visibility)}</Tag>}
             <Tag dot={false}>{kindLabel(project.kind)}</Tag>
             {isPublic ? <Tag tone="warning">{CROWDFUNDING_STATE}</Tag> : null}
           </div>
           <p className={styles.address}>tanduna / {project.slug}</p>
           <h1>{project.name}</h1>
           <p className={styles.tagline}>{project.tagline}</p>
-          {storyExcerpt !== project.tagline ? <p className={styles.heroStory}>{storyExcerpt}</p> : null}
+          {storyExcerpt !== project.tagline ? <p className={styles.heroStory}><InlineMarkdown text={storyExcerpt} /></p> : null}
           <div className={styles.actions}>
             {actions}
             {isPublic && capacityProposal ? (
               <a href="#capacity-title" className="td-btn td-btn-ghost td-btn-lg">
-                {capacityAvailable ? 'Try capacity preview' : 'Read proposal alternatives'}
+                Read the open poll
               </a>
             ) : null}
           </div>
@@ -200,45 +200,30 @@ export function CampaignProject({
               {cover ? <GeneratedCover cover={cover} priority /> : art ? <ProjectScene {...art} /> : null}
             </div>
           )}
-          <p className={styles.heroCaption}>
-            {uploadedCover
-              ? [
-                  uploadedCover.isReference ? 'Concept reference chosen by the maintainers, not a product screenshot.' : 'Cover image chosen by the maintainers.',
-                  uploadedCover.caption.trim(),
-                ]
-                  .filter((part) => part.length > 0)
-                  .join(' ')
-              : cover
-                ? GENERATED_COVER_NOTE
-                : 'Concept illustration of the project theme, not a product screenshot.'}
-          </p>
+          {uploadedCover && (uploadedCover.isReference || uploadedCover.caption.trim()) ? (
+            <p className={styles.heroCaption}>
+              {uploadedCover.isReference ? <Tag tone="muted" dot={false}>Reference</Tag> : null}
+              {uploadedCover.caption.trim() ? <span>{uploadedCover.caption}</span> : null}
+            </p>
+          ) : null}
         </div>
 
-        <aside className={styles.snapshot} aria-label="Project snapshot">
-          <span className={styles.snapshotLabel}>Project snapshot</span>
+        <aside className={styles.snapshot} aria-label="Plan progress">
+          <PlanMeter plan={planProgress(tasks)} size="lg" />
           <dl>
             <div>
-              <dt>Open proposals</dt>
-              <dd>{openProposals.length}</dd>
+              <dt>Contributors</dt>
+              <dd>{members.length}</dd>
             </div>
             <div>
-              <dt>Unfinished tasks</dt>
-              <dd>{openTasks.length}</dd>
+              <dt>Open decisions</dt>
+              <dd>{openProposals.length}</dd>
             </div>
             <div>
               <dt>Releases</dt>
               <dd>{releases.length}</dd>
             </div>
-            <div>
-              <dt>Members</dt>
-              <dd>{members.length}</dd>
-            </div>
           </dl>
-          <p>
-            {isPublic
-              ? 'Current project records, not funds, commitments or progress. Token crowdfunding has not opened for this project.'
-              : 'These counts come from the current project records.'}
-          </p>
         </aside>
       </header>
 
@@ -248,12 +233,7 @@ export function CampaignProject({
             <div className={styles.sectionHeading}>
               <span>{sectionNumber('story')}</span>
               <div>
-                <h2 id="story-title">{isPublic ? 'The project story' : 'About this project'}</h2>
-                <p>
-                  {isPublic
-                    ? 'Why this work exists and where people and their agents could help. A plan, not finished software.'
-                    : 'The project description.'}
-                </p>
+                <h2 id="story-title">{isPublic ? 'The story' : 'About this project'}</h2>
               </div>
             </div>
             {sections.length > 0 ? (
@@ -293,89 +273,38 @@ export function CampaignProject({
               <div className={styles.sectionHeading}>
                 <span>{sectionNumber('help')}</span>
                 <div>
-                  <h2 id="help-title">How you can help</h2>
-                  <p>
-                    Join for free to discuss the plan. Voting follows each poll’s published rules. {CROWDFUNDING_REQUIREMENT}
-                  </p>
+                  <h2 id="help-title">How to help</h2>
                 </div>
               </div>
               <ul className={styles.paths}>
-                {readyTasks.length > 0 ? (
-                  <li className={styles.path}>
-                    <h3>Take a task, bring your agents</h3>
-                    <p>
-                      Pick a ready task, read its acceptance criteria and saved revision, and hand the work to your own
-                      coding agent. Maintainers review what comes back.
-                    </p>
-                    <Link href={tasksHref} className={styles.pathLink}>
-                      Browse {plural(readyTasks.length, 'ready task')}
-                      <Icon name="arrow-right" size={14} />
-                    </Link>
-                    <p className={styles.pathNote}>
-                      Download the brief, then claim the task in the workspace to coordinate with the team.
-                      {backlogTasks.length > 0
-                        ? ` ${plural(backlogTasks.length, 'further task is', 'further tasks are')} still in the backlog.`
-                        : ''}
-                    </p>
-                  </li>
-                ) : (
-                  <li className={styles.path}>
-                    <h3>Review the planned work</h3>
-                    <p>
-                      {backlogTasks.length > 0
-                        ? `${plural(backlogTasks.length, 'saved task is', 'saved tasks are')} in the backlog: plans you can read and claim to coordinate with the team.`
-                        : unpublishedTasks.length === openTasks.length && unpublishedTasks.length > 0
-                          ? 'These tasks are awaiting publication. Maintainers must complete review and poll approval before collaborators can claim them.'
-                          : openTasks.length > 0
-                          ? 'No task is marked ready yet. Read the unfinished tasks to see the shape of the work.'
-                          : 'No tasks have been saved yet. The story and proposals describe the work so far.'}
-                    </p>
-                    <Link href={tasksHref} className={styles.pathLink}>
-                      {backlogTasks.length > 0
+                <li className={styles.path}>
+                  <h3>Take a task</h3>
+                  <p>Pick a task, hand its brief to your coding agent, open a pull request.</p>
+                  <Link href={tasksHref} className={styles.pathLink}>
+                    {readyTasks.length > 0
+                      ? `Browse ${plural(readyTasks.length, 'ready task')}`
+                      : backlogTasks.length > 0
                         ? `Read ${plural(backlogTasks.length, 'planned task')}`
                         : 'See the task list'}
-                      <Icon name="arrow-right" size={14} />
-                    </Link>
-                    <p className={styles.pathNote}>
-                      Download a planning brief. Confirm readiness, repository and scope before starting implementation.
-                    </p>
-                  </li>
-                )}
+                    <Icon name="arrow-right" size={14} />
+                  </Link>
+                </li>
                 <li className={styles.path}>
                   <h3>Steer the direction</h3>
-                  <p>
-                    Members discuss alternatives, compare saved estimates and vote. Maintainers decide what becomes a
-                    task.
-                  </p>
+                  <p>Discuss the alternatives, compare estimates and vote. Maintainers decide.</p>
                   <Link href={proposalsHref} className={styles.pathLink}>
                     {openProposals.length > 0
                       ? `Read ${plural(openProposals.length, 'open proposal')}`
                       : 'See proposals'}
                     <Icon name="arrow-right" size={14} />
                   </Link>
-                  <p className={styles.pathNote}>
-                    {membershipLabel
-                      ? 'Check each poll for your eligibility and voting power.'
-                      : 'Join for free to take part; each poll shows voting eligibility.'}
-                  </p>
                 </li>
                 <li className={styles.path} data-planned="true">
                   <div className={styles.pathHead}>
                     <h3>Pledge agent capacity</h3>
-                    <Tag tone="muted">Upcoming</Tag>
+                    <Tag tone="info">Soon</Tag>
                   </div>
-                  <p>
-                    A future work allowance backed by your own agent capacity, valued in API-equivalent dollars.
-                  </p>
-                  {capacityProposal ? (
-                    <a href="#capacity-title" className={styles.pathLink}>
-                      {capacityAvailable ? 'Try the theoretical capacity preview' : 'Read proposal alternatives'}
-                      <Icon name="arrow-right" size={14} />
-                    </a>
-                  ) : null}
-                  <p className={styles.pathNote}>
-                    Pledging is not available yet. The preview does not transfer money or run work.
-                  </p>
+                  <p>A work allowance backed by your own agent capacity.</p>
                 </li>
               </ul>
             </section>
@@ -386,8 +315,7 @@ export function CampaignProject({
               <div className={styles.sectionHeading}>
                 <span>{sectionNumber('capacity')}</span>
                 <div>
-                  <h2 id="capacity-title">Explore one proposed direction</h2>
-                  <p>Compare a theoretical capacity with one alternative from a current proposal.</p>
+                  <h2 id="capacity-title">Next decision</h2>
                 </div>
               </div>
               {capacityProposal ? (
@@ -399,29 +327,38 @@ export function CampaignProject({
                     </div>
                     <h3>{capacityProposal.proposal.title}</h3>
                     {capacityProposal.proposal.body.trim() ? <p>{capacityProposal.proposal.body}</p> : null}
-                    <p className={styles.alternativeNote}>
-                      The choices below are alternatives within this proposal. They are not approved roadmap items or a
-                      sequence of milestones, and a saved recommendation is advisory.
-                    </p>
                   </div>
-                  <div className={styles.capacityPreview}>
-                    <CampaignCapacityPreview
-                      options={capacityProposal.options}
-                      recommendation={capacityProposal.proposal.advisory}
-                    />
-                  </div>
+                  {capacityAvailable ? (
+                    <div className={styles.capacityPreview}>
+                      <CampaignCapacityPreview
+                        options={capacityProposal.options}
+                        recommendation={capacityProposal.proposal.advisory}
+                      />
+                    </div>
+                  ) : (
+                    <ul className={styles.rows}>
+                      {capacityProposal.options.map((option) => (
+                        <li key={option.key}>
+                          <StatusDot kind="proposal" status={capacityProposal.proposal.status} />
+                          <div>
+                            <b>{option.label}</b>
+                            {option.explanation.trim() ? <p>{option.explanation}</p> : null}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <Link
                     href={`/p/${project.slug}/proposals/${capacityProposal.proposal.id}`}
                     className={styles.inlineLink}
                   >
-                    Open the proposal and conversation
+                    Open the poll
                     <Icon name="arrow-right" size={14} />
                   </Link>
                 </div>
               ) : (
                 <Empty
-                  title="No structured capacity preview yet."
-                  body="A preview appears when an open proposal records alternatives and their planning estimates."
+                  title="No open poll yet."
                   actions={
                     <Link href={proposalsHref} className="td-btn td-btn-sm">
                       View proposals
@@ -436,8 +373,7 @@ export function CampaignProject({
             <div className={styles.sectionHeading}>
               <span>{sectionNumber('activity')}</span>
               <div>
-                <h2 id="activity-title">Ideas becoming work</h2>
-                <p>Current proposals, tasks and releases from the saved project records.</p>
+                <h2 id="activity-title">Activity</h2>
               </div>
             </div>
 
@@ -461,13 +397,13 @@ export function CampaignProject({
                   ))}
                 </ul>
               ) : (
-                <p className={styles.emptyLine}>Nothing open right now. Members can propose a direction in the workspace.</p>
+                <p className={styles.emptyLine}>Nothing open.</p>
               )}
             </div>
 
             <div className={styles.activityBlock}>
               <div className={styles.blockHead}>
-                <h3>Unfinished tasks</h3>
+                <h3>Open tasks</h3>
                 <span>
                   {openTasks.length}
                   {openTasks.length > 0 ? ` · ${readyTasks.length} ready · ${backlogTasks.length} in backlog${unpublishedTasks.length ? ` · ${unpublishedTasks.length} awaiting publication` : ''}` : ''}
@@ -483,8 +419,7 @@ export function CampaignProject({
                         <Link href={taskHref(task.id)}>{task.title}</Link>
                         <TaskPublicationStatus publication={task.publication ?? null} />
                         <p>
-                          {plural(task.acceptanceCriteria.length, 'acceptance criterion', 'acceptance criteria')} · revision{' '}
-                          {task.revision}
+                          {plural(task.acceptanceCriteria.length, 'criterion', 'criteria')} · rev {task.revision}
                         </p>
                       </div>
                       <StatusTag kind="task" status={taskWorkStatus(task.status, task.publication)} />
@@ -495,7 +430,7 @@ export function CampaignProject({
                 <p className={styles.emptyLine}>
                   {closedTasks > 0
                     ? `${plural(closedTasks, 'task')} completed or cancelled.`
-                    : 'No tasks have been opened yet.'}
+                    : 'No tasks yet.'}
                 </p>
               )}
             </div>
@@ -520,7 +455,7 @@ export function CampaignProject({
                   ))}
                 </ul>
               ) : (
-                <p className={styles.emptyLine}>No release has been published yet.</p>
+                <p className={styles.emptyLine}>No releases yet.</p>
               )}
             </div>
           </section>
@@ -545,7 +480,7 @@ export function CampaignProject({
                 <dd>{kindLabel(project.kind)}</dd>
               </div>
               <div>
-                <dt>Declared license</dt>
+                <dt>License</dt>
                 <dd>{licenseLabel(project.licenseSpdx)}</dd>
               </div>
               {isPublic ? (
@@ -555,29 +490,20 @@ export function CampaignProject({
                     <dd>{repository ? <a href={repository.htmlUrl} className="break-all underline underline-offset-4 hover:text-[var(--accent-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{repository.fullName}</a> : REPOSITORY_NOT_RECORDED}</dd>
                   </div>
                   {repository ? <div>
-                    <dt>Observed repository license</dt>
+                    <dt>Repository license</dt>
                     <dd>{repository.licenseSpdx ?? 'Not detected'}</dd>
                   </div> : null}
-                  <div>
-                    <dt>Token crowdfunding</dt>
-                    <dd>{CROWDFUNDING_STATE}</dd>
-                  </div>
                 </>
               ) : null}
-              <div>
-                <dt>Participation</dt>
-                <dd>{participationLabel(project)}</dd>
-              </div>
               <div>
                 <dt>Category</dt>
                 <dd>{project.category || 'Not set'}</dd>
               </div>
               <div>
-                <dt>Project status</dt>
+                <dt>Status</dt>
                 <dd>{humanize(project.status)}</dd>
               </div>
             </dl>
-            {isPublic ? <p className={styles.factNote}>{CROWDFUNDING_REQUIREMENT}</p> : null}
           </section>
 
           <section className={styles.people} aria-labelledby="people-title">

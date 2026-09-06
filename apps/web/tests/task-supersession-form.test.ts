@@ -265,8 +265,8 @@ describe('ordinary planning task supersession form', () => {
       React.createElement(PublicTaskBrief, { project, task: saved, publication }),
     );
     expect(page).toContain('Original preserved instructions.');
-    expect(page).toContain('Legacy task · Unreviewed');
-    expect(page).toContain('unavailable to claim');
+    expect(page).toContain('<span>Unreviewed</span>');
+    expect(page).toContain('Unavailable to claim');
     expect(page).not.toContain('Claiming work is a separate step');
   });
   it('uses publication display state instead of Ready on a draft or submitted public detail', () => {
@@ -275,7 +275,7 @@ describe('ordinary planning task supersession form', () => {
       const html = renderToStaticMarkup(React.createElement(PublicTaskBrief, { project, task, publication: { ...publication, state } }));
       expect(html).toContain(`>${label}</span>`);
       expect(html).not.toContain('>Ready</span>');
-      expect(html).toContain('Claims open after review and approval');
+      expect(html).toContain('Claims open after publication.');
       expect(html).not.toContain('to claim or release work.');
     }
   });

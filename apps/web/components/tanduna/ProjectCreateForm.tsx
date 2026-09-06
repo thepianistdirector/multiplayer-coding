@@ -9,7 +9,6 @@ import {
   CATEGORY_MAX,
   CREATOR_PLAN_LINES,
   CREATOR_PLAN_STATUS,
-  CROWDFUNDING_PREREQUISITE,
   KINDS,
   LICENSE_MAX,
   NAME_MAX,
@@ -58,14 +57,14 @@ type ProjectAction = (state: ProjectFormState, formData: FormData) => Promise<Pr
 
 const VISIBILITY_HELP: Record<string, string> = {
   PUBLIC:
-    'Listed in Explore with a public page. Anyone can read it and join for free. Needs a public repository. Public is a visibility, not a license or a token campaign.',
-  UNLISTED: 'Not listed in Explore. Members and invited people can open it. Public or private repository.',
-  PRIVATE: 'Members and invited people only. Not listed in Explore. Public or private repository.',
+    'Listed in Explore. Anyone can read it and join for free. Needs a public repository.',
+  UNLISTED: 'Not listed in Explore. Members and invited people can open it.',
+  PRIVATE: 'Members and invited people only.',
 };
 
 const KIND_HELP: Record<string, string> = {
   OPEN_SOURCE:
-    'Code you intend to publish under an open license. MIT is recorded unless you name another under More details; the declared license is not read from the repository.',
+    'Code published under an open license. MIT unless you name another under More details.',
   COMMUNITY_JAM: 'A community build, for example for a jam.',
   PRIVATE_COMMERCIAL: 'A commercial product built by a company or startup.',
 };
@@ -642,7 +641,6 @@ export function ProjectCreateForm({
                   <span className="td-details-note">free during beta</span>
                 </summary>
                 <div className="td-details-body grid gap-3">
-                  <p className="m-0 text-[13px] leading-[1.5] text-[var(--text-secondary)]">{CROWDFUNDING_PREREQUISITE}</p>
                   <ul className="m-0 grid gap-1 pl-4 text-[13px] leading-[1.5] text-[var(--text-secondary)]">
                     {CREATOR_PLAN_LINES.map((line) => (
                       <li key={line}>{line}</li>
@@ -731,8 +729,7 @@ export function ProjectCreateForm({
           </p>
         ) : (
           <p className="td-hint !mt-0">
-            You become the owner; the project starts with four channels and records {selected?.fullName} as its
-            repository.
+            You become the owner. {selected?.fullName} is recorded as the repository.
           </p>
         )}
       </div>

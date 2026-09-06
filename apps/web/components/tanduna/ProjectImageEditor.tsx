@@ -666,7 +666,7 @@ export function ProjectImageEditor({
           </span>
         </div>
         <p className="td-hint !mt-0">
-          Still PNG, JPEG or WebP, up to {formatBytes(IMAGE_MAX_BYTES)} each. Alt text is required for every image before
+          PNG, JPEG or WebP, up to {formatBytes(IMAGE_MAX_BYTES)} each. Alt text is required for every image before
           saving.
         </p>
         <p id="media-reload-hint" className="td-hint !mt-0">

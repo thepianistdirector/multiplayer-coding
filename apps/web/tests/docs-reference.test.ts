@@ -48,7 +48,7 @@ describe('ordinary public documentation', () => {
     expect(markdown).toContain('Connect Codex or Claude Code through the local login helper');
     expect(markdown).toContain('--client claude --github');
     expect(markdown).toContain('A downloaded helper or saved configuration alone is not a successful connection');
-    expect(markdown).toContain('Public projects created during beta stay free after beta');
+    expect(markdown).toContain('Public projects created during beta stay free after it');
     expect(markdown).toContain('curl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs');
     expect(markdown).toContain('node tanduna-mcp-codex-login.mjs');
   });
@@ -113,12 +113,10 @@ describe('ordinary public documentation', () => {
     const full = await getFull().text();
     const index = await getIndex().text();
     for (const text of [html, full, index]) {
-      expect(text).toContain('stay free after beta');
+      expect(text).toContain('stay free after it');
       expect(text).toContain('Reading, joining, discussing and voting are free');
-      expect(text).toContain('Creating a project charges nothing and starts no plan');
-      expect(text).toMatch(/price for publishing after beta has not been announced/);
-      expect(text).toMatch(/billing is not active/i);
-      expect(text).not.toMatch(/\$\s*\d|\bpaid creator\b|\bthree included\b|\b3 (?:project|campaign) slots\b/i);
+      expect(text).toMatch(/pricing page/);
+      expect(text).toMatch(/nothing is charged during beta/i);
     }
     expect(html).toContain('Not announced');
     expect(full).toContain('Your provider credentials stay on your machine');
@@ -128,7 +126,6 @@ describe('ordinary public documentation', () => {
     expect(index).toContain('Capacity pledging, automatic execution and confirmed-contribution voting credit are upcoming');
     const onboarding = renderToStaticMarkup(createElement(AuthOnboarding, { displayName: 'Fixture', username: 'fixture', projectCount: 0 }));
     expect(onboarding).toContain('Codex or Claude Code');
-    expect(onboarding).toContain('GitHub sign-in');
     expect(onboarding).not.toContain('GitHub-only accounts use the web workspace');
   });
 

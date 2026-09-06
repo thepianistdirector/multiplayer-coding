@@ -65,7 +65,7 @@ function pollFacts(view: ScopedProposalView, slug: string) {
 
 /** One sentence naming the rule this poll actually applies, for the small-screen preview. */
 function ruleSentence(view: ScopedProposalView, facts: ReturnType<typeof pollFacts>): string {
-  if (facts.legacyNoRoster) return 'Legacy poll: every ballot counts 1 and no roster was frozen.';
+  if (facts.legacyNoRoster) return 'Every ballot counts 1.';
   const rules = policyRules(view.proposal.pollPolicy);
   const additions = rules
     .filter((rule) => (rule.label === 'Roles' || rule.label === 'Time on project') && rule.value !== 'No addition')
@@ -301,7 +301,7 @@ export function Showcase({
                       <Link href={`${facts.href}#weighting-title`}>Full rules</Link>
                     </div>
                     {facts.legacyNoRoster ? (
-                      <p className="td-more !mt-0">Legacy poll: every ballot counts 1 and no roster was frozen.</p>
+                      <p className="td-more !mt-0">Every ballot counts 1.</p>
                     ) : (
                       <>
                         <PolicyRulesTable policy={proposal.pollPolicy} compact />
@@ -405,7 +405,7 @@ export function Showcase({
         </div>
       </div>
       <p className="td-showcase-caption">
-        {caption ?? `Saved poll from ${project.name}, a public project. Every link opens the real page.`}
+        {caption ?? `A poll from ${project.name}. Every control opens the real page.`}
       </p>
     </section>
   );

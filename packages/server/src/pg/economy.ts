@@ -23,7 +23,6 @@ import type {
   JamTrack,
   LedgerEntry,
   Release,
-  Task,
 } from '../models.js';
 import type {
   JamDetailView,
@@ -37,6 +36,8 @@ import type {
 } from '../query-types.js';
 import { resolveProjectCampaignContent } from '../project-campaign.js';
 import { toJamSummary, toReleaseSummary, toTaskSummary } from '../query-types.js';
+import { mapTask } from './governance.js';
+import { publicationSummaries } from './task-publications.js';
 import {
   asEpoch,
   findOrgMemberRole,
@@ -566,11 +567,15 @@ export async function listPublicProjectOverview(
     const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
     const tasks = await tx.query('SELECT * FROM tasks WHERE project_id = $1', [project.id]);
     const releases = await tx.query('SELECT * FROM releases WHERE project_id = $1', [project.id]);
-    const mappedTasks = (tasks.rows as Record<string, unknown>[]).map(mapTaskRow);
+    const mappedTasks = (tasks.rows as Record<string, unknown>[]).map(mapTask);
     const names = await loadPublicProfiles(tx, mappedTasks.flatMap((task) => task.claim ? [task.claim.userId] : []));
+    const publications = await publicationSummaries(tx, project.id);
     return {
       project,
-      tasks: mappedTasks.map((task) => toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined)),
+      tasks: mappedTasks.map((task) => ({
+        ...toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined),
+        ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
+      })),
       releases: (releases.rows as Record<string, unknown>[]).map((row) =>
         toReleaseSummary(mapRelease(row)),
       ),
@@ -648,29 +653,6 @@ function mapRelease(row: Record<string, unknown>): Release {
     tag: asText(row.tag, 'tag'),
     body: asText(row.body, 'body'),
     createdAt: asEpoch(row.created_at),
-  };
-}
-
-function mapTaskRow(row: Record<string, unknown>) {
-  const fields = row.fields;
-  if (!fields || typeof fields !== 'object') {
-    throw new DomainError('INVALID_STATE', 'Invalid task fields');
-  }
-  const parsed = fields as { acceptanceCriteria?: unknown };
-  return {
-    id: asText(row.id, 'id'),
-    title: asText(row.title, 'title'),
-    status: asText(row.status, 'status'),
-    revision: asEpoch(row.revision),
-    revisionHash: asText(row.revision_hash, 'revisionHash'),
-    projectId: asText(row.project_id, 'projectId'),
-    claim: (row.claim ?? null) as Task['claim'],
-    modelRequirement: (row.model_requirement ?? null) as Task['modelRequirement'],
-    fields: {
-      acceptanceCriteria: Array.isArray(parsed.acceptanceCriteria)
-        ? parsed.acceptanceCriteria.filter((item): item is string => typeof item === 'string')
-        : [],
-    },
   };
 }
 

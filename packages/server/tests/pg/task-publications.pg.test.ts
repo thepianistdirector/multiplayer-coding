@@ -145,6 +145,30 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
     }
   });
 
+  it.each(['DRAFT', 'SUBMITTED', 'PUBLISHED'] as const)('keeps overview publication state aligned with task lists for %s', async (state) => {
+    const { project, first, proposal, input } = await fixture();
+    if (state !== 'DRAFT') {
+      const publication = await publications.submitTaskPublication(ctx, 'owner', project.id, input);
+      if (state === 'PUBLISHED') {
+        Object.assign(ctx.adapters, { taskPublicationReview: reviewer('provider') });
+        await publications.reviewTaskPublication(ctx, 'owner', publication.id);
+        await harness.app.openVote('owner', proposal.id);
+        await harness.app.decideProposal('owner', proposal.id, true, input.optionKey);
+      }
+    }
+    for (const viewer of ['owner', 'member', null]) {
+      const overview = await harness.app.listPublicProjectOverview(project.slug, viewer);
+      const list = await harness.app.listProjectTasks(project.slug, viewer);
+      const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+      expect([...overview.tasks].sort(byId)).toEqual([...list.tasks].sort(byId));
+      if (viewer === 'owner' || state === 'PUBLISHED') {
+        expect(overview.tasks.find((task) => task.id === first.id)?.publication?.state).toBe(state);
+      } else {
+        expect(overview.tasks).toEqual([]);
+      }
+    }
+  });
+
   it('creates draft entries atomically and gates ordinary lists, task details, public overview and briefs', async () => {
     const { project, first } = await fixture();
     expect((await harness.app.listProjectTasks(project.slug, 'member')).tasks).toEqual([]);

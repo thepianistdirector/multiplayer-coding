@@ -178,7 +178,7 @@ export function ProjectSidebar({
           </nav>
         )}
       </div>
-      <div className="td-nav-group">
+      {viewer === null ? null : <div className="td-nav-group">
         <p className="td-nav-caption">
           <span>{own ? 'Your projects' : 'Projects'}</span>
         </p>
@@ -197,7 +197,7 @@ export function ProjectSidebar({
             ))}
           </nav>
         )}
-      </div>
+      </div>}
       <HelpLinks />
     </>
   );

@@ -6,9 +6,9 @@ import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { StatusTag, Tag } from './Tag';
-import { capacitySlider, exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
+import { exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
 import type { ProjectMedia } from '../../lib/project-media-form';
-import { CROWDFUNDING_REQUIREMENT, CROWDFUNDING_STATE, formatDate, kindLabel, plural, visibilityLabel } from './labels';
+import { CROWDFUNDING_STATE, formatDate, kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
 
 export type DiscoveryFeaturedProject = {
@@ -259,7 +259,6 @@ export function DiscoveryCampaigns({
     ? publicProjects.filter((project) => project.id !== featured.project.id)
     : publicProjects;
   const option = featuredEstimate(featured?.proposal ?? null);
-  const capacityAvailable = featured?.proposal?.options.some((item) => capacitySlider(item.estimatedTokens) !== null) ?? false;
   const featuredStory = featured
     ? firstStoryParagraph(featured.project.descriptionMarkdown, featured.project.tagline)
     : '';
@@ -368,7 +367,7 @@ export function DiscoveryCampaigns({
           <div className={styles.stageBody}>
             <p className={styles.stageEyebrow}>
               <Icon name="sparkle" size={13} />
-              {featured.proposal ? 'Featured · open proposal' : 'Featured project'}
+              Featured
             </p>
             <h2 id="featured-title">
               <Link href={`/projects/${featured.project.slug}`}>{featured.project.name}</Link>
@@ -388,7 +387,7 @@ export function DiscoveryCampaigns({
                 <li>{kindLabel(featured.project.kind)}</li>
                 <li>{declaredLicense(featured.project.licenseSpdx)}</li>
                 {featured.project.category ? <li>{featured.project.category}</li> : null}
-                <li>Crowdfunding {CROWDFUNDING_STATE.toLowerCase()}</li>
+                <li>{CROWDFUNDING_STATE}</li>
               </ul>
               {featured.proposal ? (
                 <div className={styles.stageProposal}>
@@ -403,11 +402,9 @@ export function DiscoveryCampaigns({
                         ? ` · ${formatInteger(option.estimatedTokens.min)} - ${formatInteger(option.estimatedTokens.max)} tokens`
                         : ' · token estimate not recorded'}
                     </p>
-                  ) : (
-                    <p>No planning estimate is recorded for these alternatives.</p>
-                  )}
+                  ) : null}
                   <Link href={`/projects/${featured.project.slug}#capacity-title`} className={styles.stageProposalLink}>
-                    {capacityAvailable ? 'Try the capacity preview' : 'Read proposal alternatives'}
+                    Read the open poll
                     <Icon name="arrow-right" size={14} />
                   </Link>
                 </div>
@@ -421,10 +418,6 @@ export function DiscoveryCampaigns({
         <div className={styles.sectionHead}>
           <div>
             <h2 id="campaign-title">{featured ? 'More public projects' : 'Public projects'}</h2>
-            <p>
-              Covers are images the maintainers chose or labelled concept illustrations; every project here is in
-              preparation. {CROWDFUNDING_REQUIREMENT}
-            </p>
           </div>
           <span>{plural(resultCount, 'result')}</span>
         </div>
@@ -481,7 +474,6 @@ export function DiscoveryCampaigns({
           <div className={styles.sectionHead}>
             <div>
               <h2 id="other-title">Also visible to you</h2>
-              <p>Unlisted or private results outside the public list, shown with their actual visibility and kind.</p>
             </div>
           </div>
           <div className={styles.otherGrid}>
@@ -513,7 +505,6 @@ export function DiscoveryCampaigns({
           <div className={styles.sectionHead}>
             <div>
               <h2 id="jams-title">Build jams</h2>
-              <p>Time-bounded community events from the current catalog.</p>
             </div>
           </div>
           <div className={styles.jamList}>

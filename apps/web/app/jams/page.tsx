@@ -44,7 +44,7 @@ export default async function JamsPage() {
               {jams.map((jam) => {
                 const timing = getJamTiming(jam.startsAt, jam.endsAt, now);
                 const nextMoment = timing.phase === 'upcoming' ? jam.startsAt : jam.endsAt;
-                const momentLabel = timing.phase === 'upcoming' ? 'Starts' : timing.phase === 'ended' ? 'Ended' : 'Ends';
+                const momentLabel = timing.phase === 'upcoming' ? 'Starts' : timing.phase === 'ended' ? '' : 'Ends';
                 return (
                   <li key={jam.id} className="td-row">
                     <Icon name="flag" className="shrink-0 text-[var(--text-muted)]" />

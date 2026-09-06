@@ -345,7 +345,7 @@ export default async function ProposalPage({
                 <dd>{DECISION_LINE[status] ?? humanize(status)}</dd>
                 {['DECIDED_APPROVED', 'IMPLEMENTING', 'DELIVERED'].includes(status) ? <>
                   <dt>Approved alternative</dt>
-                  <dd>{approvedOption ? <><strong>{approvedOption.label}</strong> ({approvedOption.key})<PlainMarkdown source={approvedOption.explanation} /></> : 'Not recorded. The tally and recommendation do not establish the maintainer’s choice.'}</dd>
+                  <dd>{approvedOption ? <><strong>{approvedOption.label}</strong> ({approvedOption.key})<PlainMarkdown source={approvedOption.explanation} /></> : 'Not recorded.'}</dd>
                 </> : null}
                 <dt>Next</dt>
                 <dd>{NEXT_LINE[status] ?? 'Nothing further.'}</dd>
@@ -410,8 +410,8 @@ export default async function ProposalPage({
                 <div className="td-box mt-3">
                   <p className="td-box-title">Next</p>
                   <p className="td-box-text">{canConvertProposalDecision(proposal, options)
-                    ? 'Create a draft with the recorded decision. Add acceptance criteria and confirm the work scope before review.'
-                    : 'No approved alternative was recorded. A maintainer must author a new task draft explicitly.'}</p>
+                    ? 'Create a draft task from the recorded decision.'
+                    : 'No approved alternative was recorded.'}</p>
                   {canMaintain && canConvertProposalDecision(proposal, options) ? (
                     <form action={toTaskAction} className="mt-3">
                       <input type="hidden" name="proposalId" value={proposal.id} />

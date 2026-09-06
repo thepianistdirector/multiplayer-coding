@@ -10,8 +10,8 @@ import styles from './GeneratedCover.module.css';
  * other slug.
  */
 
-export const GENERATED_COVER_CAPTION = 'AI-generated reference · Planned product';
-export const GENERATED_COVER_NOTE = 'A visual reference for what we want to build. No working product exists yet.';
+export const GENERATED_COVER_CAPTION = 'Concept art';
+export const GENERATED_COVER_NOTE = 'Concept art for the planned product.';
 
 export type GeneratedCoverRecord = {
   src: string;

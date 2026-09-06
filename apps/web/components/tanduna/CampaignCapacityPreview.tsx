@@ -85,10 +85,7 @@ export function CampaignCapacityPreview({
   return (
     <div className={styles.preview}>
       <fieldset className={styles.choices}>
-        <legend>Choose one alternative to preview</legend>
-        <p className={styles.choiceHelp} id="capacity-alternatives-help">
-          These options belong to one proposal. They are alternatives, not additive milestones.
-        </p>
+        <legend>Alternatives</legend>
         <div className={styles.choiceGrid}>
           {options.map((option) => (
             <label key={option.key} className={styles.choice} data-selected={option.key === selected.key}>
@@ -97,7 +94,6 @@ export function CampaignCapacityPreview({
                 name="capacity-option"
                 value={option.key}
                 checked={option.key === selected.key}
-                aria-describedby="capacity-alternatives-help"
                 onChange={() => selectOption(option)}
               />
               <span>
@@ -110,13 +106,13 @@ export function CampaignCapacityPreview({
       </fieldset>
 
       <div className={styles.selectedStory}>
-        <p>{selected.explanation || 'No explanation was recorded for this alternative.'}</p>
+        <p>{selected.explanation || 'No explanation recorded.'}</p>
       </div>
 
       <div className={styles.workbench}>
         <div className={styles.control}>
           <div className={styles.controlHead}>
-            <label htmlFor="theoretical-capacity">Try a hypothetical token capacity</label>
+            <label htmlFor="theoretical-capacity">Hypothetical token capacity</label>
             {slider ? (
               <output htmlFor="theoretical-capacity">{formatInteger(capacity)} tokens</output>
             ) : selected.estimatedTokens ? (
@@ -161,8 +157,8 @@ export function CampaignCapacityPreview({
           ) : (
             <p className={styles.noControl}>
               {selected.estimatedTokens
-                ? 'The saved token estimate is zero, so there is no range to adjust.'
-                : 'Add a saved token estimate to compare hypothetical capacity.'}
+                ? 'The saved estimate is zero.'
+                : 'No token estimate saved.'}
             </p>
           )}
 
@@ -224,7 +220,7 @@ export function CampaignCapacityPreview({
                     ))}
                   </ul>
                 ) : (
-                  'No risks were recorded for this option; unrecorded risks remain unknown.'
+                  'No risks recorded.'
                 )}
               </dd>
             </div>
@@ -257,8 +253,7 @@ export function CampaignCapacityPreview({
       ) : null}
 
       <p className={styles.disclaimer} id="capacity-comparison-limit">
-        Planning scenario only. This does not promise delivery, and token capacity alone does not determine whether the
-        option ships.
+        Planning scenario.
       </p>
     </div>
   );

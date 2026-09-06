@@ -1,0 +1,53 @@
+.meter {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.track {
+  display: flex;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+.meter[data-size='sm'] .track {
+  height: 4px;
+}
+.meter[data-size='lg'] .track {
+  height: 8px;
+}
+
+.done,
+.active {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+}
+.done {
+  background: var(--accent-primary);
+}
+.active {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-primary);
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.caption b {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+.meter[data-size='sm'] .caption {
+  font-size: 12.5px;
+}
+.meter[data-size='lg'] .caption {
+  font-size: 14px;
+}

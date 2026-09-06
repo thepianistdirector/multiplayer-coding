@@ -1,3 +1,4 @@
+import { parseProfileDetailsPatch, parseExpectedProfileFields, requireExpectedProfileFields, type ProfileDetailsPatch } from '../profile-details.js';
 import {
   assertCapability,
   canEnumerateInSearch,
@@ -13,7 +14,7 @@ import { isPlaceholderEmail, isTransportSafeEmail, normalizeEmail } from '../aut
 import type { ViewerContext } from '../contract.js';
 import type { CreateProjectFields } from '../project-create.js';
 import { createId, now } from '../ids.js';
-import { publicUser, type Organization, type Project, type StoredUser, type User } from '../models.js';
+import { publicUser, type ProfileSkill, type ProfileLink, type Organization, type Project, type StoredUser, type User } from '../models.js';
 import type {
   CreateLocalUserInput,
   SeedUserInput,
@@ -415,31 +416,95 @@ export async function getPublicProfile(
   ctx: PgContext,
   username: string,
 ): Promise<PublicProfileView> {
-  return withActor(ctx.pool, null, async (tx) => {
-    const result = await tx.query<{
-      id: string;
-      username: string;
-      display_name: string;
-      bio: string;
-    }>('SELECT id, username, display_name, bio FROM lookup_public_profile($1)', [username]);
-    const row = result.rows[0];
-    if (!row) throw new DomainError('NOT_FOUND', 'User not found');
-    const viewer = await viewerPg(tx, null);
-    const owned = await tx.query(
-      'SELECT * FROM projects WHERE owner_user_id = $1 ORDER BY created_at ASC, id ASC',
-      [row.id],
+  return withActor(ctx.pool, null, (tx) => publicProfile(tx, username));
+}
+
+async function publicProfile(tx: PoolClient, username: string): Promise<PublicProfileView> {
+  const result = await tx.query<{
+    id: string;
+    username: string;
+    display_name: string;
+    bio: string;
+    skills: ProfileSkill[];
+    links: ProfileLink[];
+  }>(
+    `SELECT p.id, p.username, p.display_name, p.bio,
+       COALESCE(d.skills, '[]'::jsonb) AS skills, COALESCE(d.links, '[]'::jsonb) AS links
+     FROM lookup_public_profile($1) p LEFT JOIN profile_details d ON d.user_id = p.id`,
+    [username],
+  );
+  const row = result.rows[0];
+  if (!row) throw new DomainError('NOT_FOUND', 'User not found');
+  const supplied = parseProfileDetailsPatch({ skills: row.skills, links: row.links });
+  const viewer = await viewerPg(tx, null);
+  const owned = await tx.query(
+    'SELECT * FROM projects WHERE owner_user_id = $1 ORDER BY created_at ASC, id ASC',
+    [row.id],
+  );
+  const projects: Project[] = [];
+  for (const raw of owned.rows as Record<string, unknown>[]) {
+    const project = mapProject(raw);
+    if (canEnumerateInSearch(await projectAccessFor(tx, project), viewer)) projects.push(project);
+  }
+  return {
+    username: row.username,
+    displayName: row.display_name,
+    bio: row.bio,
+    skills: supplied.skills!,
+    links: supplied.links!,
+    projects,
+  };
+}
+
+export async function updateProfile(
+  ctx: PgContext,
+  actorId: string,
+  input: ProfileDetailsPatch,
+  expectedFields?: ProfileDetailsPatch,
+): Promise<PublicProfileView> {
+  const patch = parseProfileDetailsPatch(input);
+  const expected = parseExpectedProfileFields(patch, expectedFields);
+  return withActor(ctx.pool, actorId, async (tx) => {
+    // Serialize partial updates to this profile, including the first details-row insert.
+    const user = await tx.query<{ username: string; display_name: string; bio: string }>(
+      'SELECT username, display_name, bio FROM users WHERE id = $1 FOR UPDATE',
+      [actorId],
     );
-    const projects: Project[] = [];
-    for (const raw of owned.rows as Record<string, unknown>[]) {
-      const project = mapProject(raw);
-      if (canEnumerateInSearch(await projectAccessFor(tx, project), viewer)) projects.push(project);
+    if (!user.rows[0]) throw new DomainError('UNAUTHORIZED', 'Sign in to edit your profile');
+    if (expected !== undefined) {
+      const current = await tx.query<{ skills: ProfileSkill[]; links: ProfileLink[] }>(
+        'SELECT skills, links FROM profile_details WHERE user_id = $1',
+        [actorId],
+      );
+      requireExpectedProfileFields(
+        {
+          displayName: user.rows[0].display_name,
+          bio: user.rows[0].bio,
+          skills: current.rows[0]?.skills ?? [],
+          links: current.rows[0]?.links ?? [],
+        },
+        expected,
+      );
     }
-    return {
-      username: row.username,
-      displayName: row.display_name,
-      bio: row.bio,
-      projects,
-    };
+
+    if (Object.keys(patch).length) {
+      await tx.query(
+        'UPDATE users SET display_name = COALESCE($2, display_name), bio = COALESCE($3, bio) WHERE id = $1',
+        [actorId, patch.displayName ?? null, patch.bio ?? null],
+      );
+      await tx.query(
+        `INSERT INTO profile_details (user_id, skills, links)
+        VALUES ($1, COALESCE($2::jsonb, '[]'::jsonb), COALESCE($3::jsonb, '[]'::jsonb))
+        ON CONFLICT (user_id) DO UPDATE SET
+          skills = COALESCE($2::jsonb, profile_details.skills), links = COALESCE($3::jsonb, profile_details.links)`,
+        [
+          actorId,
+          patch.skills === undefined ? null : JSON.stringify(patch.skills),
+          patch.links === undefined ? null : JSON.stringify(patch.links),
+        ],
+      );
+    }
+    return publicProfile(tx, user.rows[0].username);
   });
 }
 

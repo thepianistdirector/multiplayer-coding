@@ -121,11 +121,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
             Back to project
           </Link>
         </div>
-        <p className={styles.hint}>
-          {task.supersession ? 'Preserved legacy instructions. This task is superseded and unavailable to claim.' : unpublished ? 'Unpublished task plan. Claims open after review and approval publish this task.' : inBacklog
-            ? 'Backlog task. Claim it in the workspace to coordinate the planned work.'
-            : 'Saved instructions for your agent. Claiming work is a separate step in the workspace.'}
-        </p>
+        {task.supersession ? <p className={styles.hint}>Superseded. Unavailable to claim.</p> : unpublished ? <p className={styles.hint}>Unpublished. Claims open after publication.</p> : null}
       </header>
 
       <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
@@ -159,10 +155,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
                 ))}
               </ol>
             ) : (
-              <Empty
-                title="No acceptance criteria saved."
-                body="This revision does not say what done means. Confirm it with a maintainer before starting work."
-              />
+              <Empty title="No acceptance criteria saved." />
             )}
           </section>
         </div>
@@ -173,24 +166,20 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
             {task.supersession ? <p className={styles.hint}>Read the replacement plan above for current planning. This downloaded brief preserves the old instructions.</p> : unpublished || inBacklog ? (
               <ol className={styles.steps}>
                 <li>Read the plan and acceptance criteria.</li>
-                <li>Download the brief and coordinate with a maintainer.</li>
-                <li>
-                  Confirm the repository, scope and readiness before starting implementation.
-                </li>
+                <li>Download the brief.</li>
+                {unpublished ? null : <li><Link href={`/p/${project.slug}/tasks/${task.id}`}>Claim this task</Link> to take it on.</li>}
               </ol>
             ) : (
               <ol className={styles.steps}>
-                <li>Download the brief and give it to the coding agent you already use.</li>
-                <li>Work in the repository the maintainer names, from the saved base commit when there is one.</li>
-                <li>
-                  Open a pull request on GitHub for maintainer review.
-                </li>
+                <li>Download the brief and hand it to your coding agent.</li>
+                <li>Work in the named repository from the saved base commit.</li>
+                <li>Open a pull request for review.</li>
               </ol>
             )}
             <p className={styles.fine}>
-              Declared license: <b>{licenseLabel(project.licenseSpdx)}</b>. Confirm the repository’s license before contributing.
+              License: <b>{licenseLabel(project.licenseSpdx)}</b>
             </p>
-            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open task workspace</Link>{task.supersession ? ' to read the preserved details.' : unpublished ? ' to follow publication.' : ' to claim or release work.'}</p>
+            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open in the workspace</Link>{task.supersession ? '.' : unpublished ? ' to follow publication.' : task.claim ? '.' : ' to claim it.'}</p>
           </section>
 
           <section className={styles.group} aria-labelledby="task-title">
@@ -200,7 +189,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
                 <code className={styles.mono}>{task.id}</code>
               </Fact>
               <Fact label="Wave" empty={!publication?.wave}>
-                {publication?.wave ? `${publication.wave.position}. ${publication.wave.name}` : 'Unassigned — no wave was recorded.'}
+                {publication?.wave ? `${publication.wave.position}. ${publication.wave.name}` : 'None'}
               </Fact>
               {publication?.roadmapPosition != null ? (
                 <Fact label="Roadmap position">{publication.roadmapPosition}</Fact>
@@ -230,7 +219,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
             <div className={styles.notice}>
               <Icon name="info" size={14} />
               <p>
-                The task does not include a repository URL. Confirm the location with a <Link href={membersHref}>maintainer</Link> before starting.
+                No repository URL saved. Ask a <Link href={membersHref}>maintainer</Link>.
               </p>
             </div>
           </section>
