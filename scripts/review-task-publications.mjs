@@ -12,7 +12,8 @@ if (process.env.TANDUNA_TASK_REVIEW_MODE !== 'remote_codex') {
     return value;
   };
   const scope = process.env.TANDUNA_TASK_REVIEW_SCOPE ?? 'projects';
-  if (!['projects', 'platform_public'].includes(scope)) throw new Error('Invalid review scope');
+  if (!['projects', 'platform_public', 'public_entries'].includes(scope))
+    throw new Error('Invalid review scope');
   const actorId = scope === 'projects' ? required('TANDUNA_TASK_REVIEW_ACTOR_ID') : null;
   const projectIds =
     scope === 'projects'
@@ -22,6 +23,8 @@ if (process.env.TANDUNA_TASK_REVIEW_MODE !== 'remote_codex') {
       : [];
   const queueDatabaseUrl =
     scope === 'platform_public' ? required('TANDUNA_TASK_REVIEW_QUEUE_DATABASE_URL') : null;
+  const cursorFile =
+    scope === 'public_entries' ? required('TANDUNA_TASK_REVIEW_CURSOR_FILE') : null;
   const binary = required('TANDUNA_CODEX_BINARY');
   const databaseUrl = required('TANDUNA_TASK_REVIEW_DATABASE_URL');
   const batchSize = Number(process.env.TANDUNA_TASK_REVIEW_BATCH_SIZE ?? '2');
@@ -33,8 +36,11 @@ if (process.env.TANDUNA_TASK_REVIEW_MODE !== 'remote_codex') {
   const { PgApp } = await import('../packages/server/src/pg/app.ts');
   const { createCodexTaskReviewAdapter } =
     await import('../packages/server/src/task-publication-codex.ts');
-  const { createPgTaskPublicationWorkerHost, createPlatformPublicTaskPublicationWorkerHost } =
-    await import('../packages/server/src/pg/task-publication-worker.ts');
+  const {
+    createPgTaskPublicationWorkerHost,
+    createPlatformPublicTaskPublicationWorkerHost,
+    createPublicEntryTaskPublicationWorkerHost,
+  } = await import('../packages/server/src/pg/task-publication-worker.ts');
   const { runTaskPublicationWorker } =
     await import('../packages/server/src/task-publication-worker.ts');
   // The explicit URL must use the existing application role. No service/admin URL or migrations.
@@ -54,7 +60,9 @@ if (process.env.TANDUNA_TASK_REVIEW_MODE !== 'remote_codex') {
     const outcomes = await runTaskPublicationWorker(
       queuePool
         ? createPlatformPublicTaskPublicationWorkerHost({ queuePool, app })
-        : createPgTaskPublicationWorkerHost({ pool, app, actorId, projectIds }),
+        : cursorFile
+          ? createPublicEntryTaskPublicationWorkerHost({ pool, app, cursorFile })
+          : createPgTaskPublicationWorkerHost({ pool, app, actorId, projectIds }),
       { enabled: true, batchSize },
     );
     console.log(JSON.stringify({ enabled: true, scope, processed: outcomes.length, outcomes }));
