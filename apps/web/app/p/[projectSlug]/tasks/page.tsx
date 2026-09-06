@@ -90,33 +90,37 @@ export default async function TasksPage({
           sub={totals.all > 0 ? readinessSummary(readiness) : undefined}
           actions={
             canCreate ? (
-              <Link href={`${base}/new`} className="td-btn td-btn-primary">
-                New task
-              </Link>
+              <>
+                {readiness.unpublished > 0 ? (
+                  <Link href={`/p/${project.slug}/proposals`} className="td-btn">
+                    Publish a plan
+                  </Link>
+                ) : null}
+                <Link href={`${base}/new`} className="td-btn td-btn-primary">
+                  New task
+                </Link>
+              </>
             ) : undefined
           }
         />
-
-        {canCreate ? (
-          <p className="td-more">
-            Open a task to submit it, or an ordered task set with dependencies, against a poll in
-            discussion. Draft and submitted work stays with maintainers until review and approval
-            publish it.
-          </p>
+        {canCreate && readiness.unpublished > 0 ? (
+          <p className="td-more">Plans publish through a poll: pick the poll in discussion your tasks answer.</p>
         ) : null}
+
         {totals.all > 0 ? (
           <>
             <TaskFilters key={taskFilterHref(base, filters)} base={base} filters={filters} />
-            <p role="status" className="td-more">
-              {plural(shown.length, 'task')} on this page · {plural(page.total, 'matching task')} in
-              this view.
-            </p>
+            {filtered ? (
+              <p role="status" className="td-more">
+                {plural(page.total, 'match', 'matches')}
+              </p>
+            ) : null}
           </>
         ) : null}
 
         {page.reset ? (
           <p role="status" className="td-more">
-            The saved page no longer matches this list. Showing the first page.
+            Showing the first page.
           </p>
         ) : null}
 
@@ -124,7 +128,6 @@ export default async function TasksPage({
           {totals.all === 0 ? (
             <Empty
               title="No tasks yet."
-              body="Maintainers can add work with acceptance criteria or turn an approved proposal into a task."
               actions={
                 <Link href={`/p/${project.slug}/proposals`} className="td-btn td-btn-sm">
                   See proposals

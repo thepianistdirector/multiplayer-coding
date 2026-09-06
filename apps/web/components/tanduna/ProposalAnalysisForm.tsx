@@ -165,10 +165,7 @@ export function ProposalAnalysisForm({
           <Tag tone="neutral">Revision {values.expectedRevision}</Tag>
           <Tag tone="warning">Before voting</Tag>
         </div>
-        <p className="td-box-text mt-2">
-          This updates estimates, risks, and a saved recommendation only. The proposal text, option labels, option
-          order, option keys, and voting rules stay fixed. Once voting opens, analysis is frozen.
-        </p>
+        <p className="td-box-text mt-2">Estimates, risks and the recommendation. Frozen once voting opens.</p>
         <dl className="td-kv mt-3">
           <dt>Proposal</dt>
           <dd>{proposalTitle}</dd>
@@ -179,10 +176,7 @@ export function ProposalAnalysisForm({
 
       <fieldset className="td-fieldset">
         <legend className="td-legend">Option analysis</legend>
-        <p className="td-hint mt-0">
-          Estimates are optional. If you add one, record both ends of the range, its basis, and its source. Developer
-          effort is combined people time in person-minutes, not a delivery date.
-        </p>
+        <p className="td-hint mt-0">Optional. A range with its basis and source.</p>
         <div className="grid gap-4">
           {optionContexts.map((option, index) => {
             const optionValues = values.options[index]!;
@@ -304,9 +298,7 @@ export function ProposalAnalysisForm({
 
       <fieldset className="td-fieldset">
         <legend className="td-legend">Saved recommendation</legend>
-        <p className="td-hint mt-0">
-          Record or review a recommendation, then save it with its source, method and provenance.
-        </p>
+        <p className="td-hint mt-0">Shown to voters as advice, with its source.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           <Choice
             name="analysis-advisory-mode"
@@ -391,9 +383,6 @@ export function ProposalAnalysisForm({
             Cancel
           </Link>
         </div>
-        <p className="td-hint">
-          Nothing is reported as saved until the current proposal revision is accepted and persistence succeeds.
-        </p>
       </div>
     </form>
       </ManualAnalysisSection>

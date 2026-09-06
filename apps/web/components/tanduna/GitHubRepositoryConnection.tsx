@@ -226,7 +226,7 @@ export function GitHubRepositoryConnection({
       <h2 id="github-repository-title" className="font-medium">
         GitHub repository
       </h2>
-      {unconfirmed ? <p role="status" className="text-sm">Repository status is unconfirmed. Reload choices to check the saved connection.</p> : null}
+      {unconfirmed ? <p role="status" className="text-sm">Status unconfirmed. Reload to check.</p> : null}
       {connection ? (
         <div className="space-y-1 text-sm">
           {unconfirmed ? <p>Last confirmed repository:</p> : null}
@@ -237,44 +237,31 @@ export function GitHubRepositoryConnection({
             Public repository · Default branch:{' '}
             <span className="break-all">{connection.defaultBranch}</span>
           </p>
-          <p>Observed repository license: {connection.license?.spdxId || 'Not established'}.</p>
-          {!connection.license?.spdxId ? (
-            <p>
-              An established open-source license is required for public crowdfunding. Connecting a
-              repository does not enable pledges.
-            </p>
-          ) : null}
+          <p>License: {connection.license?.spdxId || 'none found'}</p>
+          {!connection.license?.spdxId ? <p>An open-source license is required to open crowdfunding.</p> : null}
         </div>
       ) : !unconfirmed ? (
         <p className="text-sm td-muted">No repository connected.</p>
       ) : null}
-      <p className="text-sm td-muted">
-        A connection records repository and license facts. It does not enable automatic work, pull
-        request synchronization or pledges.
-      </p>
       {confirmed ? (
         <p role="status" className="text-sm">
-          Repository connection saved and confirmed.
+          Repository connected.
         </p>
       ) : null}
       {canConnect && !enabled ? (
-        <p className="text-sm">GitHub repository connection is not configured yet.</p>
+        <p className="text-sm">Repository connection is not configured on this server.</p>
       ) : null}
       {canConnect && enabled ? (
         <div className="space-y-3">
-          <p className="text-sm">
-            Connect a public repository owned by your linked GitHub account. Organization
-            repositories and repositories owned by other people are not supported.
-          </p>
+          <p className="text-sm">Connect a public repository owned by your GitHub account.</p>
           {callbackStatus === 'connected' && !confirmed ? (
             <p role="status" className="text-sm">
-              GitHub authorization finished. Choose a repository below to connect it to this
-              project.
+              GitHub authorized. Choose a repository.
             </p>
           ) : null}
           {callbackStatus === 'cancelled' ? (
             <p role="status" className="text-sm">
-              GitHub authorization was cancelled. Your saved repository is unchanged.
+              Authorization cancelled.
             </p>
           ) : null}
           {error ? (
@@ -298,7 +285,7 @@ export function GitHubRepositoryConnection({
               }}
             >
               <label className="block text-sm" htmlFor="github-repository-choice">
-                Repositories owned by your GitHub account
+                Repository
               </label>
               <select
                 id="github-repository-choice"
@@ -322,7 +309,7 @@ export function GitHubRepositoryConnection({
                 </p>
               ) : null}
               <p className="text-sm td-muted">
-                Choices expire after 10 minutes. Find repositories again if your choice expires.
+                Choices expire after 10 minutes.
               </p>
               <button
                 className="td-btn td-btn-primary td-btn-sm"

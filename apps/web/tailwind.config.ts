@@ -20,7 +20,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: ['Geist', 'IBM Plex Sans', 'ui-sans-serif', 'system-ui'],
-        mono: ['Geist Mono', 'IBM Plex Mono', 'ui-monospace'],
+        mono: ['Geist Mono', 'IBM Plex Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       borderRadius: {
         control: '6px',

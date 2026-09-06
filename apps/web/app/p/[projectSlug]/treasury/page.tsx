@@ -48,12 +48,11 @@ export default async function TreasuryPage({ params }: { params: Promise<{ proje
             </span>
             <span className="text-[13px] text-[var(--text-secondary)]">build credits</span>
           </div>
-          <p className="td-more">Saved build-credit balance. Non-cash and not withdrawable.</p>
+          <p className="td-more">Non-cash credits.</p>
         </Group>
 
         <Group id="treasury-how-title" title="Capacity pledging">
-          <Tag tone="muted">Upcoming</Tag>
-          <p className="td-more">Pledging and spending agent capacity are not available yet.</p>
+          <Tag tone="info">Soon</Tag>
           <p className="td-more"><Link href="/guide/support-a-project">How contributions work</Link></p>
         </Group>
       </main>

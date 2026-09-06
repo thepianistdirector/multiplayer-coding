@@ -102,7 +102,7 @@ export default async function ChannelPage({
             {needsUsername ? (
               <p><Link href={authReturnEntry('/auth/onboarding', destination)}>Choose your username</Link> before joining this conversation.</p>
             ) : membership ? (
-              <p>You’re already a member of {project.name} as {humanize(membership.role)}. Your role can read this conversation but cannot post. Ask a project maintainer if you need to write.</p>
+              <p>Your role ({humanize(membership.role)}) can read this conversation but not post.</p>
             ) : user ? (
               <>
                 Join {project.name} to write in #{channel.name}. Membership is free.{' '}

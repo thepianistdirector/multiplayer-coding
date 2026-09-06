@@ -32,10 +32,7 @@ export default async function PublishedRoadmapPage({
           </Link>
         </p>
         <h1 className="text-2xl font-medium">Published task plans</h1>
-        <p>
-          Each approved poll has its own frozen waves and task order. These plans record a review of
-          written instructions and poll approval; they do not establish completed work.
-        </p>
+        <p>Each approved poll has its own frozen waves and task order.</p>
         {result.reset ? (
           <p role="status" className="td-notice">
             That page no longer matches this roadmap. Showing the latest published plans.
@@ -45,7 +42,7 @@ export default async function PublishedRoadmapPage({
           <p className="td-notice">
             {raw
               ? 'No published plans are on this page. Return to the latest plans to continue.'
-              : 'No reviewed task plan has been published yet. Legacy tasks remain explicitly unreviewed on the project’s task list.'}
+              : 'No task plan has been published yet.'}
           </p>
         ) : null}
         {result.plans.map((publication) => (

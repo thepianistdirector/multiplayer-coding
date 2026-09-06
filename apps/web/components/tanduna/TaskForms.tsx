@@ -82,7 +82,7 @@ export function TaskClaimForm({
         <>
           <p className="td-box-title">Nobody yet</p>
           <p className="td-box-text">
-            Claim this task so the team knows you plan to help. A claim does not start an agent run.
+            Claim it so nobody doubles up.
           </p>
           <input
             className="td-input"

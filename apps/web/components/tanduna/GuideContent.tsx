@@ -106,7 +106,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     ],
     limits: [
       'Joining does not commit you to work, payment or a schedule.',
-      'No money changes hands on Tanduna today. Reading, joining, discussing and voting are free. Any future price for publishing has not been announced.',
+      'Reading, joining, discussing and voting are free, during beta and after it.',
       CROWDFUNDING_REQUIREMENT,
       GITHUB_IDENTITY_NOTE,
     ],
@@ -189,7 +189,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     ],
     limits: [
       'Creating a project publishes no campaign, starts no plan and charges nothing.',
-      'Public projects created during beta stay free after beta. Reading, joining, discussing and voting are free. Any price for publishing after beta has not been announced, and payments are not active.',
+      'Public projects created during beta stay free after it. Creator plans for publishing after beta are on the pricing page; nothing is charged during beta.',
       'Tanduna does not host code. GitHub remains the record of branches, commits, pull requests, checks and releases.',
     ],
     extra: 'creator-plans',
@@ -414,8 +414,8 @@ export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = 
   { term: 'Brief', meaning: 'The saved task as a Markdown file for your agent. Instructions only: it reserves and proves nothing.' },
   { term: 'Maintainer', meaning: 'A project role that opens votes, records decisions, marks tasks ready and reviews pull requests.' },
   { term: 'Member', meaning: 'What joining makes you: you can discuss, propose and vote. Joining is free.' },
-  { term: 'Runner', meaning: 'A paired program on your own computer that will carry out work you authorize. Pairing is a preview today.' },
-  { term: 'Campaign', meaning: 'An open-source project with a public GitHub repository that accepts pledged capacity. None is open yet.' },
+  { term: 'Runner', meaning: 'A paired program on your own computer that carries out work you authorize. Soon.' },
+  { term: 'Campaign', meaning: 'An open-source project with a public plan. Supporters take its tasks and vote on what comes next.' },
   {
     term: 'Repository connection',
     meaning:
@@ -443,6 +443,6 @@ export const GUIDE_STATUS = {
     'Automatic dispatch of tasks to a paired runner on your computer.',
     'Codex MCP login through OAuth, without the helper.',
     'Voting weight from maintainer-confirmed accepted work.',
-    'Any pricing for publishing after beta; none is announced.',
+    'Creator plans for publishing after beta, as listed on the pricing page.',
   ],
 } as const;

@@ -5,8 +5,8 @@ import './globals.css';
 import { FocusScroll } from '../components/tanduna/FocusScroll';
 
 export const metadata: Metadata = {
-  title: process.env.NEXT_PUBLIC_APP_NAME ?? 'MULTIPLAYER',
-  description: 'Join a project. Bring your skills or your agents. Build something real together.',
+  title: process.env.NEXT_PUBLIC_APP_NAME ?? 'Tanduna',
+  description: 'Crowdfunding for open source, paid in work. Back a project with your coding agent and vote on what comes next.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

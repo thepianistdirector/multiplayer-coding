@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
+import * as projectCreateForm from '../lib/project-create-form';
 import {
   CREATOR_PLAN_LINES,
   CREATOR_PLAN_STATUS,
-  CROWDFUNDING_PREREQUISITE,
   KINDS,
   SLUG_MAX,
   TAGLINE_MAX,
@@ -99,8 +99,7 @@ test('creating is free for every choice; kind never changes the sentence and no 
     const sentences = KINDS.map((kind) => pricingSentence({ visibility, kind }));
     expect(new Set(sentences).size).toBe(1);
     for (const sentence of sentences) {
-      expect(sentence.startsWith('Free to create')).toBe(true);
-      expect(sentence).toMatch(/Nothing is charged/);
+      expect(sentence).toMatch(/^Free to create\./);
       expect(sentence).not.toMatch(/\$|€|\d+ per|per month/);
       expect(sentence).not.toMatch(/open source|open-source|only private|paid/i);
     }
@@ -110,24 +109,25 @@ test('creating is free for every choice; kind never changes the sentence and no 
 test('public visibility says no token campaign is published; unlisted and private mention no plan at all', () => {
   const publicSentence = pricingSentence({ visibility: 'PUBLIC', kind: 'COMMUNITY_JAM' });
   expect(publicSentence).toBe(pricingSentence({ visibility: 'PUBLIC', kind: 'OPEN_SOURCE' }));
-  expect(publicSentence).toContain('public projects created during beta stay free');
-  expect(publicSentence).toMatch(/no campaign is published/);
-  expect(CREATOR_PLAN_STATUS).toContain('starts no plan');
+  expect(publicSentence).toBe('Free to create.');
 
   for (const visibility of ['UNLISTED', 'PRIVATE']) {
     const sentence = pricingSentence({ visibility, kind: 'PRIVATE_COMMERCIAL' });
-    expect(sentence).toBe('Free to create. Nothing is charged and no plan starts.');
+    expect(sentence).toBe('Free to create.');
     expect(sentence).not.toMatch(/creator|private plan|pricing|campaign/i);
   }
 });
 
-test('the crowdfunding prerequisite names the open-source license and public GitHub repository without claiming either', () => {
-  expect(CROWDFUNDING_PREREQUISITE).toMatch(/does not publish a token campaign/);
-  expect(CROWDFUNDING_PREREQUISITE).toMatch(/open-source license/);
-  expect(CROWDFUNDING_PREREQUISITE).toMatch(/public GitHub repository/);
-  expect(CROWDFUNDING_PREREQUISITE).toContain('repository is recorded now from your choice');
-  expect(CROWDFUNDING_PREREQUISITE).toContain('license is declared here');
-  expect(CROWDFUNDING_PREREQUISITE).not.toMatch(/MIT|verified|ready|eligible|\$/);
+test('the create flow states no crowdfunding activation: repository and license are prerequisites, not an opening', () => {
+  // Creation records a repository and a declared license. It performs no
+  // campaign-opening action and pledged capacity is still marked Soon, so no
+  // exported copy may promise that crowdfunding opens.
+  expect('CROWDFUNDING_PREREQUISITE' in projectCreateForm).toBe(false);
+  const copy = Object.values(projectCreateForm).flatMap((value) =>
+    typeof value === 'string' ? [value] : Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [],
+  );
+  expect(copy.length).toBeGreaterThan(0);
+  for (const line of copy) expect(line).not.toMatch(/crowdfunding opens|opens once|unlocks crowdfunding/i);
 });
 
 test('the beta promise stays explicit without inventing unresolved future prices or slots', () => {
@@ -138,9 +138,10 @@ test('the beta promise stays explicit without inventing unresolved future prices
   expect(text).not.toMatch(/\$|paid|slots?|three|archiv/i);
   expect(text).not.toMatch(/\$\d+ per (user|seat|member)|inference|hosting|private/i);
 
-  expect(CREATOR_PLAN_STATUS).toContain('charges nothing and starts no plan');
-  expect(CREATOR_PLAN_STATUS).toContain('not settled');
-  expect(CREATOR_PLAN_STATUS).not.toMatch(/\$|will require a paid/);
+  expect(CREATOR_PLAN_STATUS).toMatch(/Free during beta/);
+  // The known promise is public-only; private-project commercial policy stays undecided and unstated.
+  expect(CREATOR_PLAN_STATUS).toMatch(/Public projects created now stay free after it/);
+  expect(CREATOR_PLAN_STATUS).not.toMatch(/^Free during beta\. Projects created/);
   expect(CREATOR_PLAN_STATUS).not.toMatch(/your plan|your current plan|slots? (left|remaining|used)/i);
 });
 
@@ -148,10 +149,10 @@ test('server rejections are worded from the real code and details', () => {
   expect(rejectionMessage('CONFLICT', 'Project slug taken').reason).toBe('conflict');
   const quota = rejectionMessage('QUOTA_EXCEEDED', 'Active owned project limit reached', { used: 3, max: 3 });
   expect(quota.reason).toBe('quota');
-  expect(quota.message).toContain('3 active owned projects');
-  expect(quota.message).toContain('already own 3');
+  expect(quota.message).toContain('3 active projects');
+  expect(quota.message).toContain('already owns 3');
   const single = rejectionMessage('QUOTA_EXCEEDED', 'limit', { used: 1, max: 1 });
-  expect(single.message).toContain('1 active owned project per account');
+  expect(single.message).toContain('1 active project');
   expect(rejectionMessage('QUOTA_EXCEEDED', 'limit').message).not.toContain('undefined');
   expect(rejectionMessage('INVALID_INPUT', 'Bad').message).toBe('Bad');
 });
@@ -159,7 +160,6 @@ test('server rejections are worded from the real code and details', () => {
 test('the owned-project quota is not presented as the creator plan and offers no archive action', () => {
   for (const details of [{ used: 3, max: 3 }, {}]) {
     const { message } = rejectionMessage('QUOTA_EXCEEDED', 'limit', details);
-    expect(message).toMatch(/project limit; nothing is charged/);
     expect(message).not.toMatch(/archive/i);
     expect(message).not.toMatch(/\$|published campaign/);
   }

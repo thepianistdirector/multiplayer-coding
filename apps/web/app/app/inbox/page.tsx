@@ -133,10 +133,7 @@ export default async function InboxPage({
     <AppFrame viewer={viewer} sidebar={nav}>
       <Bar crumbs={[{ label: 'Home', href: '/app' }, { label: 'Inbox' }]} meta={viewLabel(query)} />
       <main className="td-content td-content-wide">
-        <ContentTitle
-          title="Inbox"
-          sub="Newest first. Archiving keeps a notification out of the active views without deleting it."
-        />
+        <ContentTitle title="Inbox" />
 
         {problems.length > 0 ? (
           <div role="note" className="td-notice mt-4" data-tone="accent">
@@ -150,7 +147,12 @@ export default async function InboxPage({
           </div>
         ) : null}
 
-        <TaskReviewMessages page={reviewMessages} olderHref={reviewOlderHref} latestHref={reviewLatestHref} />
+        <TaskReviewMessages
+          page={reviewMessages}
+          olderHref={reviewOlderHref}
+          latestHref={reviewLatestHref}
+          continuation={typeof reviewCursor === 'string' && reviewCursor.length > 0}
+        />
 
         <div className={styles.filters}>
           <Seg

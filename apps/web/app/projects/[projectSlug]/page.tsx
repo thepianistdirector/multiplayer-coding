@@ -108,10 +108,8 @@ export default async function PublicProjectPage({
       images,
       repository: repository ? { htmlUrl: repository.htmlUrl, fullName: repository.fullName, licenseSpdx: repository.licenseSpdx } : null,
       project, tasks, releases, proposals, members, channels, storySections, relatedLinks: links, capacityProposal,
-      membershipLabel: membership ? `Member as ${roleLabel(membership.role)}` : null,
-      joinHint: membership ? null : user
-        ? 'Joining is free and gives you the Member role, which can discuss, propose and vote. Maintainers grant further roles.'
-        : 'Joining is free. You can read the story, proposals and tasks without an account.',
+      membershipLabel: membership ? (membership.role === 'MEMBER' ? 'Member' : `Member · ${roleLabel(membership.role)}`) : null,
+      joinHint: membership ? null : user ? 'Joining is free and gives you a vote.' : null,
     }}
   />;
 }

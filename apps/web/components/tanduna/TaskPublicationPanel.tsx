@@ -219,10 +219,7 @@ export function TaskPublicationPanel({
       <h2 id={`${formId}-title`} className="font-medium">
         Publish a task set
       </h2>
-      <p className="text-sm td-muted">
-        Bind tasks to one exact poll option, request a review of the written plan, then open voting.
-        Publication follows approval of that option.
-      </p>
+      <p className="text-sm td-muted">Bind tasks to one poll option, request a review, then open voting.</p>
       {error ? (
         <p
           role="alert"
@@ -302,10 +299,6 @@ export function TaskPublicationPanel({
               ))}
             </ul>
           ) : null}
-          <p className="td-muted">
-            This review covers the written task plan. It does not execute code, verify work or
-            guarantee an outcome.
-          </p>
           <details>
             <summary className="cursor-pointer">Frozen tasks and review record</summary>
             <div className="mt-2 space-y-2">

@@ -509,21 +509,12 @@ export const CREATOR_PLAN_LINES: readonly string[] = [
   'Joining a project is free.',
 ];
 
-/** What is not settled, in plain words, so nothing is promised by omission. */
+/** What is not settled, in plain words, so nothing is promised by omission. The known promise is public-only. */
 export const CREATOR_PLAN_STATUS =
-  'Creating a project here charges nothing and starts no plan. How publishing may be priced later is not settled and is not promised on this form.';
-
-/**
- * What a public project needs before token crowdfunding can open. The
- * repository is recorded at creation from the candidate chosen above; the
- * license is declared here and observed on the repository later.
- */
-export const CROWDFUNDING_PREREQUISITE =
-  'Creating a project does not publish a token campaign. Crowdfunding needs an open-source license and a public GitHub repository. The repository is recorded now from your choice above; the license is declared here.';
+  'Free during beta. Public projects created now stay free after it.';
 
 /** The repository rule in one line, shown at the top of the first step. */
-export const REPOSITORY_RULE =
-  'Every project is created from one GitHub repository you own personally. Organization repositories are not offered here.';
+export const REPOSITORY_RULE = 'Created from one GitHub repository you own.';
 
 /**
  * The commercial consequence of creating this project, in one line. Creation
@@ -534,9 +525,9 @@ export const REPOSITORY_RULE =
  */
 export function pricingSentence(values: Pick<ProjectFormValues, 'visibility' | 'kind'>): string {
   if (values.visibility === 'PUBLIC') {
-    return 'Free to create, and public projects created during beta stay free. Nothing is charged and no campaign is published.';
+    return 'Free to create.';
   }
-  return 'Free to create. Nothing is charged and no plan starts.';
+  return 'Free to create.';
 }
 
 /** Words the server uses, today and in known earlier versions, when the repository side of a request failed. */
@@ -607,8 +598,8 @@ export function rejectionMessage(
       reason: 'quota',
       message:
         used !== null && max !== null
-          ? `The current limit is ${max} active owned ${max === 1 ? 'project' : 'projects'} per account and you already own ${used}. This is a project limit; nothing is charged.`
-          : 'You have reached the current limit of active owned projects for your account. This is a project limit; nothing is charged.',
+          ? `Your account can own ${max} active ${max === 1 ? 'project' : 'projects'} and already owns ${used}.`
+          : 'Your account has reached its limit of active projects.',
     };
   }
   if (code === 'FORBIDDEN') return { reason: 'forbidden', message: message || 'You are not allowed to create this project.' };
