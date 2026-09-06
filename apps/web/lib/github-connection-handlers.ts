@@ -5,6 +5,22 @@ import { assertSameOrigin, OriginError } from './origin';
 
 type SaveApp = (app: AppContract) => Promise<void>;
 
+function reportRepositorySelectionFailure(error: unknown): void {
+  if (isDomainError(error) || error instanceof OriginError) return;
+  const value = error as { name?: unknown; code?: unknown; status?: unknown; message?: unknown } | null;
+  const code = typeof value?.code === 'string' && /^[A-Z0-9_]{1,48}$/.test(value.code) ? value.code : null;
+  const status = typeof value?.status === 'number' && Number.isInteger(value.status) && value.status >= 100 && value.status <= 599 ? value.status : null;
+  const kind = value?.name === 'GitHubApiError' || value?.name === 'GitHubUserApiError'
+    ? 'provider_http'
+    : value?.name === 'AbortError' || value?.name === 'TimeoutError'
+      ? 'provider_timeout'
+      : typeof value?.message === 'string' && value.message.startsWith('Malformed GitHub ')
+        ? 'provider_response_shape'
+        : 'runtime';
+  // Record only bounded categories/codes, never provider bodies, credentials or request content.
+  console.warn('Tanduna repository selection failed', { kind, code, status });
+}
+
 function errorResponse(error: unknown): Response {
   if (error instanceof OriginError) {
     return Response.json({ error: { code: 'INVALID_ORIGIN', message: 'Invalid origin' } }, { status: 403 });
@@ -245,6 +261,7 @@ export async function handleGitHubConnectionSelect(
     await save(app);
     return Response.json({ connection: publicRepositoryConnection(connection) });
   } catch (error) {
+    reportRepositorySelectionFailure(error);
     return unauthenticated(error) ?? badRequest(error) ?? errorResponse(error);
   }
 }
