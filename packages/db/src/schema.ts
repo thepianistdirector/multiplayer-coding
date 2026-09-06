@@ -973,6 +973,7 @@ export const TENANT_TABLES = [
   'users',
   'profile_details',
   'sessions',
+  'session_recovery_fences',
   'organizations',
   'org_members',
   'projects',

@@ -116,7 +116,11 @@ describe('ordinary conversation return destination', () => {
     }
     expect(auth.signUp).toHaveBeenLastCalledWith({ email: identity.email, password: 'fixture-password', redirectTo: 'https://app.test/auth/callback' });
     expect(app.db.users).toHaveLength(0); expect(state.persist).not.toHaveBeenCalled();
-    const confirmed = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-confirmation' }, cookie), app, state.persist, { client: auth, env });
+    const preview = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-confirmation' }, cookie), app, state.persist, { client: auth, env });
+    expect(await preview.json()).toEqual({ status: 'account_confirmation_required', email: identity.email });
+    expect(preview.headers.get('set-cookie')).toBeNull();
+    expect(app.db.users).toHaveLength(0); expect(state.persist).not.toHaveBeenCalled();
+    const confirmed = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-confirmation', confirmAccount: 'true' }, cookie), app, state.persist, { client: auth, env });
     expect((await confirmed.json()).redirectTo).toBe(authReturnEntry('/auth/onboarding', channelPath));
     expect(confirmed.headers.get('set-cookie')).toContain('Max-Age=0');
   });
@@ -138,7 +142,13 @@ describe('ordinary conversation return destination', () => {
     expect(start.headers.get('set-cookie')).toContain('Max-Age=600');
     expect(start.headers.get('set-cookie')).toContain('HttpOnly');
     const app = new MultiplayerApp();
-    const complete = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-access' }, cookie), app, state.persist, { client: auth, env });
+    const preview = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-access' }, cookie), app, state.persist, { client: auth, env });
+    expect(await preview.json()).toEqual({ status: 'account_confirmation_required', email: identity.email });
+    expect(preview.headers.get('set-cookie')).toBeNull();
+    expect(app.db.users).toHaveLength(0); expect(state.persist).not.toHaveBeenCalled();
+    expect(auth.verifyAccessToken).toHaveBeenCalledExactlyOnceWith('fixture-access');
+    vi.mocked(auth.verifyAccessToken).mockClear();
+    const complete = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-access', confirmAccount: 'true' }, cookie), app, state.persist, { client: auth, env });
     expect(await complete.json()).toMatchObject({ redirectTo: authReturnEntry('/auth/onboarding', channelPath) });
     expect(complete.headers.get('set-cookie')).toContain(`${CONVERSATION_RETURN_COOKIE}=;`);
     expect(complete.headers.get('set-cookie')).toContain('Max-Age=0');

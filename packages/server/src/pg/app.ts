@@ -64,7 +64,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   readonly adapters: AppAdapters;
   readonly pool: Pool;
   readonly servicePool: Pool;
-  private readonly leaseTokens = new Map<string, string>();
 
   constructor(options: PgAppOptions) {
     this.pool = options.pool;
@@ -121,10 +120,6 @@ export class PgApp implements AppContract, TrustedSeeding {
 
   private ctx(): PgContext {
     return { pool: this.pool, servicePool: this.servicePool, adapters: this.adapters };
-  }
-
-  private leaseTokenFor(runId: string, explicit?: string): string | undefined {
-    return explicit ?? this.leaseTokens.get(runId);
   }
 
   viewer(userId: string | null) {
@@ -184,6 +179,7 @@ export class PgApp implements AppContract, TrustedSeeding {
     identity: import('../auth/supabase-provider.js').SupabaseVerifiedIdentity;
     ip?: string | null;
     userAgent?: string | null;
+    passwordRecovery?: true;
   }) {
     return auth.completeSupabaseSignIn(this.ctx(), input);
   }
@@ -430,23 +426,22 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   async claimLease(runnerId: string, token: string, presentedDigest: string) {
     const result = await execution.claimLease(this.ctx(), runnerId, token, presentedDigest);
-    if (result.run) this.leaseTokens.set(result.run.id, token);
     return result;
   }
   appendRunEvent(runId: string, type: string, body: string, leaseToken?: string) {
-    return execution.appendRunEvent(this.ctx(), runId, type, body, this.leaseTokenFor(runId, leaseToken));
+    return execution.appendRunEvent(this.ctx(), runId, type, body, leaseToken);
   }
   markRunRunning(runId: string, leaseToken?: string) {
-    return execution.markRunRunning(this.ctx(), runId, this.leaseTokenFor(runId, leaseToken));
+    return execution.markRunRunning(this.ctx(), runId, leaseToken);
   }
   checkpointRun(runId: string, checkpoint: string, leaseToken?: string) {
-    return execution.checkpointRun(this.ctx(), runId, checkpoint, this.leaseTokenFor(runId, leaseToken));
+    return execution.checkpointRun(this.ctx(), runId, checkpoint, leaseToken);
   }
   blockProviderLimit(runId: string, summary: string, leaseToken?: string) {
-    return execution.blockProviderLimit(this.ctx(), runId, summary, this.leaseTokenFor(runId, leaseToken));
+    return execution.blockProviderLimit(this.ctx(), runId, summary, leaseToken);
   }
   completeSimulatedRun(runId: string, leaseToken?: string) {
-    return execution.completeSimulatedRun(this.ctx(), runId, this.leaseTokenFor(runId, leaseToken));
+    return execution.completeSimulatedRun(this.ctx(), runId, leaseToken);
   }
   cancelRun(userId: string, runId: string) {
     return execution.cancelRun(this.ctx(), userId, runId);

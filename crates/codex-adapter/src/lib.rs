@@ -5,18 +5,15 @@
 //! in streamed events or checkpoints.
 
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use runner_protocol::{
     new_uuid_v4, now_rfc3339, sha256_hex, simulate_completion, Checkpoint, ExecutionManifest,
-    ProviderLimitPayload, RunCompletion, RunPhase, PROTOCOL_VERSION,
+    ProviderLimitPayload, RunCompletion, RunPhase,
 };
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
-use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::process::Command;
 use tokio::sync::mpsc;
 
 #[derive(Debug, Error)]
@@ -201,121 +198,13 @@ async fn execute_simulated(
 }
 
 async fn execute_cli(
-    session: &AdapterSession,
-    request: &StartRequest,
-    events: mpsc::Sender<AdapterEvent>,
+    _session: &AdapterSession,
+    _request: &StartRequest,
+    _events: mpsc::Sender<AdapterEvent>,
 ) -> Result<RunCompletion> {
-    let binary = session.binary_path.as_ref().ok_or(AdapterError::Missing)?;
-    let prompt = manifest_prompt(&request.manifest);
-    let mut child = Command::new(binary)
-        .arg("exec")
-        .arg("--json")
-        .current_dir(&request.workspace)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .env_remove("CODEX_API_KEY")
-        .env_remove("OPENAI_API_KEY")
-        .env_remove("CHATGPT_SESSION")
-        .spawn()
-        .map_err(|e| AdapterError::Io(e.to_string()))?;
-
-    if let Some(mut stdin) = child.stdin.take() {
-        use tokio::io::AsyncWriteExt;
-        stdin
-            .write_all(prompt.as_bytes())
-            .await
-            .map_err(|e| AdapterError::Io(e.to_string()))?;
-    }
-
-    let stdout = child.stdout.take();
-    let stderr = child.stderr.take();
-    let mut stderr_acc = String::new();
-
-    if let Some(out) = stdout {
-        let mut lines = BufReader::new(out).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            if session.is_cancelled() {
-                let _ = child.kill().await;
-                return Err(AdapterError::Cancelled);
-            }
-            if let Some(limit) = detect_provider_limit(&line) {
-                let _ = child.kill().await;
-                return Err(AdapterError::ProviderLimit(limit.summary));
-            }
-            if detect_auth_failure(&line) {
-                let _ = child.kill().await;
-                return Err(AdapterError::Auth(redact_line(&line)));
-            }
-            let _ = events
-                .send(AdapterEvent {
-                    kind: "codex".into(),
-                    summary: redact_line(&line),
-                    detail: serde_json::from_str(&line).ok(),
-                })
-                .await;
-        }
-    }
-
-    if let Some(err) = stderr {
-        let mut lines = BufReader::new(err).lines();
-        while let Ok(Some(line)) = lines.next_line().await {
-            stderr_acc.push_str(&line);
-            stderr_acc.push('\n');
-            if let Some(limit) = detect_provider_limit(&line) {
-                let _ = child.kill().await;
-                return Err(AdapterError::ProviderLimit(limit.summary));
-            }
-            if detect_auth_failure(&line) {
-                let _ = child.kill().await;
-                return Err(AdapterError::Auth(redact_line(&line)));
-            }
-        }
-    }
-
-    let status = child
-        .wait()
-        .await
-        .map_err(|e| AdapterError::Io(e.to_string()))?;
-    if session.is_cancelled() {
-        return Err(AdapterError::Cancelled);
-    }
-    if let Some(limit) = detect_provider_limit(&stderr_acc) {
-        return Err(AdapterError::ProviderLimit(limit.summary));
-    }
-    if !status.success() {
-        return Err(AdapterError::Other(format!(
-            "codex exited with status {status}"
-        )));
-    }
-    Ok(simulate_completion(
-        &request.manifest.accepted_pledge_id,
-        &request.manifest.repository,
+    Err(AdapterError::Other(
+        "real execution is unavailable until the accepted sandbox policy is enforced".into(),
     ))
-}
-
-fn manifest_prompt(manifest: &ExecutionManifest) -> String {
-    format!(
-        "protocol={PROTOCOL_VERSION}\n\
-         task={}\n\
-         revision_hash={}\n\
-         repository={}\n\
-         base_sha={}\n\
-         required_tests={}\n\
-         network={:?}\n\
-         filesystem={:?}\n\
-         deploy=forbidden\n\
-         auto_merge=forbidden\n\
-         instruction=Implement the exact accepted task revision. Produce a branch, commit, checks, and a draft PR. Never merge or deploy. Never print secrets or hidden reasoning.\n",
-        manifest.task_id,
-        manifest.task_revision_hash,
-        manifest.repository.slug(),
-        manifest.base_sha,
-        manifest.required_tests.join(","),
-        manifest.network_policy.mode,
-        manifest.filesystem_mode
-    )
 }
 
 pub fn detect_provider_limit(text: &str) -> Option<ProviderLimitPayload> {
@@ -391,6 +280,25 @@ pub fn workspace_digest(run_id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use runner_protocol::PROTOCOL_VERSION;
+
+    #[tokio::test]
+    async fn detected_adapter_cannot_spawn_without_an_enforced_sandbox() {
+        let adapter = CodexAdapter {
+            mode: AdapterMode::Detected,
+            binary_path: Some(PathBuf::from("/bin/false")),
+        };
+        let request = StartRequest {
+            manifest: sample_manifest(),
+            workspace: PathBuf::from("/tmp"),
+            simulate: false,
+        };
+        let session = adapter.start(&request);
+        let (tx, mut rx) = mpsc::channel(16);
+        let error = adapter.execute(&session, &request, tx).await.unwrap_err();
+        assert!(error.to_string().contains("accepted sandbox policy"));
+        assert!(rx.recv().await.is_none());
+    }
 
     #[test]
     fn detects_usage_limit() {

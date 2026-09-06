@@ -65,6 +65,7 @@ pub struct RunnerEngine {
     claimed_token_hashes: HashSet<String>,
     pub events: Vec<EventEnvelope>,
     sequence: u64,
+    local_delivery: Option<LeaseDelivery>,
 }
 
 impl RunnerEngine {
@@ -84,6 +85,7 @@ impl RunnerEngine {
             claimed_token_hashes: HashSet::new(),
             events: Vec::new(),
             sequence: 0,
+            local_delivery: None,
         })
     }
 
@@ -104,6 +106,7 @@ impl RunnerEngine {
                 claimed_token_hashes: persisted.claimed_token_hashes.into_iter().collect(),
                 events: Vec::new(),
                 sequence: 0,
+                local_delivery: None,
             })
         } else {
             Self::init(home, RunnerKind::Personal)
@@ -157,7 +160,7 @@ impl RunnerEngine {
         let identity = Identity::generate_local(self.policy.kind, "local-owner");
         self.identity = Some(identity);
         self.save()?;
-        Ok(Identity::load(&self.home)?)
+        Identity::load(&self.home)
     }
 
     pub fn complete_pairing(&mut self, identity: Identity) -> Result<()> {
@@ -252,6 +255,14 @@ impl RunnerEngine {
     pub fn claim_lease(&mut self, delivery: &LeaseDelivery) -> Result<Signed<LeaseClaim>> {
         self.ensure_not_revoked()?;
         let lease = &delivery.lease;
+        if lease.run_id.is_empty()
+            || !lease
+                .run_id
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            return Err(CoreError::PolicyDenied("invalid run identifier".into()));
+        }
         if lease.claimed
             || self.claimed_lease_ids.contains(&lease.lease_id)
             || self.claimed_token_hashes.contains(&lease.token_hash)
@@ -284,6 +295,16 @@ impl RunnerEngine {
         )?;
         sandbox.assert_no_production_secrets()?;
 
+        // External lease fields are not authenticated by the current protocol.
+        // Only the exact locally issued simulation can cross this boundary.
+        if self.local_delivery.as_ref() != Some(delivery) {
+            return Err(CoreError::InvalidSignature);
+        }
+        // Locally issued timestamps have one fixed-width UTC representation.
+        let now = now_rfc3339();
+        if now >= lease.claim_by || now >= lease.expires_at {
+            return Err(CoreError::LeaseExpired);
+        }
         self.claimed_lease_ids.insert(lease.lease_id.clone());
         self.claimed_token_hashes.insert(lease.token_hash.clone());
         // Never persist the raw token; only hashes are stored.
@@ -337,6 +358,18 @@ impl RunnerEngine {
         simulate: bool,
     ) -> Result<RunCompletion> {
         self.ensure_busy_run(&delivery.lease.run_id)?;
+        if !simulate {
+            return Err(CoreError::PolicyDenied(
+                "external execution requires an authenticated lease transport and enforced sandbox"
+                    .into(),
+            ));
+        }
+        if self.local_delivery.as_ref() != Some(delivery) {
+            return Err(CoreError::ManifestMismatch);
+        }
+        if now_rfc3339() >= delivery.lease.expires_at {
+            return Err(CoreError::LeaseExpired);
+        }
         if self.timed_out() {
             return self.fail_timeout();
         }
@@ -450,7 +483,7 @@ impl RunnerEngine {
             .await
     }
 
-    pub fn issue_local_simulated_lease(&self) -> Result<LeaseDelivery> {
+    pub fn issue_local_simulated_lease(&mut self) -> Result<LeaseDelivery> {
         let identity = self.identity.as_ref().ok_or(CoreError::NotPaired)?;
         let manifest = sample_manifest(&identity.stored.runner_id);
         let signed = Signed::sign(manifest, &mock_platform_signing_key())?;
@@ -461,6 +494,7 @@ impl RunnerEngine {
             signed,
             300,
         )?;
+        self.local_delivery = Some(delivery.clone());
         Ok(delivery)
     }
 
@@ -560,7 +594,20 @@ impl RunnerEngine {
     }
 
     fn ensure_busy_run(&self, run_id: &str) -> Result<()> {
+        self.ensure_not_revoked()?;
+        if self.paused {
+            return Err(CoreError::Paused);
+        }
         let run = self.current_run.as_ref().ok_or(CoreError::NotPaired)?;
+        if self.machine.status != RunnerStatus::Busy
+            || run.cancel_requested
+            || run.completion.is_some()
+            || run.status != RunStatus::Leased
+        {
+            return Err(CoreError::PolicyDenied(
+                "run is not awaiting execution".into(),
+            ));
+        }
         if run.run_id != run_id {
             return Err(CoreError::LeaseRunnerMismatch);
         }

@@ -14,6 +14,8 @@ The editor keeps draft values and stable row IDs on validation, conflict, and un
 
 Source/evidence: `/tmp/tanduna-t066-profile-resume-1709-R3.patch`, `/tmp/tanduna-t066-r3-review-1810`, `/tmp/tanduna-t067-fable-1825`, `/tmp/tanduna-t067-r3-review-1900`, and `/tmp/tanduna-profile-browser-r3-1910`. The first negative-control command used a nonexistent root Vitest binary and exited127; the corrected owning-web invocation produced the intended six failing regressions. No check or acceptance condition was weakened.
 
+The subsequent clean merge with security main passed 587 web tests, all workspace typechecks, web lint and production build. Independent integrated validation passed 597 file tests (238 skipped), 818 PostgreSQL tests (17 skipped), and a separate 24-case RLS run already included in the PostgreSQL total. Populated upgrade and readback confirm0046/0047 coexist with both tables FORCE RLS and the expected restricted role grants. The four automatic merge overlaps preserve profile wiring and security guards. Evidence: `/tmp/tanduna-profile-security-matrix-1915`.
+
 ## Release and limits
 
 Apply reviewed0046 before dependent production code;0047 password-recovery sessions is the subsequent already-reviewed security migration. Preserve numeric order and the existing production migration ledger. No production migration, hosted authenticated profile write, or deployment is established by these local checks. Merge CI and final integrated source verification remain required. Rollback must preserve public data and the security recovery fence; never reset or seed production. Broader profile identity, entitlements, notifications, runner execution and v1 completion are not claimed.

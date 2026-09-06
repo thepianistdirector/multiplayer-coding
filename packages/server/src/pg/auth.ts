@@ -801,15 +801,20 @@ export async function completeSupabaseSignIn(
     identity: SupabaseVerifiedIdentity;
     ip?: string | null;
     userAgent?: string | null;
+    /** Trusted caller only: provider password update and identity verification succeeded. */
+    passwordRecovery?: true;
   },
 ): Promise<AuthSessionResult> {
   const resolved = await resolveSupabaseIdentity(ctx, input.identity);
-  const issued = await withService(ctx.servicePool, resolved.user.id, (tx) =>
-    issueSessionTx(tx, resolved.user.id, {
+  const issued = await withService(ctx.servicePool, resolved.user.id, async (tx) => {
+    if (input.passwordRecovery === true) {
+      await tx.query('SELECT invalidate_sessions_after_password_recovery($1)', [resolved.user.id]);
+    }
+    return issueSessionTx(tx, resolved.user.id, {
       ip: input.ip ?? null,
       userAgent: input.userAgent ?? null,
-    }, resolved.decidedAt),
-  );
+    }, resolved.decidedAt);
+  });
   return {
     token: issued.token,
     refreshToken: issued.refreshToken,

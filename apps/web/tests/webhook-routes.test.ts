@@ -1,5 +1,5 @@
 import { DomainError } from '@multiplayer/domain';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { POST as postBillingWebhook } from '../app/api/v1/billing/webhook/route';
 import { POST as postGitHubWebhook } from '../app/api/v1/github/webhook/route';
 
@@ -65,9 +65,26 @@ const providers = [
 ] as const;
 
 beforeEach(() => {
+  vi.stubEnv('GITHUB_WEBHOOK_SECRET', 'test-only-github-verifier');
+  vi.stubEnv('LEMONSQUEEZY_WEBHOOK_SECRET', 'test-only-billing-verifier');
   state.app = null;
   state.saveApp.mockReset();
   state.saveApp.mockResolvedValue(undefined);
+});
+
+afterEach(() => vi.unstubAllEnvs());
+
+test.each(['', ' ', 'dev-github-webhook-secret', 'dev-lemonsqueezy-secret', ' dev-github-webhook-secret ', '\tdev-lemonsqueezy-secret\n'])('disabled ingress refuses before reading a body: %s', async (secret) => {
+  vi.stubEnv('GITHUB_WEBHOOK_SECRET', secret);
+  vi.stubEnv('LEMONSQUEEZY_WEBHOOK_SECRET', secret);
+  for (const provider of providers) {
+    const req = provider.request();
+    const read = vi.spyOn(req, 'text');
+    const response = await provider.post(req);
+    expect(response.status).toBe(503);
+    expect(read).not.toHaveBeenCalled();
+    expect(state.saveApp).not.toHaveBeenCalled();
+  }
 });
 
 describe.each(providers)('$name webhook route', ({ mutationName, post, request }) => {
