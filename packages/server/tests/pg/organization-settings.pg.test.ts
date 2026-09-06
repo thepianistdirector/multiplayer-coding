@@ -92,8 +92,10 @@ describe.skipIf(!PG_ENABLED)('organization metadata guarded persistence', () => 
   });
   it('upgrades populated organizations without changing identities, associations, helper contracts or grants', async () => {
     const target = new URL(requiredDatabaseUrl());
-    expect(target.hostname).toBe('127.0.0.1');
-    expect(target.port).toBe('55439');
+    // Use the configured local PostgreSQL service, including GitHub's localhost:5432.
+    // The generated database below must still be empty; remote hosts remain refused.
+    expect(['127.0.0.1', 'localhost', '[::1]']).toContain(target.hostname);
+    expect(['postgres:', 'postgresql:']).toContain(target.protocol);
     target.pathname = `/tanduna_t068_upgrade_${process.pid}`;
     const url = await ensureTestDatabase(target.toString()),
       owner = createPool(url);
