@@ -77,6 +77,8 @@ Add a bounded release evidence record with source SHA, packaging/build reference
 
 ## Roll back the web without pretending to undo the database
 
+For the R25 repository-first release, migration0043 preserves R24's legacy GitHub INSERT forms, but R24 cannot interpret new project_creation callbacks or PRIVATE repository connections. Once those new states exist, use an R25-compatible forward fix. An R24 rollback is eligible only before those states are admitted; never change repository visibility or creation intent to accommodate old code. See the [rollout compatibility evidence](../handoffs/remote-review/20260906-github-pr-integration.md#migration-overlap-compatibility).
+
 Before deploying, retain the previous known-good deployment ID/URL and its schema compatibility. If the new web release fails:
 
 1. Identify the last verified deployment compatible with the **current** database. Inspect its project and source evidence; do not select a similarly named deployment from another project.

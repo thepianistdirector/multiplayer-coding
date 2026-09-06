@@ -604,7 +604,7 @@ export const githubRepositoryCandidates = pgTable(
     ownerLogin: text('owner_login').notNull(),
     htmlUrl: text('html_url').notNull(),
     defaultBranch: text('default_branch').notNull(),
-    visibility: text('visibility').notNull(),
+    visibility: text('visibility').notNull().default('PUBLIC'),
     permissions: jsonb('permissions'),
     expiresAt: epochMs('expires_at').notNull(),
     createdProjectId: text('created_project_id').references(() => projects.id, {

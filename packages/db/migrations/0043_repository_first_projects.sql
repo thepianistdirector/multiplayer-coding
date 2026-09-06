@@ -11,6 +11,24 @@ SET purpose = CASE
 END
 WHERE purpose IS NULL;
 
+-- R24 still inserts the legacy column list during rollout or a bounded web rollback.
+-- Derive only omitted intent; explicit R25 intent remains subject to the checks below.
+CREATE FUNCTION public.fill_legacy_github_connection_purpose() RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  IF NEW.purpose IS NULL THEN
+    NEW.purpose := CASE WHEN NEW.project_id IS NULL THEN 'identity' ELSE 'project_connection' END;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.fill_legacy_github_connection_purpose() FROM PUBLIC;
+CREATE TRIGGER github_connection_states_legacy_purpose
+  BEFORE INSERT ON public.github_connection_states
+  FOR EACH ROW EXECUTE FUNCTION public.fill_legacy_github_connection_purpose();
+
 ALTER TABLE public.github_connection_states
   ALTER COLUMN purpose SET NOT NULL,
   ADD CONSTRAINT github_connection_states_purpose_check
@@ -33,6 +51,8 @@ WHERE visibility IS NULL;
 
 ALTER TABLE public.github_repository_candidates
   ALTER COLUMN visibility SET NOT NULL,
+  -- Legacy callbacks enumerate public repositories only; explicit R25 values win.
+  ALTER COLUMN visibility SET DEFAULT 'PUBLIC',
   ADD CONSTRAINT github_repository_candidates_visibility_check
     CHECK (visibility IN ('PUBLIC', 'PRIVATE')),
   ADD CONSTRAINT github_repository_candidates_creation_result_check
