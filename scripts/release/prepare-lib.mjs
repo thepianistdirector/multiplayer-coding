@@ -209,7 +209,8 @@ function baselineDelta(reader, mapped) {
     let disposition = status === 'D' ? 'deleted committed source' : sourceSet.has(source) ? 'mapped exact source' : config.has(source) ? 'documented configuration transformation' :
       /\/tests?\//.test(source) ? 'test excluded' : source.endsWith('.sql') ? 'external migration excluded' :
       /^(?:docs|\.planning)\//.test(source) || /^[^/]+\.md$/.test(source) ? 'repository documentation excluded' : source.startsWith('scripts/release/') ? 'local release tooling excluded' :
-      presentation.has(source) ? 'separate investor presentation excluded' : source === historicalFixture ? 'historical deterministic runner fixture excluded' : null;
+      presentation.has(source) ? 'separate investor presentation excluded' : source === historicalFixture ? 'historical deterministic runner fixture excluded' :
+      source === '.github/workflows/ci.yml' ? 'repository CI workflow excluded' : null;
     assert(disposition, `Unaccounted committed delta from optional R24 baseline: ${source}`);
     changes.push({ status, source, disposition });
   }
