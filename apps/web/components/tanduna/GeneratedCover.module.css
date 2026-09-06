@@ -1,0 +1,39 @@
+/*
+ * AI-generated reference cover: the picture plus its caption, filling a
+ * positioned parent. The parent owns the frame (aspect ratio, border, radius,
+ * overflow); this only splits that frame into the picture and one caption row.
+ */
+.cover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  background: #0b0c0e;
+}
+
+/* Takes whatever height the caption leaves; the centre of the picture stays in view at every crop. */
+.image {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Below the picture, never over it, so it cannot hide image content or vanish at 320px. */
+.caption {
+  flex: none;
+  margin: 0;
+  padding: 5px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(10, 11, 12, 0.94);
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}

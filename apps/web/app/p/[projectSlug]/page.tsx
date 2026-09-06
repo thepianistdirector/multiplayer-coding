@@ -40,7 +40,9 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
   const titleOf = (taskId: string) => tasks.find((task) => task.id === taskId)?.title ?? 'Task';
   const isPublic = isPublicProject(project);
   const connection = await loadOrNotFound(() => app.getProjectRepositoryConnection(projectSlug, viewerId));
-  const canConnect = viewerId ? (await app.capabilitiesFor(viewerId, project)).has('repo.connect') : false;
+  const capabilities = viewerId ? await app.capabilitiesFor(viewerId, project) : null;
+  const canConnect = capabilities?.has('repo.connect') ?? false;
+  const canEditStory = isPublic && Boolean(capabilities?.has('project.configure'));
   const callbackStatus = (await searchParams).github;
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   // Readiness comes from saved task status only; no repository or license fact is read here.
@@ -61,7 +63,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
     buildSlots={{ activeCount: buildSlots.activeCount, max: buildSlots.max }}
     members={[...members].sort((a, b) => roleRank(a.role) - roleRank(b.role) || a.displayName.localeCompare(b.displayName)).map(({ userId, displayName, role, sponsored }) => ({ userId, displayName, role, sponsored }))}
     channels={channels.map(({ id, name }) => ({ id, name }))}
-    connection={publicRepositoryConnection(connection)} canConnect={canConnect}
+    connection={publicRepositoryConnection(connection)} canConnect={canConnect} canEditStory={canEditStory}
     connectionEnabled={process.env.GITHUB_CONNECTION_MODE === 'live'} callbackStatus={callbackStatus ?? null}
   />;
 }

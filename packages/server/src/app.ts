@@ -1,3 +1,5 @@
+import { updateProjectCampaignContent } from './project-campaign-mutation.js';
+import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import * as taskListPage from './task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
@@ -1983,6 +1985,9 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   }
   listPublicProjectOverview(projectSlug: string, viewerId: string | null) {
     return queries.listPublicProjectOverview(this, projectSlug, viewerId);
+  }
+  updateProjectCampaignContent(actorId: string, projectSlug: string, input: UpdateProjectCampaignContentInput) {
+    return updateProjectCampaignContent(this, actorId, projectSlug, input);
   }
   getProjectCampaignContent(projectSlug: string, viewerId: string | null) {
     return queries.getProjectCampaignContent(this, projectSlug, viewerId);

@@ -78,8 +78,8 @@ export default async function PublicProjectPage({
     listPublicProjectOverview(app, projectSlug, viewerId),
   );
   // The saved campaign story sections come from the existing scoped content read,
-  // with the same viewer and not-found handling. Cover and links stay unrendered here.
-  const [{ channels, members }, { proposals }, { storySections }] = await Promise.all([
+  // with the same viewer and not-found handling. The optional cover stays unrendered here.
+  const [{ channels, members }, { proposals }, { storySections, links }] = await Promise.all([
     loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId)),
     loadOrNotFound(() => listProjectProposals(app, projectSlug, viewerId)),
     loadOrNotFound(() => getProjectCampaignContent(app, projectSlug, viewerId)),
@@ -105,7 +105,7 @@ export default async function PublicProjectPage({
     follow={follow}
     campaign={{
       repository: repository ? { htmlUrl: repository.htmlUrl, fullName: repository.fullName, licenseSpdx: repository.licenseSpdx } : null,
-      project, tasks, releases, proposals, members, channels, storySections, capacityProposal,
+      project, tasks, releases, proposals, members, channels, storySections, relatedLinks: links, capacityProposal,
       membershipLabel: membership ? `Member as ${roleLabel(membership.role)}` : null,
       joinHint: membership ? null : user
         ? 'Joining is free and gives you the Member role, which can discuss, propose and vote. Maintainers grant further roles.'

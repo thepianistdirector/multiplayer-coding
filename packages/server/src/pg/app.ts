@@ -1,3 +1,5 @@
+import { updateProjectCampaignContent } from './project-campaign-write.js';
+import type { UpdateProjectCampaignContentInput } from '../project-campaign-write.js';
 import * as taskListPage from './task-list-page.js';
 import type { TaskPageRequest } from '../task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
@@ -553,6 +555,9 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   listPublicProjectOverview(projectSlug: string, viewerId: string | null) {
     return economy.listPublicProjectOverview(this.ctx(), projectSlug, viewerId);
+  }
+  updateProjectCampaignContent(actorId: string, projectSlug: string, input: UpdateProjectCampaignContentInput) {
+    return updateProjectCampaignContent(this.ctx(), actorId, projectSlug, input);
   }
   getProjectCampaignContent(projectSlug: string, viewerId: string | null) {
     return economy.getProjectCampaignContent(this.ctx(), projectSlug, viewerId);

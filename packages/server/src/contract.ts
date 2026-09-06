@@ -1,3 +1,4 @@
+import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
@@ -502,6 +503,7 @@ export interface AppContract {
     projectSlug: string,
     viewerId: string | null,
   ): Promise<ProjectOverviewView>;
+  updateProjectCampaignContent(actorId: string, projectSlug: string, input: UpdateProjectCampaignContentInput): Promise<ProjectCampaignContentView>;
   getProjectCampaignContent(
     projectSlug: string,
     viewerId: string | null,

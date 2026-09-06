@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import type { JamSummary, Project, ScopedProposalView } from '@multiplayer/server';
 import { Empty } from './Empty';
+import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { StatusTag, Tag } from './Tag';
 import { capacitySlider, exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
@@ -19,7 +20,9 @@ export type DiscoveryFeaturedCampaign = DiscoveryFeaturedProject;
 /*
  * Cover illustrations
  *
- * Each public project gets one of six conceptual scenes: a playable colony, a
+ * The four prepared projects with an AI-generated reference image (an exact slug
+ * map in GeneratedCover) show that picture. Every other project gets one of six
+ * conceptual scenes: a playable colony, a
  * developer workshop, a collaborative sprite canvas, an orbital map, a data signal
  * mesh and a field atlas. The scene is scored from the project's own words. Words in
  * the name and slug weigh most (a project called "Pixel Commons" is about pixels
@@ -147,6 +150,30 @@ export function ProjectScene({ scene, variant }: { scene: SceneName; variant: Sc
         </>
       )}
     </span>
+  );
+}
+
+/**
+ * One project's cover: the reference image when the slug has one, else the
+ * decorative scene. `note` adds the scene's corner label; the reference image
+ * carries its own caption. `priority` loads the picture eagerly for the featured stage.
+ */
+function ProjectCover({
+  project,
+  priority = false,
+  note = false,
+}: {
+  project: Pick<Project, 'slug' | 'name' | 'category' | 'tagline'>;
+  priority?: boolean;
+  note?: boolean;
+}) {
+  const cover = generatedCover(project.slug);
+  if (cover) return <GeneratedCover cover={cover} priority={priority} />;
+  return (
+    <>
+      <ProjectScene {...projectArt(project)} />
+      {note ? <span className={styles.coverNote}>Concept illustration</span> : null}
+    </>
   );
 }
 
@@ -302,8 +329,7 @@ export function DiscoveryCampaigns({
             aria-hidden="true"
             tabIndex={-1}
           >
-            <ProjectScene {...projectArt(featured.project)} />
-            <span className={styles.coverNote}>Concept illustration</span>
+            <ProjectCover project={featured.project} priority note />
           </Link>
           {/*
             Identity, tagline and the primary action come first in DOM and on screen
@@ -383,7 +409,7 @@ export function DiscoveryCampaigns({
                   aria-hidden="true"
                   tabIndex={-1}
                 >
-                  <ProjectScene {...projectArt(project)} />
+                  <ProjectCover project={project} />
                 </Link>
                 <div className={styles.cardBody}>
                   <p className={styles.cardMeta}>
@@ -433,7 +459,7 @@ export function DiscoveryCampaigns({
             {otherProjects.map((project) => (
               <article key={project.id} className={styles.otherCard}>
                 <div className={styles.otherCover}>
-                  <ProjectScene {...projectArt(project)} />
+                  <ProjectCover project={project} />
                 </div>
                 <div className={styles.otherBody}>
                   <div className={styles.otherTags}>
