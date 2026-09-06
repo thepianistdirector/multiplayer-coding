@@ -10,6 +10,7 @@ import { StatusTag, Tag } from '../../components/tanduna/Tag';
 import { formatDate, humanize, isPublicProject } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
+import { loadFollowedProjectPublications } from '../../lib/followed-project-publications';
 import { listActorProjects, listPersonalRunners } from '../../lib/scoped';
 
 export default async function AppHome() {
@@ -44,6 +45,7 @@ export default async function AppHome() {
     listPersonalRunners(app, user.id),
     app.listFollowedPublicProjects(user.id),
   ]);
+  const followedPublications = await loadFollowedProjectPublications(app, followedProjects, user.id);
   const activeInbox = inbox.filter((item) => item.archivedAt == null);
   const unread = activeInbox.filter((item) => !item.read).length;
   const recent = [...activeInbox].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
@@ -122,7 +124,7 @@ export default async function AppHome() {
           </Group>
         ) : null}
 
-        <FollowedProjects projects={followedProjects} />
+        <FollowedProjects projects={followedProjects} publications={followedPublications} />
 
         <Group
           id="inbox-title"
