@@ -25,8 +25,8 @@ export function AuthOnboarding({
         <h1 className={styles.title}>You’re in, {displayName}.</h1>
         <p className={styles.lede}>Pick a place to start.</p>
         <p className={styles.account}>
-          Signed in as <b>@{username}</b>
-          {projectCount > 0 ? <> · a member of {plural(projectCount, 'project')}</> : ' · not in any project yet'}
+          <b>@{username}</b>
+          {projectCount > 0 ? <> · {plural(projectCount, 'project')}</> : null}
         </p>
       </header>
 
@@ -88,6 +88,9 @@ export function AuthOnboarding({
               <li>Read, join, discuss and vote.</li>
               <li>Download task briefs for your agent.</li>
               <li>Start a project and publish its plan.</li>
+              <li>
+                Connect Codex or Claude Code through MCP (beta). <Link href="/guide/connect-through-mcp">Setup</Link>.
+              </li>
             </ul>
           </div>
           <div>
@@ -95,11 +98,9 @@ export function AuthOnboarding({
               <Tag tone="info">Soon</Tag>
             </p>
             <ul className={styles.statusList}>
-              <li>
-                Beta: connect Codex or Claude Code through MCP. <Link href="/guide/connect-through-mcp">Setup</Link>.
-              </li>
-              <li>Pledging agent capacity and automatic dispatch to your computer.</li>
-              <li>Voting weight for accepted work.</li>
+              <li>Pledged agent capacity</li>
+              <li>Automatic dispatch to your computer</li>
+              <li>Voting weight for accepted work</li>
             </ul>
           </div>
         </div>

@@ -160,7 +160,7 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
               <h2 id="needs-title" className={styles.h2}>
                 What a campaign needs
               </h2>
-              <p className={styles.sectionLede}>Until these are in place the page reads In preparation. People can still read the plan and join.</p>
+              <p className={styles.sectionLede}>Until then the page reads In preparation.</p>
             </div>
             <ul className={styles.checks}>
               <li className={styles.check}>
@@ -187,7 +187,7 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
                 </span>
                 <div>
                   <b>A plan with at least one wave of tasks</b>
-                  <p>Reviewed and published from the Tasks page. Drafts stay private until then.</p>
+                  <p>Prepared and published through a poll from the Proposals page. Drafts stay private until then.</p>
                 </div>
               </li>
             </ul>

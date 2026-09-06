@@ -20,17 +20,17 @@ describe('ordinary task review messages presentation', () => {
     expect(html).toContain('Changes requested'); expect(html).toContain('Fixture result'); expect(html).toContain('Required change: Name the output.'); expect(html).toContain('5 findings recorded'); expect(html).toContain('&lt;script&gt;'); expect(html).toContain('Submitted:');
   });
   it('keeps empty separate from unavailable and offers a real full-load retry', () => {
-    expect(render([])).toContain('No task review messages on this page.'); const failed = render(null); expect(failed).toContain('could not be loaded'); expect(failed).toContain('href="/app/inbox?state=ARCHIVED"'); expect(failed).not.toContain('No task review messages');
+    expect(render([])).toBe(''); const failed = render(null); expect(failed).toContain('Could not load'); expect(failed).toContain('href="/app/inbox?state=ARCHIVED"'); expect(failed).not.toContain('Nothing on this page');
   });
   it('keeps review pagination separate and labels older versions as history', () => {
-    const html = render([message], '/app/inbox?state=ARCHIVED&reviewCursor=1000%3Ap'); expect(html).toContain('Older versions may still appear'); expect(html).toContain('Older task review messages'); expect(html).toContain('state=ARCHIVED&amp;reviewCursor='); expect(html).toContain('underline underline-offset-4');
+    const html = render([message], '/app/inbox?state=ARCHIVED&reviewCursor=1000%3Ap'); expect(html).toContain('>Older<'); expect(html).toContain('state=ARCHIVED&amp;reviewCursor='); expect(html).toContain('underline underline-offset-4');
   });
   it('keeps the actual Inbox notification list available when its independent review read fails', async () => {
     readers.listTaskReviewMessages.mockRejectedValue(new Error('LOCAL read failure fixture'));
     readers.queryInbox.mockResolvedValue({ items: [{ id: 'notification', userId: 'owner', title: 'Existing saved notification', body: 'Keep ordinary triage', read: false, category: null, targetUrl: null, readAt: null, archivedAt: null, createdAt: 1000 }], nextCursor: null });
     const Page = (await import('../app/app/inbox/page')).default;
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ state: 'ALL' }) }));
-    expect(html).toContain('Task review messages could not be loaded');
+    expect(html).toContain('Could not load');
     expect(html).toContain('Existing saved notification');
     expect(readers.listTaskReviewMessages).toHaveBeenCalledWith('owner', { limit: 10 });
     expect(readers.queryInbox).toHaveBeenCalledTimes(1);

@@ -292,15 +292,15 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                     <span className={styles.trackNum}>4</span>Review and ship
                   </h3>
                   <p className={styles.trackText}>
-                    Pull requests arrive with the task they close. Accept, return, release. Every release
-                    shows on the campaign page.
+                    Pull requests arrive on GitHub. Accept or return them, mark the task done, ship a release.
+                    Every release shows on the campaign page.
                   </p>
                 </div>
                 <div className={styles.panel} aria-hidden="true">
                   <div className={styles.row}>
                     <Icon name="pull" size={14} />
                     <span className={styles.rowTitle}>#31 Anchor a note to an exact passage</span>
-                    <span className={styles.rowMeta}>closes LC-014</span>
+                    <span className={styles.rowMeta}>LC-014</span>
                   </div>
                   <div className={styles.row} data-muted="true">
                     <Icon name="tag" size={14} />

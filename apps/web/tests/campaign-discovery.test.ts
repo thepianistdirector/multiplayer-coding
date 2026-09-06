@@ -66,13 +66,12 @@ describe('campaign contribution actions', () => {
         capacityProposal: { proposal: { id: 'proposal', title: 'Choose an approach', body: '', status: 'DISCUSSION', advisory: null }, options: [{ ...option, estimatedTokens }] } as unknown as ScopedProposalView,
         membershipLabel: null, actions: null, joinHint: null,
       }));
+      expect(html).toContain('Read the open poll');
       if (estimatedTokens === estimate) {
-        expect(html).toContain('Try capacity preview');
-        expect(html).toContain('Try the theoretical capacity preview');
+        expect(html).toContain('theoretical-capacity');
       } else {
-        expect(html.match(/Read proposal alternatives/g)).toHaveLength(2);
-        expect(html).not.toContain('Try capacity preview');
-        expect(html).not.toContain('Try the theoretical capacity preview');
+        expect(html).not.toContain('theoretical-capacity');
+        expect(html).toContain(option.label);
       }
     }
   });

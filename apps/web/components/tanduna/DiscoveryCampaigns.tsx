@@ -6,7 +6,7 @@ import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { StatusTag, Tag } from './Tag';
-import { capacitySlider, exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
+import { exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
 import type { ProjectMedia } from '../../lib/project-media-form';
 import { CROWDFUNDING_STATE, formatDate, kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
@@ -259,7 +259,6 @@ export function DiscoveryCampaigns({
     ? publicProjects.filter((project) => project.id !== featured.project.id)
     : publicProjects;
   const option = featuredEstimate(featured?.proposal ?? null);
-  const capacityAvailable = featured?.proposal?.options.some((item) => capacitySlider(item.estimatedTokens) !== null) ?? false;
   const featuredStory = featured
     ? firstStoryParagraph(featured.project.descriptionMarkdown, featured.project.tagline)
     : '';
@@ -368,7 +367,7 @@ export function DiscoveryCampaigns({
           <div className={styles.stageBody}>
             <p className={styles.stageEyebrow}>
               <Icon name="sparkle" size={13} />
-              {featured.proposal ? 'Featured · open proposal' : 'Featured project'}
+              Featured
             </p>
             <h2 id="featured-title">
               <Link href={`/projects/${featured.project.slug}`}>{featured.project.name}</Link>
@@ -405,7 +404,7 @@ export function DiscoveryCampaigns({
                     </p>
                   ) : null}
                   <Link href={`/projects/${featured.project.slug}#capacity-title`} className={styles.stageProposalLink}>
-                    {capacityAvailable ? 'Try the capacity preview' : 'Read proposal alternatives'}
+                    Read the open poll
                     <Icon name="arrow-right" size={14} />
                   </Link>
                 </div>

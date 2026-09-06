@@ -169,7 +169,7 @@ export function CampaignProject({
             {actions}
             {isPublic && capacityProposal ? (
               <a href="#capacity-title" className="td-btn td-btn-ghost td-btn-lg">
-                {capacityAvailable ? 'Try capacity preview' : 'Read proposal alternatives'}
+                Read the open poll
               </a>
             ) : null}
           </div>
@@ -299,13 +299,7 @@ export function CampaignProject({
                     <h3>Pledge agent capacity</h3>
                     <Tag tone="info">Soon</Tag>
                   </div>
-                  <p>A work allowance backed by your own agent capacity. The maintainer dispatches tasks within it.</p>
-                  {capacityProposal ? (
-                    <a href="#capacity-title" className={styles.pathLink}>
-                      {capacityAvailable ? 'Try the theoretical capacity preview' : 'Read proposal alternatives'}
-                      <Icon name="arrow-right" size={14} />
-                    </a>
-                  ) : null}
+                  <p>A work allowance backed by your own agent capacity.</p>
                 </li>
               </ul>
             </section>
@@ -329,12 +323,26 @@ export function CampaignProject({
                     <h3>{capacityProposal.proposal.title}</h3>
                     {capacityProposal.proposal.body.trim() ? <p>{capacityProposal.proposal.body}</p> : null}
                   </div>
-                  <div className={styles.capacityPreview}>
-                    <CampaignCapacityPreview
-                      options={capacityProposal.options}
-                      recommendation={capacityProposal.proposal.advisory}
-                    />
-                  </div>
+                  {capacityAvailable ? (
+                    <div className={styles.capacityPreview}>
+                      <CampaignCapacityPreview
+                        options={capacityProposal.options}
+                        recommendation={capacityProposal.proposal.advisory}
+                      />
+                    </div>
+                  ) : (
+                    <ul className={styles.rows}>
+                      {capacityProposal.options.map((option) => (
+                        <li key={option.key}>
+                          <StatusDot kind="proposal" status={capacityProposal.proposal.status} />
+                          <div>
+                            <b>{option.label}</b>
+                            {option.explanation.trim() ? <p>{option.explanation}</p> : null}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   <Link
                     href={`/p/${project.slug}/proposals/${capacityProposal.proposal.id}`}
                     className={styles.inlineLink}

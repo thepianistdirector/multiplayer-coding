@@ -55,9 +55,9 @@ export function LandingPresentation({
             </div>
             {campaigns.length > 0 ? (
               <p className={styles.heroFacts}>
-                <span>{plural(totals.projects, 'project')}</span>
-                <span>{plural(totals.tasks, 'open task')}</span>
-                <span>{plural(totals.decisions, 'open decision')}</span>
+                <span>{plural(campaigns.length, 'campaign')}</span>
+                {totals.tasks > 0 ? <span>{plural(totals.tasks, 'open task')}</span> : null}
+                {totals.decisions > 0 ? <span>{plural(totals.decisions, 'open decision')}</span> : null}
                 <span>Free to join and vote</span>
               </p>
             ) : null}
@@ -309,9 +309,15 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
           <Link href={campaign.href} className="td-btn td-btn-hero">
             View campaign
           </Link>
-          <Link href={campaign.tasksHref} className="td-btn td-btn-lg">
-            Take a task
-          </Link>
+          {campaign.plan.open + campaign.plan.active > 0 ? (
+            <Link href={campaign.tasksHref} className="td-btn td-btn-lg">
+              Take a task
+            </Link>
+          ) : campaign.nextDecision ? (
+            <Link href={campaign.nextDecision.href} className="td-btn td-btn-lg">
+              Read the open poll
+            </Link>
+          ) : null}
         </div>
       </div>
     </article>

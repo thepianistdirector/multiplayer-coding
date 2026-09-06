@@ -19,31 +19,35 @@ export function PublicProjectPresentation({ campaign, viewer, isMember, followin
 }) {
   const project = campaign.project;
   const workspaceHref = `/p/${project.slug}`;
+  const openTasks = campaign.tasks.filter((task) => task.status !== 'DONE' && task.status !== 'CANCELLED').length;
+  const tasksHref = `/p/${project.slug}/tasks`;
   const actions = isMember ? (
-    <Link href={workspaceHref} className="td-btn td-btn-primary td-btn-lg">Open workspace</Link>
+    <>
+      {openTasks > 0 ? (
+        <Link href={tasksHref} className="td-btn td-btn-primary td-btn-lg">Take a task</Link>
+      ) : null}
+      <Link href={workspaceHref} className={openTasks > 0 ? 'td-btn td-btn-lg' : 'td-btn td-btn-primary td-btn-lg'}>Open workspace</Link>
+    </>
   ) : viewer ? (
     <>
-      <Link href={workspaceHref} className="td-btn td-btn-ghost td-btn-lg">Open workspace</Link>
       <form action={join}>
         <input type="hidden" name="slug" value={project.slug} />
         <SubmitButton pendingLabel="Joining…">Join for free</SubmitButton>
       </form>
+      <Link href={tasksHref} className="td-btn td-btn-lg">Read the plan</Link>
     </>
   ) : (
     <>
-      <Link href={workspaceHref} className="td-btn td-btn-ghost td-btn-lg">Open workspace</Link>
-      <Link href="/auth/sign-in" className="td-btn td-btn-primary td-btn-lg">Sign in to join</Link>
+      <Link href="/auth/sign-in" className="td-btn td-btn-primary td-btn-lg">Join for free</Link>
+      <Link href={tasksHref} className="td-btn td-btn-lg">Read the plan</Link>
     </>
   );
   const isPublic = isPublicProject(project);
   return <SiteFrame viewer={viewer}>
     <CampaignProject {...campaign} actions={<>
       {actions}
-      <Link className="td-btn td-btn-sm" href={`/projects/${project.slug}/roadmap`}>Published task plans</Link>
       {isPublic && viewer ? (
         <ProjectFollow key={project.id} action={follow} slug={project.slug} following={following} />
-      ) : isPublic ? (
-        <Link href="/auth/sign-in" className="td-btn td-btn-ghost td-btn-lg">Sign in to follow</Link>
       ) : null}
     </>} />
   </SiteFrame>;

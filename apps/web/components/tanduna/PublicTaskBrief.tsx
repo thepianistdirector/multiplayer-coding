@@ -167,7 +167,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
               <ol className={styles.steps}>
                 <li>Read the plan and acceptance criteria.</li>
                 <li>Download the brief.</li>
-                <li>Claim the task in the workspace to take it on.</li>
+                <li><Link href={`/p/${project.slug}/tasks/${task.id}`}>Claim this task</Link> to take it on.</li>
               </ol>
             ) : (
               <ol className={styles.steps}>
@@ -179,7 +179,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
             <p className={styles.fine}>
               License: <b>{licenseLabel(project.licenseSpdx)}</b>
             </p>
-            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open in the workspace</Link>{task.supersession ? '.' : unpublished ? ' to follow publication.' : ' to claim it.'}</p>
+            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open in the workspace</Link>{task.supersession ? '.' : unpublished ? ' to follow publication.' : task.claim ? '.' : ' to claim it.'}</p>
           </section>
 
           <section className={styles.group} aria-labelledby="task-title">

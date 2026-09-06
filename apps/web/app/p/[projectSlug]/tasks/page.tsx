@@ -90,12 +90,22 @@ export default async function TasksPage({
           sub={totals.all > 0 ? readinessSummary(readiness) : undefined}
           actions={
             canCreate ? (
-              <Link href={`${base}/new`} className="td-btn td-btn-primary">
-                New task
-              </Link>
+              <>
+                {readiness.unpublished > 0 ? (
+                  <Link href={`/p/${project.slug}/proposals`} className="td-btn">
+                    Publish a plan
+                  </Link>
+                ) : null}
+                <Link href={`${base}/new`} className="td-btn td-btn-primary">
+                  New task
+                </Link>
+              </>
             ) : undefined
           }
         />
+        {canCreate && readiness.unpublished > 0 ? (
+          <p className="td-more">Plans publish through a poll: pick the poll in discussion your tasks answer.</p>
+        ) : null}
 
         {totals.all > 0 ? (
           <>

@@ -147,7 +147,7 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
             ) : (
               <>
                 <Link href="/auth/sign-up" className="td-btn td-btn-hero td-sitenav-btn">
-                  Create account
+                  Join free
                 </Link>
               </>
             )}

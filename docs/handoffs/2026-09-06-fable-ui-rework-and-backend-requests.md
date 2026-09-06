@@ -81,3 +81,32 @@ cd apps/web && DATA_DIR=/path/to/copy PERSISTENCE_MODE=file AUTH_MODE=local NEXT
 ```
 
 The four campaigns can be added to that copy from `docs/product/community-project-drafts.json` with the contract's `createProject`, `createTask` and `createProposal` (a dev-only importer did this for the screenshots; it is not part of the repo). Seed users: `lucas@local.test` / `password123` after import, `bob@local.test` from the seed.
+
+## Audit round, 2026-09-06 afternoon: two Fable 5.1 lenses on the merged branch
+
+The owner asked for two high-effort Fable reviews before merge: a stranger's-lens audit of every page, menu and flow (`fable-reviewer`) and an end-to-end QA run as a new supporter and a new maintainer (`fable-qa`), both against the local file backend. Their verdicts: NOT READY (stranger) and PARTIAL (QA); no BLOCKER on a healthy server. Both found the same top item: the featured campaigns have no task a supporter can see, while the landing says "Take a task".
+
+### Applied in this branch (frontend)
+
+- Landing: `Take a task` renders only when the campaign has open or active tasks, otherwise `Read the open poll`; the facts line counts campaigns, and the "open tasks" and "open decisions" counts disappear when they are zero.
+- Campaign page hero: one primary action per state. Anonymous: `Join for free` (sign-in) and `Read the plan`. Signed in, not a member: `Join for free` and `Read the plan`. Member: `Take a task` when open tasks exist, else `Open workspace`; `Follow` stays. "Open workspace" for visitors, "Published task plans" and "Sign in to follow" are gone. "Member as Member" reads "Member".
+- Campaign page "Next decision": the token-capacity preview mounts only when an option carries a usable estimate; otherwise the options render as plain rows. The "Pledge agent capacity" path is the `Soon` tag and one line.
+- One truth about campaigns and pricing: guide glossary ("Campaign: an open-source project with a public plan…", Runner "Soon"), guide limits and upcoming lists, `BETA_POLICY` in the docs reference and step 6 of the agent setup brief now point to the pricing page instead of saying no price is announced. How-it-works step 4 no longer claims a pull request closes a task.
+- Publish path: the Tasks page shows `Publish a plan` (to Proposals) and one line when unpublished tasks exist; the task publication panel links `Create a poll`; `/start` says plans publish through a poll from the Proposals page.
+- Workspace chrome: Runners and Jams leave the signed-in sidebar (routes stay); anonymous visitors no longer get the project switcher; the Runners page renders inside the app shell with breadcrumb and `Soon` tag; the 404 page links Home and Explore.
+- Inbox: the task-review block hides when there is nothing to show; its sub-lede and long link labels are cut; the empty inbox keeps its title only.
+- Auth: sign-in lede is "Welcome back."; onboarding lists MCP (beta) under what works now, the Soon list is three tags, the account line is "@user · N projects"; header button reads `Join free`.
+- Explore: eyebrow "Featured", link "Read the open poll".
+- Task brief: step three is the `Claim this task` link; the fine print no longer tells the claim holder to claim.
+- New project: when GitHub is not configured on the server the picker states that in one line instead of "GitHub did not answer as expected".
+- Wave editor notices shortened; monospace font stack gets a generic `monospace` fallback (code was rendering in a serif face); "EndedEnded" on Jams fixed; image editor "Still PNG" typo fixed.
+
+### Deferred, with the reason
+
+- **Data: no campaign has a published wave** (both lenses' top finding). Anonymous readers see zero tasks on the four campaigns locally; on production the six legacy tasks per campaign are visible, the 96 planned ones are not. Publishing one wave per campaign is a data and review action for Codex and the owner. The UI now degrades honestly (no `Take a task` when there is nothing to take).
+- **Notifications are never created** for join, claim, message, vote-open, decision or plan submission (`packages/server/src/app.ts` calls `notify()` only for invitations, runner pledges and draft PRs). Backend. The inbox filters still list categories that never fire.
+- **Wave editor after voting opens**: shows every control plus a read-only notice; making it read-only is a client-state change in `TaskWaveEditor.tsx` worth doing with its tests. Not done here.
+- **Two documentation indexes** (`/docs` and `/guide` share a glossary and the six guides). Folding one into the other touches routes that tests and the MCP brief link to; left for a dedicated pass.
+- **Home has no "your tasks" section**: needs a cross-project read of the viewer's claims. Backend request.
+- **Builds page** lacks the location bar and shows raw `ACTIVE`; **`/u/<user>` bios** say "on MULTIPLAYER" (seed data); **legacy poll roster copy**; **React key warning** in `AppFrame`/`ProjectLayout` on `/p/*` pages (dev overlay "1 Issue"). Small, not done here.
+- Seed poll and story bodies with hedge prose (request 4 above) remain data.

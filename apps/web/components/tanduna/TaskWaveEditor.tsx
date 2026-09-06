@@ -385,14 +385,12 @@ export function TaskWaveEditor({
           </p>
           {pollStatus !== 'DISCUSSION' ? (
             <p className="td-notice">
-              Voting has opened or this poll is closed. This plan cannot be saved or submitted. Use
-              a new poll for changes.
+              Voting has opened, so this plan is read-only.
             </p>
           ) : null}
           {needsReload ? (
             <p className="td-notice">
-              Submission was not confirmed. Reload saved plan and status before making another
-              change.
+              Submission was not confirmed. Reload before changing anything.
             </p>
           ) : null}
           <form
