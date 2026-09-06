@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { TaskCorrectionFindings } from './TaskCorrectionFindings';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type {
@@ -41,6 +43,7 @@ export interface TaskWaveEditorActions {
 /** Local preparation never changes the immutable publication; submit sends only the saved revision. */
 export function TaskWaveEditor({
   proposalId,
+  projectSlug,
   pollStatus: initialPollStatus,
   options,
   tasks,
@@ -51,6 +54,7 @@ export function TaskWaveEditor({
   actions,
 }: {
   proposalId: string;
+  projectSlug?: string;
   pollStatus: string;
   options: readonly { key: string; label: string; body?: string }[];
   tasks: readonly { id: string; title: string }[];
@@ -88,10 +92,12 @@ export function TaskWaveEditor({
     if (error) errorRef.current?.focus();
   }, [error]);
   const input = savedTaskPlanInput(plan),
-    dirty = !saved || JSON.stringify(input) !== JSON.stringify(saved.plan);
+    dirty = !saved || JSON.stringify(input) !== JSON.stringify(savedTaskPlanInput(editableTaskPlan(saved.plan)));
   const selected = selectedPlanTasks(plan),
     submitProblem = taskPlanProblem(input, true);
   const locked = publication !== null || pollStatus !== 'DISCUSSION' || needsReload;
+  /** Submitted or out of discussion: correction findings are history, not current instructions. */
+  const historical = publication !== null || pollStatus !== 'DISCUSSION';
   const taskTitles = new Map(tasks.map(task => [task.id, task.title]));
   const selectedSet = new Set(selected);
   const title = (id: string) => taskTitles.get(id) ?? id;
@@ -190,6 +196,7 @@ export function TaskWaveEditor({
       plan.dependencies.find((row) => row.taskId === taskId)?.dependsOnTaskIds ?? [];
     return (
       <li key={taskId} className="td-box min-w-0 space-y-3">
+
         <p className="break-words font-medium">
           {index + 1}. {title(taskId)}
         </p>
@@ -306,6 +313,8 @@ export function TaskWaveEditor({
   }
   return (
     <section className="min-w-0 space-y-5 break-words" aria-labelledby={`${formId}-title`}>
+      {saved?.plan.correctionSource && projectSlug ? <TaskCorrectionFindings source={saved.plan.correctionSource} slug={projectSlug} mode={historical ? 'historical' : 'actionable'}/> : null}
+      {projectSlug && !historical && selected.length ? <details className="text-sm"><summary className="cursor-pointer">Edit selected task instructions</summary><ul className="mt-2 space-y-2">{selected.map(id=><li key={id}><Link className="underline underline-offset-2" href={`/p/${projectSlug}/tasks/${id}/edit`} target="_blank">{title(id)} · Edit (new tab)</Link></li>)}</ul><p className="mt-2 td-muted">Save changes in each task editor, then return here to save and submit this plan.</p></details> : null}
       <h2 id={`${formId}-title`} className="text-lg font-medium">
         Named waves and task plan
       </h2>
@@ -333,6 +342,7 @@ export function TaskWaveEditor({
       {publication ? (
         <>
           <TaskPublicationWorkspace
+            correctionBase={projectSlug ? `/p/${projectSlug}/proposals` : undefined}
             key={publication.id}
             initialTaskId=""
             tasks={[]}
