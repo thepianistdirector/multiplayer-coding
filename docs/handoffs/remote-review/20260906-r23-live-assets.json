@@ -1,0 +1,105 @@
+{
+  "source": "9a9e4915acdff9d147b8ea28ec7354c50dd3a251",
+  "deployment": "dpl_BUGh8QofqsQxZaY4jy9knDDUWw6g",
+  "at": "2026-09-06T03:39:04.530Z",
+  "assets": [
+    {
+      "path": "apps/web/public/project-references/commonwild-concept.png",
+      "url": "https://tanduna.com/project-references/commonwild-concept.png",
+      "status": 200,
+      "bytes": 2703210,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/compute-commons-concept.png",
+      "url": "https://tanduna.com/project-references/compute-commons-concept.png",
+      "status": 200,
+      "bytes": 2016120,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/context-harbor-concept.png",
+      "url": "https://tanduna.com/project-references/context-harbor-concept.png",
+      "status": 200,
+      "bytes": 1953200,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/drift-concord-concept.png",
+      "url": "https://tanduna.com/project-references/drift-concord-concept.png",
+      "status": 200,
+      "bytes": 2572053,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/folio-commons-concept.png",
+      "url": "https://tanduna.com/project-references/folio-commons-concept.png",
+      "status": 200,
+      "bytes": 1724695,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/intent-relay-concept.png",
+      "url": "https://tanduna.com/project-references/intent-relay-concept.png",
+      "status": 200,
+      "bytes": 1994629,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/lore-commons-concept.png",
+      "url": "https://tanduna.com/project-references/lore-commons-concept.png",
+      "status": 200,
+      "bytes": 1495479,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/manyfold-lands-concept.png",
+      "url": "https://tanduna.com/project-references/manyfold-lands-concept.png",
+      "status": 200,
+      "bytes": 2869786,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/matter-commons-concept.png",
+      "url": "https://tanduna.com/project-references/matter-commons-concept.png",
+      "status": 200,
+      "bytes": 2084317,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/motion-foundry-concept.png",
+      "url": "https://tanduna.com/project-references/motion-foundry-concept.png",
+      "status": 200,
+      "bytes": 1820328,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/patchwork-studio-concept.png",
+      "url": "https://tanduna.com/project-references/patchwork-studio-concept.png",
+      "status": 200,
+      "bytes": 1114766,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/rehearsal-worlds-concept.png",
+      "url": "https://tanduna.com/project-references/rehearsal-worlds-concept.png",
+      "status": 200,
+      "bytes": 2051711,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/renewal-engine-concept.png",
+      "url": "https://tanduna.com/project-references/renewal-engine-concept.png",
+      "status": 200,
+      "bytes": 2089493,
+      "exactSourceBytes": true
+    },
+    {
+      "path": "apps/web/public/project-references/wonder-relay-concept.png",
+      "url": "https://tanduna.com/project-references/wonder-relay-concept.png",
+      "status": 200,
+      "bytes": 2605870,
+      "exactSourceBytes": true
+    }
+  ]
+}
