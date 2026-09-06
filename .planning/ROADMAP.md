@@ -43,8 +43,9 @@ UI acceptance includes the primary ordinary action, relevant empty/invalid/stale
 
 ## Current queue
 
-Accepted task anchors: **23**. Active: **1**. Eligible and surface-free: **1**. Eligible but waiting for an owned surface: **12**.
+Accepted task anchors: **23**. Active: **2**. Eligible and surface-free: **0**. Eligible but waiting for an owned surface: **11**.
 
+- **T007** · Astra · Add durable public roadmap waves and initiative records · core-data
 - **T150** · Fable · Refocus the landing on public crowdfunding · landing-ui
 
 Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGRESS` or `REVIEW` names active work. An acceptance-complete flag records closure of that bounded task only; evidence distinguishes automated, runtime, user and actual-release verification.
@@ -58,7 +59,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T003](#t003) | W0 | Root | Accepted | Integrate Discovery R4 over the community foundation | T001, T002 |
 | [T005](#t005) | W1 | Astra | Accepted | Expose truthful campaign media and story metadata | T002 |
 | [T006](#t006) | W1 | Fable | PLANNED | Build campaign story and link authoring UI | T003, T005, T143 |
-| [T007](#t007) | W1 | Astra | PLANNED | Add durable public roadmap waves and initiative records | T002 |
+| [T007](#t007) | W1 | Astra | IN_PROGRESS | Add durable public roadmap waves and initiative records | T002 |
 | [T008](#t008) | W1 | Fable | PLANNED | Design the accepted roadmap and scenario boundary | T003, T007 |
 | [T009](#t009) | W1 | Root | DECISION | Decide the public sponsorship and resource-commitment contract | — |
 | [T010](#t010) | W1 | Astra | DEFERRED | Implement sponsorship and resource-summary read models | T002, T009, T106, T108 |
@@ -197,7 +198,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T153](#t153) | W4 | Astra | Accepted | Implement the confirmed public creator catalog and quote | — |
 | [T154](#t154) | W1 | Fable | Accepted | Align the core product UI with public crowdfunding | T003 |
 | [T155](#t155) | W1 | Fable | Accepted | Distinguish open-source crowdfunding eligibility from public project visibility | T003 |
-| [T156](#t156) | W1 | Astra | PLANNED | Let MCP agents discuss work, check feedback and wait for critical decisions | — |
+| [T156](#t156) | W1 | Astra | BLOCKED | Let MCP agents discuss work, check feedback and wait for critical decisions | — |
 
 ## Detailed tasks
 
@@ -408,11 +409,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T007 · Add durable public roadmap waves and initiative records
 
-**W1 · Astra · PLANNED · DEPENDENCY**
+**W1 · Astra · IN_PROGRESS · READY**
 
 **Dependencies:** T002. **Owned resource:** core-data. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** Structured proposal options and decision statuses exist, but there is no separate accepted roadmap or initiative entity. Treating current options as additive milestones would be false.
+**Current evidence:** Immutable published plans, named wave IDs/order and scoped plan queries already exist. Root reproduced200/1000-task whole-plan responses of1,090,927/5,446,347 JSON bytes in synthetic native fixtures; generic task pages preserve metadata but do not traverse one frozen plan. An isolated additive header/frozen-task paging backend is in progress, without UI, migration or review-format changes. Independent initiative lifecycle and normative wave outcomes/criteria remain unfinished; no full acceptance or production performance claim.
 
 **Owned paths / expected outputs:**
 
@@ -438,6 +439,12 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - pnpm --filter @multiplayer/server typecheck
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/20260906-roadmap-continuity.md
+
+**Current worker:** original_orders_audit, bounded Astra backend packet. **Critic:** Assigned after freeze. **Workspace:** `/tmp/tanduna-t007-bounded-reads-2211`.
 
 <a id="t008"></a>
 
@@ -2329,7 +2336,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Dependencies:** T066. **Owned resource:** core-data. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** Accepted bounded backend: verified nullable public usernames preserve existing visibility/roles; fixed-organization native creation/replay is covered. Reproduced file quota-await membership-removal race is closed before mutation with durable staging preservation. Root/independent26file/49PGincl24RLS and types/lint pass; full618file/842PG matrix passes. T129 rendered controls and OAuth/recovery have bounded local acceptance; hosted writes remain untested.
+**Current evidence:** Accepted bounded backend: verified nullable public usernames preserve existing visibility/roles; fixed-organization native creation/replay is covered. Reproduced file quota-await membership-removal race is closed before mutation with durable staging preservation. Root/independent26file/49PGincl24RLS and types/lint pass; full618file/842PG matrix passes. T129 rendered controls and OAuth/recovery have bounded local acceptance; hosted writes remain untested. R29 is deployed through PR10/mainace1a72 with18 hydration/63 public/6 anonymous production checks; authenticated hosted writes remain NOT TESTED.
 
 **Owned paths / expected outputs:**
 
@@ -2355,6 +2362,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 **Recorded evidence:**
 
 - docs/handoffs/remote-review/20260906-organization-workspace.md
+- docs/handoffs/remote-review/20260906-r29-production-release.md
 
 <a id="t070"></a>
 
@@ -4291,7 +4299,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Dependencies:** T069. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Fable R2 plus reviewed R3 one-word labels is locally accepted. Root705web/build/types/lint,6 actual callback/storage regressions,9 supplemental PG browser cases and exact-ID lost-response/no-auto-retry proof pass. General22PASS/1 mistaken repository-name assertion is retained and resolved by exact-ID proof; independent13healthy probes and11SSR checks pass with meaningful old-source failures. No hosted authenticated write or user acceptance claim; final release pending.
+**Current evidence:** Fable R2 plus reviewed R3 one-word labels is locally accepted. Root705web/build/types/lint,6 actual callback/storage regressions,9 supplemental PG browser cases and exact-ID lost-response/no-auto-retry proof pass. General22PASS/1 mistaken repository-name assertion is retained and resolved by exact-ID proof; independent13healthy probes and11SSR checks pass with meaningful old-source failures. No hosted authenticated write or user acceptance claim; final release is recorded separately. R29 is deployed through PR10/mainace1a72 with18 hydration/63 public/6 anonymous production checks; authenticated hosted writes remain NOT TESTED.
 
 **Owned paths / expected outputs:**
 
@@ -4320,6 +4328,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 **Recorded evidence:**
 
 - docs/handoffs/remote-review/20260906-organization-workspace.md
+- docs/handoffs/remote-review/20260906-r29-production-release.md
 
 <a id="t130"></a>
 
@@ -5080,11 +5089,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T156 · Let MCP agents discuss work, check feedback and wait for critical decisions
 
-**W1 · Astra · PLANNED · READY**
+**W1 · Astra · BLOCKED · DECISION**
 
 **Dependencies:** None. **Owned resource:** mcp-community. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** Owner requested2026-09-06. Existing MCP posts channel messages and creates/reads polls; dedicated history/reply tools and critical-decision workflow are not implemented.
+**Current evidence:** Bounded channel history/revisit and proactive guidance are implemented in tanduna.channels.read and both AppContract backends. Independent DRAFT-scope correction passed9file/9PG; matching current source passed9file/9PG again, and prior MCP/docs checks passed12. R25 deployed the slice and verified public27-tool documentation. Actual authenticated hosted Codex/Claude conversation calls with browser/database readback remain NOT TESTED. Durable critical-decision records and resolution authority await owner preference. Full T156 remains incomplete; do not duplicate the existing reader.
 
 **Owned paths / expected outputs:**
 
@@ -5108,5 +5117,9 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - Actual Codex/Claude calls and ordinary browser/database readback for the accepted slice.
 
 **Independent validation:** Different Astra reviews frozen consequential changes; root reproduces material client/runtime evidence.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/20260906-roadmap-continuity.md
 
 Duplicate inventory entries were consolidated before dispatch: T022 → T061; T024 → T053; T025 → T054; T026 → T056; T058 → T027; T072 → T053; T004 → T120.

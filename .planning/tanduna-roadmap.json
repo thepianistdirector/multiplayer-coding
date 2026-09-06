@@ -313,14 +313,16 @@
         "TEST_PG=1 pnpm --filter @multiplayer/server exec vitest run tests/pg/project-roadmap.pg.test.ts --fileParallelism=false",
         "pnpm --filter @multiplayer/server typecheck"
       ],
-      "currentEvidence": "Structured proposal options and decision statuses exist, but there is no separate accepted roadmap or initiative entity. Treating current options as additive milestones would be false.",
-      "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "Immutable published plans, named wave IDs/order and scoped plan queries already exist. Root reproduced200/1000-task whole-plan responses of1,090,927/5,446,347 JSON bytes in synthetic native fixtures; generic task pages preserve metadata but do not traverse one frozen plan. An isolated additive header/frozen-task paging backend is in progress, without UI, migration or review-format changes. Independent initiative lifecycle and normative wave outcomes/criteria remain unfinished; no full acceptance or production performance claim.",
+      "gate": "READY",
+      "status": "IN_PROGRESS",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-roadmap-continuity.md"
+      ],
       "execution": {
-        "builder": null,
+        "builder": "original_orders_audit, bounded Astra backend packet",
         "critic": null,
-        "workspace": null
+        "workspace": "/tmp/tanduna-t007-bounded-reads-2211"
       },
       "resource": "core-data",
       "model": "gpt-6-astra / high / native Codex subagent",
@@ -2634,11 +2636,12 @@
       "tests": [
         "pnpm --filter @multiplayer/server exec vitest run tests/organization-workspace.test.ts"
       ],
-      "currentEvidence": "Accepted bounded backend: verified nullable public usernames preserve existing visibility/roles; fixed-organization native creation/replay is covered. Reproduced file quota-await membership-removal race is closed before mutation with durable staging preservation. Root/independent26file/49PGincl24RLS and types/lint pass; full618file/842PG matrix passes. T129 rendered controls and OAuth/recovery have bounded local acceptance; hosted writes remain untested.",
+      "currentEvidence": "Accepted bounded backend: verified nullable public usernames preserve existing visibility/roles; fixed-organization native creation/replay is covered. Reproduced file quota-await membership-removal race is closed before mutation with durable staging preservation. Root/independent26file/49PGincl24RLS and types/lint pass; full618file/842PG matrix passes. T129 rendered controls and OAuth/recovery have bounded local acceptance; hosted writes remain untested. R29 is deployed through PR10/mainace1a72 with18 hydration/63 public/6 anonymous production checks; authenticated hosted writes remain NOT TESTED.",
       "gate": "READY",
       "status": "AUTOMATED_PASS",
       "evidence": [
-        "docs/handoffs/remote-review/20260906-organization-workspace.md"
+        "docs/handoffs/remote-review/20260906-organization-workspace.md",
+        "docs/handoffs/remote-review/20260906-r29-production-release.md"
       ],
       "execution": {
         "builder": null,
@@ -4977,11 +4980,12 @@
         "pnpm --filter @multiplayer/web exec vitest run tests/organization-project-form.test.ts",
         "Browser: from /o/[orgSlug]/projects create a project after one failed submit, reload the organization list, and open every available member profile link at desktop, 390 px, and 320 px."
       ],
-      "currentEvidence": "Fable R2 plus reviewed R3 one-word labels is locally accepted. Root705web/build/types/lint,6 actual callback/storage regressions,9 supplemental PG browser cases and exact-ID lost-response/no-auto-retry proof pass. General22PASS/1 mistaken repository-name assertion is retained and resolved by exact-ID proof; independent13healthy probes and11SSR checks pass with meaningful old-source failures. No hosted authenticated write or user acceptance claim; final release pending.",
+      "currentEvidence": "Fable R2 plus reviewed R3 one-word labels is locally accepted. Root705web/build/types/lint,6 actual callback/storage regressions,9 supplemental PG browser cases and exact-ID lost-response/no-auto-retry proof pass. General22PASS/1 mistaken repository-name assertion is retained and resolved by exact-ID proof; independent13healthy probes and11SSR checks pass with meaningful old-source failures. No hosted authenticated write or user acceptance claim; final release is recorded separately. R29 is deployed through PR10/mainace1a72 with18 hydration/63 public/6 anonymous production checks; authenticated hosted writes remain NOT TESTED.",
       "gate": "READY",
       "status": "RUNTIME_VERIFIED",
       "evidence": [
-        "docs/handoffs/remote-review/20260906-organization-workspace.md"
+        "docs/handoffs/remote-review/20260906-organization-workspace.md",
+        "docs/handoffs/remote-review/20260906-r29-production-release.md"
       ],
       "execution": {
         "builder": null,
@@ -5650,7 +5654,7 @@
       ],
       "acceptance": [
         "No private-project marketing remains; the first viewport explains open-source campaigns backed by public GitHub repositories and gives a working Explore action.",
-        "Two contribution paths\u2014pledged capacity and task-specific agent briefs\u2014are clearly distinguished and accurately labeled while their implementation is pending.",
+        "Two contribution paths—pledged capacity and task-specific agent briefs—are clearly distinguished and accurately labeled while their implementation is pending.",
         "Planned creator pricing states free1activecampaign, $25/month3, $10/monthperextra; archiving frees a slot. No private charges carry over.",
         "Use complete real project stories and initial work from saved data; identify seed examples and real projects in preparation separately. Missing public-repository evidence never becomes an active campaign. No fabricated sponsors, pledges, execution or measured capacity.",
         "A complete visual rework uses a clear first viewport, purposeful polished motion, responsive desktop/390/320 layouts, reduced-motion support and distinct original project art; owner assesses the actual Chrome preview."
@@ -5902,10 +5906,12 @@
         "Exact owned ordinary MCP conversation tests, named before execution.",
         "Actual Codex/Claude calls and ordinary browser/database readback for the accepted slice."
       ],
-      "currentEvidence": "Owner requested2026-09-06. Existing MCP posts channel messages and creates/reads polls; dedicated history/reply tools and critical-decision workflow are not implemented.",
-      "gate": "READY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "Bounded channel history/revisit and proactive guidance are implemented in tanduna.channels.read and both AppContract backends. Independent DRAFT-scope correction passed9file/9PG; matching current source passed9file/9PG again, and prior MCP/docs checks passed12. R25 deployed the slice and verified public27-tool documentation. Actual authenticated hosted Codex/Claude conversation calls with browser/database readback remain NOT TESTED. Durable critical-decision records and resolution authority await owner preference. Full T156 remains incomplete; do not duplicate the existing reader.",
+      "gate": "DECISION",
+      "status": "BLOCKED",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-roadmap-continuity.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
