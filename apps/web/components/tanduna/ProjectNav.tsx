@@ -247,8 +247,8 @@ export function ProjectTabs({ slug }: { slug: string }) {
 }
 
 /** Who is on the project, maintainers first. Used in the overview's properties column. */
-export function ProjectPeople({ slug, members }: { slug: string; members: MemberEntry[] }) {
-  const sorted = [...members].sort(
+export function ProjectPeople({ slug, members, presorted = false }: { slug: string; members: MemberEntry[]; presorted?: boolean }) {
+  const sorted = presorted ? members : [...members].sort(
     (a, b) => roleRank(a.role) - roleRank(b.role) || a.displayName.localeCompare(b.displayName),
   );
   const shown = sorted.slice(0, 8);

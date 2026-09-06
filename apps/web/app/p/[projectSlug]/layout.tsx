@@ -1,5 +1,5 @@
 import { AppFrame } from '../../../components/tanduna/Frame';
-import { ProjectSidebar, ProjectTabs } from '../../../components/tanduna/ProjectNav';
+import { ProjectSidebar, ProjectTabs } from '../../../components/tanduna/ProjectNavigation';
 import { currentActor } from '../../../lib/actor';
 import { getApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
