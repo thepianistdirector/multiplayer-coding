@@ -112,7 +112,6 @@
   position: relative;
   display: block;
   aspect-ratio: 16 / 9;
-  min-height: 220px;
   background: #0b0c0e;
   overflow: hidden;
 }
