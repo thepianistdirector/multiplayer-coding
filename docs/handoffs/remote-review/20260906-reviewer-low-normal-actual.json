@@ -1,0 +1,32 @@
+{
+  "at": "2026-09-06T03:56:06.510Z",
+  "syntheticInput": true,
+  "actualProvider": true,
+  "reviewOnly": true,
+  "status": "PASSED",
+  "summary": "Maintainer, this planning-only submission passes the publication checklist. Proceed to voting or approval; repository and base agreement remains required before implementation.",
+  "findings": [],
+  "evidence": {
+    "kind": "provider",
+    "source": "codex_cli",
+    "reviewer": "TANDUNA_CODEX_PROCESS",
+    "requestedModel": "gpt-6-astra",
+    "requestedEffort": "low",
+    "requestedServiceTier": "default",
+    "observedModel": null,
+    "runId": "01a074db-cded-7622-a1ef-b03e82a3bcd9",
+    "cliVersion": "codex-cli 0.153.4",
+    "startedAt": 1788666957186,
+    "receivedAt": 1788666966509,
+    "startupNotices": [
+      "Code Mode is unavailable because code-mode host is disabled. Code mode will fail closed; enable `features.code_mode_host` and install `codex-code-mode-host`."
+    ],
+    "outputText": "{\"requestId\":\"local-low-normal-review-20260906\",\"snapshotHash\":\"dfdf52aa5e6a181bf48c131ffc3f7d911e60bbe821068c4f8cc3868713181ca7\",\"scope\":\"TEXTUAL_PREPUBLICATION_REVIEW\",\"requestedModel\":\"gpt-6-astra\",\"verdict\":\"PASSED\",\"reviewedTaskIds\":[\"local-reviewer-task\"],\"summary\":\"Maintainer, this planning-only submission passes the publication checklist. Proceed to voting or approval; repository and base agreement remains required before implementation.\",\"limitations\":[\"Textual screening only; no execution, code audit or completed QA was performed.\",\"This review does not guarantee safety or verify which model or tools will be used.\"],\"findings\":[]}",
+    "outputSha256": "e5ce7b33ec7bbf0cec44c562a4c0a5aeed970749273bc434e02829d9c15852b5",
+    "usage": {
+      "inputTokens": 9062,
+      "cachedInputTokens": 0,
+      "outputTokens": 196
+    }
+  }
+}
