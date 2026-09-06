@@ -1,3 +1,5 @@
+import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';
+import * as publicationCorrections from './task-publication-corrections.js';
 import * as taskReviewMessages from './task-review-messages.js';
 import type { TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 import { updateProjectCampaignContent } from './project-campaign-mutation.js';
@@ -1156,6 +1158,12 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   }
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
     return publicationPlans.listPublishedTaskPlans(this, projectSlug, viewerId, input);
+  }
+  getTaskPublicationCorrectionDraft(actorId: string, slug: string, input: TaskPublicationCorrectionLookup) {
+    return publicationCorrections.getTaskPublicationCorrectionDraft(this, actorId, slug, input);
+  }
+  createTaskPublicationCorrectionDraft(actorId: string, slug: string, input: CreateTaskPublicationCorrectionInput) {
+    return publicationCorrections.createTaskPublicationCorrectionDraft(this, actorId, slug, input);
   }
   getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null> {
     return publicationDrafts.getTaskPublicationDraft(this, projectSlug, proposalId, viewerId);

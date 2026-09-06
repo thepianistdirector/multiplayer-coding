@@ -136,3 +136,6 @@ export type { SourceControlIdentityRecord, GitHubConnectionStateRecord, GitHubRe
 export type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
 
 export { TASK_SUPERSESSION_LIMITS, parseSupersedeLegacyTaskInput, type SupersedeLegacyTaskInput, type TaskSupersession } from './task-supersession.js';
+
+export { parseTaskPublicationCorrectionInput } from './task-publication-corrections.js';
+export type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionResult, TaskPublicationCorrectionSource, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';

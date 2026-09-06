@@ -1,3 +1,5 @@
+import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionLookup } from '../task-publication-corrections.js';
+import * as publicationCorrections from './task-publication-corrections.js';
 import * as taskReviewMessages from './task-review-messages.js';
 import type { TaskReviewMessageQuery, TaskReviewMessagePage } from '../task-review-messages.js';
 import { updateProjectCampaignContent } from './project-campaign-write.js';
@@ -308,6 +310,12 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
     return publicationPlans.listPublishedTaskPlans(this.ctx(), projectSlug, viewerId, input);
+  }
+  getTaskPublicationCorrectionDraft(actorId: string, slug: string, input: TaskPublicationCorrectionLookup) {
+    return publicationCorrections.getTaskPublicationCorrectionDraft(this.ctx(), actorId, slug, input);
+  }
+  createTaskPublicationCorrectionDraft(actorId: string, slug: string, input: CreateTaskPublicationCorrectionInput) {
+    return publicationCorrections.createTaskPublicationCorrectionDraft(this.ctx(), actorId, slug, input);
   }
   getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null> {
     return publicationDrafts.getTaskPublicationDraft(this.ctx(), projectSlug, proposalId, viewerId);
