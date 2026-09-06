@@ -4299,7 +4299,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Dependencies:** T069. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Fable R2 plus reviewed R3 one-word labels is locally accepted. Root705web/build/types/lint,6 actual callback/storage regressions,9 supplemental PG browser cases and exact-ID lost-response/no-auto-retry proof pass. General22PASS/1 mistaken repository-name assertion is retained and resolved by exact-ID proof; independent13healthy probes and11SSR checks pass with meaningful old-source failures. No hosted authenticated write or user acceptance claim; final release pending. R29 is deployed through PR10/mainace1a72 with18 hydration/63 public/6 anonymous production checks; authenticated hosted writes remain NOT TESTED.
+**Current evidence:** Fable R2 plus reviewed R3 one-word labels is locally accepted. Root705web/build/types/lint,6 actual callback/storage regressions,9 supplemental PG browser cases and exact-ID lost-response/no-auto-retry proof pass. General22PASS/1 mistaken repository-name assertion is retained and resolved by exact-ID proof; independent13healthy probes and11SSR checks pass with meaningful old-source failures. No hosted authenticated write or user acceptance claim; final release is recorded separately. R29 is deployed through PR10/mainace1a72 with18 hydration/63 public/6 anonymous production checks; authenticated hosted writes remain NOT TESTED.
 
 **Owned paths / expected outputs:**
 

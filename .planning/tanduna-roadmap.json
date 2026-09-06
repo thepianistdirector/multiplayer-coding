@@ -4980,7 +4980,7 @@
         "pnpm --filter @multiplayer/web exec vitest run tests/organization-project-form.test.ts",
         "Browser: from /o/[orgSlug]/projects create a project after one failed submit, reload the organization list, and open every available member profile link at desktop, 390 px, and 320 px."
       ],
-      "currentEvidence": "Fable R2 plus reviewed R3 one-word labels is locally accepted. Root705web/build/types/lint,6 actual callback/storage regressions,9 supplemental PG browser cases and exact-ID lost-response/no-auto-retry proof pass. General22PASS/1 mistaken repository-name assertion is retained and resolved by exact-ID proof; independent13healthy probes and11SSR checks pass with meaningful old-source failures. No hosted authenticated write or user acceptance claim; final release pending. R29 is deployed through PR10/mainace1a72 with18 hydration/63 public/6 anonymous production checks; authenticated hosted writes remain NOT TESTED.",
+      "currentEvidence": "Fable R2 plus reviewed R3 one-word labels is locally accepted. Root705web/build/types/lint,6 actual callback/storage regressions,9 supplemental PG browser cases and exact-ID lost-response/no-auto-retry proof pass. General22PASS/1 mistaken repository-name assertion is retained and resolved by exact-ID proof; independent13healthy probes and11SSR checks pass with meaningful old-source failures. No hosted authenticated write or user acceptance claim; final release is recorded separately. R29 is deployed through PR10/mainace1a72 with18 hydration/63 public/6 anonymous production checks; authenticated hosted writes remain NOT TESTED.",
       "gate": "READY",
       "status": "RUNTIME_VERIFIED",
       "evidence": [
