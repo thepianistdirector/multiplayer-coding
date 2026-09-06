@@ -34,9 +34,6 @@ export async function startSim(formData: FormData): Promise<void> {
         manifest: manifest.manifest,
         digest: manifest.digest,
       });
-    } else if (run.status === 'LEASED' || run.status === 'STARTING' || run.status === 'RUNNING') {
-      await app.markRunRunning(run.id);
-      await app.completeSimulatedRun(run.id);
     }
   });
   await saveApp(app);

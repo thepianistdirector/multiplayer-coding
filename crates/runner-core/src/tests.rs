@@ -63,7 +63,7 @@ async fn simulated_run_creates_draft_pr_not_merge() {
 #[tokio::test]
 async fn lease_is_single_use() {
     let (mut engine, home) = paired_engine().await;
-    let delivery = delivery_for(&engine, |_| {});
+    let delivery = engine.issue_local_simulated_lease().unwrap();
     engine.claim_lease(&delivery).unwrap();
     let replay = engine.claim_lease(&delivery).unwrap_err();
     assert!(matches!(replay, CoreError::LeaseReplay));
@@ -144,7 +144,7 @@ async fn pause_blocks_claim() {
 #[tokio::test]
 async fn timeout_blocks_run() {
     let (mut engine, home) = paired_engine().await;
-    let delivery = delivery_for(&engine, |m| m.max_wall_clock_seconds = 1);
+    let delivery = engine.issue_local_simulated_lease().unwrap();
     engine.claim_lease(&delivery).unwrap();
     if let Some(run) = &mut engine.current_run {
         run.started_at_unix = 1;
@@ -161,7 +161,7 @@ async fn timeout_blocks_run() {
 #[tokio::test]
 async fn provider_limit_maps_to_blocked_state() {
     let (mut engine, home) = paired_engine().await;
-    let delivery = delivery_for(&engine, |_| {});
+    let delivery = engine.issue_local_simulated_lease().unwrap();
     engine.claim_lease(&delivery).unwrap();
     let err = engine
         .fail_provider_limit_for_test("usage limit reached")
@@ -178,7 +178,7 @@ async fn provider_limit_maps_to_blocked_state() {
 #[tokio::test]
 async fn kill_cancels_busy_run() {
     let (mut engine, home) = paired_engine().await;
-    let delivery = delivery_for(&engine, |_| {});
+    let delivery = engine.issue_local_simulated_lease().unwrap();
     engine.claim_lease(&delivery).unwrap();
     engine.kill().unwrap();
     assert_eq!(
@@ -227,7 +227,7 @@ async fn pledge_signature_verifies() {
 #[tokio::test]
 async fn raw_lease_token_is_not_persisted() {
     let (mut engine, home) = paired_engine().await;
-    let delivery = delivery_for(&engine, |_| {});
+    let delivery = engine.issue_local_simulated_lease().unwrap();
     engine.claim_lease(&delivery).unwrap();
     engine.save().unwrap();
     let state = std::fs::read_to_string(home.join("state.json")).unwrap();
@@ -256,4 +256,74 @@ async fn update_required_refuses_work() {
         CoreError::UpdateRequired
     ));
     let _ = std::fs::remove_dir_all(home);
+}
+
+#[tokio::test]
+async fn external_and_modified_deliveries_are_rejected_without_writes() {
+    let (mut engine, home) = paired_engine().await;
+    let forged = delivery_for(&engine, |_| {});
+    assert!(matches!(
+        engine.claim_lease(&forged),
+        Err(CoreError::InvalidSignature)
+    ));
+    assert!(engine.events.is_empty());
+    let delivery = engine.issue_local_simulated_lease().unwrap();
+    for changed in ["/tmp/outside", "../outside", "run/child", ""] {
+        let mut invalid = delivery.clone();
+        invalid.lease.run_id = changed.into();
+        assert!(engine.claim_lease(&invalid).is_err());
+        assert!(engine.current_run.is_none());
+    }
+    let mut changed = delivery.clone();
+    changed.lease.lease_id = new_uuid_v4();
+    assert!(matches!(
+        engine.claim_lease(&changed),
+        Err(CoreError::InvalidSignature)
+    ));
+    engine.claim_lease(&delivery).unwrap();
+    let _ = std::fs::remove_dir_all(home);
+}
+
+#[tokio::test]
+async fn execution_is_bound_to_claim_and_cannot_restart_completed_work() {
+    let (mut engine, home) = paired_engine().await;
+    let delivery = engine.issue_local_simulated_lease().unwrap();
+    engine.claim_lease(&delivery).unwrap();
+    let adapter = codex_adapter::CodexAdapter::simulated();
+    let mut changed = delivery.clone();
+    changed.signed_manifest.payload.max_wall_clock_seconds += 1;
+    assert!(matches!(
+        engine.execute(&changed, &adapter, true).await,
+        Err(CoreError::ManifestMismatch)
+    ));
+    assert!(matches!(
+        engine.execute(&delivery, &adapter, false).await,
+        Err(CoreError::PolicyDenied(_))
+    ));
+    engine.execute(&delivery, &adapter, true).await.unwrap();
+    let event_count = engine.events.len();
+    assert!(engine.execute(&delivery, &adapter, true).await.is_err());
+    assert_eq!(engine.events.len(), event_count);
+    let _ = std::fs::remove_dir_all(home);
+}
+
+#[tokio::test]
+async fn revocation_and_pause_stop_execution_after_claim() {
+    for revoked in [true, false] {
+        let (mut engine, home) = paired_engine().await;
+        let delivery = engine.issue_local_simulated_lease().unwrap();
+        engine.claim_lease(&delivery).unwrap();
+        if revoked {
+            engine.revoke().unwrap();
+        } else {
+            engine.pause();
+        }
+        let before = engine.events.len();
+        assert!(engine
+            .execute(&delivery, &codex_adapter::CodexAdapter::simulated(), true)
+            .await
+            .is_err());
+        assert_eq!(engine.events.len(), before);
+        let _ = std::fs::remove_dir_all(home);
+    }
 }

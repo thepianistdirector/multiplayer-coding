@@ -1,8 +1,12 @@
 import { isDomainError } from '@multiplayer/domain';
+import { configuredWebhookSecret } from '@multiplayer/config';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
 import { collapseAuthErrorToResponse } from '../../../../../lib/not-found';
 
 export async function POST(request: Request) {
+  if (!configuredWebhookSecret(process.env.GITHUB_WEBHOOK_SECRET)) {
+    return Response.json({ error: { code: 'UNAVAILABLE', message: 'Webhook is not configured' } }, { status: 503 });
+  }
   const raw = await request.text();
   const signature = request.headers.get('x-hub-signature-256') ?? '';
   const deliveryId = request.headers.get('x-github-delivery') ?? '';

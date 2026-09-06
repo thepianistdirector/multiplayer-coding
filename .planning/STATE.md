@@ -384,3 +384,8 @@ Last session: 2026-08-17
 Stopped at: Wave 1 WP-W landed (web wiring, PG-parameterized A–G, CI, docs). Pending validation before the wave commit.  
 Resume file: `docs/audits/2026-08-17-plan-ejecucion-maestro.md`  
 Plan of record: `docs/reviews/2026-08-16-unified-audit-and-100-plan.md`
+
+
+### Owner-requested Codex Security audit — 2026-09-06
+
+The explicitly authorized standard scan `a6d3a51b-18e8-406d-80f3-b67525ac97ed` is complete with14 validated findings and partial source coverage. Security corrections are IMPLEMENTED in isolated branch `codex/security-fixes-20260906`; original in-progress UI is preserved. Focused tests, PostgreSQL recovery/lease boundaries, workspace typecheck and web build have AUTOMATED PASS evidence. Callback confirmation has local fixture RUNTIME VERIFIED evidence. Broad RLS/lint/format and Rust clippy retain disclosed baseline failures. Real Rust remote execution is disabled pending authenticated transport and enforced sandbox. See [the audit, correction matrix and limitations](../docs/audits/2026-09-06-security/README.md). No merge, production migration or deployment was authorized or performed.

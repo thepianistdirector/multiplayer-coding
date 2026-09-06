@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
 import { seedApp } from '@multiplayer/server';
 import {
@@ -34,6 +34,15 @@ describe('runner protocol and Codex adapter', () => {
       signature: 'sig',
     });
     const accepted = await app.acceptPledge('usr_bob', pledge.id);
+    const detect = vi.fn(async () => ({ available: true, binary: '/usr/bin/codex', version: 'test' }));
+    const invoke = vi.fn(async () => ({ output: 'done' }));
+    const changedManifest = { ...accepted.manifest.manifest, allowedPaths: ['outside'] };
+    await expect(executeCodexAdapter(app, {
+      runnerId: runner.id, token: accepted.token, manifest: changedManifest,
+      digest: accepted.manifest.digest, detect, invoke,
+    })).rejects.toThrow();
+    expect(detect).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
     const result = await executeSimulatedRun(app, {
       runnerId: runner.id,
       token: accepted.token,

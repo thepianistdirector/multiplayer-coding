@@ -1,6 +1,17 @@
 export const DEFAULT_ANALYTICS_TIMEOUT_MS = 2_000;
 export const MAX_ANALYTICS_TIMEOUT_MS = 10_000;
 
+/** Public webhook ingress stays disabled until an independent verifier is configured. */
+export function configuredWebhookSecret(value: string | undefined): string | undefined {
+  if (
+    !value?.trim() ||
+    value.trim() === 'dev-lemonsqueezy-secret' ||
+    value.trim() === 'dev-github-webhook-secret'
+  )
+    return undefined;
+  return value;
+}
+
 export type AnalyticsConfig =
   | { mode: 'disabled' }
   | {

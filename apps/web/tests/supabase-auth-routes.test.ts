@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MultiplayerApp, type SupabaseAuthClient, type SupabaseVerifiedIdentity } from '@multiplayer/server';
+import { DomainError } from '@multiplayer/domain';
 import {
   handleSupabaseCallback,
   handleSupabaseRecovery,
@@ -72,7 +73,7 @@ describe('Supabase ordinary auth route handlers', () => {
     const app = new MultiplayerApp();
     const client = fakeClient();
     const response = await handleSupabaseCallback(
-      request('/api/v1/auth/callback', { accessToken: 'provider-access-token', email: 'ignored@invalid' }),
+      request('/api/v1/auth/callback', { accessToken: 'provider-access-token', email: 'ignored@invalid', confirmAccount: 'true' }),
       app,
       async () => undefined,
       { client, env },
@@ -86,6 +87,24 @@ describe('Supabase ordinary auth route handlers', () => {
       user: { email: identity.email, usernameClaimedAt: null },
       redirectTo: '/auth/onboarding',
     });
+  });
+
+  it.each([undefined, 'false', '1'])('previews an unsolicited token without creating or replacing a session (%s)', async (confirmation) => {
+    const app = new MultiplayerApp();
+    const existing = await app.completeSupabaseSignIn({ identity: { ...identity, subject: '840979d0-00f5-4f34-bfc9-83d820a382de', email: 'victim@example.com' } });
+    const before = structuredClone(app.db);
+    const persist = vi.fn();
+    const response = await handleSupabaseCallback(
+      request('/api/v1/auth/callback', { accessToken: 'attacker-owned-valid-token', ...(confirmation ? { confirmAccount: confirmation } : {}) }),
+      app, persist, { client: fakeClient(), env },
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ status: 'account_confirmation_required', email: identity.email });
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(app.db).toEqual(before);
+    expect(persist).not.toHaveBeenCalled();
+    expect((await app.sessionUser(existing.token))?.email).toBe('victim@example.com');
   });
 
   it('uses one public recovery result and the configured callback', async () => {
@@ -104,6 +123,7 @@ describe('Supabase ordinary auth route handlers', () => {
 
   it('completes password recovery before bridging the verified provider identity', async () => {
     const app = new MultiplayerApp();
+    const old = await app.completeSupabaseSignIn({ identity });
     const client = fakeClient();
     const response = await handleSupabaseCallback(
       request('/api/v1/auth/callback', {
@@ -120,6 +140,24 @@ describe('Supabase ordinary auth route handlers', () => {
     );
     expect(client.verifyAccessToken).toHaveBeenCalledWith('recovery-access-token');
     expect(response.status).toBe(200);
+    await expect(app.sessionUser(old.token)).resolves.toBeNull();
+    await expect(app.refreshSession(old.refreshToken)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+  });
+
+  it.each(['update', 'verify'])('preserves local sessions when provider %s fails during recovery', async (stage) => {
+    const app = new MultiplayerApp();
+    const old = await app.completeSupabaseSignIn({ identity });
+    const fail = async () => { throw new DomainError('UNAUTHORIZED', 'Rejected provider token'); };
+    const client = fakeClient(stage === 'update' ? { updatePassword: fail } : { verifyAccessToken: fail });
+    const persist = vi.fn();
+    const response = await handleSupabaseCallback(
+      request('/api/v1/auth/callback', { accessToken: 'recovery-token', newPassword: 'replacement-password' }),
+      app, persist, { client, env },
+    );
+    expect(response.status).toBe(401);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect(persist).not.toHaveBeenCalled();
+    await expect(app.sessionUser(old.token)).resolves.toMatchObject({ id: old.user.id });
   });
 
   it('redirects GitHub sign-in through Supabase and maps a bearer token without cookies', async () => {

@@ -477,6 +477,8 @@ export async function completeSupabaseSignIn(
     identity: SupabaseVerifiedIdentity;
     ip?: string | null;
     userAgent?: string | null;
+    /** Trusted caller only: provider password update and identity verification succeeded. */
+    passwordRecovery?: true;
   },
 ): Promise<AuthSessionResult> {
   const wasPresent = app.db.users.some((item) => item.id === supabaseAppUserId(input.identity.subject));
@@ -485,6 +487,16 @@ export async function completeSupabaseSignIn(
     ip: input.ip ?? null,
     userAgent: input.userAgent ?? null,
   });
+  if (input.passwordRecovery === true) {
+    // No await between creating the replacement and retiring every previous family.
+    // Invalid identities fail before this point and leave existing sessions intact.
+    const revokedAt = now();
+    for (const session of app.db.sessions) {
+      if (session.userId === user.id && session.id !== issued.session.id) {
+        revokeSessionFamily(app, session, revokedAt);
+      }
+    }
+  }
   return {
     token: issued.token,
     refreshToken: issued.refreshToken,
