@@ -78,8 +78,12 @@ describe.skipIf(!PG_ENABLED)('ordinary recorded poll decision pg', () => {
       expect((await owner.query('SELECT * FROM proposal_options ORDER BY id')).rows).toEqual(options);
       expect((await oldApp.getScopedProposalView(project.slug, proposal.id, null)).proposal.approvedOptionKey).toBeNull();
     } finally {
-      await pool.end(); await servicePool.end(); await owner.end();
-      await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`); await admin.end();
+      try {
+        await pool.end(); await servicePool.end(); await owner.end();
+        await admin.query(`DROP DATABASE "${name}"`);
+      } finally {
+        await admin.end();
+      }
     }
   });
 });

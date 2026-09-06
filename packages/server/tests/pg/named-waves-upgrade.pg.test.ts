@@ -63,8 +63,12 @@ describe.skipIf(!PG_ENABLED)('ordinary named-wave populated upgrade', () => {
       expect(await hashTaskPublicationSnapshot(publication.request.snapshot)).toBe(publication.request.snapshotHash);
       expect((await app.getTaskPublication(project.slug, publication.id, 'owner')).request).toEqual(publication.request);
     } finally {
-      await pool.end(); await servicePool.end(); await owner.end();
-      await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`); await admin.end();
+      try {
+        await pool.end(); await servicePool.end(); await owner.end();
+        await admin.query(`DROP DATABASE "${name}"`);
+      } finally {
+        await admin.end();
+      }
     }
   });
 });
