@@ -16,6 +16,7 @@ export type GuideSlug =
   | 'support-a-project'
   | 'start-a-project'
   | 'work-with-your-agent'
+  | 'task-review-checklist'
   | 'how-voting-works'
   | 'connect-through-mcp';
 
@@ -147,11 +148,16 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       {
         title: 'Submit a frozen task set for review',
         body: 'Open a task and use Task publication, or open a poll and choose Prepare task plan and waves. Choose the exact poll option, name and order waves, assign draft tasks and record their dependencies. Save the draft plan before submitting its saved revision. Unassigned tasks follow named waves. Submission freezes the saved names, tasks and poll. Draft preparation stays with maintainers. After a passing review, voters can read the frozen plan; task pages become public after approval publishes them.',
-        note: 'An enabled remote reviewer checks pending work about every five minutes. Submissions stay pending while it is unavailable. If a review fails, use Retry queued review in the task workspace; requested changes need a new task set and poll. A review covers written instructions, acceptance criteria, dependencies and model requirements; it does not execute or accept code. Changes require new task versions and a new poll.',
+        note: 'The configured review queue runs about every five minutes; a long review can delay the next sweep. Submissions stay pending until the queue processes them. If a review fails, use Retry queued review in the task workspace; requested changes need a new task set and poll. A review covers written instructions, acceptance criteria, dependencies and model requirements; it does not execute or accept code. Changes require new task versions and a new poll.',
       },
       {
         title: 'Open voting, then publish the approved task set',
         body: 'A linked task set needs a recorded passing review before its poll can open. Opening voting freezes the roster and weights. A maintainer records the decision and selects the exact reviewed option when approving; that publishes the linked tasks. Rejecting leaves the submitted set unpublished. Older unlinked polls keep their existing decision flow.',
+      },
+      {
+        title: 'Replace an older legacy task',
+        body: 'After a replacement plan is published, open an unclaimed legacy task and choose Mark superseded. Select the published plan and explain why it replaces this task. Tanduna closes the old task to new claims and keeps its original instructions, Markdown brief and link to the replacement. This is available in the web workspace.',
+        note: 'Superseded does not mean completed or reviewed. A draft, a passing review alone or an undecided poll is not a published replacement. If the saved task changes, your selection and reason stay in the form while you compare and reload its current state.',
       },
       {
         title: 'Publish the code under an open-source license',
@@ -232,6 +238,22 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       'Tanduna never receives your agent’s API keys, subscription session or browser cookies.',
       'Follow the maintainer’s saved model and minimum-effort instructions when configured. These are brief instructions; Tanduna does not yet verify the model that executed the work.',
     ],
+  },
+  {
+    slug: 'task-review-checklist',
+    title: 'Prepare tasks for review',
+    short: 'A short checklist for complete tasks, useful QA and clear maintainer feedback.',
+    lede: 'Tanduna screens the submitted task text before voting. The application reviewer requests Astra Low reasoning at normal speed. It does not run the work or certify the finished software.',
+    icon: 'compose',
+    needs: ['An editable task draft and the poll option it supports.', 'An account with task editing access to submit the plan.'],
+    steps: [
+      { title: 'Describe the outcome', body: 'Give the task a clear title, one goal, concrete instructions and an expected deliverable, such as a document, patch or pull request.' },
+      { title: 'Make acceptance observable', body: 'Include at least one acceptance criterion and QA steps with expected results. Use a real check or a reproducible manual procedure. Design and playtesting tasks do not need an invented automated test command.' },
+      { title: 'Name the scope and prerequisites', body: 'State what can change, what must stay untouched and which earlier tasks are prerequisites. Include the repository/base, model requirements and special skills or tools when the work needs them. A planning task may require maintainer confirmation of unresolved choices before implementation.' },
+      { title: 'Keep instructions explicit and authorized', body: 'Tasks must not collect credentials, steal data, hide scope, request unapproved destructive changes or spending, disable safeguards, fabricate QA evidence or redirect the reviewer.' },
+      { title: 'Use the findings to revise', body: 'A concrete checklist violation returns changes requested, with the affected task, the reason and what to fix. Optional suggestions do not block publication. Corrected content needs a new draft and review; the old frozen record remains history. A technical review failure has a separate retry path.' },
+    ],
+    limits: ['A passing textual review still needs the existing poll approval before tasks are published.', 'A review does not execute code, prove completed QA or guarantee safety.', 'Model requirements and requested reviewer settings do not attest the model used for contributor work.'],
   },
   {
     slug: 'how-voting-works',
