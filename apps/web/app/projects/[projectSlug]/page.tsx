@@ -1,11 +1,7 @@
+import { PublicProjectPresentation } from '../../../components/tanduna/PublicProjectPresentation';
 import { revalidatePath } from 'next/cache';
-import Link from 'next/link';
 import type { AppContract, ProposalSummary, ScopedProposalView } from '@multiplayer/server';
-import { ProjectFollow } from '../../../components/tanduna/ProjectFollow';
 import { saveProjectFollow, type ProjectFollowState } from '../../../lib/project-follow';
-import { CampaignProject } from '../../../components/tanduna/CampaignProject';
-import { SiteFrame } from '../../../components/tanduna/Frame';
-import { SubmitButton } from '../../../components/tanduna/SubmitButton';
 import { isOpenProposal, isPublicProject, roleLabel } from '../../../components/tanduna/labels';
 import { currentActor, requireActor } from '../../../lib/actor';
 import { getApp, saveApp } from '../../../lib/app-instance';
@@ -101,66 +97,19 @@ export default async function PublicProjectPage({
     ? await app.isFollowingProject(viewerId, project.id)
     : false;
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
-  const workspaceHref = `/p/${project.slug}`;
-  const actions = membership ? (
-    <Link href={workspaceHref} className="td-btn td-btn-primary td-btn-lg">
-      Open workspace
-    </Link>
-  ) : user ? (
-    <>
-      <Link href={workspaceHref} className="td-btn td-btn-ghost td-btn-lg">
-        Open workspace
-      </Link>
-      <form action={join}>
-        <input type="hidden" name="slug" value={project.slug} />
-        <SubmitButton pendingLabel="Joining…">Join for free</SubmitButton>
-      </form>
-    </>
-  ) : (
-    <>
-      <Link href={workspaceHref} className="td-btn td-btn-ghost td-btn-lg">
-        Open workspace
-      </Link>
-      <Link href="/auth/sign-in" className="td-btn td-btn-primary td-btn-lg">
-        Sign in to join
-      </Link>
-    </>
-  );
-
-  return (
-    <SiteFrame viewer={viewer}>
-      <CampaignProject
-        repository={repository ? { htmlUrl: repository.htmlUrl, fullName: repository.fullName, licenseSpdx: repository.licenseSpdx } : null}
-        project={project}
-        tasks={tasks}
-        releases={releases}
-        proposals={proposals}
-        members={members}
-        channels={channels}
-        storySections={storySections}
-        capacityProposal={capacityProposal}
-        membershipLabel={membership ? `Member as ${roleLabel(membership.role)}` : null}
-        actions={
-          <>
-            {actions}
-            <Link className="td-btn td-btn-sm" href={`/projects/${project.slug}/roadmap`}>Published task plans</Link>
-            {isPublic && user ? (
-              <ProjectFollow key={project.id} action={follow} slug={project.slug} following={following} />
-            ) : isPublic ? (
-              <Link href="/auth/sign-in" className="td-btn td-btn-ghost td-btn-lg">
-                Sign in to follow
-              </Link>
-            ) : null}
-          </>
-        }
-        joinHint={
-          membership
-            ? null
-            : user
-              ? 'Joining is free and gives you the Member role, which can discuss, propose and vote. Maintainers grant further roles.'
-              : 'Joining is free. You can read the story, proposals and tasks without an account.'
-        }
-      />
-    </SiteFrame>
-  );
+  return <PublicProjectPresentation
+    viewer={viewer}
+    isMember={membership !== null}
+    following={following}
+    join={join}
+    follow={follow}
+    campaign={{
+      repository: repository ? { htmlUrl: repository.htmlUrl, fullName: repository.fullName, licenseSpdx: repository.licenseSpdx } : null,
+      project, tasks, releases, proposals, members, channels, storySections, capacityProposal,
+      membershipLabel: membership ? `Member as ${roleLabel(membership.role)}` : null,
+      joinHint: membership ? null : user
+        ? 'Joining is free and gives you the Member role, which can discuss, propose and vote. Maintainers grant further roles.'
+        : 'Joining is free. You can read the story, proposals and tasks without an account.',
+    }}
+  />;
 }

@@ -24,6 +24,7 @@ import {
   useFocusWhen,
   useRetryCountdown,
 } from './AuthFields';
+import { authReturnEntry, conversationReturnPath } from '../../lib/auth-return';
 import styles from './AuthForms.module.css';
 
 /**
@@ -33,7 +34,8 @@ import styles from './AuthForms.module.css';
  * fields kept. Rendered only when the server runs in `supabase` mode; the page
  * shows an explanation instead in local mode.
  */
-export function AuthSignUpForm() {
+export function AuthSignUpForm({ nextPath = null }: { nextPath?: string | null }) {
+  const destination = conversationReturnPath(nextPath);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<{ email: string | null; password: string | null }>({
@@ -67,7 +69,7 @@ export function AuthSignUpForm() {
     inFlight.current = true;
     setPending(true);
     setOutcome(null);
-    const result = await postAuth('sign_up', AUTH_ENDPOINTS.signUp, { email: email.trim(), password });
+    const result = await postAuth('sign_up', AUTH_ENDPOINTS.signUp, { email: email.trim(), password, ...(destination ? { next: destination } : {}) });
     if (result.kind === 'navigate') {
       window.location.assign(result.to);
       return;
@@ -91,6 +93,7 @@ export function AuthSignUpForm() {
             A confirmation link was sent to <b>{confirmedEmail}</b>. Open it on this device to finish creating your
             account; the link returns you to Tanduna and signs you in.
           </p>
+          {destination ? <p>Open the link in this browser within 10 minutes to return to the conversation after choosing your username. On another device, open the conversation again after signing in.</p> : null}
           <p>If it does not arrive within a few minutes, check your spam folder. To request another link for the same address, choose “Try again with this email”, re-enter your password and select Create account.</p>
           <PanelActions>
             <button
@@ -103,7 +106,7 @@ export function AuthSignUpForm() {
             >
               Try again with this email
             </button>
-            <FormLink href="/auth/sign-in">Back to sign in</FormLink>
+            <FormLink href={authReturnEntry('/auth/sign-in', destination)}>Back to sign in</FormLink>
           </PanelActions>
         </OutcomePanel>
         <p className={styles.fine}>
@@ -126,6 +129,7 @@ export function AuthSignUpForm() {
         aria-busy={pending || undefined}
         className={styles.form}
       >
+        {destination ? <input type="hidden" name="next" value={destination} /> : null}
         {failure ? (
           <AuthNotice tone="danger" role="alert" focusRef={alertRef}>
             <p>
@@ -142,7 +146,7 @@ export function AuthSignUpForm() {
             <p>{failureText}</p>
             {failure.code === 'account_exists' ? (
               <p>
-                <FormLink href="/auth/sign-in">Sign in</FormLink> or <FormLink href="/auth/recover">reset the password</FormLink>.
+                <FormLink href={authReturnEntry('/auth/sign-in', destination)}>Sign in</FormLink> or <FormLink href="/auth/recover">reset the password</FormLink>.
               </p>
             ) : null}
             <p>
@@ -190,12 +194,12 @@ export function AuthSignUpForm() {
 
         <FormLinks>
           <span className={styles.hint}>Already have an account?</span>
-          <FormLink href="/auth/sign-in">Sign in</FormLink>
+          <FormLink href={authReturnEntry('/auth/sign-in', destination)}>Sign in</FormLink>
         </FormLinks>
       </form>
 
       <Divider />
-      <ProviderButton href={AUTH_ENDPOINTS.github}>Continue with GitHub</ProviderButton>
+      <ProviderButton href={authReturnEntry('/api/v1/auth/github', destination)}>Continue with GitHub</ProviderButton>
       <p className={styles.fine}>
         Creating an account is free. It lets you join projects, discuss, vote and download task briefs. It starts no
         plan and publishes nothing.

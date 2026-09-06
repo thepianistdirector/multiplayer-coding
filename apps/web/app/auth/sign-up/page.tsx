@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AuthShell, readAuthMode } from '../../../components/tanduna/AuthShell';
 import { AuthSignUpForm } from '../../../components/tanduna/AuthSignUpForm';
+import { afterAuthDestination, authReturnEntry, conversationReturnPath } from '../../../lib/auth-return';
+import { cancelConversationReturn } from '../sign-in/actions';
 import { currentActor } from '../../../lib/actor';
 
 export const metadata: Metadata = {
@@ -9,7 +11,8 @@ export const metadata: Metadata = {
   description: 'Create a free Tanduna account to join projects, vote and take tasks with your coding agent.',
 };
 
-export default async function SignUpPage() {
+export default async function SignUpPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const next = conversationReturnPath((await searchParams).next);
   const mode = readAuthMode();
   const user = await currentActor();
 
@@ -25,15 +28,15 @@ export default async function SignUpPage() {
       >
         <div className="td-form-actions mt-7 justify-center">
           {user.usernameClaimedAt === null ? (
-            <Link href="/auth/onboarding" className="td-btn td-btn-hero">
+            <Link href={authReturnEntry('/auth/onboarding', next)} className="td-btn td-btn-hero">
               Choose a username
             </Link>
           ) : (
             <>
-              <Link href="/app" className="td-btn td-btn-hero">
-                Open your home
+              <Link href={afterAuthDestination(user, next)} className="td-btn td-btn-hero">
+                {next ? 'Return to conversation' : 'Open your home'}
               </Link>
-              <Link href="/auth/onboarding" className="td-btn td-btn-lg">
+              <Link href={authReturnEntry('/auth/onboarding', next)} className="td-btn td-btn-lg">
                 First steps
               </Link>
             </>
@@ -50,7 +53,7 @@ export default async function SignUpPage() {
         lede="This is a local review server. It signs in seeded accounts only and sends no email."
       >
         <div className="td-form-actions mt-7 justify-center">
-          <Link href="/auth/sign-in" className="td-btn td-btn-hero">
+          <Link href={authReturnEntry('/auth/sign-in', next)} className="td-btn td-btn-hero">
             Use a review account
           </Link>
           <Link href="/explore" className="td-btn td-btn-lg">
@@ -67,11 +70,12 @@ export default async function SignUpPage() {
       lede="Free. Join projects, discuss and vote, and take tasks with your own coding agent."
       footer={
         <p>
-          Already have an account? <Link href="/auth/sign-in">Sign in</Link>
+          Already have an account? <Link href={authReturnEntry('/auth/sign-in', next)}>Sign in</Link>
         </p>
       }
     >
-      <AuthSignUpForm />
+      {next ? <div className="td-notice mb-5"><p>After confirmation and username setup, return to this conversation. <Link href={next}>View conversation</Link></p><form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form></div> : null}
+      <AuthSignUpForm nextPath={next} />
     </AuthShell>
   );
 }

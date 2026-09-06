@@ -15,6 +15,7 @@ import {
   type AuthOutcome,
 } from './AuthContract';
 import { AuthNotice, AuthSubmit, TextField, useFocusWhen, useRetryCountdown } from './AuthFields';
+import { authReturnEntry, conversationReturnPath } from '../../lib/auth-return';
 import styles from './AuthForms.module.css';
 
 /** Where the orientation lives; reloaded after the server confirms the claim so it renders from saved data. */
@@ -27,7 +28,9 @@ const ORIENTATION_PATH = '/auth/onboarding';
  * failure keeps what was typed and explains what to change. On success the page
  * reloads so the first-steps orientation renders from the saved account.
  */
-export function AuthUsernameForm({ initialUsername, email }: { initialUsername: string; email: string }) {
+export function AuthUsernameForm({ initialUsername, email, nextPath = null }: { initialUsername: string; email: string; nextPath?: string | null }) {
+  const destination = conversationReturnPath(nextPath);
+  const orientationPath = authReturnEntry('/auth/onboarding', destination);
   const suggestion = USERNAME_PATTERN.test(initialUsername) ? initialUsername : '';
   const [username, setUsername] = useState(suggestion);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -57,11 +60,11 @@ export function AuthUsernameForm({ initialUsername, email }: { initialUsername: 
     inFlight.current = true;
     setPending(true);
     setOutcome(null);
-    const result = await postAuth('onboarding', AUTH_ENDPOINTS.onboarding, { username: normalized });
+    const result = await postAuth('onboarding', AUTH_ENDPOINTS.onboarding, { username: normalized, ...(destination ? { next: destination } : {}) });
     if (result.kind === 'navigate') {
       // The server answered ready and named a destination. The orientation is shown first,
       // rendered from the saved account; it links onward to the home the server named.
-      window.location.assign(ORIENTATION_PATH);
+      window.location.assign(destination ? result.to : ORIENTATION_PATH);
       return;
     }
     inFlight.current = false;
@@ -97,14 +100,14 @@ export function AuthUsernameForm({ initialUsername, email }: { initialUsername: 
           <p>{failureText}</p>
           {isUncertainOutcome(failure.code) ? (
             <p>
-              <a href={ORIENTATION_PATH} className={styles.link}>
+              <a href={orientationPath} className={styles.link}>
                 Reload this page
               </a>{' '}
               to see whether it was saved. What you typed is kept below if you need to choose again.
             </p>
           ) : failure.code === 'session_expired' ? (
             <p>
-              <Link href="/auth/sign-in" className={styles.link}>
+              <Link href={authReturnEntry('/auth/sign-in', destination)} className={styles.link}>
                 Sign in again
               </Link>
               ; this step is shown again afterwards.

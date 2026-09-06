@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isDomainError } from '@multiplayer/domain';
 import type { AppContract, AuthSessionResult, SupabaseAuthClient } from '@multiplayer/server';
+import { afterAuthDestination, CONVERSATION_RETURN_COOKIE, conversationReturnCookie, conversationReturnPath } from './auth-return';
 import { OriginError, assertSameOrigin } from './origin';
 import { clientIp } from './rate-limit';
 import { SESSION_COOKIE, readSessionToken, sessionCookieOptions } from './session';
@@ -47,11 +48,12 @@ async function fields(request: Request): Promise<Record<string, string>> {
   return Object.fromEntries([...form.entries()].map(([key, value]) => [key, String(value)]));
 }
 
-function sessionResponse(request: Request, result: AuthSessionResult): Response {
+function sessionResponse(request: Request, result: AuthSessionResult, next?: unknown): NextResponse {
+  const redirectTo = afterAuthDestination(result.user, next, result.redirectTo);
   const wantsJson = (request.headers.get('content-type') ?? '').includes('application/json');
   const response = wantsJson
-    ? NextResponse.json({ status: 'signed_in', user: result.user, redirectTo: result.redirectTo })
-    : new NextResponse(null, { status: 303, headers: { Location: result.redirectTo } });
+    ? NextResponse.json({ status: 'signed_in', user: result.user, redirectTo })
+    : new NextResponse(null, { status: 303, headers: { Location: redirectTo } });
   response.cookies.set(SESSION_COOKIE, result.token, sessionCookieOptions());
   return response;
 }
@@ -76,7 +78,10 @@ export async function handleSupabaseSignUp(
       redirectTo: supabaseCallbackUrl(options.env),
     });
     if (!signedUp.session) {
-      return NextResponse.json({ status: 'confirmation_required' }, { status: 202 });
+      const response = NextResponse.json({ status: 'confirmation_required' }, { status: 202 });
+      const next = conversationReturnPath(body.next);
+      response.cookies.set(CONVERSATION_RETURN_COOKIE, next ?? '', { ...sessionCookieOptions(), maxAge: next ? 600 : 0 });
+      return response;
     }
     const result = await app.completeSupabaseSignIn({
       identity: signedUp.session.identity,
@@ -84,7 +89,9 @@ export async function handleSupabaseSignUp(
       userAgent: request.headers.get('user-agent'),
     });
     await persist(app);
-    return sessionResponse(request, result);
+    const response = sessionResponse(request, result, body.next);
+    response.cookies.set(CONVERSATION_RETURN_COOKIE, '', { ...sessionCookieOptions(), maxAge: 0 });
+    return response;
   } catch (error) {
     return errorResponse(error);
   }
@@ -107,7 +114,7 @@ export async function handleSupabasePasswordSignIn(
       userAgent: request.headers.get('user-agent'),
     });
     await persist(app);
-    return sessionResponse(request, result);
+    return sessionResponse(request, result, body.next);
   } catch (error) {
     return errorResponse(error);
   }
@@ -133,7 +140,10 @@ export async function handleSupabaseCallback(
       userAgent: request.headers.get('user-agent'),
     });
     await persist(app);
-    return sessionResponse(request, result);
+    const next = body.newPassword ? null : conversationReturnCookie(request.headers.get('cookie'));
+    const response = sessionResponse(request, result, next);
+    response.cookies.set(CONVERSATION_RETURN_COOKIE, '', { ...sessionCookieOptions(), maxAge: 0 });
+    return response;
   } catch (error) {
     return errorResponse(error);
   }
@@ -167,13 +177,16 @@ export async function handleSupabaseOnboarding(
   try {
     const user = await app.claimUsername(token, body.username ?? '');
     await persist(app);
-    return NextResponse.json({ status: 'ready', user, redirectTo: '/app' });
+    return NextResponse.json({ status: 'ready', user, redirectTo: afterAuthDestination(user, body.next) });
   } catch (error) {
     return errorResponse(error);
   }
 }
 
-export function supabaseGitHubAuthorizeResponse(options: HandlerOptions = {}): Response {
+export function supabaseGitHubAuthorizeResponse(options: HandlerOptions = {}, destination?: unknown): Response {
   const authorizeUrl = client(options).githubAuthorizeUrl(supabaseCallbackUrl(options.env));
-  return new NextResponse(null, { status: 303, headers: { Location: authorizeUrl } });
+  const response = new NextResponse(null, { status: 303, headers: { Location: authorizeUrl } });
+  const next = conversationReturnPath(destination);
+  response.cookies.set(CONVERSATION_RETURN_COOKIE, next ?? '', { ...sessionCookieOptions(), maxAge: next ? 600 : 0 });
+  return response;
 }

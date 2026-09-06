@@ -13,6 +13,7 @@ import {
 } from './AuthContract';
 import { AuthNotice, OutcomePanel, PanelActions, useFocusWhen } from './AuthFields';
 import { AuthNewPasswordForm } from './AuthNewPasswordForm';
+import { authReturnEntry } from '../../lib/auth-return';
 import styles from './AuthForms.module.css';
 
 type Phase =
@@ -36,7 +37,7 @@ type Phase =
  * confirmed a new password; then one request carries {accessToken, newPassword}.
  * No success is shown until the server has answered.
  */
-export function AuthCallback() {
+export function AuthCallback({ nextPath = null }: { nextPath?: string | null }) {
   const [phase, setPhase] = useState<Phase>({ kind: 'reading' });
   const started = useRef(false);
   const noticeRef = useRef<HTMLDivElement | null>(null);
@@ -112,13 +113,13 @@ export function AuthCallback() {
                 : 'The provider did not return a usable sign-in. Nothing was changed on your account.'}
           </p>
           <PanelActions>
-            <Link href="/auth/sign-in" className="td-btn td-btn-hero">
+            <Link href={authReturnEntry('/auth/sign-in', nextPath)} className="td-btn td-btn-hero">
               Sign in
             </Link>
             <Link href="/auth/recover" className="td-btn">
               New recovery link
             </Link>
-            <Link href="/auth/sign-up" className="td-btn">
+            <Link href={authReturnEntry('/auth/sign-up', nextPath)} className="td-btn">
               Create account again
             </Link>
           </PanelActions>
@@ -139,10 +140,10 @@ export function AuthCallback() {
           itself, so a code exchange is not supported and nothing was signed in.
         </p>
         <PanelActions>
-          <a href={AUTH_ENDPOINTS.github} className="td-btn td-btn-hero">
+          <a href={authReturnEntry('/api/v1/auth/github', nextPath)} className="td-btn td-btn-hero">
             Try GitHub again
           </a>
-          <Link href="/auth/sign-in" className="td-btn">
+          <Link href={authReturnEntry('/auth/sign-in', nextPath)} className="td-btn">
             Sign in with email
           </Link>
         </PanelActions>
@@ -155,7 +156,7 @@ export function AuthCallback() {
       <OutcomePanel title="Nothing to complete" focusRef={noticeRef}>
         <p>This page finishes a sign-in that starts from the sign-in screen or from an email link.</p>
         <PanelActions>
-          <Link href="/auth/sign-in" className="td-btn td-btn-hero">
+          <Link href={authReturnEntry('/auth/sign-in', nextPath)} className="td-btn td-btn-hero">
             Go to sign in
           </Link>
           <Link href="/explore" className="td-btn">
@@ -198,19 +199,19 @@ export function AuthCallback() {
             Open your home
           </Link>
         ) : (
-          <a href={AUTH_ENDPOINTS.github} className="td-btn td-btn-hero">
+          <a href={authReturnEntry('/api/v1/auth/github', nextPath)} className="td-btn td-btn-hero">
             Try GitHub again
           </a>
         )}
-        <Link href="/auth/sign-in" className="td-btn">
+        <Link href={authReturnEntry('/auth/sign-in', nextPath)} className="td-btn">
           Sign in with email
         </Link>
         {uncertain ? (
-          <a href={AUTH_ENDPOINTS.github} className="td-btn">
+          <a href={authReturnEntry('/api/v1/auth/github', nextPath)} className="td-btn">
             Try GitHub again
           </a>
         ) : (
-          <Link href="/auth/sign-up" className="td-btn">
+          <Link href={authReturnEntry('/auth/sign-up', nextPath)} className="td-btn">
             Create account again
           </Link>
         )}
