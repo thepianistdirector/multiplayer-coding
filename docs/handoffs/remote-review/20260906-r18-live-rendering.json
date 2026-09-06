@@ -1,0 +1,249 @@
+{
+  "case": "production",
+  "visits": [
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_concept_commonwild_002"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury"
+    }
+  ],
+  "errors": [
+    {
+      "url": "https://tanduna.com/p/commonwild/members",
+      "message": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+      "stack": "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.\n    at rD (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:35057)\n    at oq (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:84561)\n    at iw (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:114956)\n    at https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:110317\n    at iu (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:110826)\n    at iX (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:132929)\n    at MessagePort.w (https://tanduna.com/_next/static/chunks/383-f7fbb7c912e968fc.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:56321)"
+    },
+    {
+      "url": "https://tanduna.com/p/commonwild/members",
+      "message": "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+      "stack": "Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.\n    at rD (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:35057)\n    at oq (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:84561)\n    at iw (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:114956)\n    at https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:110317\n    at iu (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:110826)\n    at iX (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:132929)\n    at MessagePort.w (https://tanduna.com/_next/static/chunks/383-f7fbb7c912e968fc.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:56321)"
+    }
+  ],
+  "consoleErrors": [],
+  "navigation": [
+    "Members→Treasury→Back 1440",
+    "Members→Treasury→Back 1440",
+    "Members→Treasury→Back 1440",
+    "Members→Treasury→Back 1440",
+    "Members→Treasury→Back 390",
+    "Members→Treasury→Back 390",
+    "Members→Treasury→Back 390",
+    "Members→Treasury→Back 390",
+    "Members→Treasury→Back 320",
+    "Members→Treasury→Back 320",
+    "Members→Treasury→Back 320",
+    "Members→Treasury→Back 320"
+  ],
+  "failure": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:\n+ actual - expected\n\n+ [\n+   {\n+     message: 'Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.',\n+     stack: 'Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.\\n' +\n+       '    at rD (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:35057)\\n' +\n+       '    at oq (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:84561)\\n' +\n+       '    at iw (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:114956)\\n' +\n+       '    at https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:110317\\n' +\n+       '    at iu (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:110826)\\n' +\n+       '    at iX (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:132929)\\n' +\n+       '    at MessagePort.w (https://tanduna.com/_next/static/chunks/383-f7fbb7c912e968fc.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:56321)',\n+     url: 'https://tanduna.com/p/commonwild/members'\n+   },\n+   {\n+     message: 'Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.',\n+     stack: 'Error: Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for the full message or use the non-minified dev environment for full errors and additional helpful warnings.\\n' +\n+       '    at rD (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:35057)\\n' +\n+       '    at oq (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:84561)\\n' +\n+       '    at iw (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:114956)\\n' +\n+       '    at https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:110317\\n' +\n+       '    at iu (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:110826)\\n' +\n+       '    at iX (https://tanduna.com/_next/static/chunks/a98f0537-611779419ddf9457.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:132929)\\n' +\n+       '    at MessagePort.w (https://tanduna.com/_next/static/chunks/383-f7fbb7c912e968fc.js?dpl=dpl_5kh56iQhiefgWpHyhK1zVN5qbB8R:1:56321)',\n+     url: 'https://tanduna.com/p/commonwild/members'\n+   }\n+ ]\n- []\n\n    at /home/codex/tanduna-work/r18-live/check.cjs:2:1473"
+}
