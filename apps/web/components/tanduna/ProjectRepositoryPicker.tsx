@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { FixedOrganization } from '../../lib/organization-project-form';
 import {
   REPOSITORY_CANDIDATES_URL,
   REPOSITORY_START_URL,
@@ -10,10 +11,33 @@ import {
   isRepositoryChoice,
   isRepositoryChoiceList,
   repositoryVisibilityProblem,
+  type ProjectDraft,
   type RepositoryChoice,
 } from '../../lib/project-create-form';
+import {
+  extractAuthorizationState,
+  persistCreationContinuation,
+  sessionStorageOrNull,
+} from '../../lib/project-creation-return';
 import { errorMessageFrom } from '../../lib/project-media-form';
 import { Tag } from './Tag';
+
+/**
+ * What the creation form hands the hook so the GitHub round trip can come back
+ * to the same creation: the current actor, the fixed organization or null for a
+ * personal creation, and a snapshot of the draft exactly as the form holds it
+ * now. The draft key is always the canonical one for that actor and target. Both
+ * the draft and the per-tab record are stored and read back before leaving.
+ */
+export interface CreationContinuation {
+  actorId: string;
+  organization: FixedOrganization | null;
+  snapshot: () => Omit<ProjectDraft, 'version' | 'savedAt'>;
+}
+
+const START_UNREADABLE = 'GitHub authorization could not start. Try again.';
+/** Shown when the draft or the per-tab record could not be confirmed in storage; GitHub is not opened and nothing claims the draft is kept. */
+export const CONTINUATION_NOT_STORED = 'The draft could not be stored for the GitHub round trip, so GitHub was not opened. Try again.';
 
 export interface RepositoryChoicesResult {
   candidates: RepositoryChoice[];
@@ -62,8 +86,13 @@ const VERIFY_TRANSPORT = 'The connection failed before the server confirmed the 
  * request, so an old answer can never verify a newer choice. A successful
  * reload forgets the verification, because the fresh list is only an
  * enumeration; the owner verifies its choice again.
+ *
+ * With a `continuation`, `authorize` stores the closed per-tab creation record
+ * under the exact state of the returned authorization URL and confirms the write
+ * before the window leaves; when the state cannot be read or the record cannot
+ * be confirmed, GitHub is not opened and the current controls stay.
  */
-export function useRepositoryChoices(initial: RepositoryChoicesResult) {
+export function useRepositoryChoices(initial: RepositoryChoicesResult, continuation?: CreationContinuation) {
   const [candidates, setCandidates] = useState<RepositoryChoice[]>(initial.candidates);
   const [installationUrl, setInstallationUrl] = useState<string | null>(initial.installationUrl);
   const [pending, setPending] = useState<RepositoryPending>(null);
@@ -74,6 +103,8 @@ export function useRepositoryChoices(initial: RepositoryChoicesResult) {
   const version = useRef(0);
   const verifyVersion = useRef(0);
   const active = useRef(true);
+  const continuationRef = useRef(continuation);
+  continuationRef.current = continuation;
 
   useEffect(() => {
     active.current = true;
@@ -139,10 +170,28 @@ export function useRepositoryChoices(initial: RepositoryChoicesResult) {
         body: JSON.stringify({ purpose: 'project_creation', projectSlug: null }),
       });
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(errorMessageFrom(body, 'GitHub authorization could not start. Try again.'));
+      if (!response.ok) throw new Error(errorMessageFrom(body, START_UNREADABLE));
       const url = (body as { authorizationUrl?: unknown } | null)?.authorizationUrl;
-      if (typeof url !== 'string' || url.length === 0) throw new Error('GitHub authorization could not start. Try again.');
+      if (typeof url !== 'string' || url.length === 0) throw new Error(START_UNREADABLE);
       if (!active.current || mine !== version.current) return;
+      const creation = continuationRef.current;
+      if (creation) {
+        // The state is read from the URL the browser is about to visit; it is correlation
+        // for the way back, nothing more. Without exactly one bounded state nothing starts.
+        const state = extractAuthorizationState(url);
+        if (!state) throw new Error(START_UNREADABLE);
+        // The exact current draft and the record are both written and read back; if either
+        // cannot be confirmed, GitHub is not opened and every control stays as it is.
+        const stored = persistCreationContinuation(sessionStorageOrNull(), {
+          state,
+          actorId: creation.actorId,
+          organization: creation.organization,
+          draft: creation.snapshot(),
+          now: Date.now(),
+          serverExpiresAt: (body as { expiresAt?: unknown } | null)?.expiresAt,
+        });
+        if (!stored) throw new Error(CONTINUATION_NOT_STORED);
+      }
       window.location.assign(url);
       // The window is leaving; the button stays in its pending state until it does.
     } catch (cause) {
@@ -208,6 +257,10 @@ const RETURN_MESSAGE: Record<string, { tone: 'success' | 'neutral' | 'danger'; t
   install_required: {
     tone: 'danger',
     text: 'The GitHub App is not installed on your account yet. Install it, then reload choices.',
+  },
+  failed: {
+    tone: 'danger',
+    text: 'GitHub authorization returned without a confirmed result. Your draft is kept; reload choices to see what is connected, or authorize again.',
   },
 };
 
@@ -317,6 +370,8 @@ export function ProjectRepositoryPicker({
         <div ref={errorRef} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone={/not configured/i.test(error) ? 'accent' : 'danger'}>
           {/not configured/i.test(error) ? (
             <p>Repository connection is not configured on this server.</p>
+          ) : error === CONTINUATION_NOT_STORED ? (
+            <p className="font-medium text-[var(--text-primary)]">{error}</p>
           ) : (
             <>
               <p className="font-medium text-[var(--text-primary)]">GitHub did not answer as expected.</p>

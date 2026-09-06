@@ -1,6 +1,11 @@
 import { isDomainError } from '@multiplayer/domain';
 import type { AppContract } from '@multiplayer/server';
 import {
+  ASSOCIATION_UNCONFIRMED_MESSAGE,
+  projectAssociationConfirmed,
+  type FixedOrganization,
+} from './organization-project-form';
+import {
   readProjectFormValues,
   rejectionMessage,
   validateProjectForm,
@@ -73,8 +78,23 @@ function imageTextValid(text: string, limit: number): boolean {
   });
 }
 
-/** The caller authenticates actorId; Next redirects/revalidation stay outside this helper. */
-export async function runProjectCreateAction(app: AppContract, actorId: string, formData: FormData): Promise<ProjectCreateActionResult> {
+/**
+ * The caller authenticates actorId; Next redirects/revalidation stay outside this helper.
+ *
+ * `organization` is the trusted fixed target the caller derived from its route and
+ * fresh membership reads, never from the form; the form's fields about an
+ * organization are not read at all. With it the project is created inside that
+ * organization, and only a returned project carrying exactly that association is
+ * a success. Without it the creation is personal and only a project without an
+ * organization is a success. A mismatch is reported as a stale refusal so the
+ * form asks for a reload and a check of the projects instead of repeating.
+ */
+export async function runProjectCreateAction(
+  app: AppContract,
+  actorId: string,
+  formData: FormData,
+  organization: FixedOrganization | null = null,
+): Promise<ProjectCreateActionResult> {
   const values = readProjectFormValues(formData);
   // Do not supply a live candidate here: a completed creation can replay after its candidate expires.
   const parsed = validateProjectForm(values);
@@ -85,7 +105,8 @@ export async function runProjectCreateAction(app: AppContract, actorId: string, 
   }
   if (errors.length) return { status: 'invalid', errors, values };
 
-  const input = { project: parsed.input, repositoryCandidateId: parsed.repositoryCandidateId, orderedMediaIds: parsed.orderedMediaIds };
+  const project = organization ? { ...parsed.input, organizationId: organization.id } : parsed.input;
+  const input = { project, repositoryCandidateId: parsed.repositoryCandidateId, orderedMediaIds: parsed.orderedMediaIds };
   let imageDetailsApplied = true;
   let phase: 'media' | 'create' = 'media';
   try {
@@ -110,6 +131,11 @@ export async function runProjectCreateAction(app: AppContract, actorId: string, 
     }
     phase = 'create';
     const result = await app.createProjectWithRepository(actorId, input);
+    if (!projectAssociationConfirmed(result.project, organization)) {
+      // A project outside the bound target (or none) is not this creation. Nothing here
+      // falls back to a personal result; the form asks for a reload and a check.
+      return { status: 'rejected', reason: 'stale', message: ASSOCIATION_UNCONFIRMED_MESSAGE, values };
+    }
     if (parsed.orderedMediaIds.length) {
       try {
         const gallery = await app.listProjectMedia(result.project.slug, actorId);

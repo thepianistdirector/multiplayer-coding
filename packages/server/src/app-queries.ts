@@ -660,12 +660,15 @@ export async function listOrganizationMembers(
   const org = await app.getOrganization(orgSlug, viewerId);
   const members = app.db.organizationMembers
     .filter((member) => member.organizationId === org.id)
-    .map((member) => ({
-      userId: member.userId,
-      role: member.role,
-      displayName:
-        app.db.users.find((user) => user.id === member.userId)?.displayName ?? member.userId,
-    }));
+    .map((member) => {
+      const profile = app.db.users.find((user) => user.id === member.userId);
+      return {
+        userId: member.userId,
+        role: member.role,
+        displayName: profile?.displayName ?? member.userId,
+        username: profile?.username || null,
+      };
+    });
   return { org, members };
 }
 

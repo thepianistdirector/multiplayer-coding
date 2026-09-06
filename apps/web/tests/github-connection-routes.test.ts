@@ -328,15 +328,153 @@ describe('GitHub connection route handlers', () => {
   });
 });
 
-it('returns an actionable browser recovery page for failed repository callbacks while retaining JSON errors', async () => {
+it('returns an actionable browser recovery page carrying only the bounded attempt for failed repository callbacks while retaining JSON errors', async () => {
   const app = await createSeededTestApp();
   const { token } = await app.signIn('bob@local.test', 'password123');
   for (const query of ['state=expired&code=callback-code', 'state=expired&error=server_error']) {
     const browser = await handleGitHubConnectionCallback(new Request(`https://tanduna.test/api/v1/github/connections/callback?${query}`), app, token, async () => {});
     expect(browser.status).toBe(303);
-    expect(browser.headers.get('location')).toBe('/github/connection-error');
+    expect(browser.headers.get('location')).toBe('/github/connection-error?attempt=expired');
     const json = await handleGitHubConnectionCallback(new Request(`https://tanduna.test/api/v1/github/connections/callback?format=json&${query}`), app, token, async () => {});
     expect(json.status).toBeGreaterThanOrEqual(400);
     expect(await json.json()).toHaveProperty('error');
   }
+  // An out-of-bounds, missing, empty or repeated state is refused before the core is asked and
+  // is never echoed to the browser; JSON callers get a 400, not a provider or core answer.
+  for (const query of [
+    'state=bad%2Fpath%3Cx%3E&code=callback-code',
+    'code=callback-code',
+    'state=&code=callback-code',
+    'state=one&state=two&code=callback-code',
+    `state=${'a'.repeat(129)}&error=server_error`,
+    'state=one&state=two&error=access_denied',
+  ]) {
+    const browser = await handleGitHubConnectionCallback(new Request(`https://tanduna.test/api/v1/github/connections/callback?${query}`), app, token, async () => {});
+    expect(browser.status).toBe(303);
+    expect(browser.headers.get('location')).toBe('/github/connection-error');
+    const json = await handleGitHubConnectionCallback(new Request(`https://tanduna.test/api/v1/github/connections/callback?format=json&${query}`), app, token, async () => {});
+    expect(json.status).toBe(400);
+    expect(await json.json()).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+  }
+  // A signed-out browser is sent to the same page with the attempt; JSON stays a 401.
+  const signedOut = await handleGitHubConnectionCallback(new Request('https://tanduna.test/api/v1/github/connections/callback?state=expired&code=callback-code'), app, null, async () => {});
+  expect(signedOut.headers.get('location')).toBe('/github/connection-error?attempt=expired');
+  const signedOutJson = await handleGitHubConnectionCallback(new Request('https://tanduna.test/api/v1/github/connections/callback?format=json&state=expired&code=callback-code'), app, null, async () => {});
+  expect(signedOutJson.status).toBe(401);
+});
+
+describe('project creation callbacks', () => {
+  const startCreation = async (app: Awaited<ReturnType<typeof createSeededTestApp>>, token: string) => {
+    const response = await handleGitHubConnectionStart(
+      new Request('https://tanduna.test/api/v1/github/connections/start', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'https://tanduna.test' },
+        body: JSON.stringify({ purpose: 'project_creation', projectSlug: null }),
+      }),
+      app,
+      token,
+      async () => undefined,
+    );
+    expect(response.status).toBe(201);
+    const body = (await response.json()) as { authorizationUrl: string; expiresAt: number };
+    const state = new URL(body.authorizationUrl).searchParams.get('state');
+    if (!state) throw new Error('missing state');
+    expect(state).toMatch(/^[A-Za-z0-9_-]{1,128}$/);
+    expect(typeof body.expiresAt).toBe('number');
+    return state;
+  };
+
+  it('returns connected and cancelled creation callbacks to the personal New route with the exact state as attempt', async () => {
+    const app = await createSeededTestApp({ adapters: { ...defaultAdapters(), githubConnection: adapter() } });
+    const { token } = await app.signIn('bob@local.test', 'password123');
+    const connectedState = await startCreation(app, token);
+    const connected = await handleGitHubConnectionCallback(
+      new Request(`https://tanduna.test/api/v1/github/connections/callback?code=callback-code&state=${encodeURIComponent(connectedState)}`),
+      app,
+      token,
+      async () => undefined,
+      { GITHUB_APP_SLUG: 'tanduna-connect' },
+    );
+    expect(connected.status).toBe(303);
+    expect(connected.headers.get('location')).toBe(`/app/projects/new?github=connected&attempt=${encodeURIComponent(connectedState)}`);
+
+    const cancelledState = await startCreation(app, token);
+    const cancelled = await handleGitHubConnectionCallback(
+      new Request(`https://tanduna.test/api/v1/github/connections/callback?error=access_denied&state=${encodeURIComponent(cancelledState)}`),
+      app,
+      token,
+      async () => undefined,
+    );
+    expect(cancelled.status).toBe(303);
+    expect(cancelled.headers.get('location')).toBe(`/app/projects/new?github=cancelled&attempt=${encodeURIComponent(cancelledState)}`);
+    // The consumed state cannot become a confirmed connection afterwards.
+    const replayed = await handleGitHubConnectionCallback(
+      new Request(`https://tanduna.test/api/v1/github/connections/callback?code=late-code&state=${encodeURIComponent(cancelledState)}`),
+      app,
+      token,
+      async () => undefined,
+    );
+    expect(replayed.status).toBe(303);
+    expect(replayed.headers.get('location')).toBe(`/github/connection-error?attempt=${encodeURIComponent(cancelledState)}`);
+  });
+
+  it('does not let a repeated state parameter consume a valid creation state or reach the personal form', async () => {
+    const app = await createSeededTestApp({ adapters: { ...defaultAdapters(), githubConnection: adapter() } });
+    const { token } = await app.signIn('bob@local.test', 'password123');
+    const state = await startCreation(app, token);
+    const save = vi.fn(async () => undefined);
+    for (const query of [
+      `state=${encodeURIComponent(state)}&state=other&code=callback-code`,
+      `state=other&state=${encodeURIComponent(state)}&code=callback-code`,
+      `state=${encodeURIComponent(state)}&state=${encodeURIComponent(state)}&error=access_denied`,
+    ]) {
+      const browser = await handleGitHubConnectionCallback(new Request(`https://tanduna.test/api/v1/github/connections/callback?${query}`), app, token, save);
+      expect(browser.status).toBe(303);
+      // Never `/app/projects/new` without a marker, and never the marker of an unconsumed state.
+      expect(browser.headers.get('location')).toBe('/github/connection-error');
+      const json = await handleGitHubConnectionCallback(new Request(`https://tanduna.test/api/v1/github/connections/callback?format=json&${query}`), app, token, save);
+      expect(json.status).toBe(400);
+    }
+    expect(save).not.toHaveBeenCalled();
+    // The valid state is still live: the ordinary single-state callback completes it.
+    const completed = await handleGitHubConnectionCallback(
+      new Request(`https://tanduna.test/api/v1/github/connections/callback?code=callback-code&state=${encodeURIComponent(state)}`),
+      app,
+      token,
+      save,
+      { GITHUB_APP_SLUG: 'tanduna-connect' },
+    );
+    expect(completed.status).toBe(303);
+    expect(completed.headers.get('location')).toBe(`/app/projects/new?github=connected&attempt=${encodeURIComponent(state)}`);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns an install_required creation callback with the attempt and keeps the JSON answer unchanged', async () => {
+    const empty = adapter();
+    if (empty.mode !== 'live') throw new Error('expected live adapter');
+    empty.userClient.listInstallationRepositories = vi.fn(async () => []);
+    const app = await createSeededTestApp({ adapters: { ...defaultAdapters(), githubConnection: empty } });
+    const { token } = await app.signIn('bob@local.test', 'password123');
+    const browserState = await startCreation(app, token);
+    const browser = await handleGitHubConnectionCallback(
+      new Request(`https://tanduna.test/api/v1/github/connections/callback?code=callback-code&state=${encodeURIComponent(browserState)}`),
+      app,
+      token,
+      async () => undefined,
+      { GITHUB_APP_SLUG: 'tanduna-connect' },
+    );
+    expect(browser.headers.get('location')).toBe(`/app/projects/new?github=install_required&attempt=${encodeURIComponent(browserState)}`);
+
+    const jsonState = await startCreation(app, token);
+    const json = await handleGitHubConnectionCallback(
+      new Request(`https://tanduna.test/api/v1/github/connections/callback?format=json&code=callback-code&state=${encodeURIComponent(jsonState)}`),
+      app,
+      token,
+      async () => undefined,
+      { GITHUB_APP_SLUG: 'tanduna-connect' },
+    );
+    const body = await json.json();
+    expect(body).toMatchObject({ status: 'connected', purpose: 'project_creation', projectSlug: null, candidates: [] });
+    expect(body).not.toHaveProperty('attempt');
+  });
 });
