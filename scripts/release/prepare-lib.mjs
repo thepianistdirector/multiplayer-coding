@@ -194,15 +194,22 @@ export function planRelease(reader, YAML, assetManifest = readBundledAssets()) {
     omittedSql: 'SQL stays in Git; the release operator owns required external migrations and DATABASE_MIGRATIONS_MODE=external.',
     commands: { deploymentInput: 'packed', rootDirectory: 'apps/web', install: 'node materialize-workspace.mjs && corepack pnpm install --frozen-lockfile', build: 'corepack pnpm build', outputDirectory: '.next', framework: 'nextjs', nodeVersion: '22.x' } } };
 }
-function baselineDelta(reader, mapped) {
-  try { git(reader.repo, 'cat-file', '-e', `${DEPLOYED_R24}^{commit}`); }
-  catch { return { baseline: DEPLOYED_R24, status: 'NOT_AVAILABLE_IN_LOCAL_HISTORY', changes: [] }; }
+export function baselineDelta(reader, mapped, baseline = DEPLOYED_R24) {
+  try { git(reader.repo, 'cat-file', '-e', `${baseline}^{commit}`); }
+  catch { return { baseline, status: 'NOT_AVAILABLE_IN_LOCAL_HISTORY', changes: [] }; }
   const sourceSet = new Set(mapped.map(row => row.source));
   const config = CONFIGURATION_INPUTS;
   // Separate investor presentation and a historical deterministic fixture; never web deployment input.
   const presentation = new Set(['pitch/index.html', 'pitch/demo-model.js']);
   const historicalFixture = '.codex/handoff/tanduna-2026-09-04/edge-lease-delivery-pair2.json';
-  const tokens = git(reader.repo, 'diff', '--no-renames', '--name-status', '-z', DEPLOYED_R24, reader.commit).toString().split('\0');
+  // Reviewed PR4 changes to independently deployed/executed surfaces. Exact paths
+  // only: this is not permission to omit new edge, Rust, or web configuration.
+  const nonWebRuntime = new Set([
+    'apps/edge/src/api.ts', 'apps/edge/src/events.ts',
+    'crates/codex-adapter/src/lib.rs', 'crates/runner-cli/src/main.rs',
+    'crates/runner-core/src/engine.rs', 'crates/runner-core/src/tests.rs',
+  ]);
+  const tokens = git(reader.repo, 'diff', '--no-renames', '--name-status', '-z', baseline, reader.commit).toString().split('\0');
   const changes = [];
   for (let i = 0; i + 1 < tokens.length; i += 2) {
     const status = tokens[i], source = tokens[i + 1];
@@ -210,11 +217,12 @@ function baselineDelta(reader, mapped) {
       /\/tests?\//.test(source) ? 'test excluded' : source.endsWith('.sql') ? 'external migration excluded' :
       /^(?:docs|\.planning)\//.test(source) || /^[^/]+\.md$/.test(source) ? 'repository documentation excluded' : source.startsWith('scripts/release/') ? 'local release tooling excluded' :
       presentation.has(source) ? 'separate investor presentation excluded' : source === historicalFixture ? 'historical deterministic runner fixture excluded' :
-      source === '.github/workflows/ci.yml' ? 'repository CI workflow excluded' : null;
+      source === '.github/workflows/ci.yml' ? 'repository CI workflow excluded' :
+      nonWebRuntime.has(source) ? 'reviewed edge or Rust surface excluded from web deployment' : null;
     assert(disposition, `Unaccounted committed delta from optional R24 baseline: ${source}`);
     changes.push({ status, source, disposition });
   }
-  return { baseline: DEPLOYED_R24, status: 'COMPARED', changes };
+  return { baseline, status: 'COMPARED', changes };
 }
 export function prepareRelease({ cwd = process.cwd(), commit, out, filesArray = true }) {
   const reader = committedReader(cwd, commit);
