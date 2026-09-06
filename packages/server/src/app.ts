@@ -1,3 +1,5 @@
+import * as taskReviewMessages from './task-review-messages.js';
+import type { TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 import { updateProjectCampaignContent } from './project-campaign-mutation.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import * as taskListPage from './task-list-page.js';
@@ -1149,6 +1151,9 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return proposal;
   }
 
+  listTaskReviewMessages(userId: string, query: TaskReviewMessageQuery = {}): Promise<TaskReviewMessagePage> {
+    return taskReviewMessages.listTaskReviewMessages(this, userId, query);
+  }
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
     return publicationPlans.listPublishedTaskPlans(this, projectSlug, viewerId, input);
   }

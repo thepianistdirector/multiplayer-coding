@@ -1,3 +1,5 @@
+import * as taskReviewMessages from './task-review-messages.js';
+import type { TaskReviewMessageQuery, TaskReviewMessagePage } from '../task-review-messages.js';
 import { updateProjectCampaignContent } from './project-campaign-write.js';
 import type { UpdateProjectCampaignContentInput } from '../project-campaign-write.js';
 import * as taskListPage from './task-list-page.js';
@@ -300,6 +302,9 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string) {
     return governance.decideProposal(this.ctx(), userId, proposalId, approved, approvedOptionKey);
+  }
+  listTaskReviewMessages(userId: string, query: TaskReviewMessageQuery = {}): Promise<TaskReviewMessagePage> {
+    return taskReviewMessages.listTaskReviewMessages(this.ctx(), userId, query);
   }
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
     return publicationPlans.listPublishedTaskPlans(this.ctx(), projectSlug, viewerId, input);

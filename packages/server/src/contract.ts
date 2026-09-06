@@ -1,3 +1,4 @@
+import type { TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
@@ -314,6 +315,7 @@ export interface AppContract {
   openVote(userId: string, proposalId: string): Promise<Proposal>;
   vote(userId: string, proposalId: string, option: string): Promise<void>;
   decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string): Promise<Proposal>;
+  listTaskReviewMessages(userId: string, query?: TaskReviewMessageQuery): Promise<TaskReviewMessagePage>;
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input?: PublishedTaskPlanRequest): Promise<PublishedTaskPlanPage>;
   getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null>;
   saveTaskPublicationDraft(userId: string, projectId: string, input: SaveTaskPublicationDraftInput): Promise<TaskPublicationDraft>;
