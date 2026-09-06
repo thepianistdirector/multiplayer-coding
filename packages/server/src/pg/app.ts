@@ -1,3 +1,4 @@
+import type { OrganizationDetailsPatch } from '../organization-details.js';
 import type { ProfileDetailsPatch } from '../profile-details.js';
 import * as channelConversation from './channel-conversation.js';
 import type { ChannelConversationQuery } from '../channel-conversation.js';
@@ -145,6 +146,10 @@ export class PgApp implements AppContract, TrustedSeeding {
   canViewOrganization(orgId: string, userId: string | null) {
     return identity.canViewOrganization(this.ctx(), orgId, userId);
   }
+  updateOrganizationDetails(actorId: string, slug: string, input: OrganizationDetailsPatch, expected?: OrganizationDetailsPatch) {
+    return identity.updateOrganizationDetails(this.ctx(), actorId, slug, input, expected);
+  }
+
   getOrganization(slug: string, userId: string | null) {
     return identity.getOrganization(this.ctx(), slug, userId);
   }

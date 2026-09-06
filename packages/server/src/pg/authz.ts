@@ -220,6 +220,8 @@ export function mapOrganization(row: Record<string, unknown>): Organization {
     id: asText(row.id, 'id'),
     slug: asText(row.slug, 'slug'),
     name: asText(row.name, 'name'),
+    description: row.description == null ? '' : asText(row.description, 'description'),
+    websiteUrl: row.website_url == null ? null : asText(row.website_url, 'websiteUrl'),
     billingAccountId: asText(row.billing_account_id, 'billingAccountId'),
     createdAt: asEpoch(row.created_at),
   };

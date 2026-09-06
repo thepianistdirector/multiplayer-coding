@@ -84,6 +84,8 @@ export const organizations = pgTable(
     id: text('id').primaryKey(),
     slug: text('slug').notNull(),
     name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    websiteUrl: text('website_url'),
     billingAccountId: text('billing_account_id').notNull(),
     createdAt: epochMs('created_at').notNull(),
   },

@@ -197,6 +197,8 @@ export interface BuilderAccessRequest {
 }
 
 export interface Organization {
+  description: string;
+  websiteUrl: string | null;
   id: string;
   slug: string;
   name: string;
