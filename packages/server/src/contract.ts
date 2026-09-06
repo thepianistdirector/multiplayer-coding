@@ -1,3 +1,6 @@
+import type { ChannelConversationPage, ChannelConversationQuery } from './channel-conversation.js';
+import type { TaskPlanningRequirements, TaskPlanningCompleteness } from './task-planning-requirements.js';
+import type { CreateStagedProjectMediaInput, ProjectMedia, ProjectMediaSelection, StagedProjectMedia, UpdateProjectMediaInput } from './project-media.js';
 import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionResult, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';
 import type { TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
@@ -5,6 +8,7 @@ import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
 import type { SupersedeLegacyTaskInput } from './task-supersession.js';
+import type { CreateProjectFields } from './project-create.js';
 import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublication } from './task-publication-types.js';
 import type { BillingEvent } from '@multiplayer/billing';
 import type {
@@ -105,6 +109,7 @@ export interface ViewerContext {
  */
 export interface TrustedSeeding {
   createSeedUser(input: SeedUserInput): Promise<User>;
+  createSeedProject(actorId: string, input: CreateProjectFields): Promise<Project>;
 }
 
 /**
@@ -118,11 +123,20 @@ export interface MemorySnapshot {
 }
 
 export interface AppContract {
-  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null): Promise<{ authorizationUrl: string; expiresAt: number }>;
+  createStagedProjectMedia(actorId: string, input: CreateStagedProjectMediaInput): Promise<StagedProjectMedia>;
+  listStagedProjectMedia(actorId: string): Promise<StagedProjectMedia[]>;
+  listProjectMedia(slug: string, viewerId: string | null): Promise<ProjectMedia[]>;
+  readProjectMedia(id: string, viewerId: string | null): Promise<{ media: ProjectMedia; bytes: Uint8Array } | null>;
+  deleteStagedProjectMedia(actorId: string, id: string): Promise<void>;
+  updateStagedProjectMediaDetails(actorId: string, selections: ProjectMediaSelection[]): Promise<StagedProjectMedia[]>;
+  updateProjectMedia(actorId: string, slug: string, input: UpdateProjectMediaInput): Promise<ProjectMedia[]>;
+
+  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null, purpose?: 'identity' | 'project_creation' | 'project_connection'): Promise<{ authorizationUrl: string; expiresAt: number }>;
   completeGitHubRepositoryConnection(actorId: string, input: { state: string; code: string; signal?: AbortSignal }): Promise<GitHubConnectionCompletion>;
-  cancelGitHubRepositoryConnection(actorId: string, state: string): Promise<{ connectionId: string; projectSlug: string | null }>;
+  cancelGitHubRepositoryConnection(actorId: string, state: string): Promise<{ connectionId: string; projectSlug: string | null; purpose: 'identity' | 'project_creation' | 'project_connection' }>;
   getSourceControlIdentity(actorId: string): Promise<SourceControlIdentityRecord | null>;
-  listGitHubRepositoryCandidates(actorId: string, projectSlug: string): Promise<GitHubRepositoryCandidateRecord[]>;
+  listGitHubRepositoryCandidates(actorId: string, projectSlug?: string | null): Promise<GitHubRepositoryCandidateRecord[]>;
+  verifyGitHubRepositoryCandidate(actorId: string, candidateId: string): Promise<GitHubRepositoryCandidateRecord>;
   connectGitHubRepository(actorId: string, input: { projectSlug: string; candidateId: string }): Promise<ProjectRepositoryConnection>;
   getProjectRepositoryConnection(projectSlug: string, viewerId: string | null): Promise<ProjectRepositoryConnection | null>;
 
@@ -266,20 +280,14 @@ export interface AppContract {
   ): Promise<ProjectMember>;
   removeMember(sessionToken: string, projectId: string, userId: string): Promise<void>;
   createOrganization(userId: string, input: { name: string; slug: string }): Promise<Organization>;
-  createProject(
-    userId: string,
+  createProjectWithRepository(
+    actorId: string,
     input: {
-      name: string;
-      slug: string;
-      tagline: string;
-      descriptionMarkdown: string;
-      visibility: Project['visibility'];
-      kind: Project['kind'];
-      licenseSpdx?: string | null;
-      organizationId?: string | null;
-      category?: string;
+      project: CreateProjectFields;
+      repositoryCandidateId: string;
+      orderedMediaIds?: string[];
     },
-  ): Promise<Project>;
+  ): Promise<{ project: Project; repository: ProjectRepositoryConnection }>;
   followProject(userId: string, projectId: string): Promise<void>;
   unfollowProject(userId: string, projectId: string): Promise<void>;
   isFollowingProject(userId: string, projectId: string): Promise<boolean>;
@@ -327,6 +335,8 @@ export interface AppContract {
   reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED'): Promise<TaskPublication>;
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
+  setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number): Promise<Task>;
+  getTaskPlanningRequirements(actorId: string, taskId: string): Promise<{ task: Task; completeness: TaskPlanningCompleteness }>;
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number): Promise<Task>;
   supersedeLegacyTask(actorId: string, projectSlug: string, input: SupersedeLegacyTaskInput): Promise<Task>;
   claimTask(userId: string, taskId: string, note?: string | null): Promise<Task>;
@@ -451,6 +461,7 @@ export interface AppContract {
   listProjectHome(projectSlug: string, viewerId: string | null): Promise<ProjectHomeView>;
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest): Promise<ProjectTaskPage>;
   listProjectTasks(projectSlug: string, viewerId: string | null): Promise<ProjectTaskListView>;
+  readChannelConversation(projectSlug: string, channelId: string, viewerId: string | null, query?: ChannelConversationQuery): Promise<ChannelConversationPage>;
   getScopedChannel(
     projectSlug: string,
     channelId: string,

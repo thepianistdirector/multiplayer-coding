@@ -1,3 +1,4 @@
+import type { TaskPlanningRequirements } from './task-planning-requirements.js';
 import type { TaskSupersession } from './task-supersession.js';
 import type { TaskPublicationSummary } from './task-publication-types.js';
 import type {
@@ -143,6 +144,7 @@ export interface MessageSummary {
 }
 
 export interface TaskSummary {
+  planningRequirements?: TaskPlanningRequirements | null;
   supersession?: TaskSupersession | null;
   publication?: TaskPublicationSummary;
   id: string;
@@ -407,6 +409,7 @@ export interface TreasuryLedgerView {
 }
 
 export function toTaskSummary(task: {
+  planningRequirements?: TaskPlanningRequirements | null;
   supersession?: TaskSupersession | null;
   id: string;
   title: string;
@@ -434,6 +437,7 @@ export function toTaskSummary(task: {
     } : null,
     modelRequirement: task.modelRequirement,
     supersession: task.supersession ?? null,
+    planningRequirements: structuredClone(task.planningRequirements ?? null),
   };
 }
 

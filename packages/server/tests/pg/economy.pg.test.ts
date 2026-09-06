@@ -62,7 +62,7 @@ describe.skipIf(!PG_ENABLED)('economy pg', () => {
       email: 'bob@local.test',
       username: 'bob',
     });
-    const project = await harness.app.createProject('usr_bob', projectInput('neon-colony'));
+    const project = await harness.app.createSeedProject('usr_bob', projectInput('neon-colony'));
     const app = webhookApp(harness);
     const before = (await app.projectEntitlements(project.id)).numeric.active_build_slots ?? 0;
 
@@ -144,7 +144,7 @@ describe.skipIf(!PG_ENABLED)('economy pg', () => {
       email: 'bob@local.test',
       username: 'bob',
     });
-    const project = await harness.app.createProject('usr_bob', projectInput('neon-colony'));
+    const project = await harness.app.createSeedProject('usr_bob', projectInput('neon-colony'));
     const app = webhookApp(harness);
 
     const createdBody = JSON.stringify({
@@ -223,7 +223,7 @@ describe.skipIf(!PG_ENABLED)('economy pg', () => {
       email: 'alice@local.test',
       username: 'alice',
     });
-    const project = await harness.app.createProject('usr_bob', projectInput('neon-colony'));
+    const project = await harness.app.createSeedProject('usr_bob', projectInput('neon-colony'));
 
     const first = await harness.app.creditTreasury('usr_bob', project.id, 100, 'seed-credit');
     expect(first.balanceMicro).toBe(100);
@@ -290,8 +290,8 @@ describe.skipIf(!PG_ENABLED)('economy pg', () => {
       username: 'founder',
     });
 
-    const project = await harness.app.createProject('usr_bob', projectInput('neon-colony'));
-    const pixel = await harness.app.createProject('usr_alice', projectInput('pixel-commons'));
+    const project = await harness.app.createSeedProject('usr_bob', projectInput('neon-colony'));
+    const pixel = await harness.app.createSeedProject('usr_alice', projectInput('pixel-commons'));
     const org = await harness.app.createOrganization('usr_founder', {
       name: 'Aster Labs',
       slug: 'aster-labs',

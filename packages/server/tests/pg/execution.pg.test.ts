@@ -130,7 +130,7 @@ describe.skipIf(!PG_ENABLED)('execution pg', () => {
       email: 'out@local.test',
       username: 'outsider',
     });
-    const project = await harness.app.createProject('usr_bob', projectInput('neon-colony'));
+    const project = await harness.app.createSeedProject('usr_bob', projectInput('neon-colony'));
     await harness.app.grantBuilder('usr_bob', project.id, 'usr_alice');
     const task = await insertTask(harness.app, 'usr_bob', project.id);
     const runner = await harness.app.pairRunner('usr_alice', {
@@ -258,7 +258,7 @@ describe.skipIf(!PG_ENABLED)('execution pg', () => {
       email: 'out@local.test',
       username: 'outsider',
     });
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_founder',
       projectInput('project-aster', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
     );

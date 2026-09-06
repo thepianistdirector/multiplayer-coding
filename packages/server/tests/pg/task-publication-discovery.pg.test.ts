@@ -69,7 +69,7 @@ describe.skipIf(!PG_ENABLED)('ordinary public entry task review discovery', () =
     await harness?.close();
   });
   async function fixture(slug: string, owner = 'owner_a', creator = owner) {
-    const project = await harness.app.createProject(owner, projectInput(slug));
+    const project = await harness.app.createSeedProject(owner, projectInput(slug));
     if (creator !== owner)
       await harness.owner.query(
         "INSERT INTO project_members(project_id,user_id,role,sponsored,created_at) VALUES($1,$2,'MAINTAINER',false,1)",

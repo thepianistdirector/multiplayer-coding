@@ -47,7 +47,7 @@ describe.skipIf(!PG_ENABLED)('project campaign content pg', () => {
   });
 
   it('returns legacy nulls and the authored campaign projection with exact ordering and text', async () => {
-    const legacy = await harness.app.createProject('usr_owner', projectInput('legacy-atlas'));
+    const legacy = await harness.app.createSeedProject('usr_owner', projectInput('legacy-atlas'));
     await expect(harness.app.getProjectCampaignContent('legacy-atlas', null)).resolves.toEqual({
       project: legacy,
       cover: null,
@@ -55,7 +55,7 @@ describe.skipIf(!PG_ENABLED)('project campaign content pg', () => {
       storySections: null,
     });
 
-    const authored = await harness.app.createProject(
+    const authored = await harness.app.createSeedProject(
       'usr_owner',
       projectInput('field-atlas', {
         name: 'Field Atlas',
@@ -108,7 +108,7 @@ describe.skipIf(!PG_ENABLED)('project campaign content pg', () => {
   });
 
   it('returns null for a present real local object until a web media route exists', async () => {
-    const authored = await harness.app.createProject('usr_owner', projectInput('missing-cover'));
+    const authored = await harness.app.createSeedProject('usr_owner', projectInput('missing-cover'));
     const key = 'projects/missing-cover/cover.webp';
     await harness.owner.query(
       'UPDATE projects SET cover_object_key = $2, cover_alt_text = $3 WHERE id = $1',

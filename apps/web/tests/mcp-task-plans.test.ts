@@ -62,7 +62,7 @@ const input = { projectSlug: 'mcp-plans', proposalId: 'poll1', expectedRevision:
 
 describe('ordinary MCP poll-bound task plans', () => {
   it('advertises the four explicit lifecycle tools and revision requirements without execution or publication claims', () => {
-    expect(TANDUNA_MCP_TOOLS).toHaveLength(22);
+    expect(TANDUNA_MCP_TOOLS).toHaveLength(27);
     expect(TANDUNA_MCP_TOOLS.slice(-4).map((tool) => tool.name)).toEqual(names);
     const [get, save, submit, list] = TANDUNA_MCP_TOOLS.slice(-4);
     expect(get!.annotations.readOnlyHint).toBe(true);
@@ -96,7 +96,7 @@ describe('ordinary MCP poll-bound task plans', () => {
       displayName: 'Owner',
       password: 'password123',
     });
-    const project = await app.createProject('owner', {
+    const project = await app.createSeedProject('owner', {
       name: 'MCP plans',
       slug: 'mcp-plans',
       tagline: 'Fixture',
@@ -172,7 +172,7 @@ describe('ordinary MCP poll-bound task plans', () => {
           publication: {
             status: 'SUBMITTED',
             review: { status: 'PENDING' },
-            request: { snapshot: { schemaVersion: 2 } },
+            request: { snapshot: { schemaVersion: 3, tasks: expect.arrayContaining([expect.objectContaining({ planningRequirements: null, planningSourceEvidence: null })]) } },
           },
         },
       });

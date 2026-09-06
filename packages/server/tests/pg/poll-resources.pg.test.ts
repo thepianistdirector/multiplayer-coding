@@ -88,7 +88,7 @@ describe.skipIf(!PG_ENABLED)('poll developer estimates pg', () => {
   });
 
   it('round-trips developer estimates and keeps unknown and zero distinct', async () => {
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_resource_owner',
       projectInput('poll-resources'),
     );

@@ -65,7 +65,7 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     expect((harness.app as unknown as Record<string, unknown>).snapshot).toBeUndefined();
   });
 
-  it('creates an organization and project, then enforces PROJ-04 concurrently', async () => {
+  it('creates an organization and enforces the non-public PROJ-04 cap concurrently', async () => {
     await insertUser(harness.owner, {
       id: 'usr_free',
       email: 'free@local.test',
@@ -79,12 +79,18 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     expect(org.slug).toBe('free-labs');
     expect(org.billingAccountId.startsWith('bill_')).toBe(true);
 
-    await harness.app.createProject('usr_free', projectInput('one'));
-    await harness.app.createProject('usr_free', projectInput('two'));
+    await harness.app.createSeedProject(
+      'usr_free',
+      projectInput('one', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
+    );
+    await harness.app.createSeedProject('usr_free', projectInput('two', { visibility: 'UNLISTED' }));
 
     const raced = await Promise.allSettled([
-      harness.app.createProject('usr_free', projectInput('three-a')),
-      harness.app.createProject('usr_free', projectInput('three-b')),
+      harness.app.createSeedProject(
+        'usr_free',
+        projectInput('three-a', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
+      ),
+      harness.app.createSeedProject('usr_free', projectInput('three-b', { visibility: 'UNLISTED' })),
     ]);
     const fulfilled = raced.filter((result) => result.status === 'fulfilled');
     const rejected = raced.filter((result) => result.status === 'rejected');
@@ -97,6 +103,13 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
 
     const owned = await harness.app.searchProjects('usr_free');
     expect(owned.filter((project) => project.ownerUserId === 'usr_free')).toHaveLength(3);
+    // 0035 explicitly exempts PUBLIC beta creations, not the non-public cap.
+    const publicBeta = await harness.app.createSeedProject('usr_free', projectInput('public-beta'));
+    expect(publicBeta.visibility).toBe('PUBLIC');
+    expect(publicBeta.betaFree).toBe(true);
+    await expect(
+      harness.app.createSeedProject('usr_free', projectInput('still-capped', { visibility: 'PRIVATE' })),
+    ).rejects.toMatchObject({ code: 'QUOTA_EXCEEDED' });
   });
 
   it('rolls back project creation when the project-free grant cannot be written', async () => {
@@ -108,7 +121,7 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     await harness.owner.query('REVOKE INSERT ON entitlement_grants FROM app_service');
     try {
       await expect(
-        harness.app.createProject('usr_atomic', projectInput('atomic-project')),
+        harness.app.createSeedProject('usr_atomic', projectInput('atomic-project')),
       ).rejects.toBeInstanceOf(DomainError);
     } finally {
       await harness.owner.query('GRANT INSERT ON entitlement_grants TO app_service');
@@ -141,7 +154,7 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
       name: 'Aster Labs',
       slug: 'aster-labs',
     });
-    await harness.app.createProject(
+    await harness.app.createSeedProject(
       'usr_founder',
       projectInput('project-aster', {
         name: 'Project Aster',
@@ -150,11 +163,11 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
         organizationId: org.id,
       }),
     );
-    await harness.app.createProject(
+    await harness.app.createSeedProject(
       'usr_founder',
       projectInput('quiet-unlisted', { visibility: 'UNLISTED' }),
     );
-    await harness.app.createProject(
+    await harness.app.createSeedProject(
       'usr_founder',
       projectInput('neon-public', { name: 'Neon Public' }),
     );
@@ -212,7 +225,7 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
       name: 'Cap Org',
       slug: 'cap-org',
     });
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_owner',
       projectInput('cap-proj', { organizationId: org.id }),
     );

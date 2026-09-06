@@ -1,3 +1,4 @@
+import { DomainError } from '@multiplayer/domain';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +9,7 @@ import { ProjectOverviewPresentation } from '../components/tanduna/ProjectOvervi
 const fixture = vi.hoisted(() => ({
   actor: vi.fn(),
   app: {
-    listProjectHome: vi.fn(), listProjectTasks: vi.fn(), listProjectProposals: vi.fn(), listProjectPulls: vi.fn(), listProjectReleases: vi.fn(), listProjectBuildSlots: vi.fn(), loadProjectWorkspace: vi.fn(), getProjectRepositoryConnection: vi.fn(), capabilitiesFor: vi.fn(),
+    listProjectHome: vi.fn(), listProjectTasks: vi.fn(), listProjectProposals: vi.fn(), listProjectPulls: vi.fn(), listProjectReleases: vi.fn(), listProjectBuildSlots: vi.fn(), loadProjectWorkspace: vi.fn(), getProjectRepositoryConnection: vi.fn(), listProjectMedia: vi.fn(), capabilitiesFor: vi.fn(),
   },
 }));
 vi.mock('../lib/actor', () => ({ currentActor: fixture.actor }));
@@ -23,7 +24,7 @@ describe('ordinary project overview presentation boundary', () => {
     vi.stubGlobal('React', React); vi.clearAllMocks(); fixture.actor.mockResolvedValue(null);
     fixture.app.listProjectHome.mockResolvedValue({ project, memberCount: 0, runs: [] });
     fixture.app.listProjectTasks.mockResolvedValue({ tasks: [] }); fixture.app.listProjectProposals.mockResolvedValue({ proposals: [] }); fixture.app.listProjectPulls.mockResolvedValue({ pulls: [] }); fixture.app.listProjectReleases.mockResolvedValue({ releases: [] });
-    fixture.app.listProjectBuildSlots.mockResolvedValue({ activeCount: 0, max: 3 }); fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [], channels: [] }); fixture.app.getProjectRepositoryConnection.mockResolvedValue(null); fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect']));
+    fixture.app.listProjectBuildSlots.mockResolvedValue({ activeCount: 0, max: 3 }); fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [], channels: [] }); fixture.app.getProjectRepositoryConnection.mockResolvedValue(null); fixture.app.listProjectMedia.mockResolvedValue([]); fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect']));
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -32,7 +33,7 @@ describe('ordinary project overview presentation boundary', () => {
     expect(element.type).toBe(ProjectOverviewPresentation);
     expect(JSON.parse(JSON.stringify(element.props))).toEqual(element.props);
     expect(element.props).not.toHaveProperty('children'); expect(element.props).not.toHaveProperty('user'); expect(element.props.project).not.toHaveProperty('ownerUserId'); expect(element.props.project).not.toHaveProperty('descriptionMarkdown');
-    for (const name of ['listProjectHome', 'listProjectTasks', 'listProjectProposals', 'listProjectPulls', 'listProjectReleases', 'listProjectBuildSlots', 'loadProjectWorkspace', 'getProjectRepositoryConnection'] as const) expect(fixture.app[name]).toHaveBeenCalledExactlyOnceWith('fixture', null);
+    for (const name of ['listProjectHome', 'listProjectTasks', 'listProjectProposals', 'listProjectPulls', 'listProjectReleases', 'listProjectBuildSlots', 'loadProjectWorkspace', 'getProjectRepositoryConnection', 'listProjectMedia'] as const) expect(fixture.app[name]).toHaveBeenCalledExactlyOnceWith('fixture', null);
     expect(fixture.app.capabilitiesFor).not.toHaveBeenCalled();
     const html = renderToStaticMarkup(element);
     for (const text of ['Overview fixture', 'Decisions', 'Work', 'Execution', 'Review', 'Releases', 'Properties', 'People', 'Discuss', 'No proposals yet.', 'No open tasks.', 'No runs yet.', 'No pull requests yet.', 'No releases yet.', 'Sign in to join']) expect(html).toContain(text);
@@ -79,6 +80,36 @@ describe('ordinary project overview presentation boundary', () => {
     expect(html.indexOf('Åsa')).toBeLessThan(html.indexOf('Zed'));
     const ordinaryCaller = renderToStaticMarkup(React.createElement(ProjectPeople, { slug: 'fixture', members }));
     expect(ordinaryCaller.indexOf('Zed')).toBeLessThan(ordinaryCaller.indexOf('Åsa'));
+  });
+
+  it('returns only the scoped gallery and gates edit controls by current capability', async () => {
+    const images = [{ id: 'pmed_cover', projectId: 'project', contentType: 'image/png', byteSize: 80, altText: 'Saved cover', caption: 'Concept sketch', isReference: true, position: 0, createdAt: 1, expiresAt: null }];
+    fixture.app.listProjectMedia.mockResolvedValue(images);
+    const publicElement = await page();
+    expect(fixture.app.listProjectMedia).toHaveBeenLastCalledWith('fixture', null);
+    expect(publicElement.props.images).toEqual(images);
+    expect(publicElement.props.canEditImages).toBe(false);
+    const publicHtml = renderToStaticMarkup(publicElement);
+    expect(publicHtml).toContain('/api/v1/project-media/pmed_cover');
+    expect(publicHtml).toContain('Saved cover');
+    expect(publicHtml).toContain('Concept sketch');
+    expect(publicHtml).not.toContain('Edit images');
+    fixture.actor.mockResolvedValue({ id: 'member' });
+    fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect']));
+    expect((await page()).props.canEditImages).toBe(false);
+    fixture.app.capabilitiesFor.mockResolvedValue(new Set(['project.configure']));
+    const configured = await page();
+    expect(fixture.app.listProjectMedia).toHaveBeenLastCalledWith('fixture', 'member');
+    expect(configured.props.canEditImages).toBe(true);
+    expect(renderToStaticMarkup(configured)).toContain('href="/p/fixture/images"');
+  });
+
+  it('collapses a denied gallery read before any public presentation is returned', async () => {
+    for (const code of ['NOT_FOUND', 'FORBIDDEN', 'PRIVATE_PROJECT'] as const) {
+      fixture.app.listProjectMedia.mockRejectedValue(new DomainError(code, 'Private gallery title'));
+      await expect(page()).rejects.toThrow('Not found');
+    }
+    expect(fixture.app.capabilitiesFor).not.toHaveBeenCalled();
   });
 
 });

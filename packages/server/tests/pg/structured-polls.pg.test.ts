@@ -86,7 +86,7 @@ describe.skipIf(!PG_ENABLED)('structured polls pg', () => {
   });
 
   it('persists structured metadata and uses one immutable weighted snapshot', async () => {
-    const project = await harness.app.createProject('usr_owner', projectInput('weighted-poll'));
+    const project = await harness.app.createSeedProject('usr_owner', projectInput('weighted-poll'));
     await harness.app.joinCommunity('usr_member', project.id);
     await harness.owner.query(
       'UPDATE project_members SET created_at = $1 WHERE project_id = $2 AND user_id = $3',
@@ -177,7 +177,7 @@ describe.skipIf(!PG_ENABLED)('structured polls pg', () => {
   });
 
   it('keeps positional callers as equal-weight yes/no polls', async () => {
-    const project = await harness.app.createProject('usr_owner', projectInput('legacy-poll'));
+    const project = await harness.app.createSeedProject('usr_owner', projectInput('legacy-poll'));
     const proposal = await harness.app.createProposal('usr_owner', project.id, 'Legacy', 'Body');
     await harness.app.openVote('usr_owner', proposal.id);
     await harness.app.vote('usr_owner', proposal.id, 'yes');

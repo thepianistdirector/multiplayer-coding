@@ -23,7 +23,18 @@ test('anonymous can read a public project and is denied a private one', async ()
   const app = await seedApp();
   const publicView = await listProjectTasks(app, 'neon-colony', null);
   expect(publicView.project.name).toBe('Neon Colony');
-  expect(publicView.tasks.length).toBeGreaterThan(0);
+  const draft = app.db.tasks.find(task => task.projectId === publicView.project.id && app.db.taskPublicationEntries.some(entry => entry.taskId === task.id && entry.state === 'DRAFT'))!;
+  expect(draft).toBeDefined();
+  expect(publicView.tasks.map(task => task.id)).not.toContain(draft.id);
+  expect((await listProjectTasks(app, 'neon-colony', 'usr_bob')).tasks.map(task => task.id)).toContain(draft.id);
+  // Explicit synthetic legacy read fixture; never publish or relabel the product seed's draft tasks.
+  const legacy = await app.createTask('usr_bob', publicView.project.id, { ...draft.fields, title: 'Synthetic legacy public task' });
+  const entry = app.db.taskPublicationEntries.find(row => row.taskId === legacy.id)!;
+  expect(entry.state).toBe('DRAFT');
+  entry.state = 'LEGACY_UNREVIEWED';
+  const withLegacy = await listProjectTasks(app, 'neon-colony', null);
+  expect(withLegacy.tasks.map(task => task.id)).toContain(legacy.id);
+  expect(withLegacy.tasks.map(task => task.id)).not.toContain(draft.id);
 
   const privateErr = await thrown(() => listProjectTasks(app, 'project-aster', null));
   const missingErr = await thrown(() => listProjectTasks(app, 'does-not-exist', null));

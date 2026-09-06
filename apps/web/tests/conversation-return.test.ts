@@ -44,7 +44,7 @@ describe('ordinary conversation return destination', () => {
   it('preserves the conversation on every signup link on the complete sign-in page', async () => {
     vi.stubEnv('AUTH_MODE', 'supabase');
     const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ next: channelPath }) }));
-    const links = [...html.matchAll(/href="(\/auth\/sign-up[^\"]*)"/g)].map((match) => match[1]);
+    const links = [...html.matchAll(/href="(\/auth\/sign-up[^"]*)"/g)].map((match) => match[1]);
     expect(links).toEqual([authReturnEntry('/auth/sign-up', channelPath), authReturnEntry('/auth/sign-up', channelPath)]);
   });
 
@@ -158,7 +158,7 @@ describe('ordinary conversation return destination', () => {
     const app = new MultiplayerApp(); state.app = app;
     await app.createSeedUser({ id: 'observer_owner', email: 'observer-owner@local.test', username: 'observer_owner', displayName: 'Owner', password: 'password123' });
     const observer = await app.createSeedUser({ id: 'observer', email: 'observer-return@local.test', username: 'observer_return', displayName: 'Observer', password: 'password123' });
-    const project = await app.createProject('observer_owner', { name: 'Observer conversation', slug: 'observer-conversation', tagline: 'Fixture', descriptionMarkdown: 'Ordinary fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    const project = await app.createSeedProject('observer_owner', { name: 'Observer conversation', slug: 'observer-conversation', tagline: 'Fixture', descriptionMarkdown: 'Ordinary fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     await app.joinCommunity(observer.id, project.id);
     // Explicit pre-existing read-only membership fixture; role mutation controls are outside this UI test.
     app.db.projectMembers.find((member) => member.projectId === project.id && member.userId === observer.id)!.role = 'OBSERVER';
@@ -181,7 +181,7 @@ describe('ordinary conversation return destination', () => {
     const app = new MultiplayerApp(); state.app = app;
     await app.createSeedUser({ id: 'owner', email: 'return-owner@local.test', username: 'return_owner', displayName: 'Owner', password: 'password123' });
     const user = await app.createSeedUser({ id: 'visitor', email: 'return-visitor@local.test', username: 'return_visitor', displayName: 'Visitor', password: 'password123' });
-    const project = await app.createProject('owner', { name: 'Conversation return', slug: 'return-fixture', tagline: 'Fixture', descriptionMarkdown: 'Ordinary fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    const project = await app.createSeedProject('owner', { name: 'Conversation return', slug: 'return-fixture', tagline: 'Fixture', descriptionMarkdown: 'Ordinary fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     const channel = app.db.channels.find((item) => item.projectId === project.id)!;
     const destination = `/p/${project.slug}/channels/${channel.id}`;
     const params = Promise.resolve({ projectSlug: project.slug, channelId: channel.id });

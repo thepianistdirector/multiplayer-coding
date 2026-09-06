@@ -11,6 +11,7 @@ import {
 import { hashPassword } from '../app.js';
 import { isPlaceholderEmail, isTransportSafeEmail, normalizeEmail } from '../auth/constants.js';
 import type { ViewerContext } from '../contract.js';
+import type { CreateProjectFields } from '../project-create.js';
 import { createId, now } from '../ids.js';
 import { publicUser, type Organization, type Project, type StoredUser, type User } from '../models.js';
 import type {
@@ -38,7 +39,7 @@ import {
   userEntitlementsPg,
   viewerPg,
 } from './authz.js';
-import type { PgContext } from './client.js';
+import type { PgContext, PoolClient } from './client.js';
 import { withActor, withService } from './client.js';
 import { grantPersonalFree } from './personal-plan.js';
 
@@ -194,23 +195,12 @@ export async function createOrganization(
   });
 }
 
-export async function createProject(
-  ctx: PgContext,
+export async function createProjectInTransaction(
+  tx: PoolClient,
   userId: string,
-  input: {
-    name: string;
-    slug: string;
-    tagline: string;
-    descriptionMarkdown: string;
-    visibility: Project['visibility'];
-    kind: Project['kind'];
-    licenseSpdx?: string | null;
-    organizationId?: string | null;
-    category?: string;
-  },
+  input: CreateProjectFields,
 ): Promise<Project> {
-  return withService(ctx.servicePool, userId, async (tx) => {
-    try {
+  try {
       const result = await tx.query<Record<string, unknown>>(
         `SELECT * FROM create_project_guarded(
           $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::text[],$14
@@ -244,21 +234,28 @@ export async function createProject(
         subjectId: project.id,
       });
       return project;
-    } catch (error) {
-      if (isUniqueViolation(error)) throw new DomainError('CONFLICT', 'Project slug taken');
-      const quota = ownedProjectQuota(error);
-      if (quota) {
-        throw new DomainError('QUOTA_EXCEEDED', 'Active owned project limit reached', {
-          used: quota.used,
-          max: quota.max,
-        });
-      }
-      if (isPrivilegeDenied(error)) {
-        throw new DomainError('FORBIDDEN', 'Project creation denied');
-      }
-      throw error;
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new DomainError('CONFLICT', 'Project slug taken');
+    const quota = ownedProjectQuota(error);
+    if (quota) {
+      throw new DomainError('QUOTA_EXCEEDED', 'Active owned project limit reached', {
+        used: quota.used,
+        max: quota.max,
+      });
     }
-  });
+    if (isPrivilegeDenied(error)) {
+      throw new DomainError('FORBIDDEN', 'Project creation denied');
+    }
+    throw error;
+  }
+}
+
+export async function createSeedProject(
+  ctx: PgContext,
+  userId: string,
+  input: CreateProjectFields,
+): Promise<Project> {
+  return withService(ctx.servicePool, userId, (tx) => createProjectInTransaction(tx, userId, input));
 }
 
 export async function getProjectBySlug(

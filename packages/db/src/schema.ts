@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  customType,
   index,
   integer,
   jsonb,
@@ -9,9 +10,11 @@ import {
   primaryKey,
   text,
   uniqueIndex,
+  unique,
 } from 'drizzle-orm/pg-core';
 
 const epochMs = (name: string) => bigint(name, { mode: 'number' });
+const bytea = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' });
 
 export const users = pgTable(
   'users',
@@ -121,6 +124,36 @@ export const projects = pgTable(
     archivedAt: epochMs('archived_at'),
   },
   (table) => [uniqueIndex('projects_slug_idx').on(table.slug)],
+);
+
+export const projectMedia = pgTable(
+  'project_media',
+  {
+    id: text('id').primaryKey(),
+    ownerUserId: text('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    uploadKey: text('upload_key').notNull(),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    contentType: text('content_type').notNull(),
+    bytes: bytea('bytes').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    altText: text('alt_text').notNull().default(''),
+    caption: text('caption').notNull().default(''),
+    isReference: boolean('is_reference').notNull().default(false),
+    position: integer('position'),
+    createdAt: epochMs('created_at').notNull(),
+    expiresAt: epochMs('expires_at'),
+    attachedAt: epochMs('attached_at'),
+  },
+  (table) => [
+    uniqueIndex('project_media_owner_upload_key_idx').on(table.ownerUserId, table.uploadKey),
+    // SQL migration additionally defers this constraint during gallery reordering.
+    unique('project_media_project_position_unique').on(table.projectId, table.position),
+    index('project_media_staged_expiry_idx')
+      .on(table.ownerUserId, table.expiresAt)
+      .where(sql`${table.projectId} IS NULL`),
+  ],
 );
 
 export const projectMembers = pgTable(
@@ -277,6 +310,8 @@ export const proposalRevisions = pgTable('proposal_revisions', {
 });
 
 export const tasks = pgTable('tasks', {
+  planningRequirements: jsonb('planning_requirements'),
+  planningSourceEvidence: jsonb('planning_source_evidence'),
   supersession: jsonb('supersession'),
   id: text('id').primaryKey(),
   projectId: text('project_id')
@@ -520,6 +555,7 @@ export const githubConnectionStates = pgTable('github_connection_states', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+  purpose: text('purpose').notNull(),
   createdAt: epochMs('created_at').notNull(),
   expiresAt: epochMs('expires_at').notNull(),
   consumedAt: epochMs('consumed_at'),
@@ -535,9 +571,7 @@ export const githubRepositoryCandidates = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
     installationId: bigint('installation_id', { mode: 'number' }).notNull(),
     installationAccountId: bigint('installation_account_id', { mode: 'number' }).notNull(),
     installationAccountNodeId: text('installation_account_node_id').notNull(),
@@ -551,8 +585,13 @@ export const githubRepositoryCandidates = pgTable(
     ownerLogin: text('owner_login').notNull(),
     htmlUrl: text('html_url').notNull(),
     defaultBranch: text('default_branch').notNull(),
+    visibility: text('visibility').notNull(),
     permissions: jsonb('permissions'),
     expiresAt: epochMs('expires_at').notNull(),
+    createdProjectId: text('created_project_id').references(() => projects.id, {
+      onDelete: 'cascade',
+    }),
+    creationInput: jsonb('creation_input'),
   },
   (table) => [
     uniqueIndex('github_repository_candidates_connection_repo_idx').on(
@@ -855,6 +894,7 @@ export const schema = {
   organizations,
   orgMembers,
   projects,
+  projectMedia,
   projectMembers,
   invites,
   follows,
@@ -909,6 +949,7 @@ export const TENANT_TABLES = [
   'organizations',
   'org_members',
   'projects',
+  'project_media',
   'project_members',
   'invites',
   'follows',

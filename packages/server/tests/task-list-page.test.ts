@@ -171,7 +171,7 @@ describe('bounded task pagination', () => {
     expect(finalAgain.tasks).toEqual(pages.at(-1)!.tasks);
   });
   it('retains immutable publication metadata for page tasks and handles a project with no tasks', async () => {
-    const emptyProject = await fixture.app.createProject('qa22_owner', {
+    const emptyProject = await fixture.app.createSeedProject('qa22_owner', {
       name: 'Empty list',
       slug: 'pagination-empty',
       tagline: 'Empty task fixture',
@@ -238,7 +238,7 @@ describe('bounded task pagination', () => {
   it.skipIf(process.env.TEST_PG === '1')('counts missing publication entries with the same DRAFT fallback as visible rows', async () => {
     const app = fixture.app;
     if (!(app instanceof MultiplayerApp)) throw new Error('File fixture required');
-    const project = await app.createProject('qa22_owner', {
+    const project = await app.createSeedProject('qa22_owner', {
       name: 'Missing publication entry', slug: 'missing-publication-entry',
       tagline: 'Local compatibility fixture', descriptionMarkdown: '', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
     });

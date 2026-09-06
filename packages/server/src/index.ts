@@ -130,8 +130,9 @@ export * from './task-publication-types.js';
 export * from './task-publication-review.js';
 
 export { createDisabledGitHubConnectionAdapter, createLiveGitHubConnectionAdapter, githubConnectionAdapterFromEnv } from './source-control.js';
-export type { GitHubConnectionAdapter, GitHubConnectionCompletion, LiveGitHubConnectionOptions } from './source-control.js';
+export type { GitHubConnectionAdapter, GitHubConnectionCompletion, GitHubConnectionPurpose, LiveGitHubConnectionOptions } from './source-control.js';
 export type { SourceControlIdentityRecord, GitHubConnectionStateRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
+export type { CreateProjectFields } from './project-create.js';
 
 export type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
 
@@ -139,3 +140,10 @@ export { TASK_SUPERSESSION_LIMITS, parseSupersedeLegacyTaskInput, type Supersede
 
 export { parseTaskPublicationCorrectionInput } from './task-publication-corrections.js';
 export type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionResult, TaskPublicationCorrectionSource, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';
+
+export * from './task-planning-requirements.js';
+export { createGitHubTaskPlanningEvidenceAdapter, createPublicGitHubTaskPlanningEvidenceAdapter, taskPlanningEvidenceAdapterFromEnv } from './task-planning-source-observer.js';
+export type { ProjectMedia, ProjectMediaRecord, StagedProjectMedia, ProjectMediaSelection, CreateStagedProjectMediaInput, UpdateProjectMediaInput } from './project-media.js';
+export { PROJECT_MEDIA_LIMITS } from './project-media.js';
+export { CHANNEL_CONVERSATION_LIMITS } from './channel-conversation.js';
+export type { ChannelConversationQuery, ChannelConversationPage } from './channel-conversation.js';

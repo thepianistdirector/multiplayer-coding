@@ -68,7 +68,7 @@ describe.skipIf(!PG_ENABLED)('poll analytics pg', () => {
   });
 
   it('delivers poll events only after commits and skips an idempotent reopen', async () => {
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_analytics_owner',
       projectInput('analytics-poll'),
     );

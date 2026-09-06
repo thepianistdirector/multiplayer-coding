@@ -4,7 +4,7 @@ import { TANDUNA_MCP_TOOLS } from './mcp-tools';
 
 export const DOCS_ORIGIN = 'https://tanduna.com';
 export const MCP_STATUS = 'Connect Codex or Claude Code through the local login helper. Sign in with GitHub in your browser or use a confirmed Tanduna email/password in your terminal. The authenticated MCP endpoint exposes the tools below; configuration alone does not prove a connection.';
-export const BETA_POLICY = 'Public projects created during beta stay free forever. Create additional public projects free during beta. Publishing new projects after beta will require a paid creator account. Billing is not active.';
+export const BETA_POLICY = 'Public projects created during beta stay free after beta. Reading, joining, discussing and voting are free. Creating a project charges nothing and starts no plan. Any price for publishing after beta has not been announced. Billing is not active.';
 const MCP_SETUP = [
   'Install Node.js and your chosen client, Codex or Claude Code. Download the helper on the same computer as your browser:',
   '```sh\ncurl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs -o tanduna-mcp-codex-login.mjs\n# Codex with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --github\n# Claude Code with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --client claude --github\n```',
@@ -81,8 +81,8 @@ function guideMarkdown(section: GuideSectionData): string {
     section.limits.map((limit) => `- ${limit}`).join('\n'),
     ...(section.extra === 'mcp-setup' ? ['### Helper commands', MCP_SETUP] : []),
     ...(section.extra === 'creator-plans' ? [
-      '### Future creator quote', BETA_POLICY,
-      ...CREATOR_PLAN_QUOTE.map((plan) => `- ${plan.plan}: ${plan.campaigns}; ${plan.amount}.`),
+      '### What it costs', BETA_POLICY,
+      ...CREATOR_PLAN_QUOTE.map((plan) => `- ${plan.plan} (applies to: ${plan.campaigns}): ${plan.amount}.`),
     ] : []),
     'Examples and interactive setup details are available in the canonical guide above.',
   ].join('\n\n');

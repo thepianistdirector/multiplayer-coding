@@ -29,7 +29,7 @@ export async function taskPageFixture() {
     displayName: 'Pagination Owner',
     password: 'password123',
   });
-  const project = await app.createProject('qa22_owner', {
+  const project = await app.createSeedProject('qa22_owner', {
     name: 'Pagination fixture',
     slug: 'pagination-fixture',
     tagline: '1,000 local tasks',
@@ -104,6 +104,9 @@ export async function taskPageFixture() {
       "UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE project_id=$1 AND right(task_id,4)::int % 10 <> 0",
       [project.id],
     );
+    // Bulk fixtures need current cardinality statistics before exercising the real scoped queries.
+    // Otherwise the first pages depend on when PostgreSQL's automatic analysis happens to run.
+    await owner.query('ANALYZE tasks, task_publication_entries');
   }
   return { app, project, rows };
 }

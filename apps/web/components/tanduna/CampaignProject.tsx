@@ -18,7 +18,9 @@ import { Empty } from './Empty';
 import { GENERATED_COVER_NOTE, GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { PlainMarkdown, markdownBodyText } from './PlainMarkdown';
+import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { StatusDot, StatusTag, Tag } from './Tag';
+import { mediaPreviewUrl, type ProjectMedia } from '../../lib/project-media-form';
 import {
   CROWDFUNDING_REQUIREMENT,
   CROWDFUNDING_STATE,
@@ -57,6 +59,12 @@ export type StorySection = { heading: string; bodyMarkdown: string };
  * downloaded; unlisted and private projects keep their workspace task pages. The
  * brief is saved instructions only. Capacity pledges and local execution remain
  * upcoming; published waves and model instructions do not prove execution.
+ *
+ * When the maintainers saved images, the first is the hero cover with its own
+ * alt text and caption, and the rest follow the story as a plain gallery. They
+ * are shown as what they are: uploaded images, a concept reference where marked,
+ * never a generated cover or a screenshot. Without saved images the page keeps
+ * its earlier cover exactly: the prepared reference image or the decorative scene.
  */
 export function CampaignProject({
   repository,
@@ -72,9 +80,12 @@ export function CampaignProject({
   membershipLabel,
   actions,
   joinHint,
+  images = [],
 }: {
   project: Project;
   repository?: { htmlUrl: string; fullName: string; licenseSpdx: string | null } | null;
+  /** The saved gallery in its order, first image as cover; empty or omitted when none is saved. */
+  images?: ProjectMedia[];
   tasks: TaskSummary[];
   releases: ReleaseSummary[];
   proposals: ProposalSummary[];
@@ -112,19 +123,28 @@ export function CampaignProject({
   // First saved paragraph of the description, shown in the hero so the project is
   // understood before the first screen ends. The full story stays in section 01.
   const storyExcerpt = firstStoryParagraph(project.descriptionMarkdown, project.tagline);
-  // The four prepared projects show their AI-generated reference image (exact slug
-  // map, static asset); every other project keeps its decorative scene.
-  const cover = generatedCover(project.slug);
-  const art = cover ? null : projectArt(project);
+  // A saved gallery's first image is the cover. Otherwise the four prepared projects
+  // show their AI-generated reference image (exact slug map, static asset) and every
+  // other project keeps its decorative scene, exactly as before.
+  const uploadedCover = images[0] ?? null;
+  const moreImages = images.length > 1;
+  const cover = uploadedCover ? null : generatedCover(project.slug);
+  const art = uploadedCover || cover ? null : projectArt(project);
   const tasksHref = `/p/${project.slug}/tasks`;
   // Public projects open the public task page (with the brief download); other
   // projects keep the workspace task page. The list links stay on the workspace.
   const taskHref = (taskId: string) =>
     isPublic ? `/projects/${project.slug}/tasks/${taskId}` : `/p/${project.slug}/tasks/${taskId}`;
   const proposalsHref = `/p/${project.slug}/proposals`;
-  // Section numbers follow what is actually rendered: public projects add help and capacity.
-  const sectionNumber = (index: number) => String(index).padStart(2, '0');
-  const activityIndex = isPublic ? 4 : 2;
+  // Section numbers follow what is actually rendered: a gallery beyond the cover adds
+  // one section after the story; public projects add help and capacity.
+  const sectionOrder = [
+    'story',
+    ...(moreImages ? ['images'] : []),
+    ...(isPublic ? ['help', 'capacity'] : []),
+    'activity',
+  ];
+  const sectionNumber = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2, '0');
 
   return (
     <main className={styles.page}>
@@ -158,11 +178,39 @@ export function CampaignProject({
         </div>
 
         <div className={styles.heroArt}>
-          <div className={styles.heroCover}>
-            {cover ? <GeneratedCover cover={cover} priority /> : art ? <ProjectScene {...art} /> : null}
-          </div>
+          {uploadedCover ? (
+            <a
+              href={mediaPreviewUrl(uploadedCover.id)}
+              target="_blank"
+              rel="noreferrer"
+              className={styles.heroCover}
+              style={{ display: 'block' }}
+              aria-label={`Open the cover image at full size in a new tab: ${uploadedCover.altText}`}
+            >
+              <img
+                src={mediaPreviewUrl(uploadedCover.id)}
+                alt={uploadedCover.altText}
+                style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                loading="eager"
+                decoding="async"
+              />
+            </a>
+          ) : (
+            <div className={styles.heroCover}>
+              {cover ? <GeneratedCover cover={cover} priority /> : art ? <ProjectScene {...art} /> : null}
+            </div>
+          )}
           <p className={styles.heroCaption}>
-            {cover ? GENERATED_COVER_NOTE : 'Concept illustration of the project theme, not a product screenshot.'}
+            {uploadedCover
+              ? [
+                  uploadedCover.isReference ? 'Concept reference chosen by the maintainers, not a product screenshot.' : 'Cover image chosen by the maintainers.',
+                  uploadedCover.caption.trim(),
+                ]
+                  .filter((part) => part.length > 0)
+                  .join(' ')
+              : cover
+                ? GENERATED_COVER_NOTE
+                : 'Concept illustration of the project theme, not a product screenshot.'}
           </p>
         </div>
 
@@ -198,7 +246,7 @@ export function CampaignProject({
         <div className={styles.mainColumn}>
           <section className={styles.story} aria-labelledby="story-title">
             <div className={styles.sectionHeading}>
-              <span>{sectionNumber(1)}</span>
+              <span>{sectionNumber('story')}</span>
               <div>
                 <h2 id="story-title">{isPublic ? 'The project story' : 'About this project'}</h2>
                 <p>
@@ -224,10 +272,26 @@ export function CampaignProject({
             )}
           </section>
 
+          {moreImages ? (
+            <section aria-labelledby="images-title">
+              <div className={styles.sectionHeading}>
+                <span>{sectionNumber('images')}</span>
+                <div>
+                  <h2 id="images-title">Images</h2>
+                  <p>
+                    {plural(images.length - 1, 'more image')} saved by the maintainers, after the cover above. Each is
+                    described in its own words; a concept reference is marked as one.
+                  </p>
+                </div>
+              </div>
+              <ProjectMediaGallery images={images} projectName={project.name} omitCover />
+            </section>
+          ) : null}
+
           {isPublic ? (
             <section className={styles.help} aria-labelledby="help-title">
               <div className={styles.sectionHeading}>
-                <span>{sectionNumber(2)}</span>
+                <span>{sectionNumber('help')}</span>
                 <div>
                   <h2 id="help-title">How you can help</h2>
                   <p>
@@ -320,7 +384,7 @@ export function CampaignProject({
           {isPublic ? (
             <section className={styles.capacity} aria-labelledby="capacity-title">
               <div className={styles.sectionHeading}>
-                <span>{sectionNumber(3)}</span>
+                <span>{sectionNumber('capacity')}</span>
                 <div>
                   <h2 id="capacity-title">Explore one proposed direction</h2>
                   <p>Compare a theoretical capacity with one alternative from a current proposal.</p>
@@ -370,7 +434,7 @@ export function CampaignProject({
 
           <section className={styles.activity} aria-labelledby="activity-title">
             <div className={styles.sectionHeading}>
-              <span>{sectionNumber(activityIndex)}</span>
+              <span>{sectionNumber('activity')}</span>
               <div>
                 <h2 id="activity-title">Ideas becoming work</h2>
                 <p>Current proposals, tasks and releases from the saved project records.</p>

@@ -64,7 +64,7 @@ export function correctionRetry(drafts: readonly TaskPublicationDraft[], actorId
 export async function prepareCorrection(publication: TaskPublication, poll: Proposal, options: readonly ProposalOption[], actorId: string, input: CreateTaskPublicationCorrectionInput) {
   requireCorrectionSource(publication, input);
   const snapshot = publication.request.snapshot;
-  if (!snapshot.tasks.length || snapshot.tasks.length > 1000 || (snapshot.schemaVersion === 2 && snapshot.waves.length > 32) || options.length > 100) throw new DomainError('INVALID_INPUT', 'This plan exceeds the correction editor limits.');
+  if (!snapshot.tasks.length || snapshot.tasks.length > 1000 || (snapshot.schemaVersion !== 1 && snapshot.waves.length > 32) || options.length > 100) throw new DomainError('INVALID_INPUT', 'This plan exceeds the correction editor limits.');
   let envelope: { proposalBody: string; selectedOption: ProposalOption; pollPolicy: Proposal['pollPolicy']; reviewStage: string };
   try { envelope = JSON.parse(snapshot.approval.body) as typeof envelope; }
   catch { throw new DomainError('INVALID_STATE', 'The original poll context cannot be copied.'); }
@@ -74,7 +74,7 @@ export async function prepareCorrection(publication: TaskPublication, poll: Prop
   }
   const createdAt = now(), proposalId = createId('prp');
   const taskIds = snapshot.tasks.map(task => ({ sourceId: task.taskId, draftId: createId('tsk') }));
-  const waveIds = snapshot.schemaVersion === 2 ? snapshot.waves.map(wave => ({ sourceId: wave.id, draftId: createId('wave') })) : [];
+  const waveIds = snapshot.schemaVersion !== 1 ? snapshot.waves.map(wave => ({ sourceId: wave.id, draftId: createId('wave') })) : [];
   const id = (sourceId: string) => {
     const mapped = taskIds.find(row => row.sourceId === sourceId)?.draftId;
     if (!mapped) throw new DomainError('INVALID_STATE', 'The frozen plan has an unknown dependency.');
@@ -84,7 +84,8 @@ export async function prepareCorrection(publication: TaskPublication, poll: Prop
     const fields = structuredClone(task.fields) as Task['fields'];
     return { id: id(task.taskId), projectId: publication.projectId, title: fields.title, fields,
       status: 'READY', revision: 1, revisionId: createId('rev'), revisionHash: await hashTaskRevision(fields),
-      claim: null, modelRequirement: structuredClone(task.modelRequirement) as Task['modelRequirement'], supersession: null, createdAt };
+      claim: null, planningRequirements: snapshot.schemaVersion === 3 ? structuredClone((task as import('./task-publication-review.js').TaskPublicationSnapshotV3['tasks'][number]).planningRequirements) : null,
+      planningSourceEvidence: snapshot.schemaVersion === 3 ? structuredClone((task as import('./task-publication-review.js').TaskPublicationSnapshotV3['tasks'][number]).planningSourceEvidence) : null, modelRequirement: structuredClone(task.modelRequirement) as Task['modelRequirement'], supersession: null, createdAt };
   }));
   const proposal: Proposal = { id: proposalId, projectId: publication.projectId, authorUserId: actorId, title: input.title,
     body: envelope.proposalBody, status: 'DISCUSSION', revision: 1, pollMode: 'SNAPSHOT_WEIGHTED', pollPolicy: structuredClone(envelope.pollPolicy),
@@ -95,7 +96,7 @@ export async function prepareCorrection(publication: TaskPublication, poll: Prop
     review: structuredClone(input.expected.review), createdBy: actorId, requestKey: input.requestKey, requestedTitle: input.title, createdAt, taskIds, waveIds };
   const draft: TaskPublicationDraft = { projectId: publication.projectId, proposalId, revision: 1, updatedBy: actorId, updatedAt: createdAt,
     plan: { optionKey: publication.optionKey,
-      waves: snapshot.schemaVersion === 2 ? snapshot.waves.map(wave => ({ id: waveIds.find(row => row.sourceId === wave.id)!.draftId, name: wave.name,
+      waves: snapshot.schemaVersion !== 1 ? snapshot.waves.map(wave => ({ id: waveIds.find(row => row.sourceId === wave.id)!.draftId, name: wave.name,
         taskIds: snapshot.tasks.filter(task => 'waveId' in task && task.waveId === wave.id).map(task => id(task.taskId)) })) : [],
       unassignedTaskIds: snapshot.tasks.filter(task => !('waveId' in task) || task.waveId === null).map(task => id(task.taskId)),
       dependencies: snapshot.tasks.map(task => ({ taskId: id(task.taskId), dependsOnTaskIds: task.dependsOnTaskIds.map(id) })), correctionSource: origin } };

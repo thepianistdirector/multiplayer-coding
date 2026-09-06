@@ -1,3 +1,9 @@
+import * as channelConversation from './channel-conversation.js';
+import type { ChannelConversationQuery } from '../channel-conversation.js';
+import * as taskPlanning from './task-planning-requirements.js';
+import type { TaskPlanningRequirements } from '../task-planning-requirements.js';
+import * as projectMedia from './project-media.js';
+import type { CreateStagedProjectMediaInput, ProjectMedia, ProjectMediaSelection, StagedProjectMedia, UpdateProjectMediaInput } from '../project-media.js';
 import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionLookup } from '../task-publication-corrections.js';
 import * as publicationCorrections from './task-publication-corrections.js';
 import * as taskReviewMessages from './task-review-messages.js';
@@ -24,6 +30,7 @@ import type {
 import { defaultAdapters, type AppAdapters } from '../app.js';
 import type { AppContract, TrustedSeeding } from '../contract.js';
 import type { Project, Task, TaskModelRequirement } from '../models.js';
+import type { CreateProjectFields } from '../project-create.js';
 import type { CreateLocalUserInput, SeedUserInput } from '../query-types.js';
 import { createServicePool, serviceDatabaseUrl } from '@multiplayer/db';
 import type { PgContext, Pool } from './client.js';
@@ -45,6 +52,14 @@ export interface PgAppOptions {
 }
 
 export class PgApp implements AppContract, TrustedSeeding {
+  async createStagedProjectMedia(actorId: string, input: CreateStagedProjectMediaInput): Promise<StagedProjectMedia> { return projectMedia.createStagedProjectMedia(this.ctx(), actorId, input); }
+  async listStagedProjectMedia(actorId: string): Promise<StagedProjectMedia[]> { return projectMedia.listStagedProjectMedia(this.ctx(), actorId); }
+  async listProjectMedia(slug: string, viewerId: string | null): Promise<ProjectMedia[]> { return projectMedia.listProjectMedia(this.ctx(), slug, viewerId); }
+  async readProjectMedia(id: string, viewerId: string | null): Promise<{ media: ProjectMedia; bytes: Uint8Array } | null> { return projectMedia.readProjectMedia(this.ctx(), id, viewerId); }
+  async deleteStagedProjectMedia(actorId: string, id: string): Promise<void> { return projectMedia.deleteStagedProjectMedia(this.ctx(), actorId, id); }
+  async updateStagedProjectMediaDetails(actorId: string, selections: ProjectMediaSelection[]): Promise<StagedProjectMedia[]> { return projectMedia.updateStagedProjectMediaDetails(this.ctx(), actorId, selections); }
+  async updateProjectMedia(actorId: string, slug: string, input: UpdateProjectMediaInput): Promise<ProjectMedia[]> { return projectMedia.updateProjectMedia(this.ctx(), actorId, slug, input); }
+
   readonly adapters: AppAdapters;
   readonly pool: Pool;
   readonly servicePool: Pool;
@@ -60,8 +75,8 @@ export class PgApp implements AppContract, TrustedSeeding {
     this.adapters = options.adapters ?? defaultAdapters();
   }
 
-  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null) {
-    return sourceControl.beginGitHubRepositoryConnection(this.ctx(), actorId, projectSlug);
+  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null, purpose?: import('../source-control.js').GitHubConnectionPurpose) {
+    return sourceControl.beginGitHubRepositoryConnection(this.ctx(), actorId, projectSlug, purpose);
   }
 
   completeGitHubRepositoryConnection(actorId: string, input: { state: string; code: string; signal?: AbortSignal }) {
@@ -76,8 +91,12 @@ export class PgApp implements AppContract, TrustedSeeding {
     return sourceControl.getSourceControlIdentity(this.ctx(), actorId);
   }
 
-  listGitHubRepositoryCandidates(actorId: string, projectSlug: string) {
+  listGitHubRepositoryCandidates(actorId: string, projectSlug?: string | null) {
     return sourceControl.listGitHubRepositoryCandidates(this.ctx(), actorId, projectSlug);
+  }
+
+  verifyGitHubRepositoryCandidate(actorId: string, candidateId: string) {
+    return sourceControl.verifyGitHubRepositoryCandidate(this.ctx(), actorId, candidateId);
   }
 
   connectGitHubRepository(actorId: string, input: { projectSlug: string; candidateId: string }) {
@@ -86,6 +105,17 @@ export class PgApp implements AppContract, TrustedSeeding {
 
   getProjectRepositoryConnection(projectSlug: string, viewerId: string | null) {
     return sourceControl.getProjectRepositoryConnection(this.ctx(), projectSlug, viewerId);
+  }
+
+  createProjectWithRepository(
+    actorId: string,
+    input: {
+      project: CreateProjectFields;
+      repositoryCandidateId: string;
+      orderedMediaIds?: string[];
+    },
+  ) {
+    return sourceControl.createProjectWithRepository(this.ctx(), actorId, input);
   }
 
   private ctx(): PgContext {
@@ -128,21 +158,8 @@ export class PgApp implements AppContract, TrustedSeeding {
   createOrganization(userId: string, input: { name: string; slug: string }) {
     return identity.createOrganization(this.ctx(), userId, input);
   }
-  createProject(
-    userId: string,
-    input: {
-      name: string;
-      slug: string;
-      tagline: string;
-      descriptionMarkdown: string;
-      visibility: Project['visibility'];
-      kind: Project['kind'];
-      licenseSpdx?: string | null;
-      organizationId?: string | null;
-      category?: string;
-    },
-  ) {
-    return identity.createProject(this.ctx(), userId, input);
+  createSeedProject(userId: string, input: CreateProjectFields) {
+    return identity.createSeedProject(this.ctx(), userId, input);
   }
   getProjectBySlug(slug: string, userId: string | null) {
     return identity.getProjectBySlug(this.ctx(), slug, userId);
@@ -339,6 +356,13 @@ export class PgApp implements AppContract, TrustedSeeding {
   createTask(userId: string, projectId: string, fields: TaskRevisionFields) {
     return governance.createTask(this.ctx(), userId, projectId, fields);
   }
+  setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number) {
+    return taskPlanning.setTaskPlanningRequirements(this.ctx(), actorId, taskId, requirements, expectedRevision);
+  }
+  getTaskPlanningRequirements(actorId: string, taskId: string) {
+    return taskPlanning.getTaskPlanningRequirements(this.ctx(), actorId, taskId);
+  }
+
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number) {
     return governance.updateTask(this.ctx(), userId, taskId, fields, expectedRevision);
   }
@@ -530,6 +554,10 @@ export class PgApp implements AppContract, TrustedSeeding {
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return governance.listProjectTasks(this.ctx(), projectSlug, viewerId);
   }
+  readChannelConversation(projectSlug: string, channelId: string, viewerId: string | null, query?: ChannelConversationQuery) {
+    return channelConversation.readChannelConversation(this.ctx(), projectSlug, channelId, viewerId, query);
+  }
+
   getScopedChannel(projectSlug: string, channelId: string, viewerId: string | null) {
     return governance.getScopedChannel(this.ctx(), projectSlug, channelId, viewerId);
   }

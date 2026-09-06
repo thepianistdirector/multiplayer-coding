@@ -53,7 +53,7 @@ describe.skipIf(!PG_ENABLED)('ordinary scheduled task publication worker pg', ()
     creator = 'worker-owner',
     visibility: 'PUBLIC' | 'PRIVATE' = 'PUBLIC',
   ) {
-    const project = await harness.app.createProject(creator, projectInput(slug, { visibility }));
+    const project = await harness.app.createSeedProject(creator, projectInput(slug, { visibility }));
     const task = await harness.app.createTask(creator, project.id, fields);
     const poll = await harness.app.createProposal(
       creator,

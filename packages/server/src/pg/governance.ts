@@ -232,6 +232,8 @@ export function mapTask(row: Record<string, unknown>): Task {
     fields: mapTaskFields(row.fields),
     claim: (row.claim ?? null) as Task['claim'],
     modelRequirement: (row.model_requirement ?? null) as Task['modelRequirement'],
+    planningSourceEvidence: (row.planning_source_evidence ?? null) as Exclude<Task['planningSourceEvidence'], undefined>,
+    planningRequirements: (row.planning_requirements ?? null) as Exclude<Task['planningRequirements'], undefined>,
     supersession: (row.supersession ?? null) as Exclude<Task['supersession'], undefined>,
     createdAt: asEpoch(row.created_at),
   };

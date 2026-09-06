@@ -40,6 +40,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
   const titleOf = (taskId: string) => tasks.find((task) => task.id === taskId)?.title ?? 'Task';
   const isPublic = isPublicProject(project);
   const connection = await loadOrNotFound(() => app.getProjectRepositoryConnection(projectSlug, viewerId));
+  const images = await loadOrNotFound(() => app.listProjectMedia(projectSlug, viewerId));
   const capabilities = viewerId ? await app.capabilitiesFor(viewerId, project) : null;
   const canConnect = capabilities?.has('repo.connect') ?? false;
   const canEditStory = isPublic && Boolean(capabilities?.has('project.configure'));
@@ -64,6 +65,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
     members={[...members].sort((a, b) => roleRank(a.role) - roleRank(b.role) || a.displayName.localeCompare(b.displayName)).map(({ userId, displayName, role, sponsored }) => ({ userId, displayName, role, sponsored }))}
     channels={channels.map(({ id, name }) => ({ id, name }))}
     connection={publicRepositoryConnection(connection)} canConnect={canConnect} canEditStory={canEditStory}
+    images={images} canEditImages={Boolean(capabilities?.has('project.configure'))}
     connectionEnabled={process.env.GITHUB_CONNECTION_MODE === 'live'} callbackStatus={callbackStatus ?? null}
   />;
 }

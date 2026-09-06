@@ -37,8 +37,8 @@ export async function createTaskPublicationCorrectionDraft(ctx: PgContext, actor
     for (const o of records.options) await tx.query(`INSERT INTO proposal_options(id,proposal_id,option_key,label,explanation,estimated_token_min,estimated_token_max,estimate_basis,estimate_provenance,
       estimated_developer_minutes_min,estimated_developer_minutes_max,developer_estimate_basis,developer_estimate_provenance,risks,sort_order)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb,$15)`,[o.id,o.proposalId,o.key,o.label,o.explanation,o.estimatedTokenMin,o.estimatedTokenMax,o.estimateBasis,o.estimateProvenance,o.estimatedDeveloperMinutesMin,o.estimatedDeveloperMinutesMax,o.developerEstimateBasis,o.developerEstimateProvenance,JSON.stringify(o.risks),o.sortOrder]);
-    for (const t of records.tasks) await tx.query(`INSERT INTO tasks(id,project_id,title,status,revision,revision_id,revision_hash,fields,created_at,claim,model_requirement)
-      VALUES($1,$2,$3,'READY',1,$4,$5,$6::jsonb,$7,NULL,$8::jsonb)`,[t.id,t.projectId,t.title,t.revisionId,t.revisionHash,JSON.stringify(t.fields),t.createdAt,t.modelRequirement === null ? null : JSON.stringify(t.modelRequirement)]);
+    for (const t of records.tasks) await tx.query(`INSERT INTO tasks(id,project_id,title,status,revision,revision_id,revision_hash,fields,created_at,claim,model_requirement,planning_requirements,planning_source_evidence)
+      VALUES($1,$2,$3,'READY',1,$4,$5,$6::jsonb,$7,NULL,$8::jsonb,$9::jsonb,$10::jsonb)`,[t.id,t.projectId,t.title,t.revisionId,t.revisionHash,JSON.stringify(t.fields),t.createdAt,t.modelRequirement === null ? null : JSON.stringify(t.modelRequirement), t.planningRequirements == null ? null : JSON.stringify(t.planningRequirements), t.planningSourceEvidence == null ? null : JSON.stringify(t.planningSourceEvidence)]);
     const d = records.draft;
     await tx.query(`INSERT INTO task_publication_drafts(project_id,proposal_id,revision,plan,updated_by,updated_at) VALUES($1,$2,1,$3::jsonb,$4,$5)`,[d.projectId,d.proposalId,JSON.stringify(d.plan),d.updatedBy,d.updatedAt]);
     return { proposalId: d.proposalId, draft: d, created: true };

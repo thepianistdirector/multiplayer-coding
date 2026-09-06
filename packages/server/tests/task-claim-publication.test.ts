@@ -1,3 +1,4 @@
+import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { MultiplayerApp } from '../src/app.js';
@@ -30,7 +31,7 @@ describe('ordinary task claim publication state', () => {
   beforeEach(async () => {
     app = await createTestApp();
     await app.createSeedUser({ id: 'owner', email: 'owner@local.test', username: 'owner', displayName: 'Owner', password: 'password123' });
-    const project = await app.createProject('owner', { name: 'Claim publication', slug: 'claim-publication', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    const project = await app.createSeedProject('owner', { name: 'Claim publication', slug: 'claim-publication', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     projectId = project.id;
     await app.createSeedUser({ id: 'member', email: 'member@local.test', username: 'member', displayName: 'Member', password: 'password123' });
     await app.joinCommunity('member', projectId);
@@ -49,6 +50,8 @@ describe('ordinary task claim publication state', () => {
 
   it('keeps a reviewed but unapproved task unclaimable and preserves published claim and release', async () => {
     const task = await app.createTask('owner', projectId, fields);
+    await preparePublicationReadFixture(app, { id: projectId }, [task]);
+    const preparedFields = structuredClone(task.fields);
     const poll = await app.createProposal('owner', projectId, 'Fixture reviewed poll', 'Saved context');
     const publication = await app.submitTaskPublication('owner', projectId, { proposalId: poll.id, optionKey: 'yes', taskIds: [task.id] });
     Object.assign(app.adapters, { taskPublicationReview: reviewer });
@@ -63,7 +66,7 @@ describe('ordinary task claim publication state', () => {
     expect((await app.claimTask('member', task.id)).claim).toEqual(claimed.claim);
     const released = await app.releaseTaskClaim('member', task.id);
     expect(released).toMatchObject({ status: 'READY', claim: null });
-    expect((await app.getScopedTask('claim-publication', task.id, 'owner')).task.fields).toEqual(fields);
+    expect((await app.getScopedTask('claim-publication', task.id, 'owner')).task.fields).toEqual(preparedFields);
     expect((await app.getTaskPublication('claim-publication', publication.id, 'owner')).request).toEqual(publication.request);
   });
 
