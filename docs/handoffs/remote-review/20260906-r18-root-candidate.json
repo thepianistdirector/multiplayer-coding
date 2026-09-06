@@ -1,0 +1,291 @@
+{
+  "case": "candidate",
+  "visits": [
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "20"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members",
+      "delay": "40"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury",
+      "delay": "80"
+    },
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "0"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members",
+      "delay": "5"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury",
+      "delay": "20"
+    },
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "40"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members",
+      "delay": "80"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury",
+      "delay": "0"
+    },
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "5"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members",
+      "delay": "20"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury",
+      "delay": "40"
+    },
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "80"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members",
+      "delay": "0"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury",
+      "delay": "5"
+    },
+    {
+      "width": 1440,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "20"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/members",
+      "delay": "40"
+    },
+    {
+      "width": 1440,
+      "route": "/p/commonwild/treasury",
+      "delay": "80"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "80"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members",
+      "delay": "0"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury",
+      "delay": "5"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "20"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members",
+      "delay": "40"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury",
+      "delay": "80"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "0"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members",
+      "delay": "5"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury",
+      "delay": "20"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "40"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members",
+      "delay": "80"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury",
+      "delay": "0"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "5"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members",
+      "delay": "20"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury",
+      "delay": "40"
+    },
+    {
+      "width": 390,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "80"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/members",
+      "delay": "0"
+    },
+    {
+      "width": 390,
+      "route": "/p/commonwild/treasury",
+      "delay": "5"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "5"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members",
+      "delay": "20"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury",
+      "delay": "40"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "80"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members",
+      "delay": "0"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury",
+      "delay": "5"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "20"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members",
+      "delay": "40"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury",
+      "delay": "80"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "0"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members",
+      "delay": "5"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury",
+      "delay": "20"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "40"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members",
+      "delay": "80"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury",
+      "delay": "0"
+    },
+    {
+      "width": 320,
+      "route": "/projects/commonwild/tasks/tsk_998f32cd9b161cdfb2ac5dd145f3180c",
+      "delay": "5"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/members",
+      "delay": "20"
+    },
+    {
+      "width": 320,
+      "route": "/p/commonwild/treasury",
+      "delay": "40"
+    }
+  ],
+  "errors": [],
+  "consoleErrors": [],
+  "navigation": [
+    "Members→Treasury→Back 1440",
+    "Members→Treasury→Back 1440",
+    "Members→Treasury→Back 1440",
+    "Members→Treasury→Back 1440",
+    "Members→Treasury→Back 390",
+    "Members→Treasury→Back 390",
+    "Members→Treasury→Back 390",
+    "Members→Treasury→Back 390",
+    "Members→Treasury→Back 320",
+    "Members→Treasury→Back 320",
+    "Members→Treasury→Back 320",
+    "Members→Treasury→Back 320"
+  ]
+}
