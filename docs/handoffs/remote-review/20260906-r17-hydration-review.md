@@ -36,3 +36,7 @@ Follow/unfollow/join mutation runtime evidence remains **author-attributed**, at
 The author's measured first-load JavaScript increase (landing 120→132kB, campaign 113→123kB) remains an explicit tradeoff, not a performance improvement. Independent build succeeds with the new client boundaries.
 
 Safe next step: root integrates exactly these four paths, preserves independently accepted newer presentation changes, reproduces material behavior, and verifies the exact deployment under existing owner authorization. This report itself authorizes no commit, push, deployment, provider invocation or production mutation. No paid continuation, alternate model/provider, account change, quota refusal, delegation or broad security/Auth/RLS/runner suite occurred in this review.
+
+## Evidence precision addendum from reviewer
+
+Subsequent proxy inspection found the older3330 proxy omitted incoming RSC request headers. The earlier link/Back check therefore establishes ordinary browser navigation, not an independently distinguished Next client transition. Direct delayed-stream48 visits and visible JavaScript-disabled checks are unaffected. The separate workspace investigation uses a proxy preserving those headers. No stronger navigation claim is made.
