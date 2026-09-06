@@ -52,7 +52,9 @@ export const users = pgTable(
 );
 
 export const profileDetails = pgTable('profile_details', {
-  userId: text('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
   skills: jsonb('skills').notNull().default([]),
   links: jsonb('links').notNull().default([]),
 });
