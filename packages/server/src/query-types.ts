@@ -135,6 +135,8 @@ export interface OrgMemberSummary {
   userId: string;
   role: string;
   displayName: string;
+  /** Exact public profile username, or null when no verified profile is available. */
+  username: string | null;
 }
 
 export interface MessageSummary {

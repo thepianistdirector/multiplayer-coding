@@ -18,6 +18,7 @@
  * lookup, checkout or charge exists in this interface.
  */
 import type { ProjectKind, ProjectVisibility } from '@multiplayer/domain';
+import { organizationProjectsPath } from './organization-project-form';
 import {
   isPendingUploadRecordList,
   isProjectMediaList,
@@ -185,12 +186,33 @@ export type ProjectFormState =
   | { status: 'idle' }
   | { status: 'invalid'; errors: ProjectFieldError[]; values: ProjectFormValues }
   | { status: 'rejected'; reason: ProjectRejection; message: string; values: ProjectFormValues }
-  | { status: 'created'; projectSlug: string; imageDetailsApplied: boolean; message: string | null };
+  | {
+      status: 'created';
+      projectSlug: string;
+      imageDetailsApplied: boolean;
+      message: string | null;
+      /**
+       * Set by the organization route's action only, from the organization it
+       * confirmed the project belongs to. Decides where a confirmed creation goes.
+       */
+      organizationSlug?: string;
+    };
 
-/** Where the form goes after a confirmed creation: the project, or its images page when details were not applied. */
+/**
+ * Where the form goes after a confirmed creation. A personal creation opens the
+ * project; an organization creation opens the organization's project list. When
+ * the submitted image details were not applied, both open the project's images
+ * page for recovery; an organization creation also names the organization so
+ * that page can verify it against the persisted project and offer the way back.
+ */
 export function createdProjectHref(state: Extract<ProjectFormState, { status: 'created' }>): string {
   const base = `/p/${encodeURIComponent(state.projectSlug)}`;
-  return state.imageDetailsApplied ? base : `${base}/images?creationRecovered=1`;
+  if (!state.imageDetailsApplied) {
+    return state.organizationSlug
+      ? `${base}/images?creationRecovered=1&organization=${encodeURIComponent(state.organizationSlug)}`
+      : `${base}/images?creationRecovered=1`;
+  }
+  return state.organizationSlug ? organizationProjectsPath(state.organizationSlug) : base;
 }
 
 /** Exactly the project fields `createProjectWithRepository` accepts, with optional keys present only when set. */
@@ -419,7 +441,8 @@ export interface ProjectDraft {
 
 const DRAFT_VERSION = 1;
 
-function isFormValues(value: unknown): value is ProjectFormValues {
+/** Every form field present as a string; the shape the draft and the creation return record store. */
+export function isFormValues(value: unknown): value is ProjectFormValues {
   if (!isRecord(value)) return false;
   return (Object.keys(emptyProjectFormValues()) as (keyof ProjectFormValues)[]).every(
     (key) => typeof value[key] === 'string',

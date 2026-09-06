@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type SyntheticEvent } from 'react';
 import { useFormStatus } from 'react-dom';
 import { guardFormAction } from '../../lib/conversation-form';
+import type { FixedOrganization } from '../../lib/organization-project-form';
+import { pruneCreationReturnRecords, sessionStorageOrNull } from '../../lib/project-creation-return';
 import {
   CATEGORY_MAX,
   CREATOR_PLAN_LINES,
@@ -30,6 +32,7 @@ import {
   repositoryVisibilityProblem,
   validateProjectForm,
   writeProjectDraft,
+  type ProjectDraft,
   type ProjectField,
   type ProjectFieldError,
   type ProjectFormState,
@@ -138,15 +141,30 @@ function imagesWithDetails(images: ProjectMedia[], imageDetails: string): Projec
  * After every action response React 19 resets the native form; the `<form>`
  * is keyed on a response revision so DOM and state agree (see the radio note
  * in the earlier version). Typing never changes the revision.
+ *
+ * With `organization` the form creates inside that fixed organization: the page
+ * bound it to the action, the form shows no selector and submits nothing about
+ * it, and a confirmed creation moves to the organization's project list. Before
+ * GitHub authorization the form stores a per-tab record for the current actor and
+ * this target under the OAuth state, so the callback can come back here.
  */
 export function ProjectCreateForm({
   action,
   repositorySetup,
   draftKey,
+  actorId,
+  organization = null,
+  cancelHref = '/app',
 }: {
   action: ProjectAction;
   repositorySetup: RepositorySetup;
   draftKey: string;
+  /** The signed-in actor the page rendered for; binds the GitHub continuation record. */
+  actorId: string;
+  /** The fixed organization the route bound, or null for a personal creation. */
+  organization?: FixedOrganization | null;
+  /** Where Cancel goes: the organization's project list, or the personal workspace. */
+  cancelHref?: string;
 }) {
   const guarded = useMemo(
     () =>
@@ -185,11 +203,25 @@ export function ProjectCreateForm({
   const [showImageValidation, setShowImageValidation] = useState(false);
   const summaryRef = useRef<HTMLDivElement>(null);
   const draftRepositoryName = useRef<string | null>(null);
-
-  const repo = useRepositoryChoices({
-    candidates: repositorySetup.candidates,
-    installationUrl: repositorySetup.installationUrl,
+  /** The draft exactly as it was last written, for the GitHub continuation record. */
+  const draftRef = useRef<Omit<ProjectDraft, 'version' | 'savedAt'>>({
+    values: emptyProjectFormValues(),
+    slugEdited: false,
+    images: [],
+    repositoryFullName: null,
+    pendingUploads: [],
   });
+
+  const repo = useRepositoryChoices(
+    { candidates: repositorySetup.candidates, installationUrl: repositorySetup.installationUrl },
+    { actorId, organization, snapshot: () => draftRef.current },
+  );
+
+  // Records from earlier round trips that ran out are removed; a live one for another attempt
+  // stays. A refused storage cleans nothing and never fails the page.
+  useEffect(() => {
+    pruneCreationReturnRecords(sessionStorageOrNull(), Date.now());
+  }, []);
 
   // One revision per action response. Adjusted during render so the remounted form
   // is committed in the same pass as the new state, never showing a reset radio.
@@ -233,13 +265,15 @@ export function ProjectCreateForm({
 
   useEffect(() => {
     if (!hydrated || created) return;
-    writeProjectDraft(window.sessionStorage, draftKey, {
+    const draft = {
       values: submitValues,
       slugEdited,
       images,
       repositoryFullName: selected?.fullName ?? listed?.fullName ?? draftRepositoryName.current,
       pendingUploads,
-    });
+    };
+    draftRef.current = draft;
+    writeProjectDraft(window.sessionStorage, draftKey, draft);
   }, [hydrated, created, draftKey, submitValues, slugEdited, images, pendingUploads, selected, listed]);
 
   /* Confirmed creation: the page moves on. The draft goes only when everything in it was applied. */
@@ -250,6 +284,8 @@ export function ProjectCreateForm({
     // not be read back), the draft stays under this exact key: it holds the intended order and
     // words, and the images page offers them for recovery.
     if (created.imageDetailsApplied) clearProjectDraft(window.sessionStorage, draftKey);
+    // The GitHub continuation records of this creation have served; records of other attempts stay.
+    pruneCreationReturnRecords(sessionStorageOrNull(), Date.now(), (record) => record.draftKey === draftKey);
     router.push(createdProjectHref(created));
   }, [created, draftKey, router]);
 
@@ -416,7 +452,8 @@ export function ProjectCreateForm({
           <p>
             Taking you there now.{' '}
             <Link href={createdProjectHref(created)}>
-              {created.imageDetailsApplied ? 'Open the project' : 'Open the images page'} if nothing happens.
+              {!created.imageDetailsApplied ? 'Open the images page' : created.organizationSlug ? 'Projects' : 'Open the project'}{' '}
+              if nothing happens.
             </Link>
           </p>
         </div>
@@ -718,8 +755,8 @@ export function ProjectCreateForm({
 
       <div className="grid gap-2">
         <div className="td-form-actions">
-          <CreateButton disabled={!canSubmit} done={created !== null} />
-          <Link href="/app" className="td-btn">
+          <CreateButton disabled={!canSubmit} done={created !== null} label={organization ? 'Create' : 'Create project'} concise={organization !== null} />
+          <Link href={cancelHref} className="td-btn">
             Cancel
           </Link>
         </div>
@@ -745,15 +782,26 @@ export function discardProjectDraft(draftKey: string): void {
 
 /* Form primitives ----------------------------------------------------------- */
 
-function CreateButton({ disabled, done = false }: { disabled: boolean; done?: boolean }) {
+function CreateButton({
+  disabled,
+  done = false,
+  label = 'Create project',
+  concise = false,
+}: {
+  disabled: boolean;
+  done?: boolean;
+  label?: string;
+  /** Organization context: one-word done and pending wording. Personal copy is the default. */
+  concise?: boolean;
+}) {
   const { pending } = useFormStatus();
   return (
     <>
       <button type="submit" className="td-btn td-btn-primary" disabled={disabled || pending}>
-        {done ? 'Project created' : pending ? 'Creating…' : 'Create project'}
+        {done ? (concise ? 'Created' : 'Project created') : pending ? 'Creating…' : label}
       </button>
       <span role="status" aria-live="polite" className="sr-only">
-        {pending ? 'Creating project' : ''}
+        {pending ? (concise ? 'Creating' : 'Creating project') : ''}
       </span>
     </>
   );

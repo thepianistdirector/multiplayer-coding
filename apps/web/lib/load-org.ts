@@ -1,4 +1,10 @@
-import type { AppContract, Organization, Project, User } from '@multiplayer/server';
+import type {
+  AppContract,
+  Organization,
+  OrganizationMembersView,
+  Project,
+  User,
+} from '@multiplayer/server';
 import { currentActor } from './actor';
 import { getApp } from './app-instance';
 import { loadOrNotFound } from './not-found';
@@ -9,7 +15,7 @@ export async function loadOrgWorkspace(orgSlug: string): Promise<{
   user: User | null;
   org: Organization;
   projects: Project[];
-  members: Array<{ userId: string; role: string; displayName: string }>;
+  members: OrganizationMembersView['members'];
 }> {
   const user = await currentActor();
   const app = await getApp();

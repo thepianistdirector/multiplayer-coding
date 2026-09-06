@@ -32,6 +32,7 @@ import {
   isUniqueViolation,
   loadProjectBySlug,
   loadPublicProfiles,
+  loadPublicProfileSummaries,
   loadVisibleProjectBySlug,
   mapProject,
   mapProjectMember,
@@ -568,7 +569,7 @@ export async function listOrganizationMembers(
       'SELECT user_id, role FROM org_members WHERE organization_id = $1',
       [org.id],
     );
-    const names = await loadPublicProfiles(
+    const profiles = await loadPublicProfileSummaries(
       tx,
       memberRows.rows.map((row) => row.user_id),
     );
@@ -577,7 +578,8 @@ export async function listOrganizationMembers(
       members: memberRows.rows.map((row) => ({
         userId: row.user_id,
         role: row.role,
-        displayName: names.get(row.user_id) ?? row.user_id,
+        displayName: profiles.get(row.user_id)?.displayName ?? row.user_id,
+        username: profiles.get(row.user_id)?.username ?? null,
       })),
     };
   });

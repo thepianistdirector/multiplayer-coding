@@ -2593,11 +2593,12 @@
         "pnpm --filter @multiplayer/server exec vitest run tests/organization-settings.test.ts",
         "TEST_PG=1 DATABASE_URL=\"${TANDUNA_TASK_DATABASE_URL:?Set an isolated task database URL}\" pnpm --filter @multiplayer/server exec vitest run tests/pg/organization-settings.pg.test.ts --fileParallelism=false"
       ],
-      "currentEvidence": "Owner-only name/description/website contract is implemented and integrated locally. Root9 fresh PostgreSQL tests/2 file-only skips, independent12 file probes and full605 file/830 PostgreSQL/24 included RLS cases pass. Populated upgrade, atomic selected-field conflicts and recovery preserve organization identity/associations.0048 is prepared/rehearsed/reviewed only, not applied to production. This closes the bounded backend contract; T128 owns rendered acceptance.",
+      "currentEvidence": "Owner-only name/description/website contract is implemented and integrated locally. Root9 fresh PostgreSQL tests/2 file-only skips, independent12 file probes and full605 file/830 PostgreSQL/24 included RLS cases pass. Populated upgrade, atomic selected-field conflicts and recovery preserve organization identity/associations.R28/0048 is now deployed with exact function/grants readback and18hydration/63public/3anonymous checks; hosted authenticated edits remain NOT TESTED. This closes the bounded backend contract; T128 owns rendered acceptance.",
       "gate": "READY",
       "status": "AUTOMATED_PASS",
       "evidence": [
-        "docs/handoffs/remote-review/20260906-organization-settings.md"
+        "docs/handoffs/remote-review/20260906-organization-settings.md",
+        "docs/handoffs/remote-review/20260906-r28-production-release.md"
       ],
       "execution": {
         "builder": null,
@@ -2633,10 +2634,12 @@
       "tests": [
         "pnpm --filter @multiplayer/server exec vitest run tests/organization-workspace.test.ts"
       ],
-      "currentEvidence": "createProject accepts organizationId, but the accepted new-project form never supplies an organization and OrganizationMemberList documents that non-viewer usernames are unavailable for links.",
-      "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "Accepted bounded backend: verified nullable public usernames preserve existing visibility/roles; fixed-organization native creation/replay is covered. Reproduced file quota-await membership-removal race is closed before mutation with durable staging preservation. Root/independent26file/49PGincl24RLS and types/lint pass; full618file/842PG matrix passes. T129 rendered controls and OAuth/recovery are still in progress; no hosted write claim.",
+      "gate": "READY",
+      "status": "AUTOMATED_PASS",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-organization-workspace.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -2645,7 +2648,7 @@
       "resource": "core-data",
       "model": "gpt-6-astra / high / native Codex subagent",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
-      "acceptanceComplete": false
+      "acceptanceComplete": true
     },
     {
       "id": "T070",
@@ -4930,11 +4933,12 @@
         "pnpm --filter @multiplayer/web exec vitest run tests/organization-settings-form.test.ts",
         "Browser: update organization name, multiline description, and website; force one failed save, retry, reload overview/settings, and verify the slug and project/member lists did not change."
       ],
-      "currentEvidence": "Fable R4 editor is integrated after independent closure of stale confirmation and newline recovery findings. Root650 web tests/build/types/lint pass; four actual Next/actions/PostgreSQL R3 failures become four R4 passes, plus39 general browser passes at1440/390/320. Independent9component cases and5 native boundary probes pass with meaningful old-source failures. Owner/dirty-fieldCAS/draft/focus/legacy behavior and concise labels are verified locally.0048 migration and production release remain pending; hosted authenticated organization writes and Lucas visual acceptance are NOT TESTED.",
+      "currentEvidence": "Fable R4 editor is integrated after independent closure of stale confirmation and newline recovery findings. Root650 web tests/build/types/lint pass; four actual Next/actions/PostgreSQL R3 failures become four R4 passes, plus39 general browser passes at1440/390/320. Independent9component cases and5 native boundary probes pass with meaningful old-source failures. Owner/dirty-fieldCAS/draft/focus/legacy behavior and concise labels are verified locally.R28/0048 is deployed after exact readback and18hydration/63public/3anonymous checks; hosted authenticated organization writes and Lucas visual acceptance are NOT TESTED.",
       "gate": "READY",
       "status": "RUNTIME_VERIFIED",
       "evidence": [
-        "docs/handoffs/remote-review/20260906-organization-settings.md"
+        "docs/handoffs/remote-review/20260906-organization-settings.md",
+        "docs/handoffs/remote-review/20260906-r28-production-release.md"
       ],
       "execution": {
         "builder": null,
@@ -4973,10 +4977,12 @@
         "pnpm --filter @multiplayer/web exec vitest run tests/organization-project-form.test.ts",
         "Browser: from /o/[orgSlug]/projects create a project after one failed submit, reload the organization list, and open every available member profile link at desktop, 390 px, and 320 px."
       ],
-      "currentEvidence": "createProject accepts organizationId, but the accepted new-project form never supplies an organization and OrganizationMemberList documents that non-viewer usernames are unavailable for links.",
-      "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "Fable R2 plus reviewed R3 one-word labels is locally accepted. Root705web/build/types/lint,6 actual callback/storage regressions,9 supplemental PG browser cases and exact-ID lost-response/no-auto-retry proof pass. General22PASS/1 mistaken repository-name assertion is retained and resolved by exact-ID proof; independent13healthy probes and11SSR checks pass with meaningful old-source failures. No hosted authenticated write or user acceptance claim; final release pending.",
+      "gate": "READY",
+      "status": "RUNTIME_VERIFIED",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-organization-workspace.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -4985,7 +4991,7 @@
       "resource": "frontend-workspace",
       "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
-      "acceptanceComplete": false
+      "acceptanceComplete": true
     },
     {
       "id": "T130",

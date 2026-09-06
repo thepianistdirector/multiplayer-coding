@@ -43,7 +43,7 @@ UI acceptance includes the primary ordinary action, relevant empty/invalid/stale
 
 ## Current queue
 
-Accepted task anchors: **21**. Active: **1**. Eligible and surface-free: **1**. Eligible but waiting for an owned surface: **13**.
+Accepted task anchors: **23**. Active: **1**. Eligible and surface-free: **1**. Eligible but waiting for an owned surface: **12**.
 
 - **T150** · Fable · Refocus the landing on public crowdfunding · landing-ui
 
@@ -115,7 +115,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T066](#t066) | W1 | Astra | Accepted | Persist editable profile details, skills, and links | — |
 | [T067](#t067) | W1 | Fable | Accepted | Add profile settings and enrich the public profile | T066 |
 | [T068](#t068) | W1 | Astra | Accepted | Add organization metadata settings without role controls | — |
-| [T069](#t069) | W1 | Astra | PLANNED | Make organization-scoped project creation and member profile links usable | T066 |
+| [T069](#t069) | W1 | Astra | Accepted | Make organization-scoped project creation and member profile links usable | T066 |
 | [T070](#t070) | W2 | Fable | RUNTIME_VERIFIED | Add task creation and revision editing for ordinary backlog work | T119, T142 |
 | [T071](#t071) | W2 | Astra | RUNTIME_VERIFIED | Add task list filtering, ordering, and pagination | T053 |
 | [T073](#t073) | W2 | Astra | PLANNED | Link task discussion and preserve planning activity history | T053, T061 |
@@ -174,7 +174,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T126](#t126) | W1 | Fable | PLANNED | Design notification preferences and project mutes | T059 |
 | [T127](#t127) | W1 | Fable | PLANNED | Design paginated channel history and unread navigation | T060 |
 | [T128](#t128) | W1 | Fable | Accepted | Design organization metadata settings | T068 |
-| [T129](#t129) | W1 | Fable | PLANNED | Design organization project creation and member links | T069 |
+| [T129](#t129) | W1 | Fable | Accepted | Design organization project creation and member links | T069 |
 | [T130](#t130) | W3 | Fable | PLANNED | Design provider-confirmed pull review submission | T076 |
 | [T131](#t131) | W3 | Fable | PLANNED | Design release authoring and detailed public release presentation | T078 |
 | [T132](#t132) | W1 | Fable | PLANNED | Design Build Jam host management | T079 |
@@ -2290,7 +2290,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Dependencies:** None. **Owned resource:** core-data. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** Owner-only name/description/website contract is implemented and integrated locally. Root9 fresh PostgreSQL tests/2 file-only skips, independent12 file probes and full605 file/830 PostgreSQL/24 included RLS cases pass. Populated upgrade, atomic selected-field conflicts and recovery preserve organization identity/associations.0048 is prepared/rehearsed/reviewed only, not applied to production. This closes the bounded backend contract; T128 owns rendered acceptance.
+**Current evidence:** Owner-only name/description/website contract is implemented and integrated locally. Root9 fresh PostgreSQL tests/2 file-only skips, independent12 file probes and full605 file/830 PostgreSQL/24 included RLS cases pass. Populated upgrade, atomic selected-field conflicts and recovery preserve organization identity/associations.R28/0048 is now deployed with exact function/grants readback and18hydration/63public/3anonymous checks; hosted authenticated edits remain NOT TESTED. This closes the bounded backend contract; T128 owns rendered acceptance.
 
 **Owned paths / expected outputs:**
 
@@ -2319,16 +2319,17 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 **Recorded evidence:**
 
 - docs/handoffs/remote-review/20260906-organization-settings.md
+- docs/handoffs/remote-review/20260906-r28-production-release.md
 
 <a id="t069"></a>
 
 ### T069 · Make organization-scoped project creation and member profile links usable
 
-**W1 · Astra · PLANNED · DEPENDENCY**
+**W1 · Astra · AUTOMATED_PASS · READY**
 
 **Dependencies:** T066. **Owned resource:** core-data. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** createProject accepts organizationId, but the accepted new-project form never supplies an organization and OrganizationMemberList documents that non-viewer usernames are unavailable for links.
+**Current evidence:** Accepted bounded backend: verified nullable public usernames preserve existing visibility/roles; fixed-organization native creation/replay is covered. Reproduced file quota-await membership-removal race is closed before mutation with durable staging preservation. Root/independent26file/49PGincl24RLS and types/lint pass; full618file/842PG matrix passes. T129 rendered controls and OAuth/recovery are still in progress; no hosted write claim.
 
 **Owned paths / expected outputs:**
 
@@ -2350,6 +2351,10 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - pnpm --filter @multiplayer/server exec vitest run tests/organization-workspace.test.ts
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/20260906-organization-workspace.md
 
 <a id="t070"></a>
 
@@ -4249,7 +4254,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Dependencies:** T068. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Fable R4 editor is integrated after independent closure of stale confirmation and newline recovery findings. Root650 web tests/build/types/lint pass; four actual Next/actions/PostgreSQL R3 failures become four R4 passes, plus39 general browser passes at1440/390/320. Independent9component cases and5 native boundary probes pass with meaningful old-source failures. Owner/dirty-fieldCAS/draft/focus/legacy behavior and concise labels are verified locally.0048 migration and production release remain pending; hosted authenticated organization writes and Lucas visual acceptance are NOT TESTED.
+**Current evidence:** Fable R4 editor is integrated after independent closure of stale confirmation and newline recovery findings. Root650 web tests/build/types/lint pass; four actual Next/actions/PostgreSQL R3 failures become four R4 passes, plus39 general browser passes at1440/390/320. Independent9component cases and5 native boundary probes pass with meaningful old-source failures. Owner/dirty-fieldCAS/draft/focus/legacy behavior and concise labels are verified locally.R28/0048 is deployed after exact readback and18hydration/63public/3anonymous checks; hosted authenticated organization writes and Lucas visual acceptance are NOT TESTED.
 
 **Owned paths / expected outputs:**
 
@@ -4276,16 +4281,17 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 **Recorded evidence:**
 
 - docs/handoffs/remote-review/20260906-organization-settings.md
+- docs/handoffs/remote-review/20260906-r28-production-release.md
 
 <a id="t129"></a>
 
 ### T129 · Design organization project creation and member links
 
-**W1 · Fable · PLANNED · DEPENDENCY**
+**W1 · Fable · RUNTIME_VERIFIED · READY**
 
 **Dependencies:** T069. **Owned resource:** frontend-workspace. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** createProject accepts organizationId, but the accepted new-project form never supplies an organization and OrganizationMemberList documents that non-viewer usernames are unavailable for links.
+**Current evidence:** Fable R2 plus reviewed R3 one-word labels is locally accepted. Root705web/build/types/lint,6 actual callback/storage regressions,9 supplemental PG browser cases and exact-ID lost-response/no-auto-retry proof pass. General22PASS/1 mistaken repository-name assertion is retained and resolved by exact-ID proof; independent13healthy probes and11SSR checks pass with meaningful old-source failures. No hosted authenticated write or user acceptance claim; final release pending.
 
 **Owned paths / expected outputs:**
 
@@ -4310,6 +4316,10 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - Browser: from /o/[orgSlug]/projects create a project after one failed submit, reload the organization list, and open every available member profile link at desktop, 390 px, and 320 px.
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/20260906-organization-workspace.md
 
 <a id="t130"></a>
 

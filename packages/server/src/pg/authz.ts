@@ -295,6 +295,23 @@ export async function loadUser(
   return mapUser(row);
 }
 
+/** Only columns returned by the existing public profile lookup are used for member links. */
+export async function loadPublicProfileSummaries(
+  tx: PoolClient,
+  ids: string[],
+): Promise<Map<string, { displayName: string; username: string | null }>> {
+  const profiles = new Map<string, { displayName: string; username: string | null }>();
+  if (ids.length === 0) return profiles;
+  const result = await tx.query<{ id: string; display_name: string; username: string | null }>(
+    'SELECT id, username, display_name FROM lookup_public_profiles($1::text[])',
+    [ids],
+  );
+  for (const row of result.rows) {
+    profiles.set(row.id, { displayName: row.display_name, username: row.username || null });
+  }
+  return profiles;
+}
+
 export async function loadPublicProfiles(
   tx: PoolClient,
   ids: string[],

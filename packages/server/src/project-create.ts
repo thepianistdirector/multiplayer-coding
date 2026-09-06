@@ -24,6 +24,22 @@ export interface PreparedFileProjectCreation {
   entitlements: EffectiveEntitlements | null;
 }
 
+function requireOrganizationAffiliation(
+  app: MultiplayerApp,
+  userId: string,
+  input: CreateProjectFields,
+): void {
+  if (input.organizationId) {
+    const organization = app.db.organizations.find((item) => item.id === input.organizationId);
+    const affiliated = app.db.organizationMembers.some(
+      (member) => member.organizationId === input.organizationId && member.userId === userId,
+    );
+    if (!organization || !affiliated) {
+      throw new DomainError('FORBIDDEN', 'Project organization denied');
+    }
+  }
+}
+
 /** Complete every awaited authorization/quota read before the file fixture starts mutating. */
 export async function prepareFileProjectCreation(
   app: MultiplayerApp,
@@ -36,19 +52,12 @@ export async function prepareFileProjectCreation(
   if (app.db.projects.some((project) => project.slug === input.slug)) {
     throw new DomainError('CONFLICT', 'Project slug taken');
   }
-  if (input.organizationId) {
-    const organization = app.db.organizations.find((item) => item.id === input.organizationId);
-    const affiliated = app.db.organizationMembers.some(
-      (member) => member.organizationId === input.organizationId && member.userId === userId,
-    );
-    if (!organization || !affiliated) {
-      throw new DomainError('FORBIDDEN', 'Project organization denied');
-    }
-  }
+  requireOrganizationAffiliation(app, userId, input);
   if (input.visibility === 'PUBLIC') return { entitlements: null };
   const entitlements = await app.userEntitlements(userId);
   const ownedActive = app.db.projects.filter(
-    (project) => project.ownerUserId === userId && project.status === 'ACTIVE' && !project.archivedAt,
+    (project) =>
+      project.ownerUserId === userId && project.status === 'ACTIVE' && !project.archivedAt,
   ).length;
   assertOwnedProjectQuota(ownedActive, entitlements);
   return { entitlements };
@@ -61,12 +70,15 @@ export function applyFileProjectCreation(
   input: CreateProjectFields,
   prepared: PreparedFileProjectCreation,
 ): Project {
+  // Preparation may await quota data; current affiliation must still hold before mutation.
+  requireOrganizationAffiliation(app, userId, input);
   if (app.db.projects.some((project) => project.slug === input.slug)) {
     throw new DomainError('CONFLICT', 'Project slug taken');
   }
   if (input.visibility !== 'PUBLIC' && prepared.entitlements) {
     const ownedActive = app.db.projects.filter(
-      (project) => project.ownerUserId === userId && project.status === 'ACTIVE' && !project.archivedAt,
+      (project) =>
+        project.ownerUserId === userId && project.status === 'ACTIVE' && !project.archivedAt,
     ).length;
     assertOwnedProjectQuota(ownedActive, prepared.entitlements);
   }
@@ -84,7 +96,9 @@ export function applyFileProjectCreation(
     status: 'ACTIVE',
     licenseSpdx:
       input.licenseSpdx === undefined
-        ? (input.kind === 'OPEN_SOURCE' ? 'MIT' : null)
+        ? input.kind === 'OPEN_SOURCE'
+          ? 'MIT'
+          : null
         : input.licenseSpdx,
     betaFree: input.visibility === 'PUBLIC',
     coverObjectKey: null,
