@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Tanduna",
-  "updatedAt": "2026-09-06",
+  "updatedAt": "2026-09-07",
   "baseline": {
     "branch": "codex/tanduna-remote-20260905",
     "head": "10b8e9f",
@@ -5734,7 +5734,9 @@
         "apps/web/app/projects/[projectSlug]/tasks/[taskId]/page.tsx",
         "apps/web/components/tanduna/PublicTaskBrief.tsx",
         "apps/web/components/tanduna/PublicTaskBrief.module.css",
-        "docs/design/public-task-brief.md"
+        "docs/design/public-task-brief.md",
+        "apps/web/components/tanduna/TaskModel.tsx",
+        "apps/web/tests/public-task-roadmap.test.ts"
       ],
       "dependsOn": [
         "T151"
@@ -5748,21 +5750,22 @@
         "Browser: open publictask, downloadbrief, compare savedrevision/criteria, reload and recover ordinary downloadfailure atdesktop390/320.",
         "Webbuild andfocusedhelpertests for any formatting/inputstate introduced."
       ],
-      "currentEvidence": "Earlier public-page/download runtime evidence remains historical. Latest remote revision renders saved model/effort/note and coordination claims consistently; independently approved, root focused presentation3tests and Node22 build PASS. Actual candidate desktop390/320/public Markdown consistency and recovery remain pending after desktop process takeover.",
-      "gate": "NONE",
-      "status": "AUTOMATED_PASS",
+      "currentEvidence": "Runtime source d544ee83 adds the essential one-word Roadmap link for bound published provider reviews and fixes valid long model-note grid overflow without changing saved words or download transport. Actual Fable5.1Medium session4a90e095 with independent three-path review; root709web tests/types/lint/format/build pass. Local file-AppContract/HTTP exact3briefs,1frozenplan,9native denied reads and6generic404 routes pass. Browser1440/390/320 navigation/revision/criteria/prerequisite/model/effort/download and6consumed abort/503 Back/reload/manual-retry cases pass; final10PASS plus2full-note geometry checks. Original selector/model-label driver assumptions and real390overflow failure are retained separately. Synthetic local review/repository data; no hosted authenticated or deployment claim. Earlier desktop process gap is superseded by this local evidence.",
+      "gate": "READY",
+      "status": "RUNTIME_VERIFIED",
       "evidence": [
-        "docs/handoffs/remote-review/2026-09-05-ui-review.md"
+        "docs/handoffs/remote-review/2026-09-05-ui-review.md",
+        "docs/handoffs/remote-review/20260907-public-task-brief.md"
       ],
       "execution": {
-        "builder": "Fable5.1 XHigh session 2eaf7c07-873f-4494-9cdd-ee73d67cc25f (already running before High rule)",
-        "critic": "astra_organizations_ui",
-        "workspace": "/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/fable-public-task-builder"
+        "builder": "Fable5.1 Medium session4a90e095-e9b0-45ac-8540-9e799820457e; original attribution retained in prior evidence",
+        "critic": "onboarding_core_acceptance, root source and runtime review",
+        "workspace": "/tmp/tanduna-t152-root-0015"
       },
       "resource": "task-brief-ui",
       "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra reviews frozen candidate; root reproduces material evidence and integrates only owned contextual changes.",
-      "acceptanceComplete": false
+      "acceptanceComplete": true
     },
     {
       "id": "T153",
