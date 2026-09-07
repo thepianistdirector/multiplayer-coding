@@ -152,3 +152,5 @@ export type { ProjectMedia, ProjectMediaRecord, StagedProjectMedia, ProjectMedia
 export { PROJECT_MEDIA_LIMITS } from './project-media.js';
 export { CHANNEL_CONVERSATION_LIMITS } from './channel-conversation.js';
 export type { ChannelConversationQuery, ChannelConversationPage } from './channel-conversation.js';
+
+export type { PublishedPlanReadDisplay, FrozenTaskReference } from './task-publication-plans.js';

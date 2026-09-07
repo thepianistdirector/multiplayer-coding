@@ -1,6 +1,9 @@
 import { DomainError } from '@multiplayer/domain';
 import {
   publishedTaskPageSize,
+  wantedFrozenTaskIds,
+  type PublishedPlanReadDisplay,
+  type FrozenTaskReference,
   publishedTaskPosition,
   publishedTaskNavigation,
   type PublishedTaskPlanHeader,
@@ -60,6 +63,23 @@ const headerColumns = `p.id, p.project_id, p.proposal_id, p.option_key, p.publis
   (p.request->'snapshot'->>'schemaVersion')::int AS schema_version,
   jsonb_array_length(p.request->'snapshot'->'tasks') AS task_count,
   CASE WHEN p.request->'snapshot'->>'schemaVersion' IN ('2','3') THEN p.request->'snapshot'->'waves' ELSE '[]'::jsonb END AS waves`;
+// Field-pick review findings inside PostgreSQL; never transfer the full review/evidence.
+const displayColumns = `p.request->>'snapshotHash' AS snapshot_hash,
+  p.review->>'summary' AS review_summary, p.review->'limitations' AS review_limitations,
+  COALESCE((SELECT jsonb_agg(jsonb_build_object(
+    'taskId', f.item->'taskId', 'severity', f.item->'severity', 'detail', f.item->'detail'
+  ) ORDER BY f.ordinality)
+  FROM jsonb_array_elements(p.review->'findings') WITH ORDINALITY AS f(item, ordinality)), '[]'::jsonb) AS review_findings`;
+function mapDisplay(row: Record<string, unknown>): PublishedPlanReadDisplay {
+  return {
+    snapshotHash: String(row.snapshot_hash),
+    review: {
+      summary: String(row.review_summary),
+      limitations: row.review_limitations as string[],
+      findings: row.review_findings as PublishedPlanReadDisplay['review']['findings'],
+    },
+  };
+}
 function mapHeader(row: Record<string, unknown>): PublishedTaskPlanHeader {
   return {
     id: String(row.id),
@@ -121,7 +141,7 @@ export function getPublishedTaskPlanTaskPage(
   return withActor(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, slug, viewerId);
     const header = await tx.query(
-      `SELECT ${headerColumns} FROM task_publications p WHERE p.project_id = $1 AND p.id = $2 AND ${publishedPredicate}`,
+      `SELECT ${headerColumns}, ${displayColumns} FROM task_publications p WHERE p.project_id = $1 AND p.id = $2 AND ${publishedPredicate}`,
       [project.id, publicationId],
     );
     if (!header.rows[0]) throw new DomainError('NOT_FOUND', 'Task publication not found');
@@ -147,8 +167,29 @@ export function getPublishedTaskPlanTaskPage(
       position: Number(row.position),
       task: row.task as PublishedTaskPlanTaskPage['tasks'][number]['task'],
     }));
+    const display = mapDisplay(header.rows[0] as Record<string, unknown>);
+    const wanted = wantedFrozenTaskIds(tasks, display);
+    const references: FrozenTaskReference[] = [];
+    if (wanted.length) {
+      const referenced = await tx.query(
+        `SELECT d.item->>'taskId' AS task_id, d.item->'fields'->>'title' AS title, d.ordinality AS position
+        FROM task_publications p
+        CROSS JOIN LATERAL jsonb_array_elements(p.request->'snapshot'->'tasks') WITH ORDINALITY AS d(item, ordinality)
+        WHERE p.project_id = $1 AND p.id = $2 AND ${publishedPredicate} AND d.item->>'taskId' = ANY($3::text[])
+        ORDER BY d.ordinality LIMIT $4`,
+        [project.id, publicationId, wanted, wanted.length],
+      );
+      for (const row of referenced.rows)
+        references.push({
+          taskId: String(row.task_id),
+          title: String(row.title),
+          position: Number(row.position),
+        });
+    }
     return {
       plan,
+      display,
+      references,
       tasks,
       page: publishedTaskNavigation(
         plan,

@@ -103,6 +103,7 @@ async function plan(
   count: number,
   state: 'pending' | 'reviewed' | 'published' | 'rejected' = 'published',
   version: 1 | 2 | 3 = 3,
+  divergeCurrentTitles = false,
 ) {
   const tasks = [];
   for (let index = 0; index < count; index++)
@@ -160,6 +161,21 @@ async function plan(
       version,
     );
     const request = await createTaskPublicationReviewRequest(`historical_${proposal.id}`, snapshot);
+    if (divergeCurrentTitles) {
+      // Historical INSERT fixture: change still-editable current drafts only after
+      // constructing the old immutable snapshot, before inserting its publication.
+      // No trigger is disabled and no existing frozen request is rewritten.
+      for (const task of tasks)
+        await app.updateTask(
+          'owner',
+          task.id,
+          {
+            ...task.fields,
+            title: `Current title for ${task.id}`,
+          },
+          task.revision,
+        );
+    }
     const publication: TaskPublication = {
       id: `historical_${proposal.id}`,
       projectId: project.id,
@@ -266,6 +282,28 @@ describe('bounded frozen published-plan reads', () => {
           Array.from({ length: 50 }, (_, i) => pages * 50 + i + 1),
         );
         expect(page.plan).toEqual(header.plans[0]);
+        if (publication.review.status !== 'PASSED') throw Error('Expected fixture pass');
+        expect(page.display).toEqual({
+          snapshotHash: publication.request.snapshotHash,
+          review: {
+            summary: publication.review.summary,
+            limitations: publication.review.limitations,
+            findings: publication.review.findings.map(({ taskId, severity, detail }) => ({
+              taskId,
+              severity,
+              detail,
+            })),
+          },
+        });
+        const wanted = new Set(page.tasks.flatMap(({ task }) => task.dependsOnTaskIds));
+        expect(page.references).toEqual(
+          publication.request.snapshot.tasks.flatMap((task, index) =>
+            wanted.has(task.taskId)
+              ? [{ taskId: task.taskId, title: task.fields.title, position: index + 1 }]
+              : [],
+          ),
+        );
+
         actual.push(...page.tasks.map((row) => row.task));
         cursor = page.page.nextCursor ?? undefined;
         pages++;
@@ -295,6 +333,144 @@ describe('bounded frozen published-plan reads', () => {
       );
     },
     180000,
+  );
+
+  it('preserves actual review fields and off-page finding/dependency references without unused metadata', async () => {
+    const { app, project } = await fixture();
+    app.adapters.taskPublicationReview = {
+      mode: 'responses',
+      async review(request) {
+        const result = await reviewer.review(request);
+        if (result.status !== 'PASSED') throw Error('Expected fixture pass');
+        return {
+          ...result,
+          summary: 'Exact summary\n\n' + 'Long recorded review. '.repeat(1500),
+          limitations: ['First limitation', 'Second limitation\r\nwith authored newline'],
+          findings: [
+            {
+              taskId: request.snapshot.tasks[3]!.taskId,
+              severity: 'advisory',
+              category: 'scope',
+              detail: 'Off-page recorded finding',
+            },
+            {
+              taskId: null,
+              severity: 'advisory',
+              category: 'clarity',
+              detail: 'Plan-wide recorded finding',
+            },
+            {
+              taskId: request.snapshot.tasks[0]!.taskId,
+              severity: 'advisory',
+              category: 'dependencies',
+              detail: 'Duplicate wanted reference',
+            },
+          ],
+        };
+      },
+    };
+    const publication = await plan(app, project, 4);
+    if (publication.review.status !== 'PASSED') throw Error('Expected fixture pass');
+    const before = JSON.stringify(publication);
+    const first = await app.getPublishedTaskPlanTaskPage(project.slug, publication.id, null, {
+      pageSize: 1,
+    });
+    const second = await app.getPublishedTaskPlanTaskPage(project.slug, publication.id, null, {
+      pageSize: 1,
+      cursor: first.page.nextCursor!,
+    });
+    const expectedDisplay = {
+      snapshotHash: publication.request.snapshotHash,
+      review: {
+        summary: publication.review.summary,
+        limitations: publication.review.limitations,
+        findings: publication.review.findings.map(({ taskId, severity, detail }) => ({
+          taskId,
+          severity,
+          detail,
+        })),
+      },
+    };
+    for (const page of [first, second]) {
+      expect(page.display).toEqual(expectedDisplay);
+      expect(Object.keys(page.display).sort()).toEqual(['review', 'snapshotHash']);
+      expect(Object.keys(page.display.review).sort()).toEqual([
+        'findings',
+        'limitations',
+        'summary',
+      ]);
+      expect(page.references).toEqual(
+        [0, 3].map((index) => ({
+          taskId: publication.request.snapshot.tasks[index]!.taskId,
+          title: publication.request.snapshot.tasks[index]!.fields.title,
+          position: index + 1,
+        })),
+      );
+      expect(
+        page.references.every(
+          (row) => Object.keys(row).sort().join(',') === 'position,taskId,title',
+        ),
+      ).toBe(true);
+      expect(
+        page.display.review.findings.every(
+          (row) => Object.keys(row).sort().join(',') === 'detail,severity,taskId',
+        ),
+      ).toBe(true);
+    }
+    first.display.review.limitations.push('Caller mutation');
+    first.display.review.findings[0]!.detail = 'Caller mutation';
+    first.references[0]!.title = 'Caller mutation';
+    expect(JSON.stringify(await app.getTaskPublication(project.slug, publication.id, null))).toBe(
+      before,
+    );
+    expect((await app.listPublishedTaskPlans(project.slug, null)).plans).toEqual([publication]);
+    // Historical missing references remain exact IDs in findings, with no invented title.
+    publication.review = {
+      ...publication.review,
+      findings: [
+        ...publication.review.findings,
+        {
+          taskId: 'missing-historical-task',
+          severity: 'advisory',
+          category: 'scope',
+          detail: 'Preserve unknown identity',
+        },
+      ],
+    };
+    await replacePublication(app, publication);
+    const historical = await app.getPublishedTaskPlanTaskPage(project.slug, publication.id, null, {
+      pageSize: 1,
+    });
+    expect(historical.display.review.findings.at(-1)?.taskId).toBe('missing-historical-task');
+    expect(historical.references).toEqual(second.references);
+    await expect(
+      app.getPublishedTaskPlanTaskPage(project.slug, 'missing-publication', null),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it.each([1, 2] as const)(
+    'resolves V%i references from frozen fields even when current task titles differ',
+    async (version) => {
+      const { app, project } = await fixture();
+      const publication = await plan(app, project, 3, 'published', version, true);
+      const first = await app.getPublishedTaskPlanTaskPage(project.slug, publication.id, null, {
+        pageSize: 1,
+      });
+      const next = await app.getPublishedTaskPlanTaskPage(project.slug, publication.id, null, {
+        pageSize: 1,
+        cursor: first.page.nextCursor!,
+      });
+      const prior = publication.request.snapshot.tasks[0]!;
+      expect((await app.getScopedTask(project.slug, prior.taskId, null)).task.title).toBe(
+        `Current title for ${prior.taskId}`,
+      );
+      expect(next.references).toEqual([
+        { taskId: prior.taskId, title: prior.fields.title, position: 1 },
+      ]);
+      expect(next.references[0]!.title).toBe('Frozen 2');
+      expect(next.tasks[0]!.position).toBe(2);
+      expect(next.tasks[0]!.task).toEqual(publication.request.snapshot.tasks[1]);
+    },
   );
 
   it('binds forward cursors to project/publication/size and resets malformed, extra-key or terminal cursors', async () => {
@@ -369,6 +545,10 @@ describe('bounded frozen published-plan reads', () => {
       );
       const page = await app.getPublishedTaskPlanTaskPage(project.slug, publication.id, null);
       expect(page.plan.schemaVersion).toBe(version);
+      expect(page.display.snapshotHash).toBe(publication.request.snapshotHash);
+      expect(page.references).toEqual([
+        { taskId: publication.request.snapshot.tasks[0]!.taskId, title: 'Frozen 1', position: 1 },
+      ]);
       expect(page.tasks.map((row) => row.task)).toEqual(publication.request.snapshot.tasks);
       if (version === 1) {
         expect(page.plan.waves).toEqual([]);
@@ -408,6 +588,27 @@ describe('bounded frozen published-plan reads', () => {
         (await app.getPublishedTaskPlanTaskPage(project.slug, publication.id, actor)).tasks,
       ).toHaveLength(2);
     }
+    const memberPage = await app.getPublishedTaskPlanTaskPage(
+      project.slug,
+      publication.id,
+      'member',
+      { pageSize: 1 },
+    );
+    if (app instanceof MultiplayerApp)
+      app.db.projectMembers = app.db.projectMembers.filter(
+        (row) => !(row.projectId === project.id && row.userId === 'member'),
+      );
+    else
+      await ownerTestPool()!.query(
+        "DELETE FROM project_members WHERE project_id=$1 AND user_id='member'",
+        [project.id],
+      );
+    await expect(
+      app.getPublishedTaskPlanTaskPage(project.slug, publication.id, 'member', {
+        pageSize: 1,
+        cursor: memberPage.page.nextCursor!,
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     for (const actor of ['other', null]) {
       await expect(app.listPublishedTaskPlanHeaders(project.slug, actor)).rejects.toMatchObject({
         code: 'NOT_FOUND',
@@ -435,7 +636,8 @@ describe('bounded frozen published-plan reads', () => {
       const { app, project } = await fixture();
       const publication = await plan(app, project, 3);
       if (!(app instanceof PgApp)) throw Error('PG required');
-      const queries: { sql: string; rows: Record<string, unknown>[] }[] = [];
+      const queries: { sql: string; values: unknown; rows: Record<string, unknown>[] }[] = [];
+      const allSql: string[] = [];
       const pool = new Proxy(app.pool, {
         get(target, key) {
           if (key !== 'connect') {
@@ -452,8 +654,11 @@ describe('bounded frozen published-plan reads', () => {
                 }
                 return async (...args: unknown[]) => {
                   const result = await Reflect.apply(connection.query, connection, args);
-                  if (typeof args[0] === 'string' && args[0].includes('FROM task_publications p'))
-                    queries.push({ sql: args[0], rows: result.rows });
+                  if (typeof args[0] === 'string') {
+                    allSql.push(args[0]);
+                    if (/\b(?:FROM|JOIN)\s+(?:public\.)?task_publications\b/i.test(args[0]))
+                      queries.push({ sql: args[0], values: args[1], rows: result.rows });
+                  }
                   return result;
                 };
               },
@@ -473,10 +678,80 @@ describe('bounded frozen published-plan reads', () => {
         }
         expect(query.sql).not.toMatch(/SELECT\s+(?:p\.)?\*/);
       }
-      const items = queries.find((query) => query.sql.includes('WITH ORDINALITY'))!;
+      const items = queries.find((query) => query.sql.includes('d.item AS task'))!;
       expect(items.rows).toHaveLength(2);
       expect(Object.keys(items.rows[0]!).sort()).toEqual(['position', 'task']);
       expect(items.sql).toMatch(/ORDER BY d.ordinality LIMIT \$4/);
+      const selected = queries.find((query) => query.sql.includes('AS snapshot_hash'))!;
+      expect(Object.keys(selected.rows[0]!).sort()).toEqual(
+        [
+          'id',
+          'project_id',
+          'proposal_id',
+          'option_key',
+          'published_at',
+          'title',
+          'schema_version',
+          'task_count',
+          'waves',
+          'snapshot_hash',
+          'review_summary',
+          'review_limitations',
+          'review_findings',
+        ].sort(),
+      );
+      expect(selected.sql).toContain('jsonb_build_object(');
+      expect(selected.rows[0]!.review_findings).toEqual([]);
+      const next = await pgPage(ctx, project.slug, publication.id, null, {
+        pageSize: 1,
+        cursor: page.page.nextCursor!,
+      });
+      const refs = queries.filter((query) => query.sql.includes('AS task_id'));
+      expect(refs).toHaveLength(1); // No query for the first page's empty wanted set.
+      expect(refs[0]!.rows).toHaveLength(1);
+      expect(Object.keys(refs[0]!.rows[0]!).sort()).toEqual(['position', 'task_id', 'title']);
+      expect(refs[0]!.values).toEqual([
+        project.id,
+        publication.id,
+        [publication.request.snapshot.tasks[0]!.taskId],
+        1,
+      ]);
+      expect(refs[0]!.sql).toContain("d.item->>'taskId' = ANY($3::text[])");
+      expect(refs[0]!.sql).toMatch(/ORDER BY d.ordinality LIMIT \$4/);
+      expect(next.references).toEqual([
+        { taskId: publication.request.snapshot.tasks[0]!.taskId, title: 'Frozen 2', position: 1 },
+      ]);
+      if (publication.review.status !== 'PASSED') throw Error('Expected fixture pass');
+      publication.review = {
+        ...publication.review,
+        findings: [
+          {
+            taskId: publication.request.snapshot.tasks[2]!.taskId,
+            category: 'scope',
+            severity: 'advisory',
+            detail: 'Recorded SQL finding',
+          },
+        ],
+      };
+      await replacePublication(app, publication);
+      await pgPage(ctx, project.slug, publication.id, null, { pageSize: 1 });
+      const findingRow = queries.filter((query) => query.sql.includes('AS snapshot_hash')).at(-1)!
+        .rows[0]!;
+      expect(findingRow.review_findings).toEqual([
+        {
+          taskId: publication.request.snapshot.tasks[2]!.taskId,
+          severity: 'advisory',
+          detail: 'Recorded SQL finding',
+        },
+      ]);
+      expect(findingRow).not.toHaveProperty('evidence');
+      expect(findingRow).not.toHaveProperty('request');
+      expect(findingRow).not.toHaveProperty('review');
+      expect(
+        allSql.some((sql) =>
+          /\b(?:FROM|JOIN)\s+(?:public\.)?(?:tasks|task_revisions)\b/i.test(sql),
+        ),
+      ).toBe(false);
     },
   );
 });
