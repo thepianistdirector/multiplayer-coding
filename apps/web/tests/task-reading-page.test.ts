@@ -16,6 +16,7 @@ vi.mock('next/navigation', async (original) => ({
 
 const notice = 'Submitted content is frozen. Create a new version to change it.';
 const roles = ['anonymous', 'member', 'observer', 'owner', 'maintainer'] as const;
+const orgRoles = ['orgowner', 'orgadmin', 'orgadminmember', 'orgmember', 'orgbilling'] as const;
 const fields = {
   title: 'Readable task',
   goal: 'Keep the exact objective.',
@@ -35,7 +36,7 @@ const fields = {
 async function fixture() {
   const app = new MultiplayerApp();
   const actors = new Map<string, Awaited<ReturnType<typeof app.createSeedUser>>>();
-  for (const id of roles.filter((role) => role !== 'anonymous')) {
+  for (const id of [...roles.filter((role) => role !== 'anonymous'), ...orgRoles]) {
     actors.set(
       id,
       await app.createSeedUser({
@@ -47,7 +48,19 @@ async function fixture() {
       }),
     );
   }
+  const organization = await app.createOrganization('orgowner', {
+    name: 'Reading organization', slug: 'reading-organization',
+  });
+  // No organization membership mutation API exists in AppContract. Arrange only
+  // these explicit local fixture role rows; subsequent capability/task reads use
+  // the native implementation. createOrganization supplies ORG_OWNER natively.
+  for (const [userId, role] of [
+    ['owner', 'ORG_MEMBER'], ['orgadmin', 'ORG_ADMIN'],
+    ['orgadminmember', 'ORG_ADMIN'], ['orgmember', 'ORG_MEMBER'],
+    ['orgbilling', 'ORG_BILLING_ADMIN'],
+  ] as const) app.db.organizationMembers.push({ organizationId: organization.id, userId, role });
   const project = await app.createSeedProject('owner', {
+    organizationId: organization.id,
     slug: 'task-reading',
     name: 'Task reading',
     tagline: 'Local fixture',
@@ -56,6 +69,7 @@ async function fixture() {
     kind: 'OPEN_SOURCE',
   });
   await app.joinCommunity('member', project.id);
+  await app.joinCommunity('orgadminmember', project.id);
   for (const [id, role] of [
     ['observer', 'OBSERVER'],
     ['maintainer', 'MAINTAINER'],
@@ -168,6 +182,35 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     if (role === 'anonymous') expect(html).toContain('Sign in');
     if (role === 'member' || role === 'owner' || role === 'maintainer')
       expect(html).toContain('Claim task');
+    expect(data.app.db).toEqual(before);
+  });
+
+  it.each(orgRoles)('published notice follows effective native capabilities for %s', async (role) => {
+    const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
+    const actor = data.actors.get(role)!;
+    mock.actor.mockResolvedValue(actor);
+    const before = structuredClone(data.app.db);
+    const effectiveEditor = ['orgowner', 'orgadmin', 'orgadminmember'].includes(role);
+    const scoped = await data.app.getScopedTask(data.project.slug, data.published.id, actor.id);
+    expect(scoped.task.id).toBe(data.published.id);
+    expect((await data.app.capabilitiesFor(actor.id, scoped.project)).has('task.create')).toBe(effectiveEditor);
+    const workspace = await data.app.loadProjectWorkspace(data.project.slug, actor.id);
+    const projectMembership = workspace.members.find((member) => member.userId === actor.id);
+    if (role === 'orgadminmember') expect(projectMembership?.role).toBe('MEMBER');
+    else expect(projectMembership).toBeUndefined();
+    const html = renderToStaticMarkup(await Page({
+      params: Promise.resolve({ projectSlug: data.project.slug, taskId: data.published.id }),
+      searchParams: Promise.resolve({}),
+    }));
+    expect(html.includes(notice)).toBe(effectiveEditor);
+    expect(html).toContain(fields.goal);
+    expect(html).toContain('Reviewed');
+    expect(html).toContain('Keep this recorded question.');
+    // This notice correction must not broaden the existing page's unrelated
+    // membership-only editor widgets or its immutable-content guards.
+    expect(html).not.toContain('id="publication-title"');
+    expect(html).not.toContain(`/p/${data.project.slug}/tasks/${data.published.id}/edit`);
+    expect(html).not.toContain('Edit instructions');
     expect(data.app.db).toEqual(before);
   });
 
