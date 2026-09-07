@@ -233,7 +233,7 @@ export default async function TaskPage({
 
         <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
         <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} prerequisites={prerequisites} taskHrefBase={`/p/${project.slug}/tasks`} /></div>
-        {frozen ? <p className="td-notice mt-4">Submitted content is frozen. Create a new version to change it.</p> : null}
+        {frozen && canMaintain ? <p className="td-notice mt-4">Submitted content is frozen. Create a new version to change it.</p> : null}
         <div className="td-split mt-6">
           <div>
             {canMaintain && !task.supersession ? <Group id="publication-title" title="Task publication" flush>
