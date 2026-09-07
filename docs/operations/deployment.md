@@ -4,7 +4,7 @@ This runbook targets the existing Tanduna installation. It does not create a new
 
 ## Existing target and build layout
 
-As of the 2026-09-06 handoff, production is the bounded R24 deployment at [tanduna.com](https://tanduna.com); later source preservation is not proof of a later deployment. Confirm the actual target immediately before release.
+The September 7 R32 release is verified at [tanduna.com](https://tanduna.com); see its [release evidence](../handoffs/remote-review/20260907-r32-production-release.md). Later merged source is not proof of deployment. Confirm the actual target and latest STATE checkpoint immediately before each release.
 
 | Setting                     | Existing value                                                              |
 | --------------------------- | --------------------------------------------------------------------------- |

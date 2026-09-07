@@ -114,10 +114,15 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     const { POST } = setup(fakeApp());
     const response = await POST(request({ jsonrpc: '2.0', id: 'tools', method: 'tools/list', params: {} }));
     const body = await responseBody(response) as {
-      result: { tools: Array<{ name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }> };
+      result: { tools: Array<{ name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean } }> };
     };
 
     expect(body.result.tools.map((tool) => tool.name)).toEqual([
+      'tanduna.task_questions.create',
+      'tanduna.task_questions.get',
+      'tanduna.task_questions.list',
+      'tanduna.task_questions.history',
+      'tanduna.task_questions.record_decision',
       'tanduna.projects.search',
       'tanduna.projects.get',
       'tanduna.tasks.list',
@@ -146,6 +151,12 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.task_plans.submit_draft',
       'tanduna.task_plans.list_published',
     ]);
+    for (const name of ['get', 'list', 'history'])
+      expect(body.result.tools.find(tool => tool.name === `tanduna.task_questions.${name}`)?.annotations)
+        .toMatchObject({ readOnlyHint: true, destructiveHint: false, idempotentHint: true });
+    for (const name of ['create', 'record_decision'])
+      expect(body.result.tools.find(tool => tool.name === `tanduna.task_questions.${name}`)?.annotations)
+        .toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.projects.search')?.annotations)
       .toMatchObject({ readOnlyHint: true, destructiveHint: false });
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.tasks.update')?.annotations)

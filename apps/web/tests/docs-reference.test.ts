@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -16,7 +17,7 @@ describe('ordinary public documentation', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('serves public Markdown with the twenty-seven exact tools and usable schemas', async () => {
+  it('serves public Markdown with the thirty-two exact tools and usable schemas', async () => {
     const index = getIndex();
     const full = getFull();
     expect(index.status).toBe(200);
@@ -25,6 +26,9 @@ describe('ordinary public documentation', () => {
     const markdown = await full.text();
     const names = [...markdown.matchAll(/^### (tanduna\.[a-z_.]+)$/gm)].map((match) => match[1]);
     expect(names).toEqual([
+      'tanduna.task_questions.create', 'tanduna.task_questions.get',
+      'tanduna.task_questions.list', 'tanduna.task_questions.history',
+      'tanduna.task_questions.record_decision',
       'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.tasks.list',
       'tanduna.tasks.get', 'tanduna.tasks.get_requirements', 'tanduna.tasks.set_requirements', 'tanduna.tasks.set_model_requirement', 'tanduna.tasks.brief', 'tanduna.proposals.list',
       'tanduna.proposals.get', 'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.join',
@@ -37,7 +41,7 @@ describe('ordinary public documentation', () => {
       'tanduna.task_plans.list_published',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(27);
+    expect(schemas).toHaveLength(32);
     const schemaByName = new Map(names.map((name, index) => [name, schemas[index]]));
     expect(TANDUNA_MCP_TOOLS.map(tool => tool.name)).toEqual(names);
     for (const tool of TANDUNA_MCP_TOOLS) expect(schemaByName.get(tool.name), tool.name).toEqual(tool.inputSchema);
@@ -51,6 +55,26 @@ describe('ordinary public documentation', () => {
     expect(markdown).toContain('Public projects created during beta stay free after it');
     expect(markdown).toContain('curl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs');
     expect(markdown).toContain('node tanduna-mcp-codex-login.mjs');
+  });
+
+  it('documents the actual durable-question surface without granting execution or hosted acceptance', async () => {
+    const reference = readFileSync(new URL('../../../docs/product/tanduna-mcp.md', import.meta.url), 'utf8');
+    const conversation = readFileSync(new URL('../../../docs/product/mcp-conversation-reads.md', import.meta.url), 'utf8');
+    const tableNames = [...reference.matchAll(/^\| `(tanduna\.[a-z_.]+)` \|/gm)].map(match => match[1]);
+    expect([...tableNames].sort()).toEqual(TANDUNA_MCP_TOOLS.map(tool => tool.name).sort());
+    for (const text of [AGENT_SETUP_BRIEF, await getIndex().text(), await getFull().text()]) {
+      for (const required of ['tanduna.task_questions.create', 'tanduna.task_questions.record_decision',
+        'expectedTaskRevision', 'expectedDecisionRevision', 'matchesCurrentTaskRevision',
+        'WAIT, CONTINUE or STOP', 'does not accept a task or grant execution permission',
+        'documentation is not hosted-client acceptance']) expect(text).toContain(required);
+      expect(text).not.toContain('no tool marks a saved blocker resolved');
+    }
+    expect(conversation).not.toContain('There is no saved decision object');
+    expect(conversation).toContain('never records that decision automatically');
+    expect(reference).toContain('`recorded` (the original historical answer)');
+    expect(reference).toContain('`question` (the current view)');
+    expect(reference).toContain('A stale `expectedDecisionRevision` conflicts');
+    expect(reference).toContain('do not provide a web question editor');
   });
 
   it('reuses canonical guide content and finds body terms as well as exact tool names', async () => {
@@ -73,7 +97,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(27);
+    expect(html.match(/<details>/g)).toHaveLength(32);
     expect(html).toContain('Input schema');
   });
 

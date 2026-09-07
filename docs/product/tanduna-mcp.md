@@ -10,7 +10,7 @@ Start with the [public documentation](https://tanduna.com/docs) or the canonical
 
 Every JSON-RPC `POST` requires a verified Supabase bearer actor. The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
 
-The current tool surface contains 22 tools:
+The source tool inventory contains 32 tools. Confirm a target endpoint with `tools/list`; this inventory does not establish deployment or hosted-client acceptance of each addition:
 
 | Tool | Behavior |
 | --- | --- |
@@ -18,12 +18,17 @@ The current tool surface contains 22 tools:
 | `tanduna.projects.get` | Read a visible project's saved campaign story, channels, and members. |
 | `tanduna.tasks.list` | List task summaries for a visible project. |
 | `tanduna.tasks.get` | Read a scoped task and its complete current revision fields. |
+| `tanduna.tasks.get_requirements` | Read saved structured planning requirements and completeness. |
+| `tanduna.tasks.set_requirements` | Save planning requirements against the expected task revision, within existing draft guards. |
+| `tanduna.tasks.set_model_requirement` | Set permitted model metadata against the exact observed previous requirement; this is not model attestation. |
 | `tanduna.tasks.brief` | Return the exact saved Markdown work brief. |
 | `tanduna.proposals.list` | List proposal summaries and poll states. |
 | `tanduna.proposals.get` | Read options, estimates, votes, and the weighted outcome. |
-| `tanduna.projects.create` | Create a Tanduna project. It does not create or publish a repository. |
+| `tanduna.repositories.candidates` | Read unexpired repository choices authorized through the browser flow. |
+| `tanduna.projects.create` | Create a project atomically with an authorized repository candidate; it does not create or publish a repository. |
 | `tanduna.projects.update_story` | Replace a public campaign description, ordered story sections and related links against its exact previously read content. Requires project.configure. |
 | `tanduna.projects.join` | Join a visible project under existing membership rules. |
+| `tanduna.channels.read` | Read bounded channel history and revisit saved checkpoints. |
 | `tanduna.channels.post_message` | Post to a scoped channel with a required client nonce for retry safety. |
 | `tanduna.proposals.create` | Create a discussion, optionally with alternative poll options. New options have null estimates and no recommendation. |
 | `tanduna.proposals.open_vote` | Open a scoped proposal for voting under existing maintainer rules. |
@@ -32,12 +37,17 @@ The current tool surface contains 22 tools:
 | `tanduna.tasks.claim` | Claim an available published or legacy task using its saved ID, with an optional coordination note. |
 | `tanduna.tasks.release` | Release a claim under existing claimant/maintainer rules; returns the saved task or a minimal release receipt. |
 | `tanduna.tasks.update` | Replace all fields of a scoped task with a new revision. Existing product behavior may invalidate execution pledges. |
+| `tanduna.task_questions.create` | Save one question and blocked work pinned to a task revision and scoped channel. |
+| `tanduna.task_questions.get` | Read a question, current decision and whether its pinned task revision is still current. |
+| `tanduna.task_questions.list` | Page through a task's saved questions. |
+| `tanduna.task_questions.history` | Page through a question's immutable decision history. |
+| `tanduna.task_questions.record_decision` | Record an explicit maintainer WAIT, CONTINUE or STOP decision against its expected decision revision. |
 | `tanduna.task_plans.get_draft` | Read a maintainer's saved poll-bound plan and revision. |
 | `tanduna.task_plans.save_draft` | Save named waves, task assignments and dependencies against the expected draft revision. |
 | `tanduna.task_plans.submit_draft` | Freeze the exact saved revision with the person's agreement and queue textual review. Submission does not publish the tasks. |
 | `tanduna.task_plans.list_published` | Read a bounded page of published plans with their frozen waves and tasks. |
 
-The adapter does not expose invitations, member-role administration, organizations, releases, Build Jams, billing, treasury, repositories, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository selection and final maintainer publication decisions use the web workspace. Submitted plans await the configured textual review worker; no MCP tool can manufacture a review pass. Capacity pledging, automatic execution and billing are not operational.
+The adapter does not expose invitations, member-role administration, organizations, releases, Build Jams, billing, treasury, general repository administration, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository authorization begins in the web workspace; the tools can read its saved candidates and create a project with one. Final maintainer publication decisions use the web workspace. Submitted plans await the configured textual review worker; no MCP tool can manufacture a review pass. Capacity pledging, automatic execution and billing are not operational.
 
 ## Beta helper setup
 
@@ -137,3 +147,17 @@ Use the same helper with `--client claude`, optionally adding `--github`. Node22
 The landing, documentation index and MCP guide offer **Copy setup for my agent**. The brief points at current canonical docs, lets the agent configure local prerequisites/client settings, and leaves registration, email confirmation, GitHub consent and credential entry to the person. It requires an actual connected-server/tool-list/read-only search check, not a success claim based on copying commands. Clipboard-denied recovery exposes selectable text.
 
 Claude Code2.1.261 `mcp list` does not consume session-only `--mcp-config`; root used an isolated temporary configuration containing only the local fixture URL and environment placeholder to verify its real HTTP transport. It reported Connected and the fixture recorded initialize. No Fable/model request or Claude provider login was invoked. In the earlier 15-tool fixture, Codex0.153.4 initialized, listed those tools and called `tanduna.projects.search` successfully as the local fixture actor. Neither observation proves production helper sign-in.
+
+## Durable task questions
+
+The backend and MCP implement durable coordination records. They do not provide a web question editor or prove an authenticated hosted-client workflow. Use the connected endpoint's actual schemas and IDs; no notification or agent wakeup is provided.
+
+Read the task and project first. Within the person's agreed scope, call `tanduna.task_questions.create` with `projectSlug`, `taskId`, current `expectedTaskRevision`, a returned `channelId`, one `question`, the dependent `blockedWork`, and a `nonce`. Optional `contextUrl` accepts an explicit HTTP(S)://authority URL and is never fetched. Creation requires the existing `channel.write` capability and visibility of both task and channel. It neither posts a message nor changes the task. Exact question text and its original task revision are preserved.
+
+Read `tanduna.task_questions.get` before deciding. Only an actor with the existing `proposal.decide` capability may call `tanduna.task_questions.record_decision`. Send `projectSlug`, `questionId`, the read `decisionRevision` as `expectedDecisionRevision`, one string disposition (`WAIT`, `CONTINUE` or `STOP`), exact `answer`, and a nonce. Optional `citedProposalId` must identify a visible, decided poll from the same project; its recorded revision and outcome are preserved as citation evidence. A poll outcome or channel reply never records a decision automatically.
+
+Each decision appends history. A stale `expectedDecisionRevision` conflicts. After an uncertain write, read the saved question and history; an exact replay uses the identical input and original nonce. Reusing that nonce with changed input conflicts. A decision replay returns `recorded` (the original historical answer) separately from `question` (the current view); do not mistake the replayed answer for the latest decision. Do not invent a new nonce merely to repeat an uncertain write.
+
+Questions remain tied to their original task revision. Check `matchesCurrentTaskRevision`, `currentTaskRevision` and `currentTaskRevisionId` before applying an answer to current work. A decision about an older revision is historical context; it does not silently resolve a question about the new revision. Pause dependent work while waiting; independent work can continue. `CONTINUE` is coordination, not maintainer acceptance of completed work, a task-status change, a merge, or execution permission.
+
+`tanduna.task_questions.list` takes `projectSlug` and `taskId`; `history` takes `projectSlug` and `questionId`. Both default to 25 items, accept at most 100, and return `hasMore` and `nextCursor`. Pass `nextCursor` as `after` with the same scope and limit. Question and citation reads still enforce current visibility, including private and unpublished task boundaries. No caller-supplied actor or role grants access.

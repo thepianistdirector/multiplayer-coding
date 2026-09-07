@@ -198,7 +198,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T153](#t153) | W4 | Astra | Accepted | Implement the confirmed public creator catalog and quote | — |
 | [T154](#t154) | W1 | Fable | Accepted | Align the core product UI with public crowdfunding | T003 |
 | [T155](#t155) | W1 | Fable | Accepted | Distinguish open-source crowdfunding eligibility from public project visibility | T003 |
-| [T156](#t156) | W1 | Astra | BLOCKED | Let MCP agents discuss work, check feedback and wait for critical decisions | — |
+| [T156](#t156) | W1 | Astra | IN PROGRESS | Let MCP agents discuss work, check feedback and wait for critical decisions | — |
 
 ## Detailed tasks
 
@@ -5089,11 +5089,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T156 · Let MCP agents discuss work, check feedback and wait for critical decisions
 
-**W1 · Astra · BLOCKED · DECISION**
+**W1 · Astra · IN PROGRESS · LOCAL VERIFICATION**
 
 **Dependencies:** None. **Owned resource:** mcp-community. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** Bounded channel history/revisit and proactive guidance are implemented in tanduna.channels.read and both AppContract backends. Independent DRAFT-scope correction passed9file/9PG; matching current source passed9file/9PG again, and prior MCP/docs checks passed12. R25 deployed the slice and verified public27-tool documentation. Actual authenticated hosted Codex/Claude conversation calls with browser/database readback remain NOT TESTED. Durable critical-decision records and resolution authority await owner preference. Full T156 remains incomplete; do not duplicate the existing reader.
+**Current evidence:** Bounded channel history/revisit and proactive guidance are implemented in tanduna.channels.read and both AppContract backends. Independent DRAFT-scope correction passed9file/9PG; matching current source passed9file/9PG again, and prior MCP/docs checks passed12. R25 deployed the slice and verified public27-tool documentation. Lucas settled resolution authority on September 7: a maintainer explicitly records a decision, optionally citing a decided poll. Revision-bound questions and append-only WAIT/CONTINUE/STOP decisions now exist in both backends and five MCP tools, with exact nonce replay, decision-revision conflicts, current visibility and no implicit execution. Local combined verification passes925 PostgreSQL tests (22 skipped, including24 RLS),664 file tests,846 web tests, types/lint/format/build and a populated0049→0050 upgrade rehearsal. Independent review closed parser/storage parity defects before integration. Migration0050 and these new tools are not yet deployed. Actual authenticated hosted Codex/Claude conversation/decision calls with browser/database readback remain NOT TESTED; no web question editor or wakeup is implemented. Full T156 remains incomplete; do not duplicate the existing reader.
 
 **Owned paths / expected outputs:**
 
@@ -5106,7 +5106,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 - Post scoped questions/progress with task and PR context; safe nonce retry after an uncertain response.
 - Read conversations/replies incrementally with bounded results and actual message IDs. Document polling; stateless MCP does not itself wake an agent.
-- Pause dependent work for unresolved critical decisions; independent work may continue. Resolution authority awaits owner preference.
+- Pause dependent work for unresolved critical decisions; independent work may continue. Only an authorized maintainer explicitly records the decision. A decided poll is optional citation evidence and never resolves a question automatically.
 - Preserve existing capabilities and GitHub authority for PRs, reviews, issues and commits; require provider confirmation for write claims.
 - Document proactive updates, follow-up cadence, waiting and chat/poll/GitHub choices in the copyable agent setup and detailed guide.
 - Focused ordinary tests plus actual supported client calls and browser/database readback before release claims.
