@@ -5119,7 +5119,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Dependencies:** None. **Owned resource:** mcp-community. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** Bounded conversation reads/guidance and five revision-bound task-question MCP operations are implemented in both AppContract backends. Reviewed0050 is applied with exact grants/RLS readback; native source is deployed in R34 and retained in R35/R37. Public32-tool catalog reads pass; actual authenticated hosted Codex/Claude question/decision calls with browser/database readback remain NOT_TESTED. The separate task-local web consumer is IN_PROGRESS: thin web actions/projections/retry parsing at4c0d43a pass15focused tests/types/lint. Independent native file/PostgreSQL review exposed malformed-context and account-switch recovery defects; local corrections are committed, actor-guard closure review and actual Fable UI integration remain underway. Full T156 acceptance remains incomplete; do not duplicate existing native operations or claim agent wakeups.
+**Current evidence:** Bounded conversation reads/guidance and five revision-bound task-question MCP operations are implemented in both AppContract backends; reviewed0050 is applied and native source remains deployed. Public32-tool catalog reads pass. The task-local web consumer is locally runtime verified atde12008 (retained in5f3fcd5): scoped roles/history, exact retries and account binding, early hydration/no-JS, decided-poll citation and intentional successive submissions. Root904web/types/lint/format/build, independent native file/PostgreSQL boundary closure, scheduling controls and18release-tool tests pass; exact471source/258file package is built and byte-verified. InitialPR24head2ddb has16passingchecks and both666file/928PG/separate24RLS logs. FinalheadCI, merge and task-question deployment remain pending. Original fixture/text-comparison failures and successful-action POST cancellation signals are preserved with their scoped disposition. Authenticated hosted Codex/Claude question/decision calls remain NOT_TESTED; full T156 acceptance and agent wakeups are not claimed.
 
 **Owned paths / expected outputs:**
 
@@ -5134,6 +5134,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - `apps/web/components/tanduna/TaskQuestions.tsx`
 - `apps/web/components/tanduna/TaskQuestionForms.tsx`
 - `apps/web/tests/task-question-web.test.ts`
+- `apps/web/tests/task-question-page.test.ts`
 
 **Acceptance:**
 
@@ -5158,5 +5159,6 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - docs/handoffs/remote-review/20260906-roadmap-continuity.md
 - docs/handoffs/remote-review/20260907-task-questions-and-workspace-performance.md
 - docs/handoffs/remote-review/20260907-r35-production-release.md
+- docs/handoffs/remote-review/20260907-task-question-workspace.md
 
 Duplicate inventory entries were consolidated before dispatch: T022 → T061; T024 → T053; T025 → T054; T026 → T056; T058 → T027; T072 → T053; T004 → T120.

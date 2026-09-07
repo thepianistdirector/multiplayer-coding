@@ -31,7 +31,7 @@ A conversation is where people explore an issue. A proposal is where the project
 
 Eligible contributors use Ask. A maintainer explicitly records Wait, Continue or Stop with an answer; a decided poll is optional evidence. The latest answer stays visible, and History reveals older decisions. Neither a chat reply nor a poll result resolves the question automatically. An answer about an earlier task revision is shown as Earlier and does not silently apply to changed work.
 
-The web form retains an uncertain attempt for exact Retry and can Reload the current record in place. Reload does not confirm a write or replace the original attempt. The original public account identity remains bound to the form so switching accounts cannot silently attribute the same attempt to someone else. Full navigation is outside draft-retention guarantees. The current consumer is in local browser verification; this rationale is not release acceptance.
+The web form retains an uncertain attempt for exact Retry and can Reload the current record in place. Reload does not confirm a write or replace the original attempt. The original public account identity remains bound to the form so switching accounts cannot silently attribute the same attempt to someone else. Full navigation is outside draft-retention guarantees. The consumer has local browser evidence; current-head CI and actual target verification remain separate release gates.
 
 ## Rules for future additions
 

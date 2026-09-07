@@ -74,7 +74,9 @@ describe('ordinary public documentation', () => {
     expect(reference).toContain('`recorded` (the original historical answer)');
     expect(reference).toContain('`question` (the current view)');
     expect(reference).toContain('A stale `expectedDecisionRevision` conflicts');
-    expect(reference).toContain('do not provide a web question editor');
+    expect(reference).toContain('Questions beside acceptance criteria');
+    expect(reference).toContain('does not prove a deployed or authenticated hosted-client workflow');
+    expect(reference).not.toContain('do not provide a web question editor');
   });
 
   it('reuses canonical guide content and finds body terms as well as exact tool names', async () => {
