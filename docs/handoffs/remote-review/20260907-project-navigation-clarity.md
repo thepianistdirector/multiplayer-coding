@@ -2,7 +2,7 @@
 
 This candidate combines three independently reviewed changes on top of PR17's responsive-cover/homepage work. Runtime integration commitfd13b985cc4cc551aed03f53f19dee3e7f2defa9 contains the exact disjoint union of project read scheduling55ea0f6, Proposals/X7e34a3a and bounded roadmapcc3dd78. No additional merge edits occurred.
 
-Project overview reads wait for the existing authorized overview before starting independent presentation queries concurrently. Capacity queries retain the existing sequential early exit and six-proposal cap. This removes an avoidable request waterfall without changing private-project visibility, freshness, result ordering or error behavior.
+Project overview reads wait for the existing authorized overview before starting independent presentation queries concurrently. Capacity queries retain the existing sequential early exit and six-proposal cap. This removes an avoidable request waterfall while preserving scoped visibility, freshness, result ordering and existing404/error propagation. Concurrent failures can resolve in a different order.
 
 Published Roadmap uses bounded ten-plan and fifty-task pages with independent cursors and frozen reference projection. Native details remain usable before delayed React Flight data arrives. Next/First navigation preserves the other plan's cursor and returns keyboard focus to the selected plan below the marketing header. All saved tasks, criteria, dependency/review references, V1/V2/V3 snapshots and full linked plan pages remain available. Broader T008 accepted-work and initiative lifecycle scope remains unfinished.
 
