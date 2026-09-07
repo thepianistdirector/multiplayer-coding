@@ -76,6 +76,9 @@ const HERO_COVER_SIZES =
  * are shown as what they are: uploaded images, a concept reference where marked,
  * never a generated cover or a screenshot. Without saved images the page keeps
  * its earlier cover exactly: the prepared reference image or the decorative scene.
+ * The story text may also place any of the saved images in its body with an
+ * image marker; the same scoped list is handed to the Markdown renderer for
+ * that, and an image placed in the body still appears in the gallery as saved.
  */
 export function CampaignProject({
   repository,
@@ -252,12 +255,12 @@ export function CampaignProject({
                 {sections.map((section, index) => (
                   <section key={`${index}:${section.heading}`} className={styles.storySection}>
                     {section.heading.trim() ? <h3>{section.heading}</h3> : null}
-                    {section.bodyMarkdown.trim() ? <PlainMarkdown source={section.bodyMarkdown} /> : null}
+                    {section.bodyMarkdown.trim() ? <PlainMarkdown source={section.bodyMarkdown} images={images} /> : null}
                   </section>
                 ))}
               </div>
             ) : hasStory ? (
-              <PlainMarkdown source={project.descriptionMarkdown} skipHeading={project.name} />
+              <PlainMarkdown source={project.descriptionMarkdown} skipHeading={project.name} images={images} />
             ) : (
               <p className={styles.storyFallback}>{project.tagline}</p>
             )}

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ProjectScene, projectArt } from './DiscoveryCampaigns';
+import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { SiteFrame, SiteFooter, type Viewer } from './Frame';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
@@ -11,7 +12,13 @@ import { Showcase, type Presentation } from './Showcase';
 import { StatusDot, Tag } from './Tag';
 import { plural } from './labels';
 import type { LandingCampaign, LandingState } from '../../lib/landing-campaigns';
+import type { ProjectMedia } from '../../lib/project-media-form';
 import styles from './Landing.module.css';
+
+/** The saved cover for a campaign (its first saved image), or null when it has none. */
+function savedCover(campaign: LandingCampaign): ProjectMedia | null {
+  return campaign.cover ?? null;
+}
 
 /**
  * The public landing: a crowdfunding front page where the currency is work.
@@ -273,11 +280,34 @@ const LEAD_COVER_SIZES =
 const CARD_COVER_SIZES =
   '(min-width: 1344px) 414px, (min-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), (min-width: 640px) calc(50vw - 30px), calc(100vw - 42px)';
 
-/** The cover for a campaign: the reference picture when one exists, else the decorative scene. */
+/**
+ * The cover for a campaign: the saved cover when the maintainers chose one, else
+ * the reference picture when one exists, else the decorative scene. A saved cover
+ * that cannot be served falls back to that same earlier art with a short status,
+ * through DiscoveryProjectCover's existing failure and pre-hydration handling.
+ */
 function Cover({ campaign, priority = false, sizes }: { campaign: LandingCampaign; priority?: boolean; sizes: string }) {
   const cover = generatedCover(campaign.slug);
-  if (cover) return <GeneratedCover cover={cover} priority={priority} sizes={sizes} />;
-  return <ProjectScene {...projectArt({ slug: campaign.slug, name: campaign.name, category: campaign.category, tagline: campaign.tagline })} />;
+  const art = cover ? (
+    <GeneratedCover cover={cover} priority={priority} sizes={sizes} />
+  ) : (
+    <ProjectScene {...projectArt({ slug: campaign.slug, name: campaign.name, category: campaign.category, tagline: campaign.tagline })} />
+  );
+  const media = savedCover(campaign);
+  // Keyed by media id so a cover that failed earlier is tried afresh when a different one arrives.
+  if (media) return <DiscoveryProjectCover key={media.id} media={media} priority={priority} showCaption fallback={art} />;
+  return art;
+}
+
+/**
+ * The cover link is decorative when it only repeats the generated or scene art,
+ * and it is never a tab stop; the title link is the keyboard route. When the
+ * maintainers chose a cover, its alt text, caption, reference label and any
+ * unavailable status are their words, so the link stays in the reading order
+ * for assistive technology while still not being a tab stop.
+ */
+function coverLinkA11y(media: ProjectMedia | null): { 'aria-hidden'?: 'true'; tabIndex: -1 } {
+  return media ? { tabIndex: -1 } : { 'aria-hidden': 'true', tabIndex: -1 };
 }
 
 function StateTag({ state }: { state: LandingState }) {
@@ -288,7 +318,7 @@ function StateTag({ state }: { state: LandingState }) {
 function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
   return (
     <article className={styles.lead}>
-      <Link href={campaign.href} className={styles.leadCover} aria-hidden="true" tabIndex={-1}>
+      <Link href={campaign.href} className={styles.leadCover} {...coverLinkA11y(savedCover(campaign))}>
         <Cover campaign={campaign} priority sizes={LEAD_COVER_SIZES} />
       </Link>
       <div className={styles.leadBody}>
@@ -351,7 +381,7 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
 function CampaignCard({ campaign }: { campaign: LandingCampaign }) {
   return (
     <li className={styles.card}>
-      <Link href={campaign.href} className={styles.cardCover} aria-hidden="true" tabIndex={-1}>
+      <Link href={campaign.href} className={styles.cardCover} {...coverLinkA11y(savedCover(campaign))}>
         <Cover campaign={campaign} sizes={CARD_COVER_SIZES} />
       </Link>
       <div className={styles.cardBody}>

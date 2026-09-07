@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
+import { MEDIA_API_BASE, mediaPreviewUrl, type ProjectMedia } from '../../lib/project-media-form';
+import { Tag } from './Tag';
 
 /**
  * Minimal, safe rendering of a Markdown description: headings, bullet lists and
@@ -7,6 +9,14 @@ import { Fragment, type ReactNode } from 'react';
  * code, bold and italic) rendered as real elements. No HTML is ever injected:
  * everything is a React text node or a React element built here. Anything the
  * inline pass does not recognise, including fenced code, stays as written.
+ *
+ * A paragraph that is exactly one image marker for a project's own saved image,
+ * `![label](/api/v1/project-media/ID)`, renders that image as a figure when the
+ * caller supplied the image in its scoped list. The figure uses the saved alt
+ * text, caption and reference mark, never the marker's label. A marker whose id
+ * is not in the supplied list renders a short note and requests nothing.
+ * Markdown images pointing anywhere else keep their earlier behaviour: they
+ * stay as written and no external picture is ever loaded.
  */
 type Block = { kind: 'heading'; text: string } | { kind: 'list'; items: string[] } | { kind: 'paragraph'; text: string };
 
@@ -151,7 +161,73 @@ function shortLabel(href: string): string {
   return href.replace(/^(https?:\/\/|mailto:)/i, '').replace(/\/$/, '');
 }
 
-export function PlainMarkdown({ source, skipHeading }: { source: string; skipHeading?: string }) {
+/*
+ * A standalone image marker for a saved project image: the whole paragraph is
+ * `![label](/api/v1/project-media/ID)`, with a plain id of letters, digits,
+ * underscores and hyphens. The label is ignored; the saved words are used.
+ */
+const IMAGE_MARKER = new RegExp(
+  `^!\\[[^\\]\\n]*\\]\\(${MEDIA_API_BASE.replace(/[/.]/g, '\\$&')}/([A-Za-z0-9_-]+)\\)$`,
+);
+
+/** The scoped image id a paragraph refers to, or null when it is ordinary text. */
+export function storyImageMarkerId(paragraph: string): string | null {
+  const match = IMAGE_MARKER.exec(paragraph.trim());
+  return match?.[1] ?? null;
+}
+
+const ATTACHED_IMAGE_NOTE = 'Image no longer attached.';
+
+/**
+ * One saved image placed in the story, in the same shape as the gallery cover
+ * figure: the picture links to the file, the caption carries the saved words
+ * and the concept-reference mark only when the maintainers set it.
+ */
+function AttachedImage({ image }: { image: ProjectMedia }) {
+  const caption = image.caption.trim();
+  const url = mediaPreviewUrl(image.id);
+  return (
+    <figure className="m-0 grid min-w-0 gap-2">
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        className="block overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]"
+        aria-label={`Open the image at full size in a new tab: ${image.altText}`}
+      >
+        <img
+          src={url}
+          alt={image.altText}
+          className="block h-auto w-full"
+          style={{ maxHeight: 520, objectFit: 'contain' }}
+          loading="lazy"
+          decoding="async"
+        />
+      </a>
+      {caption || image.isReference ? (
+        <figcaption className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-[1.5] text-[var(--text-secondary)]">
+          {image.isReference ? (
+            <Tag tone="muted" dot={false}>
+              Concept reference
+            </Tag>
+          ) : null}
+          {caption ? <span className="min-w-0 [overflow-wrap:anywhere]">{caption}</span> : null}
+        </figcaption>
+      ) : null}
+    </figure>
+  );
+}
+
+export function PlainMarkdown({
+  source,
+  skipHeading,
+  images = [],
+}: {
+  source: string;
+  skipHeading?: string;
+  /** The project's own saved images. Only a marker naming one of these renders a picture. */
+  images?: readonly ProjectMedia[];
+}) {
   const nodes: ReactNode[] = parseBlocks(source, skipHeading).map((block, index) => {
     if (block.kind === 'heading') return <h3 key={index}>{renderInline(block.text)}</h3>;
     if (block.kind === 'list') {
@@ -161,6 +237,16 @@ export function PlainMarkdown({ source, skipHeading }: { source: string; skipHea
             <li key={itemIndex}>{renderInline(item)}</li>
           ))}
         </ul>
+      );
+    }
+    const markerId = storyImageMarkerId(block.text);
+    if (markerId !== null) {
+      const image = images.find((candidate) => candidate.id === markerId);
+      if (image) return <AttachedImage key={index} image={image} />;
+      return (
+        <p key={index} className="text-[var(--text-muted)]">
+          {ATTACHED_IMAGE_NOTE}
+        </p>
       );
     }
     return <p key={index}>{renderInline(block.text)}</p>;

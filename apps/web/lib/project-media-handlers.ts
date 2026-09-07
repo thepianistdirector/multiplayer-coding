@@ -2,7 +2,7 @@ import { isDomainError } from '@multiplayer/domain';
 import type { AppContract, ProjectMediaSelection } from '@multiplayer/server';
 import { assertSameOrigin, OriginError } from './origin';
 
-const FILE_LIMIT = 2 * 1024 * 1024;
+const FILE_LIMIT = 3 * 1024 * 1024;
 const MULTIPART_LIMIT = FILE_LIMIT + 32 * 1024;
 // Six current and six proposed selections can contain up to 57.6 KiB of escaped metadata.
 const JSON_LIMIT = 64 * 1024;
@@ -71,13 +71,13 @@ export async function handleStageProjectMedia(request: Request, app: AppContract
     const contentType = request.headers.get('content-type') ?? '';
     if (!contentType.toLowerCase().startsWith('multipart/form-data;')) throw new RequestError(415, 'Choose an image file to upload.');
     let data: FormData;
-    try { data = await new Response(await boundedBody(request, MULTIPART_LIMIT, 'The upload is too large. Choose an image up to 2 MiB.'), { headers: { 'Content-Type': contentType } }).formData(); }
+    try { data = await new Response(await boundedBody(request, MULTIPART_LIMIT, 'The upload is too large. Choose an image up to 3 MiB.'), { headers: { 'Content-Type': contentType } }).formData(); }
     catch (error) { if (error instanceof RequestError) throw error; throw new RequestError(400, 'The image upload could not be read.'); }
     const allowed = new Set(['image', 'altText', 'caption', 'isReference', 'uploadKey']);
     for (const key of data.keys()) if (!allowed.has(key) || data.getAll(key).length !== 1) throw new RequestError(400, 'Upload one image at a time.');
     const file = data.get('image');
     if (!(file instanceof File) || file.size === 0) throw new RequestError(400, 'Choose a nonempty image file.');
-    if (file.size > FILE_LIMIT) throw new RequestError(413, 'Choose an image up to 2 MiB.');
+    if (file.size > FILE_LIMIT) throw new RequestError(413, 'Choose an image up to 3 MiB.');
     const text = (name: string): string => { const value = data.get(name); if (value === null) return ''; if (typeof value !== 'string') throw new RequestError(400, `Invalid ${name}`); return value; };
     const reference = text('isReference');
     if (reference !== '' && reference !== 'true' && reference !== 'false') throw new RequestError(400, 'Invalid reference-image choice');

@@ -51,6 +51,7 @@ function controlledApp() {
     return gate(key).promise;
   };
   const app = {
+    listProjectMedia: (slug: string, viewer: string | null) => read(`media:${slug}`, viewer),
     listProjectTasks: (slug: string, viewer: string | null) => read(`tasks:${slug}`, viewer),
     listProjectProposals: (slug: string, viewer: string | null) => read(`proposals:${slug}`, viewer),
     loadProjectWorkspace: (slug: string, viewer: string | null) => read(`workspace:${slug}`, viewer),
@@ -102,6 +103,7 @@ function answerProject(
 ) {
   fake.resolve(`tasks:${p.slug}`, { project: { slug: p.slug }, tasks: [task(`${p.slug}-t1`, p.id)] });
   fake.resolve(`workspace:${p.slug}`, workspace(`${p.slug} owner`));
+  fake.resolve(`media:${p.slug}`, []);
   fake.resolve(`releases:${p.slug}`, { releases: [{ id: `${p.slug}-r1` }] });
   fake.resolve(`proposals:${p.slug}`, { project: { slug: p.slug }, proposals });
 }
@@ -115,20 +117,35 @@ describe('featured landing reads', () => {
     warn.mockRestore();
   });
 
+  it('loads only the scoped public first cover, and does not substitute another project image', async () => {
+    const fake = controlledApp(); const p = project('alpha');
+    const foreign = { id: 'foreign', projectId: 'id-omega', position: 0 };
+    const second = { id: 'second', projectId: p.id, position: 1 };
+    const first = { id: 'first', projectId: p.id, position: 0 };
+    const media = vi.fn().mockResolvedValue([foreign, second, first]); fake.app.listProjectMedia = media;
+    const pending = loadCampaign(fake.app, p); answerProject(fake, p, []);
+    expect((await pending).cover).toEqual(first); expect(media).toHaveBeenCalledWith('alpha', null);
+    media.mockResolvedValue([foreign, second]);
+    expect((await loadCampaign(fake.app, p)).cover).toBeNull();
+    media.mockRejectedValue(new Error('Read unavailable'));
+    await expect(loadCampaign(fake.app, p)).rejects.toThrow('Read unavailable');
+  });
+
   it('starts every featured project’s reads before the first project has answered, and keeps the featured order', async () => {
     const fake = controlledApp();
     const [a, b, c, d] = ['alpha', 'beta', 'gamma', 'delta'].map(project) as [Project, Project, Project, Project];
     const pending = loadFeaturedCampaigns(fake.app, [a, b, c, d]);
     await settle();
 
-    // Nothing has been answered, yet the four independent reads of all four projects are in flight.
+    // Nothing has been answered, yet all five independent reads of every project are in flight.
     for (const p of [a, b, c, d]) {
       expect(fake.keys()).toContain(`tasks:${p.slug}`);
       expect(fake.keys()).toContain(`proposals:${p.slug}`);
       expect(fake.keys()).toContain(`workspace:${p.slug}`);
       expect(fake.keys()).toContain(`releases:${p.slug}`);
+      expect(fake.keys()).toContain(`media:${p.slug}`);
     }
-    expect(fake.started).toHaveLength(16);
+    expect(fake.started).toHaveLength(20);
     // Every read is anonymous.
     expect(fake.started.every((entry) => entry.viewer === null)).toBe(true);
 
@@ -167,6 +184,7 @@ describe('featured landing reads', () => {
     answerProject(fake, a, [proposal('alpha-p1', 'VOTING')]);
     fake.resolve('tasks:beta', { project: { slug: 'beta' }, tasks: [] });
     fake.resolve('workspace:beta', workspace('beta owner'));
+    fake.resolve('media:beta', []);
     fake.resolve('releases:beta', { releases: [] });
     await settle();
     fake.resolve('poll:alpha:alpha-p1', view('alpha', 'alpha-p1'));
@@ -211,6 +229,7 @@ describe('featured landing reads', () => {
       tasks: [task('t1', 'id-alpha'), task('t2', 'id-omega'), task('t3', 'id-alpha', 'DONE')],
     });
     fake.resolve('workspace:alpha', workspace('alpha owner', [{ id: 'c1', name: 'general' }]));
+    fake.resolve('media:alpha', []);
     fake.resolve('releases:alpha', { releases: [] });
 
     const loaded = await pending;
@@ -231,6 +250,7 @@ describe('featured landing reads', () => {
     fake.resolve('proposals:alpha', { project: { slug: 'omega' }, proposals: [proposal('p1', 'VOTING')] });
     fake.resolve('tasks:alpha', { project: { slug: 'omega' }, tasks: [task('t1', 'id-alpha')] });
     fake.resolve('workspace:alpha', workspace('alpha owner'));
+    fake.resolve('media:alpha', []);
     fake.resolve('releases:alpha', { releases: [] });
     const loaded = await pending;
     expect(loaded.proposals).toEqual([]);

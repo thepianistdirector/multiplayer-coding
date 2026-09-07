@@ -20,6 +20,7 @@ import type { ProjectMedia } from '../lib/project-media-form';
 const mocks = vi.hoisted(() => ({
   actor: vi.fn(),
   searchProjects: vi.fn(),
+  listProjectMedia: vi.fn().mockResolvedValue([]),
   listProjectTasks: vi.fn(),
   listProjectProposals: vi.fn(),
   loadProjectWorkspace: vi.fn(),
@@ -33,7 +34,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
-vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects }) }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, listProjectMedia: mocks.listProjectMedia }) }));
 vi.mock('../lib/scoped', () => ({
   listProjectTasks: mocks.listProjectTasks,
   listProjectProposals: mocks.listProjectProposals,

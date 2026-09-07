@@ -56,7 +56,7 @@ export type ImageContentType = 'image/png' | 'image/jpeg' | 'image/webp';
 
 export const IMAGE_CONTENT_TYPES: readonly ImageContentType[] = ['image/png', 'image/jpeg', 'image/webp'];
 export const IMAGE_ACCEPT = IMAGE_CONTENT_TYPES.join(',');
-export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
+export const IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 export const IMAGES_MAX = 6;
 export const IMAGES_AGGREGATE_BYTES = 8 * 1024 * 1024;
 export const ALT_TEXT_MAX = 300;
