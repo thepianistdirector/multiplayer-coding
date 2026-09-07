@@ -38,6 +38,9 @@ type HistoryWindow = {
 };
 
 type NavError = { message: string; reload: boolean; retry: WindowMode };
+
+/** The control that started a pending navigation and whether the reader still owns it. */
+type NavAnchor = { el: HTMLElement; top: number; hadFocus: boolean; lost: boolean; detach: () => void };
 type AckNotice = { reload: boolean };
 
 const TRANSPORT_FAILURE = 'The connection failed before the server answered. The messages shown are unchanged.';
@@ -227,8 +230,43 @@ export function ChannelHistory({
   const statusRef = useRef<HTMLParagraphElement>(null);
   const intersectingRef = useRef(new Set<Element>());
   const frameRef = useRef<number | null>(null);
-  const anchorRef = useRef<{ el: HTMLElement; top: number } | null>(null);
+  /**
+   * The control that started the pending navigation, with whether it held focus
+   * then and whether focus has since moved to something else. Restoration after
+   * the response happens only while the reader still owns that control.
+   */
+  const anchorRef = useRef<NavAnchor | null>(null);
   const focusMarkerRef = useRef(false);
+
+  const clearAnchor = useCallback(() => {
+    anchorRef.current?.detach();
+    anchorRef.current = null;
+    focusMarkerRef.current = false;
+  }, []);
+
+  const setAnchor = useCallback(
+    (el: HTMLElement) => {
+      clearAnchor();
+      const active = document.activeElement;
+      const anchor: NavAnchor = {
+        el,
+        top: el.getBoundingClientRect().top,
+        hadFocus: active === el,
+        lost: false,
+        detach: () => {},
+      };
+      // Focus arriving anywhere else (menu, composer, another control) ends ownership for good.
+      const onFocusIn = (event: FocusEvent) => {
+        if (event.target !== el) anchor.lost = true;
+      };
+      document.addEventListener('focusin', onFocusIn, true);
+      anchor.detach = () => document.removeEventListener('focusin', onFocusIn, true);
+      anchorRef.current = anchor;
+    },
+    [clearAnchor],
+  );
+
+  useEffect(() => clearAnchor, [clearAnchor]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -295,7 +333,7 @@ export function ChannelHistory({
       pendingRef.current = true;
       setPendingNav(mode);
       setNavError(null);
-      if (trigger) anchorRef.current = { el: trigger, top: trigger.getBoundingClientRect().top };
+      if (trigger) setAnchor(trigger);
 
       let result: ChannelHistoryResult<ChannelHistoryPage>;
       try {
@@ -303,12 +341,15 @@ export function ChannelHistory({
       } catch {
         result = { status: 'error', message: TRANSPORT_FAILURE, reload: false };
       }
-      if (!mountedRef.current || token !== navSeqRef.current || scopeKeyRef.current !== key) return;
+      if (!mountedRef.current || token !== navSeqRef.current || scopeKeyRef.current !== key) {
+        clearAnchor();
+        return;
+      }
       pendingRef.current = false;
       setPendingNav(null);
 
       if (result.status === 'error') {
-        anchorRef.current = null;
+        clearAnchor();
         setNavError({ message: result.message, reload: result.reload, retry: mode });
         setLive('Loading failed. The messages shown are unchanged.');
         return;
@@ -324,19 +365,33 @@ export function ChannelHistory({
       setStatus(text);
       setLive(mode === 'unread' && shownMode === 'latest' ? `Nothing unread. ${text}` : text || 'No messages.');
     },
-    [readAction, adoptReadState],
+    [readAction, adoptReadState, setAnchor, clearAnchor],
   );
 
   const onNav = (mode: WindowMode) => (event: MouseEvent<HTMLButtonElement>) => {
     void navigate(mode, event.currentTarget);
   };
 
-  // Keep the pressed control where it was so the page does not jump; Unread deliberately moves to the marker.
+  /*
+   * After a response commits: keep the pressed control where it was so the page
+   * does not jump, or for Unread move to the marker. Both happen only while the
+   * reader still owns the initiating control. If focus went to the menu, the
+   * composer or anything else while the request was in flight, the window loads
+   * behind that interaction and nothing is scrolled or focused.
+   */
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
-    anchorRef.current = null;
-    if (focusMarkerRef.current) {
-      focusMarkerRef.current = false;
+    const wantMarker = focusMarkerRef.current;
+    clearAnchor();
+    if (!anchor || anchor.lost) return;
+    const active = document.activeElement;
+    const idle = !active || active === document.body || !active.isConnected;
+    // Owned: still focused on the control; or nothing is focused and either the
+    // control was never focused (pointer press) or it was just removed by this commit.
+    const owned = active === anchor.el || (idle && (anchor.hadFocus ? !anchor.el.isConnected : true));
+    if (!owned) return;
+
+    if (wantMarker) {
       const marker = markerRef.current;
       if (marker) {
         marker.scrollIntoView({ block: 'start' });
@@ -344,14 +399,13 @@ export function ChannelHistory({
         return;
       }
     }
-    if (!anchor) return;
     if (anchor.el.isConnected) {
       const delta = anchor.el.getBoundingClientRect().top - anchor.top;
       if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+    } else if (anchor.hadFocus) {
+      statusRef.current?.focus({ preventScroll: true });
     }
-    const active = document.activeElement;
-    if (!active || active === document.body || !active.isConnected) statusRef.current?.focus({ preventScroll: true });
-  }, [win.page]);
+  }, [win.page, clearAnchor]);
 
   /* Acknowledgement -------------------------------------------------------- */
 
