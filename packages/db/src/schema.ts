@@ -917,7 +917,68 @@ export const joinRequests = pgTable(
   ],
 );
 
+export const taskQuestions = pgTable(
+  'task_questions',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id),
+    taskId: text('task_id')
+      .notNull()
+      .references(() => tasks.id),
+    channelId: text('channel_id')
+      .notNull()
+      .references(() => channels.id),
+    taskRevisionId: text('task_revision_id').notNull(),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: epochMs('created_at').notNull(),
+    input: jsonb('input').notNull(),
+  },
+  (table) => [
+    uniqueIndex('task_question_nonce').on(
+      table.projectId,
+      table.createdBy,
+      sql`(${table.input}->>'nonce')`,
+    ),
+    index('task_questions_page').on(table.projectId, table.taskId, table.createdAt, table.id),
+  ],
+);
+export const taskQuestionDecisions = pgTable(
+  'task_question_decisions',
+  {
+    id: text('id').primaryKey(),
+    questionId: text('question_id')
+      .notNull()
+      .references(() => taskQuestions.id),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id),
+    sequence: integer('sequence').notNull(),
+    recordedBy: text('recorded_by')
+      .notNull()
+      .references(() => users.id),
+    recordedAt: epochMs('recorded_at').notNull(),
+    disposition: text('disposition').notNull(),
+    answer: text('answer').notNull(),
+    input: jsonb('input').notNull(),
+    citation: jsonb('citation'),
+  },
+  (table) => [
+    unique().on(table.questionId, table.sequence),
+    uniqueIndex('task_question_decision_nonce').on(
+      table.questionId,
+      table.recordedBy,
+      sql`(${table.input}->>'nonce')`,
+    ),
+  ],
+);
+
 export const schema = {
+  taskQuestions,
+  taskQuestionDecisions,
   profileDetails,
   users,
   sessions,
@@ -976,6 +1037,8 @@ export const schema = {
 export const TENANT_TABLES = [
   'users',
   'profile_details',
+  'task_questions',
+  'task_question_decisions',
   'sessions',
   'session_recovery_fences',
   'organizations',

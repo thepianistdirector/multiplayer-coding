@@ -57,7 +57,6 @@ import {
   asEpoch,
   asEpochOrNull,
   assertChildVisibleByGuc,
-  isUniqueViolation,
   findProjectMember,
   loadPublicProfiles,
   loadProjectById,
@@ -333,29 +332,29 @@ export async function postMessage(
       deletedAt: null,
       nonce,
     };
-    try {
-      await tx.query(
-        `INSERT INTO messages (
-           id, project_id, channel_id, author_user_id, author_type, body, created_at, deleted_at, nonce
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [
-          message.id,
-          message.projectId,
-          message.channelId,
-          message.authorUserId,
-          message.authorType,
-          message.body,
-          message.createdAt,
-          message.deletedAt,
-          message.nonce,
-        ],
-      );
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        const raced = await findMessageByNonce(tx, channelId, nonce);
-        if (raced) return { message: raced, created: false };
-      }
-      throw error;
+    const inserted = await tx.query(
+      `INSERT INTO messages (
+         id, project_id, channel_id, author_user_id, author_type, body, created_at, deleted_at, nonce
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (channel_id, nonce) DO NOTHING RETURNING id`,
+      [
+        message.id,
+        message.projectId,
+        message.channelId,
+        message.authorUserId,
+        message.authorType,
+        message.body,
+        message.createdAt,
+        message.deletedAt,
+        message.nonce,
+      ],
+    );
+    if (inserted.rowCount === 0) {
+      // A concurrent winner commits before DO NOTHING completes. Read its saved
+      // message in a fresh statement without aborting this transaction.
+      const raced = await findMessageByNonce(tx, channelId, nonce);
+      if (raced) return { message: raced, created: false };
+      throw new DomainError('CONFLICT', 'Please try again');
     }
     return { message, created: true };
   });

@@ -526,13 +526,22 @@ export async function loadProjectWorkspace(
       members.map((member) => member.userId),
     );
     const viewer = await viewerPg(tx, viewerId);
-    const allProjects = await tx.query('SELECT * FROM projects ORDER BY created_at ASC, id ASC');
-    const rail: Project[] = [];
-    for (const raw of allProjects.rows as Record<string, unknown>[]) {
-      const item = mapProject(raw);
-      if (canEnumerateInSearch(await projectAccessFor(tx, item), viewer)) rail.push(item);
-      if (rail.length >= 8) break;
-    }
+    // Apply canEnumerateInSearch before the bound, in addition to the existing RLS.
+    // Public drafts never enumerate, even for their owner/admin. Private/unlisted
+    // projects still require the domain's owner, member, invite or admin access;
+    // organization-only RLS visibility does not grant domain enumeration.
+    const railRows = await tx.query(
+      `SELECT p.* FROM projects p
+       WHERE (p.visibility = 'PUBLIC' AND p.status <> 'DRAFT')
+          OR (p.visibility IN ('PRIVATE', 'UNLISTED') AND $1::text IS NOT NULL AND (
+            $2::boolean OR p.owner_user_id = $1
+            OR EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = $1)
+            OR has_matching_project_invite(p.id, 'MEMBER')
+          ))
+       ORDER BY p.created_at ASC, p.id ASC LIMIT 8`,
+      [viewerId, viewer.isPlatformAdmin === true],
+    );
+    const rail = (railRows.rows as Record<string, unknown>[]).map(mapProject);
     return {
       project,
       channels: channelRows.rows.map((channel) => ({ id: channel.id, name: channel.name })),

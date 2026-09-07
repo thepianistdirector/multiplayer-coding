@@ -1,3 +1,4 @@
+import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, TaskQuestionView, TaskQuestionDecisionView, QuestionPage, QuestionPageQuery } from './task-questions.js';
 import type { ContactEmailService } from './contact-email.js';
 import type { FeedbackInput, FeedbackContext, FeedbackResult } from './feedback.js';
 import type { OrganizationDetailsPatch } from './organization-details.js';
@@ -127,12 +128,42 @@ export interface MemorySnapshot {
 }
 
 export interface AppContract {
+  createTaskQuestion(
+    actorId: string,
+    projectSlug: string,
+    input: CreateTaskQuestionInput,
+  ): Promise<TaskQuestionView>;
+  getTaskQuestion(
+    projectSlug: string,
+    questionId: string,
+    viewerId: string | null,
+  ): Promise<TaskQuestionView>;
+  listTaskQuestions(
+    projectSlug: string,
+    taskId: string,
+    viewerId: string | null,
+    query?: QuestionPageQuery,
+  ): Promise<QuestionPage<TaskQuestionView>>;
+  recordTaskQuestionDecision(
+    actorId: string,
+    projectSlug: string,
+    questionId: string,
+    input: RecordTaskQuestionDecisionInput,
+  ): Promise<{ recorded: TaskQuestionDecisionView; question: TaskQuestionView }>;
+  listTaskQuestionDecisions(
+    projectSlug: string,
+    questionId: string,
+    viewerId: string | null,
+    query?: QuestionPageQuery,
+  ): Promise<QuestionPage<TaskQuestionDecisionView>>;
+
   /** Trusted host-only webhook service; never expose through unsigned user or MCP transport. */
   contactEmail?: ContactEmailService | undefined;
   feedbackAvailable(): boolean;
   /** Host must derive context from its trusted proxy boundary, never request JSON. */
   submitFeedback(input: FeedbackInput, context: FeedbackContext): Promise<FeedbackResult>;
   getFeedbackStatus(nonce: string): Promise<FeedbackResult>;
+
   createStagedProjectMedia(actorId: string, input: CreateStagedProjectMediaInput): Promise<StagedProjectMedia>;
   listStagedProjectMedia(actorId: string): Promise<StagedProjectMedia[]>;
   listProjectMedia(slug: string, viewerId: string | null): Promise<ProjectMedia[]>;
