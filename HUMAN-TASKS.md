@@ -6,7 +6,7 @@
 
 The full objective remains unfinished in task 01a07519-9ad7-7343-b729-80e83a894f0f. Original authority window: September6,2026 05:03:44–13:03:44UTC, explicitly extended by four hours to17:03:44UTC. After a fresh continuation, Lucas authorized “5 more hours from now on”: the earlier renewed window was **17:43:24–22:43:24 UTC on September6**, preserving the original timeline. The native goal was observed ACTIVE again at22:44:23UTC; it remains unfinished. All further work and communication in English. Mutable engineering disposition is .planning/STATE.md.
 
-Current release: R30 is deployed on tanduna.com from reviewed PR13/main2e5669e6. Its18 hydration/63 public/6 anonymous/14 beta-copy checks pass;0049 is applied and historical production counts are unchanged. See `.planning/STATE.md` and `docs/handoffs/remote-review/20260907-r30-production-release.md`. The Mac R29 launch kit below contains the corrected beta promise; the remote R27 ZIP is historical.
+Current release: R31 is deployed on tanduna.com from reviewed PR15/maina9397a0. Public task Roadmap navigation and exact Markdown downloads pass at1440/390/320, with18hydration/63public/6anonymous/14beta-copy regressions and unchanged0049/counts. See `docs/handoffs/remote-review/20260907-r31-production-release.md`. Lucas's latest engineering priority is measured page/navigation performance; implementation is underway with no added status copy. Hosted authenticated journeys and fullv1 remain unfinished.
 
 ## Launch publication — Lucas only
 
