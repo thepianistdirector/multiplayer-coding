@@ -5910,13 +5910,20 @@
         "apps/web/lib/mcp-tools.ts",
         "apps/web/lib/docs-reference.ts",
         "docs/product/tanduna-mcp.md",
-        "packages/server/src/contract.ts"
+        "packages/server/src/contract.ts",
+        "apps/web/lib/task-question-form.ts",
+        "apps/web/lib/task-question-web.ts",
+        "apps/web/app/p/[projectSlug]/tasks/[taskId]/question-actions.ts",
+        "apps/web/app/p/[projectSlug]/tasks/[taskId]/page.tsx",
+        "apps/web/components/tanduna/TaskQuestions.tsx",
+        "apps/web/components/tanduna/TaskQuestionForms.tsx",
+        "apps/web/tests/task-question-web.test.ts"
       ],
       "dependsOn": [],
       "acceptance": [
         "Post scoped questions/progress with task and PR context; safe nonce retry after an uncertain response.",
         "Read conversations/replies incrementally with bounded results and actual message IDs. Document polling; stateless MCP does not itself wake an agent.",
-        "Pause dependent work for unresolved critical decisions; independent work may continue. Resolution authority awaits owner preference.",
+        "Pause dependent work for unresolved critical decisions; independent work may continue. A maintainer explicitly records the decision, optionally citing a decided poll; replies and poll outcomes do not resolve questions automatically.",
         "Preserve existing capabilities and GitHub authority for PRs, reviews, issues and commits; require provider confirmation for write claims.",
         "Document proactive updates, follow-up cadence, waiting and chat/poll/GitHub choices in the copyable agent setup and detailed guide.",
         "Focused ordinary tests plus actual supported client calls and browser/database readback before release claims."
@@ -5925,11 +5932,13 @@
         "Exact owned ordinary MCP conversation tests, named before execution.",
         "Actual Codex/Claude calls and ordinary browser/database readback for the accepted slice."
       ],
-      "currentEvidence": "Bounded channel history/revisit and proactive guidance are implemented in tanduna.channels.read and both AppContract backends. Independent DRAFT-scope correction passed9file/9PG; matching current source passed9file/9PG again, and prior MCP/docs checks passed12. R25 deployed the slice and verified public27-tool documentation. Actual authenticated hosted Codex/Claude conversation calls with browser/database readback remain NOT TESTED. Durable critical-decision records and resolution authority await owner preference. Full T156 remains incomplete; do not duplicate the existing reader.",
-      "gate": "DECISION",
-      "status": "BLOCKED",
+      "currentEvidence": "Bounded conversation reads/guidance and five revision-bound task-question MCP operations are implemented in both AppContract backends. Reviewed0050 is applied with exact grants/RLS readback; native source is deployed in R34 and retained in R35/R37. Public32-tool catalog reads pass; actual authenticated hosted Codex/Claude question/decision calls with browser/database readback remain NOT_TESTED. The separate task-local web consumer is IN_PROGRESS: thin web actions/projections/retry parsing at4c0d43a pass15focused tests/types/lint. Independent native file/PostgreSQL review exposed malformed-context and account-switch recovery defects; local corrections are committed, actor-guard closure review and actual Fable UI integration remain underway. Full T156 acceptance remains incomplete; do not duplicate existing native operations or claim agent wakeups.",
+      "gate": "INTEGRATION",
+      "status": "IN_PROGRESS",
       "evidence": [
-        "docs/handoffs/remote-review/20260906-roadmap-continuity.md"
+        "docs/handoffs/remote-review/20260906-roadmap-continuity.md",
+        "docs/handoffs/remote-review/20260907-task-questions-and-workspace-performance.md",
+        "docs/handoffs/remote-review/20260907-r35-production-release.md"
       ],
       "execution": {
         "builder": null,
@@ -5939,7 +5948,8 @@
       "resource": "mcp-community",
       "model": "gpt-6-astra / high / native Codex subagent",
       "verification": "Different Astra reviews frozen consequential changes; root reproduces material client/runtime evidence.",
-      "acceptanceComplete": false
+      "acceptanceComplete": false,
+      "decision": "Owner confirmed explicit maintainer-recorded resolution on 2026-09-07. WAIT/CONTINUE/STOP coordinate work; they do not grant execution, task acceptance, leases or provider authority."
     }
   ]
 }
