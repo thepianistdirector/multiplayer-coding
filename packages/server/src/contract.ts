@@ -1,3 +1,5 @@
+import type { ContactEmailService } from './contact-email.js';
+import type { FeedbackInput, FeedbackContext, FeedbackResult } from './feedback.js';
 import type { OrganizationDetailsPatch } from './organization-details.js';
 import type { ProfileDetailsPatch } from './profile-details.js';
 import type { ChannelConversationPage, ChannelConversationQuery } from './channel-conversation.js';
@@ -125,6 +127,12 @@ export interface MemorySnapshot {
 }
 
 export interface AppContract {
+  /** Trusted host-only webhook service; never expose through unsigned user or MCP transport. */
+  contactEmail?: ContactEmailService | undefined;
+  feedbackAvailable(): boolean;
+  /** Host must derive context from its trusted proxy boundary, never request JSON. */
+  submitFeedback(input: FeedbackInput, context: FeedbackContext): Promise<FeedbackResult>;
+  getFeedbackStatus(nonce: string): Promise<FeedbackResult>;
   createStagedProjectMedia(actorId: string, input: CreateStagedProjectMediaInput): Promise<StagedProjectMedia>;
   listStagedProjectMedia(actorId: string): Promise<StagedProjectMedia[]>;
   listProjectMedia(slug: string, viewerId: string | null): Promise<ProjectMedia[]>;

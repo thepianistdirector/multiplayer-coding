@@ -1,3 +1,6 @@
+import * as feedback from './feedback.js';
+import { fileFeedbackStore } from './feedback-file.js';
+import { feedbackAdapterFromEnv } from './feedback-adapter.js';
 import { organizationDetails, updateOrganizationDetails, type OrganizationDetailsPatch } from './organization-details.js';
 import { updateProfile, type ProfileDetailsPatch } from './profile-details.js';
 import * as channelConversation from './channel-conversation.js';
@@ -133,6 +136,7 @@ import {
 import { requireClaimablePublicationState, applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
 
 export interface AppAdapters {
+  feedback?: feedback.FeedbackAdapter | undefined;
   taskPlanningEvidence?: import('./task-planning-requirements.js').TaskPlanningEvidenceAdapter;
   taskPublicationReview?: TaskPublicationReviewAdapter;
   taskPublicationReviewRecovery?: TaskPublicationReviewRecovery;
@@ -154,6 +158,7 @@ export function defaultAdapters(): AppAdapters {
     throw new Error('Live email delivery adapter is not configured');
   }
   return {
+    feedback: feedbackAdapterFromEnv(),
     github: createGitHubAdapter({ mode: 'mock', ...(githubWebhookSecret ? { webhookSecret: githubWebhookSecret } : {}) }),
     githubConnection: sourceControl.createDisabledGitHubConnectionAdapter(),
     billing: createBillingAdapter({ mode: 'mock', ...(billingWebhookSecret ? { webhookSecret: billingWebhookSecret } : {}) }),
@@ -175,6 +180,9 @@ export function defaultAdapters(): AppAdapters {
 }
 
 export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeeding {
+  feedbackAvailable(): boolean { return this.adapters.feedback !== undefined; }
+  submitFeedback(input: feedback.FeedbackInput, context: feedback.FeedbackContext) { return feedback.submitFeedback(fileFeedbackStore(this), this.adapters.feedback, input, context); }
+  getFeedbackStatus(nonce: string) { return feedback.getFeedbackStatus(fileFeedbackStore(this), this.adapters.feedback, nonce); }
   async createStagedProjectMedia(actorId: string, input: CreateStagedProjectMediaInput): Promise<StagedProjectMedia> { return projectMedia.createStagedProjectMedia(this, actorId, input); }
   async listStagedProjectMedia(actorId: string): Promise<StagedProjectMedia[]> { return projectMedia.listStagedProjectMedia(this, actorId); }
   async listProjectMedia(slug: string, viewerId: string | null): Promise<ProjectMedia[]> { return projectMedia.listProjectMedia(this, slug, viewerId); }

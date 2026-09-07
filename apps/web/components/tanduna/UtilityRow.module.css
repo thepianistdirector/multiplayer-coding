@@ -1,0 +1,16 @@
+/* Normal-flow utility row after page content; the layout wraps it in .td-wrap for side spacing.
+   Moved from FeedbackForm.module.css (.row) in R8 so the Email link and Feedback button share it. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0 24px;
+  min-width: 0;
+}
+@media print {
+  .row {
+    display: none;
+  }
+}

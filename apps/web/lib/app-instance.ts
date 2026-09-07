@@ -2,6 +2,13 @@ import path from 'node:path';
 import { loadConfig, type AppConfig } from '@multiplayer/config';
 import {
   createAnalyticsAdapter,
+  contactEmailConfigFromEnv,
+  createContactEmailService,
+  createResendContactProvider,
+  createPgContactEmailStore,
+  PgApp,
+  feedbackAdapterFromEnv,
+  type FeedbackAdapter,
   githubConnectionAdapterFromEnv,
   taskPlanningEvidenceAdapterFromEnv,
   type GitHubConnectionAdapter,
@@ -20,7 +27,7 @@ const DATA_FILE = path.resolve(process.cwd(), process.env.DATA_DIR ?? '../../.da
 const globalForApp = globalThis as unknown as { __mpApp?: Promise<AppContract> };
 
 export interface AnalyticsRuntimeApp extends AppContract {
-  adapters: { analytics?: AnalyticsAdapter; githubConnection?: GitHubConnectionAdapter; taskPlanningEvidence?: TaskPlanningEvidenceAdapter };
+  adapters: { analytics?: AnalyticsAdapter; githubConnection?: GitHubConnectionAdapter; taskPlanningEvidence?: TaskPlanningEvidenceAdapter; feedback?: FeedbackAdapter | undefined };
 }
 
 export interface AppRuntimeFactories {
@@ -67,8 +74,21 @@ export async function createConfiguredAppRuntime(
     app = await factories.createFileBackedApp(resolveDataFile(env, cwd));
   }
 
+  const contact = contactEmailConfigFromEnv(env);
+  if (contact) {
+    if (!(app instanceof PgApp)) throw new Error('Contact forwarding requires PostgreSQL');
+    app.contactEmail = createContactEmailService(
+      createPgContactEmailStore(app.servicePool),
+      createResendContactProvider(contact.apiKey),
+      contact.destination,
+    );
+  } else delete app.contactEmail;
+
   app.adapters.analytics = analytics;
   app.adapters.githubConnection = githubConnection;
+  const feedback = feedbackAdapterFromEnv(env);
+  if (feedback) app.adapters.feedback = feedback;
+  else delete app.adapters.feedback;
   const planningEvidence = taskPlanningEvidenceAdapterFromEnv(env, githubConnection);
   if (planningEvidence) app.adapters.taskPlanningEvidence = planningEvidence;
   else delete app.adapters.taskPlanningEvidence;
