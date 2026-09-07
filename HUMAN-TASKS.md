@@ -2,11 +2,11 @@
 
 **Current authorized window: September6 22:49:33UTC to September7 03:49:33UTC.** Lucas explicitly renewed for “5 more hours.” Preserve earlier windows as history. Essential-only one-word status/navigation additions and English remain binding.
 
-**Current beta decision:** Everyone may create unlimited public and private projects for free during beta. Local implementation and verification are in progress; production remainsR29 until the release evidence says otherwise. Existing public grandfathering and after-beta pricing remain unchanged. PR12 is merged to main4759204 with all16checks passed; no openPRs at its23:29:03readback. Its bounded backend reads await deployment.
+**Current beta decision:** Everyone may create unlimited public and private projects for free during beta. Reviewed R30/0049 is deployed and public copy/native operator checks pass. Existing public grandfathering and after-beta prices are unchanged. Hosted authenticated creation and actual application-role production RLS remain NOT TESTED; the management connector cannot assume those roles. PR13 is merged to main2e5669e6 with all16checks passing. PR12 bounded backend reads are deployed but await a UI consumer.
 
 The full objective remains unfinished in task 01a07519-9ad7-7343-b729-80e83a894f0f. Original authority window: September6,2026 05:03:44–13:03:44UTC, explicitly extended by four hours to17:03:44UTC. After a fresh continuation, Lucas authorized “5 more hours from now on”: the earlier renewed window was **17:43:24–22:43:24 UTC on September6**, preserving the original timeline. The native goal was observed ACTIVE again at22:44:23UTC; it remains unfinished. All further work and communication in English. Mutable engineering disposition is .planning/STATE.md.
 
-Current release: R29 is deployed on tanduna.com from reviewed PR10/mainace1a72. Its18 hydration/63 public/6 anonymous route checks pass;0048 and production content are unchanged. Organization project creation and recovery are deployed, with authenticated hosted writes and full v1 still unfinished. See `.planning/STATE.md` and `docs/handoffs/remote-review/20260906-r29-production-release.md`. The R27 launch ZIP below remains the reviewed publication asset.
+Current release: R30 is deployed on tanduna.com from reviewed PR13/main2e5669e6. Its18 hydration/63 public/6 anonymous/14 beta-copy checks pass;0049 is applied and historical production counts are unchanged. See `.planning/STATE.md` and `docs/handoffs/remote-review/20260907-r30-production-release.md`. The Mac R29 launch kit below contains the corrected beta promise; the remote R27 ZIP is historical.
 
 ## Launch publication — Lucas only
 
