@@ -23,10 +23,11 @@ export default async function ProjectLayout({
   const user = await currentActor();
   const app = await getApp();
   // Private, forbidden and missing projects collapse to the same 404 before anything renders.
-  const { project, channels, rail } = await loadOrNotFound(() =>
+  const { project, channels, members, rail } = await loadOrNotFound(() =>
     loadProjectWorkspace(app, projectSlug, user?.id ?? null),
   );
-  const unread = user ? await loadOrNotFound(() => app.listChannelUnread(project.slug, user.id)) : null;
+  const unread = user && members.some((member) => member.userId === user.id)
+    ? await loadOrNotFound(() => app.listChannelUnread(project.slug, user.id)) : null;
   const counts = new Map(unread?.channels.map(({ channel, readState }) => [channel.id, readState?.unreadCount ?? 0]));
   const navigationChannels = channels.map((channel) => ({ ...channel, unreadCount: counts.get(channel.id) ?? 0 }));
   const yourProjects = user ? await listActorProjects(app, user.id) : undefined;
