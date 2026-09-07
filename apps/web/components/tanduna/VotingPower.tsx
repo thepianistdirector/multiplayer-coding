@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { PollVoterSnapshot, PollWeightPolicy, ProjectRole } from '@multiplayer/domain';
+import type { PollWeightPolicy, ProjectRole } from '@multiplayer/domain';
 import type { PollPhase } from './PollOptions';
-import type { PollStandingState } from './PollPolicy';
+import type { PollStandingState, PollVoterEntryDisplay } from './PollPolicy';
 import { roleLabel } from './labels';
 
 type Part = { key: 'base' | 'role' | 'tenure' | 'contribution'; label: string; value: number; note?: string | undefined };
@@ -13,7 +13,7 @@ type Part = { key: 'base' | 'role' | 'tenure' | 'contribution'; label: string; v
  * policy and the tenure part is left as "when voting opens".
  */
 function partsFor(input: {
-  entry: PollVoterSnapshot | null;
+  entry: PollVoterEntryDisplay | null;
   policy: PollWeightPolicy;
   role: string | null;
   equal: boolean;
