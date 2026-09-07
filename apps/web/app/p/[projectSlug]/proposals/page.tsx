@@ -9,6 +9,7 @@ import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import { isEqualWeightPolicy } from '../../../../lib/poll-form';
+import { PROPOSAL_LIST_ORIENTATION } from '../../../../lib/proposal-presentation';
 import { listProjectProposals, type ProposalSummary } from '../../../../lib/scoped';
 
 type View = 'open' | 'settled' | 'all';
@@ -124,6 +125,7 @@ export default async function ProposalsPage({
         <ContentTitle
           title="Proposals"
           count={proposals.length}
+          sub={proposals.length > 0 ? PROPOSAL_LIST_ORIENTATION : undefined}
         />
 
         <div className="mt-6">

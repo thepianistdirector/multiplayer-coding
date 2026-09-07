@@ -15,7 +15,7 @@ if (compressed.length > 2_000_000) throw new Error('Workspace archive exceeds si
 const entries = JSON.parse(gunzipSync(compressed, { maxOutputLength: 8_000_000 }).toString('utf8'));
 if (!Array.isArray(entries) || entries.length > 1000) throw new Error('Invalid workspace archive');
 for (const entry of entries) {
-  if (!safePath(entry.path) || !entry.path.startsWith('packages/') || seen.has(entry.path) ||
+  if (!safePath(entry.path) || !(entry.path.startsWith('packages/') || entry.path.startsWith('lib/')) || seen.has(entry.path) ||
       typeof entry.base64 !== 'string' || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(entry.base64)) {
     throw new Error('Invalid workspace source entry');
   }

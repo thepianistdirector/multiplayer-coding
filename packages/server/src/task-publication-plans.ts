@@ -119,8 +119,29 @@ export interface PublishedTaskPlanTaskRequest {
   pageSize?: number;
   cursor?: string;
 }
+/** Exact saved display fields, excluding provider transcripts and review control metadata.
+ * Historical review text/findings have no universal byte limit; this is one
+ * selected publication's display projection, not a fixed-size transport promise.
+ */
+export interface PublishedPlanReadDisplay {
+  snapshotHash: string;
+  review: {
+    summary: string;
+    limitations: string[];
+    findings: { taskId: string | null; severity: 'blocking' | 'advisory'; detail: string }[];
+  };
+}
+export interface FrozenTaskReference {
+  taskId: string;
+  title: string;
+  /** Absolute one-based position in this publication, never the current task order. */
+  position: number;
+}
 export interface PublishedTaskPlanTaskPage {
   plan: PublishedTaskPlanHeader;
+  display: PublishedPlanReadDisplay;
+  /** Only page prerequisites and review-finding task IDs that exist in this snapshot. */
+  references: FrozenTaskReference[];
   /** Exact saved items, not current task rows or a partial review request. */
   tasks: { position: number; task: TaskPublication['request']['snapshot']['tasks'][number] }[];
   page: { size: number; nextCursor: string | null; reset: boolean };
@@ -243,6 +264,34 @@ export async function listPublishedTaskPlanHeaders(
     reset: Boolean(input.cursor && !cursor),
   };
 }
+function publicationDisplay(publication: TaskPublication): PublishedPlanReadDisplay {
+  const review = publication.review;
+  if (review.status !== 'PASSED') throw new DomainError('NOT_FOUND', 'Task publication not found');
+  return {
+    snapshotHash: publication.request.snapshotHash,
+    review: {
+      summary: review.summary,
+      limitations: [...review.limitations],
+      findings: review.findings.map(({ taskId, severity, detail }) => ({
+        taskId,
+        severity,
+        detail,
+      })),
+    },
+  };
+}
+/** Keep IDs deduplicated; an absent historical reference deliberately stays absent. */
+export function wantedFrozenTaskIds(
+  tasks: PublishedTaskPlanTaskPage['tasks'],
+  display: PublishedPlanReadDisplay,
+): string[] {
+  return [
+    ...new Set([
+      ...tasks.flatMap(({ task }) => task.dependsOnTaskIds),
+      ...display.review.findings.flatMap(({ taskId }) => (taskId === null ? [] : [taskId])),
+    ]),
+  ];
+}
 export async function getPublishedTaskPlanTaskPage(
   app: MultiplayerApp,
   slug: string,
@@ -274,8 +323,18 @@ export async function getPublishedTaskPlanTaskPage(
   const tasks = structuredClone(publication.request.snapshot.tasks.slice(start, start + size)).map(
     (task, index) => ({ position: start + index + 1, task }),
   );
+  const display = publicationDisplay(publication);
+  const wanted = new Set(wantedFrozenTaskIds(tasks, display));
+  const references: FrozenTaskReference[] = [];
+  if (wanted.size)
+    publication.request.snapshot.tasks.forEach((task, index) => {
+      if (wanted.has(task.taskId))
+        references.push({ taskId: task.taskId, title: task.fields.title, position: index + 1 });
+    });
   return {
     plan,
+    display,
+    references,
     tasks,
     page: publishedTaskNavigation(
       plan,

@@ -269,6 +269,13 @@ function displayWave(wave: BackendWave): TaskPlanDisplayWave {
   return { id: wave.id, name: wave.name };
 }
 
+/*
+ * Per-item projections for the bounded page view (`published-task-plan-page.ts`).
+ * They are the same field picks the full snapshot projection below uses, exported
+ * so one page of frozen items is projected without forging a whole snapshot.
+ */
+export { displayTask as taskPlanDisplayTask, displayWavedTask as taskPlanDisplayWavedTask, displayPlannedTask as taskPlanDisplayPlannedTask };
+
 /** Rendered task and wave data only; approval text, project id and revision ids stay on the server. */
 export function taskPlanDisplaySnapshot(snapshot: BackendSnapshot): TaskPlanDisplaySnapshot {
   switch (snapshot.schemaVersion) {

@@ -166,7 +166,7 @@ export function planRelease(reader, YAML, assetManifest = readBundledAssets()) {
   for (const name of [...mapped.map(row => row.destination), ...CONFIGURATION].sort()) {
     const bytes = flat.get(name);
     if (assetPaths.has(name)) continue;
-    if (name.startsWith('packages/')) workspace.push({ path: name, base64: bytes.toString('base64') });
+    if (name.startsWith('packages/') || name.startsWith('lib/')) workspace.push({ path: name, base64: bytes.toString('base64') });
     else packed.set(name, bytes);
   }
   const workspaceJson = JSON.stringify(workspace);
@@ -179,7 +179,7 @@ export function planRelease(reader, YAML, assetManifest = readBundledAssets()) {
   // Reconstruct the actual archive/inline transfer in memory and compare every selected committed source.
   const reconstructed = new Map(files.map(file => [file.file.slice(9), Buffer.from(file.data, 'base64')]));
   for (const entry of JSON.parse(gunzipSync(reconstructed.get('workspace-sources.json.gz'), { maxOutputLength: LIMITS.expanded }).toString())) {
-    assert(safeSource(entry.path) && entry.path.startsWith('packages/'));
+    assert(safeSource(entry.path) && (entry.path.startsWith('packages/') || entry.path.startsWith('lib/')));
     reconstructed.set(entry.path, Buffer.from(entry.base64, 'base64'));
   }
   for (const row of mapped) {
@@ -216,6 +216,7 @@ export function baselineDelta(reader, mapped, baseline = DEPLOYED_R24) {
     let disposition = status === 'D' ? 'deleted committed source' : sourceSet.has(source) ? 'mapped exact source' : config.has(source) ? 'documented configuration transformation' :
       /\/tests?\//.test(source) ? 'test excluded' : source.endsWith('.sql') ? 'external migration excluded' :
       /^(?:docs|\.planning)\//.test(source) || /^[^/]+\.md$/.test(source) ? 'repository documentation excluded' : source.startsWith('scripts/release/') ? 'local release tooling excluded' :
+      source === '.env.example' ? 'documented environment placeholders excluded' :
       presentation.has(source) ? 'separate investor presentation excluded' : source === historicalFixture ? 'historical deterministic runner fixture excluded' :
       source === '.github/workflows/ci.yml' ? 'repository CI workflow excluded' :
       nonWebRuntime.has(source) ? 'reviewed edge or Rust surface excluded from web deployment' : null;

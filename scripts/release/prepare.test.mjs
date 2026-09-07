@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { committedReader, loadYaml, planRelease, prepareRelease, validateOutput, assertTransferLimits, baselineDelta } from './prepare-lib.mjs';
 
 const sourceRepo = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -108,8 +109,10 @@ test('clean committed tree packages the full dependency closure and all five tra
   assert.equal(fs.readFileSync(path.join(root, 'tailwind.config.ts'), 'utf8'), "export default {content:['./packages/ui/src/**/*.tsx']};\n");
   const archive = JSON.parse(gunzipSync(fs.readFileSync(path.join(root, 'workspace-sources.json.gz'))));
   assert(archive.some(row => row.path === 'packages/domain/src/index.ts'));
+  assert(archive.some(row => row.path === 'lib/runtime.ts'));
+  assert(!fs.existsSync(path.join(root, 'lib/runtime.ts')));
   for (const row of report.sourceUnchanged) {
-    const actual = row.destination.startsWith('packages/') ? Buffer.from(archive.find(item => item.path === row.destination).base64, 'base64') :
+    const actual = (row.destination.startsWith('packages/') || row.destination.startsWith('lib/')) ? Buffer.from(archive.find(item => item.path === row.destination).base64, 'base64') :
       row.destination.startsWith('public/project-references/') ? execFileSync('git', ['show', `${commit}:${row.source}`], { cwd: repo, maxBuffer: 4_000_000 }) : fs.readFileSync(path.join(root, row.destination));
     assert(actual.equals(execFileSync('git', ['show', `${commit}:${row.source}`], { cwd: repo, maxBuffer: 4_000_000 })));
   }
@@ -195,7 +198,7 @@ test('replacement refs cannot substitute another tree for the requested commit',
     assert.match(fixtureGit('show', `${commit}:apps/web/lib/runtime.ts`), /substituted/);
     const report = prepareRelease({ cwd: repo, commit, out: output('replacement') });
     assert.equal(report.commit, commit);
-    assert.equal(fs.readFileSync(path.join(output('replacement'), 'packed/apps/web/lib/runtime.ts'), 'utf8'),
+    assert.equal(Buffer.from(JSON.parse(gunzipSync(fs.readFileSync(path.join(output('replacement'), 'packed/apps/web/workspace-sources.json.gz')))).find(row => row.path === 'lib/runtime.ts').base64, 'base64').toString('utf8'),
       fixtureGit('--no-replace-objects', 'show', `${commit}:apps/web/lib/runtime.ts`));
     assert(fs.readFileSync(path.join(output('replacement'), 'upload.files.json')).equals(fs.readFileSync(path.join(output('clean'), 'upload.files.json'))));
   } finally { fixtureGit('replace', '-d', commit); }
@@ -217,5 +220,77 @@ test('missing historical baseline cannot silently omit new web or selected-packa
       fixtureGit('add', '--', source);
       fixtureGit('commit', '-m', 'Remove synthetic unsupported runtime input');
     }
+  }
+});
+
+function materializerFixture(name, entries) {
+  const directory = output(name); fs.mkdirSync(directory);
+  fs.copyFileSync(new URL('./materialize-workspace.mjs', import.meta.url), path.join(directory, 'materialize-workspace.mjs'));
+  fs.writeFileSync(path.join(directory, 'workspace-sources.json.gz'), gzipSync(JSON.stringify(entries)));
+  // The materializer verifies PNG signatures, byte lengths and digests. These are
+  // synthetic bytes for that contract, not an image-decoding or provider test.
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  const metadata = assets.map(asset => ({ ...asset, size: png.length, sha256: createHash('sha256').update(png).digest('hex') }));
+  fs.writeFileSync(path.join(directory, 'static-assets.json'), JSON.stringify(metadata));
+  fs.writeFileSync(path.join(directory, 'mock-fetch.mjs'), `
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+const metadata = JSON.parse(fs.readFileSync(new URL('./static-assets.json', import.meta.url)));
+const expected = new Set(metadata.map(asset => asset.url));
+globalThis.fetch = async (url, options) => {
+  assert(expected.has(url));
+  assert.equal(options.method, 'GET'); assert.equal(options.redirect, 'error'); assert.equal(options.credentials, 'omit');
+  fs.appendFileSync(new URL('./fetch-calls.jsonl', import.meta.url), JSON.stringify(url) + '\\n');
+  const response = new Response(Uint8Array.from([137,80,78,71,13,10,26,10]), { headers: { 'content-type': 'image/png', 'content-length': '8' } });
+  Object.defineProperty(response, 'url', { value: url });
+  return response;
+};
+`);
+  const result = spawnSync(process.execPath, ['--import', path.join(directory, 'mock-fetch.mjs'), path.join(directory, 'materialize-workspace.mjs')], {
+    cwd: directory, encoding: 'utf8', timeout: 10_000, env: { PATH: process.env.PATH },
+  });
+  return { directory, result, png };
+}
+
+test('actual materializer restores lib and packages byte-exactly using only injected asset responses', () => {
+  const sources = new Map([['lib/nested/runtime.ts', Buffer.from('export const value = "preserved \\u0000 bytes";\n')], ['packages/server/src/index.ts', Buffer.from('export const server = true;\n')]]);
+  const { directory, result, png } = materializerFixture('materializer-allowed', [...sources].map(([name, bytes]) => ({ path: name, base64: bytes.toString('base64') })));
+  assert.equal(result.status, 0, result.stderr);
+  for (const [name, bytes] of sources) assert(fs.readFileSync(path.join(directory, name)).equals(bytes));
+  for (const asset of assets) assert(fs.readFileSync(path.join(directory, asset.path)).equals(png));
+  const calls = fs.readFileSync(path.join(directory, 'fetch-calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(calls.length, 14); assert.equal(new Set(calls).size, 14);
+  assert.match(result.stdout, /Restored 2 workspace sources and 14 verified static PNGs/);
+});
+
+test('actual materializer rejects traversal, unrelated prefixes and forbidden lib paths before any fetch', () => {
+  const invalid = ['lib/../escape.ts', '../escape.ts', '/lib/escape.ts', 'lib\\escape.ts', 'library/runtime.ts', 'app/page.tsx', 'components/View.tsx', 'lib/.env.local', 'lib/node_modules/index.ts', 'lib/tests/check.ts', 'lib/query.sql'];
+  for (const [index, name] of invalid.entries()) {
+    const { directory, result } = materializerFixture('materializer-invalid-' + index, [{ path: name, base64: Buffer.from('must not write').toString('base64') }]);
+    assert.notEqual(result.status, 0, name);
+    assert.match(result.stderr, /Invalid workspace source entry/, name);
+    assert(!fs.existsSync(path.join(directory, 'fetch-calls.jsonl')), 'Invalid archive must not start a fetch: ' + name);
+    assert(!fs.existsSync(path.join(directory, 'public')), 'Invalid archive must not write assets');
+  }
+  assert(!fs.existsSync(output('escape.ts')));
+});
+
+
+test('historical comparison excludes only exact environment example, not local environment siblings', () => {
+  const local = path.join(sandbox, 'environment-history'); fs.mkdirSync(local);
+  const localGit = (...args) => execFileSync('git', ['-c', 'user.name=Release Tool Fixture', '-c', 'user.email=release-fixture@example.invalid', ...args], { cwd: local, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  localGit('-c', 'init.defaultBranch=fixture', 'init'); localGit('commit', '--allow-empty', '-m', 'Synthetic baseline');
+  const baseline = localGit('rev-parse', 'HEAD').trim();
+  fs.writeFileSync(path.join(local, '.env.example'), 'EXAMPLE_SETTING=placeholder\n');
+  localGit('add', '.env.example'); localGit('commit', '-m', 'Synthetic example documentation');
+  const example = localGit('rev-parse', 'HEAD').trim();
+  const comparison = baselineDelta(committedReader(local, example), [], baseline);
+  assert.deepEqual(comparison.changes, [{ status: 'A', source: '.env.example', disposition: 'documented environment placeholders excluded' }]);
+  for (const name of ['.env.local', '.env', '.env.example.local']) {
+    fs.writeFileSync(path.join(local, name), 'SYNTHETIC_FORBIDDEN_SETTING=excluded\n');
+    localGit('add', name); localGit('commit', '-m', 'Synthetic forbidden sibling');
+    const candidate = localGit('rev-parse', 'HEAD').trim();
+    assert.throws(() => baselineDelta(committedReader(local, candidate), [], example), error => error.message.includes('Unaccounted committed delta from optional R24 baseline: ' + name));
+    fs.unlinkSync(path.join(local, name)); localGit('add', name); localGit('commit', '-m', 'Remove synthetic sibling');
   }
 });
