@@ -56,10 +56,16 @@ export function ModelChips({ requirement, max = 2 }: { requirement: TaskModelReq
   );
 }
 
-/** The requirement in full: every allowed model on its own row, then the note. */
+/**
+ * The requirement in full: every allowed model on its own row, then the note.
+ * The single column is `minmax(0, 1fr)` and the wrapper is `min-w-0` so the
+ * list and note size to their container, not to their min-content; an unbroken
+ * saved reference in the note wraps (`overflow-wrap: anywhere` is inherited)
+ * instead of widening the roadmap. Nothing is clipped or shortened.
+ */
 export function ModelRequirementList({ requirement }: { requirement: TaskModelRequirement }) {
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 [overflow-wrap:anywhere]">
       <ul className="td-model-list">
         {requirement.allowed.map((option, index) => (
           <li key={`${index}:${option.provider}:${option.model}`}>
