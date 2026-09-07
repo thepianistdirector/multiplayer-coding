@@ -85,18 +85,17 @@ function exactPublicConfig(value) {
   return value;
 }
 
-async function hiddenQuestion(prompt) {
-  process.stdout.write(prompt);
+export async function hiddenQuestion(prompt) {
   const previousRawMode = process.stdin.isRaw;
-  process.stdin.setEncoding('utf8');
-  process.stdin.setRawMode(true);
-  process.stdin.resume();
   let answer = '';
+  let cleanup = () => {};
   try {
+    process.stdin.setRawMode(true);
+    process.stdin.setEncoding('utf8');
     return await new Promise((resolve, reject) => {
       const onData = (value) => {
         for (const character of value) {
-          if (character === '\u0003') {
+          if (character === '\u0003' || character === '\u0004') {
             process.stdout.write('\n');
             cleanup();
             reject(new Error('Login cancelled'));
@@ -115,10 +114,23 @@ async function hiddenQuestion(prompt) {
           if (character >= ' ') answer += character;
         }
       };
-      const cleanup = () => process.stdin.off('data', onData);
+      const onEnd = () => {
+        cleanup();
+        reject(new Error('Login cancelled'));
+      };
+      cleanup = () => {
+        process.stdin.off('data', onData);
+        process.stdin.off('end', onEnd);
+      };
       process.stdin.on('data', onData);
+      process.stdin.once('end', onEnd);
+      // The prompt is the signal to paste or type: echo must already be disabled,
+      // and the input listener must be ready before it becomes visible.
+      process.stdout.write(prompt);
+      process.stdin.resume();
     });
   } finally {
+    cleanup();
     process.stdin.setRawMode(previousRawMode ?? false);
     process.stdin.pause();
   }

@@ -1,7 +1,7 @@
 'use client';
 
-import { usePathname } from 'next/navigation';
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useDisclosureMenu } from './useDisclosureMenu';
 
 /**
  * Native <details> menu. Works without JavaScript; with it, the panel closes when
@@ -25,25 +25,10 @@ export function DisclosureMenu({
   panelClassName?: string;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  const summaryRef = useRef<HTMLElement>(null);
-  const pathname = usePathname();
-
-  useEffect(() => {
-    if (ref.current) ref.current.open = false;
-  }, [pathname]);
-
-  // Element state is read synchronously; Escape bubbles here from the summary or any link inside.
-  const onKeyDown = (event: KeyboardEvent<HTMLDetailsElement>) => {
-    const details = ref.current;
-    if (event.key !== 'Escape' || !details || !details.open) return;
-    event.preventDefault();
-    details.open = false;
-    summaryRef.current?.focus();
-  };
+  const { ref, summaryRef, onKeyDown, onBlur, onClick } = useDisclosureMenu();
 
   return (
-    <details ref={ref} className={className} onKeyDown={onKeyDown}>
+    <details ref={ref} className={className} onKeyDown={onKeyDown} onBlur={onBlur} onClick={onClick}>
       <summary ref={summaryRef} className={summaryClassName} aria-label={summaryAriaLabel}>
         {label}
       </summary>

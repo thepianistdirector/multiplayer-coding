@@ -574,6 +574,9 @@ export class PgApp implements AppContract, TrustedSeeding {
   listActorProjects(userId: string) {
     return identity.listActorProjects(this.ctx(), userId);
   }
+  listActorOrganizations(userId: string) {
+    return identity.listActorOrganizations(this.ctx(), userId);
+  }
   listFollowedPublicProjects(userId: string) {
     return listFollowedPublicProjects(this.ctx(), userId);
   }

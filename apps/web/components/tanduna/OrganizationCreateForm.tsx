@@ -1,5 +1,7 @@
 'use client';
 
+import { usePrehydrationDraft } from './usePrehydrationDraft';
+
 import Link from 'next/link';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { guardFormAction } from '../../lib/conversation-form';
@@ -23,7 +25,7 @@ type OrganizationAction = (
 ) => Promise<OrganizationFormState>;
 
 const TRANSPORT_FAILURE =
-  'The connection failed before the server answered, so it is unknown whether the organization was created. Try again; if it was created, the address will show as already taken.';
+  'The connection failed before the server answered. Your organization may have been created. Retry to check.';
 
 const REJECTION_TITLE: Record<string, string> = {
   conflict: 'That address is taken.',
@@ -52,6 +54,11 @@ export function OrganizationCreateForm({ action }: { action: OrganizationAction 
     state.status === 'idle' ? false : isOrganizationSlugCustom(state.values),
   );
   const summaryRef = useRef<HTMLDivElement>(null);
+  const formId = usePrehydrationDraft(({ data }) => {
+    const early = readOrganizationFormValues(data);
+    setValues(early);
+    setSlugEdited(isOrganizationSlugCustom(early));
+  });
 
   useEffect(() => {
     if (state.status !== 'idle') summaryRef.current?.focus();
@@ -73,7 +80,7 @@ export function OrganizationCreateForm({ action }: { action: OrganizationAction 
   };
 
   return (
-    <form action={formAction} noValidate className="td-form mt-6">
+    <form id={formId} action={formAction} noValidate className="td-form mt-6">
       {state.status === 'invalid' ? (
         <div ref={summaryRef} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
           <p className="font-medium text-[var(--text-primary)]">
@@ -95,15 +102,15 @@ export function OrganizationCreateForm({ action }: { action: OrganizationAction 
             {REJECTION_TITLE[state.reason] ?? 'The server did not accept the organization.'}
           </p>
           <p>{state.message}</p>
-          <p>
-            {state.reason === 'transport'
-              ? 'Your entries are kept below.'
-              : 'Nothing was created. Your entries are kept below.'}
-          </p>
+          <p>Your entries are kept below.</p>
+          {state.existingOrganization ? (
+            <Link href={`/o/${state.existingOrganization.slug}`} className="td-btn td-btn-sm" aria-label={`Open ${state.existingOrganization.name}`}>Open</Link>
+          ) : null}
         </div>
       ) : null}
 
-      <div className="grid gap-4">
+      <fieldset disabled={pending} className="grid min-w-0 gap-4">
+        <legend className="sr-only">Organization details</legend>
         <Field
           field="name"
           label="Name"
@@ -122,7 +129,7 @@ export function OrganizationCreateForm({ action }: { action: OrganizationAction 
           maxLength={SLUG_MAX}
           mono
         />
-      </div>
+      </fieldset>
 
       <div className="grid gap-2">
         <div className="td-form-actions">

@@ -500,6 +500,7 @@ export interface AppContract {
   listPublicJams(): Promise<JamSummary[]>;
   getJamBySlug(jamSlug: string): Promise<JamDetailView>;
   listActorProjects(userId: string): Promise<Project[]>;
+  listActorOrganizations(userId: string): Promise<Array<Pick<Organization, 'id' | 'slug' | 'name'>>>;
   listFollowedPublicProjects(userId: string): Promise<Project[]>;
   listPersonalRunners(userId: string): Promise<RunnerSummary[]>;
   getPublicProfile(username: string): Promise<PublicProfileView>;

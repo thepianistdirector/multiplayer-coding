@@ -37,7 +37,7 @@ async function createProjectAction(_previous: ProjectFormState, formData: FormDa
  * the form.
  */
 export default async function NewProject({ searchParams }: { searchParams: Promise<{ github?: string; attempt?: string }> }) {
-  const user = await requireActor();
+  const user = await requireActor('/app/projects/new');
   const app = await getApp();
   const [projects, query] = await Promise.all([loadOrNotFound(() => listActorProjects(app, user.id)), searchParams]);
   const viewer = { displayName: user.displayName, username: user.username };

@@ -73,8 +73,8 @@ export default async function NewProposal({ params }: { params: Promise<{ projec
         ) : (
           <div className="mt-6">
             <Empty
-              title="Only members can open a proposal."
-              body={`Join ${project.name} first. Membership is free.`}
+              title="Your current role cannot open proposals."
+              body={`Ask a maintainer of ${project.name} about a contributor role.`}
               actions={
                 <Link href={`/projects/${project.slug}`} className="td-btn td-btn-sm">
                   About {project.name}

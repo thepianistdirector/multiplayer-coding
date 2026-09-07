@@ -24,7 +24,7 @@ import {
   useFocusWhen,
   useRetryCountdown,
 } from './AuthFields';
-import { authReturnEntry, conversationReturnPath } from '../../lib/auth-return';
+import { authReturnEntry, authReturnPath } from '../../lib/auth-return';
 import styles from './AuthForms.module.css';
 
 /**
@@ -35,7 +35,7 @@ import styles from './AuthForms.module.css';
  * shows an explanation instead in local mode.
  */
 export function AuthSignUpForm({ nextPath = null }: { nextPath?: string | null }) {
-  const destination = conversationReturnPath(nextPath);
+  const destination = authReturnPath(nextPath);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<{ email: string | null; password: string | null }>({

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isDomainError } from '@multiplayer/domain';
 import type { AppContract, AuthSessionResult, SupabaseAuthClient } from '@multiplayer/server';
-import { afterAuthDestination, CONVERSATION_RETURN_COOKIE, conversationReturnCookie, conversationReturnPath } from './auth-return';
+import { afterAuthDestination, CONVERSATION_RETURN_COOKIE, conversationReturnCookie, authReturnPath } from './auth-return';
 import { OriginError, assertSameOrigin } from './origin';
 import { clientIp } from './rate-limit';
 import { SESSION_COOKIE, readSessionToken, sessionCookieOptions } from './session';
@@ -79,7 +79,7 @@ export async function handleSupabaseSignUp(
     });
     if (!signedUp.session) {
       const response = NextResponse.json({ status: 'confirmation_required' }, { status: 202 });
-      const next = conversationReturnPath(body.next);
+      const next = authReturnPath(body.next);
       response.cookies.set(CONVERSATION_RETURN_COOKIE, next ?? '', { ...sessionCookieOptions(), maxAge: next ? 600 : 0 });
       return response;
     }
@@ -195,7 +195,7 @@ export async function handleSupabaseOnboarding(
 export function supabaseGitHubAuthorizeResponse(options: HandlerOptions = {}, destination?: unknown): Response {
   const authorizeUrl = client(options).githubAuthorizeUrl(supabaseCallbackUrl(options.env));
   const response = new NextResponse(null, { status: 303, headers: { Location: authorizeUrl } });
-  const next = conversationReturnPath(destination);
+  const next = authReturnPath(destination);
   response.cookies.set(CONVERSATION_RETURN_COOKIE, next ?? '', { ...sessionCookieOptions(), maxAge: next ? 600 : 0 });
   return response;
 }

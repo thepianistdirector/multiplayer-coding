@@ -99,7 +99,6 @@ export default async function TasksPage({
         {/* Publication happens on a proposal in discussion; the proposal page carries the plan editor. */}
         {canCreate && readiness.unpublished > 0 ? (
           <p className="td-more">
-            {plural(readiness.unpublished, 'task awaits', 'tasks await')} publication.{' '}
             <Link href={`/p/${project.slug}/proposals`} className="td-link">Publish</Link>
           </p>
         ) : null}

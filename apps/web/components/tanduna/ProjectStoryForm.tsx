@@ -1,5 +1,7 @@
 'use client';
 
+import { usePrehydrationDraft } from './usePrehydrationDraft';
+
 import Link from 'next/link';
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { guardFormAction } from '../../lib/conversation-form';
@@ -86,6 +88,11 @@ export function ProjectStoryForm({
   const [links, setLinks] = useState(() =>
     linksOf(initial, original, 'linkSources' in state ? state.linkSources : undefined),
   );
+  const formId = usePrehydrationDraft(({ data }) => {
+    setDescription(String(data.get('descriptionMarkdown') ?? initial.descriptionMarkdown));
+    setSections((current) => current?.map((row, index) => ({ ...row, heading: String(data.getAll('sectionHeading')[index] ?? row.heading), bodyMarkdown: String(data.getAll('sectionBody')[index] ?? row.bodyMarkdown) })) ?? null);
+    setLinks((current) => current?.map((row, index) => ({ ...row, label: String(data.getAll('linkLabel')[index] ?? row.label), url: String(data.getAll('linkUrl')[index] ?? row.url) })) ?? null);
+  });
   const [intent, setIntent] = useState<'save' | 'reload'>('save');
   const nextKey = useRef(100);
   const notice = useRef<HTMLDivElement>(null);
@@ -125,6 +132,7 @@ export function ProjectStoryForm({
   };
   return (
     <form
+      id={formId}
       key={responseNumber}
       action={formAction}
       noValidate

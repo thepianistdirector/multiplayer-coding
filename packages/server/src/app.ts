@@ -1719,6 +1719,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   async cancelRun(userId: string, runId: string) {
     const run = this.requireRun(runId);
     await this.requireCap(userId, this.project(run.projectId), 'run.cancel');
+    if (run.status === 'CANCELLED') return run;
     run.status = transitionRun(run.status, 'CANCELLED');
     await this.appendAuthorizedRunEvent(runId, 'cancelled', `cancelled by ${userId}`);
     return run;
@@ -1754,6 +1755,9 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   async createJam(actorId: string, input: { slug: string; name: string; description: string; startsAt: number; endsAt: number }) {
     await this.requireCap(actorId, 'jam.host');
+    if (this.db.jams.some((jam) => jam.slug === input.slug)) {
+      throw new DomainError('CONFLICT', 'Jam slug taken');
+    }
     const jam = {
       id: createId('jam'),
       slug: input.slug,
@@ -1961,6 +1965,12 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   }
   listActorProjects(userId: string) {
     return queries.listActorProjects(this, userId);
+  }
+  async listActorOrganizations(userId: string) {
+    const memberIds = new Set(this.db.organizationMembers.filter((member) => member.userId === userId).map((member) => member.organizationId));
+    return this.db.organizations.filter((org) => memberIds.has(org.id))
+      .map(({ id, slug, name }) => ({ id, slug, name }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
   }
   async listFollowedPublicProjects(userId: string): Promise<Project[]> {
     const followedIds = new Set(this.db.projectFollows.filter((follow) => follow.userId === userId).map((follow) => follow.projectId));

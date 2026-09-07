@@ -68,6 +68,14 @@ impl DesktopRunner {
         Ok(engine.view())
     }
 
+    pub fn resume(&self) -> Result<StatusView, CommandError> {
+        let mut engine = self.engine.lock().map_err(|e| CommandError {
+            message: e.to_string(),
+        })?;
+        engine.resume()?;
+        Ok(engine.view())
+    }
+
     pub fn kill(&self) -> Result<StatusView, CommandError> {
         let mut engine = self.engine.lock().map_err(|e| CommandError {
             message: e.to_string(),
@@ -127,6 +135,14 @@ pub fn pause() -> Result<StatusView, String> {
 
 #[cfg(feature = "desktop")]
 #[tauri::command]
+pub fn resume() -> Result<StatusView, String> {
+    DesktopRunner::open(DesktopRunner::default_home())
+        .and_then(|app| app.resume())
+        .map_err(|e| e.message)
+}
+
+#[cfg(feature = "desktop")]
+#[tauri::command]
 pub fn kill() -> Result<StatusView, String> {
     DesktopRunner::open(DesktopRunner::default_home())
         .and_then(|app| app.kill())
@@ -143,6 +159,32 @@ pub async fn run_simulate() -> Result<RunCompletion, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn desktop_pause_and_kill_can_resume_after_reopening() {
+        let home =
+            std::env::temp_dir().join(format!("mp-desktop-{}", runner_protocol::random_hex(6)));
+        let app = DesktopRunner::open(home.clone()).unwrap();
+        let identity = app.pair_offline().unwrap().runner_id;
+        for action in ["pause", "kill"] {
+            let app = DesktopRunner::open(home.clone()).unwrap();
+            if action == "pause" {
+                app.pause().unwrap();
+            } else {
+                app.kill().unwrap();
+            }
+            let reopened = DesktopRunner::open(home.clone()).unwrap();
+            assert!(reopened.status().unwrap().paused);
+            assert!(reopened.run_simulate().await.is_err());
+            let resumed = reopened.resume().unwrap();
+            assert!(!resumed.paused);
+            assert_eq!(resumed.runner_id, identity);
+            let restarted = DesktopRunner::open(home.clone()).unwrap();
+            assert!(!restarted.status().unwrap().paused);
+            assert!(restarted.run_simulate().await.unwrap().draft_pr.draft);
+        }
+        let _ = std::fs::remove_dir_all(home);
+    }
 
     #[tokio::test]
     async fn desktop_simulate_is_draft_only() {

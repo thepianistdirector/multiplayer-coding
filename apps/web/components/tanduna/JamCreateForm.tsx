@@ -1,5 +1,7 @@
 'use client';
 
+import { usePrehydrationDraft } from './usePrehydrationDraft';
+
 import Link from 'next/link';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { guardFormAction } from '../../lib/conversation-form';
@@ -46,6 +48,7 @@ export function JamCreateForm({ action }: { action: JamAction }) {
   );
   const [slugEdited, setSlugEdited] = useState(() => state.status !== 'idle' && isJamSlugCustom(state.values));
   const summaryRef = useRef<HTMLDivElement>(null);
+  const formId = usePrehydrationDraft(({ data }) => { const early = readJamFormValues(data); setValues(early); setSlugEdited(isJamSlugCustom(early)); });
 
   useEffect(() => {
     if (state.status !== 'idle') summaryRef.current?.focus();
@@ -61,7 +64,7 @@ export function JamCreateForm({ action }: { action: JamAction }) {
   };
 
   return (
-    <form action={formAction} noValidate className="td-form mt-6">
+    <form id={formId} action={formAction} noValidate className="td-form mt-6">
       {state.status === 'invalid' ? (
         <div ref={summaryRef} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
           <p className="font-medium text-[var(--text-primary)]">
@@ -84,10 +87,11 @@ export function JamCreateForm({ action }: { action: JamAction }) {
             {REJECTION_TITLE[state.reason] ?? 'The server did not accept the build jam.'}
           </p>
           <p>{state.message}</p>
-          <p>{state.reason === 'transport' ? 'Your entries are kept below.' : 'Nothing was created. Your entries are kept below.'}</p>
+          <p>Your entries are kept below.</p>
         </div>
       ) : null}
 
+      <fieldset disabled={pending} className="grid min-w-0 gap-5"><legend className="sr-only">Build jam details</legend>
       <JamFieldControl
         field="name"
         label="Name"
@@ -131,6 +135,7 @@ export function JamCreateForm({ action }: { action: JamAction }) {
           Cancel
         </Link>
       </div>
+      </fieldset>
     </form>
   );
 }

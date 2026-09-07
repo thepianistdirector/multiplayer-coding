@@ -1,20 +1,8 @@
 import Link from 'next/link';
-import { currentActor, requireActor } from '../../../../lib/actor';
-import { getApp, saveApp } from '../../../../lib/app-instance';
+import { currentActor } from '../../../../lib/actor';
+import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import { listProjectBuildSlots } from '../../../../lib/scoped';
-
-async function activate(formData: FormData) {
-  'use server';
-  const user = await requireActor();
-  const app = await getApp();
-  const slug = String(formData.get('slug'));
-  await loadOrNotFound(async () => {
-    const project = await app.getPublicProject(slug, user.id);
-    await app.activateBuildSlot(user.id, project.id, String(formData.get('title') || 'New workstream'));
-  });
-  await saveApp(app);
-}
 
 export default async function BuildsPage({ params }: { params: Promise<{ projectSlug: string }> }) {
   const { projectSlug } = await params;
@@ -29,17 +17,7 @@ export default async function BuildsPage({ params }: { params: Promise<{ project
       <p className="text-[var(--text-secondary)]">
         {activeCount} of {max} active Build Slots.
       </p>
-      {user ? (
-        <form action={activate} className="mt-4 flex gap-2">
-          <input type="hidden" name="slug" value={projectSlug} />
-          <input
-            name="title"
-            placeholder="Workstream title"
-            className="rounded-control bg-[var(--bg-elevated)] px-3 py-2"
-          />
-          <button className="rounded-control bg-[var(--accent-primary)] px-3 py-2 text-white">Activate slot</button>
-        </form>
-      ) : null}
+      <p className="td-hint mt-4">Build Slot activation: Soon. Existing slots remain available below.</p>
       <ul className="mt-4 divide-y divide-[var(--border-subtle)] rounded-panel border border-[var(--border-subtle)]">
         {slots.map((slot) => (
           <li key={slot.id} className="flex items-center justify-between px-4 py-3">

@@ -8,6 +8,7 @@ fn main() {
                 multiplayer_runner_desktop::pair,
                 multiplayer_runner_desktop::status,
                 multiplayer_runner_desktop::pause,
+                multiplayer_runner_desktop::resume,
                 multiplayer_runner_desktop::kill,
                 multiplayer_runner_desktop::run_simulate,
             ])

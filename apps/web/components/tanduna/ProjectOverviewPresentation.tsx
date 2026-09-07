@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
+import { authReturnEntry } from '../../lib/auth-return';
 import type { TaskSummary, PullSummary, ReleaseSummary } from '../../lib/scoped';
 import { GitHubRepositoryConnection } from './GitHubRepositoryConnection';
 import { Empty } from './Empty';
@@ -113,7 +114,7 @@ export function ProjectOverviewPresentation({
       Join
     </Link>
   ) : (
-    <Link href="/auth/sign-in" className="td-btn td-btn-primary td-btn-sm">
+    <Link href={authReturnEntry('/auth/sign-in', publicHref)} className="td-btn td-btn-primary td-btn-sm">
       Sign in
     </Link>
   );

@@ -61,10 +61,6 @@ body {
   font-feature-settings: 'cv01', 'cv02', 'ss03';
 }
 
-body {
-  min-width: 320px;
-}
-
 h1,
 h2,
 h3 {
@@ -690,6 +686,15 @@ h3 {
   }
   .td-ws:hover {
     background: var(--bg-hover);
+  }
+  .td-link {
+    color: var(--accent-secondary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .td-sidebar-head[data-actions='2'] .td-ws {
+    gap: 4px;
+    padding-inline: 2px;
   }
   .td-ws span {
     overflow: hidden;

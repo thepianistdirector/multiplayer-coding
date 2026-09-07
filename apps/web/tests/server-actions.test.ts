@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   save: vi.fn(async () => {}),
 }));
 
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) =>
@@ -151,6 +153,7 @@ test('member with capability can cancel through the action', async () => {
   state.app = app;
   state.token = (await app.signIn('bob@local.test', DEMO_PASSWORD)).token;
 
+  await cancelRun(runForm('neon-colony', run.id));
   await cancelRun(runForm('neon-colony', run.id));
   expect(app.db.runs.find((item) => item.id === run.id)!.status).toBe('CANCELLED');
 });

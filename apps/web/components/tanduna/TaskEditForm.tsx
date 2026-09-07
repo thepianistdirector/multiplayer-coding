@@ -1,9 +1,11 @@
 'use client';
 
+import { usePrehydrationDraft } from './usePrehydrationDraft';
+
 import Link from 'next/link';
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { guardFormAction } from '../../lib/conversation-form';
-import { TASK_EDIT_LIMITS, taskEditUncertain, type TaskEditAction, type TaskEditState, type TaskEditValues } from '../../lib/task-edit-form';
+import { readTaskEditValues, TASK_EDIT_LIMITS, taskEditUncertain, type TaskEditAction, type TaskEditState, type TaskEditValues } from '../../lib/task-edit-form';
 import { SubmitButton } from './SubmitButton';
 
 type ResponseState = TaskEditState & { responseNumber: number };
@@ -19,6 +21,7 @@ export function TaskEditForm({ action, slug, taskId, initialValues }: {
   const recoverable = useMemo(() => async (previous: ResponseState, data: FormData): Promise<ResponseState> => ({ ...(await guarded(previous, data)), responseNumber: previous.responseNumber + 1 }), [guarded]);
   const [state, formAction, pending] = useActionState<ResponseState, FormData>(recoverable, { status: 'idle', responseNumber: 0 });
   const [values, setValues] = useState(initialValues);
+  const formId = usePrehydrationDraft(({ data }) => setValues({ ...readTaskEditValues(data), expectedRevision: initialValues.expectedRevision }));
   const summary = useRef<HTMLDivElement>(null);
   useEffect(() => { if (state.status !== 'idle') summary.current?.focus(); }, [state]);
   const errors = state.status === 'invalid' ? state.errors : [];
@@ -36,7 +39,7 @@ export function TaskEditForm({ action, slug, taskId, initialValues }: {
   };
   const taskPath = `/p/${slug}/tasks/${taskId}`;
   return (
-    <form key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
+    <form id={formId} key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="taskId" value={taskId} />
       <input type="hidden" name="expectedRevision" value={values.expectedRevision} />

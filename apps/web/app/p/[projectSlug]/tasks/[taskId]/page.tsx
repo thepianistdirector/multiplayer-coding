@@ -1,3 +1,4 @@
+import { TaskPlanningRequirementsView } from '../../../../../components/tanduna/TaskPlanningRequirementsView';
 import { taskWorkStatus } from '../../../../../lib/task-work-status';
 import { legacyTaskCanBeSuperseded } from '../../../../../lib/task-supersession-form';
 import { TaskSupersessionNotice } from '../../../../../components/tanduna/TaskSupersessionNotice';
@@ -45,7 +46,8 @@ function missingFields(task: SavedTask): string[] {
   if (fields.baseSha === null) missing.push('base commit');
   if (fields.allowedPaths.length === 0) missing.push('allowed paths');
   if (fields.acceptanceCriteria.length === 0) missing.push('acceptance criteria');
-  if (fields.requiredCommands.length === 0) missing.push('required commands');
+  const automated = task.planningRequirements?.verification?.automated;
+  if (fields.requiredCommands.length === 0 && !automated?.commands.length && !automated?.notApplicableReason?.trim()) missing.push('required commands');
   return missing;
 }
 
@@ -333,6 +335,8 @@ export default async function TaskPage({
                 </Fact>
               </dl>
             </Group>
+
+            {task.planningRequirements ? <Group id="planning-title" title="Planning requirements"><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></Group> : null}
 
             <Group id="validation-title" title="Validation">
               <p className="td-more !mt-0 mb-1">Required commands</p>

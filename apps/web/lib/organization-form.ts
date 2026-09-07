@@ -11,7 +11,7 @@ export type OrganizationRejection = 'conflict' | 'forbidden' | 'invalid' | 'tran
 export type OrganizationFormState =
   | { status: 'idle' }
   | { status: 'invalid'; errors: OrganizationFieldError[]; values: OrganizationFormValues }
-  | { status: 'rejected'; reason: OrganizationRejection; message: string; values: OrganizationFormValues };
+  | { status: 'rejected'; reason: OrganizationRejection; message: string; values: OrganizationFormValues; existingOrganization?: { slug: string; name: string } };
 
 export type OrganizationValidation =
   | { ok: true; input: OrganizationFormValues }
