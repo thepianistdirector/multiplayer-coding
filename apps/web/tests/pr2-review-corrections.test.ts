@@ -174,13 +174,13 @@ describe('PR #2 review corrections', () => {
     expect(closed).not.toContain('Take a task');
   });
 
-  it('points the public plan action at the frozen roadmap, labelled Roadmap, for visitors and signed-in non-members', () => {
-    for (const viewer of [null, { displayName: 'Visitor', username: 'visitor' }]) {
+  it('retains the same Roadmap destination before and after joining', () => {
+    for (const [viewer, isMember] of [[null, false], [{ displayName: 'Visitor', username: 'visitor' }, false], [{ displayName: 'Member', username: 'member' }, true]] as const) {
       const html = renderToStaticMarkup(
         createElement(PublicProjectPresentation, {
           campaign: { ...campaignBase, project: project('fixture', 'UNLISTED'), tasks: [task('t-1', 'READY', 'PUBLISHED')] },
           viewer,
-          isMember: false,
+          isMember,
           following: false,
           join: async () => {},
           follow: (async () => ({ status: 'idle', following: false })) as never,
@@ -189,7 +189,8 @@ describe('PR #2 review corrections', () => {
       expect(html).toContain('href="/projects/fixture/roadmap"');
       expect(html).toMatch(/href="\/projects\/fixture\/roadmap"[^>]*>Roadmap</);
       expect(html).not.toContain('Read the plan');
-      expect(html).toContain('Join for free');
+      expect(html.match(/href="\/projects\/fixture\/roadmap"/g)).toHaveLength(1);
+      expect(html).toContain(isMember ? 'Open workspace' : 'Join for free');
       // The distinct task-list links inside the campaign body stay where they were.
       expect(html).toContain('href="/p/fixture/tasks"');
     }

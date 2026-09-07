@@ -18,14 +18,17 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
   const { project, runs, memberCount } = await loadOrNotFound(() => listProjectHome(app, projectSlug, viewerId));
   // Every query is viewer-scoped through the contract; any denial collapses to the shared 404.
   // Channels are listed in the sidebar; the overview reads the workspace only for the viewer's membership.
-  const [{ tasks }, { proposals }, { pulls }, { releases }, buildSlots, { members }] = await Promise.all([
+  // Published direction: one bounded header read, same viewer, existence only. No full plan getter.
+  const [{ tasks }, { proposals }, { pulls }, { releases }, buildSlots, { members }, { plans: planHeaders }] = await Promise.all([
     loadOrNotFound(() => listProjectTasks(app, projectSlug, viewerId)),
     loadOrNotFound(() => listProjectProposals(app, projectSlug, viewerId)),
     loadOrNotFound(() => listProjectPulls(app, projectSlug, viewerId)),
     loadOrNotFound(() => listProjectReleases(app, projectSlug, viewerId)),
     loadOrNotFound(() => listProjectBuildSlots(app, projectSlug, viewerId)),
     loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId)),
+    loadOrNotFound(() => app.listPublishedTaskPlanHeaders(projectSlug, viewerId, { limit: 1 })),
   ]);
+  const hasPublishedPlan = planHeaders.length > 0;
 
   const openTasks = tasks.filter((task) => isOpenTask(task.status));
   const openProposals = [...proposals].reverse().filter((proposal) => isOpenProposal(proposal.status));
@@ -65,7 +68,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
     openProposals={openProposals.map((proposal) => ({ id: proposal.id, title: proposal.title, status: proposal.status,
       equalWeights: isEqualWeightPolicy(proposal.pollPolicy), hasAdvisory: Boolean(proposal.advisory),
       voteLabel: proposal.status === 'VOTING' ? proposal.voteOpenedAt !== null ? `Voting since ${formatMoment(proposal.voteOpenedAt)}` : 'Voting open' : 'In discussion',
-    }))} proposalCount={proposals.length}
+    }))} proposalCount={proposals.length} hasPublishedPlan={hasPublishedPlan}
     shownRuns={shownRuns.map((run) => ({ id: run.id, status: run.status, branch: run.branch, taskTitle: titleOf(run.taskId) }))}
     activeRunCount={activeRuns.length} runCount={runs.length}
     shownPulls={shownPulls} pullCount={pulls.length} openPullCount={openPullCount} shownReleases={shownReleases} releaseCount={releases.length}
