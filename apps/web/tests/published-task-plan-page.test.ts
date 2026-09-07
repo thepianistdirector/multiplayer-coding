@@ -11,6 +11,7 @@ import {
   publishedTaskPlanPageDisplay,
   readRoadmapTaskCursor,
   roadmapHref,
+  roadmapPlanFragment,
   type PublishedPlanPageDisplay,
 } from '../lib/published-task-plan-page';
 import { PublishedTaskPlanPage } from '../components/tanduna/PublishedTaskPlanPage';
@@ -175,8 +176,8 @@ test('server wrapper hands the client view only the display projection and the c
     navigation: { base: '/projects/demo/roadmap', headerCursor: 'H', plans: [{ publicationId: 'tpub_1000', cursor: 'K' }, { publicationId: 'tpub_other', cursor: 'O' }], reset: false },
   });
   const pagedProps = paged.props as { nextHref: string | null; firstHref: string | null; projectSlug?: string };
-  assert.equal(pagedProps.nextHref, `/projects/demo/roadmap?cursor=H&taskCursor.tpub_1000=${encodeURIComponent('tpub_1000:100')}&taskCursor.tpub_other=O`);
-  assert.equal(pagedProps.firstHref, '/projects/demo/roadmap?cursor=H&taskCursor.tpub_other=O');
+  assert.equal(pagedProps.nextHref, `/projects/demo/roadmap?cursor=H&taskCursor.tpub_1000=${encodeURIComponent('tpub_1000:100')}&taskCursor.tpub_other=O#plan-tpub_1000`);
+  assert.equal(pagedProps.firstHref, '/projects/demo/roadmap?cursor=H&taskCursor.tpub_other=O#plan-tpub_1000');
   assert.ok(!('projectSlug' in pagedProps), 'an absent project slug is not passed as undefined');
 });
 
@@ -319,15 +320,21 @@ test('roadmap links keep the header cursor and the other listed plans, and chang
   ];
   assert.equal(roadmapHref(base, null, [{ publicationId: 'tpub_b', cursor: null }]), base);
   assert.equal(roadmapHref(base, 'H', plans), `${base}?cursor=H&taskCursor.tpub_a=a-51&taskCursor.tpub_c=c-101`);
+  assert.ok(!roadmapHref(base, 'H', plans).includes('#'), 'a plain roadmap address (header paging) carries no fragment');
+  // Each plan's own links end in that plan's fragment, derived from the publication id already in the query.
+  assert.equal(roadmapPlanFragment('tpub_a'), 'plan-tpub_a');
   const pagedA = publishedTaskPlanPageDisplay(pageOf(thousand, 50, 50));
   const linksA = publishedPlanPageLinks({ base, headerCursor: 'H', plans, publicationId: 'tpub_a', display: pagedA, reset: false });
-  assert.equal(linksA.nextHref, `${base}?cursor=H&taskCursor.tpub_a=${encodeURIComponent('tpub_1000:100')}&taskCursor.tpub_c=c-101`);
-  assert.equal(linksA.firstHref, `${base}?cursor=H&taskCursor.tpub_c=c-101`);
+  assert.equal(linksA.nextHref, `${base}?cursor=H&taskCursor.tpub_a=${encodeURIComponent('tpub_1000:100')}&taskCursor.tpub_c=c-101#plan-tpub_a`);
+  assert.equal(linksA.firstHref, `${base}?cursor=H&taskCursor.tpub_c=c-101#plan-tpub_a`);
+  const linksC = publishedPlanPageLinks({ base, headerCursor: 'H', plans, publicationId: 'tpub_c', display: pagedA, reset: false });
+  assert.ok(linksC.nextHref?.endsWith('#plan-tpub_c') && linksC.firstHref?.endsWith('#plan-tpub_c'), 'another plan binds its own fragment, never a sibling’s');
+  assert.equal(linksC.firstHref, `${base}?cursor=H&taskCursor.tpub_a=a-51#plan-tpub_c`);
   // First page, no reset: Next only. First page after a reset: First only, with the others untouched.
   const firstA = publishedTaskPlanPageDisplay(pageOf(thousand, 0, 50));
   const fromStart = publishedPlanPageLinks({ base, headerCursor: null, plans, publicationId: 'tpub_a', display: firstA, reset: false });
   assert.equal(fromStart.firstHref, null);
-  assert.equal(fromStart.nextHref, `${base}?taskCursor.tpub_a=${encodeURIComponent('tpub_1000:50')}&taskCursor.tpub_c=c-101`);
+  assert.equal(fromStart.nextHref, `${base}?taskCursor.tpub_a=${encodeURIComponent('tpub_1000:50')}&taskCursor.tpub_c=c-101#plan-tpub_a`);
   const afterReset = publishedPlanPageLinks({
     base,
     headerCursor: null,
@@ -336,11 +343,11 @@ test('roadmap links keep the header cursor and the other listed plans, and chang
     display: publishedTaskPlanPageDisplay(pageOf(thousand, 0, 50, true)),
     reset: true,
   });
-  assert.equal(afterReset.firstHref, `${base}?taskCursor.tpub_c=c-101`);
+  assert.equal(afterReset.firstHref, `${base}?taskCursor.tpub_c=c-101#plan-tpub_a`);
   // Last page: First only. Whole plan: neither.
   const lastA = publishedPlanPageLinks({ base, headerCursor: 'H', plans, publicationId: 'tpub_a', display: publishedTaskPlanPageDisplay(pageOf(thousand, 950, 50)), reset: false });
   assert.equal(lastA.nextHref, null);
-  assert.equal(lastA.firstHref, `${base}?cursor=H&taskCursor.tpub_c=c-101`);
+  assert.equal(lastA.firstHref, `${base}?cursor=H&taskCursor.tpub_c=c-101#plan-tpub_a`);
   const whole = publishedPlanPageLinks({ base, headerCursor: 'H', plans, publicationId: 'tpub_b', display: publishedTaskPlanPageDisplay(pageOf(small, 0, 50)), reset: false });
   assert.deepEqual(whole, { nextHref: null, firstHref: null });
   // A plan not in the listed set never appears in a generated address.

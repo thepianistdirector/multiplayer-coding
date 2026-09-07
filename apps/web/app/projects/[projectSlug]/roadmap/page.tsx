@@ -6,6 +6,7 @@ import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import {
   readRoadmapTaskCursor,
+  roadmapPlanFragment,
   type RoadmapListedPlanCursor,
   type RoadmapQuery,
 } from '../../../../lib/published-task-plan-page';
@@ -20,6 +21,10 @@ const TASK_PAGE_SIZE = 50;
  * page of at most fifty frozen tasks per listed plan, never a whole publication.
  * Each listed plan has its own task cursor in the query, `taskCursor.<publication id>`,
  * beside the existing header `cursor`; links keep every other listed plan where it is.
+ * Each plan's article is the native fragment target of its own task-page links: it has
+ * an id and `tabIndex={-1}` so the browser scrolls to and focuses it without JS, and
+ * `scroll-mt-20` (5rem, 70px at the app's 14px root font) keeps it below the sticky
+ * 64px site header at every width.
  */
 export default async function PublishedRoadmapPage({
   params,
@@ -84,7 +89,9 @@ export default async function PublishedRoadmapPage({
         {listed.map(({ plan, request, page }) => (
           <article
             key={plan.id}
-            className="min-w-0 space-y-4 border-t border-[var(--border-subtle)] pt-6"
+            id={roadmapPlanFragment(plan.id)}
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-20 space-y-4 border-t border-[var(--border-subtle)] pt-6 outline-none"
           >
             <h2 className="text-lg font-medium break-words">
               <Link

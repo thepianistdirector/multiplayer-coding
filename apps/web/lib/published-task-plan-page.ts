@@ -256,10 +256,21 @@ export interface PublishedPlanPageLinks {
 }
 
 /**
+ * The DOM id of a listed plan's article, so that plan's own task-page links can
+ * name it as a native fragment target: the browser lands on the plan being
+ * paged instead of the top of the roadmap, with or without JS. Publication ids
+ * are already in the query; this is not a new authority, only an anchor.
+ */
+export function roadmapPlanFragment(publicationId: string): string {
+  return `plan-${publicationId}`;
+}
+
+/**
  * The two task-page links of one listed plan. Each keeps the header cursor and
  * every other listed plan's accepted task cursor, so moving one plan never moves
- * another. `Next` exists only with a next cursor; `First` only when the plan is
- * past its first page or its cursor was reset.
+ * another, and each ends in this plan's own fragment. `Next` exists only with a
+ * next cursor; `First` only when the plan is past its first page or its cursor
+ * was reset.
  */
 export function publishedPlanPageLinks(input: {
   base: string;
@@ -272,8 +283,9 @@ export function publishedPlanPageLinks(input: {
   const others = (cursor: string | null) =>
     input.plans.map((plan) => (plan.publicationId === input.publicationId ? { publicationId: plan.publicationId, cursor } : plan));
   const nextCursor = input.display.page.nextCursor;
+  const target = `#${roadmapPlanFragment(input.publicationId)}`;
   return {
-    nextHref: nextCursor ? roadmapHref(input.base, input.headerCursor, others(nextCursor)) : null,
-    firstHref: input.display.page.first !== 1 || input.reset ? roadmapHref(input.base, input.headerCursor, others(null)) : null,
+    nextHref: nextCursor ? `${roadmapHref(input.base, input.headerCursor, others(nextCursor))}${target}` : null,
+    firstHref: input.display.page.first !== 1 || input.reset ? `${roadmapHref(input.base, input.headerCursor, others(null))}${target}` : null,
   };
 }

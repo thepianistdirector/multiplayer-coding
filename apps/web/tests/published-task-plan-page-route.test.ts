@@ -116,6 +116,14 @@ function anchors(html: string): { href: string; prefetch: string; text: string }
   }));
 }
 
+/** Each listed plan's article: its DOM id and the HTML up to the next article. */
+function articles(html: string): { id: string; html: string }[] {
+  return html
+    .split('<article ')
+    .slice(1)
+    .map((chunk) => ({ id: /^id="([^"]+)"/.exec(chunk)?.[1] ?? '', html: chunk }));
+}
+
 let calls: Call[] = [];
 beforeEach(() => {
   calls = [];
@@ -157,16 +165,35 @@ test('the route reads headers once and one bounded page per listed plan, with th
   assert.deepEqual(
     byText('Next').map((link) => link.href),
     [
-      `${BASE}?cursor=H&taskCursor.tpub_1000=${encodeURIComponent('tpub_1000:100')}&taskCursor.tpub_120=K-120-50`,
-      `${BASE}?cursor=H&taskCursor.tpub_1000=K-1000-50&taskCursor.tpub_120=${encodeURIComponent('tpub_120:100')}`,
+      `${BASE}?cursor=H&taskCursor.tpub_1000=${encodeURIComponent('tpub_1000:100')}&taskCursor.tpub_120=K-120-50#plan-tpub_1000`,
+      `${BASE}?cursor=H&taskCursor.tpub_1000=K-1000-50&taskCursor.tpub_120=${encodeURIComponent('tpub_120:100')}#plan-tpub_120`,
     ],
-    'Next moves only its own plan and keeps the header cursor and the other plan',
+    'Next moves only its own plan, keeps the header cursor and the other plan, and lands on its own article',
   );
   assert.deepEqual(
     byText('First').map((link) => link.href),
-    [`${BASE}?cursor=H&taskCursor.tpub_120=K-120-50`, `${BASE}?cursor=H&taskCursor.tpub_1000=K-1000-50`, `${BASE}?cursor=H&taskCursor.tpub_1000=K-1000-50&taskCursor.tpub_120=K-120-50`],
-    'First clears only its own plan; the small plan offers First because its duplicated cursor was reset',
+    [
+      `${BASE}?cursor=H&taskCursor.tpub_120=K-120-50#plan-tpub_1000`,
+      `${BASE}?cursor=H&taskCursor.tpub_1000=K-1000-50#plan-tpub_120`,
+      `${BASE}?cursor=H&taskCursor.tpub_1000=K-1000-50&taskCursor.tpub_120=K-120-50#plan-tpub_small`,
+    ],
+    'First clears only its own plan and lands on its own article; the small plan offers First because its duplicated cursor was reset',
   );
+  // Each listed plan is a focusable fragment target, and every First/Next link inside it names exactly that article.
+  for (const id of ['tpub_1000', 'tpub_120', 'tpub_small']) {
+    assert.equal(html.split(`<article id="plan-${id}" tabindex="-1"`).length, 2, `one focusable article for ${id}`);
+  }
+  // The fragment target scrolls below the sticky 64px site header: a 5rem scroll margin (70px at the app's 14px root font) on the article itself.
+  for (const article of articles(html)) {
+    const classes = /^id="[^"]+" tabindex="-1" class="([^"]*)"/.exec(article.html)?.[1]?.split(' ') ?? [];
+    assert.ok(classes.includes('scroll-mt-20'), `${article.id} keeps its heading clear of the sticky header`);
+  }
+  for (const article of articles(html)) {
+    for (const link of anchors(article.html).filter((entry) => entry.text === 'Next' || entry.text === 'First')) {
+      assert.equal(link.href.slice(link.href.indexOf('#')), `#${article.id}`, `${link.text} inside ${article.id} targets its own article`);
+    }
+  }
+  assert.ok(links.filter((link) => link.href.includes('#')).every((link) => link.text === 'Next' || link.text === 'First'), 'only task-page links carry a fragment');
   assert.ok(!html.includes('1–3 / 3'), 'a plan of at most one page prints no range');
   assert.deepEqual(byText('Older plans').map((link) => link.href), [`${BASE}?cursor=H2`]);
   assert.deepEqual(byText('Latest plans').map((link) => link.href), [BASE]);
@@ -196,9 +223,10 @@ test('a plan of at most one page gets no task navigation, and a reset header cur
   assert.deepEqual(links.filter((link) => link.text === 'First'), [], 'no plan offers First on its first page');
   assert.deepEqual(
     links.filter((link) => link.text === 'Next').map((link) => link.href),
-    [`${BASE}?taskCursor.tpub_1000=${encodeURIComponent('tpub_1000:50')}`],
+    [`${BASE}?taskCursor.tpub_1000=${encodeURIComponent('tpub_1000:50')}#plan-tpub_1000`],
     'only the large plan offers Next, and the rejected header cursor is dropped',
   );
+  assert.ok(html.includes('<article id="plan-tpub_small" tabindex="-1"'), 'a whole plan is still a focusable target for its neighbours’ context');
   assert.ok(!html.includes('aria-label="Task pages"') || html.indexOf('aria-label="Task pages"') > html.indexOf('hash-small'), 'the small plan has no task-page navigation');
   assert.ok(html.includes('1–50 / 1000') && !html.includes('1–3 / 3'));
 });
@@ -213,12 +241,12 @@ test('a task cursor the backend rejects resets only that plan and is not repeate
   const links = anchors(html);
   assert.deepEqual(
     links.filter((link) => link.text === 'First').map((link) => link.href),
-    [`${BASE}?taskCursor.tpub_120=K-120-50`, BASE],
-    'the reset plan offers First (its cursor gone, the other kept); the other plan offers First too',
+    [`${BASE}?taskCursor.tpub_120=K-120-50#plan-tpub_1000`, `${BASE}#plan-tpub_120`],
+    'the reset plan offers First (its cursor gone, the other kept); the other plan offers First too; each lands on its own article',
   );
   assert.deepEqual(
     links.filter((link) => link.text === 'Next').map((link) => link.href),
-    [`${BASE}?taskCursor.tpub_1000=${encodeURIComponent('tpub_1000:50')}&taskCursor.tpub_120=K-120-50`, `${BASE}?taskCursor.tpub_120=${encodeURIComponent('tpub_120:100')}`],
+    [`${BASE}?taskCursor.tpub_1000=${encodeURIComponent('tpub_1000:50')}&taskCursor.tpub_120=K-120-50#plan-tpub_1000`, `${BASE}?taskCursor.tpub_120=${encodeURIComponent('tpub_120:100')}#plan-tpub_120`],
   );
   assert.ok(html.includes('1–50 / 1000') && html.includes('51–100 / 120'), 'the reset plan shows its first page, the other its second');
 });
