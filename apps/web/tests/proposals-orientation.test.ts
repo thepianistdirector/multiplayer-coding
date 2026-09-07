@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 const state = vi.hoisted(() => ({
   viewer: null as null | { id: string; displayName: string; username: string },
   proposals: [] as unknown[],
+  canCreate: false,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -34,6 +35,7 @@ vi.mock('../lib/actor', () => ({
 vi.mock('../lib/app-instance', () => ({
   getApp: async () => ({
     listProjectProposals: async () => ({ project: PROJECT, proposals: state.proposals }),
+    capabilitiesFor: async () => new Set(state.canCreate ? ['proposal.create'] : []),
   }),
   saveApp: async () => undefined,
 }));
@@ -178,21 +180,11 @@ test('Group keeps its default heading; anchorTarget adds only native focus and h
 /* Navigation glyph ----------------------------------------------------------- */
 
 test('Proposals navigation uses the existing compose glyph with the same label and route', () => {
-  const steer = projectGroups('demo').find((group) => group.label === 'Steer');
-  assert.ok(steer, 'Steer group exists');
-  assert.deepEqual(steer.items, [{ label: 'Proposals', href: '/p/demo/proposals', exact: false, icon: 'compose' }]);
-  // The other sections keep their glyphs; the shared vote glyph is not redefined here.
+  assert.deepEqual(projectGroups('demo').map(group => group.label), [null, 'Project']);
+  assert.deepEqual(projectGroups('demo')[0]!.items.map(item => item.label), ['Overview', 'Proposals', 'Tasks']);
+  assert.deepEqual(projectGroups('demo')[1]!.items.map(item => item.label), ['Members', 'Pulls', 'Releases']);
   const icons = Object.fromEntries(projectSections('demo').map((item) => [item.label, item.icon]));
-  assert.deepEqual(icons, {
-    Overview: 'circle-dot',
-    Proposals: 'compose',
-    Tasks: 'check',
-    Builds: 'bolt',
-    Pulls: 'pull',
-    Releases: 'tag',
-    Members: 'users',
-    Treasury: 'coins',
-  });
+  assert.deepEqual(icons, { Overview: 'circle-dot', Proposals: 'compose', Tasks: 'check', Members: 'users', Pulls: 'pull', Releases: 'tag' });
   const glyph = renderToStaticMarkup(createElement(Icon, { name: 'compose' }));
   assert.ok(glyph.includes('<svg'), 'compose glyph renders');
   assert.ok(glyph.includes('aria-hidden="true"'), 'glyph stays decorative; the visible label names the link');
@@ -215,39 +207,53 @@ test('site footer carries one direct X link with a one-word label and a clear ac
 
 /* List orientation ----------------------------------------------------------- */
 
-test('populated list shows the one orientation sentence beside the existing title, filters and rows', async () => {
+test('groups current stages before reachable history without changing settled/all meaning', async () => {
   state.viewer = null;
-  state.proposals = [proposal('VOTING', 'Adopt the plan'), proposal('DECIDED_APPROVED', 'Old decision')];
+  state.proposals = [proposal('DISCUSSION', 'Discuss first'), proposal('VOTING', 'Vote now'), proposal('DRAFT', 'Unsent'), proposal('DECIDED_APPROVED', 'Old decision'), proposal('DEFERRED', 'Later'), proposal('CANCELLED', 'Cancelled work')];
   const html = await renderList();
-  assert.ok(html.includes(PROPOSAL_LIST_ORIENTATION), 'orientation sentence present');
-  assert.equal(html.split(PROPOSAL_LIST_ORIENTATION).length - 1, 1, 'sentence appears once');
-  assert.ok(html.includes('class="td-sub"'), 'sentence renders as the title subtext');
-  assert.ok(html.indexOf('>Proposals<') < html.indexOf(PROPOSAL_LIST_ORIENTATION), 'sentence follows the heading');
-  assert.ok(html.indexOf(PROPOSAL_LIST_ORIENTATION) < html.indexOf('href="/p/demo/proposals/prop-adopt-the-plan"'), 'sentence precedes the rows');
-  // Existing behaviour retained: Open filter, counts, phase line, weighting, and no anonymous creation control.
-  assert.ok(html.includes('Adopt the plan') && !html.includes('Old decision'), 'default view lists open proposals only');
-  assert.ok(html.includes('Decided and closed'), 'filters retained');
-  assert.ok(html.includes('Equal weights'), 'weighting fact retained');
-  assert.ok(!html.includes('New proposal'), 'anonymous visitor sees no creation control');
-  assert.ok(!/\bvote now\b/i.test(html) && !html.includes('You can vote'), 'no promise that the visitor can vote');
+  assert.ok(!html.includes(PROPOSAL_LIST_ORIENTATION), 'removed orientation wall stays removed');
+  assert.ok(html.indexOf('id="voting-title"') < html.indexOf('id="discussion-title"'));
+  assert.ok(html.indexOf('id="discussion-title"') < html.indexOf('id="drafts-title"'));
+  assert.ok(html.includes('First line about Vote now.') && html.includes('>Voting<'), 'title/body access and actual status survive');
+  assert.ok(html.includes('Unsent') && html.includes('>Draft<'), 'unsent content remains truthful');
+  assert.ok(html.includes('Old decision') && html.includes('<summary>History'), 'history remains reachable');
+  assert.ok(!/<details[^>]* open/.test(html), 'history starts closed with current work');
+  assert.ok(!html.includes('/proposals/new'), 'anonymous cannot create');
   const settled = await renderList('settled');
-  assert.ok(settled.includes(PROPOSAL_LIST_ORIENTATION) && settled.includes('Old decision'), 'sentence also on the settled view');
+  for (const title of ['Old decision', 'Later', 'Cancelled work']) assert.ok(settled.includes(title));
+  for (const title of ['Discuss first', 'Vote now', 'Unsent']) assert.ok(!settled.includes(title), 'settled excludes current stages');
+  assert.ok(/<details[^>]* open/.test(settled), 'settled history is open');
+  assert.ok(settled.includes('href="/p/demo/proposals?view=all"'), 'All recovers the complete set');
+  const all = await renderList('all');
+  for (const title of ['Discuss first', 'Vote now', 'Unsent', 'Old decision', 'Later', 'Cancelled work']) assert.ok(all.includes(title));
+  assert.ok(/<details[^>]* open/.test(all), 'all expands history');
 });
 
-test('empty project keeps its existing empty state without the orientation sentence', async () => {
-  state.viewer = null;
-  state.proposals = [];
+test('empty project keeps one concise state and no anonymous creation control', async () => {
+  state.viewer = null; state.proposals = [];
   const html = await renderList();
-  assert.ok(!html.includes(PROPOSAL_LIST_ORIENTATION), 'no orientation sentence with nothing to open');
-  assert.ok(html.includes('No proposals yet.'), 'existing empty state retained');
-  assert.ok(html.includes('Join the project to propose and vote.'), 'existing anonymous instruction retained');
+  assert.ok(!html.includes(PROPOSAL_LIST_ORIENTATION));
+  assert.ok(html.includes('No proposals yet.'));
+  assert.ok(!html.includes('/proposals/new'));
 });
 
-test('signed-in viewer keeps the existing New proposal entry and the sentence', async () => {
-  state.viewer = { id: 'u-member', displayName: 'Mel', username: 'mel' };
-  state.proposals = [proposal('DISCUSSION', 'Pick a licence')];
-  const html = await renderList();
-  assert.ok(html.includes(PROPOSAL_LIST_ORIENTATION));
-  assert.ok(html.includes('href="/p/demo/proposals/new"'), 'existing creation entry retained for a signed-in viewer');
-  state.viewer = null;
+test('New is available exactly once only with proposal.create', async () => {
+  state.viewer = { id: 'u-member', displayName: 'Mel', username: 'mel' }; state.proposals = [];
+  try {
+    state.canCreate = false;
+    assert.ok(!(await renderList()).includes('/proposals/new'), 'signed in alone is insufficient');
+    state.canCreate = true;
+    const html = await renderList();
+    assert.equal(html.split('href="/p/demo/proposals/new"').length - 1, 1, 'one creation entry');
+    assert.ok(!html.includes(PROPOSAL_LIST_ORIENTATION));
+  } finally { state.viewer = null; state.canCreate = false; }
+});
+
+
+test('a settled filter with no historical rows does not show current proposals and offers All', async () => {
+  state.viewer = null; state.proposals = [proposal('VOTING', 'Open only')];
+  const html = await renderList('settled');
+  assert.ok(!html.includes('Open only'), 'current proposal is not a historical result');
+  assert.ok(!html.includes('Nothing open.'), 'empty result is about history, not current work');
+  assert.ok(html.includes('href="/p/demo/proposals?view=all"'), 'filtered empty state can recover');
 });

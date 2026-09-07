@@ -70,16 +70,45 @@ export function hasLongProposalContent(input: { body: string; hasPublication: bo
   return input.hasPublication || input.body.trim().length > LONG_BODY_CHARS;
 }
 
-export type ProposalAnchor = { href: string; label: 'Ballot' | 'Options' | 'Discuss' };
+export type ProposalAnchor = { href: string; label: 'Ballot' | 'Options' | 'Plan' | 'Discuss' };
 
 /**
- * At most two one-word in-page links to existing section ids, only when the
- * content between the heading and those sections is long.
+ * At most three one-word in-page links to existing focusable section ids, only
+ * when the content between the heading and those sections is long. "Plan" is
+ * offered only when a frozen task plan is actually attached.
  */
-export function proposalAnchors(input: { phase: 'before' | 'open' | 'closed'; long: boolean }): ProposalAnchor[] {
+export function proposalAnchors(input: {
+  phase: 'before' | 'open' | 'closed';
+  long: boolean;
+  hasPublication?: boolean;
+}): ProposalAnchor[] {
   if (!input.long) return [];
-  return [
-    { href: '#poll-title', label: input.phase === 'open' ? 'Ballot' : 'Options' },
-    { href: '#discuss-title', label: 'Discuss' },
-  ];
+  const anchors: ProposalAnchor[] = [{ href: '#poll-title', label: input.phase === 'open' ? 'Ballot' : 'Options' }];
+  if (input.hasPublication) anchors.push({ href: '#plan-title', label: 'Plan' });
+  anchors.push({ href: '#discuss-title', label: 'Discuss' });
+  return anchors;
+}
+
+/**
+ * One-word note beside the maintainer "Decision" disclosure naming what the act
+ * inside concerns, from saved state only: Voting (it can be opened), Plan (a
+ * task plan is the next thing), Record (a decision can be recorded), Draft (a
+ * task draft can be created). Empty when nothing is due; the forms inside keep
+ * their full, explicit labels.
+ */
+export function maintainerDecisionNote(input: {
+  status: string;
+  hasPublication: boolean;
+  votingCanOpen: boolean;
+}): string {
+  switch (input.status) {
+    case 'DISCUSSION':
+      return input.votingCanOpen ? 'Voting' : 'Plan';
+    case 'VOTING':
+      return 'Record';
+    case 'DECIDED_APPROVED':
+      return input.hasPublication ? 'Plan' : 'Draft';
+    default:
+      return '';
+  }
 }

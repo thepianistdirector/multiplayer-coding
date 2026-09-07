@@ -107,6 +107,10 @@ describe('saved task filters', () => {
     expect(html).toContain('for="task-status"');
     expect(html).toContain('href="/p/project/tasks?view=all"');
     expect(html).toContain('Unclaimed Backlog and Ready tasks.');
-    expect(html).toContain('Apply filters');
+    expect(html).toContain('>Apply</button>');
+    expect(html).toMatch(/<details[^>]* open=""/);
+    expect(html).toContain('<summary>Filter');
+    const clear = renderToStaticMarkup(createElement(TaskFilters, { base: '/p/project/tasks', filters: readTaskFilters({}) }));
+    expect(clear).toContain('<summary>Filter'); expect(clear).not.toMatch(/<details[^>]* open/);
   });
 });

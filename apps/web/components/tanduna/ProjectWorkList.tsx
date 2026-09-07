@@ -89,13 +89,29 @@ export function readinessSummary(r: TaskReadiness): string {
   return `${parts.join(', ')}.`;
 }
 
+/**
+ * The one step a member can take from the saved counts, with the list view that
+ * shows exactly the work the label names. Available work (Ready, then planned
+ * Backlog) preselects the existing `available=1` filter; underway, unpublished
+ * and the plain fallback open the open-task list, which contains that work.
+ */
+function readinessStep(r: TaskReadiness): { label: string; available: boolean } {
+  if (r.ready > 0) return { label: 'Pick a Ready task', available: true };
+  if (r.underway > 0) return { label: 'See tasks underway', available: false };
+  if (r.backlog > 0) return { label: 'Review planned tasks', available: true };
+  if (r.unpublished > 0) return { label: 'See unpublished tasks', available: false };
+  return { label: 'See tasks', available: false };
+}
+
 /** Label for the one link to the task list, matching what a member can actually do there. */
 export function readinessAction(r: TaskReadiness): string {
-  if (r.ready > 0) return 'Pick a Ready task';
-  if (r.underway > 0) return 'See tasks underway';
-  if (r.backlog > 0) return 'Review planned tasks';
-  if (r.unpublished > 0) return 'See unpublished tasks';
-  return 'See tasks';
+  return readinessStep(r).label;
+}
+
+/** The same step with its destination; label and filter are chosen together. */
+export function readinessLink(r: TaskReadiness, base: string): { label: string; href: string } {
+  const step = readinessStep(r);
+  return { label: step.label, href: step.available ? `${base}?available=1` : base };
 }
 
 /**

@@ -4,8 +4,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 /*
- * Proposal detail orientation: the viewer's standing and the recorded decision
- * render before the long authored body and frozen plan; the Next line is true
+ * Proposal detail orientation: full authored body precedes the ballot; standing
+ * sits at the ballot, maintainer actions and frozen plans follow; the Next line is true
  * for a PUBLISHED plan and unchanged for an ordinary approved poll; anonymous
  * viewers get no mutation control; every original fact and section survives.
  *
@@ -245,10 +245,10 @@ function scenario(input: {
   };
 }
 
-async function render(): Promise<string> {
+async function render(query: Record<string, string> = {}): Promise<string> {
   const element = await ProposalPage({
     params: Promise.resolve({ projectSlug: 'demo', proposalId: 'prop-1' }),
-    searchParams: Promise.resolve({}),
+    searchParams: Promise.resolve(query),
   });
   return renderToStaticMarkup(element);
 }
@@ -269,21 +269,24 @@ function assertOrder(html: string, markers: string[], why: string) {
 
 /** The sections every detail must still carry, exactly once, in reading order. */
 function assertSkeleton(html: string, why: string) {
-  assertOrder(html, ['Your vote', 'id="decision-title"', 'id="poll-title"', 'id="weighting-title"', 'id="discuss-title"'], why);
-  for (const id of ['decision-title', 'poll-title', 'weighting-title', 'discuss-title']) {
+  assertOrder(html, ['id="poll-title"', 'class="td-standing"', 'id="weighting-title"', 'id="discuss-title"'], why);
+  for (const id of ['poll-title', 'weighting-title', 'discuss-title']) {
     assert.equal(count(html, `id="${id}"`), 1, `${why}: id ${id} is unique`);
   }
-  assert.equal(count(html, 'class="td-power"'), 1, `${why}: one standing block`);
-  assert.equal(count(html, '>Decision<'), 1, `${why}: one decision heading`);
+  assert.equal(count(html, 'class="td-standing"'), 1, `${why}: one compact standing block`);
+  const view = state.view as { canMaintain: boolean; proposal: { status: string } };
+  assert.equal(count(html, '<summary>Decision'), view.canMaintain ? 1 : 0, `${why}: decision controls belong only to maintainers`);
+  if (view.canMaintain) assertOrder(html, ['id="poll-title"', '<summary>Decision'], `${why}: ballot before maintainer act`);
   assert.ok(html.includes('href="/p/demo/channels/ch-1"'), `${why}: discuss link retained`);
-  assert.ok(html.includes('How ballots count'), `${why}: rules retained`);
-  // Anchor destinations take programmatic focus and clear the sticky chrome: two stacked bars (115px) below md,
-  // the single header from md. Other groups are untouched.
+  assert.ok(html.includes('>Rules<'), `${why}: rules retained`);
   assert.ok(html.includes('<h2 id="poll-title" tabindex="-1" class="scroll-mt-36 md:scroll-mt-20">'), `${why}: poll heading is a native focus target`);
   assert.ok(html.includes('<h2 id="discuss-title" tabindex="-1" class="scroll-mt-36 md:scroll-mt-20">'), `${why}: discuss heading is a native focus target`);
   assert.ok(html.includes('<h2 id="weighting-title">'), `${why}: weighting heading unchanged`);
-  assert.ok(html.includes('<h2 id="decision-title">'), `${why}: decision heading unchanged`);
-  assert.equal(count(html, 'tabindex="-1"'), 2, `${why}: exactly the two anchor targets carry tabindex`);
+  assert.equal(count(html, 'tabindex="-1"'), state.publication ? 3 : 2, `${why}: exact poll/discuss and optional plan targets`);
+  if (state.publication) {
+    assert.ok(html.includes('id="plan-title" tabindex="-1"'), `${why}: actual plan target`);
+    assertOrder(html, ['id="poll-title"', 'id="plan-title"'], `${why}: plan follows ballot`);
+  }
   assert.ok(!html.includes('onclick') && !html.includes('onfocus'), `${why}: no scripted focus handling`);
 }
 
@@ -309,7 +312,7 @@ test('approved poll with a PUBLISHED plan: truthful next step, roadmap link, fac
   assert.ok(!html.includes(STALE_NEXT), 'stale future task-creation sentence gone');
   assert.ok(!html.includes('Create a draft task'), 'no conversion wording for a published plan');
   assert.ok(!html.includes('publishes the tasks'), 'publication box no longer describes publication as future');
-  assert.ok(html.includes('Its tasks are published.'), 'publication box states the actual state');
+  assert.ok(html.includes('These immutable instructions implement Yes (yes)'), 'full plan preserves exact reviewed option');
   // Facts the audit says must stay exactly as they were.
   assert.ok(html.includes('Approved by a maintainer.'), 'decision fact retained');
   assert.ok(html.includes('No ballots were cast.'), 'zero-ballot fact retained');
@@ -329,8 +332,8 @@ test('approved poll with a PUBLISHED plan: truthful next step, roadmap link, fac
   assert.ok(!html.includes('name="option"'), 'no ballot input');
   assert.ok(!html.includes('/proposals/prop-1/tasks'), 'no maintainer plan link');
   assert.ok(!html.includes('href="/p/demo/tasks/task-1"'), 'no workspace task links for anonymous');
-  // Long content: anchors present, one word each, before the standing block; standing before the body and the plan.
-  assertOrder(html, ['href="#poll-title"', 'href="#discuss-title"', 'Your vote', 'id="decision-title"', PUBLISHED_NEXT, SHORT_BODY, PLAN_HEADING, PLAN_FIRST_TASK, 'id="poll-title"'], 'published order');
+  // Long content: outcome and anchors precede full body; ballot precedes the full frozen plan.
+  assertOrder(html, [PUBLISHED_NEXT, 'href="#poll-title"', 'href="#plan-title"', 'href="#discuss-title"', SHORT_BODY, 'id="poll-title"', 'class="td-standing"', PLAN_HEADING, PLAN_FIRST_TASK], 'published order');
   assert.ok(html.includes('2. Frozen second task'), 'full plan keeps every numbered task');
   assert.ok(html.includes('>Options<') && html.includes('>Discuss<'), 'anchor labels');
   assert.ok(html.includes('aria-label="On this page"'), 'anchors are a labelled nav');
@@ -346,9 +349,9 @@ test('approved poll with a PUBLISHED plan, viewed by a maintainer: still no conv
   assert.ok(!html.includes('<form'), 'no mutation form remains for a decided, published poll');
   assert.ok(html.includes('Open submitted task plan'), 'existing maintainer plan link retained');
   assert.ok(html.includes(MAINTAINER_TASK_LINK) && html.includes('href="/p/demo/tasks/task-2"'), 'maintainer task list retained');
-  // A two-task list stays in the publication box before the body; the full plan details still follow the body.
+  // A two-task list stays in the maintainer publication box after the ballot; the full plan follows.
   assert.ok(!html.includes(TASKS_SUMMARY), 'short list needs no disclosure');
-  assertOrder(html, ['Linked task publication', MAINTAINER_TASK_LINK, SHORT_BODY, PLAN_HEADING, PLAN_FIRST_TASK, 'Frozen revision 1.'], 'maintainer links before the body, full plan after it');
+  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked task publication', MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, 'Frozen revision 1.'], 'body and ballot precede maintainer links and full plan');
 });
 
 test('ordinary approved poll without a publication keeps the maintainer conversion and no anonymous action', async () => {
@@ -361,13 +364,13 @@ test('ordinary approved poll without a publication keeps the maintainer conversi
   assert.ok(maintainer.includes('<form'), 'conversion is a real server-action form');
   assert.ok(!maintainer.includes(PUBLISHED_NEXT) && !maintainer.includes(ROADMAP), 'no published wording or roadmap without a publication');
   assert.ok(!maintainer.includes('href="#poll-title"'), 'short content needs no anchors');
-  assertOrder(maintainer, ['Your vote', 'id="decision-title"', 'Create task draft from proposal', SHORT_BODY, 'id="poll-title"'], 'ordinary maintainer order');
+  assertOrder(maintainer, [SHORT_BODY, 'id="poll-title"', 'class="td-standing"', '<summary>Decision', 'Create task draft from proposal'], 'ordinary maintainer order');
 
   scenario({ status: 'DECIDED_APPROVED' });
   const anonymous = await render();
   assertSkeleton(anonymous, 'ordinary anonymous');
   assert.ok(anonymous.includes(STALE_NEXT), 'same next line for anonymous');
-  assert.ok(anonymous.includes('Create a draft task from the recorded decision.'), 'explanation shown');
+  assert.ok(!anonymous.includes('<summary>Decision'), 'anonymous sees outcome, not maintainer-only conversion controls');
   assert.ok(!anonymous.includes('<form') && !anonymous.includes('Create task draft from proposal'), 'no action for anonymous');
   assert.ok(!anonymous.includes(ROADMAP), 'no roadmap link');
   assert.ok(anonymous.includes('Approved by a maintainer.') && anonymous.includes('No ballots were cast.'), 'facts retained');
@@ -404,7 +407,7 @@ test('a plan whose review requested changes never offers Open voting; a passed p
   scenario({ status: 'DISCUSSION', publication: publication('REVIEWED', changesRequestedReview), viewer: MAINTAINER, canMaintain: true });
   const failed = await render();
   assertSkeleton(failed, 'changes requested');
-  assert.ok(!failed.includes('>Open voting<'), 'no Open voting control when the review did not pass');
+  assert.ok(!failed.includes('>Open voting</button>'), 'no Open voting control when the review did not pass');
   assert.ok(failed.includes('correct task two before resubmitting.'), 'review summary retained');
   assert.ok(failed.includes('Add a checkable acceptance criterion to task two.'), 'blocking finding retained');
   assert.ok(failed.includes('A maintainer opens voting.'), 'discussion next line retained');
@@ -412,9 +415,9 @@ test('a plan whose review requested changes never offers Open voting; a passed p
 
   scenario({ status: 'DISCUSSION', publication: publication('REVIEWED'), viewer: MAINTAINER, canMaintain: true });
   const passed = await render();
-  assert.ok(passed.includes('>Open voting<'), 'Open voting control with a passed provider review');
-  // The maintainer link list (short, in the publication box) precedes the action; the full plan follows the body.
-  assertOrder(passed, ['Your vote', 'id="decision-title"', MAINTAINER_TASK_LINK, '>Open voting<', SHORT_BODY, PLAN_HEADING, PLAN_FIRST_TASK], 'open voting sits before the long content');
+  assert.ok(passed.includes('>Open voting</button>'), 'Open voting control with a passed provider review');
+  // The maintainer link list precedes its action, but the body and ballot come first.
+  assertOrder(passed, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', MAINTAINER_TASK_LINK, '>Open voting</button>', PLAN_HEADING, PLAN_FIRST_TASK], 'body before ballot before maintainer actions before long plan');
 });
 
 test('a long maintainer task list closes into a native Tasks disclosure after the action controls', async () => {
@@ -423,14 +426,16 @@ test('a long maintainer task list closes into a native Tasks disclosure after th
   const html = await render();
   assertSkeleton(html, 'long list maintainer');
   assert.ok(html.includes(`${TASKS_SUMMARY}8</span></summary>`), 'one-word Tasks summary with the count');
-  assert.equal(count(html, '<details class="td-details mt-3">'), 1, 'one disclosure');
-  assert.ok(!/<details class="td-details mt-3" open/.test(html), 'disclosure starts closed');
+  assert.equal(count(html, TASKS_SUMMARY), 1, 'one task-list disclosure');
+  const taskDisclosure = html.match(/<details([^>]*)><summary>Tasks /);
+  assert.ok(taskDisclosure, 'task links are inside native details');
+  assert.ok(!taskDisclosure[1]!.includes('open'), 'task-list disclosure starts closed');
   for (let index = 1; index <= 8; index += 1) {
     assert.ok(html.includes(`href="/p/demo/tasks/task-${index}"`), `link to task ${index} retained`);
     assert.ok(html.includes(taskTitle(index - 1)), `title of task ${index} retained`);
   }
-  assertOrder(html, ['Linked task publication', '>Open voting<', TASKS_SUMMARY, MAINTAINER_TASK_LINK, SHORT_BODY, PLAN_HEADING, PLAN_FIRST_TASK, '8. Frozen task 8'], 'actions precede the disclosure; the full plan still follows the body');
-  assert.ok(html.indexOf(MAINTAINER_TASK_LINK) > html.indexOf('>Open voting<'), 'no task links sit between the status and the action');
+  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked task publication', '>Open voting</button>', TASKS_SUMMARY, MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, '8. Frozen task 8'], 'actions precede the disclosure; the full plan still follows the body');
+  assert.ok(html.indexOf(MAINTAINER_TASK_LINK) > html.indexOf('>Open voting</button>'), 'no task links sit between the status and the action');
   assert.equal(count(html, MAINTAINER_TASK_LINK), 1, 'links are moved, not duplicated');
 
   // Anonymous: no disclosure and no workspace task links, full plan still shown.
@@ -443,42 +448,59 @@ test('a long maintainer task list closes into a native Tasks disclosure after th
   scenario({ status: 'DISCUSSION', publication: publication('REVIEWED', providerPassedReview, 6), viewer: MAINTAINER, canMaintain: true });
   const six = await render();
   assert.ok(!six.includes(TASKS_SUMMARY), 'six tasks stay in the publication box');
-  assertOrder(six, ['Linked task publication', MAINTAINER_TASK_LINK, 'href="/p/demo/tasks/task-6"', '>Open voting<'], 'short list keeps its place');
+  assertOrder(six, ['Linked task publication', MAINTAINER_TASK_LINK, 'href="/p/demo/tasks/task-6"', '>Open voting</button>'], 'short list keeps its place');
 });
 
 /* Voting order and guards ---------------------------------------------------- */
 
-test('long VOTING plan: anonymous sign-in guidance sits before the body; no ballot form', async () => {
+test('long VOTING plan: full body precedes anonymous standing and frozen plan; no ballot form', async () => {
   scenario({ status: 'VOTING', publication: publication('REVIEWED'), body: LONG_BODY });
   const html = await render();
   assertSkeleton(html, 'voting anonymous');
   assert.ok(html.includes('Sign in to vote.'), 'anonymous guidance retained');
-  assertOrder(html, ['href="#poll-title"', '>Ballot<', 'href="#discuss-title"', 'Sign in to vote.', 'id="decision-title"', 'A maintainer records the decision.', '<h3>Why</h3>', BODY_END, PLAN_HEADING, PLAN_FIRST_TASK, 'id="poll-title"', 'id="discuss-title"'], 'voting order');
+  assertOrder(html, ['href="#poll-title"', '>Ballot<', 'href="#plan-title"', 'href="#discuss-title"', '<h3>Why</h3>', BODY_END, 'id="poll-title"', 'Sign in to vote.', PLAN_HEADING, PLAN_FIRST_TASK, 'id="discuss-title"'], 'voting order');
   assert.ok(!html.includes('<form') && !html.includes('name="option"'), 'no ballot for anonymous');
   assert.ok(!html.includes('Record the decision'), 'no decision control for anonymous');
   assert.ok(html.includes('No ballots yet.'), 'running result retained');
   assert.ok(html.includes(BODY_END), 'long body retained in full');
 });
 
-test('long VOTING plan for an eligible member: standing first, existing ballot form and jump link retained', async () => {
+test('long VOTING plan for an eligible member: full body before standing and authoritative ballot', async () => {
   scenario({ status: 'VOTING', publication: publication('REVIEWED'), body: LONG_BODY, viewer: MEMBER, currentViewerWeight: 1 });
   const html = await render();
   assertSkeleton(html, 'voting member');
   assert.ok(html.includes('Choose an option and cast your ballot.'), 'can-vote standing');
-  assert.ok(html.includes('Go to the ballot') && html.includes('href="#poll-title"'), 'existing jump link retained');
+  assert.equal(count(html, 'href="#poll-title"'), 1, 'one useful Ballot anchor');
+  assert.ok(!html.includes('Go to the ballot'), 'duplicate standing jump removed');
   assert.equal(count(html, 'name="option"'), 2, 'one radio per option in the single ballot form');
   assert.equal(count(html, '<form'), 1, 'exactly one form: the ballot');
   assert.ok(html.includes('Cast ballot'), 'ballot submit retained');
-  assertOrder(html, ['Choose an option and cast your ballot.', 'id="decision-title"', BODY_END, 'id="poll-title"', 'name="option"'], 'ballot form stays with the options after the body');
+  assertOrder(html, [BODY_END, 'id="poll-title"', 'Choose an option and cast your ballot.', 'name="option"', PLAN_HEADING], 'ballot form stays with the options after the body');
   assert.ok(!html.includes('Record the decision'), 'member sees no maintainer control');
 });
 
-test('short discussion poll without a plan: no anchors, standing and decision still lead', async () => {
+test('short discussion poll without a plan: no anchors, body before standing and options', async () => {
   scenario({ status: 'DISCUSSION' });
   const html = await render();
   assertSkeleton(html, 'discussion anonymous');
   assert.ok(!html.includes('aria-label="On this page"'), 'no anchors for short content');
   assert.ok(html.includes('Sign in to vote when this poll opens.'), 'before-phase guidance');
-  assertOrder(html, ['Sign in to vote when this poll opens.', 'id="decision-title"', 'A maintainer opens voting.', SHORT_BODY, 'id="poll-title"'], 'discussion order');
+  assertOrder(html, [SHORT_BODY, 'id="poll-title"', 'Sign in to vote when this poll opens.', 'Adopt the founding plan as frozen.'], 'discussion order');
   assert.ok(!html.includes('<form'), 'no form for anonymous');
+});
+
+
+test('retains notices before the body and preserves reviewed-option decision inputs', async () => {
+  scenario({ status: 'VOTING', publication: publication('REVIEWED'), viewer: MAINTAINER, canMaintain: true });
+  for (const [notice, text] of [['analysis-saved', 'Analysis saved.'], ['changed', 'Your last action was not applied.'], ['choose', 'before casting your ballot.']]) {
+    const html = await render({ notice: notice! });
+    assert.ok(html.includes('role="status"') && html.includes(text!));
+    assertOrder(html, [text!, SHORT_BODY, 'id="poll-title"', '<summary>Decision'], 'receipt/body/ballot/decision order');
+    const select = html.match(/<select[^>]*name="approvedOptionKey"[\s\S]*?<\/select>/)?.[0];
+    assert.ok(select?.includes('value="yes"'), 'reviewed option stays available');
+    assert.ok(!select?.includes('value="no"'), 'unreviewed option cannot be approved');
+    assert.ok(html.includes('name="approved" value="yes"') && html.includes('name="approved" value="no"'));
+    assert.ok(html.includes('name="proposalId" value="prop-1"') && html.includes('name="slug" value="demo"'));
+    assert.ok(html.includes('Closes voting. The tally stays visible.'));
+  }
 });

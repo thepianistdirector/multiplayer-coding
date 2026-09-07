@@ -49,6 +49,7 @@ describe('task and voting presentation', () => {
       } as Parameters<typeof VotingPower>[0]),
     );
     expect(html).toContain('Your ballot counts 2');
+    for (const fact of ['frozen', 'data-part="base"', '+1', 'data-part="role"', '+4', 'data-part="tenure"', '+3', 'not counted yet']) expect(html).toContain(fact);
     expect(html).toContain('Ballot cap');
     expect(html).toContain('Choose an option');
   });
@@ -58,7 +59,8 @@ describe('task and voting presentation', () => {
         standing: { kind: 'not-member' }, phase: 'open', policy, slug: 'project',
         viewerBallotLabel: null, equalBallots: true, legacyEqual, cap: 1,
       }));
-      expect(html).toContain(legacyEqual ? 'Join to vote' : 'Join for the next poll');
+      expect(html).toMatch(/<a[^>]*href="\/projects\/project"[^>]*>Join<\/a>/);
+      expect(html).toContain(legacyEqual ? 'Join the project to vote. Membership is free.' : 'Only members on the frozen roster vote in this poll. Join for the next one.');
       if (legacyEqual) expect(html).not.toContain('frozen roster');
       else expect(html).toContain('frozen roster');
     }
