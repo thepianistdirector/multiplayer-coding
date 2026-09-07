@@ -4,10 +4,11 @@ import { SidebarHeader, type Viewer } from './Frame';
 import { Icon, type IconName } from './Icon';
 import { NavLink } from './NavLink';
 import { ProjectDisclosure } from './ProjectDisclosure';
-import { isPublicProject, kindLabel, roleLabel, roleRank, visibilityLabel } from './labels';
+import { isPublicProject, kindLabel, plural, roleLabel, roleRank, visibilityLabel } from './labels';
 
 export type ProjectNavProject = { slug: string; name: string; visibility: string; kind: string };
-export type ChannelEntry = { id: string; name: string };
+/** `unreadCount` is the viewer's personal count from the batched backend list; absent or zero shows nothing. */
+export type ChannelEntry = { id: string; name: string; unreadCount?: number };
 export type MemberEntry = { userId: string; displayName: string; role: string; sponsored: boolean };
 export type SwitcherEntry = { slug: string; name: string; visibility: string };
 
@@ -108,6 +109,12 @@ function ChannelLinks({ slug, channels }: { slug: string; channels: ChannelEntry
         <NavLink key={channel.id} href={`/p/${slug}/channels/${channel.id}`} className="td-nav-link">
           <Icon name="hash" />
           <span className="td-nav-label">{channel.name}</span>
+          {channel.unreadCount !== undefined && channel.unreadCount > 0 ? (
+            <span className="td-history-nav-count">
+              <span aria-hidden="true">{channel.unreadCount}</span>
+              <span className="sr-only">{plural(channel.unreadCount, 'unread message')}</span>
+            </span>
+          ) : null}
         </NavLink>
       ))}
     </>

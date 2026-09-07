@@ -3,6 +3,8 @@ import {
   bigint,
   boolean,
   customType,
+  foreignKey,
+  check,
   index,
   integer,
   jsonb,
@@ -175,6 +177,7 @@ export const projectMembers = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    messageJoinPosition: epochMs('message_join_position').notNull(),
     role: text('role').notNull(),
     sponsored: boolean('sponsored').notNull().default(false),
     createdAt: epochMs('created_at').notNull(),
@@ -223,7 +226,7 @@ export const channels = pgTable('channels', {
   name: text('name').notNull(),
   topic: text('topic').notNull().default(''),
   kind: text('kind').notNull(),
-});
+}, (table) => [unique('channels_id_project_unique').on(table.id,table.projectId)]);
 
 export const messages = pgTable('messages', {
   id: text('id').primaryKey(),
@@ -239,7 +242,32 @@ export const messages = pgTable('messages', {
   createdAt: epochMs('created_at').notNull(),
   deletedAt: epochMs('deleted_at'),
   nonce: text('nonce').notNull(),
-});
+  arrivalPosition: epochMs('arrival_position').notNull(),
+}, (table) => [
+  uniqueIndex('messages_project_arrival_unique').on(table.projectId,table.arrivalPosition),
+  index('messages_history_page').on(table.projectId,table.channelId,table.createdAt,sql`${table.id} COLLATE "C"`).where(sql`${table.deletedAt} IS NULL`),
+  index('messages_channel_arrival').on(table.projectId,table.channelId,table.arrivalPosition).where(sql`${table.deletedAt} IS NULL`),
+  check('messages_arrival_position_check',sql`${table.arrivalPosition} BETWEEN 1 AND 9007199254740991`),
+]);
+
+export const projectMessageCounters = pgTable('project_message_counters', {
+  projectId: text('project_id').primaryKey().references(() => projects.id, {onDelete:'cascade'}),
+  lastPosition: epochMs('last_position').notNull(),
+}, table => [check('project_message_counters_last_position_check', sql`${table.lastPosition} BETWEEN 0 AND 9007199254740991`)]);
+
+export const channelReadStates = pgTable('channel_read_states', {
+  projectId: text('project_id').notNull(),
+  userId: text('user_id').notNull(),
+  channelId: text('channel_id').notNull(),
+  readThrough: epochMs('read_through').notNull(),
+  updatedAt: epochMs('updated_at').notNull(),
+}, table => [
+  primaryKey({columns:[table.userId,table.channelId]}),
+  foreignKey({columns:[table.projectId,table.userId],foreignColumns:[projectMembers.projectId,projectMembers.userId]}).onDelete('cascade'),
+  foreignKey({columns:[table.channelId,table.projectId],foreignColumns:[channels.id,channels.projectId]}).onDelete('cascade'),
+  index('channel_read_states_project_user').on(table.projectId,table.userId),
+  check('channel_read_states_read_through_check',sql`${table.readThrough} BETWEEN 0 AND 9007199254740991`),
+]);
 
 export const proposals = pgTable('proposals', {
   approvedOptionKey: text('approved_option_key'),
@@ -991,6 +1019,8 @@ export const schema = {
   follows,
   channels,
   messages,
+  projectMessageCounters,
+  channelReadStates,
   proposals,
   proposalOptions,
   votes,
@@ -1050,6 +1080,8 @@ export const TENANT_TABLES = [
   'follows',
   'channels',
   'messages',
+  'project_message_counters',
+  'channel_read_states',
   'proposals',
   'proposal_options',
   'votes',

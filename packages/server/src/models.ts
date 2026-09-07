@@ -1,3 +1,4 @@
+import { hydrateChannelHistory, type ProjectMessageCounter, type MessageArrivalPosition, type ProjectMemberReadBaseline, type SavedChannelReadState } from './channel-history-file-state.js';
 import type { TaskQuestion, TaskQuestionDecision } from './task-questions.js';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from './task-planning-requirements.js';
 import type { ProjectMediaRecord } from './project-media.js';
@@ -699,6 +700,10 @@ export interface AppDatabase extends TaskPublicationStore {
   projectFollows: Array<{ projectId: string; userId: string }>;
   channels: Channel[];
   messages: Message[];
+  projectMessageCounters: ProjectMessageCounter[];
+  messageArrivalPositions: MessageArrivalPosition[];
+  projectMemberReadBaselines: ProjectMemberReadBaseline[];
+  channelReadStates: SavedChannelReadState[];
   proposals: Proposal[];
   proposalOptions: ProposalOption[];
   proposalVotes: ProposalVote[];
@@ -984,6 +989,10 @@ export function emptyDatabase(): AppDatabase {
     projectFollows: [],
     channels: [],
     messages: [],
+    projectMessageCounters: [],
+    messageArrivalPositions: [],
+    projectMemberReadBaselines: [],
+    channelReadStates: [],
     proposals: [],
     proposalOptions: [],
     proposalVotes: [],
@@ -1063,7 +1072,7 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
       );
     }
   }
-  return {
+  return hydrateChannelHistory({
     ...base,
     ...partial,
     projects: (partial.projects ?? base.projects).map((project) => ({
@@ -1111,7 +1120,7 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     projectJoinLinks: partial.projectJoinLinks ?? base.projectJoinLinks,
     emails: partial.emails ?? base.emails,
     webhookDeliveries: partial.webhookDeliveries ?? [],
-  };
+  });
 }
 
 export type { Capability };

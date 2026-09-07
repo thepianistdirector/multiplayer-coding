@@ -1,3 +1,5 @@
+import * as channelHistory from './channel-history.js';
+import type { ChannelHistoryQuery } from '../channel-history.js';
 import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, QuestionPageQuery } from '../task-questions.js';
 import * as taskQuestions from './task-questions.js';
 import * as feedback from '../feedback.js';
@@ -602,6 +604,11 @@ export class PgApp implements AppContract, TrustedSeeding {
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return governance.listProjectTasks(this.ctx(), projectSlug, viewerId);
   }
+  getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null) { return channelHistory.getScopedChannelMetadata(this.ctx(), slug, channelId, viewerId); }
+  readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery) { return channelHistory.readChannelHistory(this.ctx(), slug, channelId, viewerId, query); }
+  advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string) { return channelHistory.advanceChannelRead(this.ctx(), actorId, slug, channelId, throughMessageId); }
+  listChannelUnread(slug: string, viewerId: string | null) { return channelHistory.listChannelUnread(this.ctx(), slug, viewerId); }
+
   readChannelConversation(projectSlug: string, channelId: string, viewerId: string | null, query?: ChannelConversationQuery) {
     return channelConversation.readChannelConversation(this.ctx(), projectSlug, channelId, viewerId, query);
   }

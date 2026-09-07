@@ -2576,3 +2576,116 @@ h3 {
   }
 
 }
+
+/*
+ * Channel history (T127): one bounded window of messages with Older/Newer/Latest/
+ * Unread controls, a fixed first-unread marker, and the unread count beside a
+ * channel in the sidebar. Reuses .td-thread/.td-msg for the rows themselves.
+ */
+.td-history {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.td-history-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+.td-history-bar-foot {
+  justify-content: flex-end;
+}
+.td-history-status {
+  flex: 1 1 160px;
+  min-width: 0;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.td-history-status:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.td-history-bar > .td-history-unread {
+  margin-left: auto;
+}
+.td-history-count,
+.td-history-nav-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.td-history-count {
+  background: var(--accent-primary);
+  color: var(--accent-ink);
+}
+.td-history-nav-count {
+  margin-left: auto;
+  flex: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+.td-history-list {
+  padding-top: 0;
+}
+.td-history-marker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px -8px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--accent-secondary);
+  scroll-margin-top: 56px;
+  outline: none;
+}
+.td-history-marker::before,
+.td-history-marker::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: rgba(76, 201, 162, 0.5);
+}
+.td-history-marker:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.td-history-notice .td-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+@media (max-width: 767px) {
+  .td-history-marker {
+    scroll-margin-top: 108px;
+  }
+  .td-history-bar > .td-btn {
+    flex: 1 1 auto;
+  }
+  .td-history-status {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .td-history-bar > .td-history-unread {
+    margin-left: 0;
+  }
+}
