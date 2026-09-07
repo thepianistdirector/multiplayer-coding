@@ -1,6 +1,6 @@
 'use client';
 
-import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { createFeedbackState, type FeedbackState } from './feedbackState';
 import styles from './FeedbackForm.module.css';
 
@@ -82,18 +82,49 @@ export function FeedbackButton() {
     if (dialog && !dialog.open) dialog.showModal();
   }, [open]);
 
-  // Fires for Escape, dialog.close() and any other native close path.
-  const handleClosed = useCallback(() => {
+  /**
+   * The single close path. It runs synchronously inside the event that closes
+   * the dialog (Escape's `cancel`, or the Cancel/Close click), so `open`,
+   * aria-expanded and focus never lag behind the DOM. The native `close` event
+   * is queued and arrives a few milliseconds later; if React state only changed
+   * there, an immediate Enter on the button would be swallowed (state already
+   * true) and the late close would then discard the reopen. Safe when already closed.
+   */
+  const closeNow = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (dialog?.open) dialog.close();
     setOpen(false);
     // Native return-focus can miss when the focused element was inside a lazily mounted subtree.
     triggerRef.current?.focus();
   }, []);
 
-  const requestClose = useCallback(() => {
+  // Escape. Close it ourselves now rather than after the browser's own queued close.
+  const handleCancel = useCallback(
+    (event: SyntheticEvent<HTMLDialogElement>) => {
+      event.preventDefault();
+      closeNow();
+    },
+    [closeNow],
+  );
+
+  // Any native close not started above. Because `close` is queued, it can fire for a
+  // dialog that was already unmounted, or replaced by a fresh one, or reopened; only
+  // the currently mounted and actually closed dialog may drive state.
+  const handleClose = useCallback(
+    (event: SyntheticEvent<HTMLDialogElement>) => {
+      const dialog = event.currentTarget;
+      if (dialog !== dialogRef.current || dialog.open) return;
+      closeNow();
+    },
+    [closeNow],
+  );
+
+  const openNow = useCallback(() => {
     const dialog = dialogRef.current;
-    if (dialog?.open) dialog.close();
-    else handleClosed();
-  }, [handleClosed]);
+    // State and DOM should never disagree, but if they do, reopen the mounted element directly.
+    if (open && dialog && !dialog.open) dialog.showModal();
+    setOpen(true);
+  }, [open]);
 
   return (
     <div className={styles.row}>
@@ -103,14 +134,14 @@ export function FeedbackButton() {
         className="td-btn td-btn-ghost td-btn-sm"
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen(true)}
+        onClick={openNow}
       >
         Feedback
       </button>
       {open ? (
-        <dialog ref={dialogRef} className={styles.dialog} aria-labelledby={TITLE_ID} onClose={handleClosed}>
+        <dialog ref={dialogRef} className={styles.dialog} aria-labelledby={TITLE_ID} onCancel={handleCancel} onClose={handleClose}>
           <Shell>
-            <FormLoadBoundary key={attempt} onRetry={retryLoad} onClose={requestClose}>
+            <FormLoadBoundary key={attempt} onRetry={retryLoad} onClose={closeNow}>
               <Suspense
                 fallback={
                   <>
@@ -118,14 +149,14 @@ export function FeedbackButton() {
                       Loading…
                     </p>
                     <div className={`td-form-actions ${styles.actions}`}>
-                      <button type="button" className="td-btn td-btn-ghost" onClick={requestClose}>
+                      <button type="button" className="td-btn td-btn-ghost" onClick={closeNow}>
                         Cancel
                       </button>
                     </div>
                   </>
                 }
               >
-                <FeedbackForm state={state} setState={setState} onRequestClose={requestClose} />
+                <FeedbackForm state={state} setState={setState} onRequestClose={closeNow} />
               </Suspense>
             </FormLoadBoundary>
           </Shell>
