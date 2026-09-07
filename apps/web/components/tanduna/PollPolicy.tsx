@@ -1,7 +1,66 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { PollVoterSnapshot, PollWeightPolicy } from '@multiplayer/domain';
+import type { PollWeightPolicy } from '@multiplayer/domain';
 import { POLICY_ROLES, humanRole, isEqualWeightPolicy } from '../../lib/poll-form';
+
+/**
+ * One frozen roster entry as the presenters read it: identity for the name
+ * lookup, the role at freeze and the recorded weight parts. Complete backend
+ * entries are structurally compatible; a display projection carries only these.
+ */
+export interface PollVoterEntryDisplay {
+  userId: string;
+  role: string;
+  roleWeight: number;
+  tenureWeight: number;
+  totalWeight: number;
+}
+
+/** One roster row as printed, in its final order, with the name resolved (null when no longer a member). */
+export interface PollRosterRowDisplay extends PollVoterEntryDisplay {
+  name: string | null;
+}
+
+/**
+ * Roster display built on the server: rows already in the order the roster
+ * prints them and the "frozen at" moment already formatted. A client-rendered
+ * roster uses this as is, so no sort or date formatting runs in the browser.
+ */
+export interface PollRosterDisplay {
+  frozenAt: string | null;
+  rows: PollRosterRowDisplay[];
+}
+
+/**
+ * The roster order the weighting section has always used: heaviest first, then
+ * by resolved name (user id when no name is known) with the default collation.
+ * Exported so the server can compute the order once and hand it to the client.
+ */
+export function sortPollRoster<T extends PollVoterEntryDisplay>(
+  snapshot: readonly T[],
+  names: ReadonlyMap<string, string>,
+): T[] {
+  return [...snapshot].sort(
+    (a, b) =>
+      b.totalWeight - a.totalWeight ||
+      (names.get(a.userId) ?? a.userId).localeCompare(names.get(b.userId) ?? b.userId),
+  );
+}
+
+/** Rows with names resolved, from an already ordered snapshot. */
+export function pollRosterRows(
+  ordered: readonly PollVoterEntryDisplay[],
+  names: ReadonlyMap<string, string>,
+): PollRosterRowDisplay[] {
+  return ordered.map((entry) => ({
+    userId: entry.userId,
+    role: entry.role,
+    roleWeight: entry.roleWeight,
+    tenureWeight: entry.tenureWeight,
+    totalWeight: entry.totalWeight,
+    name: names.get(entry.userId) ?? null,
+  }));
+}
 import type { PollPhase } from './PollOptions';
 import { Tag } from './Tag';
 import { plural, roleLabel, type Tone } from './labels';
@@ -114,7 +173,7 @@ export type PollStandingState =
   | { kind: 'role-excluded'; role: string }
   | { kind: 'eligible-when-opens'; role: string }
   | { kind: 'not-in-roster'; openedAt: number | null }
-  | { kind: 'can-vote'; weight: number; entry: PollVoterSnapshot | null; equalBallots: boolean }
+  | { kind: 'can-vote'; weight: number; entry: PollVoterEntryDisplay | null; equalBallots: boolean }
   | { kind: 'closed' };
 
 /** The viewer's own position in this poll, in one short notice. */
@@ -237,6 +296,11 @@ export function PollStanding({
  * eligibility, and the frozen roster when one exists. The contribution row names
  * the rule this poll applies and says plainly that no confirmed-contribution
  * input exists yet.
+ *
+ * Without `roster`, the order and the frozen-at text are computed here as they
+ * always were (server callers). With `roster`, both come from the server-built
+ * display and are used as given, so a client render never sorts by the browser
+ * locale or formats the moment itself.
  */
 export function PollWeighting({
   policy,
@@ -247,22 +311,21 @@ export function PollWeighting({
   names,
   eligibleRoleLabels,
   votingMembersNow,
+  roster,
 }: {
   policy: PollWeightPolicy;
   phase: PollPhase;
   legacyNoRoster: boolean;
   voteOpenedAt: number | null;
-  snapshot: readonly PollVoterSnapshot[];
+  snapshot: readonly PollVoterEntryDisplay[];
   names: ReadonlyMap<string, string>;
   eligibleRoleLabels: readonly string[];
   votingMembersNow: number;
+  roster?: PollRosterDisplay;
 }) {
   const equal = isEqualWeightPolicy(policy);
-  const roster = [...snapshot].sort(
-    (a, b) =>
-      b.totalWeight - a.totalWeight ||
-      (names.get(a.userId) ?? a.userId).localeCompare(names.get(b.userId) ?? b.userId),
-  );
+  const rows = roster ? roster.rows : pollRosterRows(sortPollRoster(snapshot, names), names);
+  const frozenAt = roster ? roster.frozenAt : voteOpenedAt !== null ? formatMoment(voteOpenedAt) : null;
   return (
     <div className="grid gap-3 text-[13px] leading-relaxed text-[var(--text-secondary)]">
       <p className="!m-0">
@@ -270,20 +333,20 @@ export function PollWeighting({
           ? 'Every ballot counts 1. No roster was frozen.'
           : phase === 'before'
             ? `Roster and weights freeze when voting opens. ${plural(votingMembersNow, 'member', 'members')} eligible now.`
-            : voteOpenedAt !== null
-              ? `Frozen ${formatMoment(voteOpenedAt)} · ${plural(snapshot.length, 'voter')}.`
+            : frozenAt !== null
+              ? `Frozen ${frozenAt} · ${plural(snapshot.length, 'voter')}.`
               : null}
       </p>
       {legacyNoRoster ? null : <PolicyRulesTable policy={policy} compact />}
       <p className="td-more !mt-0">Eligible roles: {eligibleRoleLabels.join(', ')}.</p>
-      {roster.length > 0 ? (
+      {rows.length > 0 ? (
         <details className="td-details">
           <summary>
-            Frozen roster <span className="td-details-note">{roster.length}</span>
+            Frozen roster <span className="td-details-note">{rows.length}</span>
           </summary>
           <ul className="td-roster border-t border-[var(--border-subtle)]">
-            {roster.map((entry) => {
-              const name = names.get(entry.userId);
+            {rows.map((entry) => {
+              const name = entry.name;
               const sum = 1 + entry.roleWeight + entry.tenureWeight;
               return (
                 <li key={entry.userId}>
