@@ -27,15 +27,15 @@ The transport bounds fetch and body parsing to twenty seconds. A timeout remains
 
 ## Contact email activation and recovery
 
-Obtain the destination inbox from Lucas before configuring CONTACT_EMAIL_TO. It must be a bare mailbox different from hello@tanduna.com. Resolve any Resend billing decision with Lucas; do not change spending merely to unblock a test. Confirm receiving support, preserve existing DNS/auth mail, and configure the domain's prescribed receiving MX plus a signed email.received webhook at https://tanduna.com/api/v1/contact-email.
+Lucas has privately confirmed the destination inbox; use that approved destination for CONTACT_EMAIL_TO, and keep it out of public artifacts. It must be a bare mailbox different from hello@tanduna.com. Resolve any Resend billing decision with Lucas; do not change spending merely to unblock a test. Confirm receiving support, preserve existing DNS/auth mail, and configure the domain's prescribed receiving MX plus a signed email.received webhook at https://tanduna.com/api/v1/contact-email.
 
-Use CONTACT_EMAIL_MODE=resend, CONTACT_EMAIL_TO, RESEND_CONTACT_API_KEY and RESEND_CONTACT_WEBHOOK_SECRET through the authorized secret store. The dedicated API capability must read received mail and send the forwarded message. Do not reuse or expose browser credentials or change the existing Supabase authentication sender.
+Use CONTACT_EMAIL_MODE=resend, CONTACT_EMAIL_TO, RESEND_CONTACT_API_KEY and RESEND_CONTACT_WEBHOOK_SECRET through the authorized secret store. Keep CONTACT_EMAIL_PUBLIC=false during setup. The dedicated API capability must read received mail and send the forwarded message. Do not reuse or expose browser credentials or change the existing Supabase authentication sender.
 
 The handler verifies the raw Svix signature/timestamp before constructing the application service. Only signed received events addressed exactly to hello@tanduna.com are forwarded. It retrieves the received body from the fixed Resend API, retains original subject/text/HTML, validates reply addresses and explicitly reports that attachments were not forwarded. Originals remain available in Resend. It does not fetch raw or attachment URLs or silently truncate content.
 
 The native contact_email outbox record commits the prepared body and sending state before the outbound call. Retries reuse the same message and Resend idempotency key. Processing claims expire after sixty seconds; an ambiguous send older than twenty-three hours is blocked for manual reconciliation before Resend's idempotency retention ends. A provider response lost after sending must not lead to a new untracked send. There is no autonomous recovery scheduler. Generic notification draining excludes contact_email even with explicit custom topics.
 
-A successful webhook acknowledges persisted provider acceptance, not delivery to the destination. Verify both actual incoming mail and the destination inbox, including Reply, before publishing an Email link. Live receiving, DNS, webhook, actual destination delivery and attachment handling remain provider acceptance gates.
+A successful webhook acknowledges persisted provider acceptance, not delivery to the destination. Verify both actual incoming mail and the destination inbox, including Reply, before setting CONTACT_EMAIL_PUBLIC=true and rebuilding to publish the one-word Email link. That link uses only mailto:hello@tanduna.com; the destination inbox is never passed to the client. Live receiving, DNS, webhook, actual destination delivery and attachment handling remain provider acceptance gates.
 
 ## Local evidence
 

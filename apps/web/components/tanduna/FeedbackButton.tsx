@@ -56,7 +56,7 @@ class FormLoadBoundary extends Component<BoundaryProps, { failed: boolean }> {
 }
 
 /**
- * Quiet Feedback control in the page's utility row. Owns the native <dialog> so
+ * Quiet Feedback control, placed by UtilityRow. Owns the native <dialog> so
  * Escape, the dialog's own close and Cancel all end in the same place and return
  * focus to the button. Form state lives here, in memory only, so closing and
  * reopening keeps the draft or the unconfirmed submission; nothing is written to
@@ -126,8 +126,9 @@ export function FeedbackButton() {
     setOpen(true);
   }, [open]);
 
+  // The surrounding utility row is owned by UtilityRow (server); this renders only the control and its dialog.
   return (
-    <div className={styles.row}>
+    <>
       <button
         ref={triggerRef}
         type="button"
@@ -162,6 +163,6 @@ export function FeedbackButton() {
           </Shell>
         </dialog>
       ) : null}
-    </div>
+    </>
   );
 }

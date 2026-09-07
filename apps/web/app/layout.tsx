@@ -3,7 +3,7 @@ import { HomeHistoryRecovery } from '../components/tanduna/HomeHistoryRecovery';
 import type { Metadata } from 'next';
 import './globals.css';
 import { FocusScroll } from '../components/tanduna/FocusScroll';
-import { FeedbackButton } from '../components/tanduna/FeedbackButton';
+import { UtilityRow } from '../components/tanduna/UtilityRow';
 
 export const metadata: Metadata = {
   title: process.env.NEXT_PUBLIC_APP_NAME ?? 'Tanduna',
@@ -11,16 +11,19 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // Server-side gates only; plain string comparisons, no config parsing, no secrets reach the client.
+  const feedback = process.env.FEEDBACK_MODE === 'live';
+  const email = process.env.CONTACT_EMAIL_MODE === 'resend' && process.env.CONTACT_EMAIL_PUBLIC === 'true';
   return (
     <html lang="en">
       <body className="min-h-screen antialiased">
         <FocusScroll />
         <Suspense fallback={null}><HomeHistoryRecovery /></Suspense>
         {children}
-        {/* Server-side gate: the control ships only when the feedback API is verified live. Normal flow, after content. */}
-        {process.env.FEEDBACK_MODE === 'live' ? (
+        {/* Utility row after content: Email link and/or Feedback control, each behind its own gate. Absent by default. */}
+        {feedback || email ? (
           <div className="td-wrap">
-            <FeedbackButton />
+            <UtilityRow email={email} feedback={feedback} />
           </div>
         ) : null}
       </body>
