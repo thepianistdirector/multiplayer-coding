@@ -274,3 +274,23 @@ test('actual materializer rejects traversal, unrelated prefixes and forbidden li
   }
   assert(!fs.existsSync(output('escape.ts')));
 });
+
+
+test('historical comparison excludes only exact environment example, not local environment siblings', () => {
+  const local = path.join(sandbox, 'environment-history'); fs.mkdirSync(local);
+  const localGit = (...args) => execFileSync('git', ['-c', 'user.name=Release Tool Fixture', '-c', 'user.email=release-fixture@example.invalid', ...args], { cwd: local, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  localGit('-c', 'init.defaultBranch=fixture', 'init'); localGit('commit', '--allow-empty', '-m', 'Synthetic baseline');
+  const baseline = localGit('rev-parse', 'HEAD').trim();
+  fs.writeFileSync(path.join(local, '.env.example'), 'EXAMPLE_SETTING=placeholder\n');
+  localGit('add', '.env.example'); localGit('commit', '-m', 'Synthetic example documentation');
+  const example = localGit('rev-parse', 'HEAD').trim();
+  const comparison = baselineDelta(committedReader(local, example), [], baseline);
+  assert.deepEqual(comparison.changes, [{ status: 'A', source: '.env.example', disposition: 'documented environment placeholders excluded' }]);
+  for (const name of ['.env.local', '.env', '.env.example.local']) {
+    fs.writeFileSync(path.join(local, name), 'SYNTHETIC_FORBIDDEN_SETTING=excluded\n');
+    localGit('add', name); localGit('commit', '-m', 'Synthetic forbidden sibling');
+    const candidate = localGit('rev-parse', 'HEAD').trim();
+    assert.throws(() => baselineDelta(committedReader(local, candidate), [], example), error => error.message.includes('Unaccounted committed delta from optional R24 baseline: ' + name));
+    fs.unlinkSync(path.join(local, name)); localGit('add', name); localGit('commit', '-m', 'Remove synthetic sibling');
+  }
+});
