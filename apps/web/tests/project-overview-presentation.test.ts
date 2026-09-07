@@ -4,6 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProjectHome from '../app/p/[projectSlug]/page';
 import { ProjectPeople } from '../components/tanduna/ProjectNav';
+import { readinessLink, taskReadiness } from '../components/tanduna/ProjectWorkList';
+import { filterSavedTasks, readTaskFilters } from '../lib/task-filters';
+import type { TaskSummary } from '@multiplayer/server';
 import { ProjectOverviewPresentation } from '../components/tanduna/ProjectOverviewPresentation';
 
 const fixture = vi.hoisted(() => ({
@@ -36,7 +39,7 @@ describe('ordinary project overview presentation boundary', () => {
     for (const name of ['listProjectHome', 'listProjectTasks', 'listProjectProposals', 'listProjectPulls', 'listProjectReleases', 'listProjectBuildSlots', 'loadProjectWorkspace', 'getProjectRepositoryConnection', 'listProjectMedia'] as const) expect(fixture.app[name]).toHaveBeenCalledExactlyOnceWith('fixture', null);
     expect(fixture.app.capabilitiesFor).not.toHaveBeenCalled();
     const html = renderToStaticMarkup(element);
-    for (const text of ['Overview fixture', 'Decisions', 'Work', 'Execution', 'Review', 'Releases', 'Properties', 'People', 'Discuss', 'No proposals yet.', 'No open tasks.', 'No runs yet.', 'No pull requests yet.', 'No releases yet.', 'Sign in to join']) expect(html).toContain(text);
+    for (const text of ['Overview fixture', 'Proposals', 'Tasks', 'Releases', 'Details', 'Members', 'No proposals yet.', 'No open tasks.', 'Sign in']) expect(html).toContain(text);
     expect(html).toContain('href="/auth/sign-in"'); expect(html).toContain('href="/projects/fixture"');
   });
 
@@ -52,11 +55,17 @@ describe('ordinary project overview presentation boundary', () => {
     fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [{ userId: 'member', displayName: 'A member', role: 'CONTRIBUTOR', sponsored: false }], channels: [{ id: 'channel', name: 'general' }] });
     const element = await page(); const html = renderToStaticMarkup(element);
     expect(element.props.openTasks).toHaveLength(8); expect(element.props.openTaskCount).toBe(10);
-    expect(html).toContain('Showing 8 of 10 open tasks.'); expect(html).not.toContain('Saved task 8');
+    expect(element.props.availableTasks.map((row: { id: string }) => row.id)).toEqual(['task-0', 'task-1', 'task-2', 'task-3', 'task-4']);
+    expect(element.props.availableCount).toBe(10);
+    expect(html).toContain('Showing 5 of 10.'); expect(html).not.toContain('Saved task 5');
+    expect(html).toContain('href="/p/fixture/tasks?available=1"');
     expect(html.indexOf('Second saved proposal')).toBeLessThan(html.indexOf('First saved proposal'));
-    expect(html).toContain('Voting since'); expect(html).toContain('UTC'); expect(html).toContain('Equal weights'); expect(html).toContain('Recommendation saved'); expect(element.props.openProposals[0]).not.toHaveProperty('advisory');
-    expect(html.indexOf('Saved pull 5')).toBeLessThan(html.indexOf('Saved pull 1'));
-    for (const href of ['/p/fixture/tasks/task-1', '/p/fixture/runs/run', '/p/fixture/proposals/second', '/projects/fixture/releases/release', '/p/fixture/channels/channel', '/p/fixture/members']) expect(html).toContain(`href="${href}"`);
+    expect(html).toContain('>Voting<'); expect(html).toContain('>Discussion<'); expect(element.props.openProposals[0]).not.toHaveProperty('advisory');
+    expect(element.props.openPullCount).toBe(2);
+    expect(element.props.pullCount).toBe(2); expect(element.props.releaseCount).toBe(1);
+    expect(element.props.activeRunCount).toBe(1);
+    expect(html).not.toContain('Saved pull 5'); expect(html).not.toContain('Recorded release notes');
+    for (const href of ['/p/fixture/tasks/task-1', '/p/fixture/builds', '/p/fixture/proposals/second', '/p/fixture/releases', '/p/fixture/pulls', '/p/fixture/treasury', '/p/fixture/members']) expect(html).toContain(`href="${href}"`);
   });
 
   it('keeps the member next step and repository capability on the server', async () => {
@@ -64,20 +73,22 @@ describe('ordinary project overview presentation boundary', () => {
     const element = await page(); const html = renderToStaticMarkup(element);
     expect(fixture.app.capabilitiesFor).toHaveBeenCalledExactlyOnceWith('member', project);
     expect(element.props).toMatchObject({ signedIn: true, membershipRole: 'MAINTAINER', canConnect: true, callbackStatus: 'connected' });
-    expect(html).toContain('Pick a Ready task'); expect(html).toContain('New proposal'); expect(html).not.toContain('not-presentation@example.test');
+    expect(html).toContain('Pick a Ready task'); expect(html).not.toContain('href="/p/fixture/proposals/new"'); expect(element.props).not.toHaveProperty('canPropose'); expect(html).not.toContain('not-presentation@example.test');
   });
 
-  it('retains the server order for same-role names when browser collation would differ', async () => {
+  it('leaves the directory off overview while preserving presorted and ordinary People consumers', async () => {
     const members = [{ userId: 'zed', displayName: 'Zed', role: 'CONTRIBUTOR', sponsored: false }, { userId: 'asa', displayName: 'Åsa', role: 'CONTRIBUTOR', sponsored: false }];
     fixture.app.loadProjectWorkspace.mockResolvedValue({ members, channels: [] });
     const element = await page();
-    expect(element.props.members.map((member: { displayName: string }) => member.displayName)).toEqual(['Åsa', 'Zed']);
+    expect(element.props).not.toHaveProperty('members'); expect(element.props).not.toHaveProperty('channels');
     expect(members.map(member => member.displayName)).toEqual(['Zed', 'Åsa']);
     const swedish = new Intl.Collator('sv-SE');
     expect(swedish.compare('Åsa', 'Zed')).toBeGreaterThan(0);
     vi.spyOn(String.prototype, 'localeCompare').mockImplementation(function (this: string, other: string) { return swedish.compare(String(this), other); });
     const html = renderToStaticMarkup(element);
-    expect(html.indexOf('Åsa')).toBeLessThan(html.indexOf('Zed'));
+    expect(html).not.toContain('Åsa'); expect(html).not.toContain('Zed');
+    const presortedCaller = renderToStaticMarkup(React.createElement(ProjectPeople, { slug: 'fixture', members: [members[1]!, members[0]!], presorted: true }));
+    expect(presortedCaller.indexOf('Åsa')).toBeLessThan(presortedCaller.indexOf('Zed'));
     const ordinaryCaller = renderToStaticMarkup(React.createElement(ProjectPeople, { slug: 'fixture', members }));
     expect(ordinaryCaller.indexOf('Zed')).toBeLessThan(ordinaryCaller.indexOf('Åsa'));
   });
@@ -101,7 +112,10 @@ describe('ordinary project overview presentation boundary', () => {
     const configured = await page();
     expect(fixture.app.listProjectMedia).toHaveBeenLastCalledWith('fixture', 'member');
     expect(configured.props.canEditImages).toBe(true);
-    expect(renderToStaticMarkup(configured)).toContain('href="/p/fixture/images"');
+    const configuredHtml = renderToStaticMarkup(configured);
+    expect(configuredHtml.split('href="/p/fixture/images"')).toHaveLength(2);
+    expect(configuredHtml).toContain('<summary>Presentation</summary>');
+    expect(configuredHtml.indexOf('<summary>Presentation</summary>')).toBeLessThan(configuredHtml.indexOf('href="/p/fixture/images"'));
   });
 
   it('collapses a denied gallery read before any public presentation is returned', async () => {
@@ -110,6 +124,19 @@ describe('ordinary project overview presentation boundary', () => {
       await expect(page()).rejects.toThrow('Not found');
     }
     expect(fixture.app.capabilitiesFor).not.toHaveBeenCalled();
+  });
+
+  it('keeps mixed underway/backlog link wording consistent with the saved filter', () => {
+    const tasks = [{ ...task(1), status: 'IN_PROGRESS' }, { ...task(2), status: 'BACKLOG' }] as TaskSummary[];
+    const link = readinessLink(taskReadiness(tasks), '/p/fixture/tasks');
+    const shown = filterSavedTasks(tasks, readTaskFilters(Object.fromEntries(new URL(link.href, 'https://local.invalid').searchParams)));
+    if (link.href.includes('available=1')) {
+      expect(link.label).not.toMatch(/underway/i);
+      expect(shown.map(row => row.id)).toContain('task-2');
+    } else {
+      expect(shown.map(row => row.id)).toContain('task-1');
+    }
+    expect(readinessLink(taskReadiness([tasks[1]!]), '/p/fixture/tasks').href).toBe('/p/fixture/tasks?available=1');
   });
 
 });
