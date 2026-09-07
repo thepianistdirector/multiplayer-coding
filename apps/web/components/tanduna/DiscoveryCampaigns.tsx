@@ -158,28 +158,50 @@ export function ProjectScene({ scene, variant }: { scene: SceneName; variant: Sc
   );
 }
 
+/*
+ * Rendered widths of a reference cover in each Explore frame, derived from
+ * DiscoveryCampaigns.module.css so the browser fetches the smallest sufficient
+ * candidate. Page content = min(1280px, 100vw) − 40px (−28px at ≤680px). Every
+ * frame has a 1px border each side (stage and cards), so the picture is 2px
+ * narrower than its box; the stage cover also loses its 1px right border above
+ * 820px. Constants round so a width is never understated.
+ *
+ * Stage: 1.08 of 2.08 columns of (content − 2px), −1px, above 820px; full width below.
+ * Cards: 3 columns with 16px gaps above 1024px, 2 down to 681px, 1 below.
+ * Other spaces: same columns with 12px gaps.
+ */
+const STAGE_COVER_SIZES =
+  '(min-width: 1280px) 641.81px, (min-width: 821px) calc(51.924vw - 22.8px), (min-width: 681px) calc(100vw - 42px), calc(100vw - 30px)';
+const CARD_COVER_SIZES =
+  '(min-width: 1280px) 400.67px, (min-width: 1025px) calc(33.334vw - 26px), (min-width: 681px) calc(50vw - 30px), calc(100vw - 30px)';
+const OTHER_COVER_SIZES =
+  '(min-width: 1280px) 403.34px, (min-width: 1025px) calc(33.334vw - 23.33px), (min-width: 681px) calc(50vw - 28px), calc(100vw - 30px)';
+
 /**
  * One project's cover: the saved image when the maintainers chose one, else the
  * reference image when the slug has one, else the decorative scene. The saved
  * image falls back to that same art if it cannot be served. `note` adds the
  * scene's corner label; the reference image carries its own caption. `priority`
- * loads the picture eagerly for the featured stage.
+ * loads the picture eagerly for the featured stage. `sizes` is the rendered
+ * width of this frame per breakpoint, for the reference image's candidates.
  */
 function ProjectCover({
   project,
   media = null,
   priority = false,
   note = false,
+  sizes,
 }: {
   project: Pick<Project, 'slug' | 'name' | 'category' | 'tagline'>;
   /** The first saved image, when the page supplied one for this project. */
   media?: ProjectMedia | null;
   priority?: boolean;
   note?: boolean;
+  sizes: string;
 }) {
   const cover = generatedCover(project.slug);
   const art = cover ? (
-    <GeneratedCover cover={cover} priority={priority} />
+    <GeneratedCover cover={cover} priority={priority} sizes={sizes} />
   ) : (
     <>
       <ProjectScene {...projectArt(project)} />
@@ -357,7 +379,7 @@ export function DiscoveryCampaigns({
             className={styles.stageCover}
             {...coverLinkA11y(coverFor(featured.project))}
           >
-            <ProjectCover project={featured.project} media={coverFor(featured.project)} priority note />
+            <ProjectCover project={featured.project} media={coverFor(featured.project)} priority note sizes={STAGE_COVER_SIZES} />
           </Link>
           {/*
             Identity, tagline and the primary action come first in DOM and on screen
@@ -431,7 +453,7 @@ export function DiscoveryCampaigns({
                   className={styles.cardCover}
                   {...coverLinkA11y(coverFor(project))}
                 >
-                  <ProjectCover project={project} media={coverFor(project)} />
+                  <ProjectCover project={project} media={coverFor(project)} sizes={CARD_COVER_SIZES} />
                 </Link>
                 <div className={styles.cardBody}>
                   <p className={styles.cardMeta}>
@@ -480,7 +502,7 @@ export function DiscoveryCampaigns({
             {otherProjects.map((project) => (
               <article key={project.id} className={styles.otherCard}>
                 <div className={styles.otherCover}>
-                  <ProjectCover project={project} media={coverFor(project)} />
+                  <ProjectCover project={project} media={coverFor(project)} sizes={OTHER_COVER_SIZES} />
                 </div>
                 <div className={styles.otherBody}>
                   <div className={styles.otherTags}>

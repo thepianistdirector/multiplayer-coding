@@ -44,6 +44,17 @@ import styles from './CampaignProject.module.css';
 /** One saved story section from the campaign content read: a heading and its Markdown body, in stored order. */
 export type StorySection = { heading: string; bodyMarkdown: string };
 
+/*
+ * Rendered width of the hero cover, derived from CampaignProject.module.css.
+ * Page content = min(1280px, 100vw) − 84px (−48px at ≤900px, −32px at ≤650px).
+ * Above 900px the cover is the 0.85fr column of a 1.15fr / 0.85fr grid whose
+ * column gap is clamp(28px, 5vw, 64px): 0.425 × (content − 5vw), capped at
+ * 0.425 × 1132px at 1280px and up. The cover box has a 1px border each side, so
+ * the picture is 2px narrower. Below 900px it spans the full content width.
+ */
+const HERO_COVER_SIZES =
+  '(min-width: 1280px) 479.1px, (min-width: 901px) calc(40.375vw - 37.7px), (min-width: 651px) calc(100vw - 50px), calc(100vw - 34px)';
+
 /**
  * Public presentation of one project. Every public project uses this story-first
  * layout, whatever its kind or license; those stay separate facts in the hero tags
@@ -197,7 +208,7 @@ export function CampaignProject({
             </a>
           ) : (
             <div className={styles.heroCover}>
-              {cover ? <GeneratedCover cover={cover} priority /> : art ? <ProjectScene {...art} /> : null}
+              {cover ? <GeneratedCover cover={cover} priority sizes={HERO_COVER_SIZES} /> : art ? <ProjectScene {...art} /> : null}
             </div>
           )}
           {uploadedCover && (uploadedCover.isReference || uploadedCover.caption.trim()) ? (
