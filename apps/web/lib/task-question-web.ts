@@ -14,6 +14,7 @@ import {
 } from './task-question-form';
 
 type Workspace = Awaited<ReturnType<AppContract['loadProjectWorkspace']>>;
+type Actor = { id: string; username: string } | null;
 type Scope = { slug: string; taskId: string };
 type Result<D> = QuestionActionState<D> | { status: 'saved'; questionId: string };
 const MOMENT = new Intl.DateTimeFormat('en-US', {
@@ -103,11 +104,12 @@ function sameTask(question: TaskQuestionView, taskId: string): TaskQuestionView 
 export async function loadTaskQuestionSection(
   app: AppContract,
   scope: Scope,
-  viewerId: string | null,
+  actor: Actor,
   taskRevision: number,
   workspace: Workspace,
   rawQuery: Record<string, string | string[] | undefined>,
 ): Promise<TaskQuestionsData> {
+  const viewerId = actor?.id ?? null;
   const query = parseTaskQuestionQuery(rawQuery);
   const [page, selected, caps] = await Promise.all([
     app.listTaskQuestions(scope.slug, scope.taskId, viewerId, {
@@ -147,18 +149,21 @@ export async function loadTaskQuestionSection(
     showingHistory: query.showingHistory,
     canAsk,
     canAnswer,
-    ask: canAsk
-      ? {
-          taskRevision,
-          nonce: randomUUID(),
-          channels: workspace.channels.map((c) => ({ id: c.id, name: c.name })),
-        }
-      : null,
+    ask:
+      canAsk && actor
+        ? {
+            taskRevision,
+            expectedUsername: actor.username,
+            nonce: randomUUID(),
+            channels: workspace.channels.map((c) => ({ id: c.id, name: c.name })),
+          }
+        : null,
     answer:
-      canAnswer && selected
+      canAnswer && selected && actor
         ? {
             questionId: selected.id,
             expectedDecisionRevision: selected.decisionRevision,
+            expectedUsername: actor.username,
             nonce: randomUUID(),
           }
         : null,
@@ -197,13 +202,15 @@ function rejected<D>(draft: D, error: unknown): QuestionActionState<D> {
 }
 export async function runAskQuestion(
   app: AppContract,
-  actorId: string | null,
+  actor: Actor,
   scope: Scope,
   data: FormData,
 ): Promise<Result<AskDraft>> {
   const parsed = parseAskForm(data, scope.taskId);
   if (!parsed.ok) return { status: 'invalid', draft: parsed.draft, errors: parsed.errors };
-  if (!actorId) return rejected(parsed.draft, new DomainError('FORBIDDEN', 'Unavailable'));
+  if (!actor || actor.username !== parsed.draft.expectedUsername)
+    return rejected(parsed.draft, new DomainError('FORBIDDEN', 'Unavailable'));
+  const actorId = actor.id;
   try {
     // No preflight revision check: the native replay receipt is deliberately checked first.
     const question = await app.createTaskQuestion(actorId, scope.slug, parsed.input);
@@ -214,7 +221,7 @@ export async function runAskQuestion(
 }
 export async function runRecordAnswer(
   app: AppContract,
-  actorId: string | null,
+  actor: Actor,
   scope: Scope,
   questionId: string,
   origin: string,
@@ -222,7 +229,9 @@ export async function runRecordAnswer(
 ): Promise<Result<AnswerDraft>> {
   const parsed = parseAnswerForm(data, scope.slug, origin);
   if (!parsed.ok) return { status: 'invalid', draft: parsed.draft, errors: parsed.errors };
-  if (!actorId) return rejected(parsed.draft, new DomainError('FORBIDDEN', 'Unavailable'));
+  if (!actor || actor.username !== parsed.draft.expectedUsername)
+    return rejected(parsed.draft, new DomainError('FORBIDDEN', 'Unavailable'));
+  const actorId = actor.id;
   try {
     sameTask(await app.getTaskQuestion(scope.slug, questionId, actorId), scope.taskId);
     const result = await app.recordTaskQuestionDecision(
@@ -239,11 +248,14 @@ export async function runRecordAnswer(
 }
 export async function readTaskQuestionState(
   app: AppContract,
-  actorId: string | null,
+  actor: Actor,
   scope: Scope,
   questionId: string | null,
+  expectedUsername: string,
 ): Promise<QuestionReadState> {
-  if (!actorId) return { status: 'failed', message: 'The saved record is unavailable.' };
+  if (!actor || actor.username !== expectedUsername)
+    return { status: 'failed', message: 'The saved record is unavailable.' };
+  const actorId = actor.id;
   try {
     const [{ task }, question, workspace] = await Promise.all([
       app.getScopedTask(scope.slug, scope.taskId, actorId),
@@ -254,10 +266,12 @@ export async function readTaskQuestionState(
         : null,
       app.loadProjectWorkspace(scope.slug, actorId),
     ]);
+    const caps = await app.capabilitiesFor(actorId, workspace.project);
     return {
       status: 'loaded',
       taskRevision: task.revision,
       question: question ? taskQuestionDto(question, scope.slug, workspace) : null,
+      canSubmit: caps.has(questionId === null ? 'channel.write' : 'proposal.decide'),
     };
   } catch {
     return { status: 'failed', message: 'The saved record could not be loaded.' };

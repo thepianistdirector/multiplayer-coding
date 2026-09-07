@@ -8,6 +8,7 @@ export interface AskDraft {
   contextUrl: string;
   expectedTaskRevision: string;
   nonce: string;
+  expectedUsername: string;
 }
 export interface AnswerDraft {
   disposition: string;
@@ -15,6 +16,7 @@ export interface AnswerDraft {
   poll: string;
   expectedDecisionRevision: string;
   nonce: string;
+  expectedUsername: string;
 }
 export interface QuestionFieldError {
   field: string;
@@ -67,7 +69,7 @@ export interface TaskQuestionDto {
   latest: TaskQuestionAnswerDto | null;
 }
 export type QuestionReadState =
-  | { status: 'loaded'; taskRevision: number; question: TaskQuestionDto | null }
+  | { status: 'loaded'; taskRevision: number; question: TaskQuestionDto | null; canSubmit: boolean }
   | { status: 'failed'; message: string };
 export interface TaskQuestionsData {
   slug: string;
@@ -81,8 +83,18 @@ export interface TaskQuestionsData {
   showingHistory: boolean;
   canAsk: boolean;
   canAnswer: boolean;
-  ask: { taskRevision: number; nonce: string; channels: { id: string; name: string }[] } | null;
-  answer: { questionId: string; expectedDecisionRevision: number; nonce: string } | null;
+  ask: {
+    taskRevision: number;
+    nonce: string;
+    expectedUsername: string;
+    channels: { id: string; name: string }[];
+  } | null;
+  answer: {
+    questionId: string;
+    expectedDecisionRevision: number;
+    nonce: string;
+    expectedUsername: string;
+  } | null;
 }
 
 const ASK_FIELDS = [
@@ -92,6 +104,7 @@ const ASK_FIELDS = [
   'contextUrl',
   'expectedTaskRevision',
   'nonce',
+  'expectedUsername',
 ] as const;
 const ANSWER_FIELDS = [
   'disposition',
@@ -99,16 +112,32 @@ const ANSWER_FIELDS = [
   'poll',
   'expectedDecisionRevision',
   'nonce',
+  'expectedUsername',
 ] as const;
 export function readAskDraft(data: FormData): AskDraft {
-  return Object.fromEntries(
-    ASK_FIELDS.map((key) => [key, typeof data.get(key) === 'string' ? data.get(key) : '']),
-  ) as unknown as AskDraft;
+  return {
+    question: stringField(data, 'question'),
+    blockedWork: stringField(data, 'blockedWork'),
+    channelId: stringField(data, 'channelId'),
+    contextUrl: stringField(data, 'contextUrl'),
+    expectedTaskRevision: stringField(data, 'expectedTaskRevision'),
+    nonce: stringField(data, 'nonce'),
+    expectedUsername: stringField(data, 'expectedUsername'),
+  };
 }
 export function readAnswerDraft(data: FormData): AnswerDraft {
-  return Object.fromEntries(
-    ANSWER_FIELDS.map((key) => [key, typeof data.get(key) === 'string' ? data.get(key) : '']),
-  ) as unknown as AnswerDraft;
+  return {
+    disposition: stringField(data, 'disposition'),
+    answer: stringField(data, 'answer'),
+    poll: stringField(data, 'poll'),
+    expectedDecisionRevision: stringField(data, 'expectedDecisionRevision'),
+    nonce: stringField(data, 'nonce'),
+    expectedUsername: stringField(data, 'expectedUsername'),
+  };
+}
+function stringField(data: FormData, key: string): string {
+  const value = data.get(key);
+  return typeof value === 'string' ? value : '';
 }
 export function questionUnconfirmed<D>(draft: D): QuestionActionState<D> {
   return {
@@ -218,7 +247,11 @@ export function parseAskForm(
   if (draft.contextUrl !== '' && !validQuestionUrl(draft.contextUrl))
     errors.push({ field: 'contextUrl', message: 'Enter a complete HTTP or HTTPS address.' });
   const expectedTaskRevision = revision(draft.expectedTaskRevision, 1);
-  if (expectedTaskRevision === null || !NONCE.test(draft.nonce))
+  if (
+    expectedTaskRevision === null ||
+    !NONCE.test(draft.nonce) ||
+    !validQuestionText(draft.expectedUsername, 128)
+  )
     errors.push({ field: 'question', message: 'The submission reference is invalid.' });
   if (errors.length || expectedTaskRevision === null) return { ok: false, draft, errors };
   return {
@@ -253,7 +286,11 @@ export function parseAnswerForm(
   if (draft.poll !== '' && citedProposalId === null)
     errors.push({ field: 'poll', message: 'Use a poll link from this project.' });
   const expectedDecisionRevision = revision(draft.expectedDecisionRevision, 0);
-  if (expectedDecisionRevision === null || !NONCE.test(draft.nonce))
+  if (
+    expectedDecisionRevision === null ||
+    !NONCE.test(draft.nonce) ||
+    !validQuestionText(draft.expectedUsername, 128)
+  )
     errors.push({ field: 'answer', message: 'The submission reference is invalid.' });
   if (errors.length || expectedDecisionRevision === null) return { ok: false, draft, errors };
   return {

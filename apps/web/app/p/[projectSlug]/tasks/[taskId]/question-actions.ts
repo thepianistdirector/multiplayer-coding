@@ -28,7 +28,7 @@ export async function askQuestionAction(
   let result;
   try {
     const user = await currentActor();
-    result = await runAskQuestion(await getApp(), user?.id ?? null, { slug, taskId }, data);
+    result = await runAskQuestion(await getApp(), user, { slug, taskId }, data);
   } catch {
     return questionUnconfirmed(readAskDraft(data));
   }
@@ -53,7 +53,7 @@ export async function recordAnswerAction(
     const user = await currentActor();
     result = await runRecordAnswer(
       await getApp(),
-      user?.id ?? null,
+      user,
       { slug, taskId },
       questionId,
       process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
@@ -75,14 +75,16 @@ export async function readQuestionStateAction(
   slug: string,
   taskId: string,
   questionId: string | null,
+  expectedUsername: string,
 ): Promise<QuestionReadState> {
   try {
     const user = await currentActor();
     return await readTaskQuestionState(
       await getApp(),
-      user?.id ?? null,
+      user,
       { slug, taskId },
       questionId,
+      expectedUsername,
     );
   } catch {
     return { status: 'failed', message: 'The saved record could not be loaded.' };

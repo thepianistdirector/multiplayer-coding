@@ -17,6 +17,24 @@ import {
   taskQuestionDto,
 } from '../lib/task-question-web';
 
+const actionMocks = vi.hoisted(() => ({
+  actor: vi.fn(),
+  app: vi.fn(),
+  revalidate: vi.fn(),
+  redirect: vi.fn(),
+}));
+vi.mock('../lib/actor', () => ({ currentActor: actionMocks.actor }));
+vi.mock('../lib/app-instance', () => ({ getApp: actionMocks.app }));
+vi.mock('next/cache', () => ({ revalidatePath: actionMocks.revalidate }));
+vi.mock('next/navigation', () => ({ redirect: actionMocks.redirect }));
+import {
+  askQuestionAction,
+  recordAnswerAction,
+  readQuestionStateAction,
+} from '../app/p/[projectSlug]/tasks/[taskId]/question-actions';
+
+const OWNER = { id: 'owner', username: 'owner' };
+const MEMBER = { id: 'member', username: 'member' };
 const fields = {
   title: 'Task',
   goal: 'Goal',
@@ -34,6 +52,7 @@ const fields = {
 };
 const form = (values: Record<string, string>) => {
   const data = new FormData();
+  data.set('expectedUsername', 'owner');
   for (const [key, value] of Object.entries(values)) data.set(key, value);
   return data;
 };
@@ -84,7 +103,7 @@ describe('task question web boundary', () => {
       const { app, scope, ask } = await fixture();
       ask.set('contextUrl', contextUrl);
       const create = vi.spyOn(app, 'createTaskQuestion');
-      expect(await runAskQuestion(app, 'owner', scope, ask)).toMatchObject({
+      expect(await runAskQuestion(app, OWNER, scope, ask)).toMatchObject({
         status: 'invalid',
         draft: { contextUrl },
         errors: [expect.objectContaining({ field: 'contextUrl' })],
@@ -137,6 +156,8 @@ describe('task question web boundary', () => {
       (data: FormData) => data.set('expectedDecisionRevision', '-1'),
       (data: FormData) => data.set('expectedDecisionRevision', '1e2'),
       (data: FormData) => data.set('nonce', 'short'),
+      (data: FormData) => data.delete('expectedUsername'),
+      (data: FormData) => data.append('expectedUsername', 'member'),
     ]) {
       const data = answer();
       mutate(data);
@@ -166,15 +187,15 @@ describe('task question web boundary', () => {
   });
   it('keeps the exact create attempt replayable after its task revision changes', async () => {
     const { app, task, scope, ask } = await fixture();
-    const before = await runAskQuestion(app, 'owner', scope, ask);
+    const before = await runAskQuestion(app, OWNER, scope, ask);
     expect(before.status).toBe('saved');
     await app.updateTask('owner', task.id, { ...fields, title: 'Revision two' }, 1);
-    expect(await runAskQuestion(app, 'owner', scope, ask)).toEqual(before);
+    expect(await runAskQuestion(app, OWNER, scope, ask)).toEqual(before);
     expect((await app.listTaskQuestions(scope.slug, task.id, 'owner')).items).toHaveLength(1);
     const changed = new FormData();
     for (const [k, v] of ask) changed.append(k, v);
     changed.set('question', 'Altered');
-    expect(await runAskQuestion(app, 'owner', scope, changed)).toMatchObject({
+    expect(await runAskQuestion(app, OWNER, scope, changed)).toMatchObject({
       status: 'rejected',
       reason: 'conflict',
       draft: { nonce: 'ask-attempt-000001', expectedTaskRevision: '1', question: 'Altered' },
@@ -182,11 +203,11 @@ describe('task question web boundary', () => {
   });
   it('replays the old decision without writing again or replacing the latest answer', async () => {
     const { app, task, scope, ask, workspace } = await fixture();
-    const q = await runAskQuestion(app, 'owner', scope, ask);
+    const q = await runAskQuestion(app, OWNER, scope, ask);
     if (q.status !== 'saved') throw Error('fixture');
     const first = await runRecordAnswer(
       app,
-      'owner',
+      OWNER,
       scope,
       q.questionId,
       'https://tanduna.com',
@@ -196,13 +217,12 @@ describe('task question web boundary', () => {
     newer.set('disposition', 'CONTINUE');
     newer.set('answer', 'Latest');
     expect(
-      (await runRecordAnswer(app, 'owner', scope, q.questionId, 'https://tanduna.com', newer))
-        .status,
+      (await runRecordAnswer(app, OWNER, scope, q.questionId, 'https://tanduna.com', newer)).status,
     ).toBe('saved');
     expect(
-      await runRecordAnswer(app, 'owner', scope, q.questionId, 'https://tanduna.com', answer()),
+      await runRecordAnswer(app, OWNER, scope, q.questionId, 'https://tanduna.com', answer()),
     ).toEqual(first);
-    const section = await loadTaskQuestionSection(app, scope, 'owner', task.revision, workspace, {
+    const section = await loadTaskQuestionSection(app, scope, OWNER, task.revision, workspace, {
       question: q.questionId,
     });
     expect(section.selected?.latest).toMatchObject({
@@ -220,7 +240,7 @@ describe('task question web boundary', () => {
     const create = vi.spyOn(app, 'createTaskQuestion');
     for (const message of ['nonce mismatch', 'stale revision', 'serialization failure']) {
       create.mockRejectedValueOnce(new DomainError('CONFLICT', message));
-      expect(await runAskQuestion(app, 'owner', scope, ask)).toEqual({
+      expect(await runAskQuestion(app, OWNER, scope, ask)).toEqual({
         status: 'rejected',
         reason: 'conflict',
         message: 'This submission conflicts with the saved record.',
@@ -228,7 +248,7 @@ describe('task question web boundary', () => {
       });
     }
     create.mockRejectedValueOnce(Error('lost acknowledgement'));
-    expect(await runAskQuestion(app, 'owner', scope, ask)).toMatchObject({
+    expect(await runAskQuestion(app, OWNER, scope, ask)).toMatchObject({
       status: 'rejected',
       reason: 'unconfirmed',
       draft: Object.fromEntries(ask),
@@ -237,14 +257,14 @@ describe('task question web boundary', () => {
   });
   it('enforces same-task routes and current native decision authority', async () => {
     const { app, project, scope, ask } = await fixture();
-    const q = await runAskQuestion(app, 'owner', scope, ask);
+    const q = await runAskQuestion(app, OWNER, scope, ask);
     if (q.status !== 'saved') throw Error('fixture');
     const other = await app.createTask('owner', project.id, fields);
     const write = vi.spyOn(app, 'recordTaskQuestionDecision');
     expect(
       await runRecordAnswer(
         app,
-        'owner',
+        OWNER,
         { ...scope, taskId: other.id },
         q.questionId,
         'https://tanduna.com',
@@ -255,13 +275,30 @@ describe('task question web boundary', () => {
     app.db.taskPublicationEntries.find((e) => e.taskId === scope.taskId)!.state =
       'LEGACY_UNREVIEWED';
     expect(
-      await runRecordAnswer(app, 'member', scope, q.questionId, 'https://tanduna.com', answer()),
+      await runRecordAnswer(
+        app,
+        MEMBER,
+        scope,
+        q.questionId,
+        'https://tanduna.com',
+        (() => {
+          const data = answer();
+          data.set('expectedUsername', 'member');
+          return data;
+        })(),
+      ),
     ).toMatchObject({ status: 'rejected', reason: 'unavailable' });
     expect(
       (await app.listTaskQuestionDecisions(scope.slug, q.questionId, 'owner')).items,
     ).toHaveLength(0);
     expect(
-      await readTaskQuestionState(app, 'owner', { ...scope, taskId: other.id }, q.questionId),
+      await readTaskQuestionState(
+        app,
+        OWNER,
+        { ...scope, taskId: other.id },
+        q.questionId,
+        'owner',
+      ),
     ).toMatchObject({ status: 'failed' });
   });
   it('rejects malformed query scopes locally while leaving unrelated page parameters alone', () => {
@@ -282,9 +319,9 @@ describe('task question web boundary', () => {
   });
   it('projects only scoped display data, keeping redacted citations absent', async () => {
     const { app, scope, ask, workspace } = await fixture();
-    const q = await runAskQuestion(app, 'owner', scope, ask);
+    const q = await runAskQuestion(app, OWNER, scope, ask);
     if (q.status !== 'saved') throw Error('fixture');
-    await runRecordAnswer(app, 'owner', scope, q.questionId, 'https://tanduna.com', answer());
+    await runRecordAnswer(app, OWNER, scope, q.questionId, 'https://tanduna.com', answer());
     const view = await app.getTaskQuestion(scope.slug, q.questionId, 'owner');
     const dto = taskQuestionDto(
       {
@@ -313,23 +350,120 @@ describe('task question web boundary', () => {
     const { app, task, scope, ask, workspace } = await fixture();
     for (let i = 0; i < 26; i++) {
       ask.set('nonce', `question-attempt-${String(i).padStart(4, '0')}`);
-      expect((await runAskQuestion(app, 'owner', scope, ask)).status).toBe('saved');
+      expect((await runAskQuestion(app, OWNER, scope, ask)).status).toBe('saved');
     }
     const history = vi.spyOn(app, 'listTaskQuestionDecisions');
-    const first = await loadTaskQuestionSection(app, scope, 'owner', task.revision, workspace, {});
+    const first = await loadTaskQuestionSection(app, scope, OWNER, task.revision, workspace, {});
     expect(first.questions).toHaveLength(25);
     expect(first.questionsNext).not.toBeNull();
     expect(history).not.toHaveBeenCalled();
-    const next = await loadTaskQuestionSection(app, scope, 'owner', task.revision, workspace, {
+    const next = await loadTaskQuestionSection(app, scope, OWNER, task.revision, workspace, {
       questionsAfter: first.questionsNext!,
     });
     expect(next.questions).toHaveLength(1);
     expect(next.questionsNext).toBeNull();
     expect(new Set([...first.questions, ...next.questions].map((q) => q.id)).size).toBe(26);
     await expect(
-      loadTaskQuestionSection(app, scope, 'owner', task.revision, workspace, {
+      loadTaskQuestionSection(app, scope, OWNER, task.revision, workspace, {
         questionsAfter: 'tampered',
       }),
     ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  });
+});
+
+describe('task question account binding', () => {
+  function actions(app: MultiplayerApp) {
+    actionMocks.actor.mockResolvedValue(OWNER);
+    actionMocks.app.mockResolvedValue(app);
+    actionMocks.redirect.mockImplementation((path: string) => {
+      throw new Error(`REDIRECT:${path}`);
+    });
+  }
+  it('stops an uncertain Ask from becoming a second question under another account', async () => {
+    const { app, scope, ask } = await fixture();
+    app.db.taskPublicationEntries.find((e) => e.taskId === scope.taskId)!.state =
+      'LEGACY_UNREVIEWED';
+    actions(app);
+    const create = app.createTaskQuestion.bind(app);
+    const lost = vi.spyOn(app, 'createTaskQuestion').mockImplementationOnce(async (...args) => {
+      await create(...args);
+      throw Error('lost acknowledgement');
+    });
+    const first = await askQuestionAction(scope.slug, scope.taskId, { status: 'idle' }, ask);
+    expect(first).toMatchObject({ status: 'rejected', reason: 'unconfirmed' });
+    lost.mockRestore();
+    actionMocks.actor.mockResolvedValue(MEMBER);
+    const write = vi.spyOn(app, 'createTaskQuestion');
+    expect(await askQuestionAction(scope.slug, scope.taskId, first, ask)).toMatchObject({
+      status: 'rejected',
+      reason: 'unavailable',
+      draft: { expectedUsername: 'owner' },
+    });
+    expect(write).not.toHaveBeenCalled();
+    expect((await app.listTaskQuestions(scope.slug, scope.taskId, 'owner')).items).toHaveLength(1);
+    // A deliberate new draft for the current member still uses native member authority.
+    ask.set('expectedUsername', 'member');
+    ask.set('nonce', 'new-member-question');
+    await expect(
+      askQuestionAction(scope.slug, scope.taskId, { status: 'idle' }, ask),
+    ).rejects.toThrow('REDIRECT:');
+    expect(
+      (await app.listTaskQuestions(scope.slug, scope.taskId, 'owner')).items
+        .map((q) => q.createdBy)
+        .sort(),
+    ).toEqual(['member', 'owner']);
+  });
+  it('retains the original answer identity across a session switch and permits exact recovery', async () => {
+    const { app, project, scope, ask } = await fixture();
+    app.db.taskPublicationEntries.find((e) => e.taskId === scope.taskId)!.state =
+      'LEGACY_UNREVIEWED';
+    app.db.projectMembers.find((m) => m.projectId === project.id && m.userId === 'member')!.role =
+      'MAINTAINER';
+    const q = await runAskQuestion(app, OWNER, scope, ask);
+    if (q.status !== 'saved') throw Error('fixture');
+    actions(app);
+    const lost = vi
+      .spyOn(app, 'recordTaskQuestionDecision')
+      .mockRejectedValueOnce(Error('unknown dispatch result'));
+    const first = await recordAnswerAction(
+      scope.slug,
+      scope.taskId,
+      q.questionId,
+      { status: 'idle' },
+      answer(),
+    );
+    expect(first).toMatchObject({ status: 'rejected', reason: 'unconfirmed' });
+    lost.mockRestore();
+    actionMocks.actor.mockResolvedValue(MEMBER);
+    const write = vi.spyOn(app, 'recordTaskQuestionDecision');
+    expect(
+      await recordAnswerAction(scope.slug, scope.taskId, q.questionId, first, answer()),
+    ).toMatchObject({ status: 'rejected', reason: 'unavailable' });
+    expect(write).not.toHaveBeenCalled();
+    expect(
+      (await app.listTaskQuestionDecisions(scope.slug, q.questionId, 'owner')).items,
+    ).toHaveLength(0);
+    actionMocks.actor.mockResolvedValue(OWNER);
+    await expect(
+      recordAnswerAction(scope.slug, scope.taskId, q.questionId, first, answer()),
+    ).rejects.toThrow('REDIRECT:');
+    expect((await app.listTaskQuestionDecisions(scope.slug, q.questionId, 'owner')).items).toEqual([
+      expect.objectContaining({ recordedBy: 'owner', sequence: 1 }),
+    ]);
+  });
+  it('stops Reload before scoped reads when the draft account changed', async () => {
+    const { app, scope } = await fixture();
+    actions(app);
+    actionMocks.actor.mockResolvedValue(MEMBER);
+    const read = vi.spyOn(app, 'getScopedTask');
+    expect(await readQuestionStateAction(scope.slug, scope.taskId, null, 'owner')).toMatchObject({
+      status: 'failed',
+    });
+    expect(read).not.toHaveBeenCalled();
+    actionMocks.actor.mockResolvedValue(OWNER);
+    expect(await readQuestionStateAction(scope.slug, scope.taskId, null, 'owner')).toMatchObject({
+      status: 'loaded',
+      taskRevision: 1,
+    });
   });
 });
