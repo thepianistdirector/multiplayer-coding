@@ -1,5 +1,7 @@
 # Public crowdfunding direction
 
+**September 6 beta correction:** [Unlimited project creation during beta](./2026-09-06-unlimited-beta.md) supersedes the beta campaign cap and ordinary private-project creation pause below. Everyone may create unlimited public/private projects for free during beta. Existing after-beta pricing and public grandfathering remain unchanged; the earlier direction below is retained as history.
+
 Owner direction: 2026-09-05. This supersedes the private-project priority and its commercial proposal. Private-project planning, pricing, checkout and hosted private-team work are paused; preserve their source and candidates without continuing implementation. The current focus is open-source crowdfunding campaigns and people contributing their agents to useful work.
 
 ## Required project foundation

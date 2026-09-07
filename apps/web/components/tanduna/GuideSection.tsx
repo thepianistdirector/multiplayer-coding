@@ -189,9 +189,10 @@ function PreparedProjects() {
 }
 
 /**
- * The cost facts that are settled: what stays free, for whom, and that no price
- * for publishing after beta is announced. Nothing here activates a plan, counts
- * a slot or opens a checkout.
+ * The cost facts that are settled: unlimited free creation during beta, what
+ * stays free and for whom, and that after-beta creator plans are scoped to
+ * publishing campaigns and listed on the pricing page. Nothing here activates a
+ * plan, counts a slot or opens a checkout.
  */
 function CreatorPlans() {
   return (
@@ -203,9 +204,9 @@ function CreatorPlans() {
         <Tag tone="accent">Beta</Tag>
       </div>
       <p className={styles.sectionLede}>
-        Public projects created during beta stay free after beta. Reading, joining, discussing and voting are free.
-        Creating a project charges nothing and starts no plan. Any price for publishing after beta has not been
-        announced, and billing is not active.
+        During beta, everyone may create unlimited public and private projects for free. Public projects created
+        during beta stay free after it. Reading, joining, discussing and voting are free. Creator plans for
+        publishing after beta are on the pricing page; nothing is charged during beta.
       </p>
       <table className={styles.table}>
         <thead>
@@ -227,7 +228,7 @@ function CreatorPlans() {
       </table>
       <p className={styles.fine}>
         A campaign is an open-source project with a public GitHub repository. Tanduna’s Public setting is only
-        visibility, and it changes none of the above.
+        visibility, a private project is not a campaign, and neither changes any of the above.
       </p>
     </section>
   );

@@ -1,4 +1,4 @@
-import type { PlanKey, ProjectVisibility } from '@multiplayer/domain';
+import { getProjectPricingPhase, type PlanKey, type ProjectVisibility } from '@multiplayer/domain';
 
 const LEMON_SQUEEZY_CHECKOUTS_URL = 'https://api.lemonsqueezy.com/v1/checkouts';
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -66,6 +66,7 @@ export interface LemonSqueezyCheckoutConfiguration {
 }
 
 export type CheckoutErrorCode =
+  | 'BETA_CHECKOUT_DISABLED'
   | 'INVALID_SCOPE'
   | 'INVALID_INPUT'
   | 'MISSING_CONFIGURATION'
@@ -98,6 +99,7 @@ export async function createLemonSqueezyCheckout(
   configuration: LemonSqueezyCheckoutConfiguration | undefined,
   input: PrivateProjectCheckoutInput,
 ): Promise<LiveCheckoutResult> {
+  assertCheckoutEnabled();
   assertPrivateProjectCheckout(input);
   const resolved = resolveConfiguration(configuration, input.planKey);
 
@@ -207,7 +209,10 @@ function assertPrivateProjectCheckout(input: PrivateProjectCheckoutInput): void 
     );
   }
   if (input.planKey !== 'project_boost' && input.planKey !== 'project_scale') {
-    throw new CheckoutError('INVALID_SCOPE', 'This plan is not available for private project checkout');
+    throw new CheckoutError(
+      'INVALID_SCOPE',
+      'This plan is not available for private project checkout',
+    );
   }
   if (typeof input.subjectId !== 'string' || !input.subjectId.trim()) {
     throw new CheckoutError('INVALID_INPUT', 'Private project checkout requires a project ID');
@@ -291,9 +296,7 @@ function normalizeProviderId(value: unknown): string | null {
   return null;
 }
 
-function normalizeVariantId(
-  value: unknown,
-): { relationshipId: string; enabledId: number } | null {
+function normalizeVariantId(value: unknown): { relationshipId: string; enabledId: number } | null {
   const numeric =
     typeof value === 'number'
       ? value
@@ -344,7 +347,10 @@ function parseCheckoutResponse(
   planKey: PrivateProjectPlanKey,
 ): LiveCheckoutResult {
   if (!isRecord(payload) || !isRecord(payload.data) || payload.data.type !== 'checkouts') {
-    throw new CheckoutError('INVALID_RESPONSE', 'Lemon Squeezy returned an invalid checkout document');
+    throw new CheckoutError(
+      'INVALID_RESPONSE',
+      'Lemon Squeezy returned an invalid checkout document',
+    );
   }
   const attributes = payload.data.attributes;
   if (!isRecord(attributes)) {
@@ -359,12 +365,18 @@ function parseCheckoutResponse(
   const result: LiveCheckoutResult = { url: checkoutUrl, planKey };
   if (attributes.preview === undefined || attributes.preview === null) return result;
   if (!isRecord(attributes.preview)) {
-    throw new CheckoutError('INVALID_RESPONSE', 'Lemon Squeezy returned an invalid checkout preview');
+    throw new CheckoutError(
+      'INVALID_RESPONSE',
+      'Lemon Squeezy returned an invalid checkout preview',
+    );
   }
 
   const totalUsd = attributes.preview.total_usd;
   if (!Number.isSafeInteger(totalUsd) || (totalUsd as number) < 0) {
-    throw new CheckoutError('INVALID_RESPONSE', 'Lemon Squeezy checkout preview is missing total_usd');
+    throw new CheckoutError(
+      'INVALID_RESPONSE',
+      'Lemon Squeezy checkout preview is missing total_usd',
+    );
   }
   const preview: ProviderCheckoutPreview = { totalUsdCents: totalUsd as number, currency: 'USD' };
   result.preview = preview;
@@ -373,4 +385,14 @@ function parseCheckoutResponse(
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
+}
+
+/** A future pricing quote is not authorization to dispatch a checkout. */
+export function assertCheckoutEnabled(): void {
+  if (getProjectPricingPhase() === 'BETA') {
+    throw new CheckoutError(
+      'BETA_CHECKOUT_DISABLED',
+      'Project creation is free during beta; checkout is disabled.',
+    );
+  }
 }

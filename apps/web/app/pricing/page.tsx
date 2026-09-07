@@ -5,7 +5,7 @@ import { currentActor } from '../../lib/actor';
 
 export const metadata: Metadata = {
   title: 'Pricing · Tanduna',
-  description: 'Free during beta and always free to support. Creator plans for publishing campaigns after beta.',
+  description: 'Free during beta: unlimited public and private projects for everyone. Always free to support. Creator plans for publishing campaigns after beta.',
 };
 
 export default async function PricingPage() {

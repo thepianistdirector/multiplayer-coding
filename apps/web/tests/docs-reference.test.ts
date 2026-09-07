@@ -99,26 +99,32 @@ describe('ordinary public documentation', () => {
 
   it('finds supplementary project, quote and glossary content rendered in documentation', () => {
     expect(searchDocumentation('Commonwild').guides.map((guide) => guide.slug)).toContain('support-a-project');
-    expect(searchDocumentation('Not announced').guides.map((guide) => guide.slug)).toContain('start-a-project');
+    expect(searchDocumentation('without a project limit').guides.map((guide) => guide.slug)).toContain('start-a-project');
     expect(searchDocumentation('paired program').glossary.map((entry) => entry.term)).toEqual(['Runner']);
     const html = renderToStaticMarkup(createElement(DocsBrowser, { query: 'paired program' }));
     expect(html).toContain('Runner');
     expect(html).not.toContain('No matching guides or tools.');
   });
 
-  it('states settled free participation and unannounced future publishing cost without paid prerequisites', async () => {
+  it('states unlimited free beta creation, the public-only stay-free promise and after-beta plans on the pricing page', async () => {
     const section = GUIDE_SECTIONS.find((guide) => guide.slug === 'start-a-project')!;
     const html = renderToStaticMarkup(createElement(GuideSection, { section }));
     expect(html).not.toContain('<th scope="row">Free</th>');
     const full = await getFull().text();
     const index = await getIndex().text();
-    for (const text of [html, full, index]) {
-      expect(text).toContain('stay free after it');
-      expect(text).toContain('Reading, joining, discussing and voting are free');
-      expect(text).toMatch(/pricing page/);
+    for (const text of [html, full, index, AGENT_SETUP_BRIEF]) {
+      expect(text).toMatch(/everyone may create unlimited public and private projects for free/i);
+      expect(text).toMatch(/public projects created during beta stay free after it/i);
+      expect(text).toMatch(/pricing page|\/pricing/);
       expect(text).toMatch(/nothing is charged during beta/i);
+      // The stay-free promise is public-only; no copy grandfathers private projects or caps beta creation.
+      expect(text).not.toMatch(/private projects? (created during beta )?stay free/i);
+      expect(text).not.toMatch(/one published campaign|not announced/i);
     }
-    expect(html).toContain('Not announced');
+    for (const text of [html, full, index]) expect(text).toContain('Reading, joining, discussing and voting are free');
+    expect(html).toContain('Creator plans, on the pricing page');
+    expect(html).toContain('without a project limit');
+    expect(html).toContain('a private project is not a campaign');
     expect(full).toContain('Your provider credentials stay on your machine');
     expect(full).toContain('Tanduna never receives your agent’s API keys, subscription session or browser cookies');
     expect(index).toContain('Public Tanduna visibility alone is insufficient');

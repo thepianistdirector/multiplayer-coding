@@ -117,7 +117,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     title: 'Start a project',
     short: 'Publish a plan that people can join, discuss, vote on and build with their agents.',
     lede:
-      'A Tanduna project is a living plan: a story, decisions made in the open, tasks with acceptance criteria, and review of what comes back. Creating one is free and starts no plan.',
+      'A Tanduna project is a living plan: a story, decisions made in the open, tasks with acceptance criteria, and review of what comes back. During beta, creating public and private projects is free and unlimited, and it starts no plan.',
     icon: 'compose',
     needs: [
       'An account.',
@@ -189,7 +189,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     ],
     limits: [
       'Creating a project publishes no campaign, starts no plan and charges nothing.',
-      'Public projects created during beta stay free after it. Creator plans for publishing after beta are on the pricing page; nothing is charged during beta.',
+      'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Creator plans for publishing after beta are on the pricing page; nothing is charged during beta.',
       'Tanduna does not host code. GitHub remains the record of branches, commits, pull requests, checks and releases.',
     ],
     extra: 'creator-plans',
@@ -397,13 +397,16 @@ export const PREPARED_PROJECTS_LICENSE = 'AGPL-3.0-only';
 
 /**
  * The cost facts that are settled, as rows of what, who it applies to, and the
- * cost. The field names are kept for existing readers of this table. No price,
- * slot count or paid-account requirement is announced, so none is listed.
+ * cost. The field names are kept for existing readers of this table. The beta
+ * row is unlimited and free for every visibility; the stay-free promise is a
+ * separate row and covers public projects only. After-beta prices live on the
+ * pricing page and are not repeated here.
  */
 export const CREATOR_PLAN_QUOTE = [
-  { plan: 'Creating a public project during beta', campaigns: 'That project, during beta and after it', amount: 'Free' },
+  { plan: 'Creating public and private projects during beta', campaigns: 'Everyone, without a project limit', amount: 'Free' },
+  { plan: 'A public project created during beta', campaigns: 'That project, during beta and after it', amount: 'Free' },
   { plan: 'Reading, joining, discussing and voting', campaigns: 'Everyone', amount: 'Free' },
-  { plan: 'Publishing after beta', campaigns: 'Projects created after beta', amount: 'Not announced' },
+  { plan: 'Publishing after beta', campaigns: 'Projects created after beta', amount: 'Creator plans, on the pricing page' },
 ] as const;
 
 /** Short definitions for the words the guide and the product use. */

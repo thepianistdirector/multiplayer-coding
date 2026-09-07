@@ -50,6 +50,8 @@ The direct web command keeps the supplied shell environment. Root Node scripts d
 
 ## Product and verification boundaries
 
+The owner's [beta policy](docs/product/2026-09-06-unlimited-beta.md) allows unlimited free public and private projects during beta. Current implementation and deployment verification are recorded in the state and release evidence linked above.
+
 The codebase contains project/community workflows, repository connections, task planning/publication, gallery/media flows and execution-related components. A planning model preference is not attestation that a model executed a task. A source observation is not installation permission. Local fixture tests are not PostgreSQL/RLS or authenticated production proof.
 
 Automatic execution, hosted runner capacity, billing and broader v1 behavior require the integration and target evidence recorded in the current state; this README does not declare them complete or commercially available. [The comprehensive product contract](MULTIPLAYER_COMPREHENSIVE_CODEX_BUILD_PROMPT.md) remains the long-term scope, and [the current capacity direction](docs/product/2026-09-04-capacity-direction.md) distinguishes product decisions from hypotheses.

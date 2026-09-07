@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   PublicCreatorPricingError,
   getPublicCreatorPricingCatalog,
-  quotePublicCreatorPublication,
+  quotePublicCreatorPublication as quote,
 } from '../src/public-creator-pricing.js';
 
 describe('public creator pricing catalog', () => {
   it('describes creator-account publication capacity without participant or inference fees', () => {
-    expect(getPublicCreatorPricingCatalog()).toEqual({
+    expect(getPublicCreatorPricingCatalog('AFTER_BETA')).toEqual({
       currency: 'USD',
       billingInterval: 'MONTH',
       countBasis: 'CALLER_SUPPLIED_ACTIVE_PUBLISHED_CAMPAIGNS',
@@ -204,3 +204,7 @@ describe('public creator publication quote', () => {
     ).toThrowError(expect.objectContaining({ code: 'ARITHMETIC_OVERFLOW' }));
   });
 });
+
+function quotePublicCreatorPublication(input: Parameters<typeof quote>[0]) {
+  return quote({ ...input, phase: 'AFTER_BETA' });
+}

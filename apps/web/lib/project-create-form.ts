@@ -14,8 +14,11 @@
  * lived candidate the server issued after GitHub authorization; the form only
  * ever submits a candidate id, never repository facts of its own.
  *
- * The server's QUOTA_EXCEEDED is a limit on active owned projects. No plan
- * lookup, checkout or charge exists in this interface.
+ * During beta the product policy is unlimited public and private projects for
+ * everyone, free. The server's QUOTA_EXCEEDED, if it is ever answered, is a
+ * limit on active owned projects and is shown as a recoverable error; the
+ * backend owns that enforcement. No plan lookup, checkout or charge exists in
+ * this interface.
  */
 import type { ProjectKind, ProjectVisibility } from '@multiplayer/domain';
 import { organizationProjectsPath } from './organization-project-form';
@@ -523,34 +526,33 @@ export function mergeDraftValues(current: ProjectFormValues, draft: ProjectFormV
 /* Copy ---------------------------------------------------------------------------- */
 
 /**
- * The only cost facts this form may state: the public-beta promise. No price,
- * slot count, plan or paid-account requirement is settled, so none is named.
- * Nothing in this interface reads a plan, counts slots or opens a checkout.
+ * The only cost facts this form states: the beta promise for public projects
+ * and free joining. After-beta creator plans belong to the pricing page, so no
+ * price or slot count is named here. Nothing in this interface reads a plan,
+ * counts slots or opens a checkout.
  */
 export const CREATOR_PLAN_LINES: readonly string[] = [
   'Public projects created during beta stay free.',
   'Joining a project is free.',
 ];
 
-/** What is not settled, in plain words, so nothing is promised by omission. The known promise is public-only. */
+/** The beta terms in plain words. The stay-free promise is public-only; private projects get no such promise. */
 export const CREATOR_PLAN_STATUS =
-  'Free during beta. Public projects created now stay free after it.';
+  'Free during beta, with no project limit. Public projects created now stay free after it.';
 
 /** The repository rule in one line, shown at the top of the first step. */
 export const REPOSITORY_RULE = 'Created from one GitHub repository you own.';
 
 /**
- * The commercial consequence of creating this project, in one line. Creation
- * is free for every visibility and kind, and it starts no plan. Kind never
- * changes the answer: an open-source kind is not a discount and a commercial
- * kind is not a charge. A public project also gets the beta promise that it
- * stays free; nothing is said about later pricing because none is settled.
+ * The commercial consequence of creating this project, in one line. During
+ * beta creation is free and unlimited for every visibility and kind, and it
+ * starts no plan. Kind never changes the answer: an open-source kind is not a
+ * discount and a commercial kind is not a charge. The public-only stay-free
+ * promise is stated separately (CREATOR_PLAN_STATUS); after-beta pricing
+ * belongs to the pricing page.
  */
-export function pricingSentence(values: Pick<ProjectFormValues, 'visibility' | 'kind'>): string {
-  if (values.visibility === 'PUBLIC') {
-    return 'Free to create.';
-  }
-  return 'Free to create.';
+export function pricingSentence(_values: Pick<ProjectFormValues, 'visibility' | 'kind'>): string {
+  return 'Unlimited public and private projects, free during beta.';
 }
 
 /** Words the server uses, today and in known earlier versions, when the repository side of a request failed. */
@@ -613,8 +615,9 @@ export function rejectionMessage(
     };
   }
   if (code === 'QUOTA_EXCEEDED') {
-    // The server counts active owned projects. That is the current creation limit;
-    // the interface has no archive action to offer and names no plan.
+    // The server counts active owned projects. Beta policy sets no project cap, so this
+    // is only shown if the server answers it; the interface has no archive action to
+    // offer and names no plan.
     const used = typeof details.used === 'number' ? details.used : null;
     const max = typeof details.max === 'number' ? details.max : null;
     return {

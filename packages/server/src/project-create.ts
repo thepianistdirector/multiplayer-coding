@@ -1,5 +1,7 @@
 import {
   assertOwnedProjectQuota,
+  getProjectPricingPhase,
+  type ProjectPricingPhase,
   DomainError,
   grantFromPlan,
   type EffectiveEntitlements,
@@ -22,6 +24,7 @@ export interface CreateProjectFields {
 
 export interface PreparedFileProjectCreation {
   entitlements: EffectiveEntitlements | null;
+  phase: ProjectPricingPhase;
 }
 
 function requireOrganizationAffiliation(
@@ -53,14 +56,15 @@ export async function prepareFileProjectCreation(
     throw new DomainError('CONFLICT', 'Project slug taken');
   }
   requireOrganizationAffiliation(app, userId, input);
-  if (input.visibility === 'PUBLIC') return { entitlements: null };
+  const phase = getProjectPricingPhase();
+  if (phase === 'BETA' || input.visibility === 'PUBLIC') return { entitlements: null, phase };
   const entitlements = await app.userEntitlements(userId);
   const ownedActive = app.db.projects.filter(
     (project) =>
       project.ownerUserId === userId && project.status === 'ACTIVE' && !project.archivedAt,
   ).length;
   assertOwnedProjectQuota(ownedActive, entitlements);
-  return { entitlements };
+  return { entitlements, phase };
 }
 
 /** Synchronous mutation primitive used only after every fallible awaited read has completed. */
@@ -70,6 +74,9 @@ export function applyFileProjectCreation(
   input: CreateProjectFields,
   prepared: PreparedFileProjectCreation,
 ): Project {
+  if (prepared.phase !== getProjectPricingPhase()) {
+    throw new DomainError('CONFLICT', 'Project pricing phase changed; retry creation');
+  }
   // Preparation may await quota data; current affiliation must still hold before mutation.
   requireOrganizationAffiliation(app, userId, input);
   if (app.db.projects.some((project) => project.slug === input.slug)) {
@@ -100,7 +107,7 @@ export function applyFileProjectCreation(
           ? 'MIT'
           : null
         : input.licenseSpdx,
-    betaFree: input.visibility === 'PUBLIC',
+    betaFree: input.visibility === 'PUBLIC' && prepared.phase === 'BETA',
     coverObjectKey: null,
     category: input.category ?? 'tools',
     createdAt,
