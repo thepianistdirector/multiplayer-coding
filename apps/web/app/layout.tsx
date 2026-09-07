@@ -3,6 +3,7 @@ import { HomeHistoryRecovery } from '../components/tanduna/HomeHistoryRecovery';
 import type { Metadata } from 'next';
 import './globals.css';
 import { FocusScroll } from '../components/tanduna/FocusScroll';
+import { FeedbackButton } from '../components/tanduna/FeedbackButton';
 
 export const metadata: Metadata = {
   title: process.env.NEXT_PUBLIC_APP_NAME ?? 'Tanduna',
@@ -16,6 +17,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <FocusScroll />
         <Suspense fallback={null}><HomeHistoryRecovery /></Suspense>
         {children}
+        {/* Server-side gate: the control ships only when the feedback API is verified live. Normal flow, after content. */}
+        {process.env.FEEDBACK_MODE === 'live' ? (
+          <div className="td-wrap">
+            <FeedbackButton />
+          </div>
+        ) : null}
       </body>
     </html>
   );

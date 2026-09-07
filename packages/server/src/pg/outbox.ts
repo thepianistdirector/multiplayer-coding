@@ -1,3 +1,4 @@
+import { FEEDBACK_TOPIC, FEEDBACK_CONTROL_TOPIC } from '../feedback.js';
 import { createId, now } from '../ids.js';
 import { writeNotification } from './authz.js';
 import { withService, type Pool, type PoolClient } from './client.js';
@@ -61,7 +62,7 @@ export async function enqueueNotification(
 }
 
 export async function processOutboxJob(job: OutboxJob, tx: PoolClient): Promise<void> {
-  if (job.topic !== OUTBOX_TOPIC_NOTIFICATION) return;
+  if (job.topic !== OUTBOX_TOPIC_NOTIFICATION) throw new Error('Unsupported notification topic');
   const payload = asNotificationPayload(job.payload);
   await writeNotification(tx, payload.userId, payload.title, payload.body);
 }
@@ -79,10 +80,12 @@ export async function drainOutbox(
        FROM outbox
        WHERE processed_at IS NULL
          AND dead_lettered_at IS NULL
+         AND type <> ALL($2::text[])
+         AND ($3::text IS NULL OR type = $3)
        ORDER BY created_at ASC, id ASC
        LIMIT $1
        FOR UPDATE SKIP LOCKED`,
-      [batchSize],
+      [batchSize, [FEEDBACK_TOPIC, FEEDBACK_CONTROL_TOPIC, 'contact_email'], handler === processOutboxJob ? OUTBOX_TOPIC_NOTIFICATION : null],
     );
     const jobs = (claimed.rows as Record<string, unknown>[]).map(mapOutboxJob);
     if (options.onBatchClaimed) await options.onBatchClaimed(jobs);

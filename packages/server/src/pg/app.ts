@@ -1,3 +1,5 @@
+import * as feedback from '../feedback.js';
+import { pgFeedbackStore } from './feedback.js';
 import type { OrganizationDetailsPatch } from '../organization-details.js';
 import type { ProfileDetailsPatch } from '../profile-details.js';
 import * as channelConversation from './channel-conversation.js';
@@ -54,6 +56,10 @@ export interface PgAppOptions {
 }
 
 export class PgApp implements AppContract, TrustedSeeding {
+  contactEmail?: import('../contact-email.js').ContactEmailService | undefined;
+  feedbackAvailable(): boolean { return this.adapters.feedback !== undefined; }
+  submitFeedback(input: feedback.FeedbackInput, context: feedback.FeedbackContext) { return feedback.submitFeedback(pgFeedbackStore(this.servicePool), this.adapters.feedback, input, context); }
+  getFeedbackStatus(nonce: string) { return feedback.getFeedbackStatus(pgFeedbackStore(this.servicePool), this.adapters.feedback, nonce); }
   async createStagedProjectMedia(actorId: string, input: CreateStagedProjectMediaInput): Promise<StagedProjectMedia> { return projectMedia.createStagedProjectMedia(this.ctx(), actorId, input); }
   async listStagedProjectMedia(actorId: string): Promise<StagedProjectMedia[]> { return projectMedia.listStagedProjectMedia(this.ctx(), actorId); }
   async listProjectMedia(slug: string, viewerId: string | null): Promise<ProjectMedia[]> { return projectMedia.listProjectMedia(this.ctx(), slug, viewerId); }

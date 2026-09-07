@@ -110,3 +110,5 @@ export * from './live-adapter.js';
 export * from './user-client.js';
 
 export * from './source-observation.js';
+
+export * from './feedback-issues.js';

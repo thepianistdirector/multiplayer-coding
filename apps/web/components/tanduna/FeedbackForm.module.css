@@ -1,0 +1,79 @@
+/* Feedback control and its native dialog. Colors, fonts and buttons come from globals.css. */
+
+/* Normal-flow utility row after page content; the layout wraps it in .td-wrap for side spacing. */
+.row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 16px 0 24px;
+  min-width: 0;
+}
+@media print {
+  .row {
+    display: none;
+  }
+}
+
+.dialog {
+  width: min(100vw - 24px, 400px);
+  max-height: calc(100vh - 24px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: 0 32px 80px -24px rgba(0, 0, 0, 0.8);
+  overflow: auto;
+}
+.dialog::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.body,
+.form {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.body {
+  padding: 16px;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 510;
+  letter-spacing: -0.012em;
+}
+
+.textarea {
+  min-height: 132px;
+}
+
+.privacy {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.actions {
+  justify-content: flex-end;
+}
+
+.snapshot {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow: auto;
+  user-select: text;
+}
