@@ -155,6 +155,10 @@ export default async function TaskPage({
   })();
   const [questionSection, { taskSummary, prerequisites }] = await Promise.all([questionSectionRead, summaryRead]);
   const frozen = taskPublicationFrozen(taskSummary.publication);
+  // Frozen editing notice only: effective task.create through the native capability
+  // union (project role plus organization OWNER/ADMIN), so an org admin who is not an
+  // explicit project member still sees the advice. Read only for signed-in frozen views.
+  const canEditFrozen = frozen && viewerId !== null ? (await app.capabilitiesFor(viewerId, project)).has('task.create') : false;
   const canSupersede = project.visibility === 'PUBLIC' && legacyTaskCanBeSuperseded(task, taskSummary.publication) && Boolean(viewerId && (await app.capabilitiesFor(viewerId, project)).has('task.create'));
   const publication = canMaintain && taskSummary.publication?.publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, taskSummary.publication!.publicationId!, viewerId)) : null;
   const proposalRows = canMaintain && !publication ? (await app.listProjectProposals(projectSlug, viewerId)).proposals.filter((item) => item.status === 'DISCUSSION') : [];
@@ -233,7 +237,7 @@ export default async function TaskPage({
 
         <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
         <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} prerequisites={prerequisites} taskHrefBase={`/p/${project.slug}/tasks`} /></div>
-        {frozen ? <p className="td-notice mt-4">Submitted content is frozen. Create a new version to change it.</p> : null}
+        {frozen && canEditFrozen ? <p className="td-notice mt-4">Submitted content is frozen. Create a new version to change it.</p> : null}
         <div className="td-split mt-6">
           <div>
             {canMaintain && !task.supersession ? <Group id="publication-title" title="Task publication" flush>
