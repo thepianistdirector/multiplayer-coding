@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import React from 'react';
+import type { ProposalDetailActions, ProposalDetailDisplay } from '../lib/proposal-detail-display';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 /*
@@ -502,5 +503,103 @@ test('retains notices before the body and preserves reviewed-option decision inp
     assert.ok(html.includes('name="approved" value="yes"') && html.includes('name="approved" value="no"'));
     assert.ok(html.includes('name="proposalId" value="prop-1"') && html.includes('name="slug" value="demo"'));
     assert.ok(html.includes('Closes voting. The tally stays visible.'));
+  }
+});
+
+/* The page's new client boundary must carry only display data. These are read-only fixtures. */
+function displayRecord(value: unknown): Record<string, unknown> {
+  assert.ok(value !== null && typeof value === 'object' && !Array.isArray(value));
+  return value as Record<string, unknown>;
+}
+
+test('proposal display projection excludes unrelated records and provider metadata without mutating inputs', async () => {
+  scenario({ status: 'VOTING', viewer: MEMBER, currentViewerWeight: 1, publication: publication('REVIEWED') });
+  // scenario intentionally reuses PROJECT/OPTIONS/MEMBERS; isolate every injected record first.
+  state.view = structuredClone(state.view);
+  state.publication = structuredClone(state.publication);
+  state.members = structuredClone(state.members);
+  state.channels = structuredClone(state.channels);
+  const view = displayRecord(state.view);
+  const proposal = displayRecord(view.proposal);
+  const plan = displayRecord(state.publication);
+  const marker = 'PRIVATE_PROJECTION_SENTINEL';
+  displayRecord(view.project).unrelated = marker;
+  proposal.authorUserId = marker;
+  proposal.unrelated = marker;
+  view.votes = [{ userId: 'other', option: 'no', unrelated: marker }];
+  const options = view.options as Record<string, unknown>[];
+  options[0] = {
+    ...options[0],
+    unrelated: marker,
+    estimatedTokens: { min: 1200, max: 2400, basis: 'Expected work', provenance: 'Human estimate', unrelated: marker },
+  };
+  proposal.advisory = {
+    recommendedOptionKey: 'yes', explanation: 'Saved recommendation', source: 'Human',
+    model: 'Manual', provenance: 'Local fixture', unrelated: marker,
+  };
+  const snapshot = proposal.voteSnapshot as Record<string, unknown>[];
+  snapshot[0] = { ...snapshot[0], unrelated: marker };
+  displayRecord(proposal.pollPolicy).unrelated = marker;
+  state.members = [
+    ...state.members.map((member) => ({ ...displayRecord(member), unrelated: marker })),
+    { userId: 'not-in-roster', role: 'MEMBER', displayName: marker },
+  ];
+  state.channels = state.channels.map((channel) => ({ ...displayRecord(channel), unrelated: marker }));
+  plan.createdBy = marker;
+  const request = displayRecord(plan.request);
+  request.requestId = marker;
+  displayRecord(displayRecord(request.snapshot).approval).body = marker;
+  const evidence = displayRecord(displayRecord(plan.review).evidence);
+  evidence.outputText = marker;
+  evidence.startupNotices = [marker];
+  const before = structuredClone({ view: state.view, publication: state.publication, members: state.members, channels: state.channels });
+  const element = await ProposalPage({
+    params: Promise.resolve({ projectSlug: 'demo', proposalId: 'prop-1' }),
+    searchParams: Promise.resolve({}),
+  });
+  const props = element.props as { display: ProposalDetailDisplay; actions: ProposalDetailActions };
+  const serialized = JSON.stringify(props.display);
+  assert.ok(!serialized.includes(marker));
+  assert.ok(!serialized.includes('revisionId'));
+  assert.ok(serialized.includes('Frozen first task'));
+  assert.ok(serialized.includes('Name the expected output of task two.'));
+  assert.deepEqual({ view: state.view, publication: state.publication, members: state.members, channels: state.channels }, before);
+  assert.deepEqual(Object.keys(props.actions).sort(), ['castBallot', 'decide', 'openVoting', 'toTask']);
+  assert.equal(props.actions.castBallot.name, 'castBallotAction');
+  assert.equal(props.actions.openVoting.name, 'openVotingAction');
+  assert.equal(props.actions.decide.name, 'decideAction');
+  assert.equal(props.actions.toTask.name, 'toTaskAction');
+});
+
+test('projected proposal rules do not sort or format dates during client rendering', async () => {
+  scenario({ status: 'VOTING', viewer: MEMBER, currentViewerWeight: 1 });
+  state.view = structuredClone(state.view);
+  const proposal = displayRecord(displayRecord(state.view).proposal);
+  proposal.voteSnapshot = [
+    { userId: 'a', role: 'MEMBER', roleWeight: 0, tenureWeight: 0, totalWeight: 1 },
+    { userId: 'z', role: 'MEMBER', roleWeight: 0, tenureWeight: 0, totalWeight: 1 },
+  ];
+  state.members = [
+    { userId: 'a', displayName: 'Änne', role: 'MEMBER' },
+    { userId: 'z', displayName: 'Zed', role: 'MEMBER' },
+  ];
+  const element = await ProposalPage({
+    params: Promise.resolve({ projectSlug: 'demo', proposalId: 'prop-1' }),
+    searchParams: Promise.resolve({}),
+  });
+  const compare = String.prototype.localeCompare;
+  const format = Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, 'format');
+  assert.ok(format);
+  try {
+    String.prototype.localeCompare = () => { throw new Error('Client roster collation must not run'); };
+    Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', {
+      configurable: true,
+      get() { throw new Error('Client roster date formatting must not run'); },
+    });
+    const html = renderToStaticMarkup(element);
+    assert.ok(html.includes('Änne') && html.includes('Zed'));
+  } finally {
+    String.prototype.localeCompare = compare;
+    Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', format);
   }
 });
