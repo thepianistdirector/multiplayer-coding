@@ -25,6 +25,8 @@ Maintainer decision controls follow the ballot in their own disclosure. Opening 
 
 Task filters collapse when unused and open when the URL contains an active filter. Native GET parameters, sorting, cursor recovery and availability semantics remain. The Overview task action must link to the work named by its label; an underway action cannot select a filter that hides underway work.
 
+Published direction is reachable from a quiet Roadmap link beneath the Overview proposal summary. It appears only when the existing viewer-scoped published-plan query returns a header. Joining a project also preserves the campaign page's Roadmap shortcut. Both links open the existing aggregate of independently approved plans; they do not select one plan as the current strategy or add a primary section.
+
 ## Keep task questions in context
 
 A conversation is where people explore an issue. A proposal is where the project compares alternatives and chooses direction. A task question records a specific uncertainty that blocks a particular revision of the work. It belongs beside that task's acceptance criteria, without another workspace destination.
