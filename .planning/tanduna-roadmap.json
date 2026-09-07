@@ -360,10 +360,12 @@
         "pnpm --filter @multiplayer/web typecheck",
         "Browser scenario: compare a discussion proposal, a rejected option, and one accepted roadmap item at 1280px, 390px, and 320px; verify only the accepted item appears in the roadmap."
       ],
-      "currentEvidence": "Discovery R2 provides a theoretical one-option comparison and explicitly says alternatives are not a roadmap. No accepted-roadmap UI can be truthful until T007 exists.",
+      "currentEvidence": "Bounded frozen published-roadmap consumer is locally implemented and browser verified for200/1000task plans, independent paging, immutable review/reference content and keyboard/mobile/no-JS recovery. See docs/handoffs/remote-review/20260907-bounded-roadmap-consumer.md. Full accepted-work/scenario and linked-decision acceptance remains incomplete; not deployed.",
       "gate": "DEPENDENCY",
       "status": "PLANNED",
-      "evidence": [],
+      "evidence": [
+        "docs/handoffs/remote-review/20260907-bounded-roadmap-consumer.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -5668,7 +5670,7 @@
       ],
       "acceptance": [
         "No private-project marketing remains; the first viewport explains open-source campaigns backed by public GitHub repositories and gives a working Explore action.",
-        "Two contribution paths—pledged capacity and task-specific agent briefs—are clearly distinguished and accurately labeled while their implementation is pending.",
+        "Two contribution paths\u2014pledged capacity and task-specific agent briefs\u2014are clearly distinguished and accurately labeled while their implementation is pending.",
         "Planned creator pricing states free1activecampaign, $25/month3, $10/monthperextra; archiving frees a slot. No private charges carry over.",
         "Use complete real project stories and initial work from saved data; identify seed examples and real projects in preparation separately. Missing public-repository evidence never becomes an active campaign. No fabricated sponsors, pledges, execution or measured capacity.",
         "A complete visual rework uses a clear first viewport, purposeful polished motion, responsive desktop/390/320 layouts, reduced-motion support and distinct original project art; owner assesses the actual Chrome preview."
