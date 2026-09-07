@@ -51,7 +51,7 @@ export default async function MembersPage({ params }: { params: Promise<{ projec
         actions={
           !membership ? (
             <Link href={user ? `/projects/${project.slug}` : '/auth/sign-in'} className="td-btn td-btn-sm">
-              {user ? 'Join for free' : 'Sign in to join'}
+              {user ? 'Join' : 'Sign in'}
             </Link>
           ) : null
         }

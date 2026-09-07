@@ -68,7 +68,7 @@ export default async function TasksPage({
                 count: filteredCounts.open,
               },
               {
-                label: 'Done and cancelled',
+                label: 'Closed',
                 href: taskFilterHref(base, { ...filters, view: 'closed' }),
                 current: view === 'closed',
                 count: filteredCounts.closed,
@@ -90,21 +90,18 @@ export default async function TasksPage({
           sub={totals.all > 0 ? readinessSummary(readiness) : undefined}
           actions={
             canCreate ? (
-              <>
-                {readiness.unpublished > 0 ? (
-                  <Link href={`/p/${project.slug}/proposals`} className="td-btn">
-                    Publish a plan
-                  </Link>
-                ) : null}
-                <Link href={`${base}/new`} className="td-btn td-btn-primary">
-                  New task
-                </Link>
-              </>
+              <Link href={`${base}/new`} className="td-btn td-btn-primary">
+                New task
+              </Link>
             ) : undefined
           }
         />
+        {/* Publication happens on a proposal in discussion; the proposal page carries the plan editor. */}
         {canCreate && readiness.unpublished > 0 ? (
-          <p className="td-more">Plans publish through a poll: pick the poll in discussion your tasks answer.</p>
+          <p className="td-more">
+            {plural(readiness.unpublished, 'task awaits', 'tasks await')} publication.{' '}
+            <Link href={`/p/${project.slug}/proposals`} className="td-link">Publish</Link>
+          </p>
         ) : null}
 
         {totals.all > 0 ? (
@@ -160,7 +157,7 @@ export default async function TasksPage({
                   href={view === 'open' ? `${base}?view=closed` : base}
                   className="td-btn td-btn-sm"
                 >
-                  {view === 'open' ? 'Show done and cancelled' : 'Show open tasks'}
+                  {view === 'open' ? 'Show closed' : 'Show open'}
                 </Link>
               }
             />

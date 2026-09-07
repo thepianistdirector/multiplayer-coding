@@ -855,6 +855,34 @@ h3 {
     margin-top: auto;
     padding-top: 16px;
   }
+  /*
+   * Secondary sidebar group as a native disclosure. The summary is the caption
+   * row itself; the chevron turns when open. Focus ring comes from :focus-visible.
+   */
+  .td-nav-details {
+    min-width: 0;
+  }
+  .td-nav-details > summary {
+    list-style: none;
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  .td-nav-details > summary::-webkit-details-marker {
+    display: none;
+  }
+  .td-nav-details > summary:hover {
+    color: var(--text-primary);
+  }
+  .td-nav-summary > svg {
+    margin-left: auto;
+    transition: transform 120ms ease;
+  }
+  .td-nav-details[open] > .td-nav-summary > svg {
+    transform: rotate(180deg);
+  }
+  .td-nav-details[data-current='true'] > summary {
+    color: var(--text-primary);
+  }
 
   .td-mobilebar {
     position: sticky;
@@ -873,29 +901,63 @@ h3 {
       display: none;
     }
   }
-  /* Project sections under the small-screen strip: visible without opening the menu. */
+  /*
+   * Project sections under the small-screen strip: the three primary sections and
+   * the records disclosure, visible without opening the menu. Four items fit at
+   * 320px; the strip wraps instead of clipping so no target is ever hidden, and
+   * overflow stays visible so the disclosure panel can drop below the strip.
+   */
   .td-subnav {
     position: sticky;
     top: 44px;
     z-index: 39;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 2px;
     min-height: 40px;
     padding: 4px 8px;
     background: var(--bg-canvas);
     border-bottom: 1px solid var(--border-subtle);
-    overflow-x: auto;
-    scroll-padding-inline: 6px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
   }
-  .td-subnav::-webkit-scrollbar {
-    display: none;
+  .td-subnav > .td-seg {
+    flex-wrap: wrap;
+    max-width: 100%;
   }
   @media (min-width: 768px) {
     .td-subnav {
       display: none;
+    }
+  }
+  /* The records disclosure inside the strip: summary styled as a segment item, panel below the strip. */
+  .td-seg-details {
+    flex: none;
+  }
+  .td-seg-details > summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .td-seg-details > summary::-webkit-details-marker {
+    display: none;
+  }
+  .td-seg-details > summary > svg {
+    flex: none;
+    transition: transform 120ms ease;
+  }
+  .td-seg-details[open] > summary > svg {
+    transform: rotate(180deg);
+  }
+  .td-seg-panel {
+    left: 8px;
+    right: 8px;
+    max-height: none;
+    padding: 6px;
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+  }
+  @media (max-width: 359px) {
+    .td-subnav .td-seg-item {
+      padding-inline: 7px;
     }
   }
 
@@ -2205,6 +2267,41 @@ h3 {
       min-height: 44px;
       font-size: 16px;
     }
+  }
+
+  /* Standing at the ballot: one line with the count, the reason, the action, and a Weight disclosure. */
+  .td-standing {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .td-standing-line {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+  .td-standing-line > b {
+    color: var(--text-primary);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .td-standing-line > b + span::before {
+    content: '·';
+    margin: 0 6px;
+    color: var(--border-strong);
+  }
+  .td-standing .td-power-parts {
+    padding: 10px 12px;
+  }
+  /* Recommendation tag as an in-page link: same pill, underline on hover. */
+  .td-tag-link {
+    text-decoration: none;
+  }
+  .td-tag-link:hover .td-tag {
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   /* Your vote: weight, its parts, and the next action. */

@@ -75,14 +75,18 @@ export function GlobalLinks({ viewer }: { viewer: Viewer }) {
 
 /**
  * Top row of every workspace sidebar: brand, search (discovery) and the one
- * creation action that belongs to the current context.
+ * creation action that belongs to the current context. A sidebar that already
+ * lists Explore as a row passes `explore={false}` to avoid the duplicate icon;
+ * app-wide callers keep the default.
  */
 export function SidebarHeader({
   viewer,
   create,
+  explore = true,
 }: {
   viewer: Viewer;
   create?: { href: string; label: string } | undefined;
+  explore?: boolean;
 }) {
   return (
     <>
@@ -92,9 +96,11 @@ export function SidebarHeader({
         <span>Tanduna</span>
         <BetaTag />
       </Link>
-      <Link href="/explore" className="td-iconbtn" aria-label="Explore projects" title="Explore projects">
-        <Icon name="search" />
-      </Link>
+      {explore ? (
+        <Link href="/explore" className="td-iconbtn" aria-label="Explore projects" title="Explore projects">
+          <Icon name="search" />
+        </Link>
+      ) : null}
       {create ? (
         <Link href={create.href} className="td-iconbtn td-iconbtn-raised" aria-label={create.label} title={create.label}>
           <Icon name="compose" />

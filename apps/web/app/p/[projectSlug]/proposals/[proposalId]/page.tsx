@@ -33,6 +33,7 @@ import { loadOrNotFound } from '../../../../../lib/not-found';
 import { POLICY_ROLES, isEqualWeightPolicy } from '../../../../../lib/poll-form';
 import {
   hasLongProposalContent,
+  maintainerDecisionNote,
   proposalAnchors,
   proposalNextStep,
   publicationBoxText,
@@ -109,14 +110,19 @@ const DECISION_LINE: Record<string, string> = {
   CANCELLED: 'Cancelled.',
 };
 
+/** Statuses with a recorded outcome; only these show the Outcome box above the body. */
+const RECORDED = new Set(['DECIDED_APPROVED', 'DECIDED_REJECTED', 'DEFERRED', 'IMPLEMENTING', 'DELIVERED', 'SUPERSEDED', 'CANCELLED']);
+const APPROVED = new Set(['DECIDED_APPROVED', 'IMPLEMENTING', 'DELIVERED']);
+
 /**
- * Poll detail: the decision point. Header (status, weighting, phase), then the
- * viewer's standing and the recorded decision with its maintainer actions, so
- * eligibility and the next step are read before the long content. The saved
- * body follows in full, then the frozen plan, options, running result and
- * recommendation on the left with the rules and discussion on the right. Every
- * mutation is a server action; the page never claims success before the
- * authoritative response.
+ * Poll detail, read top to bottom in the order a voter needs it: header (status,
+ * weighting, phase), the recorded outcome when one exists, the full saved body,
+ * then the ballot or options with the viewer's standing in one line at the
+ * ballot. Maintainer acts (open voting, record the decision, task plan, task
+ * draft) follow in a Decision disclosure; a long frozen plan and the saved
+ * recommendation come after, so they never bury the action. Rules and discussion
+ * sit in the side column. Every mutation is a server action; the page never
+ * claims success before the authoritative response.
  */
 export default async function ProposalPage({
   params,
@@ -188,7 +194,7 @@ export default async function ProposalPage({
 
   const phaseLine =
     phase === 'before'
-      ? 'In discussion'
+      ? status === 'DRAFT' ? 'Draft' : 'In discussion'
       : phase === 'open'
         ? `Voting${proposal.voteOpenedAt !== null ? ` since ${formatMoment(proposal.voteOpenedAt)}` : ' open'} · ${plural(totalVotes, 'ballot')}`
         : `${humanize(status)} · ${plural(totalVotes, 'ballot')}`;
@@ -212,6 +218,7 @@ export default async function ProposalPage({
   const anchors = proposalAnchors({
     phase,
     long: hasLongProposalContent({ body: proposal.body, hasPublication: publication !== null }),
+    hasPublication: publication !== null,
   });
   // Maintainer-only workspace links to the frozen tasks. A short list stays in the publication box as
   // before; a long one moves into a closed native disclosure after the action controls so the actions
@@ -220,6 +227,17 @@ export default async function ProposalPage({
     <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">{publication.request.snapshot.tasks.map((task) => <li key={task.taskId}><Link className="td-link" href={`/p/${projectSlug}/tasks/${task.taskId}`}>{task.fields.title}</Link></li>)}</ol>
   ) : null;
   const longTaskList = publication !== null && publication.request.snapshot.tasks.length > LONG_TASK_LIST;
+  const votingCanOpen = status === 'DISCUSSION' && publicationAllowsVoting(publication);
+  const recorded = RECORDED.has(status);
+  const decisionNote = maintainerDecisionNote({ status, hasPublication: publication !== null, votingCanOpen });
+  // The disclosure opens by itself only when a maintainer act is due now.
+  const decisionOpen = status === 'VOTING' || (status === 'DECIDED_APPROVED' && !publication);
+  const nextLine = (
+    <>
+      {nextStep.text}
+      {nextStep.kind === 'published' ? <>{' '}<Link className="td-link" href={nextStep.href}>{nextStep.label}</Link></> : null}
+    </>
+  );
 
   return (
     <>
@@ -231,20 +249,12 @@ export default async function ProposalPage({
         ]}
         meta={<span>rev {proposal.revision}</span>}
         actions={
-          <>
-            {canEditAnalysis ? (
-              <Link href={`${proposalPath(project.slug, proposal.id)}/analysis`} className="td-btn td-btn-sm">
-                <Icon name="info" size={14} />
-                Edit analysis
-              </Link>
-            ) : null}
-            {proposal.advisory ? (
-              <a href="#recommendation" className="td-btn td-btn-ghost td-btn-sm">
-                <Icon name="sparkle" size={14} />
-                Recommendation
-              </a>
-            ) : null}
-          </>
+          canEditAnalysis ? (
+            <Link href={`${proposalPath(project.slug, proposal.id)}/analysis`} className="td-btn td-btn-sm">
+              <Icon name="info" size={14} />
+              Edit analysis
+            </Link>
+          ) : null
         }
       />
       <main className="td-content td-content-wide">
@@ -269,10 +279,32 @@ export default async function ProposalPage({
             <>
               <StatusTag kind="proposal" status={status} />
               <Tag tone={weightTag.tone}>{weightTag.text}</Tag>
-              {proposal.advisory ? <Tag tone="info">Recommendation saved</Tag> : null}
+              {proposal.advisory ? (
+                <a href="#recommendation-title" className="td-tag-link">
+                  <Tag tone="info">Recommendation</Tag>
+                </a>
+              ) : null}
             </>
           }
         />
+
+        {/* A recorded outcome is stated before anything else; open polls show no placeholder here. */}
+        {recorded ? (
+          <section className="td-box mt-4" aria-labelledby="outcome-title">
+            <p className="td-box-title" id="outcome-title">Outcome</p>
+            <dl className="td-rules mt-2">
+              <dt>Recorded</dt>
+              <dd>{DECISION_LINE[status] ?? humanize(status)}</dd>
+              {APPROVED.has(status) ? <>
+                <dt>Approved</dt>
+                <dd>{approvedOption ? <><strong>{approvedOption.label}</strong> ({approvedOption.key})<PlainMarkdown source={approvedOption.explanation} /></> : 'Not recorded.'}</dd>
+              </> : null}
+              <dt>Next</dt>
+              <dd>{nextLine}</dd>
+            </dl>
+          </section>
+        ) : null}
+
         {anchors.length > 0 ? (
           <nav aria-label="On this page" className="td-tags mt-3">
             {anchors.map((anchor) => (
@@ -283,124 +315,7 @@ export default async function ProposalPage({
           </nav>
         ) : null}
 
-        {/* Standing and decision first: the same components and guards, moved above the long content. */}
-        <div className="mt-4 grid gap-6 lg:grid-cols-2">
-          <section className="td-group !mt-0" aria-label="Your vote">
-            <VotingPower
-              standing={standing}
-              phase={phase}
-              policy={proposal.pollPolicy}
-              slug={project.slug}
-              viewerBallotLabel={viewerBallotLabel}
-              equalBallots={equalBallots}
-              legacyEqual={proposal.pollMode === 'LEGACY_EQUAL'}
-              cap={proposal.pollPolicy.totalWeightCap}
-            />
-          </section>
-
-          <section className="td-group !mt-0" aria-labelledby="decision-title">
-            <div className="td-group-head">
-              <h2 id="decision-title">Decision</h2>
-            </div>
-            <dl className="td-rules">
-              <dt>Status</dt>
-              <dd>
-                <StatusTag kind="proposal" status={status} />
-              </dd>
-              <dt>Recorded</dt>
-              <dd>{DECISION_LINE[status] ?? humanize(status)}</dd>
-              {['DECIDED_APPROVED', 'IMPLEMENTING', 'DELIVERED'].includes(status) ? <>
-                <dt>Approved alternative</dt>
-                <dd>{approvedOption ? <><strong>{approvedOption.label}</strong> ({approvedOption.key})<PlainMarkdown source={approvedOption.explanation} /></> : 'Not recorded.'}</dd>
-              </> : null}
-              <dt>Next</dt>
-              <dd>
-                {nextStep.text}
-                {nextStep.kind === 'published' ? <>{' '}<Link className="td-link" href={nextStep.href}>{nextStep.label}</Link></> : null}
-              </dd>
-            </dl>
-
-            {canMaintain ? <p className="mt-3"><Link className="td-btn td-btn-sm" href={`/p/${projectSlug}/proposals/${proposalId}/tasks`}>{publication ? 'Open submitted task plan' : status === 'DISCUSSION' ? 'Prepare task plan and waves' : 'View saved task plan'}</Link></p> : null}
-            {publication ? <div className="td-box mt-3">
-              <p className="td-box-title">Linked task publication</p>
-              <p className="td-box-text">{publicationBoxText({ optionLabel: optionLabel(options, publication.optionKey), optionKey: publication.optionKey, publicationStatus: publication.status })}</p>
-              {longTaskList ? null : maintainerTaskLinks}
-            </div> : null}
-            {canMaintain && status === 'DISCUSSION' && publicationAllowsVoting(publication) ? (
-              <form action={openVotingAction} className="td-box mt-3">
-                <input type="hidden" name="slug" value={project.slug} />
-                <input type="hidden" name="proposalId" value={proposal.id} />
-                <p className="td-box-title">Open voting</p>
-                <p className="td-box-text">
-                  Freezes the roster at {plural(votingMembersNow, 'voter')} and their weights. Cannot be undone.
-                </p>
-                <div className="mt-3">
-                  <SubmitButton pendingLabel="Opening voting…">Open voting</SubmitButton>
-                </div>
-              </form>
-            ) : null}
-
-            {canMaintain && status === 'VOTING' ? (
-              <div className="td-box mt-3">
-                <p className="td-box-title">Record the decision</p>
-                <p className="td-box-text">Closes voting. The tally stays visible.</p>
-                <div className="td-form-actions mt-3">
-                  <form action={decideAction}>
-                    <input type="hidden" name="slug" value={project.slug} />
-                    <input type="hidden" name="proposalId" value={proposal.id} />
-                    <input type="hidden" name="approved" value="yes" />
-                    {publication ? <label className="mb-3 block text-sm">Reviewed option to approve
-                      <select name="approvedOptionKey" required defaultValue="" className="td-input mt-2 w-full min-w-0">
-                        <option value="">Choose the reviewed option</option>
-                        <option value={publication.optionKey}>{optionLabel(options, publication.optionKey)} ({publication.optionKey})</option>
-                      </select>
-                    </label> : <label className="mb-3 block text-sm">Alternative to approve
-                      <select name="approvedOptionKey" required defaultValue="" className="td-input mt-2 w-full min-w-0">
-                        <option value="">Choose an alternative</option>
-                        {options.map((option) => <option key={option.key} value={option.key}>{option.label} ({option.key})</option>)}
-                      </select>
-                    </label>}
-                    <SubmitButton pendingLabel="Approving…">Approve</SubmitButton>
-                  </form>
-                  <form action={decideAction}>
-                    <input type="hidden" name="slug" value={project.slug} />
-                    <input type="hidden" name="proposalId" value={proposal.id} />
-                    <input type="hidden" name="approved" value="no" />
-                    <SubmitButton pendingLabel="Rejecting…" className="td-btn">
-                      Reject
-                    </SubmitButton>
-                  </form>
-                </div>
-              </div>
-            ) : null}
-
-            {status === 'DECIDED_APPROVED' && !publication ? (
-              <div className="td-box mt-3">
-                <p className="td-box-title">Next</p>
-                <p className="td-box-text">{canConvertProposalDecision(proposal, options)
-                  ? 'Create a draft task from the recorded decision.'
-                  : 'No approved alternative was recorded.'}</p>
-                {canMaintain && canConvertProposalDecision(proposal, options) ? (
-                  <form action={toTaskAction} className="mt-3">
-                    <input type="hidden" name="proposalId" value={proposal.id} />
-                    <input type="hidden" name="slug" value={projectSlug} />
-                    <SubmitButton pendingLabel="Creating draft…">Create task draft from proposal</SubmitButton>
-                  </form>
-                ) : canMaintain ? <Link className="td-link mt-3 inline-block" href={`/p/${projectSlug}/tasks/new`}>Author a new task draft</Link> : null}
-              </div>
-            ) : null}
-
-            {longTaskList && maintainerTaskLinks && publication ? (
-              <details className="td-details mt-3">
-                <summary>
-                  Tasks <span className="td-details-note">{publication.request.snapshot.tasks.length}</span>
-                </summary>
-                {maintainerTaskLinks}
-              </details>
-            ) : null}
-          </section>
-        </div>
-
+        {/* The full saved body comes before the ballot: read the proposal, then vote. */}
         {proposal.body.trim() ? (
           <div className="mt-6 max-w-[72ch]">
             <PlainMarkdown source={proposal.body} />
@@ -409,9 +324,18 @@ export default async function ProposalPage({
 
         <div className="td-split mt-6">
           <div>
-            {publication ? <TaskPublicationPlan publication={publication} optionLabel={optionLabel(options, publication.optionKey)} /> : null}
             <Group id="poll-title" title={phase === 'open' ? 'Ballot' : 'Options'} count={plural(options.length, 'option')} flush anchorTarget>
               <div className="grid gap-3">
+                <VotingPower
+                  standing={standing}
+                  phase={phase}
+                  policy={proposal.pollPolicy}
+                  slug={project.slug}
+                  viewerBallotLabel={viewerBallotLabel}
+                  equalBallots={equalBallots}
+                  legacyEqual={proposal.pollMode === 'LEGACY_EQUAL'}
+                  cap={proposal.pollPolicy.totalWeightCap}
+                />
                 {canVote ? (
                   <form action={castBallotAction}>
                     <input type="hidden" name="slug" value={project.slug} />
@@ -443,10 +367,118 @@ export default async function ProposalPage({
               </div>
             </Group>
 
+            {/* Maintainer acts, after the ballot. Recording a decision is a separate act from voting. */}
+            {canMaintain ? (
+              <details className="td-details mt-6" open={decisionOpen || undefined}>
+                <summary>
+                  Decision
+                  {decisionNote ? <span className="td-details-note">{decisionNote}</span> : null}
+                </summary>
+                <div className="td-details-body grid gap-3">
+                  {recorded ? null : (
+                    <dl className="td-rules">
+                      <dt>Status</dt>
+                      <dd>
+                        <StatusTag kind="proposal" status={status} />
+                      </dd>
+                      <dt>Next</dt>
+                      <dd>{nextLine}</dd>
+                    </dl>
+                  )}
+
+                  <p className="m-0"><Link className="td-btn td-btn-sm" href={`/p/${projectSlug}/proposals/${proposalId}/tasks`}>{publication ? 'Open submitted task plan' : status === 'DISCUSSION' ? 'Prepare task plan and waves' : 'View saved task plan'}</Link></p>
+                  {publication ? <div className="td-box">
+                    <p className="td-box-title">Linked task publication</p>
+                    <p className="td-box-text">{publicationBoxText({ optionLabel: optionLabel(options, publication.optionKey), optionKey: publication.optionKey, publicationStatus: publication.status })}</p>
+                    {longTaskList ? null : maintainerTaskLinks}
+                  </div> : null}
+                  {votingCanOpen ? (
+                    <form action={openVotingAction} className="td-box">
+                      <input type="hidden" name="slug" value={project.slug} />
+                      <input type="hidden" name="proposalId" value={proposal.id} />
+                      <p className="td-box-title">Open voting</p>
+                      <p className="td-box-text">
+                        Freezes the roster at {plural(votingMembersNow, 'voter')} and their weights. Cannot be undone.
+                      </p>
+                      <div className="mt-3">
+                        <SubmitButton pendingLabel="Opening voting…">Open voting</SubmitButton>
+                      </div>
+                    </form>
+                  ) : null}
+
+                  {status === 'VOTING' ? (
+                    <div className="td-box">
+                      <p className="td-box-title">Record the decision</p>
+                      <p className="td-box-text">Closes voting. The tally stays visible.</p>
+                      <div className="td-form-actions mt-3">
+                        <form action={decideAction}>
+                          <input type="hidden" name="slug" value={project.slug} />
+                          <input type="hidden" name="proposalId" value={proposal.id} />
+                          <input type="hidden" name="approved" value="yes" />
+                          {publication ? <label className="mb-3 block text-sm">Reviewed option to approve
+                            <select name="approvedOptionKey" required defaultValue="" className="td-input mt-2 w-full min-w-0">
+                              <option value="">Choose the reviewed option</option>
+                              <option value={publication.optionKey}>{optionLabel(options, publication.optionKey)} ({publication.optionKey})</option>
+                            </select>
+                          </label> : <label className="mb-3 block text-sm">Alternative to approve
+                            <select name="approvedOptionKey" required defaultValue="" className="td-input mt-2 w-full min-w-0">
+                              <option value="">Choose an alternative</option>
+                              {options.map((option) => <option key={option.key} value={option.key}>{option.label} ({option.key})</option>)}
+                            </select>
+                          </label>}
+                          <SubmitButton pendingLabel="Approving…">Approve</SubmitButton>
+                        </form>
+                        <form action={decideAction}>
+                          <input type="hidden" name="slug" value={project.slug} />
+                          <input type="hidden" name="proposalId" value={proposal.id} />
+                          <input type="hidden" name="approved" value="no" />
+                          <SubmitButton pendingLabel="Rejecting…" className="td-btn">
+                            Reject
+                          </SubmitButton>
+                        </form>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {status === 'DECIDED_APPROVED' && !publication ? (
+                    <div className="td-box">
+                      <p className="td-box-title">Task draft</p>
+                      <p className="td-box-text">{canConvertProposalDecision(proposal, options)
+                        ? 'Create a draft task from the recorded decision.'
+                        : 'No approved alternative was recorded.'}</p>
+                      {canConvertProposalDecision(proposal, options) ? (
+                        <form action={toTaskAction} className="mt-3">
+                          <input type="hidden" name="proposalId" value={proposal.id} />
+                          <input type="hidden" name="slug" value={projectSlug} />
+                          <SubmitButton pendingLabel="Creating draft…">Create task draft from proposal</SubmitButton>
+                        </form>
+                      ) : <Link className="td-link mt-3 inline-block" href={`/p/${projectSlug}/tasks/new`}>Author a new task draft</Link>}
+                    </div>
+                  ) : null}
+
+                  {longTaskList && maintainerTaskLinks && publication ? (
+                    <details className="td-details">
+                      <summary>
+                        Tasks <span className="td-details-note">{publication.request.snapshot.tasks.length}</span>
+                      </summary>
+                      {maintainerTaskLinks}
+                    </details>
+                  ) : null}
+                </div>
+              </details>
+            ) : null}
+
+            {/* The frozen plan is part of the decision record; it follows the ballot so it never buries it. */}
+            {publication ? (
+              <section id="plan-title" tabIndex={-1} className="mt-6 scroll-mt-36 outline-none md:scroll-mt-20" aria-label="Task plan">
+                <TaskPublicationPlan publication={publication} optionLabel={optionLabel(options, publication.optionKey)} />
+              </section>
+            ) : null}
+
             {proposal.advisory ? (
               <section className="td-group" id="recommendation" aria-labelledby="recommendation-title">
                 <div className="td-group-head">
-                  <h2 id="recommendation-title">Recommendation</h2>
+                  <h2 id="recommendation-title" tabIndex={-1} className="scroll-mt-36 md:scroll-mt-20">Recommendation</h2>
                   <span className="td-group-count">Saved analysis</span>
                 </div>
                 <PollAdvisory
@@ -458,7 +490,7 @@ export default async function ProposalPage({
           </div>
 
           <aside aria-label="Rules and discussion">
-            <Group id="weighting-title" title="How ballots count" flush>
+            <Group id="weighting-title" title="Rules" flush>
               <PollWeighting
                 policy={proposal.pollPolicy}
                 phase={phase}
