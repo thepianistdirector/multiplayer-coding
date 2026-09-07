@@ -4,17 +4,17 @@ This roadmap contains **145 distinct tasks**. The canonical task state is [tandu
 
 ## Product contract and current boundary
 
-Tanduna currently focuses on public crowdfunding: supporters pledge agent capacity or select work from campaign waves and download task instructions. Free creators publish one active campaign; $25/month includes three, then $10/month per additional active campaign. Archiving frees a slot. These confirmed creator terms are not yet live billing. Private-project work is paused. Public visibility and open-source licensing remain distinct. GitHub owns source code; Vercel, Supabase, Lemon Squeezy and PostHog remain selected providers. Discovery follows a crowdfunding direction and the workspace retains the accepted Linear foundation. Polls distinguish options, recommendations, estimates, votes, decisions and executed results. A small local connector or CLI is intended.
+During the public beta, people may create unlimited free public or private projects. Public crowdfunding requires a public GitHub repository and appropriate open-source evidence; visibility alone is insufficient. Confirmed after-beta creator terms remain separate and billing is not activated by this roadmap. GitHub owns source code. The workspace groups direction in Overview, discussion and votes in Proposals, work in Tasks, and existing conversations in channels; secondary records remain contextual. Saved plans and model preferences do not prove execution or available capacity.
 
-The complete real-contribution promise depends on deferred capacity, runner and security work. Those tasks stay listed but cannot be dispatched under the current no-cyber instruction. No deployment, remote repository write, provider configuration, purchase, credential change or production-data mutation follows automatically from a green local test. Production requires exact destination and consequence approval.
+The complete contribution contract and tasks marked deferred remain unfinished. Ordinary correctness and feature authorization checks are required; the prohibition on an unrelated broad cyber program remains. Existing owner authority governs same-project integration, reviewed merges and deployment to the existing target throughout the recorded autonomous window. Green local tests alone do not establish provider writes, production behavior or user acceptance. New spending, unrelated credentials/providers and destructive actions require separate authority.
 
 ## Operating loop
 
 1. Read STATE and this graph; inspect the current source, active writers and evidence. Run `node scripts/roadmap-status.mjs` to find tasks whose dependencies are accepted.
-2. Root dispatches every eligible independent packet within the available concurrency. Use native Codex subagents with GPT-6 Astra at high reasoning for engineering; use local Claude Code with verified Fable 5.1 Medium and included capacity for UI, including resumed sessions. At most six delegated workers, counting an external Fable worker in the working capacity envelope; reserve review capacity or release a builder slot before review.
+2. Root owns each bounded outcome and may use independent leaf workers where current instructions permit. Use the agreed engineering/frontend ownership and actual available tools and capacity. This script suggests graph candidates; it is not a running scheduler or an authority to exceed the current harness slots, spend money or start recursive workers.
 3. A builder receives the objective, exact owned paths, prerequisites, acceptance/tests and prohibited effects. Each writer uses its own clone. Shared core models/contracts/migrations have one active owner; queue other tasks touching them. A task with both backend and UI work is split into a backend contract followed by its Fable UI task.
 4. The builder freezes its files and returns the actual diff and checks. A different Astra critic inspects the frozen candidate and reproduces the relevant checks. Findings return to the original owner; evidence is refreshed only for the correction and affected behavior.
-5. Root inspects the diff, checks primary drift, integrates contextual changes into the protected primary checkout, and independently reproduces material tests/runtime behavior. This is local integration, not an automatic Git merge, commit, push or deployment.
+5. Root inspects the frozen diff and independently reproduces material checks. Preserve the dirty primary; integrate in an isolated checkout. Reviewed source, current CI and actual target verification remain separate gates for the owner-authorized same-project PR, merge and deployment workflow.
 6. Only root sets `acceptanceComplete: true` after the task-specific acceptance is satisfied and records the evidence level. Then recompute readiness and dispatch newly unblocked work. A worker report, isolated test or UI screenshot alone cannot close the integrated feature.
 7. On interruption or compaction, preserve active process/session IDs and frozen candidates in STATE, reread the objective, recheck source reality and continue. The root performs dispatch while this goal is active; this script is a read-only readiness checker, not a detached background scheduler.
 
@@ -43,10 +43,11 @@ UI acceptance includes the primary ordinary action, relevant empty/invalid/stale
 
 ## Current queue
 
-Accepted task anchors: **23**. Active: **2**. Eligible and surface-free: **0**. Eligible but waiting for an owned surface: **11**.
+Accepted task anchors: **24**. Active: **3**. Eligible and surface-free: **0**. Eligible but waiting for an owned surface: **11**.
 
 - **T007** · Astra · Add durable public roadmap waves and initiative records · core-data
 - **T150** · Fable · Refocus the landing on public crowdfunding · landing-ui
+- **T156** · Astra · Let MCP agents discuss work, check feedback and wait for critical decisions · mcp-community
 
 Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGRESS` or `REVIEW` names active work. An acceptance-complete flag records closure of that bounded task only; evidence distinguishes automated, runtime, user and actual-release verification.
 
@@ -58,7 +59,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T002](#t002) | W0 | Root | Accepted | Integrate the frozen 42-path community UI candidate | — |
 | [T003](#t003) | W0 | Root | Accepted | Integrate Discovery R4 over the community foundation | T001, T002 |
 | [T005](#t005) | W1 | Astra | Accepted | Expose truthful campaign media and story metadata | T002 |
-| [T006](#t006) | W1 | Fable | PLANNED | Build campaign story and link authoring UI | T003, T005, T143 |
+| [T006](#t006) | W1 | Fable | AUTOMATED_PASS | Build campaign story and link authoring UI | T003, T005, T143 |
 | [T007](#t007) | W1 | Astra | IN_PROGRESS | Add durable public roadmap waves and initiative records | T002 |
 | [T008](#t008) | W1 | Fable | PLANNED | Design the accepted roadmap and scenario boundary | T003, T007 |
 | [T009](#t009) | W1 | Root | DECISION | Decide the public sponsorship and resource-commitment contract | — |
@@ -185,7 +186,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T140](#t140) | W2 | Fable | PLANNED | Design project-default and per-poll policy selection | T036 |
 | [T141](#t141) | W7 | Root | DECISION | Verify approved live GitHub review and release actions | T130, T131 |
 | [T142](#t142) | W2 | Astra | DEFERRED | Complete deferred task revision write and query contract | T119 |
-| [T143](#t143) | W1 | Astra | BLOCKED | Save campaign story and links through the existing project-edit contract | T005 |
+| [T143](#t143) | W1 | Astra | AUTOMATED_PASS | Save campaign story and links through the existing project-edit contract | T005 |
 | [T144](#t144) | W4 | Astra | PAUSED | Implement a pure private-pricing preview calculator | T081 |
 | [T145](#t145) | W6 | Astra | DEFERRED | Provide actual project-cover storage and serving | T005 |
 | [T146](#t146) | W4 | Root | PAUSED | Define billable pricing settlement and allocation rules | T081, T144 |
@@ -194,11 +195,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 | [T149](#t149) | W1 | Fable | PLANNED | Add real campaign-cover authoring and public presentation | T006, T145 |
 | [T150](#t150) | W1 | Fable | REVIEW | Refocus the landing on public crowdfunding | T003 |
 | [T151](#t151) | W1 | Astra | Accepted | Download exact Markdown instructions for a saved task | T003 |
-| [T152](#t152) | W1 | Fable | AUTOMATED_PASS | Design the public task brief and download journey | T151 |
+| [T152](#t152) | W1 | Fable | Accepted | Design the public task brief and download journey | T151 |
 | [T153](#t153) | W4 | Astra | Accepted | Implement the confirmed public creator catalog and quote | — |
 | [T154](#t154) | W1 | Fable | Accepted | Align the core product UI with public crowdfunding | T003 |
 | [T155](#t155) | W1 | Fable | Accepted | Distinguish open-source crowdfunding eligibility from public project visibility | T003 |
-| [T156](#t156) | W1 | Astra | IN PROGRESS | Let MCP agents discuss work, check feedback and wait for critical decisions | — |
+| [T156](#t156) | W1 | Astra | IN_PROGRESS | Let MCP agents discuss work, check feedback and wait for critical decisions | — |
 
 ## Detailed tasks
 
@@ -375,18 +376,19 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T006 · Build campaign story and link authoring UI
 
-**W1 · Fable · PLANNED · DEPENDENCY**
+**W1 · Fable · AUTOMATED_PASS · READY**
 
 **Dependencies:** T003, T005, T143. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Discovery uses project text and authored CSS fallback covers. No campaign content editor or resolved real-cover workflow exists.
+**Current evidence:** The /p/[projectSlug]/story editor/action and project-story-form helper already exist. Root compared nine core story/mutation paths in main2e5669e6 to recordedR22d785c045 byte-for-byte; ProjectStoryForm only shortens one related-link hint. R22 evidence records12+4 local production-build PostgreSQL browser groups for save/order/remove/reload/public readback, conflicts and native/abort/lost-response recovery at1440/390/320. Current R31 candidate full709web run includes10passing story-form tests. Shared public display has later media/copy integration; this reconciliation does not rerun its complete current story flow or establish hosted owner saves/user acceptance. The former absent-editor/cover claim is superseded; no duplicate editor is needed.
 
 **Owned paths / expected outputs:**
 
-- `apps/web/app/p/[projectSlug]/settings/general/page.tsx`
-- `apps/web/components/tanduna/CampaignEditor*`
-- `apps/web/lib/campaign-form.ts`
-- `apps/web/tests/campaign-form.test.ts`
+- `apps/web/app/p/[projectSlug]/story/page.tsx`
+- `apps/web/app/p/[projectSlug]/story/actions.ts`
+- `apps/web/components/tanduna/ProjectStoryForm.tsx`
+- `apps/web/lib/project-story-form.ts`
+- `apps/web/tests/project-story-form.test.ts`
 - `apps/web/app/projects/[projectSlug]/page.tsx`
 - `apps/web/components/tanduna/CampaignProject.tsx`
 
@@ -399,11 +401,18 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Tests and runtime proof:**
 
-- pnpm --filter @multiplayer/web exec vitest run tests/campaign-form.test.ts
+- pnpm --filter @multiplayer/web exec vitest run tests/project-story-form.test.ts
 - pnpm --filter @multiplayer/web typecheck
 - Browser: save, reorder, clear and recover a failed story/link save without losing fields, then verify public readback at desktop and 390px.
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/20260906-campaign-story-ui-review.md
+- docs/handoffs/remote-review/20260906-story-images-integration.md
+- docs/handoffs/remote-review/20260906-r22-release.md
+- docs/handoffs/remote-review/20260907-story-evidence-reconciliation.md
 
 <a id="t007"></a>
 
@@ -454,7 +463,7 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Dependencies:** T003, T007. **Owned resource:** frontend-discovery. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Discovery R2 provides a theoretical one-option comparison and explicitly says alternatives are not a roadmap. No accepted-roadmap UI can be truthful until T007 exists.
+**Current evidence:** Bounded frozen published-roadmap consumer is locally implemented and browser verified for200/1000task plans, independent paging, immutable review/reference content and keyboard/mobile/no-JS recovery. See docs/handoffs/remote-review/20260907-bounded-roadmap-consumer.md. Full accepted-work/scenario and linked-decision acceptance remains incomplete; not deployed.
 
 **Owned paths / expected outputs:**
 
@@ -476,6 +485,10 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - Browser scenario: compare a discussion proposal, a rejected option, and one accepted roadmap item at 1280px, 390px, and 320px; verify only the accepted item appears in the roadmap.
 
 **Independent validation:** Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/20260907-bounded-roadmap-consumer.md
 
 <a id="t009"></a>
 
@@ -4630,21 +4643,24 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T143 · Save campaign story and links through the existing project-edit contract
 
-**W1 · Astra · BLOCKED · DEFERRED**
+**W1 · Astra · AUTOMATED_PASS · READY**
 
 **Dependencies:** T005. **Owned resource:** core-data. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** File3ordinarytests/typechecks pass, Pg0/2 stop before UPDATE projects with SQLSTATE42501. Existing project-editor write prerequisite unavailable; no control/grant/function/service bypass attempted. Candidate frozen/unintegrated under no-cyber direction.
+**Current evidence:** The earlier42501 unintegrated candidate remains historical (including the execution workspace below). Integrated0039 provides the guarded project.configure story mutation; nine core story/mutation paths match recordedR22d785c045 on currentmain2e5669e6. Both actual PR14 integration logs pass7file/7PG campaign-write cases with one backend-specific skip per run; no new test was run solely for this metadata correction. R22 migration/readback and local browser integration evidence are retained. No generic project UPDATE grant or bypass is added. Current hosted owner story mutation and actual hosted MCP client write remain unestablished by this reconciliation.
 
 **Owned paths / expected outputs:**
 
 - `packages/server/src/contract.ts`
 - `packages/server/src/project-campaign.ts`
+- `packages/server/src/project-campaign-write.ts`
+- `packages/server/src/project-campaign-mutation.ts`
+- `packages/server/src/pg/project-campaign-write.ts`
 - `packages/server/src/app.ts`
 - `packages/server/src/pg/app.ts`
-- `packages/server/src/pg/economy.ts`
+- `packages/server/src/index.ts`
 - `packages/server/tests/project-campaign-write.test.ts`
-- `packages/server/tests/pg/project-campaign-write.pg.test.ts`
+- `packages/db/migrations/0039_project_campaign_content_write.sql`
 
 **Acceptance:**
 
@@ -4658,6 +4674,13 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - Fresh database migration/readback; server and web typechecks.
 
 **Independent validation:** Different Astra critic on frozen candidate; root reproduces material evidence before local integration. No external effects follow automatically.
+
+**Recorded evidence:**
+
+- docs/handoffs/remote-review/20260906-campaign-story-backend-handoff.md
+- docs/handoffs/remote-review/20260906-story-images-integration.md
+- docs/handoffs/remote-review/20260906-r22-release.md
+- docs/handoffs/remote-review/20260907-story-evidence-reconciliation.md
 
 **Current worker:** astra_organizations_ui. **Critic:** Assigned after freeze. **Workspace:** `/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/project-campaign-write-builder`.
 
@@ -4946,11 +4969,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T152 · Design the public task brief and download journey
 
-**W1 · Fable · AUTOMATED_PASS · NONE**
+**W1 · Fable · RUNTIME_VERIFIED · READY**
 
 **Dependencies:** T151. **Owned resource:** task-brief-ui. **Route:** claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable.
 
-**Current evidence:** Earlier public-page/download runtime evidence remains historical. Latest remote revision renders saved model/effort/note and coordination claims consistently; independently approved, root focused presentation3tests and Node22 build PASS. Actual candidate desktop390/320/public Markdown consistency and recovery remain pending after desktop process takeover.
+**Current evidence:** Runtime source d544ee83 adds the essential one-word Roadmap link for bound published provider reviews and fixes valid long model-note grid overflow without changing saved words or download transport. Actual Fable5.1Medium session4a90e095 with independent three-path review; root709web tests/types/lint/format/build pass. Local file-AppContract/HTTP exact3briefs,1frozenplan,9native denied reads and6generic404 routes pass. Browser1440/390/320 navigation/revision/criteria/prerequisite/model/effort/download and6consumed abort/503 Back/reload/manual-retry cases pass; final10PASS plus2full-note geometry checks. Original selector/model-label driver assumptions and real390overflow failure are retained separately. Synthetic local review/repository data; no hosted authenticated or deployment claim. Earlier desktop process gap is superseded by this local evidence.
 
 **Owned paths / expected outputs:**
 
@@ -4958,6 +4981,8 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - `apps/web/components/tanduna/PublicTaskBrief.tsx`
 - `apps/web/components/tanduna/PublicTaskBrief.module.css`
 - `docs/design/public-task-brief.md`
+- `apps/web/components/tanduna/TaskModel.tsx`
+- `apps/web/tests/public-task-roadmap.test.ts`
 
 **Acceptance:**
 
@@ -4975,8 +5000,9 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 **Recorded evidence:**
 
 - docs/handoffs/remote-review/2026-09-05-ui-review.md
+- docs/handoffs/remote-review/20260907-public-task-brief.md
 
-**Current worker:** Fable5.1 XHigh session 2eaf7c07-873f-4494-9cdd-ee73d67cc25f (already running before High rule). **Critic:** astra_organizations_ui. **Workspace:** `/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/fable-public-task-builder`.
+**Current worker:** Fable5.1 Medium session4a90e095-e9b0-45ac-8540-9e799820457e; original attribution retained in prior evidence. **Critic:** onboarding_core_acceptance, root source and runtime review. **Workspace:** `/tmp/tanduna-t152-root-0015`.
 
 <a id="t153"></a>
 
@@ -5089,11 +5115,11 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 ### T156 · Let MCP agents discuss work, check feedback and wait for critical decisions
 
-**W1 · Astra · IN PROGRESS · LOCAL VERIFICATION**
+**W1 · Astra · IN_PROGRESS · INTEGRATION**
 
 **Dependencies:** None. **Owned resource:** mcp-community. **Route:** gpt-6-astra / high / native Codex subagent.
 
-**Current evidence:** Bounded channel history/revisit and proactive guidance are implemented in tanduna.channels.read and both AppContract backends. Independent DRAFT-scope correction passed9file/9PG; matching current source passed9file/9PG again, and prior MCP/docs checks passed12. R25 deployed the slice and verified public27-tool documentation. Lucas settled resolution authority on September 7: a maintainer explicitly records a decision, optionally citing a decided poll. Revision-bound questions and append-only WAIT/CONTINUE/STOP decisions now exist in both backends and five MCP tools, with exact nonce replay, decision-revision conflicts, current visibility and no implicit execution. Local combined verification passes926 PostgreSQL tests (22 skipped, including24 RLS),664 file tests,846 web tests, types/lint/format/build and a populated0049→0050 upgrade rehearsal. A subsequent target-default-grants preflight led to an exact-object ACL correction before deployment; 21 baseline grant failures close with independent native and quoted-role/schema-targeting probes, and the updated full PostgreSQL matrix passes. Independent review closed parser/storage parity defects before integration. Migration0050 and these new tools are not yet deployed. Actual authenticated hosted Codex/Claude conversation/decision calls with browser/database readback remain NOT TESTED; no web question editor or wakeup is implemented. Full T156 remains incomplete; do not duplicate the existing reader.
+**Current evidence:** Bounded conversation reads/guidance and five revision-bound task-question MCP operations are implemented in both AppContract backends; reviewed0050 is applied and native source remains deployed. Public32-tool catalog reads pass. The task-local web consumer is locally runtime verified atde12008 (retained in5f3fcd5): scoped roles/history, exact retries and account binding, early hydration/no-JS, decided-poll citation and intentional successive submissions. Root904web/types/lint/format/build, independent native file/PostgreSQL boundary closure, scheduling controls and18release-tool tests pass; exact471source/258file package is built and byte-verified. InitialPR24head2ddb has16passingchecks and both666file/928PG/separate24RLS logs. FinalheadCI, merge and task-question deployment remain pending. Original fixture/text-comparison failures and successful-action POST cancellation signals are preserved with their scoped disposition. Authenticated hosted Codex/Claude question/decision calls remain NOT_TESTED; full T156 acceptance and agent wakeups are not claimed.
 
 **Owned paths / expected outputs:**
 
@@ -5101,12 +5127,20 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 - `apps/web/lib/docs-reference.ts`
 - `docs/product/tanduna-mcp.md`
 - `packages/server/src/contract.ts`
+- `apps/web/lib/task-question-form.ts`
+- `apps/web/lib/task-question-web.ts`
+- `apps/web/app/p/[projectSlug]/tasks/[taskId]/question-actions.ts`
+- `apps/web/app/p/[projectSlug]/tasks/[taskId]/page.tsx`
+- `apps/web/components/tanduna/TaskQuestions.tsx`
+- `apps/web/components/tanduna/TaskQuestionForms.tsx`
+- `apps/web/tests/task-question-web.test.ts`
+- `apps/web/tests/task-question-page.test.ts`
 
 **Acceptance:**
 
 - Post scoped questions/progress with task and PR context; safe nonce retry after an uncertain response.
 - Read conversations/replies incrementally with bounded results and actual message IDs. Document polling; stateless MCP does not itself wake an agent.
-- Pause dependent work for unresolved critical decisions; independent work may continue. Only an authorized maintainer explicitly records the decision. A decided poll is optional citation evidence and never resolves a question automatically.
+- Pause dependent work for unresolved critical decisions; independent work may continue. A maintainer explicitly records the decision, optionally citing a decided poll; replies and poll outcomes do not resolve questions automatically.
 - Preserve existing capabilities and GitHub authority for PRs, reviews, issues and commits; require provider confirmation for write claims.
 - Document proactive updates, follow-up cadence, waiting and chat/poll/GitHub choices in the copyable agent setup and detailed guide.
 - Focused ordinary tests plus actual supported client calls and browser/database readback before release claims.
@@ -5118,8 +5152,13 @@ Run the readiness checker for the live queue. `PLANNED` means pending; `IN_PROGR
 
 **Independent validation:** Different Astra reviews frozen consequential changes; root reproduces material client/runtime evidence.
 
+**Decision / boundary:** Owner confirmed explicit maintainer-recorded resolution on 2026-09-07. WAIT/CONTINUE/STOP coordinate work; they do not grant execution, task acceptance, leases or provider authority.
+
 **Recorded evidence:**
 
 - docs/handoffs/remote-review/20260906-roadmap-continuity.md
+- docs/handoffs/remote-review/20260907-task-questions-and-workspace-performance.md
+- docs/handoffs/remote-review/20260907-r35-production-release.md
+- docs/handoffs/remote-review/20260907-task-question-workspace.md
 
 Duplicate inventory entries were consolidated before dispatch: T022 → T061; T024 → T053; T025 → T054; T026 → T056; T058 → T027; T072 → T053; T004 → T120.

@@ -25,6 +25,14 @@ Maintainer decision controls follow the ballot in their own disclosure. Opening 
 
 Task filters collapse when unused and open when the URL contains an active filter. Native GET parameters, sorting, cursor recovery and availability semantics remain. The Overview task action must link to the work named by its label; an underway action cannot select a filter that hides underway work.
 
+## Keep task questions in context
+
+A conversation is where people explore an issue. A proposal is where the project compares alternatives and chooses direction. A task question records a specific uncertainty that blocks a particular revision of the work. It belongs beside that task's acceptance criteria, without another workspace destination.
+
+Eligible contributors use Ask. A maintainer explicitly records Wait, Continue or Stop with an answer; a decided poll is optional evidence. The latest answer stays visible, and History reveals older decisions. Neither a chat reply nor a poll result resolves the question automatically. An answer about an earlier task revision is shown as Earlier and does not silently apply to changed work.
+
+The web form retains an uncertain attempt for exact Retry and can Reload the current record in place. Reload does not confirm a write or replace the original attempt. The original public account identity remains bound to the form so switching accounts cannot silently attribute the same attempt to someone else. Full navigation is outside draft-retention guarantees. The consumer has local browser evidence; current-head CI and actual target verification remain separate release gates.
+
 ## Rules for future additions
 
 - Give each area one distinct job. Prefer context inside that area over another primary destination.

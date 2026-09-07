@@ -150,7 +150,7 @@ Claude Code2.1.261 `mcp list` does not consume session-only `--mcp-config`; root
 
 ## Durable task questions
 
-The backend and MCP implement durable coordination records. They do not provide a web question editor or prove an authenticated hosted-client workflow. Use the connected endpoint's actual schemas and IDs; no notification or agent wakeup is provided.
+The backend and MCP implement durable coordination records. The task-detail workspace consumer adds Questions beside acceptance criteria: eligible contributors can Ask, and maintainers can record an answer, with older answers under History. Its current integration and runtime evidence belongs in `.planning/STATE.md`; this source description does not prove a deployed or authenticated hosted-client workflow. Use the connected endpoint's actual schemas and IDs; no notification or agent wakeup is provided.
 
 Read the task and project first. Within the person's agreed scope, call `tanduna.task_questions.create` with `projectSlug`, `taskId`, current `expectedTaskRevision`, a returned `channelId`, one `question`, the dependent `blockedWork`, and a `nonce`. Optional `contextUrl` accepts an explicit HTTP(S)://authority URL and is never fetched. Creation requires the existing `channel.write` capability and visibility of both task and channel. It neither posts a message nor changes the task. Exact question text and its original task revision are preserved.
 

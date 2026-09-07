@@ -84,6 +84,34 @@ test('historical comparison accounts for reviewed non-web security paths and sti
   }
 });
 
+test('roadmap documentation tooling is excluded exactly without admitting adjacent scripts', () => {
+  const local = path.join(sandbox, 'roadmap-history'); fs.mkdirSync(local);
+  const localGit = (...args) => execFileSync('git', ['-c', 'user.name=Release Tool Fixture', '-c', 'user.email=release-fixture@example.invalid', ...args], { cwd: local, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  localGit('-c', 'init.defaultBranch=fixture', 'init'); localGit('commit', '--allow-empty', '-m', 'Synthetic roadmap baseline');
+  const baseline = localGit('rev-parse', 'HEAD').trim();
+  fs.mkdirSync(path.join(local, 'scripts'));
+  fs.writeFileSync(path.join(local, 'scripts/roadmap-status.mjs'), 'Synthetic local documentation generator\n');
+  localGit('add', 'scripts/roadmap-status.mjs'); localGit('commit', '-m', 'Reviewed roadmap tool');
+  const accepted = localGit('rev-parse', 'HEAD').trim();
+  assert.deepEqual(baselineDelta(committedReader(local, accepted), [], baseline).changes, [
+    { status: 'A', source: 'scripts/roadmap-status.mjs', disposition: 'local roadmap documentation tooling excluded' },
+  ]);
+  const reader = committedReader(repo, commit);
+  const original = planRelease(reader, YAML);
+  const plan = planRelease({ ...reader, entries: [...reader.entries, { name: 'scripts/roadmap-status.mjs', mode: '100644', type: 'blob' }], read: name => {
+    assert.notEqual(name, 'scripts/roadmap-status.mjs', 'Local documentation bytes must not enter the web package');
+    return reader.read(name);
+  } }, YAML);
+  assert.equal(plan.serialized, original.serialized);
+  for (const source of ['scripts/roadmap-status.ts', 'scripts/roadmap-runtime.mjs', 'scripts/build.mjs']) {
+    fs.writeFileSync(path.join(local, source), 'Unreviewed adjacent script\n');
+    localGit('add', source); localGit('commit', '-m', 'Unknown adjacent script');
+    const candidate = localGit('rev-parse', 'HEAD').trim();
+    assert.throws(() => baselineDelta(committedReader(local, candidate), [], accepted), error => error.message.includes(`Unaccounted committed delta from optional R24 baseline: ${source}`));
+    fs.unlinkSync(path.join(local, source)); localGit('add', source); localGit('commit', '-m', 'Remove synthetic adjacent script');
+  }
+});
+
 test('reviewed PR22 browser tests and desktop paths have exact nondeployment dispositions', () => {
   const paths = [
     ['apps/web/e2e/smoke.spec.ts', 'test excluded'],

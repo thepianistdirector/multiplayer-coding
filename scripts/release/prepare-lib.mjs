@@ -219,6 +219,7 @@ export function baselineDelta(reader, mapped, baseline = DEPLOYED_R24) {
       (/\/tests?\//.test(source) || REVIEWED_WEB_E2E.has(source)) ? 'test excluded' : source.endsWith('.sql') ? 'external migration excluded' :
       /^(?:docs|\.planning)\//.test(source) || /^[^/]+\.md$/.test(source) ? 'repository documentation excluded' : source.startsWith('scripts/release/') ? 'local release tooling excluded' :
       source === '.env.example' ? 'documented environment placeholders excluded' :
+      source === 'scripts/roadmap-status.mjs' ? 'local roadmap documentation tooling excluded' :
       source === 'apps/web/playwright.config.ts' ? 'test configuration excluded' :
       source === 'crates/runner-core/README.md' ? 'repository documentation excluded' :
       presentation.has(source) ? 'separate investor presentation excluded' : source === historicalFixture ? 'historical deterministic runner fixture excluded' :

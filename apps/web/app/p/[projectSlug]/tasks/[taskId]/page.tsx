@@ -3,9 +3,13 @@ import { taskWorkStatus } from '../../../../../lib/task-work-status';
 import { legacyTaskCanBeSuperseded } from '../../../../../lib/task-supersession-form';
 import { TaskSupersessionNotice } from '../../../../../components/tanduna/TaskSupersessionNotice';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { TASK_EFFORT_LEVELS } from '@multiplayer/server';
 import type { ReactNode } from 'react';
-import { capabilitiesForProjectRole, type ProjectRole } from '@multiplayer/domain';
+import { capabilitiesForProjectRole, isDomainError, type ProjectRole } from '@multiplayer/domain';
+import { TaskQuestions } from '../../../../../components/tanduna/TaskQuestions';
+import { loadTaskQuestionSection } from '../../../../../lib/task-question-web';
+import { askQuestionAction, recordAnswerAction, readQuestionStateAction } from './question-actions';
 import { Avatar } from '../../../../../components/tanduna/Avatar';
 import { Empty } from '../../../../../components/tanduna/Empty';
 import { Icon } from '../../../../../components/tanduna/Icon';
@@ -126,12 +130,30 @@ export default async function TaskPage({
   const app = await getApp();
   const viewerId = user?.id ?? null;
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(projectSlug, taskId, viewerId));
-  const { members } = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId));
+  const workspace = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId));
+  const { members } = workspace;
+  // Questions: native capabilities for this feature only. Malformed selection/cursor
+  // parameters are a generic 404 here; authorization codes keep the existing collapse.
+  // Started now and settled below together with the independent task-summary chain,
+  // so neither read waits for the other once the task and workspace are authorized.
+  const questionSectionRead = loadOrNotFound(async () => {
+    try {
+      return await loadTaskQuestionSection(app, { slug: projectSlug, taskId }, user ?? null, task.revision, workspace, query);
+    } catch (error) {
+      if (isDomainError(error) && error.code === 'INVALID_INPUT') notFound();
+      throw error;
+    }
+  });
+  const questionOrigin = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   const caps = membership ? capabilitiesForProjectRole(membership.role as ProjectRole) : null;
   const canMaintain = caps?.has('task.create') ?? false;
-  const { task: taskSummary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
-  const prerequisites = await loadTaskPrerequisites(app, project.slug, taskSummary.publication?.dependsOnTaskIds ?? [], viewerId);
+  const summaryRead = (async () => {
+    const { task: taskSummary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
+    const prerequisites = await loadTaskPrerequisites(app, project.slug, taskSummary.publication?.dependsOnTaskIds ?? [], viewerId);
+    return { taskSummary, prerequisites };
+  })();
+  const [questionSection, { taskSummary, prerequisites }] = await Promise.all([questionSectionRead, summaryRead]);
   const frozen = taskPublicationFrozen(taskSummary.publication);
   const canSupersede = project.visibility === 'PUBLIC' && legacyTaskCanBeSuperseded(task, taskSummary.publication) && Boolean(viewerId && (await app.capabilitiesFor(viewerId, project)).has('task.create'));
   const publication = canMaintain && taskSummary.publication?.publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, taskSummary.publication!.publicationId!, viewerId)) : null;
@@ -250,6 +272,17 @@ export default async function TaskPage({
                 <Empty align="start" title="No acceptance criteria saved." />
               )}
             </Group>
+
+            <TaskQuestions
+              data={questionSection}
+              origin={questionOrigin}
+              actions={{
+                ask: questionSection.ask ? askQuestionAction.bind(null, projectSlug, taskId) : null,
+                askRead: questionSection.ask ? readQuestionStateAction.bind(null, projectSlug, taskId, null) : null,
+                record: questionSection.answer ? recordAnswerAction.bind(null, projectSlug, taskId, questionSection.answer.questionId) : null,
+                answerRead: questionSection.answer ? readQuestionStateAction.bind(null, projectSlug, taskId, questionSection.answer.questionId) : null,
+              }}
+            />
           </div>
 
           <aside aria-label="Task properties">
