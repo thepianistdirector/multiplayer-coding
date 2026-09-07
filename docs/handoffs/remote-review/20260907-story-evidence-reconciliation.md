@@ -1,0 +1,13 @@
+# Existing story authoring: canonical evidence correction
+
+T006 and T143 previously described an absent editor and a blocked42501 draft. Those entries were stale. The existing story editor and guarded0039 mutation were integrated in R22; no replacement implementation or wider grant is required.
+
+Root compared actual Git object contents at currentmain `2e5669e6ea6c89a27e36642cd1e5e6879b4a7b2c` with recorded R22 source `d785c04506faff6f37309cafb52a7c6476b066c9`. Nine core paths are byte-identical: story page/action, project-story-form helper/test, campaign resolver/parser/file mutation/PG mutation and0039 SQL. The form only shortens one related-link hint. Current AppContract and file/PG dispatch still use those mutations. The shared public project route/display has subsequent media/copy changes; this is not whole-feature byte identity or a fresh runtime verification of every later display change.
+
+Current source evidence includes10passing story-form tests in the R31 candidate's709web run and7passing file plus7passing PostgreSQL campaign-write cases in each actual PR14 integration log (one backend-specific skip per mode). These tests were already required by their respective candidates; they were not rerun solely for this metadata change. R22's existing handoffs separately record12+4 local production-build PostgreSQL browser groups, including ordinary editing, order/removal, authoritative readback, conflicts, lost response and native no-JavaScript recovery at1440/390/320. Those are inherited runtime reports, not new runs by this reconciliation.
+
+Canonical changes correct actual paths/test names, replace false current absence/blocker prose, and attach the existing source/evidence pointers. Both records use conservative AUTOMATED_PASS with acceptanceComplete:false. Every task ID, title, owner/model, dependency and acceptance string remains unchanged; all other143 task records are untouched. The original failed candidate's attribution/workspace remains historical evidence, and no source, migration, role or grant changes accompany this correction.
+
+Current hosted owner story saves, actual hosted MCP client writes and full current composite/user acceptance are not established here. The historical Codex-client refusal before transport is not a successful mutation. Do not add another story editor or infer release authority from this status correction.
+
+Source comparison, reviewed proposal and raw log pointers are retained in `/home/codex/tanduna-unified-20260906/t006-evidence-reconciliation-0036/`. This record reconciles evidence; current production remains whatever the latest release record verifies.

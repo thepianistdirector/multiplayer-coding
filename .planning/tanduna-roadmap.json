@@ -248,10 +248,11 @@
       "wave": "W1",
       "owner": "Fable",
       "paths": [
-        "apps/web/app/p/[projectSlug]/settings/general/page.tsx",
-        "apps/web/components/tanduna/CampaignEditor*",
-        "apps/web/lib/campaign-form.ts",
-        "apps/web/tests/campaign-form.test.ts",
+        "apps/web/app/p/[projectSlug]/story/page.tsx",
+        "apps/web/app/p/[projectSlug]/story/actions.ts",
+        "apps/web/components/tanduna/ProjectStoryForm.tsx",
+        "apps/web/lib/project-story-form.ts",
+        "apps/web/tests/project-story-form.test.ts",
         "apps/web/app/projects/[projectSlug]/page.tsx",
         "apps/web/components/tanduna/CampaignProject.tsx"
       ],
@@ -267,14 +268,19 @@
         "The public page reads and renders saved structured story sections and links, with legacy description fallback; the editor is not a disconnected storage form."
       ],
       "tests": [
-        "pnpm --filter @multiplayer/web exec vitest run tests/campaign-form.test.ts",
+        "pnpm --filter @multiplayer/web exec vitest run tests/project-story-form.test.ts",
         "pnpm --filter @multiplayer/web typecheck",
         "Browser: save, reorder, clear and recover a failed story/link save without losing fields, then verify public readback at desktop and 390px."
       ],
-      "currentEvidence": "Discovery uses project text and authored CSS fallback covers. No campaign content editor or resolved real-cover workflow exists.",
-      "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "The /p/[projectSlug]/story editor/action and project-story-form helper already exist. Root compared nine core story/mutation paths in main2e5669e6 to recordedR22d785c045 byte-for-byte; ProjectStoryForm only shortens one related-link hint. R22 evidence records12+4 local production-build PostgreSQL browser groups for save/order/remove/reload/public readback, conflicts and native/abort/lost-response recovery at1440/390/320. Current R31 candidate full709web run includes10passing story-form tests. Shared public display has later media/copy integration; this reconciliation does not rerun its complete current story flow or establish hosted owner saves/user acceptance. The former absent-editor/cover claim is superseded; no duplicate editor is needed.",
+      "gate": "READY",
+      "status": "AUTOMATED_PASS",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-campaign-story-ui-review.md",
+        "docs/handoffs/remote-review/20260906-story-images-integration.md",
+        "docs/handoffs/remote-review/20260906-r22-release.md",
+        "docs/handoffs/remote-review/20260907-story-evidence-reconciliation.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -5367,11 +5373,14 @@
       "paths": [
         "packages/server/src/contract.ts",
         "packages/server/src/project-campaign.ts",
+        "packages/server/src/project-campaign-write.ts",
+        "packages/server/src/project-campaign-mutation.ts",
+        "packages/server/src/pg/project-campaign-write.ts",
         "packages/server/src/app.ts",
         "packages/server/src/pg/app.ts",
-        "packages/server/src/pg/economy.ts",
+        "packages/server/src/index.ts",
         "packages/server/tests/project-campaign-write.test.ts",
-        "packages/server/tests/pg/project-campaign-write.pg.test.ts"
+        "packages/db/migrations/0039_project_campaign_content_write.sql"
       ],
       "dependsOn": [
         "T005"
@@ -5385,10 +5394,15 @@
         "File and PostgreSQL tests: save, edit, reorder, clear, invalid input and rollback preserve expected records.",
         "Fresh database migration/readback; server and web typechecks."
       ],
-      "currentEvidence": "File3ordinarytests/typechecks pass, Pg0/2 stop before UPDATE projects with SQLSTATE42501. Existing project-editor write prerequisite unavailable; no control/grant/function/service bypass attempted. Candidate frozen/unintegrated under no-cyber direction.",
-      "gate": "DEFERRED",
-      "status": "BLOCKED",
-      "evidence": [],
+      "currentEvidence": "The earlier42501 unintegrated candidate remains historical (including the execution workspace below). Integrated0039 provides the guarded project.configure story mutation; nine core story/mutation paths match recordedR22d785c045 on currentmain2e5669e6. Both actual PR14 integration logs pass7file/7PG campaign-write cases with one backend-specific skip per run; no new test was run solely for this metadata correction. R22 migration/readback and local browser integration evidence are retained. No generic project UPDATE grant or bypass is added. Current hosted owner story mutation and actual hosted MCP client write remain unestablished by this reconciliation.",
+      "gate": "READY",
+      "status": "AUTOMATED_PASS",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-campaign-story-backend-handoff.md",
+        "docs/handoffs/remote-review/20260906-story-images-integration.md",
+        "docs/handoffs/remote-review/20260906-r22-release.md",
+        "docs/handoffs/remote-review/20260907-story-evidence-reconciliation.md"
+      ],
       "execution": {
         "builder": "astra_organizations_ui",
         "critic": null,
