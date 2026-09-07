@@ -166,7 +166,7 @@ export function planRelease(reader, YAML, assetManifest = readBundledAssets()) {
   for (const name of [...mapped.map(row => row.destination), ...CONFIGURATION].sort()) {
     const bytes = flat.get(name);
     if (assetPaths.has(name)) continue;
-    if (name.startsWith('packages/')) workspace.push({ path: name, base64: bytes.toString('base64') });
+    if (name.startsWith('packages/') || name.startsWith('lib/')) workspace.push({ path: name, base64: bytes.toString('base64') });
     else packed.set(name, bytes);
   }
   const workspaceJson = JSON.stringify(workspace);
@@ -179,7 +179,7 @@ export function planRelease(reader, YAML, assetManifest = readBundledAssets()) {
   // Reconstruct the actual archive/inline transfer in memory and compare every selected committed source.
   const reconstructed = new Map(files.map(file => [file.file.slice(9), Buffer.from(file.data, 'base64')]));
   for (const entry of JSON.parse(gunzipSync(reconstructed.get('workspace-sources.json.gz'), { maxOutputLength: LIMITS.expanded }).toString())) {
-    assert(safeSource(entry.path) && entry.path.startsWith('packages/'));
+    assert(safeSource(entry.path) && (entry.path.startsWith('packages/') || entry.path.startsWith('lib/')));
     reconstructed.set(entry.path, Buffer.from(entry.base64, 'base64'));
   }
   for (const row of mapped) {
