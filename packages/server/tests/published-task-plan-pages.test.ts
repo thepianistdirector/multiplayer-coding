@@ -172,6 +172,8 @@ async function plan(
           {
             ...task.fields,
             title: `Current title for ${task.id}`,
+            body: `Current body for ${task.id}`,
+            acceptanceCriteria: [`Current criterion for ${task.id}`],
           },
           task.revision,
         );
@@ -262,6 +264,8 @@ describe('bounded frozen published-plan reads', () => {
           'publishedAt',
           'schemaVersion',
           'taskCount',
+          'progress',
+          'unassignedProgress',
           'title',
           'waves',
         ].sort(),
@@ -277,6 +281,8 @@ describe('bounded frozen published-plan reads', () => {
         });
         expect(page.page.size).toBe(50);
         expect(page.tasks).toHaveLength(50);
+        expect(page.currentTasks).toHaveLength(50);
+        expect(page.currentTasks.map(row => row.taskId)).toEqual(page.tasks.map(row => row.task.taskId));
         expect(page.page.reset).toBe(false);
         expect(page.tasks.map((row) => row.position)).toEqual(
           Array.from({ length: 50 }, (_, i) => pages * 50 + i + 1),
@@ -464,6 +470,11 @@ describe('bounded frozen published-plan reads', () => {
       expect((await app.getScopedTask(project.slug, prior.taskId, null)).task.title).toBe(
         `Current title for ${prior.taskId}`,
       );
+      const livePrior = (await app.getScopedTask(project.slug, prior.taskId, null)).task;
+      expect(livePrior.fields.body).toBe(`Current body for ${prior.taskId}`);
+      expect(livePrior.fields.acceptanceCriteria).toEqual([`Current criterion for ${prior.taskId}`]);
+      expect(first.tasks[0]!.task.fields).toEqual(prior.fields);
+      expect(first.tasks[0]!.task.fields.body).not.toBe(livePrior.fields.body);
       expect(next.references).toEqual([
         { taskId: prior.taskId, title: prior.fields.title, position: 1 },
       ]);
@@ -670,7 +681,7 @@ describe('bounded frozen published-plan reads', () => {
       await pgHeaders(ctx, project.slug, null, { limit: 1 });
       const page = await pgPage(ctx, project.slug, publication.id, null, { pageSize: 1 });
       expect(page.tasks).toHaveLength(1);
-      expect(queries).toHaveLength(3);
+      expect(queries).toHaveLength(6); // Headers and selected page each add one aggregate; page adds bounded live statuses.
       for (const query of queries) {
         for (const row of query.rows) {
           expect(row).not.toHaveProperty('request');
@@ -678,6 +689,13 @@ describe('bounded frozen published-plan reads', () => {
         }
         expect(query.sql).not.toMatch(/SELECT\s+(?:p\.)?\*/);
       }
+      const aggregates = queries.filter(query => query.sql.includes('FROM current_tasks GROUP BY'));
+      expect(aggregates).toHaveLength(2);
+      for (const aggregate of aggregates) for (const row of aggregate.rows) expect(Object.keys(row).sort()).toEqual(['publication_id','wave_id','total','done','active','blocked','cancelled'].sort());
+      const live = queries.find(query => query.sql.includes('SELECT t.id,t.status'))!;
+      expect(live.values).toEqual([project.id,publication.id,[page.tasks[0]!.task.taskId]]);
+      expect(live.rows).toHaveLength(1);
+      expect(Object.keys(live.rows[0]!).sort()).toEqual(['id','status']);
       const items = queries.find((query) => query.sql.includes('d.item AS task'))!;
       expect(items.rows).toHaveLength(2);
       expect(Object.keys(items.rows[0]!).sort()).toEqual(['position', 'task']);
@@ -706,7 +724,7 @@ describe('bounded frozen published-plan reads', () => {
         pageSize: 1,
         cursor: page.page.nextCursor!,
       });
-      const refs = queries.filter((query) => query.sql.includes('AS task_id'));
+      const refs = queries.filter((query) => query.sql.includes("d.item->'fields'->>'title' AS title"));
       expect(refs).toHaveLength(1); // No query for the first page's empty wanted set.
       expect(refs[0]!.rows).toHaveLength(1);
       expect(Object.keys(refs[0]!.rows[0]!).sort()).toEqual(['position', 'task_id', 'title']);
@@ -747,11 +765,14 @@ describe('bounded frozen published-plan reads', () => {
       expect(findingRow).not.toHaveProperty('evidence');
       expect(findingRow).not.toHaveProperty('request');
       expect(findingRow).not.toHaveProperty('review');
-      expect(
-        allSql.some((sql) =>
-          /\b(?:FROM|JOIN)\s+(?:public\.)?(?:tasks|task_revisions)\b/i.test(sql),
-        ),
-      ).toBe(false);
+      // Frozen bodies/references must still come only from the immutable request.
+      for (const sql of allSql) {
+        expect(sql).not.toMatch(/\b(?:FROM|JOIN)\s+(?:public\.)?task_revisions\b/i);
+        if (/\b(?:FROM|JOIN)\s+(?:public\.)?tasks\b/i.test(sql)) {
+          expect(sql.includes('FROM current_tasks GROUP BY') || sql.includes('SELECT t.id,t.status')).toBe(true);
+          expect(sql).not.toMatch(/\bt\.(?:fields|title|body|revision_id|revision_hash)\b/i);
+        }
+      }
     },
   );
 });

@@ -1,0 +1,43 @@
+import { DomainError } from '@multiplayer/domain';
+import type { AppContract, Project, ProjectProgress, TaskProgressCounts } from '@multiplayer/server';
+import type { ProgressCounts, ProgressSummary } from '../components/tanduna/ProjectProgress';
+
+/** Explicit display projection: saved provenance and backend project records stay on the server. */
+export function progressCountsDisplay(counts: TaskProgressCounts): ProgressCounts {
+  return { total: counts.total, done: counts.done, active: counts.active, blocked: counts.blocked, cancelled: counts.cancelled };
+}
+
+export function projectProgressDisplay(value: ProjectProgress): ProgressSummary {
+  return {
+    progress: progressCountsDisplay(value.progress),
+    waves: { total: value.waves.total, done: value.waves.done },
+    originalTaskCount: value.originalBaseline?.taskCount ?? null,
+  };
+}
+
+/** Discovery reads every visible result with at most four scoped reads in flight. */
+export async function loadDiscoveryProgress(
+  app: Pick<AppContract, 'getProjectProgress'>,
+  projects: Pick<Project, 'id' | 'slug' | 'visibility'>[],
+  viewerId: string | null,
+): Promise<Record<string, ProgressSummary | null>> {
+  const values: Record<string, ProgressSummary | null> = {};
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(4, projects.length) }, async () => {
+    while (next < projects.length) {
+      const project = projects[next++];
+      if (!project) continue;
+      try {
+        // Public cards use the anonymous scope even for a signed-in maintainer.
+        const result = await app.getProjectProgress(project.slug, project.visibility === 'PUBLIC' ? null : viewerId);
+        if (result.project.id !== project.id || result.project.slug !== project.slug) throw new Error('Project progress identity mismatch');
+        values[project.id] = projectProgressDisplay(result);
+      } catch (error) {
+        // A project may cease to be visible after the search result was read.
+        if (!(error instanceof DomainError) || error.code !== 'NOT_FOUND') throw error;
+        values[project.id] = null;
+      }
+    }
+  }));
+  return values;
+}

@@ -9,7 +9,6 @@ import { firstStoryParagraph } from '../lib/campaign-discovery';
 import {
   DEMO_EXAMPLE_SLUGS,
   PREPARED_CAMPAIGN_SLUGS,
-  planProgress,
   type LandingCampaign,
   type LandingState,
 } from '../lib/landing-campaigns';
@@ -79,7 +78,8 @@ function toCampaign(entry: LoadedCampaign, state: LandingState): LandingCampaign
     href: `/projects/${slug}`,
     tasksHref: `/p/${slug}/tasks`,
     excerpt: excerpt === project.tagline ? '' : excerpt,
-    plan: planProgress(tasks),
+    plan: { done: entry.projectProgress.progress.done, active: entry.projectProgress.progress.active, total: entry.projectProgress.progress.total, open: entry.projectProgress.progress.total - entry.projectProgress.progress.done - entry.projectProgress.progress.active },
+    originalTaskCount: entry.projectProgress.originalBaseline?.taskCount ?? null,
     members,
     releases,
     openDecisions: openProposals.length,

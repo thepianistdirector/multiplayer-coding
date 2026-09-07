@@ -1,3 +1,4 @@
+import { projectProgressDisplay } from '../../../lib/project-progress';
 import { ProjectOverviewPresentation } from '../../../components/tanduna/ProjectOverviewPresentation';
 import { publicRepositoryConnection } from '../../../lib/github-connection-handlers';
 import { readinessLink, readinessSummary, taskReadiness } from '../../../components/tanduna/ProjectWorkList';
@@ -19,7 +20,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
   // Every query is viewer-scoped through the contract; any denial collapses to the shared 404.
   // Channels are listed in the sidebar; the overview reads the workspace only for the viewer's membership.
   // Published direction: one bounded header read, same viewer, existence only. No full plan getter.
-  const [{ tasks }, { proposals }, { pulls }, { releases }, buildSlots, { members }, { plans: planHeaders }] = await Promise.all([
+  const [{ tasks }, { proposals }, { pulls }, { releases }, buildSlots, { members }, { plans: planHeaders }, projectProgress] = await Promise.all([
     loadOrNotFound(() => listProjectTasks(app, projectSlug, viewerId)),
     loadOrNotFound(() => listProjectProposals(app, projectSlug, viewerId)),
     loadOrNotFound(() => listProjectPulls(app, projectSlug, viewerId)),
@@ -27,6 +28,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
     loadOrNotFound(() => listProjectBuildSlots(app, projectSlug, viewerId)),
     loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId)),
     loadOrNotFound(() => app.listPublishedTaskPlanHeaders(projectSlug, viewerId, { limit: 1 })),
+    loadOrNotFound(() => app.getProjectProgress(projectSlug, viewerId)),
   ]);
   const hasPublishedPlan = planHeaders.length > 0;
 
@@ -59,6 +61,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
   const openPullCount = pulls.filter((pull) => pull.state.toUpperCase() === 'OPEN').length;
 
   return <ProjectOverviewPresentation
+    publishedProgress={projectProgressDisplay(projectProgress)}
     project={{ slug: project.slug, name: project.name, tagline: project.tagline, visibility: project.visibility, kind: project.kind, licenseSpdx: project.licenseSpdx, category: project.category }}
     signedIn={user !== null} membershipRole={membership?.role ?? null} isPublic={isPublic}
     memberCount={memberCount} readinessLabel={nextTask.label} readinessHref={nextTask.href}

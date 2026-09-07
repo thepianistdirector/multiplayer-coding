@@ -12,7 +12,7 @@
  * for before it is kept. A rejected read rejects the whole load, exactly as the
  * earlier one-at-a-time loop did; nothing is swallowed or substituted.
  */
-import type { AppContract, ProjectMedia, Project, ProposalSummary, ScopedProposalView, TaskSummary } from '@multiplayer/server';
+import type { AppContract, ProjectProgress, ProjectMedia, Project, ProposalSummary, ScopedProposalView, TaskSummary } from '@multiplayer/server';
 import { isOpenProposal } from '../components/tanduna/labels';
 import {
   getScopedChannel,
@@ -26,6 +26,7 @@ import {
 /** Saved public rows behind one featured project. Read anonymously; nothing is invented. */
 export type LoadedCampaign = {
   cover: ProjectMedia | null;
+  projectProgress: ProjectProgress;
   project: Project;
   proposals: ProposalSummary[];
   tasks: TaskSummary[];
@@ -70,13 +71,15 @@ export function loadFeaturedCampaigns(app: AppContract, projects: readonly Proje
  * for the other three.
  */
 export async function loadCampaign(app: AppContract, project: Project): Promise<LoadedCampaign> {
-  const [taskList, workspace, releaseList, polls, images] = await Promise.all([
+  const [taskList, workspace, releaseList, polls, images, projectProgress] = await Promise.all([
     listProjectTasks(app, project.slug, null),
     loadProjectWorkspace(app, project.slug, null),
     listProjectReleases(app, project.slug, null),
     listProjectProposals(app, project.slug, null).then((proposalList) => readSelectedPolls(app, project, proposalList)),
     app.listProjectMedia(project.slug, null),
+    app.getProjectProgress(project.slug, null),
   ]);
+  if (projectProgress.project.id !== project.id || projectProgress.project.slug !== project.slug) throw new Error('Project progress identity mismatch');
   const tasks = sameProject('tasks', project, taskList.project)
     ? taskList.tasks.filter((task) => {
         const ok = task.projectId === project.id;
@@ -86,6 +89,7 @@ export async function loadCampaign(app: AppContract, project: Project): Promise<
     : [];
   return {
     project,
+    projectProgress,
     cover: images.find((image) => image.projectId === project.id && image.position === 0) ?? null,
     proposals: polls.proposals,
     tasks,

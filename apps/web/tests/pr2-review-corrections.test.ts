@@ -20,6 +20,7 @@ import type { ProjectMedia } from '../lib/project-media-form';
 const mocks = vi.hoisted(() => ({
   actor: vi.fn(),
   searchProjects: vi.fn(),
+  getProjectProgress: vi.fn(),
   listProjectMedia: vi.fn().mockResolvedValue([]),
   listProjectTasks: vi.fn(),
   listProjectProposals: vi.fn(),
@@ -34,7 +35,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
-vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, listProjectMedia: mocks.listProjectMedia }) }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, getProjectProgress: mocks.getProjectProgress, listProjectMedia: mocks.listProjectMedia }) }));
 vi.mock('../lib/scoped', () => ({
   listProjectTasks: mocks.listProjectTasks,
   listProjectProposals: mocks.listProjectProposals,
@@ -277,6 +278,7 @@ describe('PR #2 review corrections', () => {
     beforeEach(() => {
       mocks.actor.mockResolvedValue(null);
       mocks.searchProjects.mockResolvedValue([featured]);
+      mocks.getProjectProgress.mockResolvedValue({ project: featured, progress: { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 0, done: 0 }, originalBaseline: null });
       mocks.listProjectTasks.mockResolvedValue({ project: featured, tasks: [] });
       mocks.loadProjectWorkspace.mockResolvedValue({ project: featured, members: [], channels: [] });
       mocks.listProjectReleases.mockResolvedValue({ project: featured, releases: [] });

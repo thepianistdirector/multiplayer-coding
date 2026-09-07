@@ -1,3 +1,5 @@
+import { loadPublicationProgress, publishedProgressPredicate, withProgressSnapshot } from './project-progress.js';
+import { emptyPublicationProgress, emptyTaskProgress, progressTaskStatus, type PublicationProgress } from '../project-progress.js';
 import { DomainError } from '@multiplayer/domain';
 import {
   publishedTaskPageSize,
@@ -80,7 +82,7 @@ function mapDisplay(row: Record<string, unknown>): PublishedPlanReadDisplay {
     },
   };
 }
-function mapHeader(row: Record<string, unknown>): PublishedTaskPlanHeader {
+function mapHeader(row: Record<string, unknown>, progress: PublicationProgress = emptyPublicationProgress()): PublishedTaskPlanHeader {
   return {
     id: String(row.id),
     projectId: String(row.project_id),
@@ -90,7 +92,9 @@ function mapHeader(row: Record<string, unknown>): PublishedTaskPlanHeader {
     title: String(row.title),
     schemaVersion: Number(row.schema_version) as PublishedTaskPlanHeader['schemaVersion'],
     taskCount: Number(row.task_count),
-    waves: row.waves as PublishedTaskPlanHeader['waves'],
+    progress: progress.progress,
+    unassignedProgress: progress.unassignedProgress,
+    waves: (row.waves as { id:string;name:string }[]).map(wave => ({...wave,progress:progress.waves.get(wave.id) ?? emptyTaskProgress()})),
   };
 }
 export function listPublishedTaskPlanHeaders(
@@ -99,7 +103,7 @@ export function listPublishedTaskPlanHeaders(
   viewerId: string | null,
   input: PublishedTaskPlanRequest = {},
 ): Promise<PublishedTaskPlanHeaderPage> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
+  return withProgressSnapshot(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, slug, viewerId);
     const limit = planPageLimit(input),
       cursor = decodePlanCursor(project.id, limit, input.cursor);
@@ -110,7 +114,8 @@ export function listPublishedTaskPlanHeaders(
       ORDER BY p.published_at DESC, p.id COLLATE "C" DESC LIMIT $${cursor ? 4 : 2}`,
       [project.id, ...(cursor ? [cursor.publishedAt, cursor.id] : []), limit + 1],
     );
-    const selected = rows.rows.map((row) => mapHeader(row as Record<string, unknown>));
+    const progress = await loadPublicationProgress(tx,project.id,rows.rows.map(row => String(row.id)));
+    const selected = rows.rows.map((row) => mapHeader(row as Record<string, unknown>,progress.get(String(row.id))));
     const plans = selected.slice(0, limit),
       last = plans.at(-1);
     return {
@@ -138,14 +143,15 @@ export function getPublishedTaskPlanTaskPage(
   viewerId: string | null,
   input: PublishedTaskPlanTaskRequest = {},
 ): Promise<PublishedTaskPlanTaskPage> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
+  return withProgressSnapshot(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, slug, viewerId);
     const header = await tx.query(
       `SELECT ${headerColumns}, ${displayColumns} FROM task_publications p WHERE p.project_id = $1 AND p.id = $2 AND ${publishedPredicate}`,
       [project.id, publicationId],
     );
     if (!header.rows[0]) throw new DomainError('NOT_FOUND', 'Task publication not found');
-    const plan = mapHeader(header.rows[0] as Record<string, unknown>),
+    const progress = await loadPublicationProgress(tx,project.id,[publicationId]);
+    const plan = mapHeader(header.rows[0] as Record<string, unknown>,progress.get(publicationId)),
       size = publishedTaskPageSize(input);
     const position = publishedTaskPosition(
         project.id,
@@ -168,6 +174,14 @@ export function getPublishedTaskPlanTaskPage(
       task: row.task as PublishedTaskPlanTaskPage['tasks'][number]['task'],
     }));
     const display = mapDisplay(header.rows[0] as Record<string, unknown>);
+    // Only returned frozen task IDs can produce live status metadata. Canonical
+    // entry + actual published binding excludes historical/unavailable relations.
+    const live = tasks.length ? await tx.query(`SELECT t.id,t.status
+      FROM tasks t JOIN task_publication_entries e ON e.task_id=t.id AND e.project_id=t.project_id
+      JOIN task_publications p ON p.id=e.publication_id AND p.project_id=e.project_id
+      WHERE t.project_id=$1 AND p.id=$2 AND e.state='PUBLISHED' AND ${publishedProgressPredicate}
+        AND t.id=ANY($3::text[])`,[project.id,publicationId,tasks.map(({task}) => task.taskId)]) : null;
+    const current = new Map(live?.rows.map(row => [String(row.id),progressTaskStatus(row.status)]) ?? []);
     const wanted = wantedFrozenTaskIds(tasks, display);
     const references: FrozenTaskReference[] = [];
     if (wanted.length) {
@@ -187,6 +201,7 @@ export function getPublishedTaskPlanTaskPage(
         });
     }
     return {
+      currentTasks: tasks.map(({task}) => ({taskId:task.taskId,status:current.get(task.taskId) ?? null})),
       plan,
       display,
       references,

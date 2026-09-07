@@ -5,8 +5,11 @@ import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
+import { PlanMeter } from './PlanMeter';
+import type { ProgressSummary } from './ProjectProgress';
 import { StatusTag, Tag } from './Tag';
 import { exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
+import type { PlanProgress } from '../../lib/landing-campaigns';
 import type { ProjectMedia } from '../../lib/project-media-form';
 import { CROWDFUNDING_STATE, formatDate, kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
@@ -235,6 +238,35 @@ function kindAndCategory(project: Pick<Project, 'kind' | 'category'>): string {
   return project.category ? `${kind} · ${project.category}` : kind;
 }
 
+/**
+ * A card's progress line: the small plan meter and, when the project has waves
+ * with current scope, the waves-complete count (named waves with noncancelled
+ * current tasks; the frozen all-wave overview is a separate view). Every figure
+ * is projected from the canonical
+ * published-scope summary root supplied; `open` is the rest of the current scope
+ * (not started or blocked). Nothing here is inferred from tasks, and no link is
+ * added, so the card's title and cover links stay the only anchors.
+ */
+function CardProgress({ summary, size }: { summary: ProgressSummary; size: 'sm' | 'md' }) {
+  const { progress, waves } = summary;
+  const plan: PlanProgress = {
+    done: progress.done,
+    active: progress.active,
+    open: Math.max(0, progress.total - progress.done - progress.active),
+    total: progress.total,
+  };
+  return (
+    <div className={styles.cardProgress}>
+      <PlanMeter plan={plan} size={size} originalTotal={summary.originalTaskCount} />
+      {waves.total > 0 ? (
+        <p className={styles.cardWaves}>
+          {waves.done} of {plural(waves.total, 'wave')} complete
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function featuredEstimate(proposal: ScopedProposalView | null) {
   return (
     proposal?.options.find(
@@ -259,6 +291,7 @@ export function DiscoveryCampaigns({
   jams,
   viewer,
   covers = {},
+  progressByProject = {},
 }: {
   /** Every PUBLIC result, independent of kind and license. None is a token campaign. */
   publicProjects: Project[];
@@ -272,15 +305,23 @@ export function DiscoveryCampaigns({
   viewer: boolean;
   /** The first saved image per project id, as the page read it; null or absent means no saved cover. */
   covers?: Record<string, ProjectMedia | null>;
+  /**
+   * Canonical published-scope progress per project id, as the page read it. Null or
+   * absent means unknown: the card then shows no progress, never zero or complete.
+   */
+  progressByProject?: Record<string, ProgressSummary | null>;
 }) {
   const coverFor = (project: Pick<Project, 'id'>): ProjectMedia | null =>
     Object.prototype.hasOwnProperty.call(covers, project.id) ? (covers[project.id] ?? null) : null;
+  const progressFor = (project: Pick<Project, 'id'>): ProgressSummary | null =>
+    Object.hasOwn(progressByProject, project.id) ? (progressByProject[project.id] ?? null) : null;
   const filtered = Boolean(filters.q || filters.kind || filters.category);
   const resultCount = publicProjects.length + otherProjects.length;
   const remaining = featured
     ? publicProjects.filter((project) => project.id !== featured.project.id)
     : publicProjects;
   const option = featuredEstimate(featured?.proposal ?? null);
+  const featuredProgress = featured ? progressFor(featured.project) : null;
   const featuredStory = featured
     ? firstStoryParagraph(featured.project.descriptionMarkdown, featured.project.tagline)
     : '';
@@ -400,6 +441,7 @@ export function DiscoveryCampaigns({
                 Explore the project
               </Link>
             </div>
+            {featuredProgress ? <CardProgress summary={featuredProgress} size="md" /> : null}
             <div className={styles.stageDetails}>
               {featuredStory !== featured.project.tagline ? (
                 <p className={styles.stageStory}>{featuredStory}</p>
@@ -446,7 +488,9 @@ export function DiscoveryCampaigns({
 
         {remaining.length > 0 ? (
           <div className={styles.grid}>
-            {remaining.map((project) => (
+            {remaining.map((project) => {
+              const progress = progressFor(project);
+              return (
               <article key={project.id} className={styles.card}>
                 <Link
                   href={`/projects/${project.slug}`}
@@ -464,9 +508,11 @@ export function DiscoveryCampaigns({
                     <Link href={`/projects/${project.slug}`}>{project.name}</Link>
                   </h3>
                   <p className={styles.cardTagline}>{project.tagline}</p>
+                  {progress ? <CardProgress summary={progress} size="sm" /> : null}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         ) : featured ? (
           <p className={styles.gridNote}>
@@ -499,7 +545,9 @@ export function DiscoveryCampaigns({
             </div>
           </div>
           <div className={styles.otherGrid}>
-            {otherProjects.map((project) => (
+            {otherProjects.map((project) => {
+              const progress = progressFor(project);
+              return (
               <article key={project.id} className={styles.otherCard}>
                 <div className={styles.otherCover}>
                   <ProjectCover project={project} media={coverFor(project)} sizes={OTHER_COVER_SIZES} />
@@ -515,9 +563,11 @@ export function DiscoveryCampaigns({
                     <Link href={`/projects/${project.slug}`}>{project.name}</Link>
                   </h3>
                   <p>{project.tagline}</p>
+                  {progress ? <CardProgress summary={progress} size="sm" /> : null}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         </section>
       ) : null}
