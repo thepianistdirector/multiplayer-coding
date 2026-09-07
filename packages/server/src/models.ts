@@ -1,3 +1,4 @@
+import type { TaskQuestion, TaskQuestionDecision } from './task-questions.js';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from './task-planning-requirements.js';
 import type { ProjectMediaRecord } from './project-media.js';
 import type { TaskSupersession } from './task-supersession.js';
@@ -670,6 +671,8 @@ export interface ProfileLink { id: string; label: string; url: string }
 export interface UserProfileDetails { userId: string; skills: ProfileSkill[]; links: ProfileLink[] }
 
 export interface AppDatabase extends TaskPublicationStore {
+  taskQuestions: TaskQuestion[];
+  taskQuestionDecisions: TaskQuestionDecision[];
   profileDetails: UserProfileDetails[];
   projectMedia: ProjectMediaRecord[];
   sourceControlIdentities: SourceControlIdentityRecord[];
@@ -954,6 +957,8 @@ function hydrateNotification(notification: PersistedNotification): Notification 
 
 export function emptyDatabase(): AppDatabase {
   return {
+    taskQuestions: [],
+    taskQuestionDecisions: [],
     profileDetails: [],
     projectMedia: [],
     sourceControlIdentities: [],
@@ -1078,6 +1083,8 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     })),
     repositories: partial.repositories ?? base.repositories,
     projectMedia: partial.projectMedia ?? [],
+    taskQuestions: partial.taskQuestions ?? [],
+    taskQuestionDecisions: partial.taskQuestionDecisions ?? [],
     profileDetails: partial.profileDetails ?? [],
     sessions: (partial.sessions ?? base.sessions).map(hydrateSession),
     taskPublicationDrafts: partial.taskPublicationDrafts ?? [],
