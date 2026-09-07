@@ -1,27 +1,68 @@
 import Link from 'next/link';
 import { SiteFrame } from '../../../../components/tanduna/Frame';
-import { TaskPublicationPlan } from '../../../../components/tanduna/TaskPublicationPlan';
+import { PublishedTaskPlanPage } from '../../../../components/tanduna/PublishedTaskPlanPage';
 import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
+import {
+  readRoadmapTaskCursor,
+  roadmapPlanFragment,
+  type RoadmapListedPlanCursor,
+  type RoadmapQuery,
+} from '../../../../lib/published-task-plan-page';
 
-/** Published plans keep their own frozen ordering; separate polls do not form a global wave sequence. */
+/** Full task records per plan on one response. A plan with at most this many tasks is shown whole. */
+const TASK_PAGE_SIZE = 50;
+
+/**
+ * Published plans keep their own frozen ordering; separate polls do not form a global wave sequence.
+ *
+ * The route reads the plan headers (the existing page of at most ten) and then one
+ * page of at most fifty frozen tasks per listed plan, never a whole publication.
+ * Each listed plan has its own task cursor in the query, `taskCursor.<publication id>`,
+ * beside the existing header `cursor`; links keep every other listed plan where it is.
+ * Each plan's article is the native fragment target of its own task-page links: it has
+ * an id and `tabIndex={-1}` so the browser scrolls to and focuses it without JS, and
+ * `scroll-mt-20` (5rem, 70px at the app's 14px root font) keeps it below the sticky
+ * 64px site header at every width.
+ */
 export default async function PublishedRoadmapPage({
   params,
   searchParams,
 }: {
   params: Promise<{ projectSlug: string }>;
-  searchParams: Promise<{ cursor?: string | string[] }>;
+  searchParams: Promise<RoadmapQuery>;
 }) {
   const { projectSlug } = await params,
     query = await searchParams;
   const actor = await currentActor(),
     app = await getApp();
-  const project = await loadOrNotFound(() => app.getPublicProject(projectSlug, actor?.id ?? null));
+  const viewerId = actor?.id ?? null;
+  const project = await loadOrNotFound(() => app.getPublicProject(projectSlug, viewerId));
   const raw = Array.isArray(query.cursor) ? query.cursor[0] : query.cursor;
   const result = await loadOrNotFound(() =>
-    app.listPublishedTaskPlans(projectSlug, actor?.id ?? null, raw ? { cursor: raw } : {}),
+    app.listPublishedTaskPlanHeaders(projectSlug, viewerId, raw ? { cursor: raw } : {}),
   );
+  const listed = await Promise.all(
+    result.plans.map(async (plan) => {
+      const request = readRoadmapTaskCursor(query, plan.id);
+      const page = await loadOrNotFound(() =>
+        app.getPublishedTaskPlanTaskPage(
+          projectSlug,
+          plan.id,
+          viewerId,
+          request.cursor === null ? { pageSize: TASK_PAGE_SIZE } : { pageSize: TASK_PAGE_SIZE, cursor: request.cursor },
+        ),
+      );
+      return { plan, request, page };
+    }),
+  );
+  // Only cursors the backend accepted travel on; a reset or malformed one is not repeated in links.
+  const cursors: RoadmapListedPlanCursor[] = listed.map(({ plan, request, page }) => ({
+    publicationId: plan.id,
+    cursor: request.cursor !== null && !page.page.reset ? request.cursor : null,
+  }));
+  const headerCursor = raw && !result.reset ? raw : null;
   const base = `/projects/${projectSlug}/roadmap`;
   return (
     <SiteFrame viewer={actor ? { displayName: actor.displayName, username: actor.username } : null}>
@@ -45,37 +86,37 @@ export default async function PublishedRoadmapPage({
               : 'No task plan has been published yet.'}
           </p>
         ) : null}
-        {result.plans.map((publication) => (
+        {listed.map(({ plan, request, page }) => (
           <article
-            key={publication.id}
-            className="min-w-0 space-y-4 border-t border-[var(--border-subtle)] pt-6"
+            key={plan.id}
+            id={roadmapPlanFragment(plan.id)}
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-20 space-y-4 border-t border-[var(--border-subtle)] pt-6 outline-none"
           >
             <h2 className="text-lg font-medium break-words">
               <Link
                 className="td-link"
-                href={`/p/${projectSlug}/proposals/${publication.proposalId}`}
+                href={`/p/${projectSlug}/proposals/${plan.proposalId}`}
+                prefetch={false}
               >
-                {publication.request.snapshot.approval.title}
+                {plan.title}
               </Link>
             </h2>
             <p className="text-sm td-muted">
-              Published{' '}
-              {publication.publishedAt === null
-                ? 'date not recorded'
-                : new Date(publication.publishedAt).toISOString().slice(0, 10)}{' '}
-              · Wave numbering belongs to this plan.
+              Published {new Date(plan.publishedAt).toISOString().slice(0, 10)} · Wave numbering belongs to this plan.
             </p>
-            <TaskPublicationPlan
-              publication={publication}
-              optionLabel={publication.optionKey}
+            <PublishedTaskPlanPage
+              page={page}
+              optionLabel={plan.optionKey}
               projectSlug={projectSlug}
+              navigation={{ base, headerCursor, plans: cursors, reset: request.malformed }}
             />
           </article>
         ))}
         {result.nextCursor || raw ? (
           <nav aria-label="Published plan pages" className="flex flex-wrap gap-3">
             {raw ? (
-              <Link className="td-btn td-btn-sm" href={base}>
+              <Link className="td-btn td-btn-sm" href={base} prefetch={false}>
                 Latest plans
               </Link>
             ) : null}
@@ -83,6 +124,7 @@ export default async function PublishedRoadmapPage({
               <Link
                 className="td-btn td-btn-sm"
                 href={`${base}?cursor=${encodeURIComponent(result.nextCursor)}`}
+                prefetch={false}
               >
                 Older plans
               </Link>

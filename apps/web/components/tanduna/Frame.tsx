@@ -198,6 +198,10 @@ export function SiteFooter({ viewer }: { viewer: Viewer }) {
               <Link href="/auth/sign-up">Create account</Link>
             </>
           )}
+          {/* Direct contact: a plain external link. No email or feedback form yet; neither is configured. */}
+          <a href="https://x.com/CrazyUtopian" rel="me noopener noreferrer" aria-label="Tanduna on X">
+            X
+          </a>
         </nav>
       </div>
     </footer>

@@ -1,18 +1,12 @@
 import { PublicProjectPresentation } from '../../../components/tanduna/PublicProjectPresentation';
 import { revalidatePath } from 'next/cache';
-import type { AppContract, ProposalSummary, ScopedProposalView } from '@multiplayer/server';
 import { saveProjectFollow, type ProjectFollowState } from '../../../lib/project-follow';
-import { isOpenProposal, isPublicProject, roleLabel } from '../../../components/tanduna/labels';
+import { roleLabel } from '../../../components/tanduna/labels';
 import { currentActor, requireActor } from '../../../lib/actor';
 import { getApp, saveApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
-import {
-  getProjectCampaignContent,
-  getScopedProposalView,
-  listProjectProposals,
-  listPublicProjectOverview,
-  loadProjectWorkspace,
-} from '../../../lib/scoped';
+import { loadProjectPresentationReads } from '../../../lib/project-presentation-reads';
+import { listPublicProjectOverview } from '../../../lib/scoped';
 
 async function follow(previous: ProjectFollowState, formData: FormData) {
   'use server';
@@ -43,28 +37,6 @@ async function join(formData: FormData) {
   revalidatePath('/app');
 }
 
-function hasPlanningEstimate(view: ScopedProposalView): boolean {
-  return view.options.some(
-    (option) => option.estimatedTokens !== null || option.estimatedDeveloperMinutes !== null,
-  );
-}
-
-async function loadCapacityProposal(
-  app: AppContract,
-  projectSlug: string,
-  proposals: ProposalSummary[],
-  viewerId: string | null,
-): Promise<ScopedProposalView | null> {
-  let fallback: ScopedProposalView | null = null;
-  const openProposals = [...proposals].reverse().filter((proposal) => isOpenProposal(proposal.status));
-  for (const proposal of openProposals.slice(0, 6)) {
-    const detail = await loadOrNotFound(() => getScopedProposalView(app, projectSlug, proposal.id, viewerId));
-    fallback ??= detail;
-    if (hasPlanningEstimate(detail)) return detail;
-  }
-  return fallback;
-}
-
 export default async function PublicProjectPage({
   params,
 }: {
@@ -77,26 +49,19 @@ export default async function PublicProjectPage({
   const { project, tasks, releases } = await loadOrNotFound(() =>
     listPublicProjectOverview(app, projectSlug, viewerId),
   );
-  // The saved campaign story sections come from the existing scoped content read,
-  // with the same viewer and not-found handling. The optional cover stays unrendered here.
-  const [{ channels, members }, { proposals }, { storySections, links }] = await Promise.all([
-    loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId)),
-    loadOrNotFound(() => listProjectProposals(app, projectSlug, viewerId)),
-    loadOrNotFound(() => getProjectCampaignContent(app, projectSlug, viewerId)),
-  ]);
-  const repository = await loadOrNotFound(() => app.getProjectRepositoryConnection(projectSlug, viewerId));
-  const images = await loadOrNotFound(() => app.listProjectMedia(projectSlug, viewerId));
+  // Only after the overview has authorized the viewer. The saved campaign story
+  // sections come from the existing scoped content read, with the same viewer and
+  // not-found handling. The optional cover stays unrendered here. The independent
+  // reads start together; the capacity preview follows the proposal list.
+  const { channels, members, proposals, storySections, links, repository, images, capacityProposal, following } =
+    await loadProjectPresentationReads({
+      app,
+      projectSlug,
+      project,
+      viewerId,
+      guard: (fn) => loadOrNotFound(fn),
+    });
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
-  // Every public project gets the public presentation and its theoretical proposal
-  // preview, whatever its kind or license; that presentation is not a crowdfunding
-  // claim. Unlisted and private projects a member can open keep the plain layout.
-  const isPublic = isPublicProject(project);
-  const capacityProposal = isPublic
-    ? await loadCapacityProposal(app, project.slug, proposals, viewerId)
-    : null;
-  const following = isPublic && viewerId
-    ? await app.isFollowingProject(viewerId, project.id)
-    : false;
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   return <PublicProjectPresentation
     viewer={viewer}

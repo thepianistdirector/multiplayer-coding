@@ -25,7 +25,10 @@ export type NavGroup = { label: string | null; items: Section[] };
 export function projectGroups(slug: string): NavGroup[] {
   return [
     { label: null, items: [{ label: 'Overview', href: `/p/${slug}`, exact: true, icon: 'circle-dot' }] },
-    { label: 'Steer', items: [{ label: 'Proposals', href: `/p/${slug}/proposals`, exact: false, icon: 'vote' }] },
+    // Proposals are drafted and compared, not only balloted: the existing compose glyph
+    // reads better at 16px than the ballot box, which looked like an hourglass. The shared
+    // vote glyph is unchanged on real ballot surfaces.
+    { label: 'Steer', items: [{ label: 'Proposals', href: `/p/${slug}/proposals`, exact: false, icon: 'compose' }] },
     {
       label: 'Build',
       items: [

@@ -153,6 +153,7 @@ export { PROJECT_MEDIA_LIMITS } from './project-media.js';
 export { CHANNEL_CONVERSATION_LIMITS } from './channel-conversation.js';
 export type { ChannelConversationQuery, ChannelConversationPage } from './channel-conversation.js';
 
+export type { PublishedPlanReadDisplay, FrozenTaskReference } from './task-publication-plans.js';
 export { feedbackAdapterFromEnv } from './feedback-adapter.js';
 export { FeedbackNotSent, parseFeedback } from './feedback.js';
 export type { FeedbackInput, FeedbackContext, FeedbackResult, FeedbackAdapter } from './feedback.js';
