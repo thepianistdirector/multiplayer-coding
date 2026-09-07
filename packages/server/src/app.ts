@@ -1,3 +1,5 @@
+import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, QuestionPageQuery } from './task-questions.js';
+import * as taskQuestions from './task-questions.js';
 import * as feedback from './feedback.js';
 import { fileFeedbackStore } from './feedback-file.js';
 import { feedbackAdapterFromEnv } from './feedback-adapter.js';
@@ -180,6 +182,32 @@ export function defaultAdapters(): AppAdapters {
 }
 
 export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeeding {
+  createTaskQuestion(actor: string, slug: string, input: CreateTaskQuestionInput) {
+    return taskQuestions.createTaskQuestion(this, actor, slug, input);
+  }
+  getTaskQuestion(slug: string, id: string, actor: string | null) {
+    return taskQuestions.getTaskQuestion(this, slug, id, actor);
+  }
+  listTaskQuestions(slug: string, taskId: string, actor: string | null, query?: QuestionPageQuery) {
+    return taskQuestions.listTaskQuestions(this, slug, taskId, actor, query);
+  }
+  recordTaskQuestionDecision(
+    actor: string,
+    slug: string,
+    id: string,
+    input: RecordTaskQuestionDecisionInput,
+  ) {
+    return taskQuestions.recordTaskQuestionDecision(this, actor, slug, id, input);
+  }
+  listTaskQuestionDecisions(
+    slug: string,
+    id: string,
+    actor: string | null,
+    query?: QuestionPageQuery,
+  ) {
+    return taskQuestions.listTaskQuestionDecisions(this, slug, id, actor, query);
+  }
+
   feedbackAvailable(): boolean { return this.adapters.feedback !== undefined; }
   submitFeedback(input: feedback.FeedbackInput, context: feedback.FeedbackContext) { return feedback.submitFeedback(fileFeedbackStore(this), this.adapters.feedback, input, context); }
   getFeedbackStatus(nonce: string) { return feedback.getFeedbackStatus(fileFeedbackStore(this), this.adapters.feedback, nonce); }
