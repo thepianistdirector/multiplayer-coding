@@ -136,6 +136,14 @@ export function ProjectStoryForm({
     });
     focus(`story-heading-${target}`);
   };
+  // Same predicate the public page uses: a section counts once it has any heading or body text.
+  // With such sections the public story shows them instead of the description, and the hero and
+  // excerpts take only the first plain paragraph, so an image placed in the description would not
+  // appear. The description picker is offered only while no section is visible.
+  const hasVisibleSections =
+    sections?.some(
+      (section) => section.heading.trim().length > 0 || section.bodyMarkdown.trim().length > 0,
+    ) ?? false;
   return (
     <form
       id={formId}
@@ -213,14 +221,21 @@ export function ProjectStoryForm({
             onChange={(event) => setDescription(event.currentTarget.value)}
           />
           {feedback('description')}
-          <StoryImagePicker
-            images={images}
-            imagesHref={imagesHref}
-            onInsert={(markdown) => {
-              setDescription((current) => appendMarkdownBlock(current, markdown));
-              focus('story-description');
-            }}
-          />
+          {hasVisibleSections ? (
+            <p className="td-hint">
+              With story sections, the description only introduces the story on the public page.
+              Place images in a section below.
+            </p>
+          ) : (
+            <StoryImagePicker
+              images={images}
+              imagesHref={imagesHref}
+              onInsert={(markdown) => {
+                setDescription((current) => appendMarkdownBlock(current, markdown));
+                focus('story-description');
+              }}
+            />
+          )}
         </div>
         <fieldset id="story-sections" tabIndex={-1} className="grid min-w-0 gap-4">
           <legend className="td-label">Story sections</legend>

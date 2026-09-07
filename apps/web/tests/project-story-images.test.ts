@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PlainMarkdown, storyImageMarkerId } from '../components/tanduna/PlainMarkdown';
 import { appendMarkdownBlock, storyImageMarker } from '../components/tanduna/StoryImagePicker';
 import type { ProjectMedia } from '../lib/project-media-form';
+import { ProjectStoryForm } from '../components/tanduna/ProjectStoryForm';
 import { LandingPresentation } from '../components/tanduna/LandingPresentation';
 import type { LandingCampaign } from '../lib/landing-campaigns';
 
@@ -17,6 +18,12 @@ describe('uploaded images in project stories', () => {
     const next = appendMarkdownBlock(original, storyImageMarker(media.id));
     expect(next.startsWith(original)).toBe(true);
     expect(next.slice(original.length)).toContain('![Image](/api/v1/project-media/pim_saved)');
+  });
+  it.each([null, [], [{ heading: '', bodyMarkdown: '' }], [{ heading: 'Section', bodyMarkdown: '' }], [{ heading: '', bodyMarkdown: 'Body' }]])('offers description image placement only when the public description is the body (%j)', (sections) => {
+    const html = renderToStaticMarkup(createElement(ProjectStoryForm, { slug: 'example', images: [media], initialContent: { descriptionMarkdown: 'Introduction.', storySections: sections, links: null }, action: async () => ({ status: 'idle' as const }) }));
+    const description = html.slice(html.indexOf('id="story-description"'), html.indexOf('id="story-sections"'));
+    const hasVisibleSections = sections?.some((row) => row.heading.trim().length > 0 || row.bodyMarkdown.trim().length > 0) ?? false;
+    expect(description.includes('Place an image')).toBe(!hasVisibleSections);
   });
   it('renders only an attached scoped image, with saved metadata instead of marker text', () => {
     const html = render('Before.\n\n![Untrusted alternative](/api/v1/project-media/pim_saved)\n\nAfter.', [media]);

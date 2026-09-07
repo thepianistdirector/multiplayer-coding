@@ -142,7 +142,10 @@ export async function listProjectMedia(
   return withActor(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, slug, viewerId);
     const result = await tx.query(
-      'SELECT * FROM project_media WHERE project_id = $1 ORDER BY position, id',
+      // Galleries and discovery need metadata only. Fetch bytes only in the scoped image endpoint.
+      `SELECT id, project_id, content_type, byte_size, alt_text, caption,
+              is_reference, position, created_at, expires_at
+       FROM project_media WHERE project_id = $1 ORDER BY position, id`,
       [project.id],
     );
     return (result.rows as MediaRow[]).map(mediaRow);
