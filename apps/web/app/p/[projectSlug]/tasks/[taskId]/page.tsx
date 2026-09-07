@@ -134,7 +134,9 @@ export default async function TaskPage({
   const { members } = workspace;
   // Questions: native capabilities for this feature only. Malformed selection/cursor
   // parameters are a generic 404 here; authorization codes keep the existing collapse.
-  const questionSection = await loadOrNotFound(async () => {
+  // Started now and settled below together with the independent task-summary chain,
+  // so neither read waits for the other once the task and workspace are authorized.
+  const questionSectionRead = loadOrNotFound(async () => {
     try {
       return await loadTaskQuestionSection(app, { slug: projectSlug, taskId }, user ?? null, task.revision, workspace, query);
     } catch (error) {
@@ -146,8 +148,12 @@ export default async function TaskPage({
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   const caps = membership ? capabilitiesForProjectRole(membership.role as ProjectRole) : null;
   const canMaintain = caps?.has('task.create') ?? false;
-  const { task: taskSummary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
-  const prerequisites = await loadTaskPrerequisites(app, project.slug, taskSummary.publication?.dependsOnTaskIds ?? [], viewerId);
+  const summaryRead = (async () => {
+    const { task: taskSummary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
+    const prerequisites = await loadTaskPrerequisites(app, project.slug, taskSummary.publication?.dependsOnTaskIds ?? [], viewerId);
+    return { taskSummary, prerequisites };
+  })();
+  const [questionSection, { taskSummary, prerequisites }] = await Promise.all([questionSectionRead, summaryRead]);
   const frozen = taskPublicationFrozen(taskSummary.publication);
   const canSupersede = project.visibility === 'PUBLIC' && legacyTaskCanBeSuperseded(task, taskSummary.publication) && Boolean(viewerId && (await app.capabilitiesFor(viewerId, project)).has('task.create'));
   const publication = canMaintain && taskSummary.publication?.publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, taskSummary.publication!.publicationId!, viewerId)) : null;
