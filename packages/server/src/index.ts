@@ -154,3 +154,10 @@ export { CHANNEL_CONVERSATION_LIMITS } from './channel-conversation.js';
 export type { ChannelConversationQuery, ChannelConversationPage } from './channel-conversation.js';
 
 export type { PublishedPlanReadDisplay, FrozenTaskReference } from './task-publication-plans.js';
+export { feedbackAdapterFromEnv } from './feedback-adapter.js';
+export { FeedbackNotSent, parseFeedback } from './feedback.js';
+export type { FeedbackInput, FeedbackContext, FeedbackResult, FeedbackAdapter } from './feedback.js';
+
+export { contactEmailConfigFromEnv, createContactEmailService, createResendContactProvider, ContactEmailError, CONTACT_WEBHOOK_BYTES, readContactBody, verifyContactEmailWebhook } from './contact-email.js';
+export type { ContactEmailConfig, ContactEmailService } from './contact-email.js';
+export { createPgContactEmailStore } from './pg/contact-email.js';
