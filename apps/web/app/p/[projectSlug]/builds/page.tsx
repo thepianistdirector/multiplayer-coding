@@ -17,7 +17,6 @@ export default async function BuildsPage({ params }: { params: Promise<{ project
       <p className="text-[var(--text-secondary)]">
         {activeCount} of {max} active Build Slots.
       </p>
-      <p className="td-hint mt-4">Paused</p>
       <ul className="mt-4 divide-y divide-[var(--border-subtle)] rounded-panel border border-[var(--border-subtle)]">
         {slots.map((slot) => (
           <li key={slot.id} className="flex items-center justify-between px-4 py-3">
