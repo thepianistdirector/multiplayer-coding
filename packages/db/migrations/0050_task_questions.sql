@@ -25,7 +25,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
   AND (public.can_manage_task_publication(p_project) OR EXISTS(SELECT 1 FROM public.task_publication_entries e WHERE e.task_id=t.id AND e.state IN ('LEGACY_UNREVIEWED','PUBLISHED'))))
 $$;
 REVOKE ALL ON FUNCTION task_question_scope(text,text,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION task_question_scope(text,text,text) TO app_user;
 ALTER TABLE task_questions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE task_questions FORCE ROW LEVEL SECURITY;
 ALTER TABLE task_question_decisions ENABLE ROW LEVEL SECURITY;
@@ -33,9 +32,7 @@ ALTER TABLE task_question_decisions FORCE ROW LEVEL SECURITY;
 CREATE POLICY task_questions_read ON task_questions FOR SELECT TO app_user USING(task_question_scope(project_id,task_id,channel_id));
 CREATE POLICY task_question_decisions_read ON task_question_decisions FOR SELECT TO app_user USING(EXISTS(SELECT 1 FROM task_questions q WHERE q.id=question_id));
 REVOKE ALL ON task_questions,task_question_decisions FROM PUBLIC;
-GRANT SELECT ON task_questions TO app_user;
 -- Citation and replay payload remain behind the scoped projection below.
-GRANT SELECT(id,question_id,project_id,sequence,recorded_by,recorded_at,disposition,answer) ON task_question_decisions TO app_user;
 
 CREATE FUNCTION task_question_citation(p_decision text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -45,7 +42,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp A
   AND (public.can_manage_task_publication(q.project_id) OR NOT EXISTS(SELECT 1 FROM public.task_publication_entries e WHERE e.proposal_id=p.id AND NOT e.poll_visible)))
 $$;
 REVOKE ALL ON FUNCTION task_question_citation(text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION task_question_citation(text) TO app_user;
 
 -- Lock the actor's current membership rows before testing the existing role sets.
 CREATE FUNCTION task_question_authority(p_project text,p_decide boolean) RETURNS void
@@ -91,7 +87,6 @@ BEGIN
  RETURN NEXT v_old;
 END $$;
 REVOKE ALL ON FUNCTION create_task_question_guarded(text,text,jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION create_task_question_guarded(text,text,jsonb) TO app_user;
 
 CREATE FUNCTION record_task_question_decision_guarded(p_slug text,p_question text,p_id text,p_input jsonb) RETURNS text
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
@@ -121,4 +116,45 @@ BEGIN
  RETURN p_id;
 END $$;
 REVOKE ALL ON FUNCTION record_task_question_decision_guarded(text,text,text,jsonb) FROM PUBLIC;
+
+-- Deployment default ACLs can grant explicit API-role privileges; revoking PUBLIC
+-- alone does not remove those grants. Reset only this migration's new objects,
+-- preserving each object's owner and leaving role/default/unrelated ACLs untouched.
+DO $$
+DECLARE target record; grantee_sql text;
+BEGIN
+ FOR target IN
+  SELECT DISTINCT c.relname, a.grantee
+  FROM pg_catalog.pg_class c
+  CROSS JOIN LATERAL pg_catalog.aclexplode(COALESCE(c.relacl,pg_catalog.acldefault('r',c.relowner))) a
+  WHERE c.oid IN ('public.task_questions'::regclass,'public.task_question_decisions'::regclass)
+   AND a.grantee<>c.relowner
+ LOOP
+  grantee_sql:=CASE WHEN target.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.quote_ident(pg_catalog.pg_get_userbyid(target.grantee)) END;
+  EXECUTE pg_catalog.format('REVOKE ALL PRIVILEGES ON TABLE public.%I FROM %s',target.relname,grantee_sql);
+ END LOOP;
+ FOR target IN
+  SELECT DISTINCT p.oid::regprocedure AS signature, a.grantee
+  FROM pg_catalog.pg_proc p
+  CROSS JOIN LATERAL pg_catalog.aclexplode(COALESCE(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
+  WHERE p.oid IN (
+   'public.task_question_scope(text,text,text)'::regprocedure,
+   'public.task_question_citation(text)'::regprocedure,
+   'public.task_question_authority(text,boolean)'::regprocedure,
+   'public.create_task_question_guarded(text,text,jsonb)'::regprocedure,
+   'public.record_task_question_decision_guarded(text,text,text,jsonb)'::regprocedure)
+   AND a.grantee<>p.proowner
+ LOOP
+  grantee_sql:=CASE WHEN target.grantee=0 THEN 'PUBLIC' ELSE pg_catalog.quote_ident(pg_catalog.pg_get_userbyid(target.grantee)) END;
+  EXECUTE pg_catalog.format('REVOKE ALL PRIVILEGES ON FUNCTION %s FROM %s',target.signature,grantee_sql);
+ END LOOP;
+END $$;
+
+-- The app reads scoped questions and safe decision columns; all writes use guards.
+-- task_question_authority remains owner-only, called internally by the guards.
+GRANT EXECUTE ON FUNCTION task_question_scope(text,text,text) TO app_user;
+GRANT SELECT ON task_questions TO app_user;
+GRANT SELECT(id,question_id,project_id,sequence,recorded_by,recorded_at,disposition,answer) ON task_question_decisions TO app_user;
+GRANT EXECUTE ON FUNCTION task_question_citation(text) TO app_user;
+GRANT EXECUTE ON FUNCTION create_task_question_guarded(text,text,jsonb) TO app_user;
 GRANT EXECUTE ON FUNCTION record_task_question_decision_guarded(text,text,text,jsonb) TO app_user;
