@@ -80,14 +80,24 @@ describe.skipIf(!PG_ENABLED)('beta project phase populated upgrade', () => {
       const authority = (await owner.query(guard)).rows;
       await migrate(owner);
       await migrate(owner);
-      for (const table of tables)
+      for (const table of tables) {
+        // migrate() also applies 0051. These projects have no messages, so the
+        // newly added membership baseline must be zero. Every existing field
+        // and row still participates in the exact preservation comparison.
+        const expected = table === 'project_members'
+          ? before[table].map((entry: { row: Record<string, unknown> }) => ({
+              ...entry,
+              row: { ...entry.row, message_join_position: 0 },
+            }))
+          : before[table];
         expect(
           (
             await owner.query(
               `SELECT to_jsonb(t) AS row FROM public.${table} t ORDER BY to_jsonb(t)::text`,
             )
           ).rows,
-        ).toEqual(before[table]);
+        ).toEqual(expected);
+      }
       expect((await owner.query(guard)).rows).toEqual(authority);
       expect(
         (
