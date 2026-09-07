@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
 import { taskWorkStatus } from '../../lib/task-work-status';
 import { TaskSupersessionNotice } from './TaskSupersessionNotice';
 import type { ReactNode } from 'react';
@@ -170,6 +171,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
               <Empty title="No acceptance criteria saved." />
             )}
           </section>
+          {task.planningRequirements ? <section aria-labelledby="planning-title"><div className={styles.sectionHead}><h2 id="planning-title">Planning requirements</h2></div><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></section> : null}
         </div>
 
         <aside className={styles.aside} aria-label="Task details">
@@ -228,12 +230,12 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
                 {savedValue(fields.baseSha)}
               </Fact>
             </dl>
-            <div className={styles.notice}>
+            {!task.planningSourceEvidence?.repository ? <div className={styles.notice}>
               <Icon name="info" size={14} />
               <p>
                 No repository URL saved. Ask a <Link href={membersHref}>maintainer</Link>.
               </p>
-            </div>
+            </div> : <p className={styles.hint}>See the saved source observation in Planning requirements.</p>}
           </section>
 
           <section className={styles.group} aria-labelledby="scope-title">

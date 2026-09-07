@@ -115,7 +115,14 @@ describe('quota call-sites', () => {
     await expect(app.claimLease(runner.id, third.token, third.manifest.digest)).rejects.toMatchObject({
       code: 'QUOTA_EXCEEDED',
     });
-    await app.cancelRun('usr_bob', first.run.id);
+    const retries = await Promise.all([
+      app.cancelRun('usr_bob', first.run.id),
+      app.cancelRun('usr_bob', first.run.id),
+    ]);
+    expect(retries.map((run) => run.status)).toEqual(['CANCELLED', 'CANCELLED']);
+    await expect(app.cancelRun('usr_observer', first.run.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const view = await app.getScopedRunView('neon-colony', first.run.id, 'usr_bob');
+    expect(view.events.filter((event) => event.type === 'cancelled')).toHaveLength(1);
     const claimed = await app.claimLease(runner.id, third.token, third.manifest.digest);
     expect(claimed.run?.id).toBe(third.run.id);
     expect(claimed.run?.status).toBe('STARTING');

@@ -1,51 +1,15 @@
-import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
-import { isDomainError } from '@multiplayer/domain';
 import { AppNavLinks } from '../../../../components/tanduna/AppNav';
 import { AppFrame } from '../../../../components/tanduna/Frame';
 import { Bar, ContentTitle } from '../../../../components/tanduna/LocationBar';
 import { OrganizationCreateForm } from '../../../../components/tanduna/OrganizationCreateForm';
 import { requireActor } from '../../../../lib/actor';
-import { getApp, saveApp } from '../../../../lib/app-instance';
-import { loadOrNotFound, loadOrNotFoundAsync } from '../../../../lib/not-found';
-import {
-  organizationRejectionMessage,
-  readOrganizationFormValues,
-  validateOrganizationForm,
-  type OrganizationFormState,
-} from '../../../../lib/organization-form';
+import { getApp } from '../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../lib/not-found';
+import { createOrganizationAction } from './actions';
 import { listActorProjects } from '../../../../lib/scoped';
 
-async function createOrganizationAction(
-  _previous: OrganizationFormState,
-  formData: FormData,
-): Promise<OrganizationFormState> {
-  'use server';
-  const user = await requireActor();
-  const app = await getApp();
-  const values = readOrganizationFormValues(formData);
-  const validation = validateOrganizationForm(values);
-  if (!validation.ok) return { status: 'invalid', errors: validation.errors, values };
-
-  const created = await loadOrNotFoundAsync(() => app.createOrganization(user.id, validation.input)).then(
-    (organization) => ({ ok: true as const, organization }),
-    (error: unknown) => ({ ok: false as const, error }),
-  );
-  if (!created.ok) {
-    if (isDomainError(created.error)) {
-      const { reason, message } = organizationRejectionMessage(created.error.code, created.error.message);
-      return { status: 'rejected', reason, message, values };
-    }
-    throw created.error;
-  }
-
-  await saveApp(app);
-  revalidatePath('/app');
-  redirect(`/o/${created.organization.slug}`);
-}
-
 export default async function NewOrganization() {
-  const user = await requireActor();
+  const user = await requireActor('/app/organizations/new');
   const app = await getApp();
   const projects = await loadOrNotFound(() => listActorProjects(app, user.id));
   const viewer = { displayName: user.displayName, username: user.username };

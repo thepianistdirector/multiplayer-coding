@@ -15,7 +15,7 @@ import {
   type AuthOutcome,
 } from './AuthContract';
 import { AuthNotice, AuthSubmit, TextField, useFocusWhen, useRetryCountdown } from './AuthFields';
-import { authReturnEntry, conversationReturnPath } from '../../lib/auth-return';
+import { authReturnEntry, authReturnPath } from '../../lib/auth-return';
 import styles from './AuthForms.module.css';
 
 /** Where the orientation lives; reloaded after the server confirms the claim so it renders from saved data. */
@@ -29,7 +29,7 @@ const ORIENTATION_PATH = '/auth/onboarding';
  * reloads so the first-steps orientation renders from the saved account.
  */
 export function AuthUsernameForm({ initialUsername, email, nextPath = null }: { initialUsername: string; email: string; nextPath?: string | null }) {
-  const destination = conversationReturnPath(nextPath);
+  const destination = authReturnPath(nextPath);
   const orientationPath = authReturnEntry('/auth/onboarding', destination);
   const suggestion = USERNAME_PATTERN.test(initialUsername) ? initialUsername : '';
   const [username, setUsername] = useState(suggestion);

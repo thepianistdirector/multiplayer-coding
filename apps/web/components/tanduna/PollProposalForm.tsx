@@ -1,5 +1,7 @@
 'use client';
 
+import { usePrehydrationDraft } from './usePrehydrationDraft';
+
 import Link from 'next/link';
 import {
   useActionState,
@@ -93,6 +95,7 @@ export function PollProposalForm({
     values.options.map((_, index) => index),
   );
   const nextId = useRef(values.options.length);
+  const formId = usePrehydrationDraft(({ data }) => setValues(readProposalFormValues(data)));
   const [openDetails, setOpenDetails] = useState<Record<string, boolean>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
 
@@ -200,7 +203,7 @@ export function PollProposalForm({
     values.policy.totalWeightCap.trim().length > 0;
 
   return (
-    <form key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
+    <form id={formId} key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
       <input type="hidden" name="slug" value={slug} />
 
       {state.status === 'invalid' ? (
@@ -241,7 +244,7 @@ export function PollProposalForm({
           {state.status === 'transport' ? (
             <p>
               Your entries are kept below.{' '}
-              <Link href={`/p/${slug}/proposals`}>Check the proposal list</Link> before retrying to
+              <Link href={`/p/${slug}/proposals`} target="_blank" rel="noreferrer" aria-label="Check the proposal list (opens in a new tab)">Check the proposal list</Link> before retrying to
               avoid creating a duplicate.
             </p>
           ) : (
@@ -250,7 +253,9 @@ export function PollProposalForm({
         </div>
       ) : null}
 
-      <fieldset className="td-fieldset">
+      <fieldset disabled={pending} className="grid min-w-0 gap-6">
+      <legend className="sr-only">Proposal details</legend>
+      <fieldset disabled={pending} className="td-fieldset">
         <legend className="td-legend">What is being decided</legend>
         <TextField
           field="title"
@@ -274,7 +279,7 @@ export function PollProposalForm({
         />
       </fieldset>
 
-      <fieldset className="td-fieldset">
+      <fieldset disabled={pending} className="td-fieldset">
         <legend className="td-legend">Poll</legend>
         <div role="radiogroup" aria-labelledby="poll-kind-label" className="grid gap-2">
           <p id="poll-kind-label" className="td-label mb-0">
@@ -575,7 +580,7 @@ export function PollProposalForm({
             </p>
           </div>
 
-          <fieldset className="td-fieldset">
+          <fieldset disabled={pending} className="td-fieldset">
             <legend className="td-label">Additions for project roles</legend>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {POLICY_ROLES.map((role) => (
@@ -604,7 +609,7 @@ export function PollProposalForm({
             />
           </fieldset>
 
-          <fieldset className="td-fieldset">
+          <fieldset disabled={pending} className="td-fieldset">
             <legend className="td-label">Additions for time on the project</legend>
             <div className="td-field-grid td-field-grid-3">
               <TextField
@@ -683,6 +688,7 @@ export function PollProposalForm({
         </div>
         <p className="td-hint">Opens in discussion. A maintainer opens voting later.</p>
       </div>
+      </fieldset>
     </form>
   );
 }

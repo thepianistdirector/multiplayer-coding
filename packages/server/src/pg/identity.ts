@@ -410,6 +410,18 @@ export async function listActorProjects(ctx: PgContext, userId: string): Promise
   });
 }
 
+export async function listActorOrganizations(ctx: PgContext, userId: string): Promise<Array<Pick<Organization, 'id' | 'slug' | 'name'>>> {
+  return withActor(ctx.pool, userId, async (tx) => {
+    const result = await tx.query<Pick<Organization, 'id' | 'slug' | 'name'>>(
+      `SELECT o.id, o.slug, o.name FROM organizations o
+       INNER JOIN org_members m ON m.organization_id = o.id
+       WHERE m.user_id = $1`,
+      [userId],
+    );
+    return result.rows.sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
+  });
+}
+
 export async function getPublicProfile(
   ctx: PgContext,
   username: string,

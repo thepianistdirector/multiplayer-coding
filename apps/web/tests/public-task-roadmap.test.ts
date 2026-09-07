@@ -48,6 +48,22 @@ function expectExistingActions(html:string,task:SavedTask){
 describe('public task brief roadmap navigation',()=>{
   beforeAll(()=>vi.stubGlobal('React',React));afterAll(()=>vi.unstubAllGlobals());
 
+  it('shows the saved structured instructions and repository observation on the opened brief', () => {
+    const requirements = {
+      repository: { connectionId: 'saved-connection', baseBranch: 'main', baseSha: 'a'.repeat(40) },
+      models: null,
+      deliverable: { kind: 'documentation', description: 'Preserve the manual protocol.' },
+      verification: { automated: { commands: [], notApplicableReason: 'Manual-only copy change.' }, manual: { steps: ['Check the mobile view.'], evidence: ['Capture the small layout.'], notApplicableReason: null } },
+      acceptanceWorkflow: ['Maintainer reviews the recorded mobile evidence.'],
+      requiredSkills: [],
+    } as unknown as NonNullable<SavedTask['planningRequirements']>;
+    const evidence = { repository: { connectionId: 'saved-connection', baseBranch: 'main', baseSha: 'a'.repeat(40), repositoryUrl: 'https://example.test/saved-repository', observedAt: 1788768000000 }, skills: [] } as unknown as NonNullable<SavedTask['planningSourceEvidence']>;
+    const html = render({ ...backlog, planningRequirements: requirements, planningSourceEvidence: evidence }, bound);
+    for (const text of ['https://example.test/saved-repository', 'This matches the saved baseline.', 'Preserve the manual protocol.', 'Not applicable: Manual-only copy change.', 'Check the mobile view.', 'Capture the small layout.', 'Maintainer reviews the recorded mobile evidence.']) expect(html).toContain(text);
+    expect(html).not.toContain('No repository URL saved.');
+    expect(render(backlog, bound)).toContain('No repository URL saved.');
+  });
+
   it('adds exactly one Roadmap link between Download and Back for a bound published Backlog task',()=>{
     const html=render(backlog,bound);
     const found=roadmapAnchors(html);

@@ -7,6 +7,7 @@ import { SiteFrame, type Viewer } from './Frame';
 import { ProjectFollow } from './ProjectFollow';
 import { SubmitButton } from './SubmitButton';
 import { isOpenTask, isPublicProject } from './labels';
+import { authReturnEntry } from '../../lib/auth-return';
 
 /** All visible elements resolve together from saved data; server actions remain server references. */
 export function PublicProjectPresentation({ campaign, viewer, isMember, following, join, follow }: {
@@ -45,7 +46,7 @@ export function PublicProjectPresentation({ campaign, viewer, isMember, followin
     </>
   ) : (
     <>
-      <Link href="/auth/sign-in" className="td-btn td-btn-primary td-btn-lg">Join for free</Link>
+      <Link href={authReturnEntry('/auth/sign-in', `/projects/${project.slug}`)} className="td-btn td-btn-primary td-btn-lg">Join for free</Link>
       <Link href={roadmapHref} className="td-btn td-btn-lg">Roadmap</Link>
     </>
   );

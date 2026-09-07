@@ -1,41 +1,44 @@
 # runner-core
 
-Local MULTIPLAYER runner state machine. This crate is the security boundary for pairing, lease claim, policy checks, checkpoints, cancellation, and execution.
+Local MULTIPLAYER runner state machine for pairing, lease claims, policy checks, checkpoints, cancellation and execution. The CLI currently exposes deterministic offline simulation. It does not enroll with the hosted gateway or execute hosted tasks.
 
-## Pairing
+## Local pairing and recovery
 
-1. The web app creates a short-lived, single-use pairing code. The server stores only the hash of that code.
-2. The runner generates an Ed25519 keypair on the device (`pair` in the CLI or desktop shell).
-3. The public key and coarse device metadata are registered with the edge gateway.
-4. The gateway returns a revocable runner identity credential.
-5. The private key stays in `runner.ed25519` under the runner home (mode `0600` on Unix). A later release can move it into the OS keychain; the interface already treats the key as device-local.
+```bash
+cargo run -p runner-cli -- --help
+cargo run -p runner-cli -- --home /tmp/multiplayer-runner-demo pair --offline
+cargo run -p runner-cli -- --home /tmp/multiplayer-runner-demo run --simulate
+cargo run -p runner-cli -- --home /tmp/multiplayer-runner-demo pause
+cargo run -p runner-cli -- --home /tmp/multiplayer-runner-demo resume
+```
 
-After pairing the runner opens an **outbound-only** connection to the Cloudflare gateway for heartbeats, lease delivery, event batches, and cancellation.
+Choose a separate runner home for your fixture. `pair` requires explicit `--offline`; any `--gateway` argument fails before network access or state creation. The legacy `--code` argument is accepted for local fixture compatibility but is not sent or redeemed. An offline `ONLINE` status describes local simulation availability, not a gateway connection.
 
-## Credentials never leave the device
+The generated private key is stored in `runner.ed25519` and identity metadata in `identity.json` under the runner home. The implementation attempts to set both files to mode `0600` on Unix; OS keychain storage is not implemented.
 
-- ChatGPT cookies, Codex tokens, SSH keys, and GitHub credentials are not part of any outbound protocol type.
-- Lease tokens arrive once, are hashed with SHA-256 (`lease:<token>`), and only the hash is persisted.
-- Capability reports include OS/arch, version, coarse disk/memory classes, and adapter labels. They do not include usernames, home paths, environment variables, repository contents, or tokens.
-- The Codex adapter talks to a local `codex` binary when present. It does not extract or upload that tool's login state. If Codex is missing, execution uses the deterministic simulated adapter.
+`pause` and `kill` persist the paused flag across process restarts. CLI `resume` and the desktop command layer's `resume` method clear that flag through the existing core policy checks. Resume permits new work; it does not restore an interrupted run or restart a cancelled one. Status does not clear a pause, and a revoked runner remains blocked.
 
-## Execution contract
+## Planned gateway pairing
 
-Default successful result is:
+The intended integration exchanges a short-lived pairing code and device public key for a validated, revocable identity credential, then uses an outbound connection for heartbeats, leases, events and cancellation. This CLI does not implement that enrollment or connection. Hosted identity validation and scoped credential persistence must be integrated before gateway pairing can be enabled.
 
-- a dedicated branch
-- a clean commit
-- required checks
-- a **draft** pull request
+## Local credentials and execution
 
-The core refuses auto-merge, auto-deploy, production secrets, destructive commands, and unrestricted network unless an explicit (non-default) policy allows the network mode. A revoked, paused, offline, busy, or `UPDATE_REQUIRED` runner cannot claim a lease. Provider usage limits set the run to `BLOCKED_PROVIDER_LIMIT` and the runner to `DEGRADED`.
+- ChatGPT cookies, Codex tokens, SSH keys and GitHub credentials are not fields in the outbound protocol types. No provider credentials are needed for `run --simulate`.
+- The core hashes lease tokens with SHA-256 (`lease:<token>`) before persisting them.
+- Capability reports use coarse device information and adapter labels, excluding usernames, home paths, environment variables and credentials.
+- The separate Codex adapter can detect a local `codex` binary, but its real execution path currently refuses execution until sandbox policy is enforced. The CLI supports only `run --simulate`.
 
-## States
+The product's intended successful result is a dedicated branch, commit, required checks and a draft pull request. Simulation emits local results for that shape; it does not create a remote pull request, merge or deployment.
+
+The core checks manifest and lease policy, rejects auto-merge and auto-deploy, and blocks claims for revoked, paused, offline, busy or `UPDATE_REQUIRED` runners. These local checks do not establish a complete web/edge/Rust execution integration.
 
 Runner availability: `PAIRING | ONLINE | BUSY | DEGRADED | OFFLINE | REVOKED | UPDATE_REQUIRED`.
 
 ## Tests
 
 ```bash
-cargo test -p runner-protocol -p runner-core -p sandbox -p codex-adapter
+cargo test --workspace --locked --offline
 ```
+
+The default workspace suite covers the CLI and desktop command layer. It does not launch the optional Tauri GUI or verify macOS/Windows artifacts or hosted execution.

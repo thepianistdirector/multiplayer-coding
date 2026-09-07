@@ -40,7 +40,7 @@ describe('ordinary project overview presentation boundary', () => {
     expect(fixture.app.capabilitiesFor).not.toHaveBeenCalled();
     const html = renderToStaticMarkup(element);
     for (const text of ['Overview fixture', 'Proposals', 'Tasks', 'Releases', 'Details', 'Members', 'No proposals yet.', 'No open tasks.', 'Sign in']) expect(html).toContain(text);
-    expect(html).toContain('href="/auth/sign-in"'); expect(html).toContain('href="/projects/fixture"');
+    expect(html).toContain('href="/auth/sign-in?next=%2Fprojects%2Ffixture"'); expect(html).toContain('href="/projects/fixture"');
   });
 
   it('preserves populated list ordering, limits, saved labels and real destinations in SSR', async () => {

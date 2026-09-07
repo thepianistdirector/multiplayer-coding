@@ -341,7 +341,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Use the tools as yourself',
-        body: 'In your authenticated client you can discover and join projects, create draft tasks, download briefs, claim or release work, prepare named task plans, submit saved plans for review, participate in proposals and post messages. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
+        body: 'In your authenticated client you can discover and join projects, create draft tasks, download briefs, claim or release work, prepare named task plans, submit saved plans for review, participate in proposals, read conversations and post messages. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
         note: 'Your client may ask you to approve a change, especially when replacing saved content. Confirm the intended Tanduna operation in that client. A blocked client confirmation is not a successful server write. When the token expires, close the client and run the helper again.',
       },
       {
@@ -351,7 +351,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
     ],
     limits: [
-      'The MCP tools cover projects, tasks, proposals and channel posts only. Billing, treasury, runners, capacity dispatch, releases, GitHub management and admin functions are not exposed.',
+      'The MCP tools cover projects, authorized repository candidates, tasks, plans, proposals and conversation reads and posts. Billing, treasury, runners, capacity dispatch, releases, GitHub management and admin functions are not exposed.',
       'The helper does not merge accounts or connect a project repository. GitHub browser sign-in returns to http://127.0.0.1:43821/tanduna-mcp/callback on the same computer; Tanduna must permit that callback.',
       'MCP does not run your agent for you and moves no tokens or capacity.',
       'You will never be asked to paste browser cookies or provider API keys into Tanduna, and the helper never asks for them either.',

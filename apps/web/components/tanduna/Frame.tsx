@@ -90,7 +90,7 @@ export function SidebarHeader({
 }) {
   return (
     <>
-    <div className="td-sidebar-head">
+    <div className="td-sidebar-head" data-actions={Number(explore) + Number(Boolean(create))}>
       <Link href="/" className="td-ws">
         <Mark size={18} />
         <span>Tanduna</span>
@@ -108,7 +108,7 @@ export function SidebarHeader({
       ) : null}
     </div>
       <div className="mb-3 flex min-w-0 items-center justify-between gap-2 px-2">
-        {viewer ? <span className="min-w-0 truncate text-[12px] text-[var(--text-secondary)]" title={`Signed in as ${viewer.displayName}`}>{viewer.displayName}</span> : <span className="text-[12px] text-[var(--text-secondary)]">Your account</span>}
+        {viewer ? <Link href={`/u/${viewer.username}`} className="min-w-0 truncate text-[12px] text-[var(--text-secondary)] hover:underline" aria-label={`Profile: ${viewer.displayName}`} title={`Signed in as ${viewer.displayName}`}>{viewer.displayName}</Link> : <span className="text-[12px] text-[var(--text-secondary)]">Your account</span>}
         <AccountAction signedIn={viewer !== null} />
       </div>
     </>

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { authReturnEntry, conversationReturnPath } from '../../../lib/auth-return';
+import { authReturnEntry, authReturnPath } from '../../../lib/auth-return';
 import { cancelConversationReturn } from '../sign-in/actions';
 import { AuthOnboarding } from '../../../components/tanduna/AuthOnboarding';
 import { AuthShell } from '../../../components/tanduna/AuthShell';
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
  * for and the three ways to begin. Every fact comes from the saved account.
  */
 export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
-  const next = conversationReturnPath((await searchParams).next);
+  const next = authReturnPath((await searchParams).next);
   const user = await currentActor();
   if (!user) {
     return (
@@ -46,7 +46,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         lede="This is how other members and maintainers will see you. You can read projects without one, but joining, posting and voting show your name."
         footer={
           <div>
-            Not now? <Link href="/explore">Explore projects</Link> first; this step waits for you. {next ? <form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning to the conversation</button></form> : null}
+            Not now? <Link href="/explore">Explore projects</Link> first; this step waits for you. {next ? <form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form> : null}
           </div>
         }
       >

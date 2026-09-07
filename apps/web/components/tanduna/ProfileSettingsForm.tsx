@@ -1,5 +1,7 @@
 'use client';
 
+import { usePrehydrationDraft } from './usePrehydrationDraft';
+
 import {
   startTransition,
   useActionState,
@@ -14,6 +16,7 @@ import {
 import { useFormStatus } from 'react-dom';
 import { guardFormAction, isFrameworkControlError } from '../../lib/conversation-form';
 import {
+  BIO_INTENT_FIELD,
   PROFILE_RELOAD_FAILED,
   addId,
   controlId,
@@ -24,6 +27,7 @@ import {
   newLinkRow,
   newSkillRow,
   removeRow,
+  retainStoredBio,
   transportRejection,
   updateRow,
   validateProfileForm,
@@ -38,7 +42,7 @@ import {
 type SaveAction = (state: ProfileActionState, formData: FormData) => Promise<ProfileActionState>;
 type ReadAction = () => Promise<ProfileReadState>;
 type ClientState = ProfileActionState & { responseNumber: number };
-type Notice = { tone: 'success' | 'accent' | 'danger'; title: string; body?: string };
+type Notice = { tone: 'success' | 'accent' | 'danger'; title: string; body?: string; confirmation?: true };
 
 const STATUS_ID = 'profile-status';
 const ALERT_ID = 'profile-alert';
@@ -79,6 +83,13 @@ export function ProfileSettingsForm({
 }) {
   const [baseline, setBaseline] = useState<ProfileFormValues>(initial);
   const [draft, setDraft] = useState<ProfileFormValues>(initial);
+  const formId = usePrehydrationDraft(({ data, controls }) => setDraft((current) => ({
+    ...current,
+    displayName: String(data.get('displayName') ?? current.displayName),
+    bio: data.has('bio') ? retainStoredBio(String(data.get('bio')), baseline.bio) : current.bio,
+    skills: current.skills.map((row) => ({ ...row, name: controls.get(controlId('skill', row.id, 'name')) ?? row.name })),
+    links: current.links.map((row) => ({ ...row, label: controls.get(controlId('link', row.id, 'label')) ?? row.label, url: controls.get(controlId('link', row.id, 'url')) ?? row.url })),
+  })));
   const [clientErrors, setClientErrors] = useState<ProfileFieldError[] | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [resolvedResponse, setResolvedResponse] = useState(0);
@@ -136,6 +147,12 @@ export function ProfileSettingsForm({
 
   const busy = saving || reloading;
   // A previous answer is closed by Reload or superseded while a new save runs; it must not offer a stale Reload.
+  const { dirty: dirtyNow } = diffProfile(baseline, draft);
+  const confirmed = dirtyNow.length === 0;
+  // Explicit write intent for the bio: present exactly while the draft bio differs from the
+  // baseline in client state (a typed edit, or a draft kept through Reload). It follows state:
+  // a confirmed save or a reload that adopts the fresh bio clears it; an unconfirmed answer keeps it.
+  const bioIntent = dirtyNow.includes('bio');
   const responseOpen = state.responseNumber !== resolvedResponse && !saving;
   const errors = clientErrors ?? (responseOpen && state.status === 'invalid' ? state.errors : []);
   const rejected = clientErrors === null && responseOpen && state.status === 'rejected' ? state : null;
@@ -152,7 +169,7 @@ export function ProfileSettingsForm({
     if (dirty.length === 0) {
       event.preventDefault();
       setClientErrors(null);
-      setNotice({ tone: 'accent', title: 'Unchanged' });
+      setNotice({ tone: 'accent', title: 'Unchanged', confirmation: true });
       requestFocus([STATUS_ID]);
       return;
     }
@@ -192,7 +209,7 @@ export function ProfileSettingsForm({
         setResolvedResponse(state.responseNumber);
         setNotice(
           merged.persisted
-            ? { tone: 'success', title: 'Saved' }
+            ? { tone: 'success', title: 'Saved', confirmation: true }
             : merged.kept.length > 0
               ? { tone: 'accent', title: 'Reloaded', body: 'Your edits are kept. Review them, then Save.' }
               : { tone: 'accent', title: 'Reloaded' },
@@ -253,10 +270,11 @@ export function ProfileSettingsForm({
   const linksError = errorFor(addId('links'));
 
   return (
-    <form action={formAction} onSubmit={onSubmit} noValidate className="td-form mt-6">
+    <form id={formId} action={formAction} onSubmit={onSubmit} noValidate className="td-form mt-6">
       <input type="hidden" name="baseline" value={JSON.stringify(baseline)} />
       <input type="hidden" name="skills" value={JSON.stringify(draft.skills)} />
       <input type="hidden" name="links" value={JSON.stringify(draft.links)} />
+      {bioIntent ? <input type="hidden" name={BIO_INTENT_FIELD} value="1" /> : null}
 
       <div id={ALERT_ID} role="alert" tabIndex={-1} className="outline-none empty:hidden">
         {errors.length > 0 ? (
@@ -298,15 +316,15 @@ export function ProfileSettingsForm({
       </div>
 
       <div id={STATUS_ID} role="status" tabIndex={-1} className="outline-none empty:hidden">
-        {clientErrors === null && responseOpen && state.status === 'saved' ? (
+        {clientErrors === null && responseOpen && confirmed && state.status === 'saved' ? (
           <div className="td-notice" data-tone="success">
             <p className="font-medium text-[var(--text-primary)]">Saved</p>
           </div>
-        ) : clientErrors === null && responseOpen && state.status === 'unchanged' ? (
+        ) : clientErrors === null && responseOpen && confirmed && state.status === 'unchanged' ? (
           <div className="td-notice" data-tone="accent">
             <p className="font-medium text-[var(--text-primary)]">Unchanged</p>
           </div>
-        ) : notice && notice.tone !== 'danger' ? (
+        ) : notice && notice.tone !== 'danger' && (!notice.confirmation || confirmed) ? (
           <NoticeBlock notice={notice} />
         ) : null}
       </div>

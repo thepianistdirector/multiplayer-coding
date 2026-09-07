@@ -1,5 +1,7 @@
 'use client';
 
+import { usePrehydrationDraft } from './usePrehydrationDraft';
+
 import {
   startTransition,
   useActionState,
@@ -86,6 +88,9 @@ export function OrganizationSettingsForm({
 }) {
   const [baseline, setBaseline] = useState<OrganizationFormValues>(initial);
   const [draft, setDraft] = useState<OrganizationFormValues>(initial);
+  const formId = usePrehydrationDraft(({ data }) => setDraft((current) => ({
+    ...current, name: String(data.get('name') ?? current.name), description: String(data.get('description') ?? current.description), websiteUrl: websiteFromInput(String(data.get('websiteUrl') ?? current.websiteUrl ?? '')),
+  })));
   // Fields a reload kept as typed over a fresh baseline; they compare exactly until the next confirmed save.
   const [exact, setExact] = useState<OrganizationField[]>([]);
   const [clientErrors, setClientErrors] = useState<OrganizationFieldError[] | null>(null);
@@ -237,7 +242,7 @@ export function OrganizationSettingsForm({
   const websiteError = errorFor(fieldId('websiteUrl'));
 
   return (
-    <form action={formAction} onSubmit={onSubmit} noValidate className="td-form mt-6">
+    <form id={formId} action={formAction} onSubmit={onSubmit} noValidate className="td-form mt-6">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="baseline" value={JSON.stringify(baseline)} />
       <input type="hidden" name="edited" value={JSON.stringify(exact)} />

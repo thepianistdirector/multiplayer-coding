@@ -13,7 +13,8 @@ export default async function PullsPage({ params }: { params: Promise<{ projectS
   const app = await getApp();
   const { project, pulls } = await loadOrNotFound(() => listProjectPulls(app, projectSlug, user?.id ?? null));
   const open = pulls.filter((pull) => pull.state.toUpperCase() === 'OPEN');
-  const settled = pulls.filter((pull) => pull.state.toUpperCase() !== 'OPEN');
+  const settled = pulls.filter((pull) => ['MERGED', 'CLOSED'].includes(pull.state.toUpperCase()));
+  const other = pulls.filter((pull) => !['OPEN', 'MERGED', 'CLOSED'].includes(pull.state.toUpperCase()));
 
   return (
     <>
@@ -41,6 +42,7 @@ export default async function PullsPage({ params }: { params: Promise<{ projectS
               )}
             </Group>
 
+            {other.length > 0 ? <Group id="other-pulls-title" title="Other" count={plural(other.length, 'pull request')}><ProjectWorkListPulls slug={project.slug} repositoryPathId={project.id} pulls={other} /></Group> : null}
             {settled.length > 0 ? (
               <Group id="settled-pulls-title" title="Merged and closed" count={plural(settled.length, 'pull request')}>
                 <ProjectWorkListPulls slug={project.slug} repositoryPathId={project.id} pulls={settled} />

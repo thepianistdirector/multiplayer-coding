@@ -1102,8 +1102,12 @@ export async function cancelRun(
   runId: string,
 ): Promise<ExecutionRun> {
   return withActor(ctx.pool, userId, async (tx) => {
-    const run = await requireRun(tx, runId);
+    let run = await requireRun(tx, runId);
     await requireCapPg(tx, userId, run.projectId, 'run.cancel');
+    // Serialize retries before deciding whether to append the cancellation event.
+    await tx.query('SELECT id FROM runs WHERE id = $1 FOR UPDATE', [runId]);
+    run = await requireRun(tx, runId);
+    if (run.status === 'CANCELLED') return run;
     const status = transitionRun(run.status, 'CANCELLED');
     await updateRunStatus(tx, run.id, status);
     await appendRunEventTx(tx, ctx, runId, 'cancelled', `cancelled by ${userId}`);

@@ -1,8 +1,9 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Icon } from './Icon';
+import { useDisclosureMenu } from './useDisclosureMenu';
 
 export type DisclosureItem = { href: string; label: string };
 
@@ -40,25 +41,7 @@ export function ProjectDisclosure({
 }) {
   const pathname = usePathname() ?? '';
   const current = currentDisclosureItem(pathname, items);
-  const ref = useRef<HTMLDetailsElement>(null);
-  const summaryRef = useRef<HTMLElement>(null);
-  // The menu closes only when the route actually changes. A person may open the
-  // native details before hydration; the first effect run must not undo that.
-  const previousPathname = useRef(pathname);
-
-  useEffect(() => {
-    if (previousPathname.current === pathname) return;
-    previousPathname.current = pathname;
-    if (mode === 'menu' && ref.current) ref.current.open = false;
-  }, [pathname, mode]);
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDetailsElement>) => {
-    const details = ref.current;
-    if (mode !== 'menu' || event.key !== 'Escape' || !details || !details.open) return;
-    event.preventDefault();
-    details.open = false;
-    summaryRef.current?.focus();
-  };
+  const { ref, summaryRef, onKeyDown, onBlur, onClick } = useDisclosureMenu(mode === 'menu');
 
   if (mode === 'inline') {
     return (
@@ -77,7 +60,7 @@ export function ProjectDisclosure({
     );
   }
   return (
-    <details ref={ref} className="td-menu td-seg-details" onKeyDown={onKeyDown}>
+    <details ref={ref} className="td-menu td-seg-details" onKeyDown={onKeyDown} onBlur={onBlur} onClick={onClick}>
       <summary
         ref={summaryRef}
         className="td-seg-item"

@@ -11,6 +11,7 @@ export const LIMITS = Object.freeze({ files: 300, total: 4_000_000, entry: 3_000
 const CONFIGURATION = ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.json', 'tailwind.config.ts'];
 const CONFIGURATION_INPUTS = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'apps/web/package.json', 'apps/web/tsconfig.json', 'apps/web/tailwind.config.ts']);
 const WEB_CONFIG = new Set(['apps/web/next-env.d.ts', 'apps/web/next.config.ts', 'apps/web/postcss.config.mjs', 'apps/web/instrumentation.ts']);
+const REVIEWED_WEB_E2E = new Set(['apps/web/e2e/smoke.spec.ts', 'apps/web/e2e/workspace-recovery.spec.ts']);
 const FORBIDDEN = /(^|\/)(?:\.env[^/]*|\.data|\.git|node_modules|tests?)(\/|$)|\.(?:sql|log)$/;
 const readBundledAssets = () => JSON.parse(fs.readFileSync(new URL('./static-assets.json', import.meta.url), 'utf8'));
 
@@ -112,7 +113,7 @@ export function planRelease(reader, YAML, assetManifest = readBundledAssets()) {
     const relative = source.slice(directory.length + 1);
     let disposition = selected.has(source) ? 'mapped exact source' : CONFIGURATION_INPUTS.has(source) ? 'documented configuration transformation' : null;
     if (!disposition) {
-      if (/^tests?\//.test(relative)) disposition = 'test excluded';
+      if (/^tests?\//.test(relative) || REVIEWED_WEB_E2E.has(source)) disposition = 'test excluded';
       else if (/^(?:README|AGENTS|CHANGELOG|LICENSE)(?:\.md|\.txt)?$/.test(relative) || /^docs\/.*\.md$/.test(relative)) disposition = 'repository documentation excluded';
       else if (relative === 'vitest.config.ts' || source === 'apps/web/playwright.config.ts') disposition = 'test configuration excluded';
       else if (directory !== 'apps/web' && relative === 'tsconfig.json') disposition = 'workspace typecheck configuration excluded after flattening';
@@ -202,21 +203,24 @@ export function baselineDelta(reader, mapped, baseline = DEPLOYED_R24) {
   // Separate investor presentation and a historical deterministic fixture; never web deployment input.
   const presentation = new Set(['pitch/index.html', 'pitch/demo-model.js']);
   const historicalFixture = '.codex/handoff/tanduna-2026-09-04/edge-lease-delivery-pair2.json';
-  // Reviewed PR4 changes to independently deployed/executed surfaces. Exact paths
+  // Reviewed PR4 and PR22 changes to independently deployed/executed surfaces. Exact paths
   // only: this is not permission to omit new edge, Rust, or web configuration.
   const nonWebRuntime = new Set([
     'apps/edge/src/api.ts', 'apps/edge/src/events.ts',
     'crates/codex-adapter/src/lib.rs', 'crates/runner-cli/src/main.rs',
     'crates/runner-core/src/engine.rs', 'crates/runner-core/src/tests.rs',
+    'apps/runner-desktop/src-tauri/src/lib.rs', 'apps/runner-desktop/src-tauri/src/main.rs',
   ]);
   const tokens = git(reader.repo, 'diff', '--no-renames', '--name-status', '-z', baseline, reader.commit).toString().split('\0');
   const changes = [];
   for (let i = 0; i + 1 < tokens.length; i += 2) {
     const status = tokens[i], source = tokens[i + 1];
     let disposition = status === 'D' ? 'deleted committed source' : sourceSet.has(source) ? 'mapped exact source' : config.has(source) ? 'documented configuration transformation' :
-      /\/tests?\//.test(source) ? 'test excluded' : source.endsWith('.sql') ? 'external migration excluded' :
+      (/\/tests?\//.test(source) || REVIEWED_WEB_E2E.has(source)) ? 'test excluded' : source.endsWith('.sql') ? 'external migration excluded' :
       /^(?:docs|\.planning)\//.test(source) || /^[^/]+\.md$/.test(source) ? 'repository documentation excluded' : source.startsWith('scripts/release/') ? 'local release tooling excluded' :
       source === '.env.example' ? 'documented environment placeholders excluded' :
+      source === 'apps/web/playwright.config.ts' ? 'test configuration excluded' :
+      source === 'crates/runner-core/README.md' ? 'repository documentation excluded' :
       presentation.has(source) ? 'separate investor presentation excluded' : source === historicalFixture ? 'historical deterministic runner fixture excluded' :
       source === '.github/workflows/ci.yml' ? 'repository CI workflow excluded' :
       nonWebRuntime.has(source) ? 'reviewed edge or Rust surface excluded from web deployment' : null;

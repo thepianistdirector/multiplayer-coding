@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { DEMO_PASSWORD } from '@multiplayer/server';
 import { AuthShell, readAuthMode } from '../../../components/tanduna/AuthShell';
 import { AuthSignInForm, type DemoAccount } from '../../../components/tanduna/AuthSignInForm';
-import { afterAuthDestination, authReturnEntry, conversationReturnPath } from '../../../lib/auth-return';
+import { afterAuthDestination, authReturnEntry, authReturnPath } from '../../../lib/auth-return';
 import { cancelConversationReturn } from './actions';
 import { currentActor } from '../../../lib/actor';
 
@@ -33,7 +33,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const mode = readAuthMode();
   const [user, params] = await Promise.all([currentActor(), searchParams]);
 
-  const next = conversationReturnPath(params.next);
+  const next = authReturnPath(params.next);
 
   if (user) {
     const needsUsername = user.usernameClaimedAt === null;
@@ -42,7 +42,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         title={`Signed in as ${user.displayName}`}
         lede={needsUsername ? 'Your account still needs a username.' : 'You already have a session on this browser.'}
       >
-        {next ? <div className="td-notice"><p>Return to the conversation after completing sign-in.</p><form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form></div> : null}
+        {next ? <div className="td-notice"><p>Continue where you left off.</p><form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form></div> : null}
         <div className="td-form-actions mt-7 justify-center">
           {needsUsername ? (
             <Link href={afterAuthDestination(user, next)} className="td-btn td-btn-hero">
@@ -50,7 +50,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             </Link>
           ) : (
             <Link href={afterAuthDestination(user, next)} className="td-btn td-btn-hero">
-              {next ? 'Return to conversation' : 'Open your home'}
+              {next ? 'Continue' : 'Open your home'}
             </Link>
           )}
           <Link href="/explore" className="td-btn td-btn-lg">
@@ -86,7 +86,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       {params.notice === 'signed-out' ? (
         <p role="status" className="td-notice mb-5">You’re signed out.</p>
       ) : null}
-      {next ? <div className="td-notice mb-5"><p>After signing in, return to this conversation to join and write. <Link href={next}>View conversation</Link></p><form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form></div> : null}
+      {next ? <div className="td-notice mb-5"><p>Continue where you left off. <Link href={next}>Back</Link></p><form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form></div> : null}
       <AuthSignInForm nextPath={next} mode={mode} demoAccounts={mode === 'local' ? localReviewAccounts() : null} />
     </AuthShell>
   );

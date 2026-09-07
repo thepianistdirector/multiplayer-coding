@@ -39,11 +39,12 @@ export default async function AppHome() {
     );
   }
 
-  const [projects, inbox, runners, followedProjects] = await Promise.all([
+  const [projects, inbox, runners, followedProjects, organizations] = await Promise.all([
     listActorProjects(app, user.id),
     app.inbox(user.id),
     listPersonalRunners(app, user.id),
     app.listFollowedPublicProjects(user.id),
+    app.listActorOrganizations(user.id),
   ]);
   const followedPublications = await loadFollowedProjectPublications(app, followedProjects, user.id);
   const activeInbox = inbox.filter((item) => item.archivedAt == null);
@@ -115,6 +116,21 @@ export default async function AppHome() {
             <ul className="td-list">
               {otherProjects.map((project) => (
                 <ProjectListItem key={project.id} project={project} href={`/p/${project.slug}`} />
+              ))}
+            </ul>
+          </Group>
+        ) : null}
+
+        {organizations.length > 0 ? (
+          <Group id="organizations-title" title="Organizations" count={organizations.length}>
+            <ul className="td-list">
+              {organizations.map((organization) => (
+                <li key={organization.id} className="td-row">
+                  <Icon name="users" />
+                  <div className="td-row-main">
+                    <Link href={`/o/${organization.slug}`} className="td-row-title">{organization.name}</Link>
+                  </div>
+                </li>
               ))}
             </ul>
           </Group>

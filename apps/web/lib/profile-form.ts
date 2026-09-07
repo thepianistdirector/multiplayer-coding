@@ -163,6 +163,34 @@ export function normalizeNewlines(text: string): string {
   return text.replace(/\r\n?/g, '\n');
 }
 
+/**
+ * The bio to hold against `storedBio`, given text captured from the browser. A
+ * browser folds a saved CRLF bio to LF in the textarea and back to CRLF on submit,
+ * so a bio nobody touched can arrive in a different line-ending form. When the two
+ * differ only in CR/CRLF-versus-LF, the stored bytes are kept exactly, so an
+ * untouched bio never reads as dirty and is never rewritten. Any real edit takes
+ * the usual LF-normalized form.
+ */
+export function retainStoredBio(captured: string, storedBio: string): string {
+  const normalized = normalizeNewlines(captured);
+  return normalized === normalizeNewlines(storedBio) ? storedBio : normalized;
+}
+
+/**
+ * Hidden field the client form sends only while its bio is dirty against its
+ * baseline. It is write intent alone: the server then folds the submitted bio to
+ * LF instead of retaining the stored bytes, so a draft kept through Reload that
+ * differs from the fresh bio only in line endings is still written and confirmed
+ * against that exact baseline. It never touches the baseline, `expected`, or
+ * validation. A form without it (no JS, or a clean bio) keeps retention.
+ */
+export const BIO_INTENT_FIELD = 'bioIntent';
+
+/** The submitted bio to compare and write: an explicit intent takes the edit path, otherwise retention. */
+export function submittedBio(captured: string, storedBio: string, intent: boolean): string {
+  return intent ? normalizeNewlines(captured) : retainStoredBio(captured, storedBio);
+}
+
 function text(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === 'string' ? value : '';
@@ -187,7 +215,7 @@ export function readProfileSubmission(formData: FormData): ProfileSubmission {
     ok: true,
     draft: {
       displayName: text(formData, 'displayName'),
-      bio: normalizeNewlines(text(formData, 'bio')),
+      bio: submittedBio(text(formData, 'bio'), baseline.bio, text(formData, BIO_INTENT_FIELD) === '1'),
       skills,
       links,
     },

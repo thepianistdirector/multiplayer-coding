@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { authReturnEntry } from '../../lib/auth-return';
 import { SiteFooter, SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
 import { StatusDot, Tag } from './Tag';
@@ -11,7 +12,7 @@ import styles from './Marketing.module.css';
  * what the project needs before it can open, and the one action that starts it.
  */
 export function StartCampaign({ viewer }: { viewer: Viewer }) {
-  const start = viewer ? '/app/projects/new' : '/auth/sign-up';
+  const start = viewer ? '/app/projects/new' : authReturnEntry('/auth/sign-up', '/app/projects/new');
   return (
     <SiteFrame viewer={viewer}>
       <main className={styles.page}>
@@ -25,7 +26,7 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
             </p>
             <div className={styles.actions}>
               <Link href={start} className="td-btn td-btn-hero">
-                {viewer ? 'New campaign' : 'Create account'}
+                {viewer ? 'New project' : 'Create account'}
               </Link>
               <Link href="/pricing" className="td-btn td-btn-ghost td-btn-lg">
                 Pricing
@@ -206,7 +207,7 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
               </div>
               <div className={styles.actions}>
                 <Link href={start} className="td-btn td-btn-hero">
-                  {viewer ? 'New campaign' : 'Create account'}
+                  {viewer ? 'New project' : 'Create account'}
                 </Link>
                 <Link href="/guide/start-a-project" className="td-btn td-btn-ghost td-btn-lg">
                   Step-by-step guide
