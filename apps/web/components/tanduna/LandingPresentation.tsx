@@ -255,10 +255,28 @@ export function LandingPresentation({
   );
 }
 
+/*
+ * Rendered widths of a reference cover on the landing, derived from
+ * Landing.module.css and the shared `.td-wrap` container: content =
+ * min(1344px, 100vw) − 64px (−40px below 768px). The lead and every card have a
+ * 1px border each side, so the picture is 2px narrower than its box.
+ *
+ * Lead: above 900px the grid is minmax(0, 7fr) minmax(360px, 5fr); the 360px
+ * minimum binds below 930px, where the cover is (content − 2px) − 360px, and
+ * above that it is 7/12 of (content − 2px). The cover also loses a 1px right
+ * border there. Below 900px it spans the full content width.
+ * Cards: 3 columns with 16px gaps from 1024px, 2 from 640px, 1 below.
+ * Constants round so a width is never understated.
+ */
+const LEAD_COVER_SIZES =
+  '(min-width: 1344px) 744.5px, (min-width: 930px) calc(58.334vw - 39.5px), (min-width: 900px) calc(100vw - 427px), (min-width: 768px) calc(100vw - 66px), calc(100vw - 42px)';
+const CARD_COVER_SIZES =
+  '(min-width: 1344px) 414px, (min-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), (min-width: 640px) calc(50vw - 30px), calc(100vw - 42px)';
+
 /** The cover for a campaign: the reference picture when one exists, else the decorative scene. */
-function Cover({ campaign, priority = false }: { campaign: LandingCampaign; priority?: boolean }) {
+function Cover({ campaign, priority = false, sizes }: { campaign: LandingCampaign; priority?: boolean; sizes: string }) {
   const cover = generatedCover(campaign.slug);
-  if (cover) return <GeneratedCover cover={cover} priority={priority} />;
+  if (cover) return <GeneratedCover cover={cover} priority={priority} sizes={sizes} />;
   return <ProjectScene {...projectArt({ slug: campaign.slug, name: campaign.name, category: campaign.category, tagline: campaign.tagline })} />;
 }
 
@@ -271,7 +289,7 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
   return (
     <article className={styles.lead}>
       <Link href={campaign.href} className={styles.leadCover} aria-hidden="true" tabIndex={-1}>
-        <Cover campaign={campaign} priority />
+        <Cover campaign={campaign} priority sizes={LEAD_COVER_SIZES} />
       </Link>
       <div className={styles.leadBody}>
         <p className={styles.eyebrow}>
@@ -334,7 +352,7 @@ function CampaignCard({ campaign }: { campaign: LandingCampaign }) {
   return (
     <li className={styles.card}>
       <Link href={campaign.href} className={styles.cardCover} aria-hidden="true" tabIndex={-1}>
-        <Cover campaign={campaign} />
+        <Cover campaign={campaign} sizes={CARD_COVER_SIZES} />
       </Link>
       <div className={styles.cardBody}>
         <h3 className={styles.cardName}>
