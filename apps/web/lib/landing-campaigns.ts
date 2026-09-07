@@ -1,3 +1,5 @@
+import type { ProjectMedia } from './project-media-form';
+
 /**
  * Which saved public projects the landing features, and in what order.
  *
@@ -32,6 +34,8 @@ export type PlanProgress = {
 export type LandingTask = { id: string; title: string; status: string; href: string };
 
 export type LandingCampaign = {
+  /** First image saved on this public project; absent means ordinary fallback art. */
+  cover?: ProjectMedia | null;
   slug: string;
   name: string;
   tagline: string;

@@ -70,6 +70,7 @@ function toCampaign(entry: LoadedCampaign, state: LandingState): LandingCampaign
   const excerpt = firstStoryParagraph(project.descriptionMarkdown, project.tagline);
   return {
     slug,
+    cover: entry.cover,
     name: project.name,
     tagline: project.tagline,
     owner,

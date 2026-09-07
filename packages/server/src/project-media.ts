@@ -9,7 +9,7 @@ import {
 
 export const PROJECT_MEDIA_LIMITS = {
   selectedImages: 6,
-  bytesPerImage: 2 * 1024 * 1024,
+  bytesPerImage: 3 * 1024 * 1024,
   bytesPerProject: 8 * 1024 * 1024,
   stagedImagesPerActor: 12,
   stagedBytesPerActor: 16 * 1024 * 1024,
@@ -281,7 +281,7 @@ function assertWebp(bytes: Uint8Array): void {
 export function validateProjectImageBytes(bytes: Uint8Array, declaredContentType: string): ProjectMediaContentType {
   if (!(bytes instanceof Uint8Array)) invalid('Image bytes are required');
   if (bytes.byteLength < 1 || bytes.byteLength > PROJECT_MEDIA_LIMITS.bytesPerImage) {
-    invalid('Each image must contain 1 byte–2 MiB');
+    invalid('Each image must contain 1 byte–3 MiB');
   }
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(declaredContentType)) {
     invalid('Only JPEG, PNG, and WebP images are supported');

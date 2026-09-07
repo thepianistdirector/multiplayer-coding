@@ -260,5 +260,7 @@ describe('campaign discovery helpers', () => {
       'Build together. Across two lines.',
     );
     expect(firstStoryParagraph('# Project', 'Fallback')).toBe('Fallback');
+    expect(firstStoryParagraph('![Image](/api/v1/project-media/pim_one)\n\nActual story.', 'Fallback')).toBe('Actual story.');
+    expect(firstStoryParagraph('![Image](/api/v1/project-media/pim_one)', 'Fallback')).toBe('Fallback');
   });
 });

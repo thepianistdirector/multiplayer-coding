@@ -29,9 +29,9 @@ export type GeneratedCoverRecord = {
 };
 
 /*
- * Legacy and default intrinsic dimensions. The original fourteen source PNGs are
- * all 1672 by 941. Later records state each image's measured width and height,
- * which may differ by a pixel, so the rendered aspect ratio matches the file.
+ * Intrinsic dimensions. The fourteen source PNGs are all 1672 by 941. The six
+ * prepared research projects have no record here: their covers are ordinary
+ * maintainer uploads, and until one is saved they use the decorative fallback.
  */
 const WIDTH = 1672;
 const HEIGHT = 941;
@@ -132,48 +132,6 @@ export const GENERATED_COVERS: Readonly<Record<string, GeneratedCoverRecord>> = 
     src: '/project-references/matter-commons-concept.png',
     alt:
       'AI-generated concept for Matter Commons: an exploded environmental sensor design beside a circuit diagram, parts list and manufacturing drawing. Planned product, not a screenshot.',
-    width: WIDTH,
-    height: HEIGHT,
-  },
-  'vital-rehearsal': {
-    src: '/project-references/vital-rehearsal-concept.png',
-    alt:
-      'AI-generated concept for Vital Rehearsal: an imagined translucent, non-graphic heart and lung model beside a synthetic care timeline. Imagined future software, not a science result. A reference for a planned product, not a screenshot.',
-    width: WIDTH,
-    height: HEIGHT,
-  },
-  'grid-horizons': {
-    src: '/project-references/grid-horizons-concept.png',
-    alt:
-      'AI-generated concept for Grid Horizons: a fictional feeder with a transformer, solar array and battery storage, beside energy-flow panels. Imagined future software, not a science result. A reference for a planned product, not a screenshot.',
-    width: 1671,
-    height: 941,
-  },
-  'earth-rehearsal': {
-    src: '/project-references/earth-rehearsal-concept.png',
-    alt:
-      'AI-generated concept for Earth Rehearsal: a fictional watershed with a reservoir and wetland, beside mass-balance panels. Imagined future software, not a science result. A reference for a planned product, not a screenshot.',
-    width: WIDTH,
-    height: HEIGHT,
-  },
-  'civic-safelab': {
-    src: '/project-references/civic-safelab-concept.png',
-    alt:
-      'AI-generated concept for Civic Safelab: a faceless synthetic plaza with coarse event regions, beside privacy and utility panels. Imagined future software, not a science result. A reference for a planned product, not a screenshot.',
-    width: 1671,
-    height: 941,
-  },
-  'lean-model-lab': {
-    src: '/project-references/lean-model-lab-concept.png',
-    alt:
-      'AI-generated concept for Lean Model Lab: an imagined model-workload comparison with prefill and decode timelines and nonnumeric tradeoff plots. Imagined future software, not a science result. A reference for a planned product, not a screenshot.',
-    width: 1671,
-    height: 941,
-  },
-  'research-continuum': {
-    src: '/project-references/research-continuum-concept.png',
-    alt:
-      'AI-generated concept for Research Continuum: an imagined question-to-experiment evidence graph with confirmation and reproduction branches. Imagined future software, not a science result. A reference for a planned product, not a screenshot.',
     width: WIDTH,
     height: HEIGHT,
   },

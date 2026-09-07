@@ -90,7 +90,7 @@ const LEGACY_SLUGS = [
 describe('generated cover records', () => {
   it('keeps the exact static slug map: one immutable public PNG per prepared project, sized as its file header says', () => {
     const slugs = Object.keys(GENERATED_COVERS);
-    expect(slugs).toHaveLength(20);
+    expect(slugs).toHaveLength(14);
     for (const slug of slugs) {
       const record = GENERATED_COVERS[slug]!;
       expect(record.src).toBe(`/project-references/${slug}-concept.png`);
@@ -110,15 +110,9 @@ describe('generated cover records', () => {
     expect(GENERATED_COVER_DEFAULT_SIZES).toBe('100vw');
   });
 
-  it('gives every featured landing project a concept record whose alt is framed as a planned product', () => {
-    expect(PREPARED_CAMPAIGN_SLUGS).toHaveLength(6);
-    for (const slug of PREPARED_CAMPAIGN_SLUGS) {
-      const record = generatedCover(slug);
-      expect(record, slug).not.toBeNull();
-      expect(record!.src).toBe(`/project-references/${slug}-concept.png`);
-      expect(record!.alt).toMatch(/^AI-generated concept/);
-      expect(record!.alt).toMatch(/A reference for a planned product, not a screenshot\.$/);
-    }
+  it('leaves the six research projects under uploaded-image ownership, with no bundled fallback record', () => {
+    expect(PREPARED_CAMPAIGN_SLUGS).toEqual(['vital-rehearsal', 'grid-horizons', 'earth-rehearsal', 'civic-safelab', 'lean-model-lab', 'research-continuum']);
+    for (const slug of PREPARED_CAMPAIGN_SLUGS) expect(generatedCover(slug)).toBeNull();
   });
 });
 

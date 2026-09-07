@@ -49,9 +49,23 @@ describe('project media HTTP boundaries', () => {
   });
   it('enforces actual streamed bytes even when content-length lies', async () => {
     const { app, methods, save } = setup();
-    const request = new Request(`${origin}/api/v1/project-media/staged`, { method: 'POST', headers: { origin, 'content-type': 'multipart/form-data; boundary=test', 'content-length': '1' }, body: new Uint8Array(2 * 1024 * 1024 + 32769) });
+    const request = new Request(`${origin}/api/v1/project-media/staged`, { method: 'POST', headers: { origin, 'content-type': 'multipart/form-data; boundary=test', 'content-length': '1' }, body: new Uint8Array(3 * 1024 * 1024 + 32769) });
     expect((await handleStageProjectMedia(request, app, 'session')).status).toBe(413);
     expect(methods.createStagedProjectMedia).not.toHaveBeenCalled();
+  });
+  it.each([2 * 1024 * 1024 + 1, 3 * 1024 * 1024])('accepts an image of %i bytes through the multipart boundary without changing its bytes', async (size) => {
+    const { app, methods } = setup();
+    const bytes = new Uint8Array(size); bytes.set(image);
+    const body = new FormData(); body.append('image', new File([bytes], 'large.png', { type: 'image/png' })); body.append('uploadKey', 'large-image-request');
+    const response = await handleStageProjectMedia(new Request(`${origin}/api/v1/project-media/staged`, { method: 'POST', headers: { origin }, body }), app, 'session');
+    expect(response.status).toBe(201);
+    expect(Buffer.from(methods.createStagedProjectMedia.mock.calls[0]?.[1].bytes).equals(Buffer.from(bytes))).toBe(true);
+  });
+  it('rejects a file one byte above 3 MiB before storage even within the multipart envelope', async () => {
+    const { app, methods } = setup(); const body = new FormData();
+    body.append('image', new File([new Uint8Array(3 * 1024 * 1024 + 1)], 'too-large.png', { type: 'image/png' }));
+    const response = await handleStageProjectMedia(new Request(`${origin}/api/v1/project-media/staged`, { method: 'POST', headers: { origin }, body }), app, 'session');
+    expect(response.status).toBe(413); expect(methods.createStagedProjectMedia).not.toHaveBeenCalled();
   });
   it('passes exact bytes, metadata and stable retry key to authoritative storage', async () => {
     const { app, methods, save } = setup();
