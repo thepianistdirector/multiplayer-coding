@@ -134,9 +134,15 @@ export function OrganizationCreateForm({ action }: { action: OrganizationAction 
       <div className="grid gap-2">
         <div className="td-form-actions">
           <SubmitButton pendingLabel="Creating…">Create organization</SubmitButton>
-          <Link href="/app" className="td-btn" aria-disabled={pending || undefined}>
-            Cancel
-          </Link>
+          {pending ? (
+            <button type="button" className="td-btn" disabled>
+              Cancel
+            </button>
+          ) : (
+            <Link href="/app" className="td-btn">
+              Cancel
+            </Link>
+          )}
         </div>
         <p className="td-hint !mt-0">You become the owner. Projects and members can then share this identity.</p>
       </div>

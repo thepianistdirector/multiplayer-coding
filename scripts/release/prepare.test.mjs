@@ -84,6 +84,52 @@ test('historical comparison accounts for reviewed non-web security paths and sti
   }
 });
 
+test('reviewed PR22 browser tests and desktop paths have exact nondeployment dispositions', () => {
+  const paths = [
+    ['apps/web/e2e/smoke.spec.ts', 'test excluded'],
+    ['apps/web/e2e/workspace-recovery.spec.ts', 'test excluded'],
+    ['apps/web/playwright.config.ts', 'test configuration excluded'],
+    ['apps/runner-desktop/src-tauri/src/lib.rs', 'reviewed edge or Rust surface excluded from web deployment'],
+    ['apps/runner-desktop/src-tauri/src/main.rs', 'reviewed edge or Rust surface excluded from web deployment'],
+    ['crates/runner-core/README.md', 'repository documentation excluded'],
+  ];
+  const local = path.join(sandbox, 'pr22-history'); fs.mkdirSync(local);
+  const localGit = (...args) => execFileSync('git', ['-c', 'user.name=Release Tool Fixture', '-c', 'user.email=release-fixture@example.invalid', ...args], { cwd: local, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  localGit('-c', 'init.defaultBranch=fixture', 'init'); localGit('commit', '--allow-empty', '-m', 'Synthetic PR22 baseline');
+  const baseline = localGit('rev-parse', 'HEAD').trim();
+  for (const [source] of paths) { const target = path.join(local, source); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, 'Synthetic reviewed nondeployment input\n'); }
+  localGit('add', '.'); localGit('commit', '-m', 'Reviewed PR22 nondeployment inputs');
+  const accepted = localGit('rev-parse', 'HEAD').trim();
+  const comparison = baselineDelta(committedReader(local, accepted), [], baseline);
+  assert.equal(comparison.status, 'COMPARED');
+  assert.deepEqual(comparison.changes.map(row => [row.source, row.disposition]).sort(), paths.slice().sort());
+
+  // Inventory must work independently of history and cannot change upload bytes.
+  const reader = committedReader(repo, commit);
+  const original = planRelease(reader, YAML);
+  const extra = paths.map(([name]) => ({ name, mode: '100644', type: 'blob' })).filter(entry => !reader.entries.some(row => row.name === entry.name));
+  const plan = planRelease({ ...reader, entries: [...reader.entries, ...extra], read: name => {
+    assert(!extra.some(row => row.name === name), 'Excluded bytes must never be read into a deployment');
+    return reader.read(name);
+  } }, YAML);
+  assert.equal(plan.serialized, original.serialized);
+  for (const [source, disposition] of paths.filter(([source]) => source.startsWith('apps/web/'))) {
+    assert(plan.report.runtimeInventory.some(row => row.source === source && row.disposition === disposition));
+  }
+  assert(!plan.report.sourceUnchanged.some(row => paths.some(([source]) => source === row.source)));
+
+  for (const source of ['apps/web/e2e/runtime.ts', 'apps/web/e2e/unknown.spec.ts', 'apps/web/playwright.config.mjs', 'apps/runner-desktop/src-tauri/src/unknown.rs', 'apps/runner-desktop/src-tauri/tauri.conf.json', 'crates/runner-core/README.ts']) {
+    const target = path.join(local, source); fs.mkdirSync(path.dirname(target), { recursive: true }); fs.writeFileSync(target, 'Synthetic unknown adjacent input\n');
+    localGit('add', source); localGit('commit', '-m', 'Unknown adjacent boundary');
+    const current = localGit('rev-parse', 'HEAD').trim();
+    assert.throws(() => baselineDelta(committedReader(local, current), [], accepted), error => error.message.includes(`Unaccounted committed delta from optional R24 baseline: ${source}`));
+    if (source.startsWith('apps/web/')) {
+      assert.throws(() => planRelease({ ...reader, entries: [...reader.entries, ...extra, { name: source, mode: '100644', type: 'blob' }] }, YAML), error => error.message.includes(`Unmapped runtime/configuration input: ${source}`));
+    }
+    fs.unlinkSync(target); localGit('add', source); localGit('commit', '-m', 'Remove unknown adjacent fixture');
+  }
+});
+
 test('clean committed tree packages the full dependency closure and all five transformations', () => {
   const report = prepareRelease({ cwd: repo, commit, out: output('clean') });
   assert.equal(report.baselineComparison.status, 'NOT_AVAILABLE_IN_LOCAL_HISTORY');

@@ -35,7 +35,7 @@ export default async function RunPage({
           </p>
         </div>
         <div className="flex gap-2">
-          <span className="td-hint">Runner execution: Soon</span>
+          <span className="td-hint">Paused</span>
           {canCancel && run.status !== 'COMPLETED' && run.status !== 'CANCELLED' ? (
             <form action={cancelRun}>
               <input type="hidden" name="runId" value={run.id} />

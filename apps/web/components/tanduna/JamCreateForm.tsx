@@ -131,9 +131,15 @@ export function JamCreateForm({ action }: { action: JamAction }) {
 
       <div className="td-form-actions">
         <SubmitButton pendingLabel="Creating...">Create build jam</SubmitButton>
-        <Link href="/app" className="td-btn" aria-disabled={pending || undefined}>
-          Cancel
-        </Link>
+        {pending ? (
+          <button type="button" className="td-btn" disabled>
+            Cancel
+          </button>
+        ) : (
+          <Link href="/app" className="td-btn">
+            Cancel
+          </Link>
+        )}
       </div>
       </fieldset>
     </form>

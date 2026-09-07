@@ -193,6 +193,46 @@ describe('save action core', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it.each(['\r\n', '\r'])('keeps an untouched stored %j biography unchanged after browser newline normalization', async (newline) => {
+    const { app } = await seeded();
+    const bio = `First${newline}Second`;
+    await app.updateProfile('author', { bio }, { bio: '' });
+    const loaded = fromPublicProfile(await app.getPublicProfile('author'));
+    const write = vi.spyOn(app, 'updateProfile');
+    const browserDraft = { ...loaded, bio: 'First\nSecond' };
+    expect(await runProfileSave(app, 'author', form(browserDraft, loaded), LIMITS)).toEqual({ status: 'unchanged' });
+    expect(write).not.toHaveBeenCalled();
+    expect((await app.getPublicProfile('author')).bio).toBe(bio);
+  });
+
+  it.each(['\r\n', '\r'])('saves another field without rewriting an untouched %j biography', async (newline) => {
+    const { app } = await seeded();
+    const bio = `First${newline}Second`;
+    await app.updateProfile('author', { bio }, { bio: '' });
+    const loaded = fromPublicProfile(await app.getPublicProfile('author'));
+    const write = vi.spyOn(app, 'updateProfile');
+    const result = await runProfileSave(app, 'author', form({ ...loaded, displayName: 'Updated author', bio: 'First\nSecond' }, loaded), LIMITS);
+    expect(result.status).toBe('saved');
+    expect(write).toHaveBeenCalledExactlyOnceWith('author', { displayName: 'Updated author' }, { displayName: loaded.displayName });
+    expect((await app.getPublicProfile('author')).bio).toBe(bio);
+  });
+
+  it('saves an explicitly retained LF bio after Reload against the exact fresh CRLF baseline', async () => {
+    const { app } = await seeded();
+    await app.updateProfile('author', { bio: 'Before' }, { bio: '' });
+    const baseline = fromPublicProfile(await app.getPublicProfile('author'));
+    const draft = { ...baseline, bio: 'After\nline' };
+    await app.updateProfile('author', { bio: 'After\r\nline' }, { bio: 'Before' });
+    const fresh = fromPublicProfile(await app.getPublicProfile('author'));
+    const merged = mergeReloadedProfile(baseline, draft, fresh);
+    expect(merged).toMatchObject({ persisted: false, kept: ['bio'] });
+    const write = vi.spyOn(app, 'updateProfile');
+    const result = await runProfileSave(app, 'author', form(merged.draft, merged.baseline, { bioIntent: '1' }), LIMITS);
+    expect(result).toMatchObject({ status: 'saved', profile: { bio: 'After\nline' } });
+    expect(write).toHaveBeenCalledExactlyOnceWith('author', { bio: 'After\nline' }, { bio: 'After\r\nline' });
+    expect((await app.getPublicProfile('author')).bio).toBe('After\nline');
+  });
+
   it('reports a stale baseline as a conflict and leaves the saved profile untouched', async () => {
     const { app, loaded } = await seeded();
     await app.updateProfile('author', { bio: 'Other tab' }, { bio: loaded.bio });

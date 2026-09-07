@@ -16,6 +16,7 @@ import {
 import { useFormStatus } from 'react-dom';
 import { guardFormAction, isFrameworkControlError } from '../../lib/conversation-form';
 import {
+  BIO_INTENT_FIELD,
   PROFILE_RELOAD_FAILED,
   addId,
   controlId,
@@ -26,6 +27,7 @@ import {
   newLinkRow,
   newSkillRow,
   removeRow,
+  retainStoredBio,
   transportRejection,
   updateRow,
   validateProfileForm,
@@ -84,7 +86,7 @@ export function ProfileSettingsForm({
   const formId = usePrehydrationDraft(({ data, controls }) => setDraft((current) => ({
     ...current,
     displayName: String(data.get('displayName') ?? current.displayName),
-    bio: String(data.get('bio') ?? current.bio),
+    bio: data.has('bio') ? retainStoredBio(String(data.get('bio')), baseline.bio) : current.bio,
     skills: current.skills.map((row) => ({ ...row, name: controls.get(controlId('skill', row.id, 'name')) ?? row.name })),
     links: current.links.map((row) => ({ ...row, label: controls.get(controlId('link', row.id, 'label')) ?? row.label, url: controls.get(controlId('link', row.id, 'url')) ?? row.url })),
   })));
@@ -145,7 +147,12 @@ export function ProfileSettingsForm({
 
   const busy = saving || reloading;
   // A previous answer is closed by Reload or superseded while a new save runs; it must not offer a stale Reload.
-  const confirmed = diffProfile(baseline, draft).dirty.length === 0;
+  const { dirty: dirtyNow } = diffProfile(baseline, draft);
+  const confirmed = dirtyNow.length === 0;
+  // Explicit write intent for the bio: present exactly while the draft bio differs from the
+  // baseline in client state (a typed edit, or a draft kept through Reload). It follows state:
+  // a confirmed save or a reload that adopts the fresh bio clears it; an unconfirmed answer keeps it.
+  const bioIntent = dirtyNow.includes('bio');
   const responseOpen = state.responseNumber !== resolvedResponse && !saving;
   const errors = clientErrors ?? (responseOpen && state.status === 'invalid' ? state.errors : []);
   const rejected = clientErrors === null && responseOpen && state.status === 'rejected' ? state : null;
@@ -267,6 +274,7 @@ export function ProfileSettingsForm({
       <input type="hidden" name="baseline" value={JSON.stringify(baseline)} />
       <input type="hidden" name="skills" value={JSON.stringify(draft.skills)} />
       <input type="hidden" name="links" value={JSON.stringify(draft.links)} />
+      {bioIntent ? <input type="hidden" name={BIO_INTENT_FIELD} value="1" /> : null}
 
       <div id={ALERT_ID} role="alert" tabIndex={-1} className="outline-none empty:hidden">
         {errors.length > 0 ? (

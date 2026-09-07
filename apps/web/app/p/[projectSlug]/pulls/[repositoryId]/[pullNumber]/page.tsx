@@ -28,7 +28,7 @@ export default async function PullPage({
       <p className="text-[var(--text-secondary)]">
         {pull.state} · {pull.draft ? 'draft' : 'ready'}
       </p>
-      <p className="mt-3"><a href={pull.htmlUrl} className="td-btn" target="_blank" rel="noopener noreferrer">Open on GitHub</a></p>
+      <p className="mt-3"><a href={pull.htmlUrl} className="td-btn" target="_blank" rel="noopener noreferrer">GitHub</a></p>
       <nav className="mt-4 flex flex-wrap gap-3 text-sm">
         {tabs.map((item) => (
           <Link
