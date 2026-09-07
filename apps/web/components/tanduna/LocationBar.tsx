@@ -141,8 +141,10 @@ export function ContentTitle({
  * A grouped list: compact header row with count and one optional link, then rows.
  * `flush` removes the top margin for the first group in a column.
  * `anchorTarget` marks the heading as the destination of an in-page link: it takes
- * programmatic focus (tabIndex -1) and keeps clear of the sticky header
- * (scroll-mt-20). Native behaviour only; default off leaves every other group as it was.
+ * programmatic focus (tabIndex -1) and keeps clear of the sticky chrome. Below md
+ * the workspace stacks two sticky bars (mobile bar 0–52px, section strip 52–115px),
+ * so the margin is 9rem there; from md the single 64px header needs 5rem. Native
+ * behaviour only; default off leaves every other group as it was.
  */
 export function Group({
   id,
@@ -167,7 +169,7 @@ export function Group({
     <section className={flush ? 'td-group !mt-0' : 'td-group'} aria-labelledby={id}>
       <div className="td-group-head">
         {anchorTarget ? (
-          <h2 id={id} tabIndex={-1} className="scroll-mt-20">
+          <h2 id={id} tabIndex={-1} className="scroll-mt-36 md:scroll-mt-20">
             {title}
           </h2>
         ) : (

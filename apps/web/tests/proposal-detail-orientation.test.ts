@@ -277,9 +277,10 @@ function assertSkeleton(html: string, why: string) {
   assert.equal(count(html, '>Decision<'), 1, `${why}: one decision heading`);
   assert.ok(html.includes('href="/p/demo/channels/ch-1"'), `${why}: discuss link retained`);
   assert.ok(html.includes('How ballots count'), `${why}: rules retained`);
-  // Anchor destinations take programmatic focus and clear the sticky header; other groups are untouched.
-  assert.ok(html.includes('<h2 id="poll-title" tabindex="-1" class="scroll-mt-20">'), `${why}: poll heading is a native focus target`);
-  assert.ok(html.includes('<h2 id="discuss-title" tabindex="-1" class="scroll-mt-20">'), `${why}: discuss heading is a native focus target`);
+  // Anchor destinations take programmatic focus and clear the sticky chrome: two stacked bars (115px) below md,
+  // the single header from md. Other groups are untouched.
+  assert.ok(html.includes('<h2 id="poll-title" tabindex="-1" class="scroll-mt-36 md:scroll-mt-20">'), `${why}: poll heading is a native focus target`);
+  assert.ok(html.includes('<h2 id="discuss-title" tabindex="-1" class="scroll-mt-36 md:scroll-mt-20">'), `${why}: discuss heading is a native focus target`);
   assert.ok(html.includes('<h2 id="weighting-title">'), `${why}: weighting heading unchanged`);
   assert.ok(html.includes('<h2 id="decision-title">'), `${why}: decision heading unchanged`);
   assert.equal(count(html, 'tabindex="-1"'), 2, `${why}: exactly the two anchor targets carry tabindex`);

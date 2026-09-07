@@ -169,7 +169,8 @@ test('Group keeps its default heading; anchorTarget adds only native focus and h
   assert.ok(!plain.includes('tabindex') && !plain.includes('scroll-mt'), 'default group untouched');
 
   const target = renderToStaticMarkup(createElement(Group, { id: 'g-target', title: 'Target', anchorTarget: true, flush: true, children: createElement('p', null, 'rows') }));
-  assert.ok(target.includes('<h2 id="g-target" tabindex="-1" class="scroll-mt-20">Target</h2>'), 'anchor target takes programmatic focus and clears the sticky header');
+  // Two sticky bars below md (mobile bar plus section strip, 115px) need 9rem; the single desktop header needs 5rem.
+  assert.ok(target.includes('<h2 id="g-target" tabindex="-1" class="scroll-mt-36 md:scroll-mt-20">Target</h2>'), 'anchor target takes programmatic focus and clears both sticky stacks');
   assert.ok(target.startsWith('<section class="td-group !mt-0" aria-labelledby="g-target">'), 'section and labelling unchanged');
   assert.ok(!target.includes('onclick') && !target.includes('onfocus') && !target.includes('<script'), 'native behaviour only');
 });
