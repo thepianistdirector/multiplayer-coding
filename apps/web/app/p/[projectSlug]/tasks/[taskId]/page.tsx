@@ -3,9 +3,13 @@ import { taskWorkStatus } from '../../../../../lib/task-work-status';
 import { legacyTaskCanBeSuperseded } from '../../../../../lib/task-supersession-form';
 import { TaskSupersessionNotice } from '../../../../../components/tanduna/TaskSupersessionNotice';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { TASK_EFFORT_LEVELS } from '@multiplayer/server';
 import type { ReactNode } from 'react';
-import { capabilitiesForProjectRole, type ProjectRole } from '@multiplayer/domain';
+import { capabilitiesForProjectRole, isDomainError, type ProjectRole } from '@multiplayer/domain';
+import { TaskQuestions } from '../../../../../components/tanduna/TaskQuestions';
+import { loadTaskQuestionSection } from '../../../../../lib/task-question-web';
+import { askQuestionAction, recordAnswerAction, readQuestionStateAction } from './question-actions';
 import { Avatar } from '../../../../../components/tanduna/Avatar';
 import { Empty } from '../../../../../components/tanduna/Empty';
 import { Icon } from '../../../../../components/tanduna/Icon';
@@ -126,7 +130,19 @@ export default async function TaskPage({
   const app = await getApp();
   const viewerId = user?.id ?? null;
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(projectSlug, taskId, viewerId));
-  const { members } = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId));
+  const workspace = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId));
+  const { members } = workspace;
+  // Questions: native capabilities for this feature only. Malformed selection/cursor
+  // parameters are a generic 404 here; authorization codes keep the existing collapse.
+  const questionSection = await loadOrNotFound(async () => {
+    try {
+      return await loadTaskQuestionSection(app, { slug: projectSlug, taskId }, user ?? null, task.revision, workspace, query);
+    } catch (error) {
+      if (isDomainError(error) && error.code === 'INVALID_INPUT') notFound();
+      throw error;
+    }
+  });
+  const questionOrigin = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   const caps = membership ? capabilitiesForProjectRole(membership.role as ProjectRole) : null;
   const canMaintain = caps?.has('task.create') ?? false;
@@ -250,6 +266,17 @@ export default async function TaskPage({
                 <Empty align="start" title="No acceptance criteria saved." />
               )}
             </Group>
+
+            <TaskQuestions
+              data={questionSection}
+              origin={questionOrigin}
+              actions={{
+                ask: questionSection.ask ? askQuestionAction.bind(null, projectSlug, taskId) : null,
+                askRead: questionSection.ask ? readQuestionStateAction.bind(null, projectSlug, taskId, null) : null,
+                record: questionSection.answer ? recordAnswerAction.bind(null, projectSlug, taskId, questionSection.answer.questionId) : null,
+                answerRead: questionSection.answer ? readQuestionStateAction.bind(null, projectSlug, taskId, questionSection.answer.questionId) : null,
+              }}
+            />
           </div>
 
           <aside aria-label="Task properties">
