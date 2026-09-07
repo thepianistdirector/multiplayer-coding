@@ -76,7 +76,7 @@ BEGIN
  END LOOP;
  IF jsonb_typeof(p_input->'expectedTaskRevision') IS DISTINCT FROM 'number' OR (p_input->>'expectedTaskRevision')!~'^[1-9][0-9]*$' THEN RAISE EXCEPTION 'invalid revision' USING ERRCODE='22023'; END IF;
  IF p_input->'contextUrl'<>'null'::jsonb THEN
-  v_url:=p_input->>'contextUrl'; IF jsonb_typeof(p_input->'contextUrl') IS DISTINCT FROM 'string' OR length(v_url)>2048 OR v_url~'[[:space:][:cntrl:]\\]' OR v_url!~'^https?://[^/@?#]+([/?#]|$)' THEN RAISE EXCEPTION 'invalid URL' USING ERRCODE='22023'; END IF;
+  v_url:=p_input->>'contextUrl'; IF jsonb_typeof(p_input->'contextUrl') IS DISTINCT FROM 'string' OR length(v_url)>2048 OR v_url~'[[:space:][:cntrl:]\\]' OR v_url!~*'^https?://[^/@?#]+([/?#]|$)' THEN RAISE EXCEPTION 'invalid URL' USING ERRCODE='22023'; END IF;
  END IF;
  SELECT id INTO v_project FROM public.projects WHERE slug=p_slug;
  IF v_project IS NULL OR NOT public.task_question_scope(v_project,p_input->>'taskId',p_input->>'channelId') THEN RAISE EXCEPTION 'question not found' USING ERRCODE='P0002'; END IF;

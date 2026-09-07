@@ -50,7 +50,7 @@ async function fixture() {
     taskId: t.id,
     expectedTaskRevision: 1,
     channelId: workspace.channels[0]!.id,
-    question: '  Which approach?\nExact text.',
+    question: '  Which approach? 🙂\nExact text.',
     blockedWork: 'Implementation only',
     contextUrl: null,
     nonce: 'question-one',
@@ -453,5 +453,87 @@ describe('durable task questions', () => {
       nonce: 'org-answer',
     });
     expect(decision.recorded.recordedBy).toBe('member');
+  });
+  it('rejects non-string dispositions and malformed UTF16 without writing either store', async () => {
+    const { app, p, input } = await fixture();
+    const invalidText = ['\ud800', '\udfff', 'before \ud800 after', '\ud800\ud800'];
+    for (const key of [
+      'question',
+      'blockedWork',
+      'contextUrl',
+      'nonce',
+      'taskId',
+      'channelId',
+    ] as const) {
+      for (const value of invalidText) {
+        await expect(
+          app.createTaskQuestion('owner', p.slug, { ...input, [key]: value }),
+        ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+      }
+    }
+    expect((await app.listTaskQuestions(p.slug, input.taskId, 'owner')).items).toEqual([]);
+    const q = await app.createTaskQuestion('owner', p.slug, input);
+    const answer = {
+      expectedDecisionRevision: 0,
+      disposition: 'WAIT' as const,
+      answer: 'Answer',
+      citedProposalId: null,
+      nonce: 'strict-answer',
+    };
+    for (const disposition of [['CONTINUE'], {}, null, true, 0])
+      await expect(
+        app.recordTaskQuestionDecision('owner', p.slug, q.id, { ...answer, disposition } as never),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    for (const key of ['answer', 'nonce', 'citedProposalId'] as const) {
+      for (const value of invalidText)
+        await expect(
+          app.recordTaskQuestionDecision('owner', p.slug, q.id, { ...answer, [key]: value }),
+        ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    }
+    expect((await app.getTaskQuestion(p.slug, q.id, 'owner')).decisionRevision).toBe(0);
+    expect((await app.listTaskQuestionDecisions(p.slug, q.id, 'owner')).items).toEqual([]);
+  });
+  it('requires explicit URL authority and preserves valid scheme case and Unicode text exactly', async () => {
+    const { app, p, input } = await fixture();
+    for (const contextUrl of [
+      'HTTPS:example.com',
+      'http:/example.com',
+      'https:////example.com',
+      'https:///example.com',
+      'https://',
+      'https://?query',
+      'https://user@example.com',
+    ])
+      await expect(
+        app.createTaskQuestion('owner', p.slug, { ...input, contextUrl }),
+      ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    expect((await app.listTaskQuestions(p.slug, input.taskId, 'owner')).items).toEqual([]);
+    const question = '  Exact \ud83d\ude42 question\r\nNext line.';
+    const answer = 'Answer \ud83c\udf0d\n  preserved.';
+    for (const contextUrl of [
+      'HTTPS://example.com/Case',
+      'hTtP://Example.com/Path?Query=Case',
+      'https://example.com/\ud83d\ude42',
+    ]) {
+      const q = await app.createTaskQuestion('owner', p.slug, {
+        ...input,
+        question,
+        contextUrl,
+        nonce: contextUrl,
+      });
+      expect(q.question).toBe(question);
+      expect(q.contextUrl).toBe(contextUrl);
+      const recorded = await app.recordTaskQuestionDecision('owner', p.slug, q.id, {
+        expectedDecisionRevision: 0,
+        disposition: 'CONTINUE',
+        answer,
+        citedProposalId: null,
+        nonce: 'valid-pair',
+      });
+      expect(recorded.recorded.answer).toBe(answer);
+      expect((await app.getTaskQuestion(p.slug, q.id, 'owner')).latestDecision?.answer).toBe(
+        answer,
+      );
+    }
   });
 });

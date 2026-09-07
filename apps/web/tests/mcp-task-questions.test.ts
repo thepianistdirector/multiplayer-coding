@@ -129,4 +129,72 @@ describe('MCP durable task questions', () => {
     );
     expect(tools.filter((t) => t.annotations.readOnlyHint)).toHaveLength(3);
   });
+  it('rejects malformed JSON enums, URLs and UTF16 through actual tool dispatch without writes', async () => {
+    const { app, p, t, channelId, ctx } = await fixture();
+    const question = {
+      projectSlug: p.slug,
+      taskId: t.id,
+      expectedTaskRevision: t.revision,
+      channelId,
+      question: 'Question',
+      blockedWork: 'Work',
+      nonce: 'strict-question',
+    };
+    for (const fields of [
+      { question: '\ud800' },
+      { blockedWork: '\udfff' },
+      { contextUrl: 'HTTPS:example.com' },
+      { contextUrl: 'https:////example.com' },
+    ]) {
+      expect(
+        (await callTandunaMcpTool('tanduna.task_questions.create', { ...question, ...fields }, ctx))
+          ?.isError,
+      ).toBe(true);
+      expect(app.db.taskQuestions).toHaveLength(0);
+    }
+    const saved = await callTandunaMcpTool(
+      'tanduna.task_questions.create',
+      { ...question, question: 'Exact 🙂', contextUrl: 'HTTPS://example.com/Case' },
+      ctx,
+    );
+    expect(saved?.isError).not.toBe(true);
+    const questionId = saved!.structuredContent!.id as string;
+    const decision = {
+      projectSlug: p.slug,
+      questionId,
+      expectedDecisionRevision: 0,
+      disposition: 'WAIT',
+      answer: 'Answer',
+      nonce: 'strict-decision',
+    };
+    for (const disposition of [['CONTINUE'], {}, null, false, 0]) {
+      expect(
+        (
+          await callTandunaMcpTool(
+            'tanduna.task_questions.record_decision',
+            { ...decision, disposition },
+            ctx,
+          )
+        )?.isError,
+      ).toBe(true);
+      expect(app.db.taskQuestionDecisions).toHaveLength(0);
+    }
+    expect(
+      (
+        await callTandunaMcpTool(
+          'tanduna.task_questions.record_decision',
+          { ...decision, answer: '\ud800' },
+          ctx,
+        )
+      )?.isError,
+    ).toBe(true);
+    expect(app.db.taskQuestionDecisions).toHaveLength(0);
+    const recorded = await callTandunaMcpTool(
+      'tanduna.task_questions.record_decision',
+      { ...decision, answer: 'Preserve 🌍' },
+      ctx,
+    );
+    expect(recorded?.isError).not.toBe(true);
+    expect(app.db.taskQuestionDecisions[0]?.input.answer).toBe('Preserve 🌍');
+  });
 });

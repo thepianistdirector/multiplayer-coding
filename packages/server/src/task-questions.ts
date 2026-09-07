@@ -105,6 +105,14 @@ function object(value: unknown, keys: string[]): Record<string, unknown> {
 function text(value: unknown, max: number): string {
   if (typeof value !== 'string' || !value.trim() || value.includes('\0') || [...value].length > max)
     questionInvalid();
+  // PostgreSQL JSON text requires Unicode scalar values; reject rather than replace bytes.
+  for (let i = 0; i < value.length; i++) {
+    const unit = value.charCodeAt(i);
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      const next = value.charCodeAt(++i);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) questionInvalid();
+    } else if (unit >= 0xdc00 && unit <= 0xdfff) questionInvalid();
+  }
   return value;
 }
 function integer(value: unknown, min: number): number {
@@ -126,6 +134,7 @@ export function parseCreateTaskQuestion(value: unknown): CreateTaskQuestionInput
     try {
       const url = new URL(contextUrl);
       if (
+        !/^https?:\/\/[^/@?#]+(?:[/?#]|$)/i.test(contextUrl) ||
         !['http:', 'https:'].includes(url.protocol) ||
         url.username ||
         url.password ||
@@ -155,7 +164,8 @@ export function parseRecordTaskQuestionDecision(value: unknown): RecordTaskQuest
     'citedProposalId',
     'nonce',
   ]);
-  if (!['WAIT', 'CONTINUE', 'STOP'].includes(String(x.disposition))) questionInvalid();
+  if (typeof x.disposition !== 'string' || !['WAIT', 'CONTINUE', 'STOP'].includes(x.disposition))
+    questionInvalid();
   return {
     expectedDecisionRevision: integer(x.expectedDecisionRevision, 0),
     disposition: x.disposition as QuestionDisposition,
