@@ -10,13 +10,16 @@ import { Tag } from './Tag';
  * everything is a React text node or a React element built here. Anything the
  * inline pass does not recognise, including fenced code, stays as written.
  *
- * A paragraph that is exactly one image marker for a project's own saved image,
- * `![label](/api/v1/project-media/ID)`, renders that image as a figure when the
- * caller supplied the image in its scoped list. The figure uses the saved alt
- * text, caption and reference mark, never the marker's label. A marker whose id
- * is not in the supplied list renders a short note and requests nothing.
- * Markdown images pointing anywhere else keep their earlier behaviour: they
- * stay as written and no external picture is ever loaded.
+ * Image markers are an opt-in for project story callers only. When a caller
+ * passes `images`, a paragraph that is exactly one marker for a project's own
+ * saved image, `![label](/api/v1/project-media/ID)`, renders that image as a
+ * figure if the id is in the supplied list, using the saved alt text, caption
+ * and reference mark rather than the marker's label; a marker whose id is not
+ * in the list renders a short note and requests nothing. Callers that omit
+ * `images` (task, proposal and publication briefs) get the earlier rendering
+ * for every paragraph, marker-shaped or not. Markdown images pointing anywhere
+ * else always keep their earlier behaviour: they stay as written and no
+ * external picture is ever loaded.
  */
 type Block = { kind: 'heading'; text: string } | { kind: 'list'; items: string[] } | { kind: 'paragraph'; text: string };
 
@@ -221,11 +224,17 @@ function AttachedImage({ image }: { image: ProjectMedia }) {
 export function PlainMarkdown({
   source,
   skipHeading,
-  images = [],
+  images,
 }: {
   source: string;
   skipHeading?: string;
-  /** The project's own saved images. Only a marker naming one of these renders a picture. */
+  /**
+   * Opt-in project story context: the project's own saved images. When given,
+   * a marker naming one of them renders the picture and a marker naming any
+   * other id renders the detached note, even for an empty list. When omitted
+   * (task, proposal and publication briefs), markers are not recognised at all
+   * and every paragraph keeps its earlier inline rendering.
+   */
   images?: readonly ProjectMedia[];
 }) {
   const nodes: ReactNode[] = parseBlocks(source, skipHeading).map((block, index) => {
@@ -239,15 +248,17 @@ export function PlainMarkdown({
         </ul>
       );
     }
-    const markerId = storyImageMarkerId(block.text);
-    if (markerId !== null) {
-      const image = images.find((candidate) => candidate.id === markerId);
-      if (image) return <AttachedImage key={index} image={image} />;
-      return (
-        <p key={index} className="text-[var(--text-muted)]">
-          {ATTACHED_IMAGE_NOTE}
-        </p>
-      );
+    if (images !== undefined) {
+      const markerId = storyImageMarkerId(block.text);
+      if (markerId !== null) {
+        const image = images.find((candidate) => candidate.id === markerId);
+        if (image) return <AttachedImage key={index} image={image} />;
+        return (
+          <p key={index} className="text-[var(--text-muted)]">
+            {ATTACHED_IMAGE_NOTE}
+          </p>
+        );
+      }
     }
     return <p key={index}>{renderInline(block.text)}</p>;
   });

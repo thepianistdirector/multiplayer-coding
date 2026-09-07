@@ -31,6 +31,12 @@ describe('uploaded images in project stories', () => {
     expect(html).toContain('alt="Saved description"'); expect(html).toContain('Saved caption'); expect(html).toContain('Concept reference');
     expect(html).not.toContain('Untrusted alternative'); expect(html).toContain('Before.'); expect(html).toContain('After.');
   });
+  it('preserves relative image Markdown in shared non-project callers that omit image context', () => {
+    const html = renderToStaticMarkup(createElement(PlainMarkdown, { source: 'Before.\n\n![Saved reference](/api/v1/project-media/pim_saved)\n\nAfter.' }));
+    expect(html).toContain('Saved reference'); expect(html).toContain('href="/api/v1/project-media/pim_saved"');
+    expect(html).not.toContain('Image no longer attached.'); expect(html).not.toContain('<img');
+    expect(render(storyImageMarker(media.id), [])).toContain('Image no longer attached.');
+  });
   it('does not request unknown, removed or other-project images', () => {
     for (const images of [[], [{ ...media, id: 'pim_other_project' }]]) {
       const html = render(storyImageMarker(media.id), images);
