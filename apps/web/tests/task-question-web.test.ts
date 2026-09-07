@@ -78,6 +78,20 @@ async function fixture() {
   return { app, project, task, workspace, scope, ask };
 }
 describe('task question web boundary', () => {
+  it.each(['https:////example.invalid', 'https://example.invalid/path\u0001tail'])(
+    'rejects malformed Context before native dispatch: %s',
+    async (contextUrl) => {
+      const { app, scope, ask } = await fixture();
+      ask.set('contextUrl', contextUrl);
+      const create = vi.spyOn(app, 'createTaskQuestion');
+      expect(await runAskQuestion(app, 'owner', scope, ask)).toMatchObject({
+        status: 'invalid',
+        draft: { contextUrl },
+        errors: [expect.objectContaining({ field: 'contextUrl' })],
+      });
+      expect(create).not.toHaveBeenCalled();
+    },
+  );
   it('preserves Unicode scalar text and exact addresses without repair', () => {
     expect(validQuestionText('🙂'.repeat(4000), 4000)).toBe(true);
     expect(validQuestionText('🙂'.repeat(4001), 4000)).toBe(false);

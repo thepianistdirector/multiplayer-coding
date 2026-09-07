@@ -143,7 +143,12 @@ export function validQuestionText(value: string, limit: number): boolean {
   return true;
 }
 export function validQuestionUrl(value: string): boolean {
-  if (!validQuestionText(value, 2048) || /[\s\\]/u.test(value) || !/^https?:\/\//i.test(value))
+  if (
+    !validQuestionText(value, 2048) ||
+    /[\s\\]/u.test(value) ||
+    !/^https?:\/\/[^/@?#]+(?:[/?#]|$)/i.test(value) ||
+    [...value].some((character) => character.charCodeAt(0) < 32)
+  )
     return false;
   try {
     const url = new URL(value);
