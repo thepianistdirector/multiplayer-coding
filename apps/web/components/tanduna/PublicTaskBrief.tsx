@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import type { AppContract, Project } from '@multiplayer/server';
 import type { TaskPrerequisite } from '../../lib/task-prerequisites';
 import { Empty } from './Empty';
-import { TaskPublicationStatus, type TaskPublicationStatusData } from './TaskPublicationStatus';
+import { TaskPublicationStatus, hasPublishedProviderReview, type TaskPublicationStatusData } from './TaskPublicationStatus';
 import { Icon } from './Icon';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
@@ -59,9 +59,13 @@ function CodeList({ values, ordered = false }: { values: readonly string[]; orde
 /**
  * Public detail of one saved task. Renders saved facts only: title, status,
  * revision, objective, work instructions, ordered acceptance criteria, and the
- * repository, scope and validation fields when configured. The one action is
- * the existing Markdown brief download, which always returns the saved data even
- * when the repository is not configured. Nothing here reserves work, starts an
+ * repository, scope and validation fields when configured. The actions are the
+ * existing Markdown brief download, which always returns the saved data even
+ * when the repository is not configured, a Roadmap link to the project's work
+ * plan shown only when the publication is genuinely bound (published, provider
+ * review passed, publication ID and snapshot hash present), and the way back to
+ * the project. The Roadmap link opens the project's current roadmap; it does not
+ * select an older plan for a superseded task. Nothing here reserves work, starts an
  * agent, records a run or certifies the project for token crowdfunding; that
  * needs an open-source license and a public GitHub repository, and neither is
  * read here. Execution, runner and protocol details stay out.
@@ -74,6 +78,9 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
   const projectHref = `/projects/${project.slug}`;
   const briefHref = `/p/${project.slug}/tasks/${task.id}/brief`;
   const membersHref = `/p/${project.slug}/members`;
+  const roadmapHref = `/projects/${project.slug}/roadmap`;
+  // Same gate the status label uses for "Reviewed": state alone is not a binding.
+  const showRoadmap = hasPublishedProviderReview(publication);
   // BACKLOG is the saved planning state; the task vocabulary has no draft value.
   const inBacklog = task.status === 'BACKLOG';
   const unpublished = publication?.state === 'DRAFT' || publication?.state === 'SUBMITTED';
@@ -117,6 +124,11 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
           <a href={briefHref} className="td-btn td-btn-primary td-btn-lg">
             Download Markdown brief
           </a>
+          {showRoadmap ? (
+            <Link href={roadmapHref} prefetch={false} className="td-btn td-btn-ghost td-btn-lg">
+              Roadmap
+            </Link>
+          ) : null}
           <Link href={projectHref} className="td-btn td-btn-ghost td-btn-lg">
             Back to project
           </Link>
