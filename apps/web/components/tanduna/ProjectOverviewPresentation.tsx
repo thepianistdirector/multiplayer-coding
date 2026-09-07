@@ -33,6 +33,8 @@ export interface ProjectOverviewPresentationProps {
   openTaskCount: number;
   openProposals: { id: string; title: string; status: string; equalWeights: boolean; voteLabel: string; hasAdvisory: boolean }[];
   proposalCount: number;
+  /** True when at least one approved task plan is published and visible to this viewer; enables the one Roadmap link. */
+  hasPublishedPlan?: boolean;
   shownRuns: { id: string; status: string; branch: string | null; taskTitle: string }[];
   activeRunCount: number;
   runCount: number;
@@ -81,6 +83,7 @@ export function ProjectOverviewPresentation({
   openTaskCount,
   openProposals,
   proposalCount,
+  hasPublishedPlan = false,
   activeRunCount,
   runCount,
   pullCount,
@@ -98,6 +101,8 @@ export function ProjectOverviewPresentation({
   const tasksHref = `/p/${project.slug}/tasks`;
   const proposalsHref = `/p/${project.slug}/proposals`;
   const publicHref = `/projects/${project.slug}`;
+  // Accepted direction lives on the existing aggregate published-plan page, never summarized here.
+  const roadmapHref = `/projects/${project.slug}/roadmap`;
   const taskLinkHref = readinessHref ?? tasksHref;
   // Work summary: claimable tasks when the page supplies them, otherwise the open ones.
   const workRows = (availableTasks ?? openTasks).slice(0, SUMMARY_ROWS);
@@ -188,6 +193,13 @@ export function ProjectOverviewPresentation({
               ) : (
                 <Empty align="start" title={proposalCount === 0 ? 'No proposals yet.' : 'Nothing open.'} />
               )}
+              {hasPublishedPlan ? (
+                <p className="td-more">
+                  <Link href={roadmapHref} className="td-link" prefetch={false}>
+                    Roadmap
+                  </Link>
+                </p>
+              ) : null}
             </Group>
 
             <Group
