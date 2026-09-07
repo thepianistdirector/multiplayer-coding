@@ -2,7 +2,7 @@
  * Anonymous reads behind the featured projects on the landing.
  *
  * Every read here uses a null viewer, so only publicly readable rows are ever
- * used. The featured set is a fixed list of at most four slugs, each project
+ * used. The featured set is a fixed list of at most six slugs, each project
  * reads at most VIEW_LIMIT poll views and at most CHANNEL_LIMIT channels, so the
  * fan-out is bounded by constants, not by data.
  *

@@ -32,7 +32,7 @@ export default async function LandingPage() {
   // Anonymous enumeration on purpose: the landing only ever reads publicly discoverable projects.
   const publicProjects = await app.searchProjects(null);
   const featured = selectFeatured(publicProjects);
-  // Every featured project is read at once (a fixed list of at most four). Each
+  // Every featured project is read at once (a fixed list of at most six). Each
   // project's rows are still checked against that project before they are kept,
   // and the result keeps the featured order, so no entry can carry another
   // project's tasks, polls or links.
