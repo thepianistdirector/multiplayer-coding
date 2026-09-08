@@ -725,9 +725,9 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     ).rejects.toThrow(/permission denied|row-level security/i);
   });
 
-  it('revokes PUBLIC execute on SECURITY DEFINER helpers', async () => {
-    const open = await owner.query<{ proname: string }>(
-      `SELECT p.proname
+  it('limits PUBLIC DEFINER execute to the two current-access thread policy predicates', async () => {
+    const open = await owner.query<{ signature: string; result_type: string }>(
+      `SELECT p.oid::regprocedure::text AS signature, p.prorettype::regtype::text AS result_type
        FROM pg_proc p
        JOIN pg_namespace n ON n.oid = p.pronamespace
        WHERE n.nspname = 'public'
@@ -739,9 +739,16 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
              FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
              WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE'
            )
-         )`,
+         )
+       ORDER BY signature`,
     );
-    expect(open.rows).toEqual([]);
+    // PUBLIC reader policies must evaluate these predicates for non-app_user roles.
+    // Require their exact signatures and Boolean results; every other DEFINER,
+    // including all mutation helpers and any overload, must remain closed.
+    expect(open.rows).toEqual([
+      { signature: 'live_thread_root(text,text,text)', result_type: 'boolean' },
+      { signature: 'readable_reply_notification(text)', result_type: 'boolean' },
+    ]);
   });
 
   it('pins every public DEFINER to trusted schemas and denies schema creation', async () => {
