@@ -138,6 +138,40 @@ describe('draft consumer scope and render boundaries', () => {
     });
   });
 
+  for (const nonce of ['bad nonce', 'x'.repeat(201)]) {
+    it(`recovers reply text with an unusable ${nonce.length > 200 ? 'oversized' : 'malformed'} stored nonce`, () => {
+      const target = '/p/demo/threads/root';
+      const body = '  Recovered reply\n  exact text 🦉';
+      keepConversationDraft('alice', target, { body, nonce });
+      renderToStaticMarkup(createElement(Composer, { ...props, threadId: 'root' }));
+      for (const effect of effects) effect();
+      const recovered = readConversationDraft('alice', target)!;
+      expect(recovered.body).toBe(body);
+      expect(recovered.nonce).not.toBe(nonce);
+      expect(recovered.nonce).toMatch(/^[A-Za-z0-9_-]{1,200}$/);
+      expect(JSON.parse(rows.get(key)!).entries).toEqual([[target, recovered]]);
+    });
+  }
+
+  for (const nonce of ['x'.repeat(200), '  valid-reply_nonce  ']) {
+    it(`retains an accepted reply retry identity of length ${nonce.length}`, () => {
+      const target = '/p/demo/threads/root';
+      const draft = { body: 'Keep the accepted attempt', nonce };
+      keepConversationDraft('alice', target, draft);
+      renderToStaticMarkup(createElement(Composer, { ...props, threadId: 'root' }));
+      for (const effect of effects) effect();
+      expect(readConversationDraft('alice', target)).toEqual(draft);
+    });
+  }
+
+  it('does not replace a broader channel nonce that its action may already have accepted', () => {
+    const draft = { body: 'Keep the channel attempt', nonce: 'broader channel nonce' };
+    keepConversationDraft('alice', destination, draft);
+    renderToStaticMarkup(createElement(Composer, props));
+    for (const effect of effects) effect();
+    expect(readConversationDraft('alice', destination)).toEqual(draft);
+  });
+
   it('honors an empty edit observed by React before its initialization effect', () => {
     keepConversationDraft('alice', destination, { body: 'Older draft', nonce: 'original-attempt' });
     renderToStaticMarkup(createElement(Composer, props));

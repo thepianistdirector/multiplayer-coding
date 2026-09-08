@@ -108,9 +108,15 @@ function ScopedComposer({
     // Hydration preserves the live textarea value, including typing before React
     // could observe onChange. The initial server-rendered value is always empty.
     const initialBody = textareaRef.current?.value ?? '';
+    // The reply action trims and accepts only this bounded retry grammar. A
+    // malformed restored reply nonce cannot have been accepted by that action.
+    // Channel actions accept broader identities, so keep their original nonce.
+    const savedNonce = saved?.nonce;
+    const recoverableNonce =
+      savedNonce && (!threadId || /^[A-Za-z0-9_-]{1,200}$/.test(savedNonce.trim()));
     const restored = {
       body: editedRef.current ? draftRef.current : initialBody || saved?.body || '',
-      nonce: saved?.nonce || makeNonce(),
+      nonce: recoverableNonce ? savedNonce : makeNonce(),
     };
     draftRef.current = restored.body;
     nonceRef.current = restored.nonce;
@@ -119,7 +125,7 @@ function ScopedComposer({
     setMemoryOnly(
       keepConversationDraft(actorId, destination, restored, generationRef.current) !== 'stored',
     );
-  }, [actorId, destination]);
+  }, [actorId, destination, threadId]);
   useEffect(() => {
     initialize();
   }, [initialize]);
