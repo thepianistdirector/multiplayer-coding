@@ -1,3 +1,4 @@
+import { getProjectProgress, confirmProjectProgressBaseline } from './project-progress.js';
 import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, QuestionPageQuery } from './task-questions.js';
 import * as taskQuestions from './task-questions.js';
 import * as feedback from './feedback.js';
@@ -1992,6 +1993,8 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   listProjectHome(projectSlug: string, viewerId: string | null) {
     return queries.listProjectHome(this, projectSlug, viewerId);
   }
+  confirmProjectProgressBaseline(actorId: string, projectSlug: string) { return confirmProjectProgressBaseline(this, actorId, projectSlug); }
+  getProjectProgress(projectSlug: string, viewerId: string | null) { return getProjectProgress(this, projectSlug, viewerId); }
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: taskListPage.TaskPageRequest) {
     return taskListPage.listProjectTaskPage(this, projectSlug, viewerId, input);
   }

@@ -5,11 +5,25 @@
 }
 
 .track {
+  position: relative;
   display: flex;
   height: 6px;
   border-radius: 999px;
   background: var(--bg-hover);
   overflow: hidden;
+}
+
+/* Past the original plan: the track scales to the achieved value; this line marks 100%. */
+.marker {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--text-primary);
+}
+.track[data-over='true'] .done {
+  background: var(--accent-secondary);
 }
 .meter[data-size='sm'] .track {
   height: 4px;
@@ -44,6 +58,13 @@
 .caption b {
   font-weight: 500;
   color: var(--text-primary);
+}
+.percent {
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.percent[data-kind='original'] {
+  color: var(--accent-primary);
 }
 .meter[data-size='sm'] .caption {
   font-size: 12.5px;

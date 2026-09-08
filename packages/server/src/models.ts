@@ -1,3 +1,4 @@
+import type { ProjectProgressBaselineRecord } from './project-progress.js';
 import type { TaskQuestion, TaskQuestionDecision } from './task-questions.js';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from './task-planning-requirements.js';
 import type { ProjectMediaRecord } from './project-media.js';
@@ -675,6 +676,7 @@ export interface AppDatabase extends TaskPublicationStore {
   taskQuestionDecisions: TaskQuestionDecision[];
   profileDetails: UserProfileDetails[];
   projectMedia: ProjectMediaRecord[];
+  projectProgressBaselines: ProjectProgressBaselineRecord[];
   sourceControlIdentities: SourceControlIdentityRecord[];
   githubConnectionStates: GitHubConnectionStateRecord[];
   githubRepositoryCandidates: GitHubRepositoryCandidateRecord[];
@@ -961,6 +963,7 @@ export function emptyDatabase(): AppDatabase {
     taskQuestionDecisions: [],
     profileDetails: [],
     projectMedia: [],
+    projectProgressBaselines: [],
     sourceControlIdentities: [],
     githubConnectionStates: [],
     githubRepositoryCandidates: [],
@@ -1083,6 +1086,7 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     })),
     repositories: partial.repositories ?? base.repositories,
     projectMedia: partial.projectMedia ?? [],
+    projectProgressBaselines: partial.projectProgressBaselines ?? [],
     taskQuestions: partial.taskQuestions ?? [],
     taskQuestionDecisions: partial.taskQuestionDecisions ?? [],
     profileDetails: partial.profileDetails ?? [],

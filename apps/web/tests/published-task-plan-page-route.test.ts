@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { DomainError } from '@multiplayer/domain';
 import type { AppContract, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskPage, TaskPublication } from '@multiplayer/server';
 import PublishedRoadmapPage from '../app/projects/[projectSlug]/roadmap/page';
-import { UNUSED, UNUSED_NUMBER, chained, headerOf, pageOf, small, thousand } from './published-task-plan-page-fixtures';
+import { UNUSED, UNUSED_NUMBER, frozenRecords, chained, headerOf, pageOf, small, thousand } from './published-task-plan-page-fixtures';
 
 /*
  * The public roadmap route against a spied app. The spy answers only the two
@@ -67,7 +67,8 @@ function backend(cursors: Record<string, number>, calls: Call[], headers?: Parti
   };
   return spyApp(
     {
-      getPublicProject: async (slug: string) => ({ name: 'Demo project', slug }),
+      getPublicProject: async (slug: string) => ({ id: 'project-demo', name: 'Demo project', slug }),
+      getProjectProgress: async (slug: string) => ({ project: { id: 'project-demo', slug }, progress: { total: 1123, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 10, done: 0 }, originalBaseline: null }),
       listPublishedTaskPlanHeaders: async (): Promise<PublishedTaskPlanHeaderPage> => ({
         plans: [thousand, oneTwenty, small].map(headerOf),
         nextCursor: 'H2',
@@ -119,9 +120,9 @@ function anchors(html: string): { href: string; prefetch: string; text: string }
 /** Each listed plan's article: its DOM id and the HTML up to the next article. */
 function articles(html: string): { id: string; html: string }[] {
   return html
-    .split('<article ')
+    .split('<article id=')
     .slice(1)
-    .map((chunk) => ({ id: /^id="([^"]+)"/.exec(chunk)?.[1] ?? '', html: chunk }));
+    .map((chunk) => ({ id: /^"([^"]+)"/.exec(chunk)?.[1] ?? '', html: `id=${chunk}` }));
 }
 
 let calls: Call[] = [];
@@ -143,6 +144,7 @@ test('the route reads headers once and one bounded page per listed plan, with th
     [
       ['getPublicProject', 'demo', null],
       ['listPublishedTaskPlanHeaders', 'demo', null, { cursor: 'H' }],
+      ['getProjectProgress', 'demo', null],
       ['getPublishedTaskPlanTaskPage', 'demo', 'tpub_1000', null, { pageSize: 50, cursor: 'K-1000-50' }],
       ['getPublishedTaskPlanTaskPage', 'demo', 'tpub_120', null, { pageSize: 50, cursor: 'K-120-50' }],
       ['getPublishedTaskPlanTaskPage', 'demo', 'tpub_small', null, { pageSize: 50 }],
@@ -152,8 +154,8 @@ test('the route reads headers once and one bounded page per listed plan, with th
   assert.ok(!html.includes('dup-1') && !html.includes('dup-2'), 'a duplicated entry is never guessed');
   // Each plan shows its own page: absolute ordinals and ranges, the plan title as the proposal link, and its recorded hash.
   assert.ok(html.includes('51–100 / 1000') && html.includes('51–100 / 120'), 'both paged plans print their absolute range');
-  assert.ok(html.includes('>51. Frozen title 51</summary>') && !html.includes('>1. Frozen title 1</summary>'), 'paged plans print backend positions');
-  assert.ok(html.includes('>1. Small first task</summary>') && html.includes('>3. Small third task</summary>'), 'the whole small plan prints');
+  assert.ok(frozenRecords(html).some(record => record.summary.startsWith('51. Frozen title 51<span')) && !frozenRecords(html).some(record => record.summary.startsWith('1. Frozen title 1<span')), 'paged plans print backend positions');
+  assert.ok(frozenRecords(html).some(record => record.summary.startsWith('1. Small first task<span')) && frozenRecords(html).some(record => record.summary.startsWith('3. Small third task<span')), 'the whole small plan prints');
   for (const hash of ['hash-tpub_1000', 'hash-tpub_120', 'hash-small']) assert.ok(html.includes(hash), `${hash} prints`);
   assert.ok(html.includes('Depends on: Frozen title 50.'), 'off-page prerequisite prints its frozen title');
   assert.ok(html.includes(`Published ${new Date(UNUSED_NUMBER).toISOString().slice(0, 10)} · Wave numbering belongs to this plan.`), 'publication date prints from the header');
@@ -217,7 +219,7 @@ test('the route reads headers once and one bounded page per listed plan, with th
 test('a plan of at most one page gets no task navigation, and a reset header cursor is not repeated in links', async () => {
   state.app = backend({}, calls, { plans: [headerOf(small), headerOf(thousand)], nextCursor: null, reset: true });
   const { html } = await render({ cursor: 'stale' });
-  assert.deepEqual(calls.map((call) => call.method), ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getPublishedTaskPlanTaskPage', 'getPublishedTaskPlanTaskPage']);
+  assert.deepEqual(calls.map((call) => call.method), ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getProjectProgress', 'getPublishedTaskPlanTaskPage', 'getPublishedTaskPlanTaskPage']);
   assert.ok(html.includes('That page no longer matches this roadmap. Showing the latest published plans.'), 'the existing header reset notice stays');
   const links = anchors(html);
   assert.deepEqual(links.filter((link) => link.text === 'First'), [], 'no plan offers First on its first page');
@@ -254,7 +256,7 @@ test('a task cursor the backend rejects resets only that plan and is not repeate
 test('no published plan prints the existing empty message and reads no task page', async () => {
   state.app = backend({}, calls, { plans: [], nextCursor: null });
   const { html } = await render({});
-  assert.deepEqual(calls.map((call) => call.method), ['getPublicProject', 'listPublishedTaskPlanHeaders']);
+  assert.deepEqual(calls.map((call) => call.method), ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getProjectProgress']);
   assert.ok(html.includes('No task plan has been published yet.'));
   assert.ok(!html.includes('<article'), 'nothing is presented as a plan');
 });
@@ -264,6 +266,7 @@ test('a failed page read fails the route; it is never shown as an empty or finis
   state.app = spyApp(
     {
       getPublicProject: (...args: never[]) => database.getPublicProject(...(args as [string, null])),
+      getProjectProgress: (...args: never[]) => database.getProjectProgress(...(args as [string, null])),
       listPublishedTaskPlanHeaders: (...args: never[]) => database.listPublishedTaskPlanHeaders(...(args as [string, null])),
       getPublishedTaskPlanTaskPage: async (_slug: string, publicationId: string) => {
         if (publicationId === 'tpub_120') throw new Error('database unavailable');
@@ -278,6 +281,7 @@ test('a failed page read fails the route; it is never shown as an empty or finis
   state.app = spyApp(
     {
       getPublicProject: (...args: never[]) => database.getPublicProject(...(args as [string, null])),
+      getProjectProgress: (...args: never[]) => database.getProjectProgress(...(args as [string, null])),
       listPublishedTaskPlanHeaders: (...args: never[]) => database.listPublishedTaskPlanHeaders(...(args as [string, null])),
       getPublishedTaskPlanTaskPage: async () => {
         throw new DomainError('FORBIDDEN', 'Task publication not found');
@@ -299,6 +303,6 @@ test('a full-getter fallback is impossible: the spy rejects the full list and ge
   assert.throws(() => app.getTaskPublication('demo', 'tpub_1000', null), /full publication getter/);
   calls.length = 0;
   await render({});
-  assert.equal(calls.length, 5, 'project, headers and one page per listed plan');
-  assert.ok(calls.every((call) => ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getPublishedTaskPlanTaskPage'].includes(call.method)));
+  assert.equal(calls.length, 6, 'project, headers, progress and one page per listed plan');
+  assert.ok(calls.every((call) => ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getProjectProgress', 'getPublishedTaskPlanTaskPage'].includes(call.method)));
 });

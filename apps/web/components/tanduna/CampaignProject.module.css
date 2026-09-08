@@ -151,26 +151,31 @@
   text-transform: uppercase;
 }
 
-.snapshot dl {
+/*
+ * The Contributors / Open decisions / Releases list is a direct child of the
+ * snapshot. Direct-child selectors keep these rules off the nested progress
+ * summary, which carries its own figure styles.
+ */
+.snapshot > dl {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px 12px;
   margin: 12px 0 10px;
 }
 
-.snapshot dl div {
+.snapshot > dl > div {
   display: grid;
   gap: 3px;
   min-width: 0;
 }
 
-.snapshot dt {
+.snapshot > dl > div > dt {
   color: var(--text-muted);
   font-size: 10.5px;
   white-space: nowrap;
 }
 
-.snapshot dd {
+.snapshot > dl > div > dd {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 22px;
@@ -721,7 +726,7 @@
     margin-top: 14px;
   }
 
-  .snapshot dl {
+  .snapshot > dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

@@ -335,7 +335,7 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
             <InlineMarkdown text={campaign.excerpt} />
           </p>
         ) : null}
-        <PlanMeter plan={campaign.plan} size="lg" />
+        <PlanMeter plan={campaign.plan} size="lg" originalTotal={campaign.originalTaskCount ?? null} />
         <dl className={styles.facts}>
           <div>
             <dt>Contributors</dt>
@@ -389,7 +389,7 @@ function CampaignCard({ campaign }: { campaign: LandingCampaign }) {
           <Link href={campaign.href}>{campaign.name}</Link>
         </h3>
         <p className={styles.cardTagline}>{campaign.tagline}</p>
-        <PlanMeter plan={campaign.plan} size="sm" />
+        <PlanMeter plan={campaign.plan} size="sm" originalTotal={campaign.originalTaskCount ?? null} />
         <p className={styles.cardFacts}>
           <span>{plural(campaign.members, 'contributor')}</span>
           {campaign.openDecisions > 0 ? <span>{plural(campaign.openDecisions, 'open decision')}</span> : null}

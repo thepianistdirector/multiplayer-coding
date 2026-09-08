@@ -19,6 +19,7 @@ import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { InlineMarkdown, PlainMarkdown, markdownBodyText } from './PlainMarkdown';
 import { PlanMeter } from './PlanMeter';
+import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
 import { planProgress } from '../../lib/landing-campaigns';
 import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { StatusDot, StatusTag, Tag } from './Tag';
@@ -95,8 +96,14 @@ export function CampaignProject({
   actions,
   joinHint,
   images = [],
+  publishedProgress,
 }: {
   project: Project;
+  /**
+   * Canonical published-plan progress from the public route. When present it replaces
+   * the task-list meter in the snapshot; owner-visible tasks never stand in for it.
+   */
+  publishedProgress?: ProgressSummary;
   repository?: { htmlUrl: string; fullName: string; licenseSpdx: string | null } | null;
   /** The saved gallery in its order, first image as cover; empty or omitted when none is saved. */
   images?: ProjectMedia[];
@@ -223,7 +230,11 @@ export function CampaignProject({
         </div>
 
         <aside className={styles.snapshot} aria-label="Plan progress">
-          <PlanMeter plan={planProgress(tasks)} size="lg" />
+          {publishedProgress ? (
+            <ProjectProgress summary={publishedProgress} href={`/projects/${project.slug}/roadmap`} heading="Project progress" />
+          ) : (
+            <PlanMeter plan={planProgress(tasks)} size="lg" />
+          )}
           <dl>
             <div>
               <dt>Contributors</dt>

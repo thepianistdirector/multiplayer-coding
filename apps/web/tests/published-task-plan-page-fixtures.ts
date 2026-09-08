@@ -140,6 +140,7 @@ export function approval(title: string) {
 /** The header the backend lists: exactly the fields `publicationHeader` picks. */
 export function headerOf(item: TaskPublication): PublishedTaskPlanHeader {
   const snapshot = item.request.snapshot;
+  const counts = (total: number) => ({ total, done: 0, active: 0, blocked: 0, cancelled: 0 });
   return {
     id: item.id,
     projectId: item.projectId,
@@ -149,7 +150,9 @@ export function headerOf(item: TaskPublication): PublishedTaskPlanHeader {
     title: snapshot.approval.title,
     schemaVersion: snapshot.schemaVersion,
     taskCount: snapshot.tasks.length,
-    waves: snapshot.schemaVersion === 1 ? [] : snapshot.waves.map((wave) => ({ id: wave.id, name: wave.name })),
+    progress: counts(snapshot.tasks.length),
+    unassignedProgress: counts(snapshot.tasks.filter(task => !('waveId' in task) || task.waveId === null).length),
+    waves: snapshot.schemaVersion === 1 ? [] : snapshot.waves.map((wave) => ({ id: wave.id, name: wave.name, progress: counts(snapshot.tasks.filter(task => 'waveId' in task && task.waveId === wave.id).length) })),
   };
 }
 
@@ -174,7 +177,7 @@ export function pageOf(item: TaskPublication, start: number, size: number, reset
   ]);
   const references = all.flatMap((task, index) => (wanted.has(task.taskId) ? [{ taskId: task.taskId, title: task.fields.title, position: index + 1 }] : []));
   const end = start + tasks.length;
-  return { plan, display, references, tasks, page: { size, nextCursor: end < all.length ? `${item.id}:${end}` : null, reset } };
+  return { plan, display, references, tasks, currentTasks: tasks.map(({ task }) => ({ taskId: task.taskId, status: 'BACKLOG' as const })), page: { size, nextCursor: end < all.length ? `${item.id}:${end}` : null, reset } };
 }
 
 export const small = publication(
@@ -259,3 +262,28 @@ export function chained(id: string, count: number, longBodyAt: number): TaskPubl
 
 export const thousand = chained('tpub_1000', 1000, 999);
 export const twoHundred = chained('tpub_200', 200, 200);
+
+/** Extract exact task records while accounting for nested native disclosures. */
+export function frozenRecords(html: string): { summary: string; body: string }[] {
+  const records: { summary: string; body: string }[] = [];
+  let depth = 0;
+  let capture: { start: number; depth: number } | null = null;
+  for (const tag of html.matchAll(/<\/?details\b[^>]*>/g)) {
+    const index = tag.index;
+    if (tag[0].startsWith('</')) {
+      if (capture && capture.depth === depth) {
+        const record = html.slice(capture.start, index);
+        const endSummary = record.indexOf('</summary>');
+        const startSummary = record.indexOf('>', record.indexOf('<summary')) + 1;
+        if (startSummary <= 0 || endSummary < 0) throw new Error('Task summary missing');
+        records.push({ summary: record.slice(startSummary, endSummary), body: record.slice(endSummary + '</summary>'.length) });
+        capture = null;
+      }
+      depth -= 1;
+    } else {
+      depth += 1;
+      if (tag[0] === '<details class="td-box min-w-0">') capture = { start: index + tag[0].length, depth };
+    }
+  }
+  return records;
+}

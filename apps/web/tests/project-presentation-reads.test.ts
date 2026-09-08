@@ -30,6 +30,7 @@ const WORKSPACE = { channels: [{ id: 'channel' }], members: [{ userId: VIEWER, r
 const CONTENT = { storySections: [{ title: 'Story' }], links: [{ href: 'https://example.test' }] };
 const REPOSITORY = { htmlUrl: 'https://github.test/x', fullName: 'x/y', licenseSpdx: 'MIT' };
 const IMAGES = [{ id: 'image' }];
+const PROGRESS = { project: PROJECT, progress: { total: 10, done: 3, active: 2, blocked: 1, cancelled: 4 }, waves: { total: 2, done: 0 }, originalBaseline: null };
 
 function summary(id: string, status = 'VOTING'): ProposalSummary {
   return { id, status } as unknown as ProposalSummary;
@@ -53,6 +54,7 @@ function fixture(guard: ReadGuard = passThroughGuard) {
   const content = deferred<unknown>();
   const repository = deferred<unknown>();
   const images = deferred<unknown>();
+  const progress = deferred<unknown>();
   const following = deferred<boolean>();
   const details = new Map<string, Deferred<ScopedProposalView>>();
   const detailOrder: string[] = [];
@@ -62,6 +64,7 @@ function fixture(guard: ReadGuard = passThroughGuard) {
     getProjectCampaignContent: vi.fn(() => content.promise),
     getProjectRepositoryConnection: vi.fn(() => repository.promise),
     listProjectMedia: vi.fn(() => images.promise),
+    getProjectProgress: vi.fn(() => progress.promise),
     getScopedProposalView: vi.fn((_slug: string, proposalId: string) => {
       const pending = deferred<ScopedProposalView>();
       details.set(proposalId, pending);
@@ -83,12 +86,13 @@ function fixture(guard: ReadGuard = passThroughGuard) {
     content.resolve(CONTENT);
     repository.resolve(REPOSITORY);
     images.resolve(IMAGES);
+    progress.resolve(PROGRESS);
   };
-  return { app, workspace, proposals, content, repository, images, following, details, detailOrder, run, answerIndependent };
+  return { app, workspace, proposals, content, repository, images, progress, following, details, detailOrder, run, answerIndependent };
 }
 
 describe('project presentation reads', () => {
-  it('starts the five independent reads together, before any of them answers', async () => {
+  it('starts the six independent reads together, before any of them answers', async () => {
     const f = fixture();
     const result = f.run();
     await settle();
@@ -97,6 +101,7 @@ describe('project presentation reads', () => {
     expect(f.app.getProjectCampaignContent).toHaveBeenCalledTimes(1);
     expect(f.app.getProjectRepositoryConnection).toHaveBeenCalledTimes(1);
     expect(f.app.listProjectMedia).toHaveBeenCalledTimes(1);
+    expect(f.app.getProjectProgress).toHaveBeenCalledTimes(1);
     expect(f.app.getScopedProposalView).not.toHaveBeenCalled();
     f.answerIndependent();
     f.proposals.resolve(proposalsAnswer([]));
@@ -119,6 +124,7 @@ describe('project presentation reads', () => {
       f.app.getProjectCampaignContent,
       f.app.getProjectRepositoryConnection,
       f.app.listProjectMedia,
+      f.app.getProjectProgress,
     ]) {
       expect(read).toHaveBeenCalledWith(SLUG, VIEWER);
     }
@@ -143,6 +149,7 @@ describe('project presentation reads', () => {
     const f = fixture();
     const result = f.run();
     f.following.resolve(true);
+    f.progress.resolve(PROGRESS);
     f.images.resolve(IMAGES);
     f.repository.resolve(REPOSITORY);
     f.content.resolve(CONTENT);
@@ -158,6 +165,7 @@ describe('project presentation reads', () => {
       links: CONTENT.links,
       repository: REPOSITORY,
       images: IMAGES,
+      projectProgress: PROGRESS,
       capacityProposal: detail('p1', false),
       following: true,
     });
@@ -270,7 +278,7 @@ describe('project presentation reads', () => {
       await settle();
       f.details.get('p1')!.resolve(detail('p1', false));
       await result;
-      expect(guarded).toHaveLength(7);
+      expect(guarded).toHaveLength(8);
     });
 
     it('propagates what the guard throws for a failed independent read', async () => {

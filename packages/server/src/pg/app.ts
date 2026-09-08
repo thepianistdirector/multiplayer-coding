@@ -1,3 +1,4 @@
+import { getProjectProgress, confirmProjectProgressBaseline } from './project-progress.js';
 import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, QuestionPageQuery } from '../task-questions.js';
 import * as taskQuestions from './task-questions.js';
 import * as feedback from '../feedback.js';
@@ -596,6 +597,8 @@ export class PgApp implements AppContract, TrustedSeeding {
   listProjectHome(projectSlug: string, viewerId: string | null) {
     return governance.listProjectHome(this.ctx(), projectSlug, viewerId);
   }
+  confirmProjectProgressBaseline(actorId: string, projectSlug: string) { return confirmProjectProgressBaseline(this.ctx(), actorId, projectSlug); }
+  getProjectProgress(projectSlug: string, viewerId: string | null) { return getProjectProgress(this.ctx(), projectSlug, viewerId); }
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest) {
     return taskListPage.listProjectTaskPage(this.ctx(), projectSlug, viewerId, input);
   }

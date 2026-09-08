@@ -9,6 +9,7 @@ import { Empty } from './Empty';
 import { Bar, ContentTitle, Group } from './LocationBar';
 import type { MemberEntry, ChannelEntry } from './ProjectNav';
 import { ProjectMediaGallery } from './ProjectMediaGallery';
+import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
 import type { ProjectMedia } from '../../lib/project-media-form';
 import { StatusDot, StatusTag, Tag } from './Tag';
 import { REPOSITORY_NOT_RECORDED, kindLabel, licenseLabel, plural, roleLabel, visibilityLabel } from './labels';
@@ -56,6 +57,8 @@ export interface ProjectOverviewPresentationProps {
   images?: ProjectMedia[];
   /** Whether this viewer may open the gallery editor. Independent of `canEditStory`. */
   canEditImages?: boolean;
+  /** Published-plan progress from the server read; shown under the title when supplied. */
+  publishedProgress?: ProgressSummary;
 }
 
 /** At most this many rows per summary; the section link opens the full list. */
@@ -96,6 +99,7 @@ export function ProjectOverviewPresentation({
   callbackStatus,
   images = [],
   canEditImages = false,
+  publishedProgress,
 }: ProjectOverviewPresentationProps) {
   const imagesHref = `/p/${project.slug}/images`;
   const tasksHref = `/p/${project.slug}/tasks`;
@@ -158,6 +162,12 @@ export function ProjectOverviewPresentation({
           }
           actions={nextStep}
         />
+        {publishedProgress ? (
+          <div className="mt-5 max-w-[720px] rounded-lg border border-[var(--border-subtle)] px-4 py-3">
+            {/* No link here: the one Roadmap link stays below Proposals, so the page keeps a single route to all plans. */}
+            <ProjectProgress summary={publishedProgress} compact heading="Project progress" />
+          </div>
+        ) : null}
 
         <div className="td-split mt-6">
           <div>
