@@ -60,15 +60,13 @@ export function Pricing({ viewer }: { viewer: Viewer }) {
                   <li>Three campaigns live at once</li>
                   <li>Archive one to free a slot</li>
                 </ul>
-              </li>
-              <li className={styles.plan}>
-                <p className={styles.planName}>
-                  Additional campaign <Tag tone="info">After beta</Tag>
-                </p>
-                <p className={styles.planPrice}>
-                  $10 <small>per month, each</small>
-                </p>
-                <p className={styles.planDetail}>Beyond the three included in Creator.</p>
+                <details className={styles.planTerms}>
+                  <summary>Subscription details</summary>
+                  <p>
+                    After beta, Creator includes three active published campaigns. Each additional
+                    active published campaign costs $10 per month. Archiving a campaign frees a slot.
+                  </p>
+                </details>
               </li>
             </ul>
             <ul className={styles.notes}>
