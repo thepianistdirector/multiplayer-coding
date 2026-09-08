@@ -1,3 +1,6 @@
+import * as channelHistory from './channel-history-file.js';
+import type { ChannelHistoryQuery } from './channel-history.js';
+import { appendChannelMessage, insertChannelHistoryMember } from './channel-history-file-state.js';
 import { getProjectProgress, confirmProjectProgressBaseline } from './project-progress.js';
 import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, QuestionPageQuery } from './task-questions.js';
 import * as taskQuestions from './task-questions.js';
@@ -723,7 +726,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       await this.requireView(userId, project);
     }
     if (!this.db.projectMembers.some((m) => m.projectId === projectId && m.userId === userId)) {
-      this.db.projectMembers.push({
+      insertChannelHistoryMember(this.db, {
         projectId,
         userId,
         role: 'MEMBER',
@@ -813,7 +816,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
           sponsored: false,
         });
       }
-      this.db.projectMembers.push({
+      insertChannelHistoryMember(this.db, {
         projectId: invite.projectId,
         userId,
         role: invite.role,
@@ -940,7 +943,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       deletedAt: null,
       nonce,
     };
-    this.db.messages.push(message);
+    appendChannelMessage(this.db, message);
     void this.adapters.realtime.publish(`project:${project.id}`, 'message.created', message);
     return message;
   }
@@ -2001,6 +2004,11 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return queries.listProjectTasks(this, projectSlug, viewerId);
   }
+  getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null) { return channelHistory.getScopedChannelMetadata(this, slug, channelId, viewerId); }
+  readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery) { return channelHistory.readChannelHistory(this, slug, channelId, viewerId, query); }
+  advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string) { return channelHistory.advanceChannelRead(this, actorId, slug, channelId, throughMessageId); }
+  listChannelUnread(slug: string, viewerId: string | null) { return channelHistory.listChannelUnread(this, slug, viewerId); }
+
   readChannelConversation(projectSlug: string, channelId: string, viewerId: string | null, query?: ChannelConversationQuery) {
     return channelConversation.readChannelConversation(this, projectSlug, channelId, viewerId, query);
   }

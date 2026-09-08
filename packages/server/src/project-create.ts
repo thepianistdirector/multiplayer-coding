@@ -1,3 +1,4 @@
+import { insertChannelHistoryMember } from './channel-history-file-state.js';
 import {
   assertOwnedProjectQuota,
   getProjectPricingPhase,
@@ -114,7 +115,7 @@ export function applyFileProjectCreation(
     archivedAt: null,
   };
   app.db.projects.push(project);
-  app.db.projectMembers.push({
+  insertChannelHistoryMember(app.db, {
     projectId: project.id,
     userId,
     role: 'OWNER',

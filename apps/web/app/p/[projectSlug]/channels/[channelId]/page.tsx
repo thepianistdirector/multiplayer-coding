@@ -4,18 +4,15 @@ import { isDomainError } from '@multiplayer/domain';
 import { authReturnEntry } from '../../../../../lib/auth-return';
 import { SubmitButton } from '../../../../../components/tanduna/SubmitButton';
 import { joinConversationAction } from './actions';
-import { Avatar } from '../../../../../components/tanduna/Avatar';
+import { ChannelHistory } from '../../../../../components/tanduna/ChannelHistory';
+import { acknowledgeChannelReadAction, readChannelHistoryAction } from './history-actions';
 import { Composer } from '../../../../../components/tanduna/Composer';
-import { Empty } from '../../../../../components/tanduna/Empty';
 import { Bar } from '../../../../../components/tanduna/LocationBar';
-import { MessageTime, messageTimestamp } from '../../../../../components/tanduna/MessageTime';
-import { Tag } from '../../../../../components/tanduna/Tag';
-import { humanize, plural } from '../../../../../components/tanduna/labels';
+import { humanize } from '../../../../../components/tanduna/labels';
 import { currentActor, requireActor } from '../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
 import { isBlankDraft, readComposerFields, type ComposerState } from '../../../../../lib/conversation-form';
 import { loadOrNotFound, loadOrNotFoundAsync } from '../../../../../lib/not-found';
-import { getScopedChannel } from '../../../../../lib/scoped';
 
 async function sendAction(_previous: ComposerState, formData: FormData): Promise<ComposerState> {
   'use server';
@@ -50,50 +47,27 @@ export default async function ChannelPage({
   const { projectSlug, channelId } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { project, channel, messages } = await loadOrNotFound(() =>
-    getScopedChannel(app, projectSlug, channelId, user?.id ?? null),
+  const history = await loadOrNotFound(() =>
+    app.readChannelHistory(projectSlug, channelId, user?.id ?? null),
   );
+  const { project, channel, viewerMembershipRole } = history;
   const destination = `/p/${project.slug}/channels/${channel.id}`;
   const needsUsername = user?.usernameClaimedAt === null;
   const canWrite = user ? (await app.capabilitiesFor(user.id, project)).has('channel.write') : false;
-  const membership = user && !canWrite
-    ? (await loadOrNotFound(() => app.loadProjectWorkspace(project.slug, user.id))).members.find((member) => member.userId === user.id)
-    : undefined;
 
   return (
     <>
       <Bar
         crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: `#${channel.name}` }]}
-        meta={<span>{plural(messages.length, 'message')}</span>}
       />
-      <div className="td-content">
-        <h1 className="sr-only">#{channel.name}</h1>
-        {messages.length === 0 ? (
-          <Empty
-            title="No messages yet."
-            body={canWrite ? 'Start the conversation below.' : 'Members start the conversation here.'}
-          />
-        ) : (
-          <ol className="td-thread" aria-label={`Messages in #${channel.name}`}>
-            {messages.map((message) => {
-              const at = messageTimestamp(message);
-              return (
-                <li key={message.id} className="td-msg">
-                  <Avatar name={message.authorDisplayName} />
-                  <div className="min-w-0">
-                    <div className="td-msg-head">
-                      <span className="td-msg-author">{message.authorDisplayName}</span>
-                      {message.authorType !== 'HUMAN' ? <Tag tone="muted">{humanize(message.authorType)}</Tag> : null}
-                      {at !== null ? <MessageTime at={at} /> : null}
-                    </div>
-                    <p className="td-msg-body">{message.body}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </div>
+      <ChannelHistory
+        key={`${user?.id ?? 'anonymous'}:${channel.id}:${history.readState === null ? 'nonmember' : 'member'}`}
+        initialPage={history}
+        scope={{ slug: project.slug, channelId: channel.id, expectedActorId: user?.id ?? null }}
+        readAction={readChannelHistoryAction}
+        acknowledgeAction={acknowledgeChannelReadAction}
+        canWrite={canWrite}
+      />
       {canWrite && !needsUsername ? (
         <Composer action={sendAction} channelId={channel.id} channelName={channel.name} slug={project.slug} />
       ) : (
@@ -101,8 +75,8 @@ export default async function ChannelPage({
           <div className="td-notice">
             {needsUsername ? (
               <p><Link href={authReturnEntry('/auth/onboarding', destination)}>Choose your username</Link> before joining this conversation.</p>
-            ) : membership ? (
-              <p>Your role ({humanize(membership.role)}) can read this conversation but not post.</p>
+            ) : viewerMembershipRole ? (
+              <p>Your role ({humanize(viewerMembershipRole)}) can read this conversation but not post.</p>
             ) : user ? (
               <>
                 Join {project.name} to write in #{channel.name}. Membership is free.{' '}

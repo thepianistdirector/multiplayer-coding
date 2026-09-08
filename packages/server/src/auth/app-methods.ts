@@ -1,3 +1,5 @@
+import { insertChannelHistoryMember, removeChannelHistoryMember } from '../channel-history-file-state.js';
+import { withTaskPublicationWrite } from '../task-publication-file-persistence.js';
 import { loadConfig } from '@multiplayer/config';
 import {
   assertExternalBuilderQuota,
@@ -1260,7 +1262,7 @@ export async function joinProjectByLink(
       sponsored: false,
       createdAt: now(),
     };
-    app.db.projectMembers.push(member);
+    insertChannelHistoryMember(app.db, member);
   }
   terminalizePendingJoinRequest(app, project.id, userId, userId);
   return { member: { ...member }, projectSlug: project.slug };
@@ -1390,7 +1392,7 @@ async function decideJoinRequest(
       (item) => item.projectId === request.projectId && item.userId === request.userId,
     );
     if (!existing) {
-      app.db.projectMembers.push({
+      insertChannelHistoryMember(app.db, {
         projectId: request.projectId,
         userId: request.userId,
         role: 'MEMBER',
@@ -1487,6 +1489,7 @@ export async function removeMember(
   projectId: string,
   userId: string,
 ): Promise<void> {
+  return withTaskPublicationWrite(app, async () => {
   const actor = liveSession(app, sessionToken);
   const project = requireProject(app, projectId);
   // Authorization gates run before any membership/owner disclosure so an
@@ -1502,7 +1505,8 @@ export async function removeMember(
   if (project.ownerUserId === userId) {
     throw new DomainError('INVALID_STATE', 'Cannot remove the project owner');
   }
-  app.db.projectMembers.splice(memberIndex, 1);
+  removeChannelHistoryMember(app.db, memberIndex);
+  });
 }
 
 export function isLiveInviteForAccess(
