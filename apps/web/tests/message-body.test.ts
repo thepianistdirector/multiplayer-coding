@@ -21,8 +21,8 @@ describe('literal message text with saved mentions', () => {
     const body = '👋  (@AlIce),\r\n\t@alice & @bob_2!  ';
     const html = render(body, [occurrence(body, '@AlIce'), occurrence(body, '@alice'), occurrence(body, '@bob_2')]);
     expect(withoutLinks(html)).toBe(literal(body));
-    expect(html.match(/href="\/u\/alice"/g)).toHaveLength(2);
-    expect(html).toContain('href="/u/bob_2"');
+    expect(html.match(/href="\/u\/alice\?userId=user-alice"/g)).toHaveLength(2);
+    expect(html).toContain('href="/u/bob_2?userId=user-bob_2"');
     expect(html).toContain('>@AlIce</a>');
     expect(html.match(/<a\b/g)).toHaveLength(3);
   });
@@ -42,12 +42,13 @@ describe('literal message text with saved mentions', () => {
     expect(withoutLinks(html)).toBe(literal(body));
     expect(html).not.toContain('<img');
     expect(html).not.toContain('<script');
-    expect(html).toContain('href="/u/alice"');
+    expect(html).toContain('href="/u/alice?userId=user-alice"');
   });
 
   it.each([
     { start: -1 }, { start: 0.5 }, { end: 100 }, { end: 2 },
     { username: 'other' }, { username: '../admin' }, { username: 'Alice' },
+    { userId: '' }, { userId: ' ' }, { userId: '\0' }, { userId: 'x'.repeat(301) },
   ])('retains the entire body without a wrong link for malformed/stale projection %j', (change) => {
     const body = 'Hi @alice';
     expect(render(body, [{ ...occurrence(body, '@alice'), ...change }])).toBe(literal(body));
@@ -58,5 +59,12 @@ describe('literal message text with saved mentions', () => {
     const alice = occurrence(body, '@alice'), bob = occurrence(body, '@bob_2');
     expect(render(body, [alice, alice])).toBe(literal(body));
     expect(render(body, [bob, alice])).toBe(literal(body));
+  });
+
+  it('binds the saved account identity without interpreting it as URL syntax', () => {
+    const body = '@alice';
+    const html = render(body, [{ ...occurrence(body, body), userId: 'account/?other=yes&old=1' }]);
+    expect(html).toContain('href="/u/alice?userId=account%2F%3Fother%3Dyes%26old%3D1"');
+    expect(withoutLinks(html)).toBe(literal(body));
   });
 });

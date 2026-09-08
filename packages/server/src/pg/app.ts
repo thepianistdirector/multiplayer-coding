@@ -594,8 +594,8 @@ export class PgApp implements AppContract, TrustedSeeding {
     return identity.updateProfile(this.ctx(), actorId, input, expected);
   }
 
-  getPublicProfile(username: string) {
-    return identity.getPublicProfile(this.ctx(), username);
+  getPublicProfile(username: string, expectedUserId?: string) {
+    return identity.getPublicProfile(this.ctx(), username, expectedUserId);
   }
   loadProjectWorkspace(projectSlug: string, viewerId: string | null) {
     return identity.loadProjectWorkspace(this.ctx(), projectSlug, viewerId);

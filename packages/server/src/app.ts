@@ -2026,8 +2026,8 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return updateProfile(this, actorId, input, expected);
   }
 
-  getPublicProfile(username: string) {
-    return queries.getPublicProfile(this, username);
+  getPublicProfile(username: string, expectedUserId?: string) {
+    return queries.getPublicProfile(this, username, expectedUserId);
   }
   loadProjectWorkspace(projectSlug: string, viewerId: string | null) {
     return queries.loadProjectWorkspace(this, projectSlug, viewerId);

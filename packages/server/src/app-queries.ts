@@ -210,9 +210,12 @@ export async function listPersonalRunners(
 export async function getPublicProfile(
   app: MultiplayerApp,
   username: string,
+  expectedUserId?: string,
 ): Promise<PublicProfileView> {
   const user = app.db.users.find((item) => item.username === username);
-  if (!user) throw new DomainError('NOT_FOUND', 'User not found');
+  if (!user || (expectedUserId !== undefined && user.id !== expectedUserId)) {
+    throw new DomainError('NOT_FOUND', 'User not found');
+  }
   const details = app.db.profileDetails.find(row => row.userId === user.id);
   const parsed = parseProfileDetailsPatch({ skills: details?.skills ?? [], links: details?.links ?? [] });
   return {

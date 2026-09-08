@@ -21,6 +21,10 @@ export function MessageBody({
       mention.start < previousEnd ||
       mention.end <= mention.start ||
       mention.end > body.length ||
+      typeof mention.userId !== 'string' ||
+      !mention.userId.trim() ||
+      mention.userId.length > 300 ||
+      mention.userId.includes('\0') ||
       !CANONICAL_USERNAME.test(mention.username) ||
       body.slice(mention.start, mention.end).toLowerCase() !== `@${mention.username}`
     ) {
@@ -39,7 +43,7 @@ export function MessageBody({
         return (
           <Fragment key={`${mention.start}:${mention.userId}`}>
             {before}
-            <Link className="td-link" href={`/u/${encodeURIComponent(mention.username)}`} prefetch={false}>
+            <Link className="td-link" href={`/u/${encodeURIComponent(mention.username)}?userId=${encodeURIComponent(mention.userId)}`} prefetch={false}>
               {label}
             </Link>
           </Fragment>

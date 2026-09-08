@@ -425,11 +425,16 @@ export async function listActorOrganizations(ctx: PgContext, userId: string): Pr
 export async function getPublicProfile(
   ctx: PgContext,
   username: string,
+  expectedUserId?: string,
 ): Promise<PublicProfileView> {
-  return withActor(ctx.pool, null, (tx) => publicProfile(tx, username));
+  return withActor(ctx.pool, null, (tx) => publicProfile(tx, username, expectedUserId));
 }
 
-async function publicProfile(tx: PoolClient, username: string): Promise<PublicProfileView> {
+async function publicProfile(
+  tx: PoolClient,
+  username: string,
+  expectedUserId?: string,
+): Promise<PublicProfileView> {
   const result = await tx.query<{
     id: string;
     username: string;
@@ -444,7 +449,9 @@ async function publicProfile(tx: PoolClient, username: string): Promise<PublicPr
     [username],
   );
   const row = result.rows[0];
-  if (!row) throw new DomainError('NOT_FOUND', 'User not found');
+  if (!row || (expectedUserId !== undefined && row.id !== expectedUserId)) {
+    throw new DomainError('NOT_FOUND', 'User not found');
+  }
   const supplied = parseProfileDetailsPatch({ skills: row.skills, links: row.links });
   const viewer = await viewerPg(tx, null);
   const owned = await tx.query(
