@@ -146,7 +146,7 @@ export function TaskPlanningRequirementsView({
             </div>
             <div>
               <dt className="inline font-medium">Fallback: </dt>
-              <dd className="inline">{models.fallback ? <Choice choice={models.fallback} /> : 'none chosen'}</dd>
+              <dd className="inline">{models.fallback ? <Choice choice={models.fallback} /> : 'none'}</dd>
             </div>
             <div>
               <dt className="font-medium">Allowed</dt>
@@ -273,7 +273,7 @@ export function TaskPlanningRequirementsView({
             })}
           </ul>
         ) : (
-          <p className="td-muted">No skills saved.</p>
+          <p className="td-muted">No mandatory skills.</p>
         )}
       </Part>
     </div>

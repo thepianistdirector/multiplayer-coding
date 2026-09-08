@@ -98,6 +98,19 @@ function context(input = draft()): TaskPlanningCompletenessContext {
 const incomplete = (input: TaskPlanningRequirements | null, ctx = context()) =>
   taskPlanningCompleteness(input, ctx).issues.map((issue) => `${issue.path}:${issue.code}`);
 
+function explicitNone() {
+  const input = draft();
+  const primary = { provider: 'openai', model: 'gpt-6-astra', effort: 'high' as const };
+  input.models = { recommended: primary, fallback: null, allowed: [primary] };
+  input.requiredSkills = [];
+  const ctx = context(input);
+  ctx.modelRequirement = {
+    allowed: [{ provider: primary.provider, model: primary.model, minEffort: primary.effort }],
+    note: 'Astra only; no fallback or mandatory skills.',
+  };
+  return { input, ctx };
+}
+
 describe('ordinary task planning requirements', () => {
   it('accepts null and structurally incomplete drafts without defaults or inventing complete readiness', () => {
     expect(parseTaskPlanningRequirements(null)).toBeNull();
@@ -115,7 +128,8 @@ describe('ordinary task planning requirements', () => {
       status: 'INCOMPLETE',
       issues: expect.arrayContaining([
         expect.objectContaining({ path: 'repository' }),
-        expect.objectContaining({ path: 'requiredSkills' }),
+        expect.objectContaining({ path: 'models.allowed' }),
+        expect.objectContaining({ path: 'models.recommended' }),
       ]),
     });
     expect(incomplete(null)).toContain('planningRequirements:MISSING');
@@ -128,6 +142,52 @@ describe('ordinary task planning requirements', () => {
       acceptanceWorkflow: [],
       requiredSkills: [],
     });
+  });
+  it('accepts an explicit single-model policy with no fallback or mandatory skills unchanged', () => {
+    const { input, ctx } = explicitNone();
+    const before = structuredClone({ input, ctx });
+    expect(parseTaskPlanningRequirements(JSON.parse(JSON.stringify(input)))).toEqual(input);
+    expect(taskPlanningCompleteness(input, ctx)).toEqual({ status: 'COMPLETE', issues: [] });
+    expect({ input, ctx }).toEqual(before);
+  });
+  it('keeps absent models, recommendations, allowed choices and model requirements incomplete', () => {
+    const { input, ctx } = explicitNone();
+    input.models = null;
+    expect(incomplete(input, ctx)).toEqual(['models.allowed:MISSING', 'models.recommended:MISSING']);
+    input.models = { recommended: null, fallback: null, allowed: [] };
+    expect(incomplete(input, ctx)).toEqual(expect.arrayContaining([
+      'models.allowed:MISSING', 'models.recommended:MISSING',
+    ]));
+    const valid = explicitNone();
+    valid.ctx.modelRequirement = null;
+    expect(incomplete(valid.input, valid.ctx)).toEqual(['modelRequirement:MISSING']);
+  });
+  it('keeps repository and every listed skill observation mandatory with an explicit absent fallback', () => {
+    const { input, ctx } = explicitNone();
+    ctx.sourceEvidence!.repository = null;
+    expect(incomplete(input, ctx)).toEqual(['repository:NOT_OBSERVED']);
+    input.requiredSkills = draft().requiredSkills;
+    expect(incomplete(input, ctx)).toEqual([
+      'repository:NOT_OBSERVED', 'requiredSkills[0]:NOT_OBSERVED',
+    ]);
+  });
+  it('still rejects the recommended model as its own specified fallback', () => {
+    const { input, ctx } = explicitNone();
+    input.models!.fallback = input.models!.recommended;
+    expect(incomplete(input, ctx)).toEqual(['models.fallback:SAME_MODEL']);
+  });
+  it.each([
+    (input: TaskPlanningRequirements) => Reflect.deleteProperty(input.models!, 'fallback'),
+    (input: TaskPlanningRequirements) => Object.assign(input.models!, { fallback: 'none' }),
+    (input: TaskPlanningRequirements) => Object.assign(input.models!, { fallbackReason: 'None' }),
+    (input: TaskPlanningRequirements) => Reflect.deleteProperty(input, 'requiredSkills'),
+    (input: TaskPlanningRequirements) => Object.assign(input, { requiredSkills: null }),
+  ])('does not interpret malformed or omitted fields as an explicit none choice %#', (mutate) => {
+    const { input } = explicitNone();
+    mutate(input);
+    expect(() => parseTaskPlanningRequirements(input)).toThrowError(
+      expect.objectContaining({ code: 'INVALID_INPUT' }),
+    );
   });
   it('preserves text, array order, null and caller objects exactly while returning an independent parsed value', () => {
     const input = draft();
