@@ -20,6 +20,7 @@ export interface MessageThreadPage extends ScopedChannelMetadata {
   replies: ChannelHistoryMessage[];
   summary: MessageThreadSummary;
   canReply: boolean;
+  canReact: boolean;
   canSubscribe: boolean;
   reactionStates: MessageReactionState[];
   arrivalCeiling: number;

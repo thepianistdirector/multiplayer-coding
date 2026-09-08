@@ -203,6 +203,59 @@ describe('scoped threads and explicit subscriptions', () => {
     await expect(reply()).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect((await subscribe('member')).viewerSubscribed).toBe(true);
   });
+  it('keeps reactions available to unclaimed members independently of reply eligibility', async () => {
+    const target = await reply('Existing reply', 'unclaimed-reaction-target', 'owner');
+    if (app instanceof MultiplayerApp)
+      app.db.users.find((user) => user.id === 'member')!.usernameClaimedAt = null;
+    else
+      await ownerTestPool()!.query("UPDATE users SET username_claimed_at=NULL WHERE id='member'");
+    expect(await read('member')).toMatchObject({
+      canReply: false,
+      canReact: true,
+      canSubscribe: true,
+    });
+    expect((await app.readChannelHistory(project.slug, channel, 'member')).canReact).toBe(true);
+    await expect(reply('Still cannot reply', 'unclaimed-reply')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    for (const messageId of [root.id, target.id]) {
+      const state = await app.setMessageReaction(
+        'member',
+        project.slug,
+        channel,
+        messageId,
+        'like',
+        true,
+      );
+      expect(state.reactions.find((reaction) => reaction.key === 'like')).toEqual({
+        key: 'like',
+        count: 1,
+        viewerReacted: true,
+      });
+    }
+    const updated = await read('member');
+    for (const messageId of [root.id, target.id])
+      expect(
+        updated.reactionStates
+          .find((state) => state.messageId === messageId)
+          ?.reactions.find((reaction) => reaction.key === 'like'),
+      ).toEqual({ key: 'like', count: 1, viewerReacted: true });
+    for (const viewer of ['observer', 'outsider']) {
+      expect(await read(viewer)).toMatchObject({
+        canReply: false,
+        canReact: false,
+        canSubscribe: viewer === 'observer',
+      });
+      await expect(
+        app.setMessageReaction(viewer, project.slug, channel, target.id, 'like', true),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    }
+    expect(await read(null)).toMatchObject({
+      canReply: false,
+      canReact: false,
+      canSubscribe: false,
+    });
+  });
   it('requires current project membership even when organization roles grant channel.write', async () => {
     const org = await app.createOrganization('owner', { name: 'Thread org', slug: 'thread-org' });
     if (app instanceof MultiplayerApp) {

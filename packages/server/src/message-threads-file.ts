@@ -93,14 +93,15 @@ export async function readMessageThread(
       app.db.users.find((u) => u.id === m.authorUserId)?.displayName ?? m.authorType,
     arrivalPosition: positions.get(m.id)!,
   });
+  const viewerCanReact = canReactFile(app.db, metadata.project, viewer);
   return {
     ...metadata,
     root: map(root),
     replies: page.map(map),
     summary: threadSummariesFile(app.db, [root.id], viewer)[0]!,
     canReply:
-      canReactFile(app.db, metadata.project, viewer) &&
-      app.db.users.some((u) => u.id === viewer && u.usernameClaimedAt != null),
+      viewerCanReact && app.db.users.some((u) => u.id === viewer && u.usernameClaimedAt != null),
+    canReact: viewerCanReact,
     canSubscribe: metadata.viewerMembershipRole !== null,
     reactionStates: reactionStatesFile(app.db, [root.id, ...page.map((m) => m.id)], viewer),
     arrivalCeiling: ceiling,

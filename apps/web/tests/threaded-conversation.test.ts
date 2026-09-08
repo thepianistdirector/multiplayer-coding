@@ -51,8 +51,13 @@ async function fixture(): Promise<MessageThreadPage> {
       viewerSubscribed: false,
     },
     canReply: true,
+    canReact: true,
     canSubscribe: true,
-    reactionStates: [],
+    reactionStates: ['msg_root', 'msg_reply'].map((messageId) => ({
+      messageId,
+      version: 0,
+      reactions: [],
+    })),
     arrivalCeiling: 27,
     hasOlder: true,
     olderCursor: 'thread-older',
@@ -114,17 +119,20 @@ describe('thread context and route rendering', () => {
   it('lets a read-only member subscribe without presenting reply controls', async () => {
     const page = await fixture();
     page.canReply = false;
+    page.canReact = false;
     page.viewerMembershipRole = 'OBSERVER';
     page.summary.viewerSubscribed = true;
     const html = render(page);
     expect(html).toContain('Unsubscribe');
     expect(html).not.toContain('<textarea');
+    expect(html).not.toContain('aria-label="Add reaction"');
     expect(html).toContain('Replies from others notify you in Inbox.');
   });
 
   it('keeps public anonymous reads free of personal mutation controls', async () => {
     const page = await fixture();
     page.canReply = false;
+    page.canReact = false;
     page.canSubscribe = false;
     page.viewerMembershipRole = null;
     const html = render(page, null);
@@ -132,6 +140,17 @@ describe('thread context and route rendering', () => {
     expect(html).not.toContain('>Subscribe<');
     expect(html).not.toContain('<textarea');
     expect(html).toContain('Join to reply.');
+  });
+
+  it('allows reactions for an unclaimed member while replies remain unavailable', async () => {
+    const page = await fixture();
+    page.canReply = false;
+    page.canReact = true;
+    fake.actor = { id: 'alice', usernameClaimedAt: null };
+    const html = render(page);
+    expect(html).not.toContain('<textarea');
+    expect(html.match(/aria-label="Add reaction"/g)).toHaveLength(2);
+    expect(html).toContain('>Subscribe<');
   });
 
   it('passes a notification reply location to the scoped authoritative query', async () => {

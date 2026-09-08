@@ -221,7 +221,7 @@ export function ThreadedConversation({
               initialState={reactions}
               scope={reactionScope}
               presets={reactionPresets}
-              canReact={page.canReply}
+              canReact={page.canReact}
               authorName={row.authorDisplayName}
               action={reactionAction}
             />

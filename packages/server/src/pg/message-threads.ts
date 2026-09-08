@@ -160,14 +160,14 @@ export function readMessageThread(
       'SELECT username_claimed_at FROM lookup_user_for_actor($1,false)',
       [viewer],
     );
+    const viewerCanReact = await canReact(tx, root.projectId, viewer);
     return {
       ...scoped,
       root: map(root, rootArrival),
       replies: page.map((m) => map(m, m.arrivalPosition)),
       summary: (await threadSummaries(tx, root.projectId, root.channelId, [root.id], viewer))[0]!,
-      canReply:
-        (await canReact(tx, root.projectId, viewer)) &&
-        claimed.rows[0]?.username_claimed_at != null,
+      canReply: viewerCanReact && claimed.rows[0]?.username_claimed_at != null,
+      canReact: viewerCanReact,
       canSubscribe: scoped.viewerMembershipRole !== null,
       reactionStates: [
         ...(await reactionStates(tx, root.projectId, root.channelId, [root.id], viewer)),
