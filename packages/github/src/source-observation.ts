@@ -252,8 +252,10 @@ function createSourceObserver(
         )
           return null;
         if (head.sha.toLowerCase() !== normalizedSha) {
+          // GitHub includes comparison-wide file patches only on page 1. Page 2
+          // retains ancestry facts even when a one-commit comparison has no rows.
           const comparison = await json(
-            `${api}/compare/${normalizedSha}...${head.sha.toLowerCase()}?per_page=1`,
+            `${api}/compare/${normalizedSha}...${head.sha.toLowerCase()}?per_page=1&page=2`,
             token,
           );
           if (
