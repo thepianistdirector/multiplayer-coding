@@ -1,5 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
+import { MESSAGE_REACTION_PRESETS } from '@multiplayer/server';
+import { setMessageReactionAction } from './reaction-actions';
 import { isDomainError } from '@multiplayer/domain';
 import { authReturnEntry } from '../../../../../lib/auth-return';
 import { SubmitButton } from '../../../../../components/tanduna/SubmitButton';
@@ -66,6 +68,8 @@ export default async function ChannelPage({
         scope={{ slug: project.slug, channelId: channel.id, expectedActorId: user?.id ?? null }}
         readAction={readChannelHistoryAction}
         acknowledgeAction={acknowledgeChannelReadAction}
+        reactionAction={setMessageReactionAction}
+        reactionPresets={MESSAGE_REACTION_PRESETS}
         canWrite={canWrite}
       />
       {canWrite && !needsUsername ? (

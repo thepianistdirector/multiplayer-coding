@@ -1,3 +1,4 @@
+import { canReactFile, reactionStatesFile } from './message-reactions.js';
 import { DomainError } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
 import type { Message, Project } from './models.js';
@@ -150,6 +151,8 @@ export async function readChannelHistory(
     order: 'oldest_first',
     arrivalCeiling: ceiling,
     readState: state,
+    reactionStates: reactionStatesFile(app.db, page.map(row => row.id), viewer),
+    canReact: canReactFile(app.db, metadata.project, viewer),
     ...historyNavigation(
       channelId,
       ceiling,

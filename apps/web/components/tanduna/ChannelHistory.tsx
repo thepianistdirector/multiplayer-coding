@@ -8,6 +8,8 @@ import type {
   ChannelHistoryScope,
   ReadChannelHistoryAction,
 } from '../../lib/channel-history';
+import type { ReactionPreset, SetMessageReactionAction } from '../../lib/message-reactions';
+import { MessageReactions } from './MessageReactions';
 import { Avatar } from './Avatar';
 import { Empty } from './Empty';
 import { MessageTime, messageTimestamp } from './MessageTime';
@@ -168,12 +170,16 @@ export function ChannelHistory({
   scope,
   readAction,
   acknowledgeAction,
+  reactionAction,
+  reactionPresets,
   canWrite,
 }: {
   initialPage: ChannelHistoryPage;
   scope: ChannelHistoryScope;
   readAction: ReadChannelHistoryAction;
   acknowledgeAction: AcknowledgeChannelReadAction;
+  reactionAction: SetMessageReactionAction;
+  reactionPresets: readonly ReactionPreset[];
   canWrite: boolean;
 }) {
   const scopeKey = JSON.stringify([scope.slug, scope.channelId, scope.expectedActorId]);
@@ -459,11 +465,14 @@ export function ChannelHistory({
     let best: { id: string; position: number } | null = null;
     for (const el of intersectingRef.current) {
       if (!(el instanceof HTMLElement) || !el.isConnected) continue;
-      const rect = el.getBoundingClientRect();
+      // Reaching reaction controls below a long message does not mean its body was seen.
+      const body = el.querySelector<HTMLElement>('[data-history-body]');
+      if (!body) continue;
+      const rect = body.getBoundingClientRect();
       if (rect.height <= 0) continue;
       const visible = Math.min(rect.bottom, bottom) - Math.max(rect.top, top);
       if (visible < Math.min(rect.height, MIN_VISIBLE_PX)) continue;
-      if (!rowIsUnoccluded(el, rect, top, bottom)) continue;
+      if (!rowIsUnoccluded(body, rect, top, bottom)) continue;
       const position = Number(el.dataset.position);
       const id = el.dataset.id;
       if (!Number.isSafeInteger(position) || !id) continue;
@@ -613,6 +622,7 @@ export function ChannelHistory({
         <ol ref={listRef} className="td-thread td-history-list" aria-label={`Messages in #${channelName}`}>
           {messages.map((message) => {
             const at = messageTimestamp(message);
+            const reactions = page.reactionStates.find((state) => state.messageId === message.id);
             return (
               <Fragment key={message.id}>
                 {message.id === markerId ? (
@@ -633,7 +643,18 @@ export function ChannelHistory({
                       {message.authorType !== 'HUMAN' ? <Tag tone="muted">{humanize(message.authorType)}</Tag> : null}
                       {at !== null ? <MessageTime at={at} /> : null}
                     </div>
-                    <p className="td-msg-body">{message.body}</p>
+                    <p className="td-msg-body" data-history-body="">{message.body}</p>
+                    {reactions ? (
+                      <MessageReactions
+                        key={`${scopeKey}:${message.id}`}
+                        initialState={reactions}
+                        scope={scope}
+                        presets={reactionPresets}
+                        canReact={page.canReact}
+                        authorName={message.authorDisplayName}
+                        action={reactionAction}
+                      />
+                    ) : null}
                   </div>
                 </li>
               </Fragment>

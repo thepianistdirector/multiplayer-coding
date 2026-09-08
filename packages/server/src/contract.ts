@@ -1,3 +1,4 @@
+import type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
 import type { ScopedChannelMetadata, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
 import type { ProjectProgress, ConfirmProjectProgressBaselineResult } from './project-progress.js';
 import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, TaskQuestionView, TaskQuestionDecisionView, QuestionPage, QuestionPageQuery } from './task-questions.js';
@@ -514,6 +515,7 @@ export interface AppContract {
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest): Promise<ProjectTaskPage>;
   listProjectTasks(projectSlug: string, viewerId: string | null): Promise<ProjectTaskListView>;
   getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null): Promise<ScopedChannelMetadata>;
+  setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean): Promise<MessageReactionState>;
   readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery): Promise<ChannelHistoryPage>;
   advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string): Promise<ChannelReadState>;
   listChannelUnread(slug: string, viewerId: string | null): Promise<ChannelUnreadList>;
