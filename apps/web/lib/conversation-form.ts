@@ -12,7 +12,7 @@
 export type ComposerState =
   | { status: 'idle' }
   | { status: 'saved'; id: string; body: string }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; retryWithNewNonce?: boolean };
 
 export type SavedDraftResolution = 'clear' | 'keep-earlier-saved';
 
@@ -22,7 +22,10 @@ export function isBlankDraft(body: string): boolean {
 }
 
 /** The composer fields as submitted. The body is passed through untouched; the nonce is optional. */
-export function readComposerFields(formData: FormData): { body: string; nonce: string | undefined } {
+export function readComposerFields(formData: FormData): {
+  body: string;
+  nonce: string | undefined;
+} {
   const body = formData.get('body');
   const nonce = formData.get('nonce');
   const nonceText = typeof nonce === 'string' ? nonce.trim() : '';
@@ -48,13 +51,16 @@ export function normalizeLineEndings(text: string): string {
  * then is lost, and the caller explains what happened.
  */
 export function resolveSavedDraft(savedBody: string, currentDraft: string): SavedDraftResolution {
-  return normalizeLineEndings(savedBody) === normalizeLineEndings(currentDraft) ? 'clear' : 'keep-earlier-saved';
+  return normalizeLineEndings(savedBody) === normalizeLineEndings(currentDraft)
+    ? 'clear'
+    : 'keep-earlier-saved';
 }
 
 /** Client-side retry nonce, unique enough within one channel. */
 export function makeNonce(): string {
   const cryptoObject = globalThis.crypto;
-  if (cryptoObject && typeof cryptoObject.randomUUID === 'function') return `web-${cryptoObject.randomUUID()}`;
+  if (cryptoObject && typeof cryptoObject.randomUUID === 'function')
+    return `web-${cryptoObject.randomUUID()}`;
   return `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
@@ -71,7 +77,9 @@ const FRAMEWORK_DIGESTS = ['NEXT_REDIRECT', 'NEXT_NOT_FOUND', 'NEXT_HTTP_ERROR_F
 export function isFrameworkControlError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const digest = (error as { digest?: unknown }).digest;
-  return typeof digest === 'string' && FRAMEWORK_DIGESTS.some((prefix) => digest.startsWith(prefix));
+  return (
+    typeof digest === 'string' && FRAMEWORK_DIGESTS.some((prefix) => digest.startsWith(prefix))
+  );
 }
 
 export type FormAction<S> = (state: S, formData: FormData) => Promise<S>;

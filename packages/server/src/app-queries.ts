@@ -1,3 +1,4 @@
+import { getScopedChannelMetadata } from './channel-history-file.js';
 import { parseProfileDetailsPatch } from './profile-details.js';
 import { canReadTaskPublication, getTaskPublicationSummary, publicationForProposal, publicationHasProviderPass, requireProposalPublicationVisible, requireTaskPublicationVisible } from './task-publications.js';
 import {
@@ -288,13 +289,9 @@ export async function getScopedChannel(
   channelId: string,
   viewerId: string | null,
 ): Promise<ScopedChannelView> {
-  const project = await app.getPublicProject(projectSlug, viewerId);
-  const channel = app.db.channels.find(
-    (item) => item.id === channelId && item.projectId === project.id,
-  );
-  if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
+  const {project,channel}=await getScopedChannelMetadata(app,projectSlug,channelId,viewerId);
   const messages = app.db.messages
-    .filter((message) => message.channelId === channel.id)
+    .filter((message) => message.projectId === project.id && message.channelId === channel.id && !message.threadRootId && message.deletedAt === null)
     .map((message) => ({
       id: message.id,
       body: message.body,

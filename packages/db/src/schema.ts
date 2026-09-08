@@ -259,10 +259,31 @@ export const messages = pgTable(
     createdAt: epochMs('created_at').notNull(),
     deletedAt: epochMs('deleted_at'),
     nonce: text('nonce').notNull(),
+    threadRootId: text('thread_root_id'),
     arrivalPosition: epochMs('arrival_position').notNull(),
   },
   (table) => [
     unique('messages_reaction_scope_unique').on(table.id, table.projectId, table.channelId),
+    foreignKey({
+      name: 'messages_thread_scope_fk',
+      columns: [table.threadRootId, table.projectId, table.channelId],
+      foreignColumns: [table.id, table.projectId, table.channelId],
+    }).onDelete('cascade'),
+    index('messages_thread_page')
+      .on(
+        table.projectId,
+        table.channelId,
+        table.threadRootId,
+        table.createdAt,
+        sql`${table.id} COLLATE "C"`,
+      )
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('messages_root_arrival')
+      .on(table.projectId, table.channelId, table.arrivalPosition)
+      .where(sql`${table.deletedAt} IS NULL AND ${table.threadRootId} IS NULL`),
+    index('messages_root_page')
+      .on(table.projectId, table.channelId, table.createdAt, sql`${table.id} COLLATE "C"`)
+      .where(sql`${table.deletedAt} IS NULL AND ${table.threadRootId} IS NULL`),
     uniqueIndex('messages_project_arrival_unique').on(table.projectId, table.arrivalPosition),
     index('messages_history_page')
       .on(table.projectId, table.channelId, table.createdAt, sql`${table.id} COLLATE "C"`)
@@ -274,6 +295,27 @@ export const messages = pgTable(
       'messages_arrival_position_check',
       sql`${table.arrivalPosition} BETWEEN 1 AND 9007199254740991`,
     ),
+  ],
+);
+
+export const threadSubscriptions = pgTable(
+  'thread_subscriptions',
+  {
+    rootMessageId: text('root_message_id').notNull(),
+    projectId: text('project_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    userId: text('user_id').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.rootMessageId, table.userId] }),
+    foreignKey({
+      columns: [table.rootMessageId, table.projectId, table.channelId],
+      foreignColumns: [messages.id, messages.projectId, messages.channelId],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.projectId, table.userId],
+      foreignColumns: [projectMembers.projectId, projectMembers.userId],
+    }).onDelete('cascade'),
   ],
 );
 
@@ -810,12 +852,20 @@ export const notifications = pgTable(
     body: text('body').notNull(),
     read: boolean('read').notNull().default(false),
     category: text('category'),
+    replyMessageId: text('reply_message_id').references(() => messages.id, { onDelete: 'cascade' }),
     targetUrl: text('target_url'),
     readAt: epochMs('read_at'),
     archivedAt: epochMs('archived_at'),
     createdAt: epochMs('created_at').notNull(),
   },
   (table) => [
+    uniqueIndex('notifications_reply_recipient')
+      .on(table.replyMessageId, table.userId)
+      .where(sql`${table.replyMessageId} IS NOT NULL`),
+    check(
+      'notifications_reply_category',
+      sql`${table.replyMessageId} IS NULL OR ${table.category} IS NOT DISTINCT FROM 'REPLY'`,
+    ),
     index('notifications_inbox_order_idx').on(
       table.userId,
       table.createdAt.desc(),
@@ -1114,6 +1164,7 @@ export const schema = {
   follows,
   channels,
   messages,
+  threadSubscriptions,
   messageReactions,
   messageReactionVersions,
   projectMessageCounters,
@@ -1178,6 +1229,7 @@ export const TENANT_TABLES = [
   'follows',
   'channels',
   'messages',
+  'thread_subscriptions',
   'project_message_counters',
   'channel_read_states',
   'message_reactions',

@@ -1,3 +1,4 @@
+import { isLiveThreadMessage } from './message-threads.js';
 import {
   DomainError,
   capabilitiesForProjectRole,
@@ -53,6 +54,7 @@ export function reactionStatesFile(
   messageIds: string[],
   viewer: string | null,
 ): MessageReactionState[] {
+  if(messageIds.some(id=>!db.messages.some(m=>m.id===id && isLiveThreadMessage(db,m)))) throw new DomainError('NOT_FOUND','Message not found');
   const selected = new Set(messageIds);
   const rows = db.messageReactions.filter((r) => selected.has(r.messageId));
   return messageIds.map((messageId) => ({

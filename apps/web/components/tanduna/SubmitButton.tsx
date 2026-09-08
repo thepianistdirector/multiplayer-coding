@@ -14,6 +14,7 @@ export function SubmitButton({
   className = 'td-btn td-btn-primary',
   name,
   value,
+  disabled = false,
 }: {
   children: ReactNode;
   pendingLabel?: string;
@@ -21,11 +22,18 @@ export function SubmitButton({
   /** Optional submitter name/value, so one form can carry several intents. */
   name?: string;
   value?: string;
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   return (
     <>
-      <button type="submit" className={className} disabled={pending} name={name} value={value}>
+      <button
+        type="submit"
+        className={className}
+        disabled={pending || disabled}
+        name={name}
+        value={value}
+      >
         {pending ? pendingLabel : children}
       </button>
       <span role="status" aria-live="polite" className="sr-only">

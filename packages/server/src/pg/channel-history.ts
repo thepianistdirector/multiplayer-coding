@@ -1,3 +1,4 @@
+import { threadSummaries } from './message-threads.js';
 import { reactionStates, canReact } from './message-reactions.js';
 import { DomainError, type ProjectRole } from '@multiplayer/domain';
 import {
@@ -15,7 +16,7 @@ import {
 import { loadPublicProfiles, loadVisibleProjectBySlug } from './authz.js';
 import { withActor, type PgContext, type PoolClient } from './client.js';
 
-async function snapshot<T>(
+export async function snapshot<T>(
   ctx: PgContext,
   viewer: string | null,
   operation: (tx: PoolClient) => Promise<T>,
@@ -40,7 +41,7 @@ function safeNumber(value: unknown): number {
     throw new DomainError('INVALID_STATE', 'Invalid channel history position');
   return parsed;
 }
-async function metadata(
+export async function metadata(
   tx: PoolClient,
   slug: string,
   channelId: string,
@@ -94,13 +95,13 @@ async function unreadRows(
     LEFT JOIN channel_read_states s ON s.project_id=c.project_id AND s.channel_id=c.id AND s.user_id=pm.user_id
     CROSS JOIN LATERAL (
       SELECT count(*) AS unread_count FROM messages m
-      WHERE pm.user_id IS NOT NULL AND m.project_id=c.project_id AND m.channel_id=c.id AND m.deleted_at IS NULL
+      WHERE pm.user_id IS NOT NULL AND m.project_id=c.project_id AND m.channel_id=c.id AND m.thread_root_id IS NULL AND m.deleted_at IS NULL
        AND m.arrival_position>GREATEST(pm.message_join_position,COALESCE(s.read_through,0))
        AND m.author_user_id IS DISTINCT FROM $2::text
     ) tally
     LEFT JOIN LATERAL (
       SELECT m.id,m.created_at FROM messages m
-      WHERE pm.user_id IS NOT NULL AND m.project_id=c.project_id AND m.channel_id=c.id AND m.deleted_at IS NULL
+      WHERE pm.user_id IS NOT NULL AND m.project_id=c.project_id AND m.channel_id=c.id AND m.thread_root_id IS NULL AND m.deleted_at IS NULL
        AND m.arrival_position>GREATEST(pm.message_join_position,COALESCE(s.read_through,0))
        AND m.author_user_id IS DISTINCT FROM $2::text
       ORDER BY m.created_at,m.id COLLATE "C" LIMIT 1
@@ -146,7 +147,7 @@ export function readChannelHistory(
       ceiling = parsed.anchor?.ceiling ?? currentCeiling;
     if (parsed.anchor) {
       const saved = await tx.query<{ arrival_position: string }>(
-        'SELECT arrival_position FROM messages WHERE id=$1 AND project_id=$2 AND channel_id=$3 AND created_at=$4',
+        'SELECT arrival_position FROM messages WHERE id=$1 AND project_id=$2 AND channel_id=$3 AND created_at=$4 AND thread_root_id IS NULL',
         [parsed.anchor.id, scoped.project.id, channelId, parsed.anchor.createdAt],
       );
       if (
@@ -178,7 +179,7 @@ export function readChannelHistory(
     params.push(parsed.limit + 1);
     const result = await tx.query<HistoryRow>(
       `SELECT id,body,created_at,author_type,author_user_id,arrival_position FROM messages
-      WHERE project_id=$1 AND channel_id=$2 AND deleted_at IS NULL AND arrival_position<=$3
+      WHERE project_id=$1 AND channel_id=$2 AND thread_root_id IS NULL AND deleted_at IS NULL AND arrival_position<=$3
        ${predicate} ORDER BY created_at ${ascending ? 'ASC' : 'DESC'},id COLLATE "C" ${ascending ? 'ASC' : 'DESC'} LIMIT $${params.length}`,
       params,
     );
@@ -191,9 +192,9 @@ export function readChannelHistory(
       first && last
         ? await tx.query<{ older: boolean; newer: boolean }>(
             `SELECT
-      EXISTS(SELECT 1 FROM messages WHERE project_id=$1 AND channel_id=$2 AND deleted_at IS NULL AND arrival_position<=$3
+      EXISTS(SELECT 1 FROM messages WHERE project_id=$1 AND channel_id=$2 AND thread_root_id IS NULL AND deleted_at IS NULL AND arrival_position<=$3
        AND (created_at,id COLLATE "C")<($4::bigint,$5::text COLLATE "C")) AS older,
-      EXISTS(SELECT 1 FROM messages WHERE project_id=$1 AND channel_id=$2 AND deleted_at IS NULL AND arrival_position<=$3
+      EXISTS(SELECT 1 FROM messages WHERE project_id=$1 AND channel_id=$2 AND thread_root_id IS NULL AND deleted_at IS NULL AND arrival_position<=$3
        AND (created_at,id COLLATE "C")>($6::bigint,$7::text COLLATE "C")) AS newer`,
             [
               scoped.project.id,
@@ -213,6 +214,7 @@ export function readChannelHistory(
     return {
       ...scoped,
       order: 'oldest_first',
+      threadSummaries: await threadSummaries(tx,scoped.project.id,channelId,page.map(row=>row.id),viewer),
       arrivalCeiling: ceiling,
       readState: state(unread),
       reactionStates: await reactionStates(tx, scoped.project.id, channelId, page.map(row => row.id), viewer),

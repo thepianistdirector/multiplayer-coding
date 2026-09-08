@@ -1,7 +1,20 @@
 'use client';
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import type { ChannelHistoryPage, ChannelHistoryQuery, ChannelReadState } from '@multiplayer/server';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react';
+import Link from 'next/link';
+import type {
+  ChannelHistoryPage,
+  ChannelHistoryQuery,
+  ChannelReadState,
+} from '@multiplayer/server';
 import type {
   AcknowledgeChannelReadAction,
   ChannelHistoryResult,
@@ -10,6 +23,8 @@ import type {
 } from '../../lib/channel-history';
 import type { ReactionPreset, SetMessageReactionAction } from '../../lib/message-reactions';
 import { MessageReactions } from './MessageReactions';
+import { THREAD_SUMMARY_EVENT, type ThreadSummaryEvent } from '../../lib/message-threads';
+import threadStyles from './ThreadedConversation.module.css';
 import { Avatar } from './Avatar';
 import { Empty } from './Empty';
 import { MessageTime, messageTimestamp } from './MessageTime';
@@ -42,10 +57,17 @@ type HistoryWindow = {
 type NavError = { message: string; reload: boolean; retry: WindowMode };
 
 /** The control that started a pending navigation and whether the reader still owns it. */
-type NavAnchor = { el: HTMLElement; top: number; hadFocus: boolean; lost: boolean; detach: () => void };
+type NavAnchor = {
+  el: HTMLElement;
+  top: number;
+  hadFocus: boolean;
+  lost: boolean;
+  detach: () => void;
+};
 type AckNotice = { reload: boolean };
 
-const TRANSPORT_FAILURE = 'The connection failed before the server answered. The messages shown are unchanged.';
+const TRANSPORT_FAILURE =
+  'The connection failed before the server answered. The messages shown are unchanged.';
 /** A missing or failed answer says nothing about whether the position was saved; only the wording below is claimed. */
 const ACK_UNCONFIRMED = 'The server did not confirm your read position. Try again.';
 /** A row counts as reached once this many pixels (or its whole height, if shorter) are inside the usable viewport. */
@@ -61,7 +83,8 @@ function markerFor(page: ChannelHistoryPage): string | null {
 
 /** A refreshed latest window keeps the marker the reader already saw if that message is still present. */
 function carryMarker(previous: string | null, page: ChannelHistoryPage): string | null {
-  if (previous !== null && page.messages.some((message) => message.id === previous)) return previous;
+  if (previous !== null && page.messages.some((message) => message.id === previous))
+    return previous;
   return markerFor(page);
 }
 
@@ -281,6 +304,35 @@ export function ChannelHistory({
     };
   }, []);
 
+  // The retained channel receives only the authoritative summary of its open thread.
+  useEffect(() => {
+    const update = (event: Event) => {
+      const detail = (event as CustomEvent<ThreadSummaryEvent>).detail;
+      if (
+        !detail ||
+        detail.scope.slug !== scopeRef.current.slug ||
+        detail.scope.expectedActorId !== scopeRef.current.expectedActorId ||
+        detail.scope.threadId !== detail.summary.rootMessageId
+      )
+        return;
+      setWin((previous) => {
+        if (!previous.page.messages.some((row) => row.id === detail.summary.rootMessageId))
+          return previous;
+        return {
+          ...previous,
+          page: {
+            ...previous.page,
+            threadSummaries: previous.page.threadSummaries.map((summary) =>
+              summary.rootMessageId === detail.summary.rootMessageId ? detail.summary : summary,
+            ),
+          },
+        };
+      });
+    };
+    window.addEventListener(THREAD_SUMMARY_EVENT, update);
+    return () => window.removeEventListener(THREAD_SUMMARY_EVENT, update);
+  }, [scopeKey]);
+
   // Scoped refs reset with the scope. Declared before the initialPage effect so that effect sees the new baseline.
   useEffect(() => {
     navSeqRef.current += 1;
@@ -322,7 +374,11 @@ export function ChannelHistory({
     lastInitialRef.current = initialPage;
     adoptReadState(initialPage.readState);
     if (winRef.current.mode === 'latest' && !pendingRef.current) {
-      setWin((previous) => ({ page: initialPage, mode: 'latest', markerId: carryMarker(previous.markerId, initialPage) }));
+      setWin((previous) => ({
+        page: initialPage,
+        mode: 'latest',
+        markerId: carryMarker(previous.markerId, initialPage),
+      }));
       setStatus(describe('latest', initialPage));
     }
   }, [initialPage, adoptReadState]);
@@ -369,7 +425,11 @@ export function ChannelHistory({
       adoptReadState(page.readState);
       const text = describe(shownMode, page);
       setStatus(text);
-      setLive(mode === 'unread' && shownMode === 'latest' ? `Nothing unread. ${text}` : text || 'No messages.');
+      setLive(
+        mode === 'unread' && shownMode === 'latest'
+          ? `Nothing unread. ${text}`
+          : text || 'No messages.',
+      );
     },
     [readAction, adoptReadState, setAnchor, clearAnchor],
   );
@@ -394,7 +454,8 @@ export function ChannelHistory({
     const idle = !active || active === document.body || !active.isConnected;
     // Owned: still focused on the control; or nothing is focused and either the
     // control was never focused (pointer press) or it was just removed by this commit.
-    const owned = active === anchor.el || (idle && (anchor.hadFocus ? !anchor.el.isConnected : true));
+    const owned =
+      active === anchor.el || (idle && (anchor.hadFocus ? !anchor.el.isConnected : true));
     if (!owned) return;
 
     if (wantMarker) {
@@ -479,7 +540,10 @@ export function ChannelHistory({
       if (best === null || position > best.position) best = { id, position };
     }
     if (best === null) return;
-    const known = Math.max(readThroughRef.current ?? Number.NEGATIVE_INFINITY, ackedPositionRef.current ?? Number.NEGATIVE_INFINITY);
+    const known = Math.max(
+      readThroughRef.current ?? Number.NEGATIVE_INFINITY,
+      ackedPositionRef.current ?? Number.NEGATIVE_INFINITY,
+    );
     if (best.position <= known) return;
     void dispatchAck(best);
   }, [dispatchAck]);
@@ -519,11 +583,13 @@ export function ChannelHistory({
       [document, 'keyup', passive],
       [document, 'toggle', { capture: true, passive: true }],
     ];
-    for (const [target, type, options] of recovery) target.addEventListener(type, onChange, options);
+    for (const [target, type, options] of recovery)
+      target.addEventListener(type, onChange, options);
     return () => {
       observer.disconnect();
       intersecting.clear();
-      for (const [target, type, options] of recovery) target.removeEventListener(type, onChange, options);
+      for (const [target, type, options] of recovery)
+        target.removeEventListener(type, onChange, options);
       if (frameRef.current !== null) {
         window.cancelAnimationFrame(frameRef.current);
         frameRef.current = null;
@@ -589,7 +655,11 @@ export function ChannelHistory({
           <p>{navError.message}</p>
           <div className="td-history-actions">
             {navError.reload ? (
-              <button type="button" className="td-btn td-btn-sm" onClick={() => window.location.reload()}>
+              <button
+                type="button"
+                className="td-btn td-btn-sm"
+                onClick={() => window.location.reload()}
+              >
                 Reload page
               </button>
             ) : (
@@ -602,7 +672,11 @@ export function ChannelHistory({
                 Retry
               </button>
             )}
-            <button type="button" className="td-btn td-btn-sm td-btn-ghost" onClick={() => setNavError(null)}>
+            <button
+              type="button"
+              className="td-btn td-btn-sm td-btn-ghost"
+              onClick={() => setNavError(null)}
+            >
               Dismiss
             </button>
           </div>
@@ -613,20 +687,38 @@ export function ChannelHistory({
         mode === 'latest' ? (
           <Empty
             title="No messages yet."
-            body={canWrite ? 'Start the conversation below.' : 'Members start the conversation here.'}
+            body={
+              canWrite ? 'Start the conversation below.' : 'Members start the conversation here.'
+            }
           />
         ) : (
-          <Empty title="No messages in this range." body="Choose Latest to return to the newest messages." />
+          <Empty
+            title="No messages in this range."
+            body="Choose Latest to return to the newest messages."
+          />
         )
       ) : (
-        <ol ref={listRef} className="td-thread td-history-list" aria-label={`Messages in #${channelName}`}>
+        <ol
+          ref={listRef}
+          className="td-thread td-history-list"
+          aria-label={`Messages in #${channelName}`}
+        >
           {messages.map((message) => {
             const at = messageTimestamp(message);
             const reactions = page.reactionStates.find((state) => state.messageId === message.id);
+            const thread = page.threadSummaries?.find(
+              (state) => state.rootMessageId === message.id,
+            );
             return (
               <Fragment key={message.id}>
                 {message.id === markerId ? (
-                  <li ref={markerRef} role="separator" aria-label="New messages" tabIndex={-1} className="td-history-marker">
+                  <li
+                    ref={markerRef}
+                    role="separator"
+                    aria-label="New messages"
+                    tabIndex={-1}
+                    className="td-history-marker"
+                  >
                     <span>New messages</span>
                   </li>
                 ) : null}
@@ -640,10 +732,14 @@ export function ChannelHistory({
                   <div className="min-w-0">
                     <div className="td-msg-head">
                       <span className="td-msg-author">{message.authorDisplayName}</span>
-                      {message.authorType !== 'HUMAN' ? <Tag tone="muted">{humanize(message.authorType)}</Tag> : null}
+                      {message.authorType !== 'HUMAN' ? (
+                        <Tag tone="muted">{humanize(message.authorType)}</Tag>
+                      ) : null}
                       {at !== null ? <MessageTime at={at} /> : null}
                     </div>
-                    <p className="td-msg-body" data-history-body="">{message.body}</p>
+                    <p className="td-msg-body" data-history-body="">
+                      {message.body}
+                    </p>
                     {reactions ? (
                       <MessageReactions
                         key={`${scopeKey}:${message.id}`}
@@ -655,6 +751,22 @@ export function ChannelHistory({
                         action={reactionAction}
                       />
                     ) : null}
+                    <Link
+                      className={threadStyles.link}
+                      href={`/p/${scope.slug}/threads/${message.id}`}
+                      scroll={false}
+                      prefetch={false}
+                      data-thread-link={message.id}
+                      aria-label={`Open thread by ${message.authorDisplayName}, ${plural(thread?.replyCount ?? 0, 'reply', 'replies')}`}
+                    >
+                      <span>
+                        {thread?.replyCount
+                          ? plural(thread.replyCount, 'reply', 'replies')
+                          : 'Reply in thread'}
+                      </span>
+                      {thread?.viewerSubscribed ? <span>Subscribed</span> : null}
+                      {thread?.lastReplyAt ? <MessageTime at={thread.lastReplyAt} /> : null}
+                    </Link>
                   </div>
                 </li>
               </Fragment>
@@ -674,7 +786,11 @@ export function ChannelHistory({
           <p>{ACK_UNCONFIRMED}</p>
           <div className="td-history-actions">
             {ackNotice.reload ? (
-              <button type="button" className="td-btn td-btn-sm" onClick={() => window.location.reload()}>
+              <button
+                type="button"
+                className="td-btn td-btn-sm"
+                onClick={() => window.location.reload()}
+              >
                 Reload page
               </button>
             ) : (

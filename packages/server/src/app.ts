@@ -1,3 +1,6 @@
+import { canReadReplyNotification } from './message-threads.js';
+import * as messageThreads from './message-threads-file.js';
+import type { MessageThreadQuery } from './message-threads.js';
 import * as messageReactions from './message-reactions-file.js';
 import type { MessageReactionKey } from './message-reactions.js';
 import * as channelHistory from './channel-history-file.js';
@@ -13,7 +16,7 @@ import { organizationDetails, updateOrganizationDetails, type OrganizationDetail
 import { updateProfile, type ProfileDetailsPatch } from './profile-details.js';
 import * as channelConversation from './channel-conversation.js';
 import type { ChannelConversationQuery } from './channel-conversation.js';
-import { withTaskPublicationWrite } from './task-publication-file-persistence.js';
+import { withTaskPublicationWrite, taskPublicationPersistence } from './task-publication-file-persistence.js';
 import * as taskPlanning from './task-planning-persistence.js';
 import type { TaskPlanningRequirements } from './task-planning-requirements.js';
 import * as projectMedia from './project-media.js';
@@ -928,26 +931,23 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   }
 
   async postMessage(userId: string, channelId: string, body: string, nonce = createId('nce')) {
-    const channel = this.db.channels.find((item) => item.id === channelId);
-    if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
-    const project = this.project(channel.projectId);
-    await this.requireCap(userId, project, 'channel.write');
-    const existing = this.db.messages.find((m) => m.nonce === nonce && m.channelId === channelId);
-    if (existing) return existing;
-    const message = {
-      id: createId('msg'),
-      projectId: project.id,
-      channelId,
-      authorUserId: userId,
-      authorType: 'HUMAN' as const,
-      body,
-      createdAt: now(),
-      deletedAt: null,
-      nonce,
-    };
-    appendChannelMessage(this.db, message);
-    void this.adapters.realtime.publish(`project:${project.id}`, 'message.created', message);
-    return message;
+    return withTaskPublicationWrite(this,async()=>{
+      const channel = this.db.channels.find((item) => item.id === channelId);
+      if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
+      const project = this.project(channel.projectId);
+      await this.requireCap(userId, project, 'channel.write');
+      const existing = this.db.messages.find((m) => m.nonce === nonce && m.channelId === channelId);
+      if (existing) {
+        if (existing.threadRootId || existing.authorUserId !== userId) throw new DomainError('CONFLICT', 'Message nonce already used',{kind:'THREAD_NONCE_SCOPE'});
+        return existing;
+      }
+      const message = {threadRootId:null,id:createId('msg'),projectId:project.id,channelId,authorUserId:userId,authorType:'HUMAN' as const,body,createdAt:now(),deletedAt:null,nonce};
+      const staged={...this.db,messages:[...this.db.messages],projectMessageCounters:this.db.projectMessageCounters.map(c=>({...c})),messageArrivalPositions:[...this.db.messageArrivalPositions]};
+      appendChannelMessage(staged,message);
+      await taskPublicationPersistence(this)(staged,()=>{this.db.messages=staged.messages;this.db.projectMessageCounters=staged.projectMessageCounters;this.db.messageArrivalPositions=staged.messageArrivalPositions;});
+      void this.adapters.realtime.publish(`project:${project.id}`, 'message.created', message);
+      return message;
+    });
   }
 
   async createProposal(
@@ -1877,14 +1877,14 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   async inbox(userId: string) {
     return this.db.notifications
-      .filter((item) => item.userId === userId)
+      .filter((item) => item.userId === userId && canReadReplyNotification(this.db,item,userId))
       .map(actionableNotification)
       .sort(compareNotificationsNewestFirst);
   }
 
   async queryInbox(userId: string, query: InboxQuery = {}) {
     return pageNotifications(
-      this.db.notifications.filter((item) => item.userId === userId),
+      this.db.notifications.filter((item) => item.userId === userId && canReadReplyNotification(this.db,item,userId)),
       query,
     );
   }
@@ -1892,7 +1892,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   async markNotificationRead(userId: string, notificationId: string, read: boolean) {
     if (typeof read !== 'boolean') throw new DomainError('INVALID_INPUT', 'Invalid notification read state');
     const notification = this.db.notifications.find(
-      (item) => item.id === notificationId && item.userId === userId,
+      (item) => item.id === notificationId && item.userId === userId && canReadReplyNotification(this.db,item,userId),
     );
     if (!notification) throw new DomainError('NOT_FOUND', 'Notification not found');
     notification.read = read;
@@ -1905,7 +1905,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (ids.size === 0) return [];
     const archivedAt = now();
     const notifications = this.db.notifications.filter(
-      (item) => item.userId === userId && ids.has(item.id),
+      (item) => item.userId === userId && ids.has(item.id) && canReadReplyNotification(this.db,item,userId),
     );
     for (const notification of notifications) {
       notification.archivedAt ??= archivedAt;
@@ -2007,6 +2007,9 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return queries.listProjectTasks(this, projectSlug, viewerId);
   }
   getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null) { return channelHistory.getScopedChannelMetadata(this, slug, channelId, viewerId); }
+  readMessageThread(slug:string,threadId:string,viewerId:string|null,query?:MessageThreadQuery) { return messageThreads.readMessageThread(this,slug,threadId,viewerId,query); }
+  postThreadReply(actorId:string,slug:string,threadId:string,body:string,nonce:string) { return messageThreads.postThreadReply(this,actorId,slug,threadId,body,nonce); }
+  setThreadSubscription(actorId:string,slug:string,threadId:string,active:boolean) { return messageThreads.setThreadSubscription(this,actorId,slug,threadId,active); }
   setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean) { return messageReactions.setMessageReaction(this, actorId, slug, channelId, messageId, key, active); }
   readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery) { return channelHistory.readChannelHistory(this, slug, channelId, viewerId, query); }
   advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string) { return channelHistory.advanceChannelRead(this, actorId, slug, channelId, throughMessageId); }

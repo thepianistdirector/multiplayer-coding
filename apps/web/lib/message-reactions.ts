@@ -23,6 +23,24 @@ export type SetMessageReactionAction = (
   active: boolean,
 ) => Promise<MessageReactionResult>;
 
+export const MESSAGE_REACTION_EVENT = 'td:message-reaction-state';
+export interface MessageReactionEvent {
+  scope: ChannelHistoryScope;
+  state: MessageReactionState;
+}
+
+/** Share only a confirmed server result with other mounted views of the same message. */
+export function publishMessageReaction(
+  scope: ChannelHistoryScope,
+  state: MessageReactionState,
+): void {
+  window.dispatchEvent(
+    new CustomEvent<MessageReactionEvent>(MESSAGE_REACTION_EVENT, {
+      detail: { scope, state },
+    }),
+  );
+}
+
 /** A provisional view retains its confirmed version; only the server advances it. */
 export function provisionalReaction(
   state: MessageReactionState,

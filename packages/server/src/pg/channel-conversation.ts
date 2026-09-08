@@ -14,12 +14,12 @@ export async function readChannelConversation(
     if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
     const { limit, anchor, since } = parseConversationQuery(channelId, query);
     if (anchor) {
-      const existing = await tx.query('SELECT id FROM messages WHERE project_id=$1 AND channel_id=$2 AND id=$3 AND created_at=$4', [project.id, channelId, anchor.id, anchor.createdAt]);
+      const existing = await tx.query('SELECT id FROM messages WHERE project_id=$1 AND channel_id=$2 AND id=$3 AND created_at=$4 AND thread_root_id IS NULL', [project.id, channelId, anchor.id, anchor.createdAt]);
       if (!existing.rowCount) invalidConversationCursor();
     }
     const result = await tx.query<{ id: string; body: string; created_at: string; author_type: string; author_user_id: string | null }>(
       `SELECT id, body, created_at, author_type, author_user_id FROM messages
-       WHERE project_id=$1 AND channel_id=$2 AND deleted_at IS NULL
+       WHERE project_id=$1 AND channel_id=$2 AND thread_root_id IS NULL AND deleted_at IS NULL
          AND ($6::bigint IS NULL OR created_at >= $6)
          AND ($3::bigint IS NULL OR created_at > $3 OR (created_at=$3 AND id COLLATE "C" > $4::text COLLATE "C"))
        ORDER BY created_at, id COLLATE "C" LIMIT $5`,
