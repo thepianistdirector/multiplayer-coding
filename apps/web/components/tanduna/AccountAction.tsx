@@ -3,11 +3,13 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { clearConversationDrafts, conversationDraftGeneration } from '../../lib/conversation-draft';
 
 const SIGNED_OUT_PATH = '/auth/sign-in?notice=signed-out';
 
 /** A successful HTTP response alone is not confirmation that the session ended. */
 export async function requestAccountSignOut(request: typeof fetch = fetch): Promise<void> {
+  const draftGeneration = conversationDraftGeneration();
   const response = await request('/api/v1/auth/sign-out', {
     method: 'POST',
     headers: { Accept: 'application/json' },
@@ -24,6 +26,7 @@ export async function requestAccountSignOut(request: typeof fetch = fetch): Prom
   ) {
     throw new Error('Sign-out was not confirmed');
   }
+  clearConversationDrafts(draftGeneration);
 }
 
 /** Session handling belongs to the sign-out endpoint; navigation submits a native POST. */
@@ -33,6 +36,9 @@ export function AccountAction({ signedIn }: { signedIn: boolean }) {
   const inFlight = useRef(false);
   const errorRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!signedIn) clearConversationDrafts();
+  }, [signedIn]);
   useEffect(() => {
     if (failed) errorRef.current?.focus();
   }, [failed]);
