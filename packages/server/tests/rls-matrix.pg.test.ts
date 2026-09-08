@@ -747,6 +747,7 @@ describe.skipIf(!enabled)('RLS matrix (app_user)', () => {
     // including all mutation helpers and any overload, must remain closed.
     expect(open.rows).toEqual([
       { signature: 'live_thread_root(text,text,text)', result_type: 'boolean' },
+      { signature: 'readable_mention_notification(text)', result_type: 'boolean' },
       { signature: 'readable_reply_notification(text)', result_type: 'boolean' },
     ]);
   });

@@ -22,6 +22,7 @@ import { Avatar } from './Avatar';
 import { Composer } from './Composer';
 import { Empty } from './Empty';
 import { MessageReactions } from './MessageReactions';
+import { MessageBody } from './MessageBody';
 import { MessageTime } from './MessageTime';
 import { Tag } from './Tag';
 import { humanize, plural } from './labels';
@@ -214,7 +215,7 @@ export function ThreadedConversation({
             {row.authorType !== 'HUMAN' ? <Tag tone="muted">{humanize(row.authorType)}</Tag> : null}
             <MessageTime at={row.createdAt} />
           </div>
-          <p className="td-msg-body">{row.body}</p>
+          <p className="td-msg-body"><MessageBody body={row.body} mentions={row.mentions} /></p>
           {reactions ? (
             <MessageReactions
               key={`${scopeKey}:${row.id}`}

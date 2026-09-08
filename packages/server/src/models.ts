@@ -289,6 +289,7 @@ export interface Channel {
 }
 
 export interface Message {
+  mentions?: import('./message-mentions.js').MessageMention[];
   /** Null/absent on legacy top-level messages. */
   threadRootId?: string | null;
   id: string;
@@ -540,6 +541,7 @@ export type NotificationCategory =
   | 'JAM';
 
 export interface Notification {
+  mentionMessageId?: string | null;
   replyMessageId?: string | null;
   id: string;
   userId: string;
@@ -706,6 +708,7 @@ export interface AppDatabase extends TaskPublicationStore {
   projectFollows: Array<{ projectId: string; userId: string }>;
   channels: Channel[];
   messages: Message[];
+  messageMentions: import('./message-mentions.js').SavedMessageMentions[];
   threadSubscriptions: import('./message-threads.js').ThreadSubscription[];
   projectMessageCounters: ProjectMessageCounter[];
   messageArrivalPositions: MessageArrivalPosition[];
@@ -999,6 +1002,7 @@ export function emptyDatabase(): AppDatabase {
     projectFollows: [],
     channels: [],
     messages: [],
+    messageMentions: [],
     threadSubscriptions: [],
     projectMessageCounters: [],
     messageArrivalPositions: [],

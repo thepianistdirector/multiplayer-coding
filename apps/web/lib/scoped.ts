@@ -48,8 +48,10 @@ export function listPersonalRunners(app: AppContract, userId: string) {
   return app.listPersonalRunners(userId);
 }
 
-export function getPublicProfile(app: AppContract, username: string) {
-  return app.getPublicProfile(username);
+export function getPublicProfile(app: AppContract, username: string, expectedUserId?: string) {
+  return expectedUserId === undefined
+    ? app.getPublicProfile(username)
+    : app.getPublicProfile(username, expectedUserId);
 }
 
 export function loadProjectWorkspace(

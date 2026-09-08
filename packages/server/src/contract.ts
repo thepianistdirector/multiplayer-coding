@@ -508,7 +508,7 @@ export interface AppContract {
   listActorOrganizations(userId: string): Promise<Array<Pick<Organization, 'id' | 'slug' | 'name'>>>;
   listFollowedPublicProjects(userId: string): Promise<Project[]>;
   listPersonalRunners(userId: string): Promise<RunnerSummary[]>;
-  getPublicProfile(username: string): Promise<PublicProfileView>;
+  getPublicProfile(username: string, expectedUserId?: string): Promise<PublicProfileView>;
   updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch): Promise<PublicProfileView>;
   loadProjectWorkspace(projectSlug: string, viewerId: string | null): Promise<ProjectWorkspaceView>;
   listProjectHome(projectSlug: string, viewerId: string | null): Promise<ProjectHomeView>;

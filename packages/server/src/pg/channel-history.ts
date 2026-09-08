@@ -1,3 +1,4 @@
+import { loadMessageMentions } from './message-mentions.js';
 import { threadSummaries } from './message-threads.js';
 import { reactionStates, canReact } from './message-reactions.js';
 import { DomainError, type ProjectRole } from '@multiplayer/domain';
@@ -211,6 +212,7 @@ export function readChannelHistory(
       tx,
       page.flatMap((row) => (row.author_user_id ? [row.author_user_id] : [])),
     );
+    const mentions = await loadMessageMentions(tx,page.map(m=>m.id));
     return {
       ...scoped,
       order: 'oldest_first',
@@ -230,6 +232,7 @@ export function readChannelHistory(
       messages: page.map((row) => ({
         id: row.id,
         body: row.body,
+        mentions: mentions.get(row.id) ?? [],
         createdAt: row.createdAt,
         authorType: row.author_type,
         authorDisplayName: row.author_user_id

@@ -8,6 +8,7 @@ import { BetaTag } from './Frame';
 import { Icon } from './Icon';
 import { Bar } from './LocationBar';
 import { MessageTime, messageTimestamp } from './MessageTime';
+import { MessageBody } from './MessageBody';
 import { PollOptionList, PollOutcomeSummary, optionLabel, outcomeSentence, type PollPhase } from './PollOptions';
 import { PolicyRulesTable, contributionRule, formatMoment, policyRules, pollWeightTag } from './PollPolicy';
 import { projectGroups, type ChannelEntry } from './ProjectNav';
@@ -464,7 +465,7 @@ export function DiscussionScene({ presentation }: { presentation: Presentation }
                         {message.authorType !== 'HUMAN' ? <Tag tone="muted">{humanize(message.authorType)}</Tag> : null}
                         {at !== null ? <MessageTime at={at} /> : null}
                       </div>
-                      <p className="td-msg-body">{message.body}</p>
+                      <p className="td-msg-body"><MessageBody body={message.body} mentions={message.mentions} /></p>
                     </div>
                   </li>
                 );

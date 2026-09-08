@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { Avatar } from '../../../components/tanduna/Avatar';
 import { Empty } from '../../../components/tanduna/Empty';
 import { SiteFrame } from '../../../components/tanduna/Frame';
@@ -12,11 +13,19 @@ import { loadOrNotFound } from '../../../lib/not-found';
 import { PROFILE_SETTINGS_PATH, safeLinkHref } from '../../../lib/profile-form';
 import { getPublicProfile } from '../../../lib/scoped';
 
-export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
+export default async function ProfilePage({ params, searchParams }: {
+  params: Promise<{ username: string }>;
+  searchParams: Promise<{ userId?: string | string[] }>;
+}) {
   const { username } = await params;
+  const { userId: expectedUserId } = await searchParams;
+  if (expectedUserId !== undefined && (
+    typeof expectedUserId !== 'string' || !expectedUserId.trim() ||
+    expectedUserId.length > 300 || expectedUserId.includes('\0')
+  )) notFound();
   const user = await currentActor();
   const app = await getApp();
-  const profile = await loadOrNotFound(() => getPublicProfile(app, username));
+  const profile = await loadOrNotFound(() => getPublicProfile(app, username, expectedUserId));
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   const own = user?.username === profile.username;
 

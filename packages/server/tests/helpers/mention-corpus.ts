@@ -1,0 +1,18 @@
+export const mentionCorpus: Array<[string, string[]]> = [
+  ['é@alice @aliceé 𐐀@bob @bob𐐀 🙂@alice', ['@alice']],
+  ['Hello, (@ALICE), @alice! @bob_2?', ['@ALICE', '@alice', '@bob_2']],
+  ['@ab @123 @abcdefghijklmnopqrstuvwxyz @alicefoo1234567890123456789', []],
+  ['email@alice www.test/@alice https://test/@alice @@alice foo_@alice', []],
+  ['\\@alice \\\\@alice', ['@alice']],
+  ['`@alice` @bob `` hi ` @alice `` @bob', ['@bob', '@bob']],
+  ['```ts\n@alice\n```\n@bob', ['@bob']],
+  ['  ~~~~ js\r\n@alice\r\n~~~\r\n@alice\r\n~~~~\r\n@bob', ['@bob']],
+  ['```\n@alice', []],
+  ['` unclosed @alice', ['@alice']],
+  ['🙂 @ALICE\r\n\t(@bob)', ['@ALICE', '@bob']],
+  ['\n   ```\n@alice\n   ```  \n@bob', ['@bob']],
+  ['before `@alice\n@bob` after @alice', ['@alice']],
+  ['\\` @alice \\`', ['@alice']],
+  ['@alice.@bob :@alice +@alice -@alice /@alice', ['@alice']],
+  ['"@alice" <@bob> @alice_name', ['@alice', '@bob', '@alice_name']],
+];

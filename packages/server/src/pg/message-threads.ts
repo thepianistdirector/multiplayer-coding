@@ -1,3 +1,4 @@
+import { loadMessageMentions } from './message-mentions.js';
 import { DomainError } from '@multiplayer/domain';
 import type { Message } from '../models.js';
 import {
@@ -146,9 +147,11 @@ export function readMessageThread(
       tx,
       [root, ...page].flatMap((r) => (r.authorUserId ? [r.authorUserId] : [])),
     );
+    const mentions = await loadMessageMentions(tx,[root.id,...page.map(m=>m.id)]);
     const map = (m: Message, arrivalPosition: number) => ({
       id: m.id,
       body: m.body,
+      mentions: mentions.get(m.id) ?? [],
       createdAt: m.createdAt,
       authorType: m.authorType,
       authorDisplayName: m.authorUserId
@@ -229,7 +232,8 @@ export async function postThreadReply(
         nonce,
         now(),
       ]);
-      return mapMessage(result.rows[0]);
+      const saved=mapMessage(result.rows[0]);
+      return {...saved,mentions:(await loadMessageMentions(tx,[saved.id])).get(saved.id)??[]};
     });
     if (message.id === id)
       void ctx.adapters.realtime.publish(

@@ -23,6 +23,7 @@ import type {
 } from '../../lib/channel-history';
 import type { ReactionPreset, SetMessageReactionAction } from '../../lib/message-reactions';
 import { MessageReactions } from './MessageReactions';
+import { MessageBody } from './MessageBody';
 import { THREAD_SUMMARY_EVENT, type ThreadSummaryEvent } from '../../lib/message-threads';
 import threadStyles from './ThreadedConversation.module.css';
 import { Avatar } from './Avatar';
@@ -738,7 +739,7 @@ export function ChannelHistory({
                       {at !== null ? <MessageTime at={at} /> : null}
                     </div>
                     <p className="td-msg-body" data-history-body="">
-                      {message.body}
+                      <MessageBody body={message.body} mentions={message.mentions} />
                     </p>
                     {reactions ? (
                       <MessageReactions
