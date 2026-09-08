@@ -2,7 +2,9 @@
 
 Use `tanduna.projects.get` to find a visible project's channel IDs, then call `tanduna.channels.read` with `projectSlug` and `channelId`. The read uses the current authenticated Tanduna viewer every time. A cursor never grants access, and a channel from another project is refused.
 
-The default page contains up to 25 messages; `limit` accepts integers from 1 through 100. Messages use the existing saved message summary (ID, body, timestamp, author type and display name), ordered oldest first by `(createdAt, id)` with bytewise ID ordering. Deleted message bodies are omitted. Reads do not write seen/unread state or send messages.
+The default page contains up to 25 root channel messages; `limit` accepts integers from 1 through 100. Thread replies are not included in this tool's pages. Messages include ID, exact body, timestamp, author type, display name and saved `mentions`, ordered oldest first by `(createdAt, id)` with bytewise ID ordering. Deleted message bodies are omitted. Reads do not write seen/unread state or send messages.
+
+Each saved mention has `start`, `end`, `userId` and canonical `username`. Offsets use JavaScript UTF-16 units: `start` is inclusive and `end` exclusive. Render the original `body.slice(start, end)` as a link to `/u/{username}` and leave the rest of the text literal. Repeated occurrences remain in order; unknown handles and code spans are not resolved. Older messages without saved occurrences return an empty array and are not reinterpreted when a username is later claimed.
 
 Pass `nextCursor` as `after` to page through the current result; retain the same `since` if one was supplied. `hasMore:true` means another row was visible during that read. An empty continuation preserves its input cursor. The channel-bound cursor is opaque to callers; malformed, foreign-channel, nonexistent or altered anchors are rejected. An anchor earlier than `since` is also rejected. A tombstoned anchor remains valid; a physically removed anchor requires starting again.
 
@@ -10,7 +12,9 @@ For a **later revisit**, use the final page's `revisitSince` as the inclusive `s
 
 Pages reflect currently committed rows, not a frozen database snapshot. Static pagination is deterministic with no overlap or offset skips; revisits intentionally overlap the boundary. Messages backdated before the retained revisit timestamp require a full history rescan. This interface does not promise exactly-once or append-sequence delivery, notifications, scheduling, or an agent wakeup.
 
-Posting remains `tanduna.channels.post_message` with its existing required client nonce; this read feature changes neither posting nor replay semantics. Conversation reading does not resolve critical decisions, accept work, grant execution authority, or mutate GitHub.
+Posting remains `tanduna.channels.post_message` with its existing required client nonce. Write `@username` in the body; the server resolves claimed public profiles and returns the saved occurrences. Do not submit recipient IDs or offsets. A confirmed nonce retry returns the original saved body and mentions, even if the retry supplied different text.
+
+A resolved profile link does not grant conversation access. A mention creates one Inbox notification per eligible current project member, excluding the sender; linking a public profile outside the project does not notify that person. When a thread subscriber is also mentioned in a reply, the single notification is categorized as MENTION instead of REPLY. Other eligible subscribers receive REPLY. These are in-app notices, not agent wakeups or external delivery. Conversation reading does not resolve critical decisions, accept work, grant execution authority, or mutate GitHub.
 
 ## Asking maintainers while working on a task
 

@@ -32,9 +32,10 @@ it('returns the saved message time to a channel reader', async () => {
     'The saved time belongs beside the author.',
     'message-time',
   );
-  message.createdAt = Date.UTC(2026, 8, 4, 12, 34, 56);
+  const savedTime = Date.UTC(2026, 8, 4, 12, 34, 56);
+  app.db.messages.find((item) => item.id === message.id)!.createdAt = savedTime;
 
   const view = await app.getScopedChannel(project.slug, channel.id, user.id);
 
-  expect(view.messages.find((item) => item.id === message.id)?.createdAt).toBe(message.createdAt);
+  expect(view.messages.find((item) => item.id === message.id)?.createdAt).toBe(savedTime);
 });

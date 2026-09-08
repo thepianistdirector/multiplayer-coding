@@ -1,3 +1,4 @@
+import { mentionsForMessage } from './message-mentions.js';
 import { DomainError } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
 import type { ChannelSummary, MessageSummary } from './query-types.js';
@@ -77,7 +78,7 @@ export async function readChannelConversation(
     channel: { id: channel.id, name: channel.name }, order: 'oldest_first',
     revisitSince: page.at(-1)?.createdAt ?? anchor?.createdAt ?? since ?? null, hasMore: ordered.length > limit,
     nextCursor: page.length ? conversationCursor(channelId, page[page.length - 1]!) : query.after ?? null,
-    messages: page.map(row => ({ id: row.id, body: row.body, createdAt: row.createdAt, authorType: row.authorType,
+    messages: page.map(row => ({ id: row.id, body: row.body, mentions: mentionsForMessage(app.db,row), createdAt: row.createdAt, authorType: row.authorType,
       authorDisplayName: app.db.users.find(user => user.id === row.authorUserId)?.displayName ?? row.authorType })),
   };
 }

@@ -1,3 +1,4 @@
+import { mentionsForMessage } from './message-mentions.js';
 import { getScopedChannelMetadata } from './channel-history-file.js';
 import { parseProfileDetailsPatch } from './profile-details.js';
 import { canReadTaskPublication, getTaskPublicationSummary, publicationForProposal, publicationHasProviderPass, requireProposalPublicationVisible, requireTaskPublicationVisible } from './task-publications.js';
@@ -295,6 +296,7 @@ export async function getScopedChannel(
     .map((message) => ({
       id: message.id,
       body: message.body,
+      mentions: mentionsForMessage(app.db,message),
       createdAt: message.createdAt,
       authorType: message.authorType,
       authorDisplayName: message.authorUserId

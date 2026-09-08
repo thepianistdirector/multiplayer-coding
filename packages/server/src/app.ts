@@ -1,3 +1,8 @@
+import {
+  resolveMessageMentions,
+  mentionNotifications,
+  messageWithMentions,
+} from './message-mentions.js';
 import { canReadReplyNotification } from './message-threads.js';
 import * as messageThreads from './message-threads-file.js';
 import type { MessageThreadQuery } from './message-threads.js';
@@ -931,25 +936,57 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   }
 
   async postMessage(userId: string, channelId: string, body: string, nonce = createId('nce')) {
-    return withTaskPublicationWrite(this,async()=>{
+    return withTaskPublicationWrite(this, async () => {
       const channel = this.db.channels.find((item) => item.id === channelId);
       if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
       const project = this.project(channel.projectId);
       await this.requireCap(userId, project, 'channel.write');
       const existing = this.db.messages.find((m) => m.nonce === nonce && m.channelId === channelId);
       if (existing) {
-        if (existing.threadRootId || existing.authorUserId !== userId) throw new DomainError('CONFLICT', 'Message nonce already used',{kind:'THREAD_NONCE_SCOPE'});
-        return existing;
+        if (existing.threadRootId || existing.authorUserId !== userId)
+          throw new DomainError('CONFLICT', 'Message nonce already used', {
+            kind: 'THREAD_NONCE_SCOPE',
+          });
+        return messageWithMentions(this.db, existing);
       }
-      const message = {threadRootId:null,id:createId('msg'),projectId:project.id,channelId,authorUserId:userId,authorType:'HUMAN' as const,body,createdAt:now(),deletedAt:null,nonce};
-      const staged={...this.db,messages:[...this.db.messages],projectMessageCounters:this.db.projectMessageCounters.map(c=>({...c})),messageArrivalPositions:[...this.db.messageArrivalPositions]};
-      appendChannelMessage(staged,message);
-      await taskPublicationPersistence(this)(staged,()=>{this.db.messages=staged.messages;this.db.projectMessageCounters=staged.projectMessageCounters;this.db.messageArrivalPositions=staged.messageArrivalPositions;});
-      void this.adapters.realtime.publish(`project:${project.id}`, 'message.created', message);
-      return message;
+      const message = {
+        threadRootId: null,
+        id: createId('msg'),
+        projectId: project.id,
+        channelId,
+        authorUserId: userId,
+        authorType: 'HUMAN' as const,
+        body,
+        createdAt: now(),
+        deletedAt: null,
+        nonce,
+      };
+      const mentions = resolveMessageMentions(this.db, message);
+      const notifications = mentionNotifications(this.db, message, mentions);
+      const staged = {
+        ...this.db,
+        messageMentions: [...this.db.messageMentions, mentions],
+        notifications: [...this.db.notifications, ...notifications],
+        messages: [...this.db.messages],
+        projectMessageCounters: this.db.projectMessageCounters.map((c) => ({ ...c })),
+        messageArrivalPositions: [...this.db.messageArrivalPositions],
+      };
+      appendChannelMessage(staged, message);
+      await taskPublicationPersistence(this)(staged, () => {
+        this.db.messageMentions = staged.messageMentions;
+        this.db.notifications.push(...notifications);
+        this.db.messages = staged.messages;
+        this.db.projectMessageCounters = staged.projectMessageCounters;
+        this.db.messageArrivalPositions = staged.messageArrivalPositions;
+      });
+      void this.adapters.realtime.publish(
+        `project:${project.id}`,
+        'message.created',
+        messageWithMentions(this.db, message),
+      );
+      return messageWithMentions(this.db, message);
     });
   }
-
   async createProposal(
     userId: string,
     projectId: string,

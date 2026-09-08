@@ -140,6 +140,7 @@ export interface OrgMemberSummary {
 }
 
 export interface MessageSummary {
+  mentions?: import('./message-mentions.js').MessageMention[];
   id: string;
   body: string;
   createdAt: number;

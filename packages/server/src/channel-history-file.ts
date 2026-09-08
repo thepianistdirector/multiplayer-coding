@@ -1,3 +1,4 @@
+import { mentionsForMessage } from './message-mentions.js';
 import { threadSummariesFile } from './message-threads.js';
 import { canReactFile, reactionStatesFile } from './message-reactions.js';
 import { DomainError } from '@multiplayer/domain';
@@ -167,6 +168,7 @@ export async function readChannelHistory(
     messages: page.map((row) => ({
       id: row.id,
       body: row.body,
+      mentions: mentionsForMessage(app.db,row),
       createdAt: row.createdAt,
       authorType: row.authorType,
       authorDisplayName:

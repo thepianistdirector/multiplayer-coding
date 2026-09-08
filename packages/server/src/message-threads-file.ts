@@ -1,3 +1,9 @@
+import {
+  resolveMessageMentions,
+  mentionNotifications,
+  messageWithMentions,
+  mentionsForMessage,
+} from './message-mentions.js';
 import { DomainError } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
 import type { Message } from './models.js';
@@ -87,6 +93,7 @@ export async function readMessageThread(
   const map = (m: Message) => ({
     id: m.id,
     body: m.body,
+    mentions: mentionsForMessage(app.db, m),
     createdAt: m.createdAt,
     authorType: m.authorType,
     authorDisplayName:
@@ -180,7 +187,7 @@ export function postThreadReply(
         throw new DomainError('CONFLICT', 'Message nonce already used', {
           kind: 'THREAD_NONCE_SCOPE',
         });
-      return { ...existing };
+      return messageWithMentions(app.db,existing);
     }
     validateThreadReply(body, nonce);
     const message: Message = {
@@ -195,10 +202,13 @@ export function postThreadReply(
       createdAt: now(),
       deletedAt: null,
     };
+    const mentions = resolveMessageMentions(app.db,message);
+    const mentioned = mentionNotifications(app.db,message,mentions);
     const recipients = app.db.threadSubscriptions.filter(
       (s) =>
         s.rootMessageId === root.id &&
         s.userId !== actor &&
+        !mentioned.some(n=>n.userId===s.userId) &&
         app.db.projectMembers.some((m) => m.projectId === root.projectId && m.userId === s.userId),
     );
     const replyNotifications = recipients.map((s) => ({
@@ -216,26 +226,28 @@ export function postThreadReply(
     }));
     const staged = {
       ...app.db,
+      messageMentions: [...app.db.messageMentions,mentions],
       messages: [...app.db.messages],
       projectMessageCounters: app.db.projectMessageCounters.map((c) => ({ ...c })),
       messageArrivalPositions: [...app.db.messageArrivalPositions],
-      notifications: [...app.db.notifications, ...replyNotifications],
+      notifications: [...app.db.notifications, ...mentioned, ...replyNotifications],
     };
     appendChannelMessage(staged, message);
     await taskPublicationPersistence(app)(staged, () => {
+      app.db.messageMentions = staged.messageMentions;
       app.db.messages = staged.messages;
       app.db.projectMessageCounters = staged.projectMessageCounters;
       app.db.messageArrivalPositions = staged.messageArrivalPositions;
       // Ordinary notification producers and inbox triage do not use this queue.
       // Commit only this reply's delta, preserving their concurrent additions and
       // changes. A queued ordinary save then captures the complete current array.
-      for (const notification of replyNotifications) app.db.notifications.push(notification);
+      for (const notification of [...mentioned,...replyNotifications]) app.db.notifications.push(notification);
     });
     void app.adapters.realtime.publish(
       `project:${root.projectId}`,
       'message.reply.created',
-      message,
+      messageWithMentions(app.db,message),
     );
-    return { ...message };
+    return messageWithMentions(app.db,message);
   });
 }

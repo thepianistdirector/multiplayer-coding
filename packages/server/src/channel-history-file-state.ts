@@ -82,6 +82,7 @@ export function removeChannelHistoryMember(db: AppDatabase, index: number): void
  * deterministic display order; that ordering does not claim historical commit order. */
 export function hydrateChannelHistory(db: AppDatabase): AppDatabase {
   db.messages = db.messages.map(row=>({...row,threadRootId:row.threadRootId??null}));
+  db.messageMentions = (db.messageMentions ?? []).map(m => ({ ...m, occurrences: m.occurrences.map(o => ({ ...o })) }));
   db.threadSubscriptions = (db.threadSubscriptions??[]).filter(s=>db.projectMembers.some(m=>m.projectId===s.projectId&&m.userId===s.userId)).map(row=>({...row}));
   db.messageReactions = (db.messageReactions ?? []).map(row => ({...row}));
   db.messageReactionVersions = (db.messageReactionVersions ?? []).map(row => ({...row}));

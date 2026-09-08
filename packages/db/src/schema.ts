@@ -841,6 +841,30 @@ export const creditLedger = pgTable('credit_ledger', {
   actorUserId: text('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
 });
 
+export const messageMentions = pgTable(
+  'message_mentions',
+  {
+    messageId: text('message_id').notNull(),
+    projectId: text('project_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    startUtf16: integer('start_utf16').notNull(),
+    endUtf16: integer('end_utf16').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    username: text('username').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.messageId, table.startUtf16] }),
+    foreignKey({
+      columns: [table.messageId, table.projectId, table.channelId],
+      foreignColumns: [messages.id, messages.projectId, messages.channelId],
+    }).onDelete('cascade'),
+    check('message_mentions_start_utf16_check', sql`${table.startUtf16} >= 0`),
+    check('message_mentions_end_utf16_check', sql`${table.endUtf16} > ${table.startUtf16}`),
+  ],
+);
+
 export const notifications = pgTable(
   'notifications',
   {
@@ -852,6 +876,9 @@ export const notifications = pgTable(
     body: text('body').notNull(),
     read: boolean('read').notNull().default(false),
     category: text('category'),
+    mentionMessageId: text('mention_message_id').references(() => messages.id, {
+      onDelete: 'cascade',
+    }),
     replyMessageId: text('reply_message_id').references(() => messages.id, { onDelete: 'cascade' }),
     targetUrl: text('target_url'),
     readAt: epochMs('read_at'),
@@ -859,6 +886,13 @@ export const notifications = pgTable(
     createdAt: epochMs('created_at').notNull(),
   },
   (table) => [
+    uniqueIndex('notifications_message_recipient')
+      .on(sql`COALESCE(${table.mentionMessageId}, ${table.replyMessageId})`, table.userId)
+      .where(sql`${table.mentionMessageId} IS NOT NULL OR ${table.replyMessageId} IS NOT NULL`),
+    check(
+      'notifications_mention_category',
+      sql`${table.mentionMessageId} IS NULL OR (${table.replyMessageId} IS NULL AND ${table.category} IS NOT DISTINCT FROM 'MENTION')`,
+    ),
     uniqueIndex('notifications_reply_recipient')
       .on(table.replyMessageId, table.userId)
       .where(sql`${table.replyMessageId} IS NOT NULL`),
@@ -1164,6 +1198,7 @@ export const schema = {
   follows,
   channels,
   messages,
+  messageMentions,
   threadSubscriptions,
   messageReactions,
   messageReactionVersions,
@@ -1229,6 +1264,7 @@ export const TENANT_TABLES = [
   'follows',
   'channels',
   'messages',
+  'message_mentions',
   'thread_subscriptions',
   'project_message_counters',
   'channel_read_states',

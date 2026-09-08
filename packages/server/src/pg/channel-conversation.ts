@@ -1,3 +1,4 @@
+import { loadMessageMentions } from './message-mentions.js';
 import { DomainError } from '@multiplayer/domain';
 import { conversationCursor, invalidConversationCursor, parseConversationQuery, type ChannelConversationPage, type ChannelConversationQuery } from '../channel-conversation.js';
 import { loadPublicProfiles, loadVisibleProjectBySlug } from './authz.js';
@@ -28,11 +29,12 @@ export async function readChannelConversation(
     const page = result.rows.slice(0, limit);
     const names = await loadPublicProfiles(tx, page.flatMap(row => row.author_user_id ? [row.author_user_id] : []));
     const last = page.at(-1);
+    const mentions = await loadMessageMentions(tx,page.map(m=>m.id));
     return {
       project: { id: project.id, slug: project.slug, name: project.name }, channel,
       order: 'oldest_first', revisitSince: last ? Number(last.created_at) : anchor?.createdAt ?? since ?? null, hasMore: result.rows.length > limit,
       nextCursor: last ? conversationCursor(channelId, { id: last.id, createdAt: Number(last.created_at) }) : query.after ?? null,
-      messages: page.map(row => ({ id: row.id, body: row.body, createdAt: Number(row.created_at), authorType: row.author_type,
+      messages: page.map(row => ({ id: row.id, body: row.body, mentions: mentions.get(row.id) ?? [], createdAt: Number(row.created_at), authorType: row.author_type,
         authorDisplayName: row.author_user_id ? names.get(row.author_user_id) ?? row.author_type : row.author_type })),
     };
   });

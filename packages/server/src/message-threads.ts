@@ -1,3 +1,4 @@
+import { canReadMentionNotification } from './message-mentions.js';
 import { DomainError } from '@multiplayer/domain';
 import type { AppDatabase, Message, Notification } from './models.js';
 import type { ChannelHistoryMessage, ScopedChannelMetadata } from './channel-history.js';
@@ -86,6 +87,7 @@ export function canReadReplyNotification(
   notification: Notification,
   actor: string,
 ): boolean {
+  if (!canReadMentionNotification(db, notification, actor)) return false;
   if (!notification.replyMessageId) return true;
   const reply = db.messages.find((m) => m.id === notification.replyMessageId);
   if (!reply?.threadRootId || !isLiveThreadMessage(db, reply)) return false;

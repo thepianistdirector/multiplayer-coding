@@ -1,3 +1,4 @@
+import { loadMessageMentions } from './message-mentions.js';
 import { requireNotSuperseded } from '../task-supersession.js';
 import { approvedOptionForDecision } from '../proposal-decision.js';
 import * as taskPublications from './task-publications.js';
@@ -306,7 +307,12 @@ async function findMessageByNonce(
     nonce,
   ]);
   const row = result.rows[0] as Record<string, unknown> | undefined;
-  return row ? mapMessage(row) : null;
+  return row
+    ? {
+        ...mapMessage(row),
+        mentions: (await loadMessageMentions(tx, [String(row.id)])).get(String(row.id)) ?? [],
+      }
+    : null;
 }
 
 async function checkChannelNonceScope(tx: PoolClient,channelId:string,nonce:string):Promise<void> {
@@ -374,6 +380,7 @@ export async function postMessage(
       }
       throw new DomainError('CONFLICT', 'Please try again');
     }
+    message.mentions=(await loadMessageMentions(tx,[message.id])).get(message.id) ?? [];
     return { message, created: true };
   });
   if (created) {
@@ -1056,6 +1063,7 @@ export async function getScopedChannel(
       channel.id,
     ]);
     const messages = (messageRows.rows as Record<string, unknown>[]).map(mapMessage);
+    const mentions = await loadMessageMentions(tx,messages.map(m=>m.id));
     const authorIds = messages
       .map((message) => message.authorUserId)
       .filter((id): id is string => Boolean(id));
@@ -1066,6 +1074,7 @@ export async function getScopedChannel(
       messages: messages.map((message) => ({
         id: message.id,
         body: message.body,
+        mentions: mentions.get(message.id) ?? [],
         createdAt: message.createdAt,
         authorType: message.authorType,
         authorDisplayName: message.authorUserId
