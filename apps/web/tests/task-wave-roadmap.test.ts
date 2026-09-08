@@ -5,7 +5,7 @@ import PublishedRoadmapPage from '../app/projects/[projectSlug]/roadmap/page';
 // The route reads the bounded plan headers, not the full publication list; a header page with no plan reads no task page.
 const fake=vi.hoisted(()=>({list:vi.fn(),page:vi.fn(async()=>{throw new Error('no task page may be read for an empty header page');})}));
 vi.mock('../lib/actor',()=>({currentActor:async()=>null}));
-vi.mock('../lib/app-instance',()=>({getApp:async()=>({getPublicProject:async()=>({name:'Project',slug:'project'}),listPublishedTaskPlanHeaders:fake.list,getPublishedTaskPlanTaskPage:fake.page})}));
+vi.mock('../lib/app-instance',()=>({getApp:async()=>({getPublicProject:async()=>({id:'project',name:'Project',slug:'project'}),getProjectProgress:async()=>({project:{id:'project',slug:'project'},progress:{total:0,done:0,active:0,blocked:0,cancelled:0},waves:{total:0,done:0},originalBaseline:null}),listPublishedTaskPlanHeaders:fake.list,getPublishedTaskPlanTaskPage:fake.page})}));
 vi.mock('../components/tanduna/Frame',()=>({SiteFrame:({children}:{children:React.ReactNode})=>children}));
 describe('published wave roadmap recovery',()=>{
  beforeEach(()=>{vi.stubGlobal('React',React);fake.list.mockResolvedValue({plans:[],nextCursor:null,reset:false});});afterEach(()=>vi.unstubAllGlobals());

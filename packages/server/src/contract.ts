@@ -1,4 +1,5 @@
 import type { ScopedChannelMetadata, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
+import type { ProjectProgress, ConfirmProjectProgressBaselineResult } from './project-progress.js';
 import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, TaskQuestionView, TaskQuestionDecisionView, QuestionPage, QuestionPageQuery } from './task-questions.js';
 import type { ContactEmailService } from './contact-email.js';
 import type { FeedbackInput, FeedbackContext, FeedbackResult } from './feedback.js';
@@ -508,6 +509,8 @@ export interface AppContract {
   updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch): Promise<PublicProfileView>;
   loadProjectWorkspace(projectSlug: string, viewerId: string | null): Promise<ProjectWorkspaceView>;
   listProjectHome(projectSlug: string, viewerId: string | null): Promise<ProjectHomeView>;
+  confirmProjectProgressBaseline(actorId: string, projectSlug: string): Promise<ConfirmProjectProgressBaselineResult>;
+  getProjectProgress(projectSlug: string, viewerId: string | null): Promise<ProjectProgress>;
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest): Promise<ProjectTaskPage>;
   listProjectTasks(projectSlug: string, viewerId: string | null): Promise<ProjectTaskListView>;
   getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null): Promise<ScopedChannelMetadata>;

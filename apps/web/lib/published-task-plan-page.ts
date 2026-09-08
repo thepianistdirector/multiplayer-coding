@@ -1,4 +1,6 @@
 import type { PublishedTaskPlanTaskPage } from '@multiplayer/server';
+import type { ProgressCounts } from '../components/tanduna/ProjectProgress';
+import { progressCountsDisplay } from './project-progress';
 import {
   taskPlanDisplayPlannedTask,
   taskPlanDisplayTask,
@@ -55,6 +57,10 @@ export type PublishedPlanPageSnapshot =
   | { schemaVersion: 3; waves: TaskPlanDisplayWave[]; tasks: PublishedPlanPageItem<TaskPlanDisplayPlannedTask>[] };
 
 export interface PublishedPlanPageDisplay {
+  progress: ProgressCounts;
+  unassignedProgress: ProgressCounts;
+  waveProgress: { id: string; name: string; progress: ProgressCounts }[];
+  currentTasks: { taskId: string; status: string | null }[];
   optionKey: string;
   /** Tasks in the whole publication, not on this page. */
   taskCount: number;
@@ -141,7 +147,13 @@ function pageSnapshot(page: PublishedTaskPlanTaskPage): PublishedPlanPageSnapsho
 /** The whole display DTO for one page of one publication. Plain data, safe to hand to a client component. */
 export function publishedTaskPlanPageDisplay(page: PublishedTaskPlanTaskPage): PublishedPlanPageDisplay {
   const ordinals = positions(page);
+  const snapshot = pageSnapshot(page);
+  if (page.currentTasks.length !== page.tasks.length || page.currentTasks.some((item, index) => item.taskId !== page.tasks[index]?.task.taskId)) inconsistent('current task metadata does not match the frozen page');
   return {
+    progress: progressCountsDisplay(page.plan.progress),
+    unassignedProgress: progressCountsDisplay(page.plan.unassignedProgress),
+    waveProgress: page.plan.waves.map(wave => ({ id: wave.id, name: wave.name, progress: progressCountsDisplay(wave.progress) })),
+    currentTasks: page.currentTasks.map(item => ({ taskId: item.taskId, status: item.status })),
     optionKey: page.plan.optionKey,
     taskCount: page.plan.taskCount,
     snapshotHash: page.display.snapshotHash,
@@ -151,7 +163,7 @@ export function publishedTaskPlanPageDisplay(page: PublishedTaskPlanTaskPage): P
       limitations: [...page.display.review.limitations],
     },
     references: page.references.map(displayReference),
-    snapshot: pageSnapshot(page),
+    snapshot,
     page: {
       first: ordinals[0] ?? inconsistent('a page with no task'),
       last: ordinals[ordinals.length - 1] ?? inconsistent('a page with no task'),

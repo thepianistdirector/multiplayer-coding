@@ -14,6 +14,7 @@ import Link from 'next/link';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from '@multiplayer/server';
 import type { TaskPlanDisplay, TaskPlanDisplayFinding, TaskPlanDisplayTask } from '../../lib/task-plan-display';
 import { PlainMarkdown } from './PlainMarkdown';
+import { StatusTag, Tag } from './Tag';
 import { ModelRequirementList } from './TaskModel';
 import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
 
@@ -59,11 +60,18 @@ export function FrozenReviewText({ review, titleOf }: { review: FrozenReviewDisp
  * One frozen task as an expandable record. `ordinal` is the task's absolute
  * one-based position in its publication; `dependsOn` are the frozen titles of
  * its prerequisites in their saved order; `briefHref` links the published brief
- * when the caller has a project slug and the plan is published.
+ * when the caller has a project slug and the plan is published. `currentStatus` is
+ * the task's execution status in the current published scope: omitted shows no
+ * label (existing callers), null is a task outside the current scope and reads
+ * "Historical", a string is labelled with the ordinary task words. Nothing here
+ * turns a missing status into DONE.
  */
-export function FrozenTaskDetails({ ordinal, task, dependsOn, briefHref, planning }: { ordinal: number; task: TaskPlanDisplayTask; dependsOn: readonly string[]; briefHref: string | null; planning: FrozenPlanning | null }) {
+export function FrozenTaskDetails({ ordinal, task, dependsOn, briefHref, planning, currentStatus }: { ordinal: number; task: TaskPlanDisplayTask; dependsOn: readonly string[]; briefHref: string | null; planning: FrozenPlanning | null; currentStatus?: string | null }) {
   return <details className="td-box min-w-0">
-      <summary className="cursor-pointer break-words font-medium">{ordinal}. {task.fields.title}</summary>
+      <summary className="cursor-pointer break-words font-medium">
+        {ordinal}. {task.fields.title}
+        {currentStatus === undefined ? null : <span className="ml-2 inline-flex align-middle"><span className="sr-only">Current status: </span>{currentStatus === null ? <Tag tone="muted" dot={false}>Historical</Tag> : <StatusTag kind="task" status={currentStatus} />}</span>}
+      </summary>
       <div className="mt-4 space-y-4 text-sm">
         {briefHref ? <p><Link className="td-link" href={briefHref}>Open published task brief</Link></p> : null}
         <p>Frozen revision {task.revision}. Depends on: {dependsOn.length ? dependsOn.join(', ') : 'None'}.</p>

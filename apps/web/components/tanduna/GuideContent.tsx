@@ -139,7 +139,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Add images, if you want',
-        body: 'Up to six still images in PNG, JPEG or WebP, each up to 2 MiB and 8 MiB together. They upload one at a time; the first is the cover, and each needs alt text before the project is created. Reload uploaded images lists what the server already holds if an upload answer was lost or the page was reloaded.',
+        body: 'Up to six still images in PNG, JPEG or WebP, each up to 3 MiB and 8 MiB together. They upload one at a time; the first is the cover, and each needs alt text before the project is created. Reload uploaded images lists what the server already holds if an upload answer was lost or the page was reloaded.',
       },
       {
         title: 'Create the project',

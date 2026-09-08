@@ -9,7 +9,6 @@ import { firstStoryParagraph } from '../lib/campaign-discovery';
 import {
   DEMO_EXAMPLE_SLUGS,
   PREPARED_CAMPAIGN_SLUGS,
-  planProgress,
   type LandingCampaign,
   type LandingState,
 } from '../lib/landing-campaigns';
@@ -32,7 +31,7 @@ export default async function LandingPage() {
   // Anonymous enumeration on purpose: the landing only ever reads publicly discoverable projects.
   const publicProjects = await app.searchProjects(null);
   const featured = selectFeatured(publicProjects);
-  // Every featured project is read at once (a fixed list of at most four). Each
+  // Every featured project is read at once (a fixed list of at most six). Each
   // project's rows are still checked against that project before they are kept,
   // and the result keeps the featured order, so no entry can carry another
   // project's tasks, polls or links.
@@ -70,6 +69,7 @@ function toCampaign(entry: LoadedCampaign, state: LandingState): LandingCampaign
   const excerpt = firstStoryParagraph(project.descriptionMarkdown, project.tagline);
   return {
     slug,
+    cover: entry.cover,
     name: project.name,
     tagline: project.tagline,
     owner,
@@ -78,7 +78,8 @@ function toCampaign(entry: LoadedCampaign, state: LandingState): LandingCampaign
     href: `/projects/${slug}`,
     tasksHref: `/p/${slug}/tasks`,
     excerpt: excerpt === project.tagline ? '' : excerpt,
-    plan: planProgress(tasks),
+    plan: { done: entry.projectProgress.progress.done, active: entry.projectProgress.progress.active, total: entry.projectProgress.progress.total, open: entry.projectProgress.progress.total - entry.projectProgress.progress.done - entry.projectProgress.progress.active },
+    originalTaskCount: entry.projectProgress.originalBaseline?.taskCount ?? null,
     members,
     releases,
     openDecisions: openProposals.length,

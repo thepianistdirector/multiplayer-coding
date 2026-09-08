@@ -32,7 +32,39 @@ describe('project media ordinary storage and gallery boundaries',()=>{
  it('validates metadata equally on file and PostgreSQL writes',async()=>{for(const bad of [{altText:'x'.repeat(301)},{caption:'x'.repeat(501)},{isReference:'yes'},{altText:'a\u0000b'},{caption:'\ud800'}])await expect(app.createStagedProjectMedia('owner',{uploadKey:'metadata-invalid',bytes:png,contentType:'image/png',...bad} as never)).rejects.toMatchObject({code:'INVALID_INPUT'});expect(await app.listStagedProjectMedia('owner')).toEqual([]);});
  it.skipIf(process.env.TEST_PG==='1')('does not expose a failed file save and retains upload id/key after disk reload',async()=>{const local=app as MultiplayerApp;registerTaskPublicationPersistence(local,async()=>{throw Error('Synthetic disk failure');});await expect(upload()).rejects.toThrow('Synthetic disk failure');expect(await app.listStagedProjectMedia('owner')).toEqual([]);const dir=await mkdtemp(path.join(tmpdir(),'media-save-'));try{const file=path.join(dir,'app.json');registerTaskPublicationPersistence(local,(snapshot,commit)=>persistDatabase(snapshot,file,commit));const saved=await upload();const restored=new MultiplayerApp(await loadDatabase(file),local.adapters);expect((await restored.createStagedProjectMedia('owner',{uploadKey:'upload-one',bytes:png,contentType:'image/png'})).id).toBe(saved.id);expect((await restored.listStagedProjectMedia('owner'))[0]?.uploadKey).toBe('upload-one');}finally{await rm(dir,{recursive:true,force:true});}});
 
- it('accepts exactly eight MiB selected and rejects one additional image without changing the gallery',async()=>{const bytes=paddedPng(PROJECT_MEDIA_LIMITS.bytesPerImage);expect(bytes.length).toBe(PROJECT_MEDIA_LIMITS.bytesPerImage);const images=[];for(let i=0;i<4;i++)images.push(await app.createStagedProjectMedia('owner',{uploadKey:'two-mib-'+i,bytes,contentType:'image/png',altText:'Padded fixture pixel'}));const extra=await upload('small-extra');await expect(app.updateProjectMedia('owner','media-fixture',{expected:[],images:[...images,extra].map(x=>selection(x.id))})).rejects.toMatchObject({code:'INVALID_INPUT'});expect(await app.listProjectMedia('media-fixture',null)).toEqual([]);const saved=await app.updateProjectMedia('owner','media-fixture',{expected:[],images:images.map(x=>selection(x.id))});expect(saved.reduce((n,x)=>n+x.byteSize,0)).toBe(PROJECT_MEDIA_LIMITS.bytesPerProject);});
+ it('accepts exactly eight MiB selected and rejects one additional image without changing the gallery',async()=>{const bytes=paddedPng(2*1024*1024);expect(bytes.length).toBe(2*1024*1024);const images=[];for(let i=0;i<4;i++)images.push(await app.createStagedProjectMedia('owner',{uploadKey:'two-mib-'+i,bytes,contentType:'image/png',altText:'Padded fixture pixel'}));const extra=await upload('small-extra');await expect(app.updateProjectMedia('owner','media-fixture',{expected:[],images:[...images,extra].map(x=>selection(x.id))})).rejects.toMatchObject({code:'INVALID_INPUT'});expect(await app.listProjectMedia('media-fixture',null)).toEqual([]);const saved=await app.updateProjectMedia('owner','media-fixture',{expected:[],images:images.map(x=>selection(x.id))});expect(saved.reduce((n,x)=>n+x.byteSize,0)).toBe(PROJECT_MEDIA_LIMITS.bytesPerProject);});
+
+ it.each([2 * 1024 * 1024 + 1, 3 * 1024 * 1024])(
+  'persists and attaches a valid PNG of %i bytes with exact readback',
+  async (size) => {
+   const bytes = paddedPng(size);
+   expect(bytes.byteLength).toBe(size);
+   const stored = await app.createStagedProjectMedia('owner', {
+    uploadKey: 'larger-valid-png', bytes, contentType: 'image/png', altText: 'Large synthetic pixel',
+   });
+   expect(stored.byteSize).toBe(size);
+   expect(Buffer.from((await app.readProjectMedia(stored.id, 'owner'))!.bytes).equals(Buffer.from(bytes))).toBe(true);
+   await app.updateProjectMedia('owner', 'media-fixture', { expected: [], images: [selection(stored.id)] });
+   expect(Buffer.from((await app.readProjectMedia(stored.id, null))!.bytes).equals(Buffer.from(bytes))).toBe(true);
+  },
+ );
+ it('rejects a valid PNG one byte over three MiB without staging it', async () => {
+  const bytes = paddedPng(3 * 1024 * 1024 + 1);
+  await expect(app.createStagedProjectMedia('owner', {
+   uploadKey: 'oversize-valid-png', bytes, contentType: 'image/png',
+  })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+  expect(await app.listStagedProjectMedia('owner')).toEqual([]);
+ });
+ it('retains the sixteen MiB staged-byte cap with three MiB uploads', async () => {
+  const bytes = paddedPng(3 * 1024 * 1024);
+  for (let i = 0; i < 5; i++) await app.createStagedProjectMedia('owner', {
+   uploadKey: 'three-mib-staging-' + i, bytes, contentType: 'image/png',
+  });
+  await expect(app.createStagedProjectMedia('owner', {
+   uploadKey: 'staging-byte-overflow', bytes, contentType: 'image/png',
+  })).rejects.toMatchObject({ code: 'QUOTA_EXCEEDED' });
+  expect(await app.listStagedProjectMedia('owner')).toHaveLength(5);
+ });
 
  it('recreates expired staging on a same-key retry while never reusing an attached upload key',async()=>{const a=await upload();if(app instanceof MultiplayerApp)app.db.projectMedia.find(x=>x.id===a.id)!.expiresAt=1;else await ownerTestPool()!.query('UPDATE project_media SET expires_at=1 WHERE id=$1',[a.id]);const retried=await upload();expect(retried.id).not.toBe(a.id);expect(retried.uploadKey).toBe(a.uploadKey);expect(await app.listStagedProjectMedia('owner')).toHaveLength(1);expect(await app.readProjectMedia(a.id,'owner')).toBeNull();await app.updateProjectMedia('owner','media-fixture',{expected:[],images:[selection(retried.id)]});await expect(upload()).rejects.toMatchObject({code:'NOT_FOUND'});expect(await app.listProjectMedia('media-fixture',null)).toHaveLength(1);});
 

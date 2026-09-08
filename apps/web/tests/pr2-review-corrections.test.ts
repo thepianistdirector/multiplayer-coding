@@ -20,6 +20,8 @@ import type { ProjectMedia } from '../lib/project-media-form';
 const mocks = vi.hoisted(() => ({
   actor: vi.fn(),
   searchProjects: vi.fn(),
+  getProjectProgress: vi.fn(),
+  listProjectMedia: vi.fn().mockResolvedValue([]),
   listProjectTasks: vi.fn(),
   listProjectProposals: vi.fn(),
   loadProjectWorkspace: vi.fn(),
@@ -33,7 +35,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
-vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects }) }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, getProjectProgress: mocks.getProjectProgress, listProjectMedia: mocks.listProjectMedia }) }));
 vi.mock('../lib/scoped', () => ({
   listProjectTasks: mocks.listProjectTasks,
   listProjectProposals: mocks.listProjectProposals,
@@ -272,10 +274,11 @@ describe('PR #2 review corrections', () => {
   });
 
   describe('landing page open decisions from saved proposals', () => {
-    const featured = project('commonwild', 'PUBLIC');
+    const featured = project('vital-rehearsal', 'PUBLIC');
     beforeEach(() => {
       mocks.actor.mockResolvedValue(null);
       mocks.searchProjects.mockResolvedValue([featured]);
+      mocks.getProjectProgress.mockResolvedValue({ project: featured, progress: { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 0, done: 0 }, originalBaseline: null });
       mocks.listProjectTasks.mockResolvedValue({ project: featured, tasks: [] });
       mocks.loadProjectWorkspace.mockResolvedValue({ project: featured, members: [], channels: [] });
       mocks.listProjectReleases.mockResolvedValue({ project: featured, releases: [] });
@@ -299,11 +302,11 @@ describe('PR #2 review corrections', () => {
 
     it('never labels a closed-only proposal list as an open decision or offers it as the open poll', async () => {
       const html = await renderLanding([proposal('p-closed', 'DECIDED_APPROVED')]);
-      expect(html).toContain('commonwild');
+      expect(html).toContain('vital-rehearsal');
       expect(html).not.toContain('open decision');
       expect(html).not.toContain('Read the open poll');
       expect(html).not.toContain('Next decision');
-      expect(html).not.toContain('/p/commonwild/proposals/p-closed');
+      expect(html).not.toContain('/p/vital-rehearsal/proposals/p-closed');
     });
 
     it('counts every DISCUSSION or VOTING proposal and links the next open one', async () => {
@@ -314,9 +317,9 @@ describe('PR #2 review corrections', () => {
       ]);
       expect(html).toContain('2 open decisions');
       expect(html).toContain('Next decision');
-      expect(html).toContain('href="/p/commonwild/proposals/p-a"');
+      expect(html).toContain('href="/p/vital-rehearsal/proposals/p-a"');
       expect(html).toContain('Read the open poll');
-      expect(html).not.toContain('/p/commonwild/proposals/p-closed');
+      expect(html).not.toContain('/p/vital-rehearsal/proposals/p-closed');
     });
   });
 

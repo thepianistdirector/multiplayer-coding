@@ -1,3 +1,4 @@
+import { emptyPublicationProgress, emptyTaskProgress, fileCurrentPublishedTasks, filePublicationProgress, progressTaskStatus, type TaskProgressCounts, type PublicationProgress, type CurrentPublishedTaskState } from './project-progress.js';
 import { DomainError } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
 import type { TaskPublication } from './task-publication-types.js';
@@ -108,7 +109,9 @@ export interface PublishedTaskPlanHeader {
   title: string;
   schemaVersion: 1 | 2 | 3;
   taskCount: number;
-  waves: { id: string; name: string }[];
+  progress: TaskProgressCounts;
+  unassignedProgress: TaskProgressCounts;
+  waves: { id: string; name: string; progress: TaskProgressCounts }[];
 }
 export interface PublishedTaskPlanHeaderPage {
   plans: PublishedTaskPlanHeader[];
@@ -138,6 +141,8 @@ export interface FrozenTaskReference {
   position: number;
 }
 export interface PublishedTaskPlanTaskPage {
+  /** Live current binding only; null never implies completion of a frozen historical item. */
+  currentTasks: CurrentPublishedTaskState[];
   plan: PublishedTaskPlanHeader;
   display: PublishedPlanReadDisplay;
   /** Only page prerequisites and review-finding task IDs that exist in this snapshot. */
@@ -200,7 +205,7 @@ export function publishedTaskNavigation(
       : null,
   };
 }
-export function publicationHeader(publication: TaskPublication): PublishedTaskPlanHeader {
+export function publicationHeader(publication: TaskPublication, progress: PublicationProgress = emptyPublicationProgress()): PublishedTaskPlanHeader {
   const snapshot = publication.request.snapshot;
   return {
     id: publication.id,
@@ -211,10 +216,12 @@ export function publicationHeader(publication: TaskPublication): PublishedTaskPl
     title: snapshot.approval.title,
     schemaVersion: snapshot.schemaVersion,
     taskCount: snapshot.tasks.length,
+    progress: progress.progress,
+    unassignedProgress: progress.unassignedProgress,
     waves:
       snapshot.schemaVersion === 1
         ? []
-        : snapshot.waves.map((wave) => ({ id: wave.id, name: wave.name })),
+        : snapshot.waves.map((wave) => ({ id: wave.id, name: wave.name, progress: progress.waves.get(wave.id) ?? emptyTaskProgress() })),
   };
 }
 export async function listPublishedTaskPlanHeaders(
@@ -247,8 +254,9 @@ export async function listPublishedTaskPlanHeaders(
     )
     .slice(0, limit + 1);
   const last = selected.slice(0, limit).at(-1);
+  const current = fileCurrentPublishedTasks(app,project,viewerId,selected);
   return {
-    plans: selected.slice(0, limit).map(publicationHeader),
+    plans: selected.slice(0, limit).map(plan => publicationHeader(plan,filePublicationProgress(current.get(plan.id)))),
     nextCursor:
       selected.length > limit && last
         ? Buffer.from(
@@ -309,7 +317,8 @@ export async function getPublishedTaskPlanTaskPage(
       publicationHasProviderPass(plan),
   );
   if (!publication) throw new DomainError('NOT_FOUND', 'Task publication not found');
-  const plan = publicationHeader(publication),
+  const current = fileCurrentPublishedTasks(app,project,viewerId,[publication]).get(publication.id);
+  const plan = publicationHeader(publication,filePublicationProgress(current)),
     size = publishedTaskPageSize(input);
   const position = publishedTaskPosition(
     project.id,
@@ -332,6 +341,7 @@ export async function getPublishedTaskPlanTaskPage(
         references.push({ taskId: task.taskId, title: task.fields.title, position: index + 1 });
     });
   return {
+    currentTasks: tasks.map(({task}) => ({taskId:task.taskId,status:current?.has(task.taskId) ? progressTaskStatus(current.get(task.taskId)!.task.status) : null})),
     plan,
     display,
     references,

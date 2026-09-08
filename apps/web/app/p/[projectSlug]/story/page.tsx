@@ -20,6 +20,7 @@ export default async function ProjectStoryPage({
   const canEdit =
     view.project.visibility === 'PUBLIC' &&
     (await app.capabilitiesFor(user.id, view.project)).has('project.configure');
+  const images = canEdit ? await loadOrNotFound(() => app.listProjectMedia(projectSlug, user.id)) : [];
   return (
     <>
       <Bar
@@ -36,6 +37,7 @@ export default async function ProjectStoryPage({
         {canEdit ? (
           <ProjectStoryForm
             slug={view.project.slug}
+            images={images}
             initialContent={storyContent(view)}
             action={updateStoryAction}
           />

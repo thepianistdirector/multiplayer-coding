@@ -138,6 +138,17 @@ export const projects = pgTable(
   (table) => [uniqueIndex('projects_slug_idx').on(table.slug)],
 );
 
+export const projectProgressBaselines = pgTable('project_progress_baselines', {
+  projectId: text('project_id')
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  confirmedBy: text('confirmed_by').references(() => users.id, { onDelete: 'set null' }),
+  taskCount: integer('task_count').notNull(),
+  waveCount: integer('wave_count').notNull(),
+  confirmedAt: epochMs('confirmed_at').notNull(),
+  scope: jsonb('scope').notNull(),
+});
+
 export const projectMedia = pgTable(
   'project_media',
   {
@@ -1053,6 +1064,7 @@ export const schema = {
   orgMembers,
   projects,
   projectMedia,
+  projectProgressBaselines,
   projectMembers,
   invites,
   follows,
@@ -1114,6 +1126,7 @@ export const TENANT_TABLES = [
   'org_members',
   'projects',
   'project_media',
+  'project_progress_baselines',
   'project_members',
   'invites',
   'follows',

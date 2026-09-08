@@ -19,6 +19,7 @@ import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { InlineMarkdown, PlainMarkdown, markdownBodyText } from './PlainMarkdown';
 import { PlanMeter } from './PlanMeter';
+import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
 import { planProgress } from '../../lib/landing-campaigns';
 import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { StatusDot, StatusTag, Tag } from './Tag';
@@ -76,6 +77,9 @@ const HERO_COVER_SIZES =
  * are shown as what they are: uploaded images, a concept reference where marked,
  * never a generated cover or a screenshot. Without saved images the page keeps
  * its earlier cover exactly: the prepared reference image or the decorative scene.
+ * The story text may also place any of the saved images in its body with an
+ * image marker; the same scoped list is handed to the Markdown renderer for
+ * that, and an image placed in the body still appears in the gallery as saved.
  */
 export function CampaignProject({
   repository,
@@ -92,8 +96,14 @@ export function CampaignProject({
   actions,
   joinHint,
   images = [],
+  publishedProgress,
 }: {
   project: Project;
+  /**
+   * Canonical published-plan progress from the public route. When present it replaces
+   * the task-list meter in the snapshot; owner-visible tasks never stand in for it.
+   */
+  publishedProgress?: ProgressSummary;
   repository?: { htmlUrl: string; fullName: string; licenseSpdx: string | null } | null;
   /** The saved gallery in its order, first image as cover; empty or omitted when none is saved. */
   images?: ProjectMedia[];
@@ -220,7 +230,11 @@ export function CampaignProject({
         </div>
 
         <aside className={styles.snapshot} aria-label="Plan progress">
-          <PlanMeter plan={planProgress(tasks)} size="lg" />
+          {publishedProgress ? (
+            <ProjectProgress summary={publishedProgress} href={`/projects/${project.slug}/roadmap`} heading="Project progress" />
+          ) : (
+            <PlanMeter plan={planProgress(tasks)} size="lg" />
+          )}
           <dl>
             <div>
               <dt>Contributors</dt>
@@ -252,12 +266,12 @@ export function CampaignProject({
                 {sections.map((section, index) => (
                   <section key={`${index}:${section.heading}`} className={styles.storySection}>
                     {section.heading.trim() ? <h3>{section.heading}</h3> : null}
-                    {section.bodyMarkdown.trim() ? <PlainMarkdown source={section.bodyMarkdown} /> : null}
+                    {section.bodyMarkdown.trim() ? <PlainMarkdown source={section.bodyMarkdown} images={images} /> : null}
                   </section>
                 ))}
               </div>
             ) : hasStory ? (
-              <PlainMarkdown source={project.descriptionMarkdown} skipHeading={project.name} />
+              <PlainMarkdown source={project.descriptionMarkdown} skipHeading={project.name} images={images} />
             ) : (
               <p className={styles.storyFallback}>{project.tagline}</p>
             )}

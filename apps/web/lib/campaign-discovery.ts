@@ -110,7 +110,7 @@ export function firstStoryParagraph(source: string, fallback: string): string {
     .replace(/\r\n/g, '\n')
     .split(/\n\s*\n/)
     .map((block) => block.trim())
-    .find((block) => block.length > 0 && !/^#{1,6}\s+/.test(block));
+    .find((block) => block.length > 0 && !/^#{1,6}\s+/.test(block) && !/^!\[[^\]\n]*\]\(\/api\/v1\/project-media\/[A-Za-z0-9_-]+\)$/.test(block));
   if (!paragraph) return fallback;
   return paragraph
     .split('\n')

@@ -49,6 +49,7 @@ import {
 import { Icon } from './Icon';
 import { kindLabel, visibilityLabel } from './labels';
 import { ProjectImageEditor } from './ProjectImageEditor';
+import { StoryImagePicker, appendMarkdownBlock } from './StoryImagePicker';
 import {
   ProjectRepositoryPicker,
   useRepositoryChoices,
@@ -698,12 +699,21 @@ export function ProjectCreateForm({
               <Field
                 field="description"
                 label="Description"
-                hint="Headings and bullet lists are shown as plain text."
+                hint="Supports headings, bullet lists and images placed below from step 3, shown at that point of the description on the project page."
                 value={values.description}
                 onChange={(value) => setField('description', value)}
                 error={errorFor('description')}
                 multiline
                 rows={4}
+              />
+              {/* Places one of the selected or staged images from step 3 at the end of the description. Nothing is written or uploaded here. */}
+              <StoryImagePicker
+                images={images}
+                disabled={!repositoryReady || created !== null}
+                onInsert={(markdown) => {
+                  setField('description', appendMarkdownBlock(values.description, markdown));
+                  setDetailsOpen(true);
+                }}
               />
               <div className="td-field-grid td-field-grid-2">
                 <Field
@@ -751,6 +761,23 @@ export function ProjectCreateForm({
             onPendingChange={onPendingChange}
           />
         </div>
+        {images.length > 0 ? (
+          <p className="td-hint !mt-0">
+            To place one of these images in the description,{' '}
+            <button
+              type="button"
+              className="td-link"
+              disabled={!repositoryReady || created !== null}
+              onClick={() => {
+                setDetailsOpen(true);
+                requestAnimationFrame(() => document.getElementById(fieldId('description'))?.focus());
+              }}
+            >
+              open More details
+            </button>{' '}
+            and use the image picker under it.
+          </p>
+        ) : null}
       </section>
 
       <div className="grid gap-2">

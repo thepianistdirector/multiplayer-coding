@@ -17,13 +17,13 @@ import {
 import { PublishedTaskPlanPage } from '../components/tanduna/PublishedTaskPlanPage';
 import { PublishedTaskPlanPageView } from '../components/tanduna/PublishedTaskPlanPageView';
 import { TaskPublicationPlanView } from '../components/tanduna/TaskPublicationPlanView';
-import { UNUSED, UNUSED_NUMBER, legacy, pageOf, planningRequirements, planningSourceEvidence, small, thousand, twoHundred, waved } from './published-task-plan-page-fixtures';
+import { UNUSED, UNUSED_NUMBER, frozenRecords, legacy, pageOf, planningRequirements, planningSourceEvidence, small, thousand, twoHundred, waved } from './published-task-plan-page-fixtures';
 
 /*
  * The bounded page consumer. Fixtures are whole frozen publications sliced into
  * backend task pages exactly as the file backend does. The tests check that the
  * page projection is closed and version-safe, that a plan of at most one page
- * prints byte for byte what the full view prints, that larger plans keep
+ * preserves every frozen task body byte for byte while adding current progress, that larger plans keep
  * absolute ordinals, frozen off-page titles and full bodies on every page, and
  * that the query and link rules keep each listed plan's cursor independent.
  */
@@ -67,7 +67,7 @@ test('projection is closed and discriminated by version, and drops every unrende
   const page1 = publishedTaskPlanPageDisplay(pageOf(legacy, 0, 50));
   const page2 = publishedTaskPlanPageDisplay(pageOf(waved, 0, 50));
   for (const page of [page1, page2, page3]) {
-    assert.deepEqual(Object.keys(page).sort(), ['optionKey', 'page', 'references', 'review', 'snapshot', 'snapshotHash', 'taskCount']);
+    assert.deepEqual(Object.keys(page).sort(), ['currentTasks', 'optionKey', 'page', 'progress', 'references', 'review', 'snapshot', 'snapshotHash', 'taskCount', 'unassignedProgress', 'waveProgress']);
     assert.deepEqual(Object.keys(page.page).sort(), ['first', 'last', 'nextCursor', 'reset']);
     assert.deepEqual(Object.keys(page.review).sort(), ['findings', 'limitations', 'summary']);
     for (const finding of page.review.findings) assert.deepEqual(Object.keys(finding).sort(), ['detail', 'severity', 'taskId']);
@@ -134,13 +134,22 @@ test('projection copies rather than aliases the backend page', () => {
 
 /* ---- Semantic equivalence for plans of at most one page ---- */
 
-test('a plan of at most one page renders byte for byte what the full view renders, with no task navigation', () => {
+test('a plan of at most one page preserves every frozen record and review while adding current progress, with no task navigation', () => {
   for (const item of [small, legacy, waved]) {
     const full = renderToStaticMarkup(createElement(TaskPublicationPlanView, { plan: taskPlanDisplay(item), optionLabel: 'Option label', projectSlug: 'demo' }));
     const page = publishedTaskPlanPageDisplay(pageOf(item, 0, 50));
     assert.equal(publishedPlanPageIsPaged(page), false);
     const bounded = view(page);
-    assert.equal(bounded, full, `${item.id}: bounded page HTML differs from the full view`);
+    const original = frozenRecords(full);
+    const current = frozenRecords(bounded);
+    assert.equal(current.length, item.request.snapshot.tasks.length);
+    assert.deepEqual(current.map(record => record.body), original.map(record => record.body), 'all frozen instructions, criteria, skills and requirements remain byte identical');
+    assert.deepEqual(current.map(record => record.summary.split('<span class="ml-2 inline-flex align-middle">')[0]), original.map(record => record.summary), 'exact frozen title and ordinal precede additive status');
+    assert.ok(current.every(record => record.summary.includes('Current status: ') && record.summary.includes('>Backlog</span>')));
+    const reviewStart = full.indexOf('<p class="text-sm">Recorded review:');
+    const reviewEnd = full.indexOf('<section class="min-w-0 space-y-3">', reviewStart);
+    assert.ok(reviewStart >= 0 && reviewEnd > reviewStart);
+    assert.ok(bounded.includes(full.slice(reviewStart, reviewEnd)), 'all recorded review fields remain byte identical');
     assert.ok(!bounded.includes('>Next<') && !bounded.includes('>First<'), 'no task-page links for a whole plan');
     assert.ok(!bounded.includes('aria-label="Task pages"'), 'no task-page navigation for a whole plan');
     assert.ok(!/\d+–\d+ \/ \d+/.test(bounded), 'no range text for a whole plan');
@@ -201,7 +210,7 @@ test('every page of a 1000-task and a 200-task plan keeps absolute ordinals, fro
       for (const { position, task } of page.snapshot.tasks) {
         seen.push(task.taskId);
         ordinals.push(position);
-        assert.ok(html.includes(`>${position}. Frozen title ${position}</summary>`), `ordinal ${position} prints from the backend position`);
+        assert.ok(frozenRecords(html).some(record => record.summary.startsWith(`${position}. Frozen title ${position}<span class="ml-2 inline-flex align-middle">`)), `ordinal ${position} prints from the backend position`);
       }
       const firstItem = page.snapshot.tasks[0];
       assert.ok(firstItem);

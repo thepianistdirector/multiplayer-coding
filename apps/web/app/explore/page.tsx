@@ -1,3 +1,4 @@
+import { loadDiscoveryProgress } from '../../lib/project-progress';
 import type { AppContract, Project, ScopedProposalView } from '@multiplayer/server';
 import { DiscoveryCampaigns, type DiscoveryFeaturedProject } from '../../components/tanduna/DiscoveryCampaigns';
 import { SiteFrame } from '../../components/tanduna/Frame';
@@ -68,9 +69,10 @@ export default async function ExplorePage({
   // stays in the secondary section.
   const publicProjects = results.filter(isPublicProject);
   const otherProjects = results.filter((project) => !isPublicProject(project));
-  const [featured, covers] = await Promise.all([
+  const [featured, covers, progressByProject] = await Promise.all([
     loadFeaturedProject(app, publicProjects, viewerId),
     loadPublicProjectCovers(app, publicProjects),
+    loadDiscoveryProgress(app, results, viewerId),
   ]);
   const now = Date.now();
   const openJams = jams.filter((jam) => jam.endsAt > now).slice(0, 3);
@@ -83,6 +85,7 @@ export default async function ExplorePage({
         otherProjects={otherProjects}
         featured={featured}
         covers={covers}
+        progressByProject={progressByProject}
         kinds={kinds}
         categories={categories}
         filters={{ q, kind, category }}

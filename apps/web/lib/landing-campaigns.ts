@@ -1,12 +1,22 @@
+import type { ProjectMedia } from './project-media-form';
+
 /**
  * Which saved public projects the landing features, and in what order.
  *
- * The four prepared open-source plans lead. When none of them is saved (a fresh
- * local fixture), the four named seed records stand in, marked as examples. Any
- * other public project stays on Explore. Visibility on Tanduna is not eligibility,
- * so nothing here is inferred from kind, license, links or repositories.
+ * The six prepared research projects lead, in this order. When none of them is
+ * saved (a fresh local fixture), the four named seed records stand in, marked as
+ * examples. Any other public project, including the previously featured plans,
+ * stays on Explore. Visibility on Tanduna is not eligibility, so nothing here is
+ * inferred from kind, license, links or repositories.
  */
-export const PREPARED_CAMPAIGN_SLUGS = ['commonwild', 'motion-foundry', 'lore-commons', 'patchwork-studio'] as const;
+export const PREPARED_CAMPAIGN_SLUGS = [
+  'vital-rehearsal',
+  'grid-horizons',
+  'earth-rehearsal',
+  'civic-safelab',
+  'lean-model-lab',
+  'research-continuum',
+] as const;
 export const DEMO_EXAMPLE_SLUGS = ['neon-colony', 'localmind', 'pixel-commons', 'orbital-maps'] as const;
 
 export type LandingState = 'preparing' | 'example';
@@ -24,6 +34,8 @@ export type PlanProgress = {
 export type LandingTask = { id: string; title: string; status: string; href: string };
 
 export type LandingCampaign = {
+  /** First image saved on this public project; absent means ordinary fallback art. */
+  cover?: ProjectMedia | null;
   slug: string;
   name: string;
   tagline: string;
@@ -35,6 +47,8 @@ export type LandingCampaign = {
   /** First saved story paragraph, when it says more than the tagline. */
   excerpt: string;
   plan: PlanProgress;
+  /** Immutable original published count when the project admin confirmed it. */
+  originalTaskCount?: number | null;
   members: number;
   releases: number;
   /** Every saved proposal still in DISCUSSION or VOTING; closed decisions are not counted. */

@@ -28,7 +28,11 @@ export type GeneratedCoverRecord = {
   height: number;
 };
 
-/* Every source PNG is 1672 by 941. */
+/*
+ * Intrinsic dimensions. The fourteen source PNGs are all 1672 by 941. The six
+ * prepared research projects have no record here: their covers are ordinary
+ * maintainer uploads, and until one is saved they use the decorative fallback.
+ */
 const WIDTH = 1672;
 const HEIGHT = 941;
 

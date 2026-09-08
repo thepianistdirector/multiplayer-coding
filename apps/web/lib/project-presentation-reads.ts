@@ -2,8 +2,8 @@
  * Read scheduling for the public project page, after the overview gate.
  *
  * The route still awaits the authoritative overview first; nothing here runs before
- * that resolves. Given the overview result, the five independent scoped reads
- * (workspace, proposals, content, repository, media) start together under the same
+ * that resolves. Given the overview result, the six independent scoped reads
+ * (workspace, proposals, content, repository, media, progress) start together under the same
  * viewer and the same guard. The capacity preview starts as soon as the proposal
  * list answers, without waiting for the other reads. The public following read
  * starts with the independent reads because the project id, visibility and viewer
@@ -26,6 +26,7 @@ export type ProjectPresentationApp = Pick<
   | 'listProjectMedia'
   | 'getScopedProposalView'
   | 'isFollowingProject'
+  | 'getProjectProgress'
 >;
 
 export type ProjectPresentationReadsInput = {
@@ -48,6 +49,7 @@ export type ProjectPresentationReads = {
   images: Awaited<ReturnType<AppContract['listProjectMedia']>>;
   capacityProposal: ScopedProposalView | null;
   following: boolean;
+  projectProgress: Awaited<ReturnType<AppContract['getProjectProgress']>>;
 };
 
 export function hasPlanningEstimate(view: ScopedProposalView): boolean {
@@ -99,6 +101,7 @@ export async function loadProjectPresentationReads({
   const content = start(guard, () => app.getProjectCampaignContent(projectSlug, viewerId));
   const repository = start(guard, () => app.getProjectRepositoryConnection(projectSlug, viewerId));
   const images = start(guard, () => app.listProjectMedia(projectSlug, viewerId));
+  const projectProgress = start(guard, () => app.getProjectProgress(projectSlug, viewerId));
   // Every public project gets the public presentation and its theoretical proposal
   // preview, whatever its kind or license; that presentation is not a crowdfunding
   // claim. Unlisted and private projects a member can open keep the plain layout.
@@ -116,7 +119,8 @@ export async function loadProjectPresentationReads({
     imagesValue,
     capacityValue,
     followingValue,
-  ] = await Promise.all([workspace, proposalList, content, repository, images, capacityProposal, following]);
+    progressValue,
+  ] = await Promise.all([workspace, proposalList, content, repository, images, capacityProposal, following, projectProgress]);
   return {
     channels,
     members,
@@ -127,5 +131,6 @@ export async function loadProjectPresentationReads({
     images: imagesValue,
     capacityProposal: capacityValue,
     following: followingValue,
+    projectProgress: progressValue,
   };
 }

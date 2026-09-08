@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Project } from '@multiplayer/server';
@@ -12,7 +14,7 @@ import {
   generatedCover,
 } from '../components/tanduna/GeneratedCover';
 import { LandingPresentation } from '../components/tanduna/LandingPresentation';
-import type { LandingCampaign } from '../lib/landing-campaigns';
+import { PREPARED_CAMPAIGN_SLUGS, type LandingCampaign } from '../lib/landing-campaigns';
 
 /*
  * The reference covers are served through the Next image runtime. These tests
@@ -53,24 +55,64 @@ function images(html: string): Img[] {
 
 const bySlug = (imgs: Img[], slug: string) => imgs.filter((img) => img.file === `/project-references/${slug}-concept.png`);
 
+const PUBLIC_DIR = path.resolve(__dirname, '../public');
+
+/**
+ * Width and height from a PNG's IHDR chunk, which always follows the 8-byte
+ * signature: two big-endian 32-bit integers at offsets 16 and 20. The file is
+ * the authority for every record's size; a missing production image fails here.
+ */
+function pngDimensions(src: string): { width: number; height: number } {
+  const bytes = readFileSync(path.join(PUBLIC_DIR, src));
+  expect(bytes.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  expect(bytes.subarray(12, 16).toString('latin1')).toBe('IHDR');
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+/** The original fourteen records, whose source PNGs are all 1672 by 941. */
+const LEGACY_SLUGS = [
+  'commonwild',
+  'motion-foundry',
+  'lore-commons',
+  'patchwork-studio',
+  'manyfold-lands',
+  'drift-concord',
+  'wonder-relay',
+  'context-harbor',
+  'intent-relay',
+  'rehearsal-worlds',
+  'folio-commons',
+  'compute-commons',
+  'renewal-engine',
+  'matter-commons',
+] as const;
+
 describe('generated cover records', () => {
-  it('keeps the exact static slug map: one immutable public PNG per prepared project, 1672 by 941', () => {
+  it('keeps the exact static slug map: one immutable public PNG per prepared project, sized as its file header says', () => {
     const slugs = Object.keys(GENERATED_COVERS);
     expect(slugs).toHaveLength(14);
     for (const slug of slugs) {
       const record = GENERATED_COVERS[slug]!;
       expect(record.src).toBe(`/project-references/${slug}-concept.png`);
-      expect(record.width).toBe(1672);
-      expect(record.height).toBe(941);
-      expect(record.alt).toMatch(/AI-generated concept/);
+      expect(pngDimensions(record.src), slug).toEqual({ width: record.width, height: record.height });
+      expect(record.alt).toMatch(/^AI-generated concept/);
       expect(record.alt).toMatch(/not a screenshot/i);
       expect(generatedCover(slug)).toBe(record);
+    }
+    // The fourteen original records keep their original size.
+    for (const slug of LEGACY_SLUGS) {
+      expect(GENERATED_COVERS[slug], slug).toMatchObject({ width: 1672, height: 941 });
     }
     expect(generatedCover('summer-jam')).toBeNull();
     expect(generatedCover('constructor')).toBeNull();
     expect(generatedCover('hasOwnProperty')).toBeNull();
     expect(GENERATED_COVER_CAPTION).toBe('Concept art');
     expect(GENERATED_COVER_DEFAULT_SIZES).toBe('100vw');
+  });
+
+  it('leaves the six research projects under uploaded-image ownership, with no bundled fallback record', () => {
+    expect(PREPARED_CAMPAIGN_SLUGS).toEqual(['vital-rehearsal', 'grid-horizons', 'earth-rehearsal', 'civic-safelab', 'lean-model-lab', 'research-continuum']);
+    for (const slug of PREPARED_CAMPAIGN_SLUGS) expect(generatedCover(slug)).toBeNull();
   });
 });
 

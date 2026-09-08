@@ -1,4 +1,9 @@
 import Link from 'next/link';
+import { ProjectProgress } from '../../../../components/tanduna/ProjectProgress';
+import { ProjectProgressBaseline } from '../../../../components/tanduna/ProjectProgressBaseline';
+import { projectProgressDisplay } from '../../../../lib/project-progress';
+import { progressBaselineDisplay } from '../../../../lib/project-progress-baseline';
+import { confirmOriginalPlan } from './actions';
 import { SiteFrame } from '../../../../components/tanduna/Frame';
 import { PublishedTaskPlanPage } from '../../../../components/tanduna/PublishedTaskPlanPage';
 import { currentActor } from '../../../../lib/actor';
@@ -40,9 +45,11 @@ export default async function PublishedRoadmapPage({
   const viewerId = actor?.id ?? null;
   const project = await loadOrNotFound(() => app.getPublicProject(projectSlug, viewerId));
   const raw = Array.isArray(query.cursor) ? query.cursor[0] : query.cursor;
-  const result = await loadOrNotFound(() =>
-    app.listPublishedTaskPlanHeaders(projectSlug, viewerId, raw ? { cursor: raw } : {}),
-  );
+  const [result, projectProgress, capabilities] = await Promise.all([
+    loadOrNotFound(() => app.listPublishedTaskPlanHeaders(projectSlug, viewerId, raw ? { cursor: raw } : {})),
+    loadOrNotFound(() => app.getProjectProgress(projectSlug, viewerId)),
+    actor ? app.capabilitiesFor(actor.id, project) : Promise.resolve(null),
+  ]);
   const listed = await Promise.all(
     result.plans.map(async (plan) => {
       const request = readRoadmapTaskCursor(query, plan.id);
@@ -74,6 +81,16 @@ export default async function PublishedRoadmapPage({
         </p>
         <h1 className="text-2xl font-medium">Published task plans</h1>
         <p>Each approved poll has its own frozen waves and task order.</p>
+        <ProjectProgress summary={projectProgressDisplay(projectProgress)} />
+        <ProjectProgressBaseline
+          key={`${project.id}:${viewerId ?? 'anonymous'}`}
+          projectSlug={project.slug}
+          taskCount={projectProgress.progress.total}
+          waveCount={projectProgress.waves.total}
+          baseline={projectProgress.originalBaseline ? progressBaselineDisplay(projectProgress.originalBaseline) : null}
+          canConfirm={capabilities?.has('project.configure') ?? false}
+          action={confirmOriginalPlan.bind(null, project.slug)}
+        />
         {result.reset ? (
           <p role="status" className="td-notice">
             That page no longer matches this roadmap. Showing the latest published plans.
