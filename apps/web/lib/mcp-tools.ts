@@ -1,5 +1,5 @@
 import { isDomainError, type TaskRevisionFields } from '@multiplayer/domain';
-import type { AppContract, SaveTaskPublicationDraftInput } from '@multiplayer/server';
+import type { AppContract, InboxQuery, MessageThreadQuery, SaveTaskPublicationDraftInput } from '@multiplayer/server';
 import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, PROJECT_CAMPAIGN_CONTENT_LIMITS } from '@multiplayer/server';
 import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
 
@@ -90,6 +90,22 @@ function text(value: unknown, label: string, maxLength = 20_000): string {
   if (value.length > maxLength) throw new ToolInputError(`${label} is too long`);
   return value;
 }
+
+function nonNulText(value: unknown, label: string, maxLength: number): string {
+  const parsed = text(value, label, maxLength);
+  if (parsed.includes('\0')) throw new ToolInputError(`${label} must not contain NUL`);
+  return parsed;
+}
+
+function conversationLimit(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 100) {
+    throw new ToolInputError('limit must be an integer between 1 and 100');
+  }
+  return value;
+}
+
+const inboxStates = ['ALL', 'UNREAD', 'READ', 'ARCHIVED'] as const;
+const inboxCategories = ['GENERAL', 'MENTION', 'REPLY', 'PROJECT', 'PROPOSAL', 'TASK', 'REVIEW', 'RELEASE', 'JAM'] as const;
 
 function nullableText(value: unknown, label: string, maxLength = 20_000): string | null {
   if (value === null) return null;
@@ -723,7 +739,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.channels.read',
       title: 'Read a project conversation',
-      description: 'Read current visible messages oldest first by saved time and ID. Default 25, maximum 100. Pass nextCursor as after to page. After draining pages, revisit with since=revisitSince and no after; deduplicate message IDs to retain new equal-time replies. This is a read, not a subscription or scheduled wakeup.',
+      description: 'Read current visible root messages oldest first by saved time and ID. Default 25, maximum 100. Each message ID is a threadId for tanduna.threads.read; replies are separate. Pass nextCursor as after to page. After draining pages, revisit with since=revisitSince and no after; deduplicate message IDs to retain new equal-time root messages. Reading does not subscribe or schedule a wakeup.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         channelId: stringSchema('Channel ID from tanduna.projects.get.', 300),
@@ -779,6 +795,95 @@ const tools: RegisteredTool[] = [
         text(input.nonce, 'nonce', 300),
       );
       return { message };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.threads.read',
+      title: 'Read a project message thread',
+      description: 'Read the original channel message and a bounded page of replies. Default latest 25, maximum 100, oldest first within each page. Cursors retain one arrival ceiling; make a fresh call without cursors for later replies. Reading does not subscribe or mark anything read.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        threadId: stringSchema('Root message ID from tanduna.channels.read or a saved thread target.', 300),
+        limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 },
+        before: stringSchema('Opaque olderCursor from this thread.', 2048),
+        after: stringSchema('Opaque newerCursor from this thread.', 2048),
+        focus: stringSchema('Exact reply ID in this thread. Cannot be combined with before or after.', 300),
+      }, ['projectSlug', 'threadId']),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['projectSlug', 'threadId', 'limit', 'before', 'after', 'focus']);
+      const query: MessageThreadQuery = {};
+      if (input.limit !== undefined) query.limit = conversationLimit(input.limit);
+      if (['before', 'after', 'focus'].filter((key) => input[key] !== undefined).length > 1) {
+        throw new ToolInputError('Use at most one of before, after or focus');
+      }
+      if (input.before !== undefined) query.before = nonNulText(input.before, 'before', 2048);
+      if (input.after !== undefined) query.after = nonNulText(input.after, 'after', 2048);
+      if (input.focus !== undefined) query.focus = nonNulText(input.focus, 'focus', 300);
+      return app.readMessageThread(
+        nonNulText(input.projectSlug, 'projectSlug', 200),
+        nonNulText(input.threadId, 'threadId', 300),
+        actorId,
+        query,
+      );
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.threads.post_reply',
+      title: 'Reply to a project message thread',
+      description: 'Post one reply within the person’s authorized conversation scope. Retain the original request and client nonce: confirmed same-context retries return the saved message without another reply or notification. This does not subscribe, accept work or run an agent.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        threadId: stringSchema('Saved root message ID.', 300),
+        body: { type: 'string', description: 'Exact authored text. A NEW reply must be nonblank, at most 10000 UTF-16 units, and contain no NUL. The domain checks new content after confirmed nonce lookup.' },
+        nonce: stringSchema('Nonblank client-generated nonce. Preserve exact bytes and retry only the same actor/channel/root request.', 200),
+      }, ['projectSlug', 'threadId', 'body', 'nonce']),
+      annotations: writeAnnotations({ idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['projectSlug', 'threadId', 'body', 'nonce']);
+      // The domain checks a confirmed nonce before validating NEW body content.
+      if (typeof input.body !== 'string') throw new ToolInputError('body must be a string');
+      const message = await app.postThreadReply(
+        actorId,
+        nonNulText(input.projectSlug, 'projectSlug', 200),
+        nonNulText(input.threadId, 'threadId', 300),
+        input.body,
+        nonNulText(input.nonce, 'nonce', 200),
+      );
+      return { message };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.inbox.list',
+      title: 'Read my Tanduna Inbox',
+      description: 'Read saved notifications for the current authenticated person, newest first. Default 50, maximum 100; ALL means non-archived. MENTION takes priority over REPLY for a mentioned subscriber, so inspect both or omit category. Reading never marks, archives, subscribes or schedules.',
+      inputSchema: objectSchema({
+        state: { type: 'string', enum: inboxStates, default: 'ALL' },
+        category: { type: 'string', enum: inboxCategories },
+        limit: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
+        cursor: stringSchema('Opaque nextCursor; retain the same state and category while paging.', 2048),
+      }, []),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['state', 'category', 'limit', 'cursor']);
+      const query: InboxQuery = {};
+      if (input.state !== undefined) query.state = enumValue(input.state, 'state', inboxStates);
+      if (input.category !== undefined) query.category = enumValue(input.category, 'category', inboxCategories);
+      if (input.limit !== undefined) query.limit = conversationLimit(input.limit);
+      if (input.cursor !== undefined) query.cursor = nonNulText(input.cursor, 'cursor', 2048);
+      return app.queryInbox(actorId, query);
     },
   },
   {

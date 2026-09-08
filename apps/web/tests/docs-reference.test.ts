@@ -17,7 +17,7 @@ describe('ordinary public documentation', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('serves public Markdown with the thirty-two exact tools and usable schemas', async () => {
+  it('serves public Markdown with the thirty-five exact tools and usable schemas', async () => {
     const index = getIndex();
     const full = getFull();
     expect(index.status).toBe(200);
@@ -32,7 +32,9 @@ describe('ordinary public documentation', () => {
       'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.tasks.list',
       'tanduna.tasks.get', 'tanduna.tasks.get_requirements', 'tanduna.tasks.set_requirements', 'tanduna.tasks.set_model_requirement', 'tanduna.tasks.brief', 'tanduna.proposals.list',
       'tanduna.proposals.get', 'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.join',
-      'tanduna.channels.read', 'tanduna.channels.post_message', 'tanduna.proposals.create', 'tanduna.proposals.open_vote',
+      'tanduna.channels.read', 'tanduna.channels.post_message',
+      'tanduna.threads.read', 'tanduna.threads.post_reply', 'tanduna.inbox.list',
+      'tanduna.proposals.create', 'tanduna.proposals.open_vote',
       'tanduna.proposals.vote', 'tanduna.tasks.create', 'tanduna.tasks.claim',
       'tanduna.tasks.release', 'tanduna.tasks.update',
       'tanduna.task_plans.get_draft',
@@ -41,7 +43,7 @@ describe('ordinary public documentation', () => {
       'tanduna.task_plans.list_published',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(32);
+    expect(schemas).toHaveLength(35);
     const schemaByName = new Map(names.map((name, index) => [name, schemas[index]]));
     expect(TANDUNA_MCP_TOOLS.map(tool => tool.name)).toEqual(names);
     for (const tool of TANDUNA_MCP_TOOLS) expect(schemaByName.get(tool.name), tool.name).toEqual(tool.inputSchema);
@@ -99,7 +101,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(32);
+    expect(html.match(/<details>/g)).toHaveLength(35);
     expect(html).toContain('Input schema');
   });
 
