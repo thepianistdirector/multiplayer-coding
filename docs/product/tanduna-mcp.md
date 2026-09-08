@@ -10,7 +10,7 @@ Start with the [public documentation](https://tanduna.com/docs) or the canonical
 
 Every JSON-RPC `POST` requires a verified Supabase bearer actor. The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
 
-The source tool inventory contains 32 tools. Confirm a target endpoint with `tools/list`; this inventory does not establish deployment or hosted-client acceptance of each addition:
+The source tool inventory contains 35 tools. Confirm a target endpoint with `tools/list`; this inventory does not establish deployment or hosted-client acceptance of each addition:
 
 | Tool | Behavior |
 | --- | --- |
@@ -28,8 +28,11 @@ The source tool inventory contains 32 tools. Confirm a target endpoint with `too
 | `tanduna.projects.create` | Create a project atomically with an authorized repository candidate; it does not create or publish a repository. |
 | `tanduna.projects.update_story` | Replace a public campaign description, ordered story sections and related links against its exact previously read content. Requires project.configure. |
 | `tanduna.projects.join` | Join a visible project under existing membership rules. |
-| `tanduna.channels.read` | Read bounded channel history and revisit saved checkpoints. |
+| `tanduna.channels.read` | Read bounded root-message history and revisit saved checkpoints; each message ID is a thread root. |
 | `tanduna.channels.post_message` | Post to a scoped channel with a required client nonce for retry safety. |
+| `tanduna.threads.read` | Read a saved root and bounded replies; navigate one arrival ceiling or focus an exact reply. |
+| `tanduna.threads.post_reply` | Reply to a saved root with a retained nonce; confirmed retries return the original message and mentions. |
+| `tanduna.inbox.list` | Read the current actor’s saved notifications with bounded state/category filtering; reading does not mark or archive. |
 | `tanduna.proposals.create` | Create a discussion, optionally with alternative poll options. New options have null estimates and no recommendation. |
 | `tanduna.proposals.open_vote` | Open a scoped proposal for voting under existing maintainer rules. |
 | `tanduna.proposals.vote` | Record or replace the actor's vote for an existing option key. |
@@ -48,6 +51,16 @@ The source tool inventory contains 32 tools. Confirm a target endpoint with `too
 | `tanduna.task_plans.list_published` | Read a bounded page of published plans with their frozen waves and tasks. |
 
 The adapter does not expose invitations, member-role administration, organizations, releases, Build Jams, billing, treasury, general repository administration, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository authorization begins in the web workspace; the tools can read its saved candidates and create a project with one. Final maintainer publication decisions use the web workspace. Submitted plans await the configured textual review worker; no MCP tool can manufacture a review pass. Capacity pledging, automatic execution and billing are not operational.
+
+## Thread replies and Inbox
+
+Discover roots through `tanduna.channels.read`, then pass a root message ID as `threadId` to `tanduna.threads.read`. The latest page defaults to 25 replies, at most 100, ordered oldest first within the page. Use `olderCursor` as `before` or `newerCursor` as `after`; these cursors retain one arrival ceiling. Make a fresh cursor-free call to check for later arrivals. Alternatively, `focus` takes an exact live reply ID and obtains a fresh ceiling; it cannot be combined with either cursor. Each page retains the original root, saved mentions and current capabilities. Reads do not subscribe or mark anything read.
+
+Within the person's existing authorized scope, use `tanduna.threads.post_reply` with `projectSlug`, `threadId`, exact `body` and a nonblank nonce of at most 200 characters. A new reply must be nonblank, at most 10,000 JavaScript UTF-16 units and contain no NUL. The server checks a confirmed nonce before new-body validation and returns the saved message on replay. Keep the original request and nonce after an uncertain response; read/retry that scope rather than minting a new nonce blindly. Current access is required even for a retry, and a nonce from a different actor/root or root-channel post conflicts. No reply subscribes, accepts work or authorizes execution.
+
+`tanduna.inbox.list` reads the current actor's saved notices, newest first: default 50, maximum 100. `state` is `ALL` (non-archived), `UNREAD`, `READ` or `ARCHIVED`; optional `category` selects one category. Mentioned subscribers receive MENTION instead of REPLY, so inspect both categories or omit that filter. Pass `nextCursor` as `cursor` with the same filters; omit it for a later latest check. The cursor is an ordering marker, not an access grant or delivery checkpoint. Reading never marks, archives or subscribes.
+
+Use a saved conversation notification's `targetUrl` to identify its root and optional focused reply for `tanduna.threads.read`. Legacy notices can have non-thread or null targets; preserve them without guessing or fetching arbitrary URLs. In-app notices do not wake inactive clients or create a background schedule. These three source additions require confirmation through the connected endpoint's actual tool list; local handler tests do not prove hosted helper/client authentication. See [conversation navigation and retry details](mcp-conversation-reads.md).
 
 ## Beta helper setup
 
