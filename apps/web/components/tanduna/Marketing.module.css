@@ -376,7 +376,7 @@
 }
 @media (min-width: 768px) {
   .plans {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 .plan {
@@ -432,6 +432,26 @@
   display: flex;
   gap: 8px;
   align-items: start;
+}
+.planTerms {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+.planTerms summary {
+  width: fit-content;
+  cursor: pointer;
+  border-radius: 4px;
+}
+.planTerms summary:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 4px;
+}
+.planTerms p {
+  margin: 10px 0 0;
+  line-height: 1.6;
 }
 .notes {
   margin: 20px 0 0;
