@@ -1,3 +1,4 @@
+import type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
 import type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
 import type { ScopedChannelMetadata, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
 import type { ProjectProgress, ConfirmProjectProgressBaselineResult } from './project-progress.js';
@@ -46,6 +47,7 @@ import type {
   JamTeam,
   JamTrack,
   Notification,
+  Message,
   Organization,
   JoinRequest,
   Project,
@@ -516,6 +518,9 @@ export interface AppContract {
   listProjectTasks(projectSlug: string, viewerId: string | null): Promise<ProjectTaskListView>;
   getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null): Promise<ScopedChannelMetadata>;
   setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean): Promise<MessageReactionState>;
+  readMessageThread(slug:string,threadId:string,viewerId:string|null,query?:MessageThreadQuery):Promise<MessageThreadPage>;
+  postThreadReply(actorId:string,slug:string,threadId:string,body:string,nonce:string):Promise<Message>;
+  setThreadSubscription(actorId:string,slug:string,threadId:string,active:boolean):Promise<MessageThreadSummary>;
   readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery): Promise<ChannelHistoryPage>;
   advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string): Promise<ChannelReadState>;
   listChannelUnread(slug: string, viewerId: string | null): Promise<ChannelUnreadList>;

@@ -67,7 +67,7 @@ export async function readChannelConversation(
   const channel = app.db.channels.find(row => row.id === channelId && row.projectId === project.id);
   if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
   const { limit, anchor, since } = parseConversationQuery(channelId, query);
-  const rows = app.db.messages.filter(row => row.channelId === channelId && row.projectId === project.id);
+  const rows = app.db.messages.filter(row => row.channelId === channelId && row.projectId === project.id && !row.threadRootId);
   if (anchor && !rows.some(row => row.id === anchor.id && row.createdAt === anchor.createdAt)) invalidConversationCursor();
   const ordered = rows.filter(row => row.deletedAt === null && (since === undefined || row.createdAt >= since) && (!anchor || compareConversationRows(row, anchor) > 0))
     .sort(compareConversationRows).slice(0, limit + 1);

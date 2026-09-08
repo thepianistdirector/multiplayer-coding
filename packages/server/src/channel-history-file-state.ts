@@ -69,6 +69,7 @@ export function removeChannelHistoryMember(db: AppDatabase, index: number): void
   const member = db.projectMembers[index];
   if (!member) return;
   db.projectMembers.splice(index, 1);
+  db.threadSubscriptions = db.threadSubscriptions.filter(row=>row.projectId!==member.projectId || row.userId!==member.userId);
   db.projectMemberReadBaselines = db.projectMemberReadBaselines.filter(
     (row) => row.projectId !== member.projectId || row.userId !== member.userId,
   );
@@ -80,6 +81,8 @@ export function removeChannelHistoryMember(db: AppDatabase, index: number): void
  * Existing positions/counters survive deletion. Missing legacy positions have a
  * deterministic display order; that ordering does not claim historical commit order. */
 export function hydrateChannelHistory(db: AppDatabase): AppDatabase {
+  db.messages = db.messages.map(row=>({...row,threadRootId:row.threadRootId??null}));
+  db.threadSubscriptions = (db.threadSubscriptions??[]).filter(s=>db.projectMembers.some(m=>m.projectId===s.projectId&&m.userId===s.userId)).map(row=>({...row}));
   db.messageReactions = (db.messageReactions ?? []).map(row => ({...row}));
   db.messageReactionVersions = (db.messageReactionVersions ?? []).map(row => ({...row}));
   db.projectMessageCounters = (db.projectMessageCounters ?? []).map((row) => ({ ...row }));

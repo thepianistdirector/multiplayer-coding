@@ -289,6 +289,8 @@ export interface Channel {
 }
 
 export interface Message {
+  /** Null/absent on legacy top-level messages. */
+  threadRootId?: string | null;
   id: string;
   projectId: string;
   channelId: string;
@@ -538,6 +540,7 @@ export type NotificationCategory =
   | 'JAM';
 
 export interface Notification {
+  replyMessageId?: string | null;
   id: string;
   userId: string;
   title: string;
@@ -703,6 +706,7 @@ export interface AppDatabase extends TaskPublicationStore {
   projectFollows: Array<{ projectId: string; userId: string }>;
   channels: Channel[];
   messages: Message[];
+  threadSubscriptions: import('./message-threads.js').ThreadSubscription[];
   projectMessageCounters: ProjectMessageCounter[];
   messageArrivalPositions: MessageArrivalPosition[];
   projectMemberReadBaselines: ProjectMemberReadBaseline[];
@@ -995,6 +999,7 @@ export function emptyDatabase(): AppDatabase {
     projectFollows: [],
     channels: [],
     messages: [],
+    threadSubscriptions: [],
     projectMessageCounters: [],
     messageArrivalPositions: [],
     projectMemberReadBaselines: [],

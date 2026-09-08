@@ -1,3 +1,5 @@
+import * as messageThreads from './message-threads.js';
+import type { MessageThreadQuery } from '../message-threads.js';
 import * as messageReactions from './message-reactions.js';
 import type { MessageReactionKey } from '../message-reactions.js';
 import * as channelHistory from './channel-history.js';
@@ -610,6 +612,9 @@ export class PgApp implements AppContract, TrustedSeeding {
     return governance.listProjectTasks(this.ctx(), projectSlug, viewerId);
   }
   getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null) { return channelHistory.getScopedChannelMetadata(this.ctx(), slug, channelId, viewerId); }
+  readMessageThread(slug:string,threadId:string,viewerId:string|null,query?:MessageThreadQuery) { return messageThreads.readMessageThread(this.ctx(),slug,threadId,viewerId,query); }
+  postThreadReply(actorId:string,slug:string,threadId:string,body:string,nonce:string) { return messageThreads.postThreadReply(this.ctx(),actorId,slug,threadId,body,nonce); }
+  setThreadSubscription(actorId:string,slug:string,threadId:string,active:boolean) { return messageThreads.setThreadSubscription(this.ctx(),actorId,slug,threadId,active); }
   setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean) { return messageReactions.setMessageReaction(this.ctx(), actorId, slug, channelId, messageId, key, active); }
   readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery) { return channelHistory.readChannelHistory(this.ctx(), slug, channelId, viewerId, query); }
   advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string) { return channelHistory.advanceChannelRead(this.ctx(), actorId, slug, channelId, throughMessageId); }

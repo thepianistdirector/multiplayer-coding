@@ -144,7 +144,7 @@ function mapTaskFields(value: unknown): TaskRevisionFields {
   };
 }
 
-function mapMessage(row: Record<string, unknown>): Message {
+export function mapMessage(row: Record<string, unknown>): Message {
   return {
     id: asText(row.id, 'id'),
     projectId: asText(row.project_id, 'projectId'),
@@ -155,6 +155,7 @@ function mapMessage(row: Record<string, unknown>): Message {
     createdAt: asEpoch(row.created_at),
     deletedAt: asEpochOrNull(row.deleted_at),
     nonce: asText(row.nonce, 'nonce'),
+    threadRootId: asTextOrNull(row.thread_root_id, 'threadRootId'),
   };
 }
 
@@ -308,6 +309,14 @@ async function findMessageByNonce(
   return row ? mapMessage(row) : null;
 }
 
+async function checkChannelNonceScope(tx: PoolClient,channelId:string,nonce:string):Promise<void> {
+  try { await tx.query('SELECT check_channel_nonce_scope($1,$2)',[channelId,nonce]); }
+  catch(error) {
+    const e=error as {code?:string;detail?:string};
+    if(e.code==='23505'&&e.detail==='THREAD_NONCE_SCOPE') throw new DomainError('CONFLICT','Message nonce already used',{kind:'THREAD_NONCE_SCOPE'});
+    throw error;
+  }
+}
 export async function postMessage(
   ctx: PgContext,
   userId: string,
@@ -319,14 +328,19 @@ export async function postMessage(
     const channel = await loadChannelRow(tx, channelId);
     const projectId = asText(channel.project_id, 'projectId');
     await requireCapPg(tx, userId, projectId, 'channel.write');
+    await checkChannelNonceScope(tx,channelId,nonce);
     const existing = await findMessageByNonce(tx, channelId, nonce);
-    if (existing) return { message: existing, created: false };
+    if (existing) {
+      if (existing.threadRootId || existing.authorUserId !== userId) throw new DomainError('CONFLICT','Message nonce already used',{kind:'THREAD_NONCE_SCOPE'});
+      return { message: existing, created: false };
+    }
     const message: Message = {
       id: createId('msg'),
       projectId,
       channelId,
       authorUserId: userId,
       authorType: 'HUMAN',
+      threadRootId: null,
       body,
       createdAt: now(),
       deletedAt: null,
@@ -352,8 +366,12 @@ export async function postMessage(
     if (inserted.rowCount === 0) {
       // A concurrent winner commits before DO NOTHING completes. Read its saved
       // message in a fresh statement without aborting this transaction.
+      await checkChannelNonceScope(tx,channelId,nonce);
       const raced = await findMessageByNonce(tx, channelId, nonce);
-      if (raced) return { message: raced, created: false };
+      if (raced) {
+        if (raced.threadRootId || raced.authorUserId !== userId) throw new DomainError('CONFLICT','Message nonce already used',{kind:'THREAD_NONCE_SCOPE'});
+        return { message: raced, created: false };
+      }
       throw new DomainError('CONFLICT', 'Please try again');
     }
     return { message, created: true };
@@ -1034,7 +1052,7 @@ export async function getScopedChannel(
     );
     const channel = channelResult.rows[0] as { id: string; name: string } | undefined;
     if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
-    const messageRows = await tx.query('SELECT * FROM messages WHERE channel_id = $1 ORDER BY created_at', [
+    const messageRows = await tx.query('SELECT * FROM messages WHERE channel_id = $1 AND thread_root_id IS NULL AND deleted_at IS NULL ORDER BY created_at', [
       channel.id,
     ]);
     const messages = (messageRows.rows as Record<string, unknown>[]).map(mapMessage);

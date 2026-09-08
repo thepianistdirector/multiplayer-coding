@@ -1,3 +1,4 @@
+import { isLiveThreadMessage } from './message-threads.js';
 import { DomainError } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
 import { getScopedChannelMetadata } from './channel-history-file.js';
@@ -31,7 +32,7 @@ export function setMessageReaction(
           m.id === messageId &&
           m.projectId === scoped.project.id &&
           m.channelId === channelId &&
-          m.deletedAt === null,
+          isLiveThreadMessage(app.db,m),
       )
     )
       throw new DomainError('NOT_FOUND', 'Message not found');

@@ -1,9 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { appDatabaseUrl, createPool, createServicePool, migrate, migrationsDir } from '@multiplayer/db';
+import { createPool, migrate, migrationsDir } from '@multiplayer/db';
 import { describe, expect, it } from 'vitest';
-import { PgApp } from '../../src/pg/app.js';
-import { seedApp } from '../../src/seed.js';
 import { ensureTestDatabase, requiredDatabaseUrl } from '../helpers/test-app.js';
 
 // Upgrade an existing v0034 connection; no remote provider or production database.
@@ -13,8 +11,6 @@ describe.skipIf(process.env.TEST_PG !== '1')('repository-first migration upgrade
     url.pathname += '_upgrade';
     await ensureTestDatabase(url.toString());
     const owner = createPool(url.toString(), { max: 2 });
-    const appPool = createPool(appDatabaseUrl(url.toString()), { max: 2 });
-    const servicePool = createServicePool(url.toString(), { max: 2 });
     try {
       // This database is dedicated to this test; never use it for an application runtime.
       await owner.query('DROP SCHEMA public CASCADE');
@@ -24,9 +20,19 @@ describe.skipIf(process.env.TEST_PG !== '1')('repository-first migration upgrade
         await owner.query(await readFile(path.join(migrationsDir(), name), 'utf8'));
         await owner.query('INSERT INTO _migrations(id) VALUES ($1)', [name]);
       }
-      const app = new PgApp({ pool: appPool, servicePool });
-      await seedApp(app);
-      const project = await app.getProjectBySlug('neon-colony', 'usr_bob');
+      // Explicit pre0043 fixture: current application seeding also posts messages
+      // and depends on later migrations. Only these historical FK targets are
+      // needed to exercise the saved identity, connection and candidate upgrade.
+      // Authentication is not exercised; these synthetic hashes cannot log in.
+      await owner.query(`INSERT INTO users
+        (id,email,username,display_name,password_hash,created_at,username_claimed_at)
+        VALUES ('usr_alice','alice@local.test','alice','Alice Builder','disabled:historical-upgrade',1,1),
+          ('usr_bob','bob@local.test','bob','Bob Maintainer','disabled:historical-upgrade',1,1)`);
+      const project = { id: 'prj_historical_neon' };
+      await owner.query(`INSERT INTO projects
+        (id,owner_user_id,slug,name,tagline,description_markdown,visibility,kind,status,created_at)
+        VALUES ($1,'usr_bob','neon-colony','Neon Colony','Historical upgrade fixture',
+          'Preserved project','PUBLIC','OPEN_SOURCE','ACTIVE',1)`, [project.id]);
       await owner.query(`INSERT INTO github_connection_states
         (id,state_hash,user_id,project_id,created_at,expires_at,consumed_at)
         VALUES ('old_identity','identity_state','usr_alice',NULL,1,9999999999999,NULL),
@@ -53,7 +59,7 @@ describe.skipIf(process.env.TEST_PG !== '1')('repository-first migration upgrade
         { project_select: false, user_select: false, user_repository_write: false },
       ]);
     } finally {
-      await appPool.end(); await servicePool.end(); await owner.end();
+      await owner.end();
     }
   });
 });

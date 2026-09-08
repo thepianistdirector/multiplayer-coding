@@ -1,3 +1,4 @@
+import { threadSummariesFile } from './message-threads.js';
 import { canReactFile, reactionStatesFile } from './message-reactions.js';
 import { DomainError } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
@@ -90,6 +91,7 @@ function readState(
       row.projectId === projectId &&
       row.channelId === channelId &&
       row.deletedAt === null &&
+      !row.threadRootId &&
       row.authorUserId !== viewer &&
       position(map, row) > readThrough,
   );
@@ -117,7 +119,7 @@ export async function readChannelHistory(
     app.db.projectMessageCounters.find((row) => row.projectId === metadata.project.id)
       ?.lastPosition ?? 0;
   const all = app.db.messages.filter(
-    (row) => row.projectId === metadata.project.id && row.channelId === channelId,
+    (row) => row.projectId === metadata.project.id && row.channelId === channelId && !row.threadRootId,
   );
   if (parsed.anchor) {
     const saved = all.find(
@@ -149,6 +151,7 @@ export async function readChannelHistory(
   return {
     ...metadata,
     order: 'oldest_first',
+    threadSummaries: threadSummariesFile(app.db,page.map(row=>row.id),viewer),
     arrivalCeiling: ceiling,
     readState: state,
     reactionStates: reactionStatesFile(app.db, page.map(row => row.id), viewer),
@@ -189,6 +192,7 @@ export async function advanceChannelRead(
         row.projectId === metadata.project.id &&
         row.channelId === channelId &&
         row.id === throughMessageId &&
+        !row.threadRootId &&
         row.deletedAt === null,
     );
     if (!message) throw new DomainError('NOT_FOUND', 'Message not found');

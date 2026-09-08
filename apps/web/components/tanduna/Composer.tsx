@@ -1,6 +1,14 @@
 'use client';
 
-import { useActionState, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useActionState,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import {
   guardFormAction,
   isBlankDraft,
@@ -9,6 +17,7 @@ import {
   type ComposerState,
 } from '../../lib/conversation-form';
 import { SubmitButton } from './SubmitButton';
+import { keepConversationDraft, readConversationDraft } from '../../lib/conversation-draft';
 
 type ComposerAction = (state: ComposerState, formData: FormData) => Promise<ComposerState>;
 
@@ -33,14 +42,27 @@ export function Composer({
   channelId,
   channelName,
   slug,
+  actorId,
+  threadId,
 }: {
   action: ComposerAction;
   channelId: string;
   channelName: string;
   slug: string;
+  actorId: string;
+  threadId?: string;
 }) {
+  const destination = threadId
+    ? `/p/${slug}/threads/${threadId}`
+    : `/p/${slug}/channels/${channelId}`;
+  const label = threadId ? `Reply to thread in #${channelName}` : `Message #${channelName}`;
+  const inputId = threadId ? `thread-composer-${threadId}` : 'composer-body';
   const guarded = useMemo(
-    () => guardFormAction<ComposerState>(action, () => ({ status: 'error', message: TRANSPORT_FAILURE })),
+    () =>
+      guardFormAction<ComposerState>(action, () => ({
+        status: 'error',
+        message: TRANSPORT_FAILURE,
+      })),
     [action],
   );
   const [state, formAction] = useActionState<ComposerState, FormData>(guarded, { status: 'idle' });
@@ -54,27 +76,45 @@ export function Composer({
 
   // Generated after mount so the server-rendered markup and the hydrated markup agree.
   useEffect(() => {
-    setNonce(makeNonce());
-  }, []);
+    const saved = readConversationDraft(actorId, destination);
+    const restored = {
+      body: draftRef.current || saved?.body || '',
+      nonce: saved?.nonce || makeNonce(),
+    };
+    setDraft(restored.body);
+    setNonce(restored.nonce);
+    keepConversationDraft(actorId, destination, restored);
+  }, [actorId, destination]);
 
   useEffect(() => {
     if (state.status === 'idle') return;
     if (state.status === 'error') {
       // Same nonce on the next attempt: a retry cannot post the message twice.
+      // A confirmed scope conflict proves this nonce cannot have posted here.
+      if (state.retryWithNewNonce) {
+        const nextNonce = makeNonce();
+        setNonce(nextNonce);
+        keepConversationDraft(actorId, destination, { body: draftRef.current, nonce: nextNonce });
+      }
       setNotice({ tone: 'danger', text: state.message });
       return;
     }
     if (resolveSavedDraft(state.body, draftRef.current) === 'clear') {
       setDraft('');
-      setNotice({ tone: 'success', text: 'Message posted.' });
+      setNotice({ tone: 'success', text: threadId ? 'Reply posted.' : 'Message posted.' });
     } else {
       setNotice({
         tone: 'accent',
         text: 'An earlier version of this message was already saved and is in the thread above. Your current draft is kept; send it again to post the edited text as a new message.',
       });
     }
-    setNonce(makeNonce());
-  }, [state]);
+    const nextNonce = makeNonce();
+    setNonce(nextNonce);
+    keepConversationDraft(actorId, destination, {
+      body: resolveSavedDraft(state.body, draftRef.current) === 'clear' ? '' : draftRef.current,
+      nonce: nextNonce,
+    });
+  }, [state, actorId, destination, threadId]);
 
   // Failures get focus so the explanation is read and the retry is one Tab away.
   useEffect(() => {
@@ -82,6 +122,14 @@ export function Composer({
   }, [notice]);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    if (!nonce) {
+      event.preventDefault();
+      setNotice({
+        tone: 'danger',
+        text: 'The conversation is still loading. Your draft is kept; try again in a moment.',
+      });
+      return;
+    }
     if (isBlankDraft(draftRef.current)) {
       event.preventDefault();
       setNotice({ tone: 'danger', text: 'Type a message before sending.' });
@@ -98,9 +146,16 @@ export function Composer({
   };
 
   return (
-    <form action={formAction} onSubmit={onSubmit} className="td-composer" aria-label={`Write in #${channelName}`}>
+    <form
+      action={formAction}
+      onSubmit={onSubmit}
+      className="td-composer"
+      aria-label={threadId ? label : `Write in #${channelName}`}
+    >
       <input type="hidden" name="channelId" value={channelId} />
       <input type="hidden" name="slug" value={slug} />
+      <input type="hidden" name="expectedActorId" value={actorId} />
+      {threadId ? <input type="hidden" name="threadId" value={threadId} /> : null}
       <input type="hidden" name="nonce" value={nonce} />
       {notice ? (
         <p
@@ -114,29 +169,35 @@ export function Composer({
         </p>
       ) : null}
       <div className="td-composer-box">
-        <label htmlFor="composer-body" className="sr-only">
-          Message #{channelName}
+        <label htmlFor={inputId} className="sr-only">
+          {label}
         </label>
         <textarea
-          id="composer-body"
+          id={inputId}
           ref={textareaRef}
           name="body"
           rows={3}
+          maxLength={threadId ? 10000 : undefined}
           value={draft}
-          placeholder={`Message #${channelName}`}
+          placeholder={threadId ? 'Reply to this thread…' : `Message #${channelName}`}
           onChange={(event) => {
             const next = event.target.value;
             setDraft(next);
+            keepConversationDraft(actorId, destination, { body: next, nonce });
           }}
           onKeyDown={onKeyDown}
           autoComplete="off"
         />
         <div className="td-composer-foot">
           <p className="td-composer-hint">
-            <kbd className="td-kbd">⌘</kbd> or <kbd className="td-kbd">Ctrl</kbd> + <kbd className="td-kbd">Enter</kbd>{' '}
-            sends. Enter adds a line.
+            <kbd className="td-kbd">⌘</kbd> or <kbd className="td-kbd">Ctrl</kbd> +{' '}
+            <kbd className="td-kbd">Enter</kbd> sends. Enter adds a line.
           </p>
-          <SubmitButton pendingLabel="Sending…" className="td-btn td-btn-primary td-btn-sm">
+          <SubmitButton
+            disabled={!nonce}
+            pendingLabel="Sending…"
+            className="td-btn td-btn-primary td-btn-sm"
+          >
             Send
           </SubmitButton>
         </div>

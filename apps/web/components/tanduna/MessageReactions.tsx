@@ -6,6 +6,9 @@ import type { ChannelHistoryScope } from '../../lib/channel-history';
 import {
   newerReactionState,
   provisionalReaction,
+  MESSAGE_REACTION_EVENT,
+  publishMessageReaction,
+  type MessageReactionEvent,
   type MessageReactionResult,
   type ReactionIntent,
   type ReactionPreset,
@@ -65,8 +68,22 @@ export function MessageReactions({
   useEffect(() => {
     mounted.current = true;
     setReady(true);
+    const receive = (event: Event) => {
+      const detail = (event as CustomEvent<MessageReactionEvent>).detail;
+      if (!detail?.scope || !detail.state) return;
+      const incomingIdentity = JSON.stringify([
+        detail.scope.expectedActorId,
+        detail.scope.slug,
+        detail.scope.channelId,
+        detail.state.messageId,
+      ]);
+      if (incomingIdentity !== identityRef.current) return;
+      setConfirmed((current) => newerReactionState(current, detail.state));
+    };
+    window.addEventListener(MESSAGE_REACTION_EVENT, receive);
     return () => {
       mounted.current = false;
+      window.removeEventListener(MESSAGE_REACTION_EVENT, receive);
     };
   }, []);
 
@@ -110,6 +127,7 @@ export function MessageReactions({
     setIntent(null);
     if (result.status === 'saved' && result.value.messageId === messageId) {
       setConfirmed((current) => newerReactionState(current, result.value));
+      publishMessageReaction(scopeRef.current, result.value);
       setAnnouncement('Reaction saved.');
       return;
     }

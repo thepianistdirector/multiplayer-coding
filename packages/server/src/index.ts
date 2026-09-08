@@ -169,3 +169,5 @@ export type { ContactEmailConfig, ContactEmailService } from './contact-email.js
 export { createPgContactEmailStore } from './pg/contact-email.js';
 
 export type { ProjectProgressBaseline, ConfirmProjectProgressBaselineResult, ProjectProgress, TaskProgressCounts, CurrentPublishedTaskState } from './project-progress.js';
+
+export type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
