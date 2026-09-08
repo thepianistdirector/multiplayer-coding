@@ -1,3 +1,5 @@
+export { MESSAGE_REACTION_PRESETS } from './message-reactions.js';
+export type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
 export type { ScopedChannelMetadata, ChannelHistoryMessage, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
 export { CHANNEL_HISTORY_LIMITS } from './channel-history.js';
 export { parseCreateTaskQuestion, parseRecordTaskQuestionDecision } from './task-questions.js';

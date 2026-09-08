@@ -1,3 +1,4 @@
+import type { MessageReactionState } from './message-reactions.js';
 import { DomainError, type ProjectRole } from '@multiplayer/domain';
 import type { Project } from './models.js';
 import type { ChannelSummary, MessageSummary } from './query-types.js';
@@ -25,6 +26,8 @@ export interface ChannelHistoryQuery {
 }
 export interface ChannelHistoryPage extends ScopedChannelMetadata {
   messages: ChannelHistoryMessage[];
+  reactionStates: MessageReactionState[];
+  canReact: boolean;
   order: 'oldest_first';
   arrivalCeiling: number;
   hasOlder: boolean;

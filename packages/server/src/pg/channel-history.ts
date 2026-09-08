@@ -1,3 +1,4 @@
+import { reactionStates, canReact } from './message-reactions.js';
 import { DomainError, type ProjectRole } from '@multiplayer/domain';
 import {
   historyNavigation,
@@ -214,6 +215,8 @@ export function readChannelHistory(
       order: 'oldest_first',
       arrivalCeiling: ceiling,
       readState: state(unread),
+      reactionStates: await reactionStates(tx, scoped.project.id, channelId, page.map(row => row.id), viewer),
+      canReact: await canReact(tx, scoped.project.id, viewer),
       ...historyNavigation(
         channelId,
         ceiling,

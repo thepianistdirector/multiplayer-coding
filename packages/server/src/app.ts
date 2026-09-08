@@ -1,3 +1,5 @@
+import * as messageReactions from './message-reactions-file.js';
+import type { MessageReactionKey } from './message-reactions.js';
 import * as channelHistory from './channel-history-file.js';
 import type { ChannelHistoryQuery } from './channel-history.js';
 import { appendChannelMessage, insertChannelHistoryMember } from './channel-history-file-state.js';
@@ -2005,6 +2007,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return queries.listProjectTasks(this, projectSlug, viewerId);
   }
   getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null) { return channelHistory.getScopedChannelMetadata(this, slug, channelId, viewerId); }
+  setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean) { return messageReactions.setMessageReaction(this, actorId, slug, channelId, messageId, key, active); }
   readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery) { return channelHistory.readChannelHistory(this, slug, channelId, viewerId, query); }
   advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string) { return channelHistory.advanceChannelRead(this, actorId, slug, channelId, throughMessageId); }
   listChannelUnread(slug: string, viewerId: string | null) { return channelHistory.listChannelUnread(this, slug, viewerId); }

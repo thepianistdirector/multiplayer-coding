@@ -262,6 +262,7 @@ export const messages = pgTable(
     arrivalPosition: epochMs('arrival_position').notNull(),
   },
   (table) => [
+    unique('messages_reaction_scope_unique').on(table.id, table.projectId, table.channelId),
     uniqueIndex('messages_project_arrival_unique').on(table.projectId, table.arrivalPosition),
     index('messages_history_page')
       .on(table.projectId, table.channelId, table.createdAt, sql`${table.id} COLLATE "C"`)
@@ -272,6 +273,49 @@ export const messages = pgTable(
     check(
       'messages_arrival_position_check',
       sql`${table.arrivalPosition} BETWEEN 1 AND 9007199254740991`,
+    ),
+  ],
+);
+
+export const messageReactionVersions = pgTable(
+  'message_reaction_versions',
+  {
+    messageId: text('message_id').primaryKey(),
+    projectId: text('project_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    version: epochMs('version').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.messageId, table.projectId, table.channelId],
+      foreignColumns: [messages.id, messages.projectId, messages.channelId],
+    }).onDelete('cascade'),
+    check(
+      'message_reaction_versions_version_check',
+      sql`${table.version} BETWEEN 0 AND 9007199254740991`,
+    ),
+  ],
+);
+export const messageReactions = pgTable(
+  'message_reactions',
+  {
+    messageId: text('message_id').notNull(),
+    projectId: text('project_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    reactionKey: text('reaction_key').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.messageId, table.userId, table.reactionKey] }),
+    foreignKey({
+      columns: [table.messageId, table.projectId, table.channelId],
+      foreignColumns: [messages.id, messages.projectId, messages.channelId],
+    }).onDelete('cascade'),
+    check(
+      'message_reactions_reaction_key_check',
+      sql`${table.reactionKey} IN ('like','heart','celebrate','rocket','eyes','idea')`,
     ),
   ],
 );
@@ -1070,6 +1114,8 @@ export const schema = {
   follows,
   channels,
   messages,
+  messageReactions,
+  messageReactionVersions,
   projectMessageCounters,
   channelReadStates,
   proposals,
@@ -1134,6 +1180,8 @@ export const TENANT_TABLES = [
   'messages',
   'project_message_counters',
   'channel_read_states',
+  'message_reactions',
+  'message_reaction_versions',
   'proposals',
   'proposal_options',
   'votes',

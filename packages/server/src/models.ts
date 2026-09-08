@@ -1,3 +1,4 @@
+import type { SavedMessageReaction, SavedMessageReactionVersion } from './message-reactions.js';
 import { hydrateChannelHistory, type ProjectMessageCounter, type MessageArrivalPosition, type ProjectMemberReadBaseline, type SavedChannelReadState } from './channel-history-file-state.js';
 import type { ProjectProgressBaselineRecord } from './project-progress.js';
 import type { TaskQuestion, TaskQuestionDecision } from './task-questions.js';
@@ -706,6 +707,8 @@ export interface AppDatabase extends TaskPublicationStore {
   messageArrivalPositions: MessageArrivalPosition[];
   projectMemberReadBaselines: ProjectMemberReadBaseline[];
   channelReadStates: SavedChannelReadState[];
+  messageReactions: SavedMessageReaction[];
+  messageReactionVersions: SavedMessageReactionVersion[];
   proposals: Proposal[];
   proposalOptions: ProposalOption[];
   proposalVotes: ProposalVote[];
@@ -996,6 +999,8 @@ export function emptyDatabase(): AppDatabase {
     messageArrivalPositions: [],
     projectMemberReadBaselines: [],
     channelReadStates: [],
+    messageReactions: [],
+    messageReactionVersions: [],
     proposals: [],
     proposalOptions: [],
     proposalVotes: [],

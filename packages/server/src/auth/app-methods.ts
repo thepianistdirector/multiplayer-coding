@@ -1428,6 +1428,7 @@ export async function setMemberRole(
   userId: string,
   role: ProjectRole,
 ): Promise<ProjectMember> {
+  return withTaskPublicationWrite(app, async () => {
   const actor = liveSession(app, sessionToken);
   const project = requireProject(app, projectId);
   await app.requireCap(actor.userId, project, 'project.manage_roles');
@@ -1481,6 +1482,7 @@ export async function setMemberRole(
     completeBuilderAccessTransition(app, actor.userId, projectId, userId);
   }
   return { ...member };
+  });
 }
 
 export async function removeMember(
