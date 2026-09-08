@@ -2,9 +2,9 @@
 
 ## Executive result
 
-This assessment did not validate an unresolved Critical or High vulnerability in the reviewed source or in the bounded production probes. It validated seven Medium and twelve Low findings. The remediation branch fixes two Medium findings, fully fixes five Low findings, and narrows one Medium billing finding. Five Medium and seven Low findings or release controls remain unresolved.
+This assessment did not validate an unresolved Critical or High vulnerability in the reviewed source or in the bounded production probes. It validated eight Medium and twelve Low findings. The remediation branch fixes two Medium findings, fully fixes five Low findings, and narrows one Medium billing finding. Six Medium and seven Low findings or release controls remain unresolved.
 
-**Merge status: BLOCKED.** Passing local tests and the absence of a validated Critical or High issue do not make this candidate merge-ready. The provider, database-role, billing reconciliation, CI supply-chain, Edge durability, desktop, and operational prerequisites in the merge checklist must be completed or explicitly accepted by Lucas before merge. No production deploy, provider mutation, production database mutation, real runner execution, purchase, email, or merge was performed.
+**Merge status: BLOCKED.** Passing local tests and the absence of a validated Critical or High issue do not make this candidate merge-ready. The provider, database-role, billing reconciliation, CI supply-chain, repository branch authority, Edge durability, desktop, and operational prerequisites in the merge checklist must be completed or explicitly accepted by Lucas before merge. No production deploy, provider mutation, production database mutation, real runner execution, purchase, email, or merge was performed.
 
 The review was performed as twelve sequential Daybreak Blue self-review passes. These are repeated reviews by the same security model, not independent-model review. Previously interrupted reviewer output was discarded and was not used as evidence.
 
@@ -12,7 +12,7 @@ The review was performed as twelve sequential Daybreak Blue self-review passes. 
 | --- | ---: | ---: | ---: | ---: |
 | Critical | 0 | 0 | 0 | 0 |
 | High | 0 | 0 | 0 | 0 |
-| Medium | 7 | 2 | 1 | 4 |
+| Medium | 8 | 2 | 1 | 5 |
 | Low | 12 | 5 | 0 | 7 |
 
 ## Source revision, scope, and environment
@@ -30,7 +30,7 @@ The review was performed as twelve sequential Daybreak Blue self-review passes. 
 
 The reviewed scope included the Next.js web application and server actions, MCP endpoint, file and PostgreSQL server backends, migrations and RLS, Edge runner gateway, Rust runner/protocol/sandbox/Codex adapter, GitHub App and OAuth adapters, Lemon Squeezy billing adapter, PostHog analytics, Resend/Svix contact flow, media/storage, configuration, CI, lockfiles, security documentation, and bounded production behavior.
 
-The original dirty checkout and the product director's checkout were not modified. No production or provider configuration was inspected through credentials. No secret, cookie, access token, private key, production credential, or another user's private data was read into this report.
+The original dirty checkout and the product director's checkout were not modified. GitHub repository security settings were inspected read-only through the approved GitHub tooling; other production/provider configuration was not inspected through credentials. No secret, cookie, access token, private key, production credential, or another user's private data was read into this report.
 
 During the final drift pass, `origin/main` advanced from `5dc5f572d95686460e7c46361895f4ad795c4193` to `416cc4e12d411fe654ab6cc383b389b63ac9c6e2` through PR #35. That change clarified explicit no-fallback and no-required-skill task-planning semantics. Its source changes were reviewed for prompt-injection, validation, authorization, and overlap risk; it did not touch the security remediation paths. The original security commit was preserved on a backup local branch and cherry-picked onto a new exact-name branch rooted at `416cc4e`; no merge, rebase, reset, stash, or user-work rewrite was used.
 
@@ -58,7 +58,7 @@ During the final drift pass, `origin/main` advanced from `5dc5f572d95686460e7c46
 | Next.js → PostHog/Resend | Fixed provider configuration and minimized payload | Provider availability and response/content data | TLS, timeouts, bounds, no secret/private-content leakage |
 | Platform → Edge | Platform bearer and signing key | Public HTTP, runner requests, Durable Object lifecycle | Bounded bodies, runner/lease binding, durable revocation/cancellation |
 | Edge → local runner | Stored signed manifest and single-use lease | Runner/device/network and project content | Canonical signature/digest, expiry/replay, sandbox, secret isolation |
-| Repository → CI/release | Reviewed immutable source and lockfiles | Pull-request content and mutable third-party action tags | Least privilege, immutable actions, no untrusted-secret execution |
+| Repository → CI/release | Reviewed immutable source and lockfiles | Pull-request content and mutable third-party action, toolchain, and service-image references | Least privilege, immutable CI dependencies, no untrusted-secret execution |
 
 ### Attacker capabilities considered
 
@@ -163,19 +163,19 @@ No High finding was validated. In particular, the historical claim that an Edge 
 | Safe reproduction | Source/config trace only. No credential attempt or remote database connection was made. |
 | Remediation/status | **UNRESOLVED / PRE-MERGE BLOCKER.** Product director must verify current hosted role URLs and rotation without exposing them, coordinate schema/provider rollout, require explicit `APP_DATABASE_URL` and `SERVICE_DATABASE_URL` in hosted Postgres mode, rotate both passwords, and prove restart/readback. |
 
-#### M-05 — CI trusts mutable action/toolchain tags with implicit token permissions
+#### M-05 — CI trusts mutable action, toolchain, and service-image references with implicit token permissions
 
 | Field | Assessment |
 | --- | --- |
 | CWE | CWE-829 (Inclusion of Functionality from Untrusted Control Sphere), CWE-250 (Execution with Unnecessary Privileges) |
-| Confidence | High source confidence; exploitation requires upstream tag compromise or repository/workflow conditions. |
-| Attacker/prerequisites | Compromised upstream action/tag/toolchain channel, or future workflow change that exposes broader token/secrets to PR code. |
+| Confidence | High source confidence plus current read-only GitHub settings evidence; exploitation requires upstream compromise or repository/workflow conditions. |
+| Attacker/prerequisites | Compromised upstream action/tag/toolchain or container-image channel, or future workflow change that exposes broader token/secrets to PR code. |
 | Violated invariant | CI dependencies should be immutable and the workflow token should declare least privilege. |
-| Source-to-sink path | All jobs use major tags such as `actions/checkout@v4`, setup actions, and `dtolnay/rust-toolchain@stable`; no top-level/job `permissions` block exists (`.github/workflows/ci.yml:1-125`). Jobs install and execute repository code. |
+| Source-to-sink path | All jobs use major or moving refs such as `actions/checkout@v4`, setup actions, and `dtolnay/rust-toolchain@stable`; the integration service also uses the mutable `postgres:18` image tag. No top-level/job `permissions` block exists (`.github/workflows/ci.yml:1-125`). Jobs install and execute repository code. Current GitHub readback allows all Actions, while repository vulnerability alerts are disabled. |
 | Impact | A compromised mutable reference could execute within CI; implicit defaults can become broader than intended as repository settings evolve. |
-| Counterevidence | Current pull-request workflow does not explicitly inject production secrets, has no deploy job, and uses a frozen package lockfile. GitHub-hosted runners are ephemeral. |
-| Safe reproduction | Static workflow review only; no workflow or repository setting was changed. |
-| Remediation/status | **UNRESOLVED.** Exact `.github/` changes require Lucas's approval. Pin third-party actions/toolchain installers to reviewed immutable revisions, declare `permissions: contents: read`, and re-review Dependabot/update policy. |
+| Counterevidence | Current pull-request workflow does not explicitly inject production secrets, has no deploy job, and uses a frozen package lockfile. GitHub-hosted runners are ephemeral. Effective workflow-token defaults are read-only and cannot approve pull requests; CI runs an npm advisory gate, and the audit ran broader npm and Cargo checks. |
+| Safe reproduction | Static workflow review plus read-only GitHub Actions, workflow-token, and vulnerability-alert settings calls; no workflow or repository setting was changed. |
+| Remediation/status | **UNRESOLVED.** Exact `.github/` changes require Lucas's approval. Pin third-party actions/toolchain installers to reviewed immutable revisions, pin the Postgres service image to a reviewed digest, declare `permissions: contents: read`, prevent checkout credentials from persisting into repository-executed steps, and enable/review the repository vulnerability-alert and dependency-update policy. |
 
 #### M-06 — Edge cancellation, raw delivery, and execution evidence are volatile across object lifecycle
 
@@ -204,6 +204,20 @@ No High finding was validated. In particular, the historical claim that an Edge 
 | Counterevidence | Supabase normally supplies abuse controls; public recovery returns one accepted shape in application tests; low-volume production probing did not attempt credentials or send email; confirmed identity is required before local account bridging. |
 | Safe reproduction | Source trace and non-credential malformed request only. No password spray, account enumeration, recovery email, or provider setting access occurred. |
 | Remediation/status | **UNRESOLVED / PROVIDER PRE-MERGE BLOCKER.** Product director must read back effective Supabase rate limits, CAPTCHA/bot protection, enumeration behavior, recovery expiry/single-use, session revocation, redirect allowlist, and OAuth provider configuration; add an application/provider test plan without real-user abuse. |
+
+#### M-08 — GitHub's default and release branch authority is stale and unprotected
+
+| Field | Assessment |
+| --- | --- |
+| CWE | CWE-732 (Incorrect Permission Assignment for Critical Resource), CWE-284 (Improper Access Control) |
+| Confidence | High for current GitHub configuration; deployment/provider branch bindings remain unverified. |
+| Attacker/prerequisites | A compromised or malicious current/future repository writer, or an integration that follows the repository default branch rather than an explicitly reviewed revision. |
+| Violated invariant | The authoritative integration/release branch must be explicit, current, protected against direct history mutation, and gated by required review and checks. |
+| Source-to-sink path | Read-only GitHub API and remote-ref evidence on 2026-09-08 showed the repository default branch at `codex/tanduna-remote-20260905` (`23cee784`), while `main` was 189 commits ahead at `416cc4e`. The stale default is an ancestor, not a divergent fork. Both branches report `protected:false`; the repository has no branch rulesets, required checks, or review gate. |
+| Impact | A writer can bypass pull-request review and required checks or rewrite/delete the intended release line. New clones and integrations that trust GitHub's default branch start from materially stale source. Whether Vercel or any other production provider currently follows that default was not inspected, so deployed-code impact is not claimed. |
+| Counterevidence | The repository is private; no malicious or unexpected writer was identified; the current Actions token default is read-only and cannot approve pull requests; this security PR explicitly targets `main`; Git history shows the stale default is recoverably contained in `main`. |
+| Safe reproduction | Read-only repository metadata, branch, protection, ruleset, `git ls-remote`, merge-base, and revision-count calls. No branch, default, protection, collaborator, provider, or deployment setting was changed. |
+| Remediation/status | **UNRESOLVED / REPOSITORY PRE-MERGE BLOCKER.** Lucas and the product director must confirm the intended authoritative branch, set the correct default, protect it with required PR review/checks and force-push/deletion restrictions, and verify exact Vercel/GitHub App/release branch bindings. This security task is not authorized to mutate repository settings. |
 
 ### Low
 
@@ -437,7 +451,7 @@ No IDOR probe using another user's identifier or private resource was performed.
 - `pnpm licenses list --prod`: no prohibited license was identified. Notable review items were libvips LGPL, caniuse-data CC-BY, and argparse Python-2.0; no source redistribution conclusion beyond the package metadata is claimed.
 - Lockfiles were reviewed for unexpected package-source patterns; no git/path override or obvious typosquat was validated. This was not a complete vendor source-code audit.
 - Final secret-pattern scan covered 1,454 tracked or untracked non-ignored files, including this report and the current-main drift. It found zero private-key blocks and zero AWS, GitHub, Stripe, Slack, Google API, or JWT-like token patterns. Eighteen credential-bearing PostgreSQL URLs were confined to known local fixtures/config/docs; they support M-04 but were not production secrets.
-- CI immutable pinning and token permissions remain M-05. No `.github/` file was changed.
+- CI dependency pinning and token permissions remain M-05. No `.github/` file was changed.
 
 ## Verification evidence
 
@@ -451,12 +465,14 @@ No IDOR probe using another user's identifier or private resource was performed.
 - GitHub package after final hardening: 6 files, 148 tests passed.
 - Billing: 4 files, 45 tests passed.
 - Config: 3 files, 40 tests passed.
-- File-backend server: 72 files passed; 736 tests passed, 331 PostgreSQL-only skips.
+- Pre-drift local file-backend server: 72 files and 736 tests passed, with 331 PostgreSQL-only skips. Exact published-head CI later passed 72 files and 749 tests, with the same 331 skips.
 - PostgreSQL frozen-baseline full matrix: 114 files passed, 1,032 tests passed, 35 skipped on an audit-only database.
 - Current-source focused PostgreSQL economy + RLS matrix: 31 tests passed (7 economy, 24 RLS) on an audit-only database.
 - Pre-drift remediated-source full PostgreSQL matrix: 114 files passed; 1,032 tests passed and 35 were explicitly skipped, in 325.34 seconds, on a new audit-only local database.
 - The first exact-current-main full PostgreSQL run did not pass: 112 files passed and two deliberate concurrency scenarios failed with the generic contention result (`CONFLICT` / `Please try again`); 1,043 tests passed, two failed, and 35 were explicitly skipped in 316.21 seconds. The failures were the concurrent first-time OAuth completion and a password-recovery/refresh ordering scenario. Each exact failed test then passed on its own fresh database, and the complete owning files passed on two more fresh databases (45 auth tests and six password-recovery tests).
 - The exact-current-main full PostgreSQL retry passed on another new audit-only database: 114 files and 1,045 tests passed, with 35 explicitly skipped, in 341.92 seconds. The thirteen-test increase from the pre-drift run comes from PR #35. The earlier failed run is retained here as a transient contention signal; no test, timeout, lock, assertion, or security control was weakened to obtain the clean run.
+- Both GitHub CI matrices on the first published PR head (`a49a205`) passed all eight jobs under Node 22: typecheck, lint, format, unit, web build, Rust, audit, and integration. Each CI integration passed the 72-file/749-test file backend, migration reset, the 114-file/1,045-test PostgreSQL matrix with 35 skips, and 24 focused RLS tests. A later report-only correction must receive its own green CI before the PR can advance.
+- GitHub settings readback established read-only workflow-token defaults with PR approval disabled, but also all-Actions policy, disabled vulnerability alerts, a stale default branch, and no branch protection or rulesets; these are dispositioned in M-05 and M-08.
 - Database URL safety: 2 tests passed; remote target rejected before network construction.
 - Rust workspace on 1.96.1: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` passed. Focused runner-protocol/runner-core tests: 31 passed before the full workspace gate.
 - Production anonymous and existing-session results are listed above. They are runtime observations of the deployed pre-fix revision, not release verification of this branch.
@@ -470,6 +486,14 @@ git status --short --branch
 git rev-parse HEAD
 git worktree list --porcelain
 gh pr list --state open --limit 30 --json number,title,headRefName,baseRefName,url,isDraft,author
+gh api repos/<owner>/<repository>
+gh api repos/<owner>/<repository>/branches/main/protection
+gh api 'repos/<owner>/<repository>/rulesets?includes_parents=true'
+gh api repos/<owner>/<repository>/actions/permissions/workflow
+gh api repos/<owner>/<repository>/vulnerability-alerts
+git ls-remote --symref origin HEAD refs/heads/main refs/heads/<default-branch>
+git rev-list --left-right --count origin/main...origin/<default-branch>
+docker buildx imagetools inspect postgres:18
 pnpm typecheck
 pnpm lint
 pnpm format:check
@@ -513,7 +537,7 @@ An initial attempt to prefix focused pnpm commands with `corepack` failed becaus
 
 ## Untested surfaces and residual risk
 
-- No Supabase, Vercel, PostHog, Resend, GitHub App, Lemon Squeezy, R2, DNS, firewall, or repository-setting mutation/readback using credentials.
+- GitHub repository security settings were read back without mutation. No Supabase, Vercel, PostHog, Resend, GitHub App, Lemon Squeezy, R2, DNS, firewall, or deployment-provider setting was read or changed through credentials.
 - No live billing checkout, signed webhook delivery, portal, cancellation/refund, entitlement reconciliation, or cleanup.
 - No production email, recovery flow, account creation, brute force, password spray, OAuth replay, or another-user authorization probe.
 - No production PostgreSQL direct access, role-password test, RLS catalog readback, backup restore, PITR, retention job, account deletion/export, or incident exercise.
@@ -523,7 +547,7 @@ An initial attempt to prefix focused pnpm commands with `corepack` failed becaus
 - No high-volume availability testing; request/event bounds were validated with unit-sized safe probes only.
 - No independent-model or human penetration test. All adversarial passes here are same-model Daybreak Blue self-review.
 
-Residual risk is therefore dominated by unverified provider configuration, published database role defaults, billing semantic authority, CI mutable dependencies, runner durability/protocol/sandbox incompleteness, and operational readiness. The web application has strong current authorization/RLS/media controls in local evidence, but that does not establish production security or release readiness.
+Residual risk is therefore dominated by unverified provider configuration, published database role defaults, billing semantic authority, mutable CI dependencies, stale/unprotected repository branch authority, runner durability/protocol/sandbox incompleteness, and operational readiness. The web application has strong current authorization/RLS/media controls in local evidence, but that does not establish production security or release readiness.
 
 ## Ownership and required pre-merge actions
 
@@ -541,6 +565,7 @@ Residual risk is therefore dominated by unverified provider configuration, publi
 ### Lucas/user owned approvals or acceptance
 
 - Approve exact `.github/` pin/permissions changes before M-05 can be remediated.
+- Confirm and authorize the intended GitHub default/protected branch and required merge controls for M-08.
 - Approve any production dependency upgrade before addressing L-09.
 - Authorize coordinated schema/provider/database credential rollout for M-04 and FORCE RLS for L-06.
 - Explicitly accept any residual item proposed for merge; absence of a response is not acceptance.
@@ -564,9 +589,10 @@ Residual risk is therefore dominated by unverified provider configuration, publi
 - [ ] No unresolved security review comment or security-sensitive conflict with current main.
 - [ ] M-03 billing reconciliation completed or explicitly accepted by Lucas.
 - [ ] M-04 database-role defaults/effective hosted credentials completed or explicitly accepted by Lucas.
-- [ ] M-05 CI immutable pinning/permissions completed or explicitly accepted by Lucas.
+- [ ] M-05 CI immutable action/toolchain/service-image pinning and permissions completed or explicitly accepted by Lucas.
 - [ ] M-06 Edge durability/protocol/runner-release block completed or explicitly confirmed out of the merged/released scope.
 - [ ] M-07 Supabase provider controls read back and accepted.
+- [ ] M-08 GitHub default/release branch authority corrected and protected, or explicitly accepted by Lucas.
 - [ ] L-06 schema FORCE RLS item completed or explicitly accepted.
 - [ ] L-07 through L-12 release/operational items completed, excluded from release, or explicitly accepted with owners and dates.
 - [ ] Security reporting, incident response, retention/deletion, and backup/restore operational prerequisites completed or explicitly accepted.
