@@ -4,6 +4,7 @@ import type { AppContract, AuthSessionResult, SupabaseAuthClient } from '@multip
 import { afterAuthDestination, CONVERSATION_RETURN_COOKIE, conversationReturnCookie, authReturnPath } from './auth-return';
 import { OriginError, assertSameOrigin } from './origin';
 import { clientIp } from './rate-limit';
+import { RequestBodyError, readBoundedFields } from './request-body';
 import { SESSION_COOKIE, readSessionToken, sessionCookieOptions } from './session';
 import { configuredSupabaseAuthClient, supabaseCallbackUrl } from './supabase';
 
@@ -13,6 +14,17 @@ interface HandlerOptions {
 }
 
 function errorResponse(error: unknown): Response {
+  if (error instanceof RequestBodyError) {
+    return NextResponse.json(
+      {
+        error: {
+          code: error.status === 413 ? 'PAYLOAD_TOO_LARGE' : 'INVALID_INPUT',
+          message: error.status === 413 ? 'Request body is too large' : 'Invalid request body',
+        },
+      },
+      { status: error.status },
+    );
+  }
   if (isDomainError(error)) {
     const status =
       error.code === 'UNAUTHORIZED'
@@ -40,12 +52,7 @@ function assertRequestOrigin(request: Request): Response | null {
 }
 
 async function fields(request: Request): Promise<Record<string, string>> {
-  if ((request.headers.get('content-type') ?? '').includes('application/json')) {
-    const value = (await request.json()) as Record<string, unknown>;
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, String(item ?? '')]));
-  }
-  const form = await request.formData();
-  return Object.fromEntries([...form.entries()].map(([key, value]) => [key, String(value)]));
+  return readBoundedFields(request);
 }
 
 function sessionResponse(request: Request, result: AuthSessionResult, next?: unknown): NextResponse {
@@ -70,8 +77,8 @@ export async function handleSupabaseSignUp(
 ): Promise<Response> {
   const originError = assertRequestOrigin(request);
   if (originError) return originError;
-  const body = await fields(request);
   try {
+    const body = await fields(request);
     const signedUp = await client(options).signUp({
       email: body.email ?? '',
       password: body.password ?? '',
@@ -105,8 +112,8 @@ export async function handleSupabasePasswordSignIn(
 ): Promise<Response> {
   const originError = assertRequestOrigin(request);
   if (originError) return originError;
-  const body = await fields(request);
   try {
+    const body = await fields(request);
     const session = await client(options).signInWithPassword(body.email ?? '', body.password ?? '');
     const result = await app.completeSupabaseSignIn({
       identity: session.identity,
@@ -128,8 +135,8 @@ export async function handleSupabaseCallback(
 ): Promise<Response> {
   const originError = assertRequestOrigin(request);
   if (originError) return originError;
-  const body = await fields(request);
   try {
+    const body = await fields(request);
     const auth = client(options);
     const accessToken = body.accessToken ?? '';
     if (body.newPassword) await auth.updatePassword(accessToken, body.newPassword);
@@ -164,8 +171,8 @@ export async function handleSupabaseRecovery(
 ): Promise<Response> {
   const originError = assertRequestOrigin(request);
   if (originError) return originError;
-  const body = await fields(request);
   try {
+    const body = await fields(request);
     await client(options).requestPasswordRecovery(body.email ?? '', supabaseCallbackUrl(options.env));
     return NextResponse.json({ status: 'recovery_requested' }, { status: 202 });
   } catch (error) {
@@ -182,8 +189,8 @@ export async function handleSupabaseOnboarding(
   if (originError) return originError;
   const token = await readSessionToken();
   if (!token) return NextResponse.json({ error: { code: 'UNAUTHORIZED', message: 'Unauthorized' } }, { status: 401 });
-  const body = await fields(request);
   try {
+    const body = await fields(request);
     const user = await app.claimUsername(token, body.username ?? '');
     await persist(app);
     return NextResponse.json({ status: 'ready', user, redirectTo: afterAuthDestination(user, body.next) });

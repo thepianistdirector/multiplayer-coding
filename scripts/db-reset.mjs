@@ -2,17 +2,19 @@
 import { createRequire } from 'node:module';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { localDatabaseTarget } from './database-url-safety.mjs';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
   throw new Error('DATABASE_URL is required for db:reset');
 }
+const target = localDatabaseTarget(url);
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const migrationsDir = path.join(root, 'packages/db/migrations');
 const pg = createRequire(path.join(root, 'packages/db/package.json'))('pg');
 
-const pool = new pg.Pool({ connectionString: url });
+const pool = new pg.Pool({ connectionString: target.connectionString });
 try {
   await pool.query('DROP SCHEMA IF EXISTS public CASCADE');
   await pool.query('CREATE SCHEMA public');
@@ -42,7 +44,7 @@ try {
       client.release();
     }
   }
-  console.log('Reset and migrated', url, 'files=', files.join(', '));
+  console.log('Reset and migrated', target.display, 'files=', files.join(', '));
 } finally {
   await pool.end();
 }

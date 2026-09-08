@@ -225,6 +225,70 @@ describe('edge API', () => {
     expect(listedBody.events).toHaveLength(1);
   });
 
+  it('ignores claim-body lease substitutions and accepts only the server-stored manifest digest', async () => {
+    const ctx = testCtx();
+    const { pairBody } = await pairTestRunner(ctx, 'owner-immutable-claim');
+    const { lease } = await issueTestLease(ctx, {
+      runnerId: pairBody.runnerId,
+      runId: 'run-immutable-claim',
+      claim: false,
+    });
+    const before = ctx.store.getLease(lease.leaseId);
+    if (!before) throw new Error('missing immutable claim fixture');
+    const originalManifest = structuredClone(before.signedManifest);
+    const headers = {
+      authorization: `Bearer ${pairBody.runnerToken}`,
+      'content-type': 'application/json',
+    };
+    const substitutedFields = {
+      runnerId: pairBody.runnerId,
+      taskRevisionId: '99999999-9999-4999-8999-999999999999',
+      signedManifest: {
+        ...originalManifest,
+        payload: {
+          ...originalManifest.payload,
+          taskRevisionId: '99999999-9999-4999-8999-999999999999',
+        },
+        signatureHex: '00'.repeat(64),
+      },
+    };
+
+    const wrongDigest = await handleApi(
+      new Request(`http://edge/v1/leases/${lease.leaseId}/claim`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          token: lease.token,
+          manifestDigest: 'f'.repeat(64),
+          ...substitutedFields,
+        }),
+      }),
+      ctx,
+    );
+    expect(wrongDigest.status).toBe(409);
+    expect(ctx.store.getLease(lease.leaseId)?.claimed).toBe(false);
+    expect(ctx.store.getLease(lease.leaseId)?.signedManifest).toEqual(originalManifest);
+
+    const claimed = await handleApi(
+      new Request(`http://edge/v1/leases/${lease.leaseId}/claim`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          token: lease.token,
+          manifestDigest: lease.manifestDigest,
+          ...substitutedFields,
+        }),
+      }),
+      ctx,
+    );
+    expect(claimed.status).toBe(200);
+    const stored = ctx.store.getLease(lease.leaseId);
+    expect(stored?.claimed).toBe(true);
+    expect(stored?.signedManifest).toEqual(originalManifest);
+    expect(stored?.runId).toBe('run-immutable-claim');
+    expect(stored?.manifestDigest).toBe(lease.manifestDigest);
+  });
+
   it('filters platform cancellation requests to the runner bound by the persisted lease', async () => {
     const ctx = testCtx();
     const { pairBody: runnerA } = await pairTestRunner(ctx, 'owner-a');

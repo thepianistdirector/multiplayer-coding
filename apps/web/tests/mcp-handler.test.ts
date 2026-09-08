@@ -5,6 +5,7 @@ import {
   createTandunaMcpHandlers,
   TANDUNA_MCP_PROTOCOL_VERSION,
 } from '../lib/mcp-handler';
+import { API_REQUEST_BODY_BYTES } from '../lib/request-body';
 
 const actor = { id: 'usr_lucas', username: 'lucas-santana' } as User;
 
@@ -100,6 +101,30 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     expect(response.status).toBe(401);
     expect(response.headers.get('www-authenticate')).toBe('Bearer realm="Tanduna MCP"');
     await expect(response.text()).resolves.toBe('');
+  });
+
+  it('returns bounded protocol errors for malformed and oversized authenticated bodies', async () => {
+    const { POST } = setup(fakeApp());
+    const headers = {
+      accept: 'application/json, text/event-stream',
+      authorization: 'Bearer test-access-token',
+      'content-type': 'application/json',
+    };
+    const malformed = await POST(
+      new Request('https://tanduna.example/api/mcp', { method: 'POST', headers, body: '{' }),
+    );
+    expect(malformed.status).toBe(400);
+    await expect(malformed.json()).resolves.toMatchObject({ error: { code: -32700 } });
+
+    const oversized = await POST(
+      new Request('https://tanduna.example/api/mcp', {
+        method: 'POST',
+        headers: { ...headers, 'content-length': '1' },
+        body: new Uint8Array(API_REQUEST_BODY_BYTES + 1),
+      }),
+    );
+    expect(oversized.status).toBe(413);
+    await expect(oversized.json()).resolves.toMatchObject({ error: { code: -32000 } });
   });
 
   it('accepts initialized notifications with HTTP 202 and no body', async () => {

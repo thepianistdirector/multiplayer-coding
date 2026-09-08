@@ -98,6 +98,72 @@ describe('Lemon Squeezy billing adapter', () => {
     }
   });
 
+  it.each([
+    ['malformed JSON', '{'],
+    [
+      'an unknown event',
+      JSON.stringify({
+        meta: {
+          event_name: 'subscription_resumed',
+          custom_data: { plan_key: 'project_boost', subject_type: 'project', subject_id: 'neon' },
+        },
+        data: { id: 'sub_1' },
+      }),
+    ],
+    [
+      'an unknown plan',
+      JSON.stringify({
+        meta: {
+          event_name: 'subscription_created',
+          custom_data: { plan_key: 'unlimited', subject_type: 'project', subject_id: 'neon' },
+        },
+        data: { id: 'sub_1' },
+      }),
+    ],
+    [
+      'an invalid subject type',
+      JSON.stringify({
+        meta: {
+          event_name: 'subscription_created',
+          custom_data: { plan_key: 'project_boost', subject_type: 'account', subject_id: 'neon' },
+        },
+        data: { id: 'sub_1' },
+      }),
+    ],
+    [
+      'an empty subject id',
+      JSON.stringify({
+        meta: {
+          event_name: 'subscription_created',
+          custom_data: { plan_key: 'project_boost', subject_type: 'project', subject_id: ' ' },
+        },
+        data: { id: 'sub_1' },
+      }),
+    ],
+  ])('rejects %s instead of manufacturing entitlement authority', (_case, body) => {
+    const adapter = createBillingAdapter({ webhookSecret: 'ls' });
+    expect(() => adapter.mapWebhook(body)).toThrow(DomainError);
+    try {
+      adapter.mapWebhook(body);
+      throw new Error('expected INVALID_INPUT');
+    } catch (error) {
+      expect(error).toBeInstanceOf(DomainError);
+      expect((error as DomainError).code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('accepts a numeric provider variant id without weakening custom authority checks', () => {
+    const adapter = createBillingAdapter({ webhookSecret: 'ls' });
+    const body = JSON.stringify({
+      meta: {
+        event_name: 'subscription_created',
+        custom_data: { plan_key: 'project_boost', subject_type: 'project', subject_id: 'neon' },
+      },
+      data: { id: 'sub_1', attributes: { variant_id: 12345 } },
+    });
+    expect(adapter.mapWebhook(body).variantId).toBe('12345');
+  });
+
   it('replays of the same delivery do not stack another Capacity Pass', () => {
     const now = 1_700_000_000_000;
     const event = billingEvent({

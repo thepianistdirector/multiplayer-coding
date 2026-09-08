@@ -60,6 +60,19 @@ describe('analytics configuration', () => {
     },
   );
 
+  it.each(['http://posthog.local.test', 'http://192.0.2.10:8000'])(
+    'rejects cleartext PostHog transport to a non-loopback host %s',
+    (host) => {
+      expect(() =>
+        loadConfig({
+          ANALYTICS_MODE: 'posthog',
+          POSTHOG_HOST: host,
+          POSTHOG_PROJECT_TOKEN: 'phc_fixture',
+        }),
+      ).toThrow('POSTHOG_HOST must use HTTPS unless it targets a loopback host');
+    },
+  );
+
   it.each(['0', '-1', '1.5', 'not-a-number', String(MAX_ANALYTICS_TIMEOUT_MS + 1)])(
     'rejects an unbounded or invalid timeout %s',
     (timeout) => {
@@ -76,19 +89,22 @@ describe('analytics configuration', () => {
     },
   );
 
-  it('accepts the configured upper timeout bound', () => {
-    expect(
-      loadConfig({
-        ANALYTICS_MODE: 'posthog',
-        POSTHOG_HOST: 'http://posthog.local.test/',
-        POSTHOG_PROJECT_TOKEN: 'phc_fixture',
-        ANALYTICS_TIMEOUT_MS: String(MAX_ANALYTICS_TIMEOUT_MS),
-      }).analytics,
-    ).toEqual({
-      mode: 'posthog',
-      host: 'http://posthog.local.test',
-      projectToken: 'phc_fixture',
-      timeoutMs: MAX_ANALYTICS_TIMEOUT_MS,
-    });
-  });
+  it.each(['http://localhost:8000/', 'http://127.0.0.1:8000/', 'http://[::1]:8000/'])(
+    'accepts a cleartext loopback host at the configured upper timeout bound: %s',
+    (host) => {
+      expect(
+        loadConfig({
+          ANALYTICS_MODE: 'posthog',
+          POSTHOG_HOST: host,
+          POSTHOG_PROJECT_TOKEN: 'phc_fixture',
+          ANALYTICS_TIMEOUT_MS: String(MAX_ANALYTICS_TIMEOUT_MS),
+        }).analytics,
+      ).toEqual({
+        mode: 'posthog',
+        host: host.replace(/\/$/, ''),
+        projectToken: 'phc_fixture',
+        timeoutMs: MAX_ANALYTICS_TIMEOUT_MS,
+      });
+    },
+  );
 });

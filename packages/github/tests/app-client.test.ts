@@ -1,11 +1,13 @@
 import { createVerify, generateKeyPairSync } from 'node:crypto';
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   GitHubApiError,
+  MAX_GITHUB_RESPONSE_BYTES,
   createGitHubAppClient,
   createGitHubAppJwt,
+  createFetchGitHubTransport,
   type GitHubHttpRequest,
   type GitHubHttpResponse,
 } from '../src/app-client.js';
@@ -43,6 +45,8 @@ const token: GitHubHttpResponse = {
   body: { token: 'installation-token', expires_at: '2026-09-05T10:00:00Z', repository_selection: 'selected', permissions: { metadata: 'read' } },
 };
 
+afterEach(() => vi.unstubAllGlobals());
+
 function queued(...responses: GitHubHttpResponse[]) {
   const requests: GitHubHttpRequest[] = [];
   const transport = vi.fn(async (request: GitHubHttpRequest) => {
@@ -66,6 +70,17 @@ function client(transport: ReturnType<typeof queued>['transport']) {
 }
 
 describe('GitHub App client', () => {
+  it('refuses a cleartext non-loopback API base before issuing credentials', () => {
+    expect(() =>
+      createGitHubAppClient({
+        appId: 123,
+        privateKey,
+        userAgent: 'Tanduna test',
+        apiBaseUrl: 'http://api.example.test',
+      }),
+    ).toThrow('must use HTTPS unless it targets a loopback host');
+  });
+
   it('creates a short-lived RS256 app JWT with the stable app id', () => {
     const jwt = createGitHubAppJwt(123, privateKey, new Date('2026-09-05T09:00:00Z'));
     const [header, payload, signature] = jwt.split('.');
@@ -99,6 +114,45 @@ describe('GitHub App client', () => {
     expect(fake.requests[0]?.headers.Authorization).toMatch(/^Bearer ey/);
     expect(fake.requests[1]?.headers.Authorization).toBe('Bearer installation-token');
     expect(fake.requests[1]?.headers['X-GitHub-Api-Version']).toBe('2026-03-10');
+  });
+
+  it('refuses pagination outside the configured API origin before sending the installation token', async () => {
+    const fake = queued(
+      token,
+      {
+        status: 200,
+        headers: { link: '<https://attacker.example/collect>; rel="next"' },
+        body: { repositories: [repo] },
+      },
+    );
+    await expect(client(fake.transport).listInstallationRepositories(99)).rejects.toThrow(
+      'must stay within the configured API base',
+    );
+    expect(fake.transport).toHaveBeenCalledTimes(2);
+    expect(fake.requests.every((request) => new URL(request.url).origin === 'https://api.example.test')).toBe(true);
+  });
+
+  it('refuses pagination that escapes an enterprise API path prefix', async () => {
+    const fake = queued(
+      token,
+      {
+        status: 200,
+        headers: { link: '<https://api.example.test/api/v30/collect>; rel="next"' },
+        body: { repositories: [repo] },
+      },
+    );
+    const api = createGitHubAppClient({
+      appId: 123,
+      privateKey,
+      userAgent: 'Tanduna test',
+      apiBaseUrl: 'https://api.example.test/api/v3',
+      now: () => new Date('2026-09-05T09:00:00Z'),
+      transport: fake.transport,
+    });
+    await expect(api.listInstallationRepositories(99)).rejects.toThrow(
+      'must stay within the configured API base',
+    );
+    expect(fake.transport).toHaveBeenCalledTimes(2);
   });
 
   it('returns public repository and detected license facts without inferring eligibility', async () => {
@@ -243,5 +297,44 @@ describe('GitHub App client', () => {
     const malformed = queued(token, { status: 200, body: { unexpected: true } });
     await expect(client(malformed.transport).listPullRequests(99, 'octo', 'project')).rejects.toThrow('Malformed GitHub list response');
     expect(malformed.transport).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('GitHub fetch transport boundaries', () => {
+  function request(): GitHubHttpRequest {
+    return {
+      method: 'GET',
+      url: 'https://api.github.test/resource',
+      headers: { Authorization: 'Bearer fixture' },
+    };
+  }
+
+  it('disables redirects and parses a bounded JSON response', async () => {
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      expect(init.redirect).toBe('error');
+      return new Response('{"ok":true}', { headers: { 'content-type': 'application/json' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(createFetchGitHubTransport()(request())).resolves.toMatchObject({
+      status: 200,
+      body: { ok: true },
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['declared bytes', new Response('{}', { headers: { 'content-length': String(MAX_GITHUB_RESPONSE_BYTES + 1) } })],
+    [
+      'actual streamed bytes with a dishonest declaration',
+      new Response(new Uint8Array(MAX_GITHUB_RESPONSE_BYTES + 1), {
+        headers: { 'content-length': '1' },
+      }),
+    ],
+  ])('rejects oversized %s', async (_case, response) => {
+    vi.stubGlobal('fetch', vi.fn(async () => response));
+    await expect(createFetchGitHubTransport()(request())).rejects.toThrow(
+      `GitHub response exceeded ${MAX_GITHUB_RESPONSE_BYTES} bytes`,
+    );
   });
 });

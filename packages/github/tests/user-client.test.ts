@@ -62,6 +62,19 @@ function client(transport: ReturnType<typeof queued>['transport']) {
 }
 
 describe('GitHub App user authorization client', () => {
+  it('refuses cleartext non-loopback provider bases before sending OAuth credentials', () => {
+    const options = {
+      clientId: 'client-id',
+      clientSecret: 'client-secret',
+      redirectUri: 'https://tanduna.example.test/api/v1/github/callback',
+      userAgent: 'Tanduna test',
+    };
+    expect(() => createGitHubUserClient({ ...options, apiBaseUrl: 'http://api.example.test' }))
+      .toThrow('must use HTTPS unless it targets a loopback host');
+    expect(() => createGitHubUserClient({ ...options, loginBaseUrl: 'http://github.example.test' }))
+      .toThrow('must use HTTPS unless it targets a loopback host');
+  });
+
   it('builds the exact authorization URL and exchanges the callback code', async () => {
     const fake = queued({
       status: 200,

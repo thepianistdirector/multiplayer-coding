@@ -71,6 +71,17 @@ async fn lease_is_single_use() {
 }
 
 #[tokio::test]
+async fn lease_delivery_debug_redacts_the_raw_token() {
+    let (mut engine, home) = paired_engine().await;
+    let delivery = engine.issue_local_simulated_lease().unwrap();
+    let raw_token = delivery.token.clone();
+    let debug = format!("{delivery:?}");
+    assert!(debug.contains("[redacted]"));
+    assert!(!debug.contains(&raw_token));
+    let _ = std::fs::remove_dir_all(home);
+}
+
+#[tokio::test]
 async fn revoked_runner_cannot_claim() {
     let (mut engine, home) = paired_engine().await;
     engine.revoke().unwrap();

@@ -2,8 +2,22 @@ import { isDomainError } from '@multiplayer/domain';
 import type { AppContract, GitHubConnectionPurpose, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from '@multiplayer/server';
 import { buildGitHubAppInstallUrl } from './github-project-connection';
 import { assertSameOrigin, OriginError } from './origin';
+import { AUTH_REQUEST_BODY_BYTES, RequestBodyError, readBoundedJson } from './request-body';
 
 type SaveApp = (app: AppContract) => Promise<void>;
+
+function privateJson(data: unknown, init: ResponseInit = {}): Response {
+  const headers = new Headers(init.headers);
+  headers.set('Cache-Control', 'private, no-store');
+  return Response.json(data, { ...init, headers });
+}
+
+function privateRedirect(location: string): Response {
+  return new Response(null, {
+    status: 303,
+    headers: { Location: location, 'Cache-Control': 'private, no-store' },
+  });
+}
 
 function reportRepositorySelectionFailure(error: unknown): void {
   if (isDomainError(error) || error instanceof OriginError) return;
@@ -23,7 +37,7 @@ function reportRepositorySelectionFailure(error: unknown): void {
 
 function errorResponse(error: unknown): Response {
   if (error instanceof OriginError) {
-    return Response.json({ error: { code: 'INVALID_ORIGIN', message: 'Invalid origin' } }, { status: 403 });
+    return privateJson({ error: { code: 'INVALID_ORIGIN', message: 'Invalid origin' } }, { status: 403 });
   }
   if (isDomainError(error)) {
     const status =
@@ -37,9 +51,9 @@ function errorResponse(error: unknown): Response {
               ? 409
               : 400;
     const message = status === 404 ? 'Not found' : error.message;
-    return Response.json({ error: { code: error.code, message, reason: 'repository' } }, { status });
+    return privateJson({ error: { code: error.code, message, reason: 'repository' } }, { status });
   }
-  return Response.json(
+  return privateJson(
     { error: { code: 'PROVIDER_ERROR', message: 'GitHub request failed', reason: 'repository' } },
     { status: 502 },
   );
@@ -53,7 +67,7 @@ async function actorId(app: AppContract, sessionToken: string | null): Promise<s
 
 function unauthenticated(error: unknown): Response | null {
   return (error as { responseStatus?: unknown } | null)?.responseStatus === 401
-    ? Response.json(
+    ? privateJson(
         { error: { code: 'UNAUTHORIZED', message: 'Sign in required' } },
         { status: 401 },
       )
@@ -62,19 +76,28 @@ function unauthenticated(error: unknown): Response | null {
 
 async function jsonObject(request: Request): Promise<Record<string, unknown>> {
   try {
-    const value: unknown = await request.json();
+    const value = await readBoundedJson(request, AUTH_REQUEST_BODY_BYTES);
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error();
     return value as Record<string, unknown>;
-  } catch {
+  } catch (error) {
+    if (error instanceof RequestBodyError) {
+      throw Object.assign(error, { responseStatus: error.status });
+    }
     throw Object.assign(new Error('Invalid JSON body'), { responseStatus: 400 });
   }
 }
 
 function badRequest(error: unknown): Response | null {
-  return (error as { responseStatus?: unknown } | null)?.responseStatus === 400
-    ? Response.json(
-        { error: { code: 'INVALID_INPUT', message: 'Invalid request body' } },
-        { status: 400 },
+  const status = (error as { responseStatus?: unknown } | null)?.responseStatus;
+  return status === 400 || status === 413
+    ? privateJson(
+        {
+          error: {
+            code: status === 413 ? 'PAYLOAD_TOO_LARGE' : 'INVALID_INPUT',
+            message: status === 413 ? 'Request body is too large' : 'Invalid request body',
+          },
+        },
+        { status },
       )
     : null;
 }
@@ -208,7 +231,7 @@ export async function handleGitHubConnectionStart(
       purpose,
     );
     await save(app);
-    return Response.json(result, { status: 201 });
+    return privateJson(result, { status: 201 });
   } catch (error) {
     return unauthenticated(error) ?? badRequest(error) ?? errorResponse(error);
   }
@@ -231,16 +254,13 @@ export async function handleGitHubConnectionCallback(
       const cancelled = await app.cancelGitHubRepositoryConnection(actor, state);
       await save(app);
       if (wantsJson(request)) {
-        return Response.json({ status: 'cancelled', ...cancelled });
+        return privateJson({ status: 'cancelled', ...cancelled });
       }
-      return new Response(null, {
-        status: 303,
-        headers: { Location: returnPath(cancelled.purpose, cancelled.projectSlug, 'cancelled', attempt) },
-      });
+      return privateRedirect(returnPath(cancelled.purpose, cancelled.projectSlug, 'cancelled', attempt));
     }
     if (url.searchParams.has('error')) {
-      if (!wantsJson(request)) return new Response(null, { status: 303, headers: { Location: connectionErrorPath(attempt) } });
-      return Response.json(
+      if (!wantsJson(request)) return privateRedirect(connectionErrorPath(attempt));
+      return privateJson(
         { error: { code: 'INVALID_INPUT', message: 'GitHub authorization failed' } },
         { status: 400 },
       );
@@ -257,21 +277,18 @@ export async function handleGitHubConnectionCallback(
     const needsInstallation = result.purpose !== 'identity' && result.candidates.length === 0;
     const installUrl = result.purpose !== 'identity' ? installationUrl(env) : null;
     if (wantsJson(request)) {
-      return Response.json({ status: 'connected', ...result, installationUrl: installUrl });
+      return privateJson({ status: 'connected', ...result, installationUrl: installUrl });
     }
-    return new Response(null, {
-      status: 303,
-      headers: {
-        Location: returnPath(
-          result.purpose,
-          result.projectSlug,
-          needsInstallation ? 'install_required' : 'connected',
-          attempt,
-        ),
-      },
-    });
+    return privateRedirect(
+      returnPath(
+        result.purpose,
+        result.projectSlug,
+        needsInstallation ? 'install_required' : 'connected',
+        attempt,
+      ),
+    );
   } catch (error) {
-    if (!wantsJson(request)) return new Response(null, { status: 303, headers: { Location: connectionErrorPath(attempt) } });
+    if (!wantsJson(request)) return privateRedirect(connectionErrorPath(attempt));
     return unauthenticated(error) ?? badRequest(error) ?? errorResponse(error);
   }
 }
@@ -282,7 +299,7 @@ export async function handleGitHubConnectionIdentity(
 ): Promise<Response> {
   try {
     const identity = await app.getSourceControlIdentity(await actorId(app, sessionToken));
-    return Response.json({ identity });
+    return privateJson({ identity });
   } catch (error) {
     return unauthenticated(error) ?? errorResponse(error);
   }
@@ -301,7 +318,7 @@ export async function handleGitHubConnectionCandidates(
       await actorId(app, sessionToken),
       projectSlug,
     );
-    return Response.json({
+    return privateJson({
       projectSlug,
       candidates: candidates.map(publicRepositoryCandidate),
       installationUrl: installationUrl(env),
@@ -317,18 +334,34 @@ export async function handleGitHubConnectionSelect(
   sessionToken: string | null,
   save: SaveApp,
 ): Promise<Response> {
+  return (await handleGitHubConnectionSelectWithResult(request, app, sessionToken, save)).response;
+}
+
+export async function handleGitHubConnectionSelectWithResult(
+  request: Request,
+  app: AppContract,
+  sessionToken: string | null,
+  save: SaveApp,
+): Promise<{ response: Response; projectSlug: string | null }> {
   try {
     assertSameOrigin(request);
     const body = await jsonObject(request);
+    const projectSlug = requiredString(body.projectSlug);
     const connection = await app.connectGitHubRepository(await actorId(app, sessionToken), {
-      projectSlug: requiredString(body.projectSlug),
+      projectSlug,
       candidateId: requiredString(body.candidateId),
     });
     await save(app);
-    return Response.json({ connection: publicRepositoryConnection(connection) });
+    return {
+      response: privateJson({ connection: publicRepositoryConnection(connection) }),
+      projectSlug,
+    };
   } catch (error) {
     reportRepositorySelectionFailure(error);
-    return unauthenticated(error) ?? badRequest(error) ?? errorResponse(error);
+    return {
+      response: unauthenticated(error) ?? badRequest(error) ?? errorResponse(error),
+      projectSlug: null,
+    };
   }
 }
 
@@ -340,7 +373,7 @@ export async function handleProjectGitHubConnection(
   try {
     const actor = await app.sessionUser(sessionToken);
     const connection = await app.getProjectRepositoryConnection(projectSlug, actor?.id ?? null);
-    return Response.json({ connection: publicRepositoryConnection(connection) });
+    return privateJson({ connection: publicRepositoryConnection(connection) });
   } catch (error) {
     return errorResponse(error);
   }
@@ -360,7 +393,7 @@ export async function handleGitHubConnectionVerify(
     const candidate = await app.verifyGitHubRepositoryCandidate(
       await actorId(app, sessionToken), requiredString(body.candidateId),
     );
-    return Response.json({ candidate: publicRepositoryCandidate(candidate) });
+    return privateJson({ candidate: publicRepositoryCandidate(candidate) });
   } catch (error) {
     const inputError = unauthenticated(error) ?? badRequest(error);
     if (inputError) return inputError;

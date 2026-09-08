@@ -23,6 +23,7 @@ import {
   startPairing,
   PairingError,
 } from './pairing.ts';
+import { EdgeRequestBodyError, readBoundedJsonObject } from './request-body.ts';
 import type { AuthEnv } from './auth.ts';
 import type { ExecutionManifest, RunnerKind, RunnerStatus } from './types.ts';
 
@@ -37,7 +38,12 @@ export function errorResponse(err: unknown, cors: Record<string, string> = {}): 
   if (err instanceof AuthError) {
     return json({ error: err.message, code: err.code }, err.status, cors);
   }
-  if (err instanceof PairingError || err instanceof LeaseError || err instanceof EventError) {
+  if (
+    err instanceof PairingError ||
+    err instanceof LeaseError ||
+    err instanceof EventError ||
+    err instanceof EdgeRequestBodyError
+  ) {
     return json({ error: err.message, code: err.code }, err.status, cors);
   }
   return json({ error: 'internal error', code: 'INTERNAL' }, 500, cors);
@@ -74,7 +80,7 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
   try {
     if (request.method === 'POST' && url.pathname === '/v1/pair/start') {
       const auth = await requireAuth(request, ctx.env, 'platform');
-      const body = (await request.json()) as { ownerId?: string; kind?: RunnerKind };
+      const body = (await readBoundedJsonObject(request)) as { ownerId?: string; kind?: RunnerKind };
       void body.ownerId;
       const result = await startPairing(ctx.store, {
         ownerId: auth.ownerId,
@@ -128,7 +134,7 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
     const heartbeat = url.pathname.match(/^\/v1\/runners\/([^/]+)\/heartbeat$/);
     if (request.method === 'POST' && heartbeat?.[1]) {
       const runner = await requireRunner(request, ctx.env, ctx.store, heartbeat[1]);
-      const body = (await safeJson(request)) as { status?: RunnerStatus } | null;
+      const body = (await readBoundedJsonObject(request, true)) as { status?: RunnerStatus } | null;
       if (body?.status) {
         if (!isRunnerTelemetryStatus(body.status)) {
           throw new AuthError('invalid runner status', 400, 'INVALID_INPUT');
@@ -197,7 +203,7 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
     }
     if (request.method === 'POST' && url.pathname === '/v1/leases') {
       await requireAuth(request, ctx.env, 'platform');
-      const body = (await request.json()) as {
+      const body = (await readBoundedJsonObject(request)) as {
         runnerId: string;
         pledgeId: string;
         runId: string;
@@ -237,7 +243,7 @@ export async function handleApi(request: Request, ctx: ApiContext): Promise<Resp
       if (!runnerId) {
         throw new AuthError('unauthorized', 401, 'UNAUTHORIZED');
       }
-      const body = (await request.json()) as {
+      const body = (await readBoundedJsonObject(request)) as {
         runnerId?: string;
         token: string;
         manifestDigest: string;
@@ -316,19 +322,11 @@ function readBearerOrUnauthorized(request: Request): void {
  */
 async function readJsonAfterAuth(request: Request): Promise<unknown> {
   readBearerOrUnauthorized(request);
-  return request.json();
+  return readBoundedJsonObject(request);
 }
 
 function clientKey(request: Request): string {
   return request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for') ?? 'local';
-}
-
-async function safeJson(request: Request): Promise<unknown> {
-  const text = await request.text();
-  if (!text) {
-    return null;
-  }
-  return JSON.parse(text) as unknown;
 }
 
 function isRunnerTelemetryStatus(status: RunnerStatus): boolean {

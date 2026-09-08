@@ -170,6 +170,26 @@ function absoluteHttpUrl(value: string, context: string): string {
   return parsed.toString();
 }
 
+function providerBaseUrl(value: string, context: string): string {
+  const parsed = new URL(absoluteHttpUrl(value, context));
+  if (
+    parsed.username !== '' ||
+    parsed.password !== '' ||
+    parsed.search !== '' ||
+    parsed.hash !== ''
+  ) {
+    throw new Error(`${context} must not include credentials, query, or fragment`);
+  }
+  const loopback =
+    parsed.hostname === 'localhost' ||
+    parsed.hostname === '127.0.0.1' ||
+    parsed.hostname === '[::1]';
+  if (parsed.protocol !== 'https:' && !loopback) {
+    throw new Error(`${context} must use HTTPS unless it targets a loopback host`);
+  }
+  return parsed.toString();
+}
+
 function installationAccount(value: unknown): GitHubInstallationAccount {
   const item = record(value, 'installation account');
   return {
@@ -261,11 +281,11 @@ export function createGitHubUserClient(options: GitHubUserClientOptions): GitHub
   const clientSecret = requiredInput(options.clientSecret, 'GitHub client secret');
   const redirectUri = absoluteHttpUrl(options.redirectUri, 'GitHub redirect URI');
   const userAgent = requiredInput(options.userAgent, 'GitHub user agent');
-  const apiBaseUrl = absoluteHttpUrl(options.apiBaseUrl ?? 'https://api.github.com', 'GitHub API base URL').replace(
+  const apiBaseUrl = providerBaseUrl(options.apiBaseUrl ?? 'https://api.github.com', 'GitHub API base URL').replace(
     /\/$/,
     '',
   );
-  const loginBaseUrl = absoluteHttpUrl(options.loginBaseUrl ?? 'https://github.com', 'GitHub login base URL').replace(
+  const loginBaseUrl = providerBaseUrl(options.loginBaseUrl ?? 'https://github.com', 'GitHub login base URL').replace(
     /\/$/,
     '',
   );

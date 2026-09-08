@@ -120,6 +120,12 @@ export interface ViewerContext {
 export interface TrustedSeeding {
   createSeedUser(input: SeedUserInput): Promise<User>;
   createSeedProject(actorId: string, input: CreateProjectFields): Promise<Project>;
+  applyPlan(
+    actorUserId: string,
+    subjectType: 'user' | 'project' | 'organization',
+    subjectId: string,
+    planKey: 'builder_plus' | 'project_boost' | 'project_scale',
+  ): Promise<void>;
 }
 
 /**
@@ -405,12 +411,6 @@ export interface AppContract {
     taskId?: string | null,
   ): Promise<BuildSlot>;
   applyCapacityPass(actorId: string, projectId: string): Promise<void>;
-  applyPlan(
-    actorUserId: string,
-    subjectType: 'user' | 'project' | 'organization',
-    subjectId: string,
-    planKey: 'builder_plus' | 'project_boost' | 'project_scale',
-  ): Promise<void>;
   pairRunner(
     userId: string,
     input: { name: string; ownership: 'PERSONAL' | 'PROJECT'; projectId?: string; publicKey: string },

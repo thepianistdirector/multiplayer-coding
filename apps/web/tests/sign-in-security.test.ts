@@ -1,7 +1,8 @@
 import { MultiplayerApp, seedApp, DEMO_PASSWORD } from '@multiplayer/server';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { OriginError, assertSameOrigin } from '../lib/origin';
 import { SIGN_IN_RATE_LIMIT, clientIp, consumeRateLimit, resetRateLimitForTests } from '../lib/rate-limit';
+import { AUTH_REQUEST_BODY_BYTES } from '../lib/request-body';
 import { SESSION_COOKIE, SESSION_MAX_AGE_SEC, sessionCookieOptions } from '../lib/session';
 import { handleSignInRequest } from '../lib/sign-in';
 
@@ -26,6 +27,31 @@ function signInRequest(
     },
     body: JSON.stringify({ email, password }),
   });
+}
+
+function streamedSignInRequest(bytes: Uint8Array): Request {
+  let offset = 0;
+  return new Request('http://localhost:3000/api/v1/auth/sign-in', {
+    method: 'POST',
+    headers: {
+      origin: 'http://localhost:3000',
+      host: 'localhost:3000',
+      'content-type': 'application/json',
+      'content-length': '1',
+    },
+    body: new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (offset === bytes.byteLength) {
+          controller.close();
+          return;
+        }
+        const end = Math.min(offset + 4096, bytes.byteLength);
+        controller.enqueue(bytes.slice(offset, end));
+        offset = end;
+      },
+    }),
+    duplex: 'half',
+  } as RequestInit);
 }
 
 function independentlyBrandedError(code: string, message: string): Error {
@@ -137,6 +163,25 @@ test('cross-origin sign-in is 403', async () => {
   ).toThrow(OriginError);
 });
 
+test('malformed and oversized sign-in bodies fail before credential verification', async () => {
+  const signIn = vi.fn();
+  const app = { signIn } as never;
+  const malformed = new Request('http://localhost:3000/api/v1/auth/sign-in', {
+    method: 'POST',
+    headers: {
+      origin: 'http://localhost:3000',
+      host: 'localhost:3000',
+      'content-type': 'application/json',
+    },
+    body: '{',
+  });
+  expect((await handleSignInRequest(malformed, app, async () => {})).status).toBe(400);
+
+  const oversized = streamedSignInRequest(new Uint8Array(AUTH_REQUEST_BODY_BYTES + 1));
+  expect((await handleSignInRequest(oversized, app, async () => {})).status).toBe(413);
+  expect(signIn).not.toHaveBeenCalled();
+});
+
 test('sign-in maps a domain error from another module copy', async () => {
   const error = independentlyBrandedError('UNAUTHORIZED', 'Invalid credentials');
   const app = { signIn: async () => Promise.reject(error) };
@@ -183,6 +228,26 @@ test('successful sign-in sets a firm session cookie', async () => {
   expect(options.path).toBe('/');
   expect(options.maxAge).toBe(SESSION_MAX_AGE_SEC);
   expect(options.secure).toBe(process.env.NODE_ENV === 'production');
+});
+
+test('ordinary URL-encoded form sign-in remains supported', async () => {
+  const app = await seedApp();
+  const form = new URLSearchParams({ email: 'alice@local.test', password: DEMO_PASSWORD });
+  const response = await handleSignInRequest(
+    new Request('http://localhost:3000/api/v1/auth/sign-in', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost:3000',
+        host: 'localhost:3000',
+        'content-type': 'application/x-www-form-urlencoded',
+      },
+      body: form,
+    }),
+    app,
+    async () => {},
+  );
+  expect(response.status).toBe(303);
+  expect(response.headers.get('set-cookie')).toContain(`${SESSION_COOKIE}=`);
 });
 
 test('sign-in keeps the browser origin when the framework normalizes the request URL', async () => {

@@ -1,6 +1,7 @@
 import { createSign } from 'node:crypto';
 
 export const DEFAULT_GITHUB_API_VERSION = '2026-03-10';
+export const MAX_GITHUB_RESPONSE_BYTES = 1024 * 1024;
 
 export interface GitHubHttpRequest {
   method: 'GET' | 'POST';
@@ -201,10 +202,11 @@ export function createFetchGitHubTransport(): GitHubHttpTransport {
     const response = await fetch(request.url, {
       method: request.method,
       headers: request.headers,
+      redirect: 'error',
       ...(request.body === undefined ? {} : { body: request.body }),
       ...(request.signal === undefined ? {} : { signal: request.signal }),
     });
-    const text = await response.text();
+    const text = await readBoundedResponseText(response);
     let body: unknown = null;
     if (text !== '') {
       try {
@@ -219,6 +221,41 @@ export function createFetchGitHubTransport(): GitHubHttpTransport {
       body,
     };
   };
+}
+
+async function readBoundedResponseText(response: Response): Promise<string> {
+  const declared = response.headers.get('content-length');
+  if (declared !== null && /^\d+$/.test(declared) && Number(declared) > MAX_GITHUB_RESPONSE_BYTES) {
+    await response.body?.cancel();
+    throw new Error(`GitHub response exceeded ${MAX_GITHUB_RESPONSE_BYTES} bytes`);
+  }
+  if (!response.body) return '';
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > MAX_GITHUB_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error(`GitHub response exceeded ${MAX_GITHUB_RESPONSE_BYTES} bytes`);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 function record(value: unknown, context: string): Record<string, unknown> {
@@ -390,8 +427,61 @@ function segment(value: string, context: string): string {
   return encodeURIComponent(value);
 }
 
+function configuredApiBase(value: string): { url: URL; href: string } {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('GitHub API base URL must be an absolute HTTP(S) URL');
+  }
+  if (
+    (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.search !== '' ||
+    url.hash !== ''
+  ) {
+    throw new Error('GitHub API base URL must be an absolute HTTP(S) URL without credentials, query, or fragment');
+  }
+  const loopback =
+    url.hostname === 'localhost' ||
+    url.hostname === '127.0.0.1' ||
+    url.hostname === '[::1]';
+  if (url.protocol !== 'https:' && !loopback) {
+    throw new Error('GitHub API base URL must use HTTPS unless it targets a loopback host');
+  }
+  const href = url.href.replace(/\/+$/, '');
+  return { url, href };
+}
+
+function apiRequestUrl(value: string, base: URL): string {
+  let candidate: URL;
+  try {
+    candidate = new URL(value);
+  } catch {
+    throw new Error('GitHub API request URL must be absolute');
+  }
+  const basePath = base.pathname.replace(/\/+$/, '');
+  const pathAllowed =
+    basePath === '' ||
+    candidate.pathname === basePath ||
+    candidate.pathname.startsWith(`${basePath}/`);
+  if (
+    (candidate.protocol !== 'https:' && candidate.protocol !== 'http:') ||
+    candidate.origin !== base.origin ||
+    candidate.username !== '' ||
+    candidate.password !== '' ||
+    candidate.hash !== '' ||
+    !pathAllowed
+  ) {
+    throw new Error('GitHub API request URL must stay within the configured API base');
+  }
+  return candidate.href;
+}
+
 export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAppClient {
-  const apiBaseUrl = (options.apiBaseUrl ?? 'https://api.github.com').replace(/\/$/, '');
+  const apiBase = configuredApiBase(options.apiBaseUrl ?? 'https://api.github.com');
+  const apiBaseUrl = apiBase.href;
   const apiVersion = options.apiVersion ?? DEFAULT_GITHUB_API_VERSION;
   const timeoutMs = options.requestTimeoutMs ?? 10_000;
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new Error('GitHub request timeout must be a positive integer');
@@ -405,7 +495,7 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
     try {
       const response = await transport({
         method: request.method,
-        url: request.url,
+        url: apiRequestUrl(request.url, apiBase.url),
         ...(request.body === undefined ? {} : { body: request.body }),
         signal: controller.signal,
         headers: {

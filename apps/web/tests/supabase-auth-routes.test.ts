@@ -8,6 +8,7 @@ import {
   supabaseGitHubAuthorizeResponse,
 } from '../lib/supabase-auth-handlers';
 import { resolveSupabaseBearerActor } from '../lib/supabase-bearer-actor';
+import { AUTH_REQUEST_BODY_BYTES } from '../lib/request-body';
 
 const identity: SupabaseVerifiedIdentity = {
   subject: '97a7d5df-c5a0-4bb8-8cc4-8c46227f8753',
@@ -67,6 +68,27 @@ describe('Supabase ordinary auth route handlers', () => {
     expect(response.status).toBe(202);
     await expect(response.json()).resolves.toEqual({ status: 'confirmation_required' });
     expect(app.db.users).toHaveLength(0);
+  });
+
+  it('rejects an oversized auth body before calling Supabase', async () => {
+    const client = fakeClient();
+    const oversized = new Request('https://app.example/api/v1/auth/sign-up', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'content-length': '1',
+        origin: 'https://app.example',
+      },
+      body: new Uint8Array(AUTH_REQUEST_BODY_BYTES + 1),
+    });
+    const response = await handleSupabaseSignUp(
+      oversized,
+      new MultiplayerApp(),
+      async () => undefined,
+      { client, env },
+    );
+    expect(response.status).toBe(413);
+    expect(client.signUp).not.toHaveBeenCalled();
   });
 
   it('bridges only the identity returned by token verification and sets the app session', async () => {

@@ -90,26 +90,27 @@ export function createBillingAdapter(options: BillingAdapterOptions = {}): Billi
       return timingSafeEqual(left, right);
     },
     mapWebhook(rawBody) {
-      const parsed = JSON.parse(rawBody) as {
-        meta?: { event_name?: string; custom_data?: Record<string, string> };
-        data?: { id?: string; attributes?: { variant_id?: string } };
-      };
-      const dataId = parsed.data?.id;
-      if (!dataId) {
-        throw new DomainError('INVALID_INPUT', 'Billing webhook is missing data.id');
-      }
-      const type = mapEventName(parsed.meta?.event_name);
-      const planKey =
-        (parsed.meta?.custom_data?.plan_key as PlanKey | undefined) ?? 'capacity_pass';
+      const parsed = webhookRecord(parseWebhookJson(rawBody), 'payload');
+      const meta = webhookRecord(parsed.meta, 'meta');
+      const customData = webhookRecord(meta.custom_data, 'meta.custom_data');
+      const data = webhookRecord(parsed.data, 'data');
+      const attributes = data.attributes === undefined
+        ? {}
+        : webhookRecord(data.attributes, 'data.attributes');
+      const dataId = requiredWebhookString(data.id, 'data.id');
+      const type = mapEventName(requiredWebhookString(meta.event_name, 'meta.event_name'));
+      const planKey = planKeyFromWebhook(customData.plan_key);
+      const subjectType = subjectTypeFromWebhook(customData.subject_type);
+      const subjectId = requiredWebhookString(customData.subject_id, 'meta.custom_data.subject_id');
+      const variantId = optionalWebhookIdentifier(attributes.variant_id, 'data.attributes.variant_id');
       return {
-        id: String(dataId),
+        id: dataId,
         deliveryId: billingDeliveryId(rawBody),
         type,
         planKey,
-        subjectType:
-          (parsed.meta?.custom_data?.subject_type as BillingEvent['subjectType']) ?? 'project',
-        subjectId: parsed.meta?.custom_data?.subject_id ?? 'unknown',
-        variantId: parsed.data?.attributes?.variant_id ?? null,
+        subjectType,
+        subjectId,
+        variantId,
       };
     },
   };
@@ -139,10 +140,61 @@ export function createBillingAdapter(options: BillingAdapterOptions = {}): Billi
   };
 }
 
-function mapEventName(name: string | undefined): BillingEvent['type'] {
-  if (name === 'subscription_cancelled') return 'subscription_cancelled';
-  if (name === 'order_created') return 'order_created';
-  return 'subscription_created';
+function invalidWebhook(message: string): never {
+  throw new DomainError('INVALID_INPUT', `Billing webhook ${message}`);
+}
+
+function parseWebhookJson(rawBody: string): unknown {
+  try {
+    return JSON.parse(rawBody) as unknown;
+  } catch {
+    return invalidWebhook('is not valid JSON');
+  }
+}
+
+function webhookRecord(value: unknown, name: string): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return invalidWebhook(`has invalid ${name}`);
+  }
+  return value as Record<string, unknown>;
+}
+
+function requiredWebhookString(value: unknown, name: string): string {
+  if (typeof value !== 'string' || value.trim() === '') {
+    return invalidWebhook(`is missing ${name}`);
+  }
+  return value.trim();
+}
+
+function optionalWebhookIdentifier(value: unknown, name: string): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return String(value);
+  if (typeof value === 'string' && value.trim() !== '') return value.trim();
+  return invalidWebhook(`has invalid ${name}`);
+}
+
+function planKeyFromWebhook(value: unknown): PlanKey {
+  const key = requiredWebhookString(value, 'meta.custom_data.plan_key');
+  if (!Object.hasOwn(PLAN_DEFINITIONS, key)) {
+    return invalidWebhook('has invalid meta.custom_data.plan_key');
+  }
+  return key as PlanKey;
+}
+
+function subjectTypeFromWebhook(value: unknown): BillingEvent['subjectType'] {
+  if (value === 'user' || value === 'project' || value === 'organization') return value;
+  return invalidWebhook('has invalid meta.custom_data.subject_type');
+}
+
+function mapEventName(name: string): BillingEvent['type'] {
+  if (
+    name === 'subscription_created' ||
+    name === 'subscription_cancelled' ||
+    name === 'order_created'
+  ) {
+    return name;
+  }
+  return invalidWebhook('has unsupported meta.event_name');
 }
 
 export function entitlementsFromBillingEvent(event: BillingEvent, at: number): EntitlementGrant[] {

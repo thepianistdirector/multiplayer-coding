@@ -1,5 +1,6 @@
 import type { AppContract, User } from '@multiplayer/server';
 import { callTandunaMcpTool, TANDUNA_MCP_TOOLS } from './mcp-tools';
+import { API_REQUEST_BODY_BYTES, RequestBodyError, readBoundedJson } from './request-body';
 
 export const TANDUNA_MCP_PROTOCOL_VERSION = '2025-11-25';
 export const TANDUNA_MCP_SUPPORTED_VERSIONS = [
@@ -76,8 +77,11 @@ export function createTandunaMcpHandlers(dependencies: TandunaMcpDependencies) {
 
     let payload: unknown;
     try {
-      payload = await request.json();
-    } catch {
+      payload = await readBoundedJson(request, API_REQUEST_BODY_BYTES);
+    } catch (requestError) {
+      if (requestError instanceof RequestBodyError && requestError.status === 413) {
+        return error(null, -32000, 'Request body is too large', 413);
+      }
       return error(null, -32700, 'Parse error', 400);
     }
     if (!isObject(payload) || payload.jsonrpc !== '2.0' || typeof payload.method !== 'string') {

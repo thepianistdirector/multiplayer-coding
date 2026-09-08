@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
 import type { AppContract, GitHubRepositoryCandidateRecord } from '@multiplayer/server';
 import { handleGitHubConnectionVerify } from '../lib/github-connection-handlers';
+import { AUTH_REQUEST_BODY_BYTES } from '../lib/request-body';
 
 const candidate = {
   id: 'choice', fullName: 'owner/repo', visibility: 'PUBLIC', installationAccountLogin: 'owner',
@@ -41,6 +42,22 @@ describe('repository candidate verification transport', () => {
     for (const input of [{ candidateId: '' }, { candidateId: 'choice', projectSlug: 'extra' }, []]) {
       expect((await handleGitHubConnectionVerify(request(input), app, 'session')).status).toBe(400);
     }
+    expect(verify).not.toHaveBeenCalled();
+  });
+  it('rejects actual oversized bytes even when Content-Length lies', async () => {
+    const { app, verify } = fixture();
+    const oversized = new Request('https://tanduna.test/api/v1/github/connections/verify', {
+      method: 'POST',
+      headers: {
+        Origin: 'https://tanduna.test',
+        'Content-Type': 'application/json',
+        'Content-Length': '1',
+      },
+      body: new Uint8Array(AUTH_REQUEST_BODY_BYTES + 1),
+    });
+    const response = await handleGitHubConnectionVerify(oversized, app, 'session');
+    expect(response.status).toBe(413);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(verify).not.toHaveBeenCalled();
   });
   it('labels expired choices and changed repository conflicts as repository errors', async () => {

@@ -4,7 +4,7 @@ import {
   handleGitHubConnectionCallback,
   handleGitHubConnectionCandidates,
   handleGitHubConnectionIdentity,
-  handleGitHubConnectionSelect,
+  handleGitHubConnectionSelectWithResult,
   handleGitHubConnectionStart,
   handleProjectGitHubConnection,
 } from '../lib/github-connection-handlers.js';
@@ -129,7 +129,7 @@ describe('GitHub connection route handlers', () => {
     expect(candidateBody.installationUrl).toBe('https://github.com/apps/tanduna-connect/installations/new');
     expect(candidateBody.candidates[0].id).toBe(completed.candidates[0]!.id);
 
-    const selected = await handleGitHubConnectionSelect(
+    const selection = await handleGitHubConnectionSelectWithResult(
       new Request('https://tanduna.test/api/v1/github/connections/select', {
         method: 'POST',
         headers: { 'content-type': 'application/json', origin: 'https://tanduna.test' },
@@ -142,6 +142,8 @@ describe('GitHub connection route handlers', () => {
       token,
       save,
     );
+    const selected = selection.response;
+    expect(selection.projectSlug).toBe('neon-colony');
     const selectedBody = await selected.json();
     expect(selectedBody.connection).toMatchObject({
       provider: 'github',
@@ -157,6 +159,9 @@ describe('GitHub connection route handlers', () => {
     expect((await project.json()).connection.fullName).toBe('octo/neon-colony');
     const identity = await handleGitHubConnectionIdentity(app, token);
     expect((await identity.json()).identity).toMatchObject({ login: 'octo' });
+    for (const response of [start, callback, candidates, selected, project, identity]) {
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+    }
     expect(save).toHaveBeenCalledTimes(3);
   });
 
@@ -175,6 +180,7 @@ describe('GitHub connection route handlers', () => {
       vi.fn(async () => undefined),
     );
     expect(response.status).toBe(401);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(app.db.githubConnectionStates).toHaveLength(0);
   });
 

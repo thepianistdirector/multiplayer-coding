@@ -962,6 +962,8 @@ describe('auth hardening', () => {
     // which is the only place that regression can be caught.
     const contractHasNoSeeding: 'createSeedUser' extends keyof AppContract ? never : true = true;
     expect(contractHasNoSeeding).toBe(true);
+    const contractHasNoPlanGrant: 'applyPlan' extends keyof AppContract ? never : true = true;
+    expect(contractHasNoPlanGrant).toBe(true);
   });
   it('addresses verification mail to the verify endpoint, not the sign-in one', async () => {
     const { adapters, delivered } = capturingAdapters();

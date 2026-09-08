@@ -107,7 +107,7 @@ TEST_PG=1 TEST_PG_URL=postgres://postgres:postgres@127.0.0.1:54322/tanduna_alex_
 
 The test harness creates that database if absent. Run the changed feature's focused PG file first; for the full server matrix replace the file filter with `vitest run --fileParallelism=false`. Keep performance measurements separate from other heavy database suites.
 
-**`corepack pnpm db:reset` drops and recreates the target database's entire public schema.** It requires an explicit `DATABASE_URL`, but does not enforce that the target is local. It is not a normal post-pull step. Prefer a new dedicated database; use reset only after independently confirming that exact disposable target. Never use it, the seed script or the destructive PG test harness against Supabase production.
+**`corepack pnpm db:reset` drops and recreates the target database's entire public schema.** It requires an explicit `DATABASE_URL` and refuses hosts other than `localhost`, `127.0.0.1`, or `[::1]`. It is not a normal post-pull step. Prefer a new dedicated database; use reset only after independently confirming that exact disposable target. Never use it, the seed script or the destructive PG test harness against Supabase production.
 
 ## Tests, builds and troubleshooting
 

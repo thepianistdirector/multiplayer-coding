@@ -84,6 +84,13 @@ function normalizePostHogHost(value: string): string {
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error('POSTHOG_HOST must be an absolute HTTP(S) URL');
   }
+  const loopback =
+    parsed.hostname === 'localhost' ||
+    parsed.hostname === '127.0.0.1' ||
+    parsed.hostname === '[::1]';
+  if (parsed.protocol !== 'https:' && !loopback) {
+    throw new Error('POSTHOG_HOST must use HTTPS unless it targets a loopback host');
+  }
   return parsed.href.replace(/\/+$/, '');
 }
 

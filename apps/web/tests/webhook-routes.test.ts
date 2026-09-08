@@ -2,6 +2,7 @@ import { DomainError } from '@multiplayer/domain';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { POST as postBillingWebhook } from '../app/api/v1/billing/webhook/route';
 import { POST as postGitHubWebhook } from '../app/api/v1/github/webhook/route';
+import { API_REQUEST_BODY_BYTES } from '../lib/request-body';
 
 const state = vi.hoisted(() => ({
   app: null as unknown,
@@ -88,6 +89,24 @@ test.each(['', ' ', 'dev-github-webhook-secret', 'dev-lemonsqueezy-secret', ' de
 });
 
 describe.each(providers)('$name webhook route', ({ mutationName, post, request }) => {
+  test('rejects actual oversized bytes before loading or mutating application state', async () => {
+    const mutation = vi.fn();
+    state.app = { [mutationName]: mutation };
+    const template = request();
+    const headers = new Headers(template.headers);
+    headers.set('content-length', '1');
+    const response = await post(
+      new Request(template.url, {
+        method: 'POST',
+        headers,
+        body: new Uint8Array(API_REQUEST_BODY_BYTES + 1),
+      }),
+    );
+    expect(response.status).toBe(413);
+    expect(mutation).not.toHaveBeenCalled();
+    expect(state.saveApp).not.toHaveBeenCalled();
+  });
+
   test('waits for the authoritative mutation before saving and acknowledging', async () => {
     const event = { id: 'event-1', duplicate: false };
     const pendingMutation = deferred<typeof event>();

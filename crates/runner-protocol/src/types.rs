@@ -418,12 +418,22 @@ impl serde::Serialize for LeaseToken {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LeaseDelivery {
     pub lease: ExecutionLease,
     pub token: String,
     pub signed_manifest: crate::crypto::Signed<ExecutionManifest>,
+}
+
+impl std::fmt::Debug for LeaseDelivery {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LeaseDelivery")
+            .field("lease", &self.lease)
+            .field("token", &"[redacted]")
+            .field("signed_manifest", &self.signed_manifest)
+            .finish()
+    }
 }
 
 impl LeaseDelivery {
