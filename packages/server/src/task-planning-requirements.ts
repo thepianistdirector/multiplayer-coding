@@ -392,8 +392,7 @@ export function taskPlanningCompleteness(
     issue('models.allowed', 'MISSING', 'Specify the permitted model and effort choices.');
   if (!models?.recommended)
     issue('models.recommended', 'MISSING', 'Recommend one permitted model and effort.');
-  if (!models?.fallback)
-    issue('models.fallback', 'MISSING', 'Choose an explicit permitted fallback.');
+  // The exact schema requires this key: null means no fallback is permitted.
   if (
     models?.recommended &&
     models.fallback &&
@@ -514,8 +513,7 @@ export function taskPlanningCompleteness(
     context.fields.allowedPaths.some((item) => !nonblank(item))
   )
     issue('fields.allowedPaths', 'MISSING', 'Specify the repository paths in scope for this work.');
-  if (!input.requiredSkills.length)
-    issue('requiredSkills', 'MISSING', 'Specify the applicable public, commit-pinned skills.');
+  // An explicit empty list means no mandatory skills; listed skills still need evidence.
   for (const [index, skill] of input.requiredSkills.entries()) {
     const at = `requiredSkills[${index}]`;
     if (

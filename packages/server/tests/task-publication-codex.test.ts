@@ -208,6 +208,9 @@ describe('ordinary Codex task publication review', () => {
       expect(input.env.CODEX_HOME).toBe(process.env.CODEX_HOME);
       expect(input.stdin).toContain('credential collection or exfiltration');
       expect(input.stdin).toContain('BEFORE voting or approval');
+      expect(input.stdin).toContain('fallback: null means no fallback is permitted');
+      expect(input.stdin).toContain('requiredSkills: [] means no mandatory skills');
+      expect(input.stdin).toContain('Missing models, repository observations, or observations for listed skills remain blocking.');
       const schema = JSON.parse(
         await readFile(input.args[input.args.indexOf('--output-schema') + 1]!, 'utf8'),
       );

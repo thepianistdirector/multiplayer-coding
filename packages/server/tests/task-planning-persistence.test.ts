@@ -300,10 +300,74 @@ describe('persisted task planning requirements', () => {
     });
     const read = await app.getTaskPlanningRequirements('owner', task.id);
     expect(read.completeness.issues.map((i) => i.path)).toEqual(
-      expect.arrayContaining(['repository', 'acceptanceWorkflow', 'requiredSkills']),
+      expect.arrayContaining(['repository', 'acceptanceWorkflow', 'models.allowed', 'models.recommended']),
     );
     expect(read.task.planningSourceEvidence).toBeNull();
   });
+  it('saves explicit none choices as complete, freezes them, and still requires actual review before voting', async () => {
+    const input = requirements();
+    input.models!.fallback = null;
+    input.models!.allowed = [input.models!.recommended!];
+    input.requiredSkills = [];
+    await app.setTaskModelRequirement('owner', task.id, {
+      allowed: [{ provider: 'fixture-a', model: 'model-a', minEffort: 'high' }],
+      note: 'No fallback or mandatory skills.',
+    });
+    const saved = await save(input);
+    expect(saved.planningRequirements).toEqual(input);
+    expect(saved.planningSourceEvidence).toEqual(evidence(projectId, input));
+    expect((await app.getTaskPlanningRequirements('owner', task.id)).completeness).toEqual({
+      status: 'COMPLETE', issues: [],
+    });
+    const publication = await submit();
+    const frozen = structuredClone(publication.request);
+    expect(publication.request.snapshot.tasks[0]).toMatchObject({
+      planningRequirements: input, planningSourceEvidence: evidence(projectId, input),
+    });
+    expect(planningPublicationFindings(publication.request)).toEqual([]);
+    await expect(app.openVote('owner', publication.proposalId)).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+    });
+    const reviewed = await app.reviewTaskPublication('owner', publication.id);
+    expect(reviewed.review).toMatchObject({ status: 'PASSED', evidence: { kind: 'fixture' } });
+    expect(reviewed.status).toBe('SUBMITTED');
+    await expect(app.openVote('owner', publication.proposalId)).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+    });
+    await expect(save(null, saved.revision)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    // JSONB reorders object keys; every field, ordered array and snapshot hash must survive.
+    expect(reviewed.request).toEqual(frozen);
+  });
+  it.each(['models', 'repository', 'listed skill'] as const)(
+    'forces changes on a passing fixture review when explicit none coexists with missing %s',
+    async (missing) => {
+      const input = requirements();
+      input.models!.fallback = null;
+      input.requiredSkills = missing === 'listed skill' ? input.requiredSkills : [];
+      if (missing === 'models') input.models = null;
+      app.adapters.taskPlanningEvidence = {
+        observe: async (id, supplied) => ({
+          repository: missing === 'repository' ? null : evidence(id, supplied).repository,
+          skills: [],
+        }),
+      };
+      await save(input);
+      const publication = await submit();
+      const reviewed = await app.reviewTaskPublication('owner', publication.id);
+      const issue = missing === 'models' ? 'models.allowed (MISSING)' : missing === 'repository'
+        ? 'repository (NOT_OBSERVED)' : 'requiredSkills[0] (NOT_OBSERVED)';
+      expect(reviewed.review).toMatchObject({
+        status: 'CHANGES_REQUESTED',
+        findings: expect.arrayContaining([expect.objectContaining({
+          severity: 'blocking', detail: expect.stringContaining(issue),
+        })]),
+      });
+      expect(reviewed.status).toBe('SUBMITTED');
+      await expect(app.openVote('owner', publication.proposalId)).rejects.toMatchObject({
+        code: 'INVALID_STATE',
+      });
+    },
+  );
   it('rejects stale saves and concurrent edits without overwriting the winning ordered workflow', async () => {
     const revision = task.revision;
     const other = requirements();
