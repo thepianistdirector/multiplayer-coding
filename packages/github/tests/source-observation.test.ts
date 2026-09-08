@@ -109,7 +109,10 @@ describe.each(['installation', 'public'] as const)(
           method: 'GET',
           redirect: 'manual',
           credentials: 'omit',
-          headers: { Accept: 'application/vnd.github+json' },
+          headers: {
+            Accept: 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2026-03-10',
+          },
         });
         expect(new Headers(request?.headers).get('authorization')).toBe(
           mode === 'public' ? null : 'Bearer installation-only',
@@ -128,7 +131,100 @@ describe.each(['installation', 'public'] as const)(
         );
       expect(await observer.repository(identity, 'main', sha)).not.toBeNull();
       expect(fetcher.mock.calls[2]![0]).toBe(
-        `https://api.github.com/repos/octo/project/compare/${sha}...${head}?per_page=1`,
+        `https://api.github.com/repos/octo/project/compare/${sha}...${head}?per_page=1&page=2`,
+      );
+    });
+    it('observes ancestry without downloading oversized first-page file patches', async () => {
+      const { observer, fetcher } = fixture(mode);
+      const ancestry = {
+        status: 'ahead',
+        base_commit: { sha },
+        merge_base_commit: { sha },
+        ahead_by: 7,
+        behind_by: 0,
+        total_commits: 7,
+        commits: [{ sha: head }],
+      };
+      const firstPage = JSON.stringify({
+        ...ancestry,
+        files: [{ filename: 'large.txt', patch: 'x'.repeat(256 * 1024) }],
+      });
+      expect(Buffer.byteLength(firstPage)).toBeGreaterThan(256 * 1024);
+      fetcher
+        .mockResolvedValueOnce(json(facts))
+        .mockResolvedValueOnce(
+          json({ ref: 'refs/heads/main', object: { type: 'commit', sha: head } }),
+        )
+        .mockImplementation(async (url) =>
+          new URL(String(url)).searchParams.get('page') === '2'
+            ? json(ancestry)
+            : new Response(firstPage, { headers: { 'content-type': 'application/json' } }),
+        );
+      expect(await observer.repository(identity, 'main', sha)).toEqual({
+        repositoryUrl: identity.htmlUrl,
+        baseBranch: 'main',
+        baseSha: sha,
+        observedAt: 123,
+      });
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      expect(fetcher.mock.calls[2]![0]).toBe(
+        `https://api.github.com/repos/octo/project/compare/${sha}...${head}?per_page=1&page=2`,
+      );
+    });
+    it('accepts one-commit ancestry when the second page has no commit rows', async () => {
+      const { observer, fetcher } = fixture(mode);
+      fetcher
+        .mockResolvedValueOnce(json(facts))
+        .mockResolvedValueOnce(
+          json({ ref: 'refs/heads/main', object: { type: 'commit', sha: head } }),
+        )
+        .mockResolvedValueOnce(
+          json({
+            status: 'ahead',
+            base_commit: { sha },
+            merge_base_commit: { sha },
+            ahead_by: 1,
+            behind_by: 0,
+            total_commits: 1,
+            commits: [],
+          }),
+        );
+      expect(await observer.repository(identity, 'main', sha)).not.toBeNull();
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      expect(fetcher.mock.calls[2]![0]).toBe(
+        `https://api.github.com/repos/octo/project/compare/${sha}...${head}?per_page=1&page=2`,
+      );
+    });
+    it('still rejects an oversized decoded second-page comparison', async () => {
+      const { observer, fetcher } = fixture(mode);
+      fetcher
+        .mockResolvedValueOnce(json(facts))
+        .mockResolvedValueOnce(
+          json({ ref: 'refs/heads/main', object: { type: 'commit', sha: head } }),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              status: 'ahead',
+              base_commit: { sha },
+              merge_base_commit: { sha },
+              commits: [],
+              padding: 'x'.repeat(256 * 1024),
+            }),
+            {
+              headers: {
+                'content-type': 'application/json',
+                // Fetch exposes decoded bytes even when transfer headers describe gzip.
+                'content-encoding': 'gzip',
+                'content-length': '1200',
+              },
+            },
+          ),
+        );
+      expect(await observer.repository(identity, 'main', sha)).toBeNull();
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      expect(fetcher.mock.calls[2]![0]).toBe(
+        `https://api.github.com/repos/octo/project/compare/${sha}...${head}?per_page=1&page=2`,
       );
     });
     it.each(['diverged', 'wrong base', 'wrong merge base'])(
