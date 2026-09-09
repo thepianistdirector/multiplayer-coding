@@ -27,6 +27,8 @@ export type ProjectPresentationApp = Pick<
   | 'getScopedProposalView'
   | 'isFollowingProject'
   | 'getProjectProgress'
+  | 'listPublicProjectNeeds'
+  | 'listProjectNeeds'
 >;
 
 export type ProjectPresentationReadsInput = {
@@ -49,6 +51,7 @@ export type ProjectPresentationReads = {
   images: Awaited<ReturnType<AppContract['listProjectMedia']>>;
   capacityProposal: ScopedProposalView | null;
   following: boolean;
+  needs: Awaited<ReturnType<AppContract['listProjectNeeds']>>;
   projectProgress: Awaited<ReturnType<AppContract['getProjectProgress']>>;
 };
 
@@ -106,6 +109,7 @@ export async function loadProjectPresentationReads({
   // preview, whatever its kind or license; that presentation is not a crowdfunding
   // claim. Unlisted and private projects a member can open keep the plain layout.
   const isPublic = isPublicProject(project);
+  const needs = start(guard, () => isPublic ? app.listPublicProjectNeeds({ projectIds: [project.id], limit: 5 }) : app.listProjectNeeds(projectSlug, viewerId, { limit: 5 }));
   const capacityProposal: Promise<ScopedProposalView | null> = isPublic
     ? proposalList.then(({ proposals }) => loadCapacityProposal(app, project.slug, proposals, viewerId, guard))
     : Promise.resolve(null);
@@ -120,7 +124,8 @@ export async function loadProjectPresentationReads({
     capacityValue,
     followingValue,
     progressValue,
-  ] = await Promise.all([workspace, proposalList, content, repository, images, capacityProposal, following, projectProgress]);
+    needsValue,
+  ] = await Promise.all([workspace, proposalList, content, repository, images, capacityProposal, following, projectProgress, needs]);
   return {
     channels,
     members,
@@ -132,5 +137,6 @@ export async function loadProjectPresentationReads({
     capacityProposal: capacityValue,
     following: followingValue,
     projectProgress: progressValue,
+    needs: needsValue,
   };
 }

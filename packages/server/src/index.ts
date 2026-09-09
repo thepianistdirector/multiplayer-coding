@@ -173,3 +173,8 @@ export type { ProjectProgressBaseline, ConfirmProjectProgressBaselineResult, Pro
 export type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
 
 export type { MessageMention } from './message-mentions.js';
+
+export { PROJECT_NEED_KINDS, PROJECT_NEED_STATUSES, projectNeedSkillKey } from './project-needs.js';
+export type { ProjectNeedKind, ProjectNeedStatus, ProjectNeedDestination, ProjectNeedContent, ProjectNeed, ProjectNeedView, PublicProjectNeedView, ProjectNeedsQuery, PublicProjectNeedsQuery, NeedPage, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput } from './project-needs.js';
+
+export type { PublicProjectNeedSummary, PublicProjectNeedSummariesQuery } from './project-needs.js';

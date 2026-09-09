@@ -15,6 +15,9 @@ export type ExploreFilters = {
   q: string;
   kind: string;
   category: string;
+  needs?: string;
+  needKind?: string;
+  skill?: string;
 };
 
 export function firstParam(value: string | string[] | undefined): string {
@@ -26,6 +29,9 @@ export function exploreHref(filters: Partial<ExploreFilters>): string {
   if (filters.q) params.set('q', filters.q);
   if (filters.kind) params.set('kind', filters.kind);
   if (filters.category) params.set('category', filters.category);
+  if (filters.needs) params.set('needs', filters.needs);
+  if (filters.needKind) params.set('needKind', filters.needKind);
+  if (filters.skill) params.set('skill', filters.skill);
   const query = params.toString();
   return query ? `/explore?${query}` : '/explore';
 }

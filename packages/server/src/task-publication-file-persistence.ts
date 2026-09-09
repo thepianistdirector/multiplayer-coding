@@ -6,6 +6,7 @@ import type { AppDatabase } from './models.js';
 export type TaskPublicationPersistence = (
   snapshot: AppDatabase,
   commit: () => void,
+  beforeCommit?: () => void,
 ) => Promise<void>;
 
 const writers = new WeakMap<MultiplayerApp, TaskPublicationPersistence>();
@@ -26,7 +27,8 @@ export function taskPublicationPersistence(
   return (
     override ??
     writers.get(app) ??
-    (async (_snapshot, commit) => {
+    (async (_snapshot, commit, beforeCommit) => {
+      beforeCommit?.();
       commit();
     })
   );

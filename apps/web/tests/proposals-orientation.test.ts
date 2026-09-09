@@ -182,9 +182,9 @@ test('Group keeps its default heading; anchorTarget adds only native focus and h
 test('Proposals navigation uses the existing compose glyph with the same label and route', () => {
   assert.deepEqual(projectGroups('demo').map(group => group.label), [null, 'Project']);
   assert.deepEqual(projectGroups('demo')[0]!.items.map(item => item.label), ['Overview', 'Proposals', 'Tasks']);
-  assert.deepEqual(projectGroups('demo')[1]!.items.map(item => item.label), ['Members', 'Pulls', 'Releases']);
+  assert.deepEqual(projectGroups('demo')[1]!.items.map(item => item.label), ['Needs', 'Members', 'Pulls', 'Releases']);
   const icons = Object.fromEntries(projectSections('demo').map((item) => [item.label, item.icon]));
-  assert.deepEqual(icons, { Overview: 'circle-dot', Proposals: 'compose', Tasks: 'check', Members: 'users', Pulls: 'pull', Releases: 'tag' });
+  assert.deepEqual(icons, { Overview: 'circle-dot', Proposals: 'compose', Tasks: 'check', Needs: 'sparkle', Members: 'users', Pulls: 'pull', Releases: 'tag' });
   const glyph = renderToStaticMarkup(createElement(Icon, { name: 'compose' }));
   assert.ok(glyph.includes('<svg'), 'compose glyph renders');
   assert.ok(glyph.includes('aria-hidden="true"'), 'glyph stays decorative; the visible label names the link');

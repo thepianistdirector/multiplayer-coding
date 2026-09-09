@@ -116,6 +116,7 @@ test('reviewed PR22 browser tests and desktop paths have exact nondeployment dis
   const paths = [
     ['apps/web/e2e/smoke.spec.ts', 'test excluded'],
     ['apps/web/e2e/workspace-recovery.spec.ts', 'test excluded'],
+    ['apps/web/e2e/project-needs.spec.ts', 'test excluded'],
     ['apps/web/playwright.config.ts', 'test configuration excluded'],
     ['apps/runner-desktop/src-tauri/src/lib.rs', 'reviewed edge or Rust surface excluded from web deployment'],
     ['apps/runner-desktop/src-tauri/src/main.rs', 'reviewed edge or Rust surface excluded from web deployment'],

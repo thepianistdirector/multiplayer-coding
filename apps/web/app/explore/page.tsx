@@ -1,3 +1,5 @@
+import { loadNeedSummaries } from '../../lib/project-needs-form';
+import { isFrameworkControlError } from '../../lib/conversation-form';
 import { loadDiscoveryProgress } from '../../lib/project-progress';
 import type { AppContract, Project, ScopedProposalView } from '@multiplayer/server';
 import { DiscoveryCampaigns, type DiscoveryFeaturedProject } from '../../components/tanduna/DiscoveryCampaigns';
@@ -53,6 +55,10 @@ export default async function ExplorePage({
   const q = firstParam(params.q).trim();
   const kind = firstParam(params.kind);
   const category = firstParam(params.category);
+  const needs = firstParam(params.needs) === '1' ? '1' : '';
+  const needKind = firstParam(params.needKind);
+  const skill = firstParam(params.skill);
+  const needsActive = Boolean(needs || needKind || skill);
   const user = await currentActor();
   const app = await getApp();
   const viewerId = user?.id ?? null;
@@ -67,12 +73,17 @@ export default async function ExplorePage({
   // Public results are what anyone can read, whatever their kind or license; none is
   // a token campaign yet. Everything else the viewer may see (unlisted, private)
   // stays in the secondary section.
-  const publicProjects = results.filter(isPublicProject);
-  const otherProjects = results.filter((project) => !isPublicProject(project));
+  const candidates = results.filter(isPublicProject);
+  let needsError = false;
+  let needsByProject: Awaited<ReturnType<typeof loadNeedSummaries>> = {};
+  try { needsByProject = await loadNeedSummaries(app, candidates.map((project) => project.id), { needKind, skill }); }
+  catch (error) { if (isFrameworkControlError(error)) throw error; needsError = true; }
+  const publicProjects = needsActive ? (needsError ? [] : candidates.filter((project) => (needsByProject[project.id]?.openNeedCount ?? 0) > 0)) : candidates;
+  const otherProjects = needsActive ? [] : results.filter((project) => !isPublicProject(project));
   const [featured, covers, progressByProject] = await Promise.all([
     loadFeaturedProject(app, publicProjects, viewerId),
     loadPublicProjectCovers(app, publicProjects),
-    loadDiscoveryProgress(app, results, viewerId),
+    loadDiscoveryProgress(app, [...publicProjects, ...otherProjects], viewerId),
   ]);
   const now = Date.now();
   const openJams = jams.filter((jam) => jam.endsAt > now).slice(0, 3);
@@ -88,7 +99,9 @@ export default async function ExplorePage({
         progressByProject={progressByProject}
         kinds={kinds}
         categories={categories}
-        filters={{ q, kind, category }}
+        filters={{ q, kind, category, needs, needKind, skill }}
+        needsByProject={needsByProject}
+        needsError={needsError}
         jams={openJams}
         viewer={Boolean(user)}
       />

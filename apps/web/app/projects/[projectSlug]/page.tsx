@@ -54,7 +54,7 @@ export default async function PublicProjectPage({
   // sections come from the existing scoped content read, with the same viewer and
   // not-found handling. The optional cover stays unrendered here. The independent
   // reads start together; the capacity preview follows the proposal list.
-  const { channels, members, proposals, storySections, links, repository, images, capacityProposal, following, projectProgress } =
+  const { channels, members, proposals, storySections, links, repository, images, capacityProposal, following, projectProgress, needs } =
     await loadProjectPresentationReads({
       app,
       projectSlug,
@@ -71,6 +71,7 @@ export default async function PublicProjectPage({
     join={join}
     follow={follow}
     campaign={{
+      needs,
       publishedProgress: projectProgressDisplay(projectProgress),
       images,
       repository: repository ? { htmlUrl: repository.htmlUrl, fullName: repository.fullName, licenseSpdx: repository.licenseSpdx } : null,
