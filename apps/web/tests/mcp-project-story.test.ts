@@ -91,7 +91,7 @@ describe('ordinary MCP public campaign story', () => {
     const { project, call, expected } = await fixture(async () => { throw new Error('Local fixture disk unavailable'); });
     const result = await call(name, { projectSlug: project.slug, expected, content });
     expect(result.isError).toBe(true);
-    expect(result.structuredContent).toBeUndefined();
-    expect(result.content[0].text).toContain('No success was recorded');
+    expect(result.structuredContent).toMatchObject({ error: { code: 'OUTCOME_UNKNOWN' } });
+    expect(result.content[0].text).toContain('may already have been saved');
   });
 });

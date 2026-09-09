@@ -196,7 +196,7 @@ for (const backend of ['file', 'PostgreSQL'] as const) {
           nonce,
         });
         expect(uncertain.isError).toBe(true);
-        expect(uncertain.structuredContent).toBeUndefined();
+        expect(uncertain.structuredContent).toMatchObject({ error: { code: 'OUTCOME_UNKNOWN' } });
         expect(uncertain.content[0]!.text).not.toContain('simulated');
         expect(
           publish.mock.calls.filter(([, event]) => event === 'message.reply.created'),
@@ -432,7 +432,7 @@ for (const backend of ['file', 'PostgreSQL'] as const) {
           'alice',
         );
         expect(retry.isError).toBe(true);
-        expect(retry.structuredContent).toBeUndefined();
+        expect(retry.structuredContent).toMatchObject({ error: { code: 'FORBIDDEN' } });
         const before = await state();
         expect((await call('tanduna.inbox.list', { userId: 'bob' }, 'alice')).isError).toBe(true);
         expect(await state()).toEqual(before);

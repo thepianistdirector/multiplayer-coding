@@ -178,3 +178,5 @@ export { PROJECT_NEED_KINDS, PROJECT_NEED_STATUSES, projectNeedSkillKey } from '
 export type { ProjectNeedKind, ProjectNeedStatus, ProjectNeedDestination, ProjectNeedContent, ProjectNeed, ProjectNeedView, PublicProjectNeedView, ProjectNeedsQuery, PublicProjectNeedsQuery, NeedPage, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput } from './project-needs.js';
 
 export type { PublicProjectNeedSummary, PublicProjectNeedSummariesQuery } from './project-needs.js';
+
+export { needId, needObject, needText, parseProjectNeedsQuery, parsePublishProjectNeed, parseUpdateProjectNeed, parseSetProjectNeedStatus } from './project-needs.js';

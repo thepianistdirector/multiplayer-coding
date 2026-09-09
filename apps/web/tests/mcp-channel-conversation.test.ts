@@ -26,15 +26,15 @@ describe('MCP bounded channel reads',()=>{
   });
   it('returns saved mention metadata from the shared writer without resolving text in the transport',async()=>{
     const message={...page.messages[0],projectId:'p',channelId:'channel',authorUserId:'current-viewer',nonce:'send-once',deletedAt:null};
-    const getScopedChannel=vi.fn().mockResolvedValue({channel:{id:'channel'}}),postMessage=vi.fn().mockResolvedValue(message),saveApp=vi.fn();
-    const result=await callTandunaMcpTool('tanduna.channels.post_message',{projectSlug:'project',channelId:'channel',body:message.body,nonce:message.nonce},{app:{getScopedChannel,postMessage} as unknown as AppContract,actorId:'current-viewer',saveApp});
+    const getScopedChannelMetadata=vi.fn().mockResolvedValue({channel:{id:'channel'}}),postMessage=vi.fn().mockResolvedValue(message),saveApp=vi.fn();
+    const result=await callTandunaMcpTool('tanduna.channels.post_message',{projectSlug:'project',channelId:'channel',body:message.body,nonce:message.nonce},{app:{getScopedChannelMetadata,postMessage} as unknown as AppContract,actorId:'current-viewer',saveApp});
     expect(result?.structuredContent).toEqual({message});
     expect(postMessage).toHaveBeenCalledExactlyOnceWith('current-viewer','channel',message.body,'send-once');
     expect(saveApp).toHaveBeenCalledOnce();
   });
   it('rejects client-supplied mention identities and spans before querying or posting',async()=>{
-    const getScopedChannel=vi.fn(),postMessage=vi.fn(),saveApp=vi.fn();
-    const result=await callTandunaMcpTool('tanduna.channels.post_message',{projectSlug:'project',channelId:'channel',body:'@alice',nonce:'send-once',mentions:[{start:0,end:6,userId:'wrong-recipient',username:'alice'}]},{app:{getScopedChannel,postMessage} as unknown as AppContract,actorId:'current-viewer',saveApp});
-    expect(result?.isError).toBe(true);expect(getScopedChannel).not.toHaveBeenCalled();expect(postMessage).not.toHaveBeenCalled();expect(saveApp).not.toHaveBeenCalled();
+    const getScopedChannelMetadata=vi.fn(),postMessage=vi.fn(),saveApp=vi.fn();
+    const result=await callTandunaMcpTool('tanduna.channels.post_message',{projectSlug:'project',channelId:'channel',body:'@alice',nonce:'send-once',mentions:[{start:0,end:6,userId:'wrong-recipient',username:'alice'}]},{app:{getScopedChannelMetadata,postMessage} as unknown as AppContract,actorId:'current-viewer',saveApp});
+    expect(result?.isError).toBe(true);expect(getScopedChannelMetadata).not.toHaveBeenCalled();expect(postMessage).not.toHaveBeenCalled();expect(saveApp).not.toHaveBeenCalled();
   });
 });

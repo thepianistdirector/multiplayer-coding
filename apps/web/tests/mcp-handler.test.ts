@@ -153,6 +153,7 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.task_plans.save_draft',
       'tanduna.task_plans.submit_draft',
       'tanduna.task_plans.list_published',
+      ...['list_public', 'list', 'get', 'find_created', 'publish', 'update', 'set_status'].map(name => `tanduna.needs.${name}`),
     ]);
     for (const name of ['get', 'list', 'history'])
       expect(body.result.tools.find(tool => tool.name === `tanduna.task_questions.${name}`)?.annotations)
@@ -253,9 +254,9 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
   });
 
   it('scopes and posts an idempotent channel message before saving', async () => {
-    const getScopedChannel = vi.fn().mockResolvedValue({ channel: { id: 'chn_1' } });
+    const getScopedChannelMetadata = vi.fn().mockResolvedValue({ channel: { id: 'chn_1' } });
     const postMessage = vi.fn().mockResolvedValue({ id: 'msg_1', body: 'Hello' });
-    const app = fakeApp({ getScopedChannel, postMessage });
+    const app = fakeApp({ getScopedChannelMetadata, postMessage });
     const { POST, saveApp } = setup(app);
     await POST(request({
       jsonrpc: '2.0', id: 5, method: 'tools/call',
@@ -265,7 +266,7 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       },
     }));
 
-    expect(getScopedChannel).toHaveBeenCalledExactlyOnceWith('commonwild', 'chn_1', actor.id);
+    expect(getScopedChannelMetadata).toHaveBeenCalledExactlyOnceWith('commonwild', 'chn_1', actor.id);
     expect(postMessage).toHaveBeenCalledExactlyOnceWith(actor.id, 'chn_1', 'Hello', 'client-1');
     expect(saveApp).toHaveBeenCalledExactlyOnceWith(app);
   });

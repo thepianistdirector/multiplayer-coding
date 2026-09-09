@@ -315,7 +315,7 @@ describe('MCP thread transport', () => {
       f.ctx,
     );
     expect(failed?.isError).toBe(true);
-    expect(failed?.structuredContent).toBeUndefined();
+    expect(failed?.structuredContent).toMatchObject({ error: { code: 'OUTCOME_UNKNOWN' } });
     expect(JSON.stringify(failed)).not.toContain('private storage');
   });
 
