@@ -1,3 +1,5 @@
+import { MCP_HELPER_COMMANDS, MCP_CHECK_COMMAND, MCP_RECOVERY } from '../lib/mcp-guide-content';
+import { LandingPresentation } from '../components/tanduna/LandingPresentation';
 import { readFileSync } from 'node:fs';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -105,6 +107,33 @@ describe('ordinary public documentation', () => {
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
     expect(html.match(/<details>/g)).toHaveLength(42);
     expect(html).toContain('Input schema');
+  });
+
+  it('keeps checked-login commands and recovery aligned across HTML and agent Markdown', async () => {
+    const markdown = await getFull().text();
+    const html = renderToStaticMarkup(createElement(GuideMcpSetup));
+    for (const command of [...MCP_HELPER_COMMANDS, MCP_CHECK_COMMAND]) {
+      expect(markdown).toContain(command);
+      expect(html).toContain(command);
+    }
+    for (const entry of MCP_RECOVERY) {
+      expect(markdown).toContain(entry.problem);
+      expect(html).toContain(entry.problem);
+    }
+    expect(searchDocumentation('--check').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
+    expect(searchDocumentation('account link').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
+    expect(html).toContain('Task questions');
+    expect(html).not.toContain('Task_questions');
+  });
+
+  it('makes MCP setup reachable from the landing without promising automatic execution', () => {
+    const html = renderToStaticMarkup(createElement(LandingPresentation, { viewer: null, campaigns: [], state: 'example', presentation: null, totals: { projects: 0, tasks: 0, decisions: 0 } }));
+    expect(html).toContain('href="/guide/connect-through-mcp"');
+    expect(html).toContain('Copy setup for my agent');
+    expect(html).toContain('find contributor needs');
+    expect(html).toContain('The maintainer reviews your contribution.');
+    expect(html).toContain('Soon');
+    expect(html).toContain('Pledge agent capacity');
   });
 
   it('keeps search in the rendered form and offers a real clear path for empty results', () => {

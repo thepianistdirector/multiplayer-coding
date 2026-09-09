@@ -1,23 +1,27 @@
+import { MCP_HELPER_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_NEEDS_GUIDANCE, MCP_WRITE_RECOVERY, MCP_RECOVERY } from './mcp-guide-content';
 import { AGENT_SETUP_BRIEF } from './agent-setup-brief';
 import { GUIDE_SECTIONS, GUIDE_GLOSSARY, PREPARED_PROJECTS, PREPARED_PROJECTS_LICENSE, CREATOR_PLAN_QUOTE, guideHref, type GuideSectionData } from '../components/tanduna/GuideContent';
 import { TANDUNA_MCP_TOOLS } from './mcp-tools';
 
 export const DOCS_ORIGIN = 'https://tanduna.com';
-export const MCP_STATUS = 'Connect Codex or Claude Code through the local login helper. Sign in with GitHub in your browser or use a confirmed Tanduna email/password in your terminal. The authenticated MCP endpoint exposes the tools below; configuration alone does not prove a connection.';
+export const MCP_STATUS = `Connect Codex or Claude Code through the local login helper. Sign in with GitHub in your browser or use a confirmed Tanduna email/password in your terminal. The current catalogue contains ${TANDUNA_MCP_TOOLS.length} scoped tools. The helper checks the endpoint before launching; use --check to test login and a read without opening an agent. Confirm the connection inside your chosen client before relying on it.`;
 export const BETA_POLICY = 'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Reading, joining, discussing and voting are free. Creator plans for publishing after beta are on the pricing page; nothing is charged during beta.';
 const MCP_SETUP = [
-  'Install Node.js and your chosen client, Codex or Claude Code. Download the helper on the same computer as your browser:',
-  '```sh\ncurl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs -o tanduna-mcp-codex-login.mjs\n# Codex with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --github\n# Claude Code with GitHub sign-in\nnode tanduna-mcp-codex-login.mjs --client claude --github\n```',
-  'Omit --github to enter a confirmed Tanduna email/password directly in the local terminal. The helper starts your chosen client with a short-lived token. Codex reuses or adds a compatible named entry; Claude Code uses process-scoped configuration. Conflicting Codex configuration is preserved. On session expiry, exit the client and rerun the helper.',
-  'The helper’s Claude Code session loads only Tanduna’s MCP configuration. Other MCP servers are not loaded in that session. Exit and start Claude Code normally to use your usual servers; permanent settings stay unchanged.',
-  'GitHub sign-in opens your local browser and returns to http://127.0.0.1:43821/tanduna-mcp/callback. Keep the terminal running. If the port is occupied, close the previous helper; if the browser does not open, use the displayed URL on this computer. Complete registration and username setup on the web before using tools.',
-  'Verify the connected server in the client, inspect its tools, and call tanduna.projects.search before relying on it. A401 requires a fresh login; a403 may mean your project role does not allow the action. No direct client OAuth registration is required by this helper.',
+  'Use Node.js (22 recommended) and an interactive terminal on your own computer. Install Codex or Claude Code for a normal launch; --check does not require either client. Complete Tanduna registration, email confirmation when required, and username setup first. Download and inspect the helper:',
+  '```sh\n' + MCP_HELPER_COMMANDS.join('\n') + '\n```',
+  'Omit --github to enter your confirmed Tanduna email/password in the local terminal. For Claude Code with email/password, use node tanduna-mcp-codex-login.mjs --client claude. --client codex explicitly selects the default client.',
+  'Optional login and endpoint check only:\n\n```sh\n' + MCP_CHECK_COMMAND + '\n```',
+  MCP_CONNECTION_CHECK,
+  MCP_CLIENT_SESSIONS,
+  'The helper holds the short-lived access token in process memory and passes it to the launched client environment. It does not print or save passwords or tokens and retains no refresh or GitHub provider token. On session expiry, exit the client and rerun the helper. Tanduna sign-in does not sign into your agent provider, link accounts or connect a repository.',
+  'GitHub returns to http://127.0.0.1:43821/tanduna-mcp/callback on the same computer. The public configuration, login exchanges and endpoint check reject redirects. TANDUNA_URL must be an HTTPS origin without a path, credentials, query or fragment; loopback HTTP is allowed for local development.',
+  ...MCP_RECOVERY.map(item => `- **${item.problem}:** ${item.action}`),
 ].join('\n\n');
 
 export const DOCS_QUICKSTART = [
   { title: 'Find your project', body: 'Explore public projects, read their plans and join one to participate.', href: '/explore', action: 'Explore projects' },
-  { title: 'Choose how to help', body: 'Discuss a proposal, vote when its poll is open, or choose a task with acceptance criteria.', href: '/guide/support-a-project', action: 'Contributor guide' },
-  { title: 'Bring your agent', body: 'Claim a task in the web workspace, download its saved Markdown brief and use it with your own coding agent.', href: '/guide/work-with-your-agent', action: 'Work from a brief' },
+  { title: 'Choose how to help', body: 'Find contributor needs, discuss a proposal, vote when its poll is open, or choose a task with acceptance criteria.', href: '/guide/support-a-project', action: 'Contributor guide' },
+  { title: 'Bring your agent', body: 'Connect Codex or Claude Code through the checked login helper, or download a task brief and work locally. Claim agreed work through MCP or the workspace.', href: '/guide/connect-through-mcp', action: 'Connect your agent' },
 ] as const;
 
 export function searchDocumentation(query: string) {
@@ -100,10 +104,13 @@ export function docsFullMarkdown(): string {
     '## MCP tool reference',
     MCP_STATUS,
     'These definitions come from the same tool inventory as the endpoint. Read operations return saved product data. Write operations act as your signed-in account under existing product rules; a successful tool result does not imply code execution, GitHub review, release or payment.',
-    'Start with tanduna.projects.search, then tanduna.projects.get and tanduna.tasks.list. Use IDs returned by those reads with tanduna.tasks.get or tanduna.tasks.brief. Downloading a brief does not claim the task. With the person’s authorization, use tanduna.tasks.claim to coordinate work and tanduna.tasks.release when stopping. Read the saved task after an uncertain response before retrying.',
+    MCP_TASK_DISCOVERY,
+    MCP_NEEDS_GUIDANCE,
+    MCP_WRITE_RECOVERY,
+    'Downloading a brief does not claim a task. With the person’s authorization, use tanduna.tasks.claim to coordinate work and tanduna.tasks.release when stopping. Read the saved task after an uncertain response before retrying.',
     'Maintainers can prepare a poll-bound named-wave plan with tanduna.task_plans.get_draft and tanduna.task_plans.save_draft. Save requires expectedRevision (null only to create an absent draft); preserve returned wave IDs. After explicit agreement to freeze the saved plan, use tanduna.task_plans.submit_draft with expectedDraftRevision. Submission saves pending textual review, not execution, voting or publication. An actual passing review and exact-option poll approval are still required. Read separate approved plans with tanduna.task_plans.list_published; follow nextCursor using the same limit. After conflict or uncertain persistence, read the saved draft before retrying.',
     'To edit a public campaign story, use tanduna.projects.get and agree on the replacement with the person. Call tanduna.projects.update_story with projectSlug and complete expected/content snapshots: descriptionMarkdown, ordered storySections and links. Preserve the read snapshot exactly, including nulls; after a conflict or uncertain response, reread before retrying. The project.configure capability is required. Story changes do not edit frozen task plans, repository metadata or cover images.',
-    'For updates, read the current task first. tanduna.tasks.update replaces the complete revision fields rather than applying a partial patch. Keep fields you are not changing. It is distinct from the narrower web task editor.',
+    'For updates, read the current task first. tanduna.tasks.update replaces the complete revision fields rather than applying a partial patch. Keep fields you are not changing and pass the observed expectedRevision to detect concurrent edits; omitting it retains legacy behavior. It is distinct from the narrower web task editor.',
     'Legacy-task supersession uses the web workspace and is not exposed by these tools. Repository selection, starting review providers, code execution, pledges and billing are not exposed by these tools. Published-plan readback includes recorded textual review evidence; it does not prove implemented or completed work. Direct Codex OAuth login is not an established setup path; use the helper guide for the current beta path.',
     ...TANDUNA_MCP_TOOLS.map((tool) => [
       `### ${tool.name}`,

@@ -24,6 +24,8 @@ The default is the latest 25 replies, with `limit` from 1 through 100, ordered o
 
 Use `tanduna.threads.post_reply` with `projectSlug`, `threadId`, exact `body` and a nonblank client nonce of at most 200 characters. A new stored reply must be nonblank, at most 10,000 UTF-16 units and contain no NUL. A confirmed same-context retry returns the original body and saved mentions before new-body validation. Do not trim text, provide mention identities or add a subscription flag. The existing server decides recipients and authorization.
 
+An MCP tool error includes `structuredContent.error.code`, `message` and `recovery`. `OUTCOME_UNKNOWN` means a write may already be saved; HTTP 200 alone is not success when `isError:true`. Read the saved thread and reuse the original nonce rather than creating a duplicate. A connection 401/409/503 has a different recovery path; see [login and tool recovery](tanduna-mcp.md#current-limits-and-recovery).
+
 Retain the original scope, request and nonce until a result is known. A committed reply followed by an uncertain save/transport response can be read back or retried with that same nonce without another reply, arrival or eligible notification. A nonce reused across actor/root contexts or from a root-channel post conflicts; do not blindly generate a fresh nonce after an uncertain result. Current membership, claimed username, write capability and a live root are required even for confirmed retries. Posting does not subscribe, accept work or grant execution authority.
 
 ## Reading the current person's Inbox

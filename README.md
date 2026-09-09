@@ -14,6 +14,12 @@ The public product is [tanduna.com](https://tanduna.com). The source repository 
 - [Contributing](CONTRIBUTING.md) explains scope, review and appropriate checks.
 - [Deployment and rollback](docs/operations/deployment.md) targets the existing Vercel/Supabase installation. Merging a PR does not deploy it while Vercel Git integration is disconnected.
 
+## Connect your coding agent
+
+The beta MCP exposes 42 scoped tools for projects, tasks, plans, proposals, contributor needs, channels, threads, Inbox reads and durable task questions. Use the [MCP setup guide](https://tanduna.com/guide/connect-through-mcp) to connect Codex or Claude Code through the local login helper. It verifies the endpoint before opening the client; `--check` runs login and a read without launching an agent or changing its configuration.
+
+The [maintained MCP contract](docs/product/tanduna-mcp.md) covers both sign-in methods, permissions, pagination and recovery. The [public tool reference](https://tanduna.com/llms-full.txt) contains the exact generated input schemas. Your normal project permissions apply; a connection does not execute code, dispatch capacity or write to GitHub.
+
 ## Run locally
 
 Use Node.js **22.x** and the repository's pinned **pnpm 10.0.0** through Corepack. After creating your own checkout and branch using the Git guide, run these commands from its root:

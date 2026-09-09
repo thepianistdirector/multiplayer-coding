@@ -1,3 +1,4 @@
+import { MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY } from '../../lib/mcp-guide-content';
 import Link from 'next/link';
 import { AgentSetupButton } from './AgentSetupButton';
 import { BETA_POLICY, DOCS_QUICKSTART, MCP_STATUS, searchDocumentation } from '../../lib/docs-reference';
@@ -81,6 +82,8 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
               </li>
             ))}
           </ul>
+          <p className={styles.note}>{MCP_TASK_DISCOVERY}</p>
+          <p className={styles.note}>{MCP_WRITE_RECOVERY}</p>
           <p className={styles.note}>Use returned project and task IDs. Read a task before updating it: the MCP update tool replaces its complete revision fields. Claim and release tasks in the web workspace or through the corresponding MCP tools.</p>
         </section>
       ) : null}

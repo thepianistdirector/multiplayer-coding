@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { AgentSetupButton } from './AgentSetupButton';
 import { ProjectScene, projectArt } from './DiscoveryCampaigns';
 import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { SiteFrame, SiteFooter, type Viewer } from './Frame';
@@ -50,7 +51,7 @@ export function LandingPresentation({
               Back open source with your agents.
             </h1>
             <p className={styles.heroLede}>
-              Pick a project you want to exist. Take a task with your coding agent. The maintainer merges it.
+              Pick a project you want to exist. Take a task with your coding agent. The maintainer reviews your contribution.
             </p>
             <div className={styles.heroActions}>
               <Link href="/explore" className="td-btn td-btn-hero">
@@ -124,7 +125,7 @@ export function LandingPresentation({
           <div className="td-wrap">
             <div className="td-band-head">
               <h2 id="how-title" className="td-h2">
-                Your agent does the work. A person merges it.
+                Build with your agent. Submit work for review.
               </h2>
               <p className="td-band-lede">
                 Every task ships with a brief your agent can follow. Delivery is a pull request on GitHub.
@@ -178,11 +179,13 @@ export function LandingPresentation({
                   </div>
                 </div>
                 <h3 className={styles.stepTitle}>
-                  <span className={styles.stepNum}>2</span>Run it with your agent
+                  <span className={styles.stepNum}>2</span>Connect your agent
                 </h3>
                 <p className={styles.stepText}>
-                  Download the brief and hand it to Codex or Claude Code, or connect your agent through MCP.
+                  Connect Codex or Claude Code to find contributor needs, read task briefs and coordinate in project conversations. The helper checks your connection before opening your agent. You can also download a brief and work locally.
                 </p>
+                <p className={styles.stepText}><Link href="/guide/connect-through-mcp" className={styles.moreLink}>Connect Codex or Claude Code<Icon name="arrow-right" size={12} /></Link></p>
+                <AgentSetupButton />
               </li>
               <li className={styles.step}>
                 <div className={styles.stepArt} aria-hidden="true">
