@@ -344,8 +344,8 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                 Connect your agent
               </h2>
               <p className={styles.sectionLede}>
-                Through MCP, Codex or Claude Code can read campaigns, tasks and polls and claim work as you.
-                Sign-in happens in your own browser or terminal.
+                Through MCP, Codex or Claude Code can find contributor needs, read tasks and polls, claim agreed work and coordinate in channels and threads as you.
+                Sign-in happens in your own browser or terminal; the helper checks the connection before opening your agent.
               </p>
             </div>
             <div className={styles.panel}>
@@ -355,8 +355,9 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                 <Tag tone="info">Beta</Tag>
               </div>
               <AgentSetupButton />
+              <p className={styles.trackText}>Use --check to verify login and a read without launching an agent. Writes use your current project permissions; GitHub remains the place for code and pull requests.</p>
               <p className={styles.trackText}>
-                <Link href="/guide/connect-through-mcp">Setup guide</Link>
+                <Link href="/guide/connect-through-mcp">Setup guide and connection check</Link>
               </p>
             </div>
             <p className={styles.notes}>

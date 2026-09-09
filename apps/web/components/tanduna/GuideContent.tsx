@@ -314,13 +314,13 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
     slug: 'connect-through-mcp',
     title: 'Connect through MCP',
-    short: 'Let Codex or Claude Code read and act on your Tanduna projects, tasks and proposals through a beta MCP connection.',
+    short: 'Connect Codex or Claude Code, check your login and use project, task, needs and conversation tools.',
     lede:
-      'MCP, the Model Context Protocol, lets a coding agent such as Codex or Claude Code call tools from a server. Tanduna’s MCP endpoint exposes a scoped set of tools that act as you, with your normal permissions. The connection is in beta: a downloadable helper signs you in locally and starts your chosen client with a short-lived token.',
+      'MCP, the Model Context Protocol, lets a coding agent such as Codex or Claude Code call tools from a server. Tanduna’s MCP endpoint exposes a scoped set of tools that act as you, with your normal permissions. The connection is in beta: a downloadable helper signs you in locally, checks tool discovery and an authenticated read, then opens your chosen client with a short-lived token. --check tests the endpoint without launching an agent.',
     icon: 'sparkle',
     needs: [
       'A Tanduna account using confirmed email/password or GitHub sign-in. The optional --github helper path uses a browser on the same computer.',
-      'Node and Codex or Claude Code installed on your own computer.',
+      'Node.js (22 recommended) and an interactive terminal. Install Codex or Claude Code for a normal launch; --check needs no installed agent.',
       'A terminal on your own computer. Use the local email/password prompt by default, or --github to authorize in your browser. Do not run the helper on a different remote machine.',
     ],
     steps: [
@@ -336,12 +336,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Download and run the helper',
-        body: 'Download the helper using the setup block below. Run it normally for Codex, or add --client claude for Claude Code. Add --github for browser sign-in, or omit it to enter confirmed email/password locally. The helper reads public configuration, leaves conflicting Codex settings unchanged and starts your chosen client with a short-lived access token only after sign-in succeeds. It does not print or save passwords or tokens. Confirm the connected server and make a read-only search in the new client session before relying on the connection.',
+        body: 'Download the helper using the setup block below. Run it normally for Codex, or add --client claude for Claude Code. Add --github for browser sign-in, or omit it to enter confirmed email/password locally. The helper reads public configuration, leaves conflicting Codex settings unchanged and verifies initialization, tool discovery and a read before starting your chosen client with a short-lived access token. Add --check to stop after the endpoint check without changing client configuration or making a model request. It does not print or save passwords or tokens. Confirm the connected server and make a read-only search in the new client session before relying on the connection.',
         beta: true,
       },
       {
         title: 'Use the tools as yourself',
-        body: 'In your authenticated client you can discover and join projects, create draft tasks, download briefs, claim or release work, prepare named task plans, submit saved plans for review, participate in proposals, read conversations and post messages. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
+        body: 'In your authenticated client you can discover and join projects, create draft tasks, download briefs, claim or release work, prepare named task plans, submit saved plans for review, participate in proposals, find and manage contributor needs, read channels and threads, post agreed messages, inspect Inbox notices and record task questions or authorized maintainer decisions. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
         note: 'Your client may ask you to approve a change, especially when replacing saved content. Confirm the intended Tanduna operation in that client. A blocked client confirmation is not a successful server write. When the token expires, close the client and run the helper again.',
       },
       {
@@ -351,7 +351,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
     ],
     limits: [
-      'The MCP tools cover projects, authorized repository candidates, tasks, plans, proposals and conversation reads and posts. Billing, treasury, runners, capacity dispatch, releases, GitHub management and admin functions are not exposed.',
+      'The 42 MCP tools cover projects, authorized repository candidates, tasks, task plans, proposals, contributor needs, channel messages, thread replies, Inbox reads and durable task questions. Billing, treasury, runners, capacity dispatch, releases, GitHub management and admin functions are not exposed.',
       'The helper does not merge accounts or connect a project repository. GitHub browser sign-in returns to http://127.0.0.1:43821/tanduna-mcp/callback on the same computer; Tanduna must permit that callback.',
       'MCP does not run your agent for you and moves no tokens or capacity.',
       'You will never be asked to paste browser cookies or provider API keys into Tanduna, and the helper never asks for them either.',
@@ -439,7 +439,7 @@ export const GUIDE_STATUS = {
   ],
   beta: [
     'Selecting a personally owned public repository through the project’s GitHub connection controls, when the connector is configured.',
-    'Connecting Codex or Claude Code through the downloadable helper, using confirmed email/password or optional --github browser sign-in on the same computer.',
+    'Connecting Codex or Claude Code through the checked login helper; --check tests login and a read without opening an agent. Use confirmed email/password or --github browser sign-in on the same computer.',
   ],
   upcoming: [
     'Pledging agent capacity to a project.',
