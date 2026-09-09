@@ -3,7 +3,13 @@ import { expect, test, type Page } from '@playwright/test';
 const slug = process.env.NEEDS_E2E_SLUG ?? 'neon-colony';
 const path = `/p/${slug}/needs`;
 const editor = (page: Page) => page.getByRole('region', { name: /Publish a need|Edit need/ });
+let signedInCookies: Awaited<ReturnType<ReturnType<Page['context']>['cookies']>> | undefined;
 async function signIn(page: Page) {
+  if (signedInCookies) {
+    await page.context().addCookies(signedInCookies);
+    await page.goto(`${path}?status=all`);
+    return;
+  }
   await page.goto('/auth/sign-in');
   await page
     .getByLabel('Email', { exact: true })
@@ -13,6 +19,7 @@ async function signIn(page: Page) {
     .fill(process.env.NEEDS_E2E_PASSWORD ?? 'password123');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page).toHaveURL(/\/app$/);
+  signedInCookies = await page.context().cookies();
   await page.goto(`${path}?status=all`);
 }
 async function publish(page: Page, summary: string) {
@@ -257,4 +264,88 @@ test('need filter controls follow clear links and browser Back', async ({ page }
   await expect(page).toHaveURL((url) => !url.searchParams.has('skill'));
   await expect(page.getByLabel('Skill', { exact: true })).toHaveValue('');
   await expect(page.getByLabel('Need kind', { exact: true })).toHaveValue('TESTING');
+});
+
+test('saving into a paginated list keeps focus on the confirmation', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signIn(page);
+  const next = page.getByRole('link', { name: 'Next needs', exact: true });
+  for (let index = 0; index < 26 && (await next.count()) === 0; index += 1) {
+    await publish(page, `Pagination setup ${Date.now()} ${index}`);
+    await page.getByRole('button', { name: 'Start a new need', exact: true }).click();
+  }
+  await expect(next).toBeVisible();
+  const previousCursor = (await next.getAttribute('href'))!;
+  await publish(page, `Paginated save confirmation ${Date.now()}`);
+  await expect(next).not.toHaveAttribute('href', previousCursor);
+  await expect(editor(page).getByRole('status')).toBeFocused();
+});
+
+test('a rejected creation retry accepts corrected entries without losing the creation identity', async ({
+  page,
+}) => {
+  await signIn(page);
+  const summary = `Rejected destination ${Date.now()}`;
+  await page.getByLabel('Summary', { exact: true }).fill(summary);
+  await page.getByLabel('Destination link', { exact: true }).fill(`/p/${slug}/tasks/missing-task`);
+  let dropped = false;
+  await page.route(`**${path}*`, async (route) => {
+    if (route.request().method() !== 'POST' || dropped) return route.continue();
+    dropped = true;
+    await route.fetch();
+    await route.abort('connectionfailed');
+  });
+  await page.getByRole('button', { name: 'Publish need', exact: true }).click();
+  await expect(editor(page).getByRole('alert')).toContainText('response was lost');
+  await page.getByRole('button', { name: 'Retry original attempt', exact: true }).click();
+  await expect(editor(page).getByRole('alert')).toContainText('unavailable');
+  await expect(page.getByRole('button', { name: 'Publish need', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Start a new need', exact: true })).toBeEnabled();
+  await expect(page.getByLabel('Summary', { exact: true })).toHaveValue(summary);
+  await page.getByLabel('Destination link', { exact: true }).fill('');
+  await publish(page, summary);
+});
+
+test('a prior saved creation cannot duplicate after an unknown response and account rejection', async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  const summary = `Existing creation ${Date.now()}`;
+  await page.getByLabel('Summary', { exact: true }).fill(summary);
+  let dropped = false;
+  await page.route(`**${path}*`, async (route) => {
+    if (route.request().method() !== 'POST' || dropped) return route.continue();
+    dropped = true;
+    await route.fetch();
+    await route.abort('connectionfailed');
+  });
+  await page.getByRole('button', { name: 'Publish need', exact: true }).click();
+  await expect(editor(page).getByRole('alert')).toContainText('response was lost');
+  const cookies = await context.cookies();
+  await context.clearCookies();
+  await page.getByRole('button', { name: 'Retry original attempt', exact: true }).click();
+  await expect(editor(page).getByRole('alert')).toContainText('account changed');
+  await context.addCookies(cookies);
+  await page.getByLabel('Summary', { exact: true }).fill(`${summary} later draft`);
+  await page.getByRole('button', { name: 'Publish need', exact: true }).click();
+  await expect(editor(page).getByRole('status')).toContainText('already saved');
+  await expect(page.getByLabel('Summary', { exact: true })).toHaveValue(`${summary} later draft`);
+  await expect(page.getByRole('region', { name: 'Saved version comparison' })).toContainText(
+    summary,
+  );
+  await page.reload();
+  await expect(page.locator('[data-need-id]').filter({ hasText: summary })).toHaveCount(1);
+  await expect(
+    page.locator('[data-need-id]').filter({ hasText: `${summary} later draft` }),
+  ).toHaveCount(0);
+});
+
+test('malformed needs navigation returns the normal not-found page', async ({ page }) => {
+  await signIn(page);
+  for (const query of ['after=broken', 'edit=invalid%2Fid']) {
+    const response = await page.goto(`${path}?${query}`);
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole('heading', { name: 'Not found', exact: true })).toBeVisible();
+  }
 });

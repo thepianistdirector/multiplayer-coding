@@ -257,6 +257,29 @@ export async function runNeedAction(
     if (error instanceof NeedInputError)
       return { status: 'invalid', message: error.message, field: error.field };
     if (error instanceof DomainError) {
+      if (error.code === 'CONFLICT' && app && attempt.kind === 'create') {
+        try {
+          const need = await app.findCreatedProjectNeed(
+            attempt.actorId,
+            attempt.slug,
+            attempt.requestKey,
+          );
+          if (need)
+            return {
+              status: 'current',
+              message:
+                'This creation was already saved. Compare its current version; your entries are kept.',
+              need,
+            };
+        } catch (readError) {
+          if (isFrameworkControlError(readError)) throw readError;
+        }
+        return {
+          status: 'uncertain',
+          message:
+            'This creation could not be reconciled. Check saved state; your entries and original creation attempt are kept.',
+        };
+      }
       if (error.code === 'CONFLICT' && app && attempt.kind !== 'create') {
         try {
           const need = await app.getProjectNeed(attempt.slug, attempt.id, attempt.actorId);

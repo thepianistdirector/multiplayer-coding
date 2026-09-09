@@ -103,7 +103,7 @@ export function CampaignProject({
   needs,
 }: {
   project: Project;
-  needs?: NeedPage<ProjectNeedView>;
+  needs?: NeedPage<ProjectNeedView> | null;
   /**
    * Canonical published-plan progress from the public route. When present it replaces
    * the task-list meter in the snapshot; owner-visible tasks never stand in for it.

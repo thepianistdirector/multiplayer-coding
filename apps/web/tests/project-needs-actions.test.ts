@@ -163,4 +163,31 @@ describe('needs authoritative actions and recovery', () => {
       ),
     ).rejects.toBe(control);
   });
+  it('recovers a prior creation after a changed payload meets the reserved request key', async () => {
+    const f = fixture();
+    f.app.publishProjectNeed.mockRejectedValue(
+      new DomainError('CONFLICT', 'Request key already used'),
+    );
+    const corrected = { ...attempt, fields: { ...fields, summary: 'Later corrected entries' } };
+    expect(await runNeedAction(corrected, false, f.deps)).toMatchObject({
+      status: 'current',
+      need: saved,
+    });
+    expect(f.app.findCreatedProjectNeed).toHaveBeenCalledWith('owner', 'demo', 'stable-attempt');
+    expect(f.app.updateProjectNeed).not.toHaveBeenCalled();
+    expect(f.deps.revalidate).not.toHaveBeenCalled();
+  });
+  it('a creation conflict without a readable saved record stays uncertain', async () => {
+    const f = fixture();
+    f.app.publishProjectNeed.mockRejectedValue(
+      new DomainError('CONFLICT', 'Request key already used'),
+    );
+    f.app.findCreatedProjectNeed.mockResolvedValue(null);
+    expect(await runNeedAction(attempt, false, f.deps)).toMatchObject({ status: 'uncertain' });
+    f.app.findCreatedProjectNeed.mockRejectedValue(new Error('read unavailable'));
+    expect(await runNeedAction(attempt, false, f.deps)).toMatchObject({ status: 'uncertain' });
+    const control = { digest: 'NEXT_REDIRECT;replace;/auth' };
+    f.app.findCreatedProjectNeed.mockRejectedValue(control);
+    await expect(runNeedAction(attempt, false, f.deps)).rejects.toBe(control);
+  });
 });

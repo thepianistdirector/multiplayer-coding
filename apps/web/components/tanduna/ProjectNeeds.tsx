@@ -182,6 +182,8 @@ function NeedEditor({
   action: NeedAction;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  // Retain a creation identity across rejected retries, including a lost earlier save.
+  const creationKey = useRef<string | null>(null);
   const initial = useRef(selected ? fieldsForNeed(selected, slug) : emptyNeedFields).current;
   const [base, setBase] = useState(selected);
   const [attempt, setAttempt] = useState<NeedAttempt | null>(null);
@@ -261,11 +263,11 @@ function NeedEditor({
       setResult(next);
       if (next.status === 'saved' && next.need) {
         if (frozen.kind !== 'status') lastReplaced.current = frozen.fields;
+        if (frozen.kind === 'create') creationKey.current = null;
         setBase(next.need);
         setAttempt(null);
         router.refresh();
-      } else if (next.status === 'invalid' || (!attempt && next.status === 'rejected'))
-        setAttempt(null);
+      } else if (next.status === 'invalid' || next.status === 'rejected') setAttempt(null);
     } finally {
       setPending(false);
     }
@@ -284,6 +286,7 @@ function NeedEditor({
           className="td-btn td-btn-sm"
           disabled={pending || attempt !== null}
           onClick={() => {
+            if (base || result?.need) creationKey.current = null;
             replace(emptyNeedFields);
             setBase(null);
             setResult(null);
@@ -315,7 +318,13 @@ function NeedEditor({
                   expectedRevision: base.revision,
                   fields,
                 }
-              : { kind: 'create', actorId, slug, requestKey: makeNonce(), fields },
+              : {
+                  kind: 'create',
+                  actorId,
+                  slug,
+                  requestKey: (creationKey.current ??= makeNonce()),
+                  fields,
+                },
             false,
           );
         }}
@@ -415,6 +424,7 @@ function NeedEditor({
               className="td-btn td-btn-sm"
               disabled={pending}
               onClick={() => {
+                creationKey.current = null;
                 setBase(comparison);
                 setAttempt(null);
                 setResult({
@@ -432,6 +442,7 @@ function NeedEditor({
               disabled={pending}
               onClick={() => {
                 replace(fieldsForNeed(comparison, slug));
+                creationKey.current = null;
                 setBase(comparison);
                 setAttempt(null);
                 setResult({
@@ -456,6 +467,7 @@ export function ProjectNeeds({
   page,
   selected,
   status,
+  after = '',
   action,
 }: {
   slug: string;
@@ -464,6 +476,7 @@ export function ProjectNeeds({
   page: NeedPage<ProjectNeedView>;
   selected: ProjectNeedView | null;
   status: ProjectNeedStatus | 'ALL';
+  after?: string;
   action: NeedAction;
 }) {
   const [chosen, setChosen] = useState(selected);
@@ -474,7 +487,7 @@ export function ProjectNeeds({
   useEffect(() => {
     if (first.current) first.current = false;
     else heading.current?.focus();
-  }, [page.nextCursor, status]);
+  }, [after, status]);
   const routeSelectionId = useRef(selected?.id);
   useEffect(() => {
     if (selected?.id !== routeSelectionId.current) {

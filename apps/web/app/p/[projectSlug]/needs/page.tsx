@@ -1,3 +1,5 @@
+import { notFound } from 'next/navigation';
+import { isDomainError } from '@multiplayer/domain';
 import { Bar, ContentTitle } from '../../../../components/tanduna/LocationBar';
 import { ProjectNeeds } from '../../../../components/tanduna/ProjectNeeds';
 import { currentActor } from '../../../../lib/actor';
@@ -6,6 +8,15 @@ import { firstParam } from '../../../../lib/campaign-discovery';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import type { ProjectNeedStatus } from '@multiplayer/server';
 import { projectNeedAction } from './actions';
+
+async function loadNeedsNavigation<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await loadOrNotFound(read);
+  } catch (error) {
+    if (isDomainError(error) && error.code === 'INVALID_INPUT') notFound();
+    throw error;
+  }
+}
 
 export default async function ProjectNeedsPage({
   params,
@@ -32,11 +43,11 @@ export default async function ProjectNeedsPage({
   const after = firstParam(query.after);
   const edit = canEdit ? firstParam(query.edit) : '';
   const [page, selected] = await Promise.all([
-    loadOrNotFound(() =>
+    loadNeedsNavigation(() =>
       app.listProjectNeeds(projectSlug, viewer, { status, limit: 25, ...(after ? { after } : {}) }),
     ),
     edit
-      ? loadOrNotFound(() => app.getProjectNeed(projectSlug, edit, viewer))
+      ? loadNeedsNavigation(() => app.getProjectNeed(projectSlug, edit, viewer))
       : Promise.resolve(null),
   ]);
   return (
@@ -55,6 +66,7 @@ export default async function ProjectNeedsPage({
           page={page}
           selected={selected}
           status={status}
+          after={after}
           action={projectNeedAction}
         />
       </main>
