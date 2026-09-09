@@ -1,3 +1,5 @@
+import * as projectNeeds from './project-needs-file.js';
+import type { ProjectNeedsQuery, PublicProjectNeedsQuery, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput } from './project-needs.js';
 import {
   resolveMessageMentions,
   mentionNotifications,
@@ -2104,6 +2106,15 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   listPublicProjectOverview(projectSlug: string, viewerId: string | null) {
     return queries.listPublicProjectOverview(this, projectSlug, viewerId);
   }
+  getPublicProjectNeedSummaries(query: import('./project-needs.js').PublicProjectNeedSummariesQuery) { return projectNeeds.getPublicProjectNeedSummaries(this, query); }
+  getProjectNeed(slug: string, id: string, viewerId: string | null) { return projectNeeds.getProjectNeed(this, slug, id, viewerId); }
+  findCreatedProjectNeed(actorId: string, slug: string, requestKey: string) { return projectNeeds.findCreatedProjectNeed(this, actorId, slug, requestKey); }
+  publishProjectNeed(actorId: string, slug: string, input: PublishProjectNeedInput) { return projectNeeds.publishProjectNeed(this, actorId, slug, input); }
+  updateProjectNeed(actorId: string, slug: string, id: string, input: UpdateProjectNeedInput) { return projectNeeds.updateProjectNeed(this, actorId, slug, id, input); }
+  setProjectNeedStatus(actorId: string, slug: string, id: string, input: SetProjectNeedStatusInput) { return projectNeeds.setProjectNeedStatus(this, actorId, slug, id, input); }
+  listProjectNeeds(slug: string, viewerId: string | null, query?: ProjectNeedsQuery) { return projectNeeds.listProjectNeeds(this, slug, viewerId, query); }
+  listPublicProjectNeeds(query?: PublicProjectNeedsQuery) { return projectNeeds.listPublicProjectNeeds(this, query); }
+
   updateProjectCampaignContent(actorId: string, projectSlug: string, input: UpdateProjectCampaignContentInput) {
     return updateProjectCampaignContent(this, actorId, projectSlug, input);
   }

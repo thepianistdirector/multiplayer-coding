@@ -11,7 +11,7 @@ export const LIMITS = Object.freeze({ files: 300, total: 4_000_000, entry: 3_000
 const CONFIGURATION = ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.json', 'tailwind.config.ts'];
 const CONFIGURATION_INPUTS = new Set(['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'apps/web/package.json', 'apps/web/tsconfig.json', 'apps/web/tailwind.config.ts']);
 const WEB_CONFIG = new Set(['apps/web/next-env.d.ts', 'apps/web/next.config.ts', 'apps/web/postcss.config.mjs', 'apps/web/instrumentation.ts']);
-const REVIEWED_WEB_E2E = new Set(['apps/web/e2e/smoke.spec.ts', 'apps/web/e2e/workspace-recovery.spec.ts']);
+const REVIEWED_WEB_E2E = new Set(['apps/web/e2e/smoke.spec.ts', 'apps/web/e2e/workspace-recovery.spec.ts', 'apps/web/e2e/project-needs.spec.ts']);
 const FORBIDDEN = /(^|\/)(?:\.env[^/]*|\.data|\.git|node_modules|tests?)(\/|$)|\.(?:sql|log)$/;
 const readBundledAssets = () => JSON.parse(fs.readFileSync(new URL('./static-assets.json', import.meta.url), 'utf8'));
 

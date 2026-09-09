@@ -12,6 +12,7 @@
  * Pure with respect to Next: the guard (loadOrNotFound in the route) is injected so
  * the scheduling can be exercised with deferred promises in a focused test.
  */
+import { isDomainError } from '@multiplayer/domain';
 import type { AppContract, ProposalSummary, ScopedProposalView } from '@multiplayer/server';
 import { isOpenProposal, isPublicProject } from '../components/tanduna/labels';
 
@@ -27,6 +28,8 @@ export type ProjectPresentationApp = Pick<
   | 'getScopedProposalView'
   | 'isFollowingProject'
   | 'getProjectProgress'
+  | 'listPublicProjectNeeds'
+  | 'listProjectNeeds'
 >;
 
 export type ProjectPresentationReadsInput = {
@@ -49,6 +52,7 @@ export type ProjectPresentationReads = {
   images: Awaited<ReturnType<AppContract['listProjectMedia']>>;
   capacityProposal: ScopedProposalView | null;
   following: boolean;
+  needs: Awaited<ReturnType<AppContract['listProjectNeeds']>> | null;
   projectProgress: Awaited<ReturnType<AppContract['getProjectProgress']>>;
 };
 
@@ -106,6 +110,16 @@ export async function loadProjectPresentationReads({
   // preview, whatever its kind or license; that presentation is not a crowdfunding
   // claim. Unlisted and private projects a member can open keep the plain layout.
   const isPublic = isPublicProject(project);
+  const needs = start(guard, async () => {
+    if (isPublic) return app.listPublicProjectNeeds({ projectIds: [project.id], limit: 5 });
+    try { return await app.listProjectNeeds(projectSlug, viewerId, { limit: 5 }); }
+    catch (error) {
+      // A live invite or organization membership can permit the project row without its content.
+      // Omit this optional content section; do not weaken the scoped needs reader or claim zero.
+      if (isDomainError(error) && error.code === 'NOT_FOUND') return null;
+      throw error;
+    }
+  });
   const capacityProposal: Promise<ScopedProposalView | null> = isPublic
     ? proposalList.then(({ proposals }) => loadCapacityProposal(app, project.slug, proposals, viewerId, guard))
     : Promise.resolve(null);
@@ -120,7 +134,8 @@ export async function loadProjectPresentationReads({
     capacityValue,
     followingValue,
     progressValue,
-  ] = await Promise.all([workspace, proposalList, content, repository, images, capacityProposal, following, projectProgress]);
+    needsValue,
+  ] = await Promise.all([workspace, proposalList, content, repository, images, capacityProposal, following, projectProgress, needs]);
   return {
     channels,
     members,
@@ -132,5 +147,6 @@ export async function loadProjectPresentationReads({
     capacityProposal: capacityValue,
     following: followingValue,
     projectProgress: progressValue,
+    needs: needsValue,
   };
 }

@@ -1182,7 +1182,73 @@ export const taskQuestionDecisions = pgTable(
   ],
 );
 
+export const projectNeeds = pgTable(
+  'project_needs',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    creatorActorId: text('creator_actor_id').notNull(),
+    requestKey: text('request_key').notNull(),
+    creationContent: jsonb('creation_content').notNull(),
+    kind: text('kind').notNull(),
+    status: text('status').notNull(),
+    summary: text('summary').notNull(),
+    skills: text('skills').array().notNull(),
+    skillKeys: text('skill_keys').array().notNull(),
+    destinationKind: text('destination_kind').notNull(),
+    destinationId: text('destination_id'),
+    revision: integer('revision').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+    updatedAt: epochMs('updated_at').notNull(),
+  },
+  (table) => [
+    unique('project_needs_project_id_creator_actor_id_request_key_key').on(
+      table.projectId,
+      table.creatorActorId,
+      table.requestKey,
+    ),
+    index('project_needs_project_status_page').on(
+      table.projectId,
+      table.status,
+      table.createdAt.desc(),
+      sql`${table.id} COLLATE "C" DESC`,
+    ),
+    index('project_needs_open_page')
+      .on(table.createdAt.desc(), sql`${table.id} COLLATE "C" DESC`)
+      .where(sql`${table.status} = 'OPEN'`),
+    index('project_needs_skill_keys').using('gin', table.skillKeys),
+    check(
+      'project_needs_kind_check',
+      sql`${table.kind} IN ('DEVELOPMENT','DESIGN','DOCUMENTATION','TESTING','OTHER')`,
+    ),
+    check('project_needs_status_check', sql`${table.status} IN ('OPEN','FILLED','CLOSED')`),
+    check('project_needs_revision_check', sql`${table.revision} >= 1`),
+    check('project_needs_summary_check', sql`char_length(${table.summary}) BETWEEN 1 AND 500`),
+    check(
+      'project_needs_destination_kind_check',
+      sql`${table.destinationKind} IN ('PROJECT','TASK','PROPOSAL','CHANNEL')`,
+    ),
+    check(
+      'project_needs_destination_check',
+      sql`(${table.destinationKind} = 'PROJECT' AND ${table.destinationId} IS NULL) OR (${table.destinationKind} <> 'PROJECT' AND ${table.destinationId} IS NOT NULL AND char_length(${table.destinationId}) BETWEEN 1 AND 200 AND ${table.destinationId} ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$')`,
+    ),
+    check(
+      'project_needs_id_check',
+      sql`char_length(${table.id}) BETWEEN 1 AND 200 AND ${table.id} ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$'`,
+    ),
+    check(
+      'project_needs_request_key_check',
+      sql`char_length(${table.requestKey}) BETWEEN 8 AND 200 AND ${table.requestKey} ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$'`,
+    ),
+    check('project_needs_created_at_check', sql`${table.createdAt} BETWEEN 0 AND 9007199254740991`),
+    check('project_needs_updated_at_check', sql`${table.updatedAt} BETWEEN 0 AND 9007199254740991`),
+  ],
+);
+
 export const schema = {
+  projectNeeds,
   taskQuestions,
   taskQuestionDecisions,
   profileDetails,
@@ -1258,6 +1324,7 @@ export const TENANT_TABLES = [
   'org_members',
   'projects',
   'project_media',
+  'project_needs',
   'project_progress_baselines',
   'project_members',
   'invites',

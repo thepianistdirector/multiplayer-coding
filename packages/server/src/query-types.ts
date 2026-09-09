@@ -567,3 +567,7 @@ export function toJamSummary(jam: {
     endsAt: jam.endsAt,
   };
 }
+
+export type { ProjectNeedView, PublicProjectNeedView, ProjectNeedsQuery, PublicProjectNeedsQuery, NeedPage } from './project-needs.js';
+
+export type { PublicProjectNeedSummary, PublicProjectNeedSummariesQuery } from './project-needs.js';

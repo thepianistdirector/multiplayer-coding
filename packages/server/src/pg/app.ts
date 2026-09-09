@@ -1,3 +1,5 @@
+import * as projectNeeds from './project-needs.js';
+import type { ProjectNeedsQuery, PublicProjectNeedsQuery, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput } from '../project-needs.js';
 import * as messageThreads from './message-threads.js';
 import type { MessageThreadQuery } from '../message-threads.js';
 import * as messageReactions from './message-reactions.js';
@@ -669,6 +671,15 @@ export class PgApp implements AppContract, TrustedSeeding {
   listPublicProjectOverview(projectSlug: string, viewerId: string | null) {
     return economy.listPublicProjectOverview(this.ctx(), projectSlug, viewerId);
   }
+  getPublicProjectNeedSummaries(query: import('../project-needs.js').PublicProjectNeedSummariesQuery) { return projectNeeds.getPublicProjectNeedSummaries(this.ctx(), query); }
+  getProjectNeed(slug: string, id: string, viewerId: string | null) { return projectNeeds.getProjectNeed(this.ctx(), slug, id, viewerId); }
+  findCreatedProjectNeed(actorId: string, slug: string, requestKey: string) { return projectNeeds.findCreatedProjectNeed(this.ctx(), actorId, slug, requestKey); }
+  publishProjectNeed(actorId: string, slug: string, input: PublishProjectNeedInput) { return projectNeeds.publishProjectNeed(this.ctx(), actorId, slug, input); }
+  updateProjectNeed(actorId: string, slug: string, id: string, input: UpdateProjectNeedInput) { return projectNeeds.updateProjectNeed(this.ctx(), actorId, slug, id, input); }
+  setProjectNeedStatus(actorId: string, slug: string, id: string, input: SetProjectNeedStatusInput) { return projectNeeds.setProjectNeedStatus(this.ctx(), actorId, slug, id, input); }
+  listProjectNeeds(slug: string, viewerId: string | null, query?: ProjectNeedsQuery) { return projectNeeds.listProjectNeeds(this.ctx(), slug, viewerId, query); }
+  listPublicProjectNeeds(query?: PublicProjectNeedsQuery) { return projectNeeds.listPublicProjectNeeds(this.ctx(), query); }
+
   updateProjectCampaignContent(actorId: string, projectSlug: string, input: UpdateProjectCampaignContentInput) {
     return updateProjectCampaignContent(this.ctx(), actorId, projectSlug, input);
   }

@@ -3,6 +3,7 @@ import {
   withSerializedFilePersistence,
 } from './task-publication-file-persistence.js';
 import { randomUUID } from 'node:crypto';
+import { renameSync } from 'node:fs';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { hashPassword, MultiplayerApp } from './app.js';
@@ -41,14 +42,27 @@ function durableOAuthState(state: PersistableOAuthState) {
   };
 }
 
-async function atomicWrite(file: string, contents: string): Promise<void> {
+async function atomicWrite(
+  file: string,
+  contents: string,
+  finalCommit?: () => void,
+  beforeCommit?: () => void,
+): Promise<void> {
   const temporary = path.join(
     path.dirname(file),
     `.${path.basename(file)}.${process.pid}.${randomUUID()}.tmp`,
   );
   try {
     await writeFile(temporary, contents, { flag: 'wx' });
-    await rename(temporary, file);
+    if (beforeCommit) {
+      // Needs opt in: current-state validation, durable replacement and memory
+      // commit share one JS phase; no mutation can interleave at an await.
+      beforeCommit();
+      renameSync(temporary, file);
+      finalCommit?.();
+    } else {
+      await rename(temporary, file);
+    }
   } catch (error) {
     await unlink(temporary).catch((cleanupError: unknown) => {
       if ((cleanupError as NodeJS.ErrnoException).code !== 'ENOENT') throw cleanupError;
@@ -83,6 +97,7 @@ export async function persistDatabase(
   db: AppDatabase | PersistedDatabase,
   file: string,
   afterPersist?: () => void,
+  beforeCommit?: () => void,
 ): Promise<void> {
   return withSerializedFilePersistence(file, async () => {
     await mkdir(path.dirname(file), { recursive: true });
@@ -111,8 +126,8 @@ export async function persistDatabase(
         };
       }),
     };
-    await atomicWrite(file, JSON.stringify(durable, null, 2));
-    afterPersist?.();
+    await atomicWrite(file, JSON.stringify(durable, null, 2), afterPersist, beforeCommit);
+    if (!beforeCommit) afterPersist?.();
   });
 }
 
@@ -153,8 +168,8 @@ export async function loadDatabase(file: string): Promise<AppDatabase> {
 }
 
 function attachPublicationFilePersistence(app: MultiplayerApp, file: string): MultiplayerApp {
-  registerTaskPublicationPersistence(app, (snapshot, commit) =>
-    persistDatabase(snapshot, file, commit),
+  registerTaskPublicationPersistence(app, (snapshot, commit, beforeCommit) =>
+    persistDatabase(snapshot, file, commit, beforeCommit),
   );
   return app;
 }

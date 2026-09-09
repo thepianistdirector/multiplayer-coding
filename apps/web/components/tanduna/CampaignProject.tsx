@@ -1,9 +1,12 @@
+import { DiscoveryNeeds } from './DiscoveryNeeds';
 import { TaskPublicationStatus } from './TaskPublicationStatus';
 import { taskWorkStatus } from '../../lib/task-work-status';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type {
   ChannelSummary,
+  NeedPage,
+  ProjectNeedView,
   MemberSummary,
   Project,
   ProposalSummary,
@@ -97,8 +100,10 @@ export function CampaignProject({
   joinHint,
   images = [],
   publishedProgress,
+  needs,
 }: {
   project: Project;
+  needs?: NeedPage<ProjectNeedView> | null;
   /**
    * Canonical published-plan progress from the public route. When present it replaces
    * the task-list meter in the snapshot; owner-visible tasks never stand in for it.
@@ -293,6 +298,7 @@ export function CampaignProject({
             </section>
           ) : null}
 
+          {needs ? <div>{needs.items.length ? <DiscoveryNeeds needs={needs.items} slug={project.slug} more={needs.nextCursor !== null} /> : <p className="text-sm text-[var(--text-muted)]">No open needs.</p>}<Link className="mt-3 inline-block text-sm underline" href={`/p/${project.slug}/needs`}>Project needs</Link></div> : null}
           {isPublic ? (
             <section className={styles.help} aria-labelledby="help-title">
               <div className={styles.sectionHeading}>
