@@ -190,3 +190,14 @@ Prefer `tanduna.tasks.list` with `limit:25` and optional `available`, `query`, `
 Needs publishing retains a stable `requestKey` and exact content. Recover uncertain creation with `tanduna.needs.find_created`. Read `needs.get` before revisioned update/status changes. Typed destinations reference existing same-project records; use a returned destination URL only when `destinationAvailable` is true. FILLED and CLOSED retain history.
 
 Tool failures include `structuredContent.error` with `code`, `message`, and `recovery`. `OUTCOME_UNKNOWN` means the write may already be saved: read current state, preserve original nonces/request keys, and never blindly repeat a creation without replay support. Read failures use `UNAVAILABLE`; initialization or authentication-service outages return a redacted HTTP 503 JSON-RPC error.
+
+
+## Login checks and actionable failures
+
+Every normal helper launch checks local CLI support first, then authenticates and verifies MCP initialize, tools/list and a read-only projects.search before launching. `--check` runs only authentication and the endpoint check, without requiring an installed agent, changing client configuration or making a model request. It does not prove the selected client itself connected: inspect its MCP menu after launch.
+
+Public config must match the exact requested HTTPS origin (loopback HTTP is permitted for local development). Discovery, password/PKCE exchanges and MCP checks reject HTTP redirects. Codex setup checks bounded subprocess results, refuses competing authorization headers and preserves existing tool restrictions with a warning. Tokens remain only in process memory and the launched child's environment; no refresh token or provider token is retained. Session expiry still requires rerunning the helper.
+
+Unconfirmed email, invalid credentials and rate limits have bounded recovery messages without echoing arbitrary provider details. Actual MCP bearer verification distinguishes rejected identity (401), account binding conflict (409), and provider/network outage (503); verification requests have a ten-second timeout. No cookie fallback or caller-selected actor is accepted.
+
+Official references checked 2026-09-09: [Codex MCP](https://developers.openai.com/codex/mcp), [Claude Code MCP](https://code.claude.com/docs/en/mcp), [Supabase sessions](https://supabase.com/docs/guides/auth/sessions), and [Supabase error codes](https://supabase.com/docs/guides/auth/debugging/error-codes).

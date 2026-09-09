@@ -104,12 +104,12 @@ export function GuideMcpSetup() {
       </ul>
 
       <h3 className={styles.subTitle}>Check the connection</h3>
-      <p className={styles.sectionLede}>Open your client’s MCP menu (in Claude Code, /mcp), confirm Tanduna connects and inspect the available tools. Ask your agent to run tanduna.projects.search before making any changes. Registration and client setup are separate: a saved configuration alone is not a working session.</p>
+      <p className={styles.sectionLede}>The helper checks your session, tool discovery and a read-only project request before opening your agent. Add --check to test login and the endpoint without launching an agent or changing its configuration. Then open your client’s MCP menu (in Claude Code, /mcp), confirm Tanduna connects and inspect the available tools. Ask your agent to run tanduna.projects.search before making any changes. Registration and client setup are separate: a saved configuration alone is not a working session.</p>
       <h3 className={styles.subTitle}>If sign-in stalls</h3>
       <ul className={styles.plainList}>
         <li>GitHub returns to http://127.0.0.1:43821/tanduna-mcp/callback on this computer. If the browser does not open, use the URL shown in your terminal.</li>
         <li>If port 43821 is busy, close the earlier helper and retry. For remote terminals, run the helper on the computer with your browser instead.</li>
-        <li>A 401 means the session needs a fresh login. For a 403, check your project membership and whether your role permits the action.</li>
+        <li>A 401 means the session was not accepted: confirm your email and rerun the helper. A 409 asks you to resolve your account link on the Tanduna website. A 503 means the service is temporarily unavailable; retry later. For a 403, check the Tanduna address and your access.</li>
         <li>Keep passwords and tokens out of agent conversations. Complete client account login yourself when Codex or Claude Code requires it.</li>
       </ul>
 

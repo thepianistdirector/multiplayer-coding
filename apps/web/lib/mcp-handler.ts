@@ -1,3 +1,4 @@
+import { isDomainError } from '@multiplayer/domain';
 import type { AppContract, User } from '@multiplayer/server';
 import { callTandunaMcpTool, TANDUNA_MCP_TOOLS } from './mcp-tools';
 
@@ -75,7 +76,8 @@ export function createTandunaMcpHandlers(dependencies: TandunaMcpDependencies) {
     try {
       app = await dependencies.getApp();
       actor = await dependencies.resolveActor(request, app);
-    } catch {
+    } catch (cause) {
+      if (isDomainError(cause) && cause.code === 'CONFLICT') return error(null, -32001, 'This Tanduna account needs attention. Sign in on the Tanduna website to resolve the account link, then reconnect MCP.', 409);
       return error(null, -32603, 'Tanduna MCP is temporarily unavailable. Retry after the service recovers.', 503);
     }
     if (!actor) return unauthorized();
