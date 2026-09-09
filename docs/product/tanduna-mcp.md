@@ -10,7 +10,7 @@ Start with the [public documentation](https://tanduna.com/docs) or the canonical
 
 Every JSON-RPC `POST` requires a verified Supabase bearer actor. The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
 
-The source tool inventory contains 35 tools. Confirm a target endpoint with `tools/list`; this inventory does not establish deployment or hosted-client acceptance of each addition:
+The source tool inventory contains 42 tools. Confirm a target endpoint with `tools/list`; this inventory does not establish deployment or hosted-client acceptance of each addition:
 
 | Tool | Behavior |
 | --- | --- |
@@ -49,6 +49,13 @@ The source tool inventory contains 35 tools. Confirm a target endpoint with `too
 | `tanduna.task_plans.save_draft` | Save named waves, task assignments and dependencies against the expected draft revision. |
 | `tanduna.task_plans.submit_draft` | Freeze the exact saved revision with the person's agreement and queue textual review. Submission does not publish the tasks. |
 | `tanduna.task_plans.list_published` | Read a bounded page of published plans with their frozen waves and tasks. |
+| `tanduna.needs.list_public` | Read paged public open needs, filtered by kind and skill. |
+| `tanduna.needs.list` | Read needs in an accessible project; status ALL retains history. |
+| `tanduna.needs.get` | Read an exact saved need and its current revision. |
+| `tanduna.needs.find_created` | Recover the current editor’s original creation by requestKey without writing. |
+| `tanduna.needs.publish` | Publish with project.configure authority, agreed content and a stable requestKey. |
+| `tanduna.needs.update` | Replace content with editor authority and exact expectedRevision. |
+| `tanduna.needs.set_status` | Fill, close or reopen with editor authority and exact expectedRevision. |
 
 The adapter does not expose invitations, member-role administration, organizations, releases, Build Jams, billing, treasury, general repository administration, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository authorization begins in the web workspace; the tools can read its saved candidates and create a project with one. Final maintainer publication decisions use the web workspace. Submitted plans await the configured textual review worker; no MCP tool can manufacture a review pass. Capacity pledging, automatic execution and billing are not operational.
 
@@ -174,3 +181,23 @@ Each decision appends history. A stale `expectedDecisionRevision` conflicts. Aft
 Questions remain tied to their original task revision. Check `matchesCurrentTaskRevision`, `currentTaskRevision` and `currentTaskRevisionId` before applying an answer to current work. A decision about an older revision is historical context; it does not silently resolve a question about the new revision. Pause dependent work while waiting; independent work can continue. `CONTINUE` is coordination, not maintainer acceptance of completed work, a task-status change, a merge, or execution permission.
 
 `tanduna.task_questions.list` takes `projectSlug` and `taskId`; `history` takes `projectSlug` and `questionId`. Both default to 25 items, accept at most 100, and return `hasMore` and `nextCursor`. Pass `nextCursor` as `after` with the same scope and limit. Question and citation reads still enforce current visibility, including private and unpublished task boundaries. No caller-supplied actor or role grants access.
+
+
+## Bounded discovery and recovery
+
+Prefer `tanduna.tasks.list` with `limit:25` and optional `available`, `query`, `view` and `status`. Follow `page.nextCursor` as `cursor` with identical filters and limit; `page.reset` indicates a restart, so deduplicate task IDs. Omitting all paging and filter arguments preserves the legacy complete list. Needs lists default to 25 and cap at 100; follow `nextCursor` as `after` with unchanged filters.
+
+Needs publishing retains a stable `requestKey` and exact content. Recover uncertain creation with `tanduna.needs.find_created`. Read `needs.get` before revisioned update/status changes. Typed destinations reference existing same-project records; use a returned destination URL only when `destinationAvailable` is true. FILLED and CLOSED retain history.
+
+Tool failures include `structuredContent.error` with `code`, `message`, and `recovery`. `OUTCOME_UNKNOWN` means the write may already be saved: read current state, preserve original nonces/request keys, and never blindly repeat a creation without replay support. Read failures use `UNAVAILABLE`; initialization or authentication-service outages return a redacted HTTP 503 JSON-RPC error.
+
+
+## Login checks and actionable failures
+
+Every normal helper launch checks local CLI support first, then authenticates and verifies MCP initialize, tools/list and a read-only projects.search before launching. `--check` runs only authentication and the endpoint check, without requiring an installed agent, changing client configuration or making a model request. It does not prove the selected client itself connected: inspect its MCP menu after launch.
+
+Public config must match the exact requested HTTPS origin (loopback HTTP is permitted for local development). Discovery, password/PKCE exchanges and MCP checks reject HTTP redirects. Codex setup checks bounded subprocess results, refuses competing authorization headers and preserves existing tool restrictions with a warning. Tokens remain only in process memory and the launched child's environment; no refresh token or provider token is retained. Session expiry still requires rerunning the helper.
+
+Unconfirmed email, invalid credentials and rate limits have bounded recovery messages without echoing arbitrary provider details. Actual MCP bearer verification distinguishes rejected identity (401), account binding conflict (409), and provider/network outage (503); verification requests have a ten-second timeout. No cookie fallback or caller-selected actor is accepted.
+
+Official references checked 2026-09-09: [Codex MCP](https://developers.openai.com/codex/mcp), [Claude Code MCP](https://code.claude.com/docs/en/mcp), [Supabase sessions](https://supabase.com/docs/guides/auth/sessions), and [Supabase error codes](https://supabase.com/docs/guides/auth/debugging/error-codes).

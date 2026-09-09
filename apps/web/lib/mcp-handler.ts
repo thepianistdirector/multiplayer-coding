@@ -1,3 +1,4 @@
+import { isDomainError } from '@multiplayer/domain';
 import type { AppContract, User } from '@multiplayer/server';
 import { callTandunaMcpTool, TANDUNA_MCP_TOOLS } from './mcp-tools';
 
@@ -70,8 +71,15 @@ export function createTandunaMcpHandlers(dependencies: TandunaMcpDependencies) {
       return error(null, -32600, 'Unsupported MCP-Protocol-Version header', 400);
     }
 
-    const app = await dependencies.getApp();
-    const actor = await dependencies.resolveActor(request, app);
+    let app: AppContract;
+    let actor: User | null;
+    try {
+      app = await dependencies.getApp();
+      actor = await dependencies.resolveActor(request, app);
+    } catch (cause) {
+      if (isDomainError(cause) && cause.code === 'CONFLICT') return error(null, -32001, 'This Tanduna account needs attention. Sign in on the Tanduna website to resolve the account link, then reconnect MCP.', 409);
+      return error(null, -32603, 'Tanduna MCP is temporarily unavailable. Retry after the service recovers.', 503);
+    }
     if (!actor) return unauthorized();
 
     let payload: unknown;
@@ -111,7 +119,7 @@ export function createTandunaMcpHandlers(dependencies: TandunaMcpDependencies) {
           protocolVersion,
           capabilities: { tools: {} },
           serverInfo: { name: 'tanduna', title: 'Tanduna', version: '0.1.0' },
-          instructions: 'Use Tanduna tools as the logged-in user. Read current state before mutations and present client confirmation for changes.',
+          instructions: 'Start with tanduna.projects.search, then tanduna.projects.get for projectSlug and channel IDs. Use tanduna.tasks.list with limit:25 and available:true to find work, then tasks.brief before editing or execution. Use channels.read or threads.read before posting; preserve each nonce when retrying. Use needs.list_public to discover contribution opportunities and needs.get before a revisioned change. Read the Inbox for saved mentions and replies. Read tools/list schemas rather than guessing IDs or arguments. Obtain user agreement before mutations. If a write result is unknown, read saved state and reuse its original nonce/requestKey; do not blindly create a duplicate.',
         },
       });
     }

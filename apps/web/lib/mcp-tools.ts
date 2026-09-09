@@ -1,4 +1,5 @@
-import { isDomainError, type TaskRevisionFields } from '@multiplayer/domain';
+import { isDomainError, TASK_STATUSES, type TaskRevisionFields } from '@multiplayer/domain';
+import { projectNeedsMcpTools } from './mcp-project-needs';
 import type { AppContract, InboxQuery, MessageThreadQuery, SaveTaskPublicationDraftInput } from '@multiplayer/server';
 import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, PROJECT_CAMPAIGN_CONTENT_LIMITS } from '@multiplayer/server';
 import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
@@ -30,7 +31,7 @@ interface ToolContext {
   saveApp(app: AppContract): Promise<void>;
 }
 
-interface RegisteredTool {
+export interface RegisteredTool {
   definition: McpToolDefinition;
   mutates: boolean;
   run(context: ToolContext, argumentsValue: unknown): Promise<object>;
@@ -458,15 +459,25 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.list',
       title: 'List project tasks',
-      description: 'List saved task summaries for one project visible to the logged-in user.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200) }, ['projectSlug']),
+      description: 'List visible saved task summaries. Prefer limit:25 for bounded results, with optional query, view, status and available filters. Follow page.nextCursor with the same filters and limit; page.reset means a stale cursor restarted at the first page. Omitting every paging/filter argument preserves the legacy complete list.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), limit: { type: 'integer', minimum: 1, maximum: 100 }, cursor: stringSchema('Opaque page.nextCursor; keep all filters and limit unchanged.', 16000), query: { type: 'string', maxLength: 200 }, view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES }, available: { type: 'boolean' } }, ['projectSlug']),
       annotations: readAnnotations,
     },
     mutates: false,
     async run({ app, actorId }, value) {
       const input = record(value);
-      exactKeys(input, ['projectSlug']);
-      return app.listProjectTasks(text(input.projectSlug, 'projectSlug', 200), actorId);
+      exactKeys(input, ['projectSlug', 'limit', 'cursor', 'query', 'view', 'status', 'available']);
+      const slug = nonNulText(input.projectSlug, 'projectSlug', 200);
+      if (Object.keys(input).every(key => key === 'projectSlug')) return app.listProjectTasks(slug, actorId);
+      if (input.available !== undefined && typeof input.available !== 'boolean') throw new ToolInputError('available must be a boolean');
+      return app.listProjectTaskPage(slug, actorId, {
+        pageSize: input.limit === undefined ? 25 : conversationLimit(input.limit),
+        ...(input.cursor === undefined ? {} : { cursor: nonNulText(input.cursor, 'cursor', 16000) }),
+        ...(input.query === undefined ? {} : { q: input.query === '' ? '' : nonNulText(input.query, 'query', 200) }),
+        ...(input.view === undefined ? {} : { view: enumValue(input.view, 'view', ['open', 'closed', 'all'] as const) }),
+        ...(input.status === undefined ? {} : { status: enumValue(input.status, 'status', TASK_STATUSES) }),
+        ...(input.available === undefined ? {} : { available: input.available as boolean }),
+      });
     },
   },
   {
@@ -787,7 +798,7 @@ const tools: RegisteredTool[] = [
       const input = record(value);
       exactKeys(input, ['projectSlug', 'channelId', 'body', 'nonce']);
       const channelId = text(input.channelId, 'channelId', 300);
-      await app.getScopedChannel(text(input.projectSlug, 'projectSlug', 200), channelId, actorId);
+      await app.getScopedChannelMetadata(text(input.projectSlug, 'projectSlug', 200), channelId, actorId);
       const message = await app.postMessage(
         actorId,
         channelId,
@@ -1164,6 +1175,8 @@ const tools: RegisteredTool[] = [
   },
 ];
 
+tools.push(...projectNeedsMcpTools);
+
 const byName = new Map(tools.map((tool) => [tool.definition.name, tool]));
 
 export const TANDUNA_MCP_TOOLS: readonly McpToolDefinition[] = tools.map((tool) => tool.definition);
@@ -1176,8 +1189,8 @@ function success(value: object): McpToolResult {
   };
 }
 
-function failure(message: string): McpToolResult {
-  return { content: [{ type: 'text', text: message }], isError: true };
+function failure(message: string, code: string, recovery: string): McpToolResult {
+  return { content: [{ type: 'text', text: message }], structuredContent: { error: { code, message, recovery } }, isError: true };
 }
 
 export async function callTandunaMcpTool(
@@ -1187,18 +1200,20 @@ export async function callTandunaMcpTool(
 ): Promise<McpToolResult | null> {
   const tool = byName.get(name);
   if (!tool) return null;
+  let mutationReturned = false;
   try {
     const result = await tool.run(context, argumentsValue);
+    mutationReturned = tool.mutates;
     if (tool.mutates) await context.saveApp(context.app);
     return success(result);
   } catch (error) {
-    if (error instanceof ToolInputError) return failure(error.message);
-    if (isDomainError(error)) {
+    if (!mutationReturned && error instanceof ToolInputError) return failure(error.message, 'INVALID_INPUT', 'Correct the named argument using this tool inputSchema before retrying.');
+    if (!mutationReturned && isDomainError(error)) {
       const message = error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN'
         ? 'The requested project or item is unavailable to this Tanduna user.'
         : error.message;
-      return failure(`${error.code}: ${message}`);
+      return failure(`${error.code}: ${message}`, error.code, error.code === 'CONFLICT' ? 'Read the current saved record and compare it with your intended changes. Do not replace its revision or creation key blindly.' : 'Check the tool arguments and your current project access. Read current state before another mutation.');
     }
-    return failure('Tanduna could not complete this tool call. No success was recorded.');
+    return failure(tool.mutates ? 'The result could not be confirmed. This operation may already have been saved. Read current state before retrying; keep the same nonce or requestKey when the tool supports one.' : 'Tanduna could not complete this read. Retry the same read when the service is available.', tool.mutates ? 'OUTCOME_UNKNOWN' : 'UNAVAILABLE', tool.mutates ? 'Read saved state first. Never generate a replacement nonce/requestKey to retry the same operation. For a tool without a replay key, verify whether the record already exists before creating another.' : 'Retry the same read; no mutation was requested.');
   }
 }
