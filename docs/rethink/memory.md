@@ -2,6 +2,17 @@
 
 Append-only learnings from working sessions: wins, mistakes and decisions with their why. Newest first.
 
+## 2026-12-06 (later) · Decisions round 2
+
+- **No USD for tasks or projects. Ever.** Backers contribute inference only: their local agent (Run/Autopilot), a capped key (OpenRouter/provider) used by Tanduna-hosted runners for claimed quests, or partner inference credits. Why: Lucas wants the community to give capacity, not money; this also removes money-transmission risk and bounty-swarm incentives. Money exists only in Pro/Teams/Talent subscriptions and partner deals. "Sign in with ChatGPT" plan route was not selected.
+- **Tone: war on slop.** Name the enemy (slop), never brands or providers. Hero: "AI slop is killing open source. We built the bouncer." Brand line: "Agents welcome. Slop isn't."
+- **Launch trailer:** 30–45 s motion piece (kinetic type + animated UI), 16:9 and 9:16 for X, no paid generation credits.
+- **Order:** OSS first; Pro + Talent one week later; Teams/enterprise in 3–4 weeks. Payment provider for subscriptions: Lucas decides in a few days.
+- **Visual:** Ticket & Stamp approved; cut text.
+- **Seed projects:** the 20 public thepianistdirector repos from Sep 2026 (commonwild, motion-foundry, lore-commons, patchwork-studio, compute-commons, context-harbor, drift-concord, folio-commons, intent-relay, manyfold-lands, matter-commons, rehearsal-worlds, wonder-relay, civic-safelab, renewal-engine, earth-rehearsal, vital-rehearsal, grid-horizons, research-continuum, lean-model-lab). They carry ROADMAP.md, TASKS.md, project-plan.json and task-contracts.json → use them as quest sources.
+- **Proceed** with implementation on top of `origin/main`.
+- Learning: `.claude/skills/tanduna-fable-design` still describes the superseded Linear/crowdfunding direction and USD-equivalent pledges; it must be updated to Ticket & Stamp + inference-only Fuel. No claude.ai UI design skills were found via skill search.
+
 ## 2026-12-06 · First-principles rethink session (Claude, cloud session)
 
 ### Decisions from Lucas (interview)
