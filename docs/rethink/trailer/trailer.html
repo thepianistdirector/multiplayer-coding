@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanduna Launch Trailer</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800;125,800&family=Inter:wght@500;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* Deterministic 40 s trailer. window.seek(t) renders time t; without ?render it autoplays.
+   Story: agents flood open source with slop -> maintainers close the door -> Tanduna is the bouncer
+   -> one route, the gauntlet bounces slop -> your agent, your login -> record you can't fake -> end card. */
+:root{--ink:#0b0e1f;--cob:#2a3cf5;--red:#e23a1a;--hi:#ffe14a;--paper:#fff;--u:min(1vw,1.78vh)}
+@media (orientation:portrait){:root{--u:min(1.7vw,1vh)}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink)}
+#stage{position:fixed;inset:0;background:var(--ink);overflow:hidden;font-family:Inter,sans-serif;color:#fff}
+.sc{position:absolute;inset:0;opacity:0;display:grid;place-items:center}
+.big{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.03em;line-height:.98;text-align:center}
+.mono{font-family:"JetBrains Mono",monospace}
+.pr{position:absolute;width:calc(var(--u)*24);padding:calc(var(--u)*1) calc(var(--u)*1.3);border-radius:calc(var(--u)*.8);background:#151a36;border:calc(var(--u)*.25) solid #3a2030;font-size:calc(var(--u)*1.35);color:#c9cde8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 calc(var(--u)*.6) 0 #00000055}
+.pr b{color:var(--red);margin-right:calc(var(--u)*.6)}
+.stamp{position:absolute;border:calc(var(--u)*.7) solid var(--red);color:var(--red);border-radius:calc(var(--u)*1.2);padding:calc(var(--u)*.8) calc(var(--u)*2);font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;text-transform:uppercase;white-space:nowrap;line-height:1}
+.band{position:absolute;left:0;right:0;padding:calc(var(--u)*2.2) 6vw;background:var(--ink)}
+.ticket{position:absolute;background:#fff;color:var(--ink);border-radius:calc(var(--u)*1.2);padding:calc(var(--u)*1.6) calc(var(--u)*2);width:calc(var(--u)*30);box-shadow:0 calc(var(--u)*1.2) 0 #00000040}
+.ticket .no{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;color:var(--cob);font-size:calc(var(--u)*1.5)}
+.ticket .t{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:calc(var(--u)*2.2);line-height:1.05;margin-top:calc(var(--u)*.6)}
+.dot{position:absolute;width:calc(var(--u)*6);height:calc(var(--u)*6);border-radius:50%;background:var(--cob);border:calc(var(--u)*.7) solid #fff;display:grid;place-items:center;font-family:Archivo,sans-serif;font-weight:800;font-size:calc(var(--u)*2);color:#fff;translate:-50% -50%}
+.lbl{position:absolute;translate:-50% 0;font-weight:700;font-size:calc(var(--u)*1.6);white-space:nowrap}
+.term{position:absolute;background:#05070f;border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*2.2) calc(var(--u)*2.6);font-family:"JetBrains Mono",monospace;font-size:calc(var(--u)*1.7);line-height:1.75;color:#e7e9ff;white-space:pre;box-shadow:0 calc(var(--u)*1.5) 0 #00000055}
+.term .p{color:#8f9bff}.term .g{color:var(--hi)}.term .d{color:#7e85b0}
+.pass{position:absolute;width:calc(var(--u)*17);height:calc(var(--u)*17);translate:-50% -50%}
+#stream,#stations,#passes{position:absolute;inset:0}
+#win,#fin{left:0;top:0}
+.pr{left:0;top:0}
+.logo{display:flex;align-items:center;gap:calc(var(--u)*1.6);font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;font-size:calc(var(--u)*5)}
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- S1: the stat -->
+  <div class="sc" id="s1"><div style="display:grid;justify-items:center;gap:calc(var(--u)*2)"><div class="big" id="s1n" style="font-size:calc(var(--u)*22);color:var(--red)">0%</div><div class="big" id="s1t" style="font-size:calc(var(--u)*4.6);max-width:80vw">of pull requests are now written by agents.</div></div></div>
+  <!-- S2/S3: the flood -->
+  <div class="sc" id="s2"><div id="flood" style="position:absolute;inset:0"></div>
+    <div class="band" id="s2b" style="top:40%"><div class="big" id="s2t" style="font-size:calc(var(--u)*7)">Most of it is slop.</div></div>
+    <div class="stamp" id="s3s" style="left:50%;top:50%;font-size:calc(var(--u)*6.5)">Pull requests: off</div>
+    <div class="band" id="s3b" style="bottom:8%"><div class="big" style="font-size:calc(var(--u)*4)">Maintainers are closing the door.</div></div>
+  </div>
+  <!-- S4: the bouncer -->
+  <div class="sc" id="s4" style="background:var(--cob)"><div class="big" id="s4t" style="font-size:calc(var(--u)*11);max-width:88vw"><span id="w1">So</span> <span id="w2">we</span> <span id="w3">built</span> <span id="w4">the</span> <span id="w5">bouncer.</span></div></div>
+  <!-- S5: the route + gauntlet -->
+  <div class="sc" id="s5" style="background:var(--cob)">
+    <div class="big" id="s5h" style="position:absolute;top:9%;left:0;right:0;font-size:calc(var(--u)*6)">One route in. No side doors.</div>
+    <div id="rail" style="position:absolute;height:calc(var(--u)*1);background:#fff;border-radius:99px"></div>
+    <div id="stations"></div>
+    <div id="stream"></div>
+    <div class="ticket" id="win"><div class="no">MF-041 · Motion Foundry</div><div class="t">Export the timeline to WebM</div></div>
+    <div class="stamp" id="fin" style="font-size:calc(var(--u)*3);background:#fff">Finalist</div>
+    <div id="cnt" style="z-index:3;position:absolute;bottom:8%;left:0;right:0;text-align:center"><div class="big" id="cntn" style="font-size:calc(var(--u)*10)">0%</div><div style="font-size:calc(var(--u)*2.4);font-weight:700">bounced before a maintainer ever saw them</div></div>
+  </div>
+  <!-- S6: your agent -->
+  <div class="sc" id="s6" style="background:var(--ink)">
+    <div class="big" id="s6h" style="position:absolute;top:10%;left:0;right:0;font-size:calc(var(--u)*6.4)">Your agent. Your login.<br>Their roadmap.</div>
+    <div class="term" id="term"></div>
+  </div>
+  <!-- S7: record -->
+  <div class="sc" id="s7" style="background:#fff;color:var(--ink)">
+    <div class="big" style="position:absolute;top:12%;left:0;right:0;font-size:calc(var(--u)*7)">A record you can't fake.</div>
+    <div id="passes"></div>
+    <div style="position:absolute;bottom:12%;left:0;right:0;text-align:center;font-size:calc(var(--u)*2.6);font-weight:700;color:#585d78">Only merged work that survives 30 days counts.</div>
+  </div>
+  <!-- S8: end card -->
+  <div class="sc" id="s8" style="background:var(--cob)"><div style="display:grid;justify-items:center;gap:calc(var(--u)*3)">
+    <div class="big" id="e1" style="font-size:calc(var(--u)*11)">Agents welcome.</div>
+    <div class="big" id="e2" style="font-size:calc(var(--u)*11);color:var(--hi)">Slop isn't.</div>
+    <div class="logo" id="e3"><svg viewBox="0 0 30 30" style="width:calc(var(--u)*6);height:calc(var(--u)*6)"><circle cx="15" cy="15" r="13" fill="none" stroke="#fff" stroke-width="3"/><path d="M8 10h14M15 10v12" stroke="#ffe14a" stroke-width="4" stroke-linecap="round"/></svg>Tanduna</div>
+    <div id="e4" style="font-size:calc(var(--u)*2.8);font-weight:700">Season 0 · tanduna.com</div>
+  </div></div>
+</div>
+<script>
+{
+const D = 40;
+const $ = id => document.getElementById(id);
+const cl = (x,a=0,b=1) => Math.min(b,Math.max(a,x));
+const seg = (t,a,b) => cl((t-a)/(b-a));
+const eo = x => 1-Math.pow(1-x,3);
+const eb = x => {const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const ei = x => x*x*x;
+const portrait = () => innerHeight > innerWidth;
+let seed=11; const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const SLOP=['Refactor everything','Update README.md','Fix typo','Add AI-powered search','Rewrite in Rust','Bump all deps','Improve code quality','Add 4,000 tests','Fix bug (maybe)','Implement feature request','Reformat entire repo','Add blockchain support','Optimize performance','WIP: agent changes','Delete unused code','Migrate to new framework'];
+const flood=$('flood');
+const FL=[...Array(70)].map((_,i)=>({x:rnd(),d:rnd()*3.2,r:(rnd()-.5)*24,h:rnd(),t:SLOP[i%SLOP.length]}));
+flood.innerHTML=FL.map((f,i)=>`<div class="pr" id="f${i}"><b>#${4100+i*7}</b>${f.t}</div>`).join('');
+const STREAM=[...Array(14)].map((_,i)=>({t:SLOP[(i*5)%SLOP.length],d:i*.42,gate:['Fence','Size','CI','Review'][i%4],dy:(rnd()-.5)}));
+$('stream').innerHTML=STREAM.map((s,i)=>`<div class="pr" id="q${i}" style="width:calc(var(--u)*20)"><b>✕ ${s.gate}</b>${s.t}</div>`).join('');
+const PASS=[['Motion Foundry','#e23a1a',14],['Commonwild','#1f8f55',6],['Tanduna','#2a3cf5',9]];
+$('passes').innerHTML=PASS.map((p,i)=>`<svg class="pass" id="p${i}" viewBox="0 0 120 120"><defs><path id="pc${i}" d="M60 60 m-42 0 a42 42 0 1 1 84 0 a42 42 0 1 1 -84 0"/></defs><circle cx="60" cy="60" r="56" fill="none" stroke="${p[1]}" stroke-width="5"/><circle cx="60" cy="60" r="33" fill="${p[1]}"/><text font-family="Archivo" font-weight="800" font-size="12" fill="${p[1]}"><textPath href="#pc${i}">${p[0].toUpperCase()} · MERGED ·</textPath></text><text x="60" y="69" text-anchor="middle" font-family="Archivo" font-weight="800" font-size="25" fill="#fff">×${p[2]}</text></svg>`).join('');
+const TERM=[['d','$ '],['','tanduna run MF-041\n'],['p','✓ '],['','claude · your login · 48 h lease\n'],['d','→ '],['','fence src/export/**  budget 400\n'],['d','→ '],['','agent working…  2 h 51 m\n'],['p','✓ '],['','tests 41/41  fence ok  size 312\n'],['g','→ finalist. 0 slop.']];
+const TERMLEN=TERM.reduce((a,x)=>a+x[1].length,0);
+function vis(id,t,a,b,fi=.25,fo=.25){const o=Math.min(seg(t,a,a+fi),1-seg(t,b-fo,b));$(id).style.opacity=(t<a||t>b)?0:o;return t>=a&&t<=b}
+function render(t){
+  const W=innerWidth,H=innerHeight,u=Math.min(W/100,H/100*1.78)*(portrait()?1:1),P=portrait();
+  // S1
+  if(vis('s1',t,0,4.6,.2,.3)){const k=eo(seg(t,.2,1.8));$('s1n').textContent=Math.round(40*k)+'%';$('s1n').style.transform=`scale(${.7+.3*eb(seg(t,.2,.8))})`;$('s1t').style.opacity=seg(t,1.6,2.2);$('s1t').style.transform=`translateY(${(1-eo(seg(t,1.6,2.2)))*30}px)`}
+  // S2 + S3 flood
+  if(vis('s2',t,4.6,12.2,.1,.35)){const lt=t-4.6;
+    FL.forEach((f,i)=>{const e=$('f'+i);const p=cl((lt-f.d*.9)/.9);const g=ei(p);const x=f.x*(W-u*24);const yEnd=H*(.15+f.h*.8);const y=-80+(yEnd+80)*g+ (p>=1?Math.sin(lt*2+i)*2:0);e.style.transform=`translate(${x}px,${y}px) rotate(${f.r*g}deg)`;e.style.opacity=p>0?1:0;});
+    const b=seg(lt,1.4,1.8);$('s2b').style.opacity=b*(1-seg(lt,4.2,4.5));$('s2t').style.transform=`scale(${.85+.15*eb(b)})`;
+    const s=seg(lt,4.6,4.85);const st=$('s3s');st.style.opacity=s;st.style.transform=`translate(-50%,-50%) rotate(-8deg) scale(${2.4-1.4*eo(s)})`;st.style.background=`rgba(11,14,31,${.85*s})`;
+    $('s3b').style.opacity=seg(lt,5.2,5.6);flood.style.filter=`saturate(${1-.7*seg(lt,4.6,5)}) brightness(${1-.4*seg(lt,4.6,5)})`}
+  // S4 bouncer, circle wipe
+  if(vis('s4',t,12,15.2,.01,.2)){const lt=t-12;const r=eo(seg(lt,0,.5))*Math.hypot(W,H);$('s4').style.clipPath=`circle(${r}px at 50% 50%)`;
+    ['w1','w2','w3','w4','w5'].forEach((w,i)=>{const p=seg(lt,.45+i*.22,.65+i*.22);const e=$(w);e.style.opacity=p;e.style.display='inline-block';e.style.transform=`translateY(${(1-eb(p))*40}px) scale(${i===4?1+.12*Math.sin(Math.PI*seg(lt,1.6,2.1)):1})`;e.style.color=i===4?'#ffe14a':'#fff'})}
+  // S5 route + gauntlet
+  if(vis('s5',t,15,25.2,.15,.3)){const lt=t-15;
+    const names=P?[['Q','Quest'],['C','Claim'],['G','Gauntlet'],['M','Review'],['✓','Record']]:[['R','Roadmap'],['Q','Quest'],['C','Claim'],['A','Run'],['G','Gauntlet'],['M','Review'],['✓','Record']];
+    const gi=names.findIndex(n=>n[0]==='G');const y=H*(P?.42:.5),x0=W*.1,x1=W*.9;const sx=i=>x0+(x1-x0)*i/(names.length-1);
+    const rail=$('rail');const rp=eo(seg(lt,.2,1.2));rail.style.left=x0+'px';rail.style.top=(y-u*.5)+'px';rail.style.width=((x1-x0)*rp)+'px';
+    const st=$('stations');if(st.dataset.n!==String(names.length)){st.dataset.n=names.length;st.innerHTML=names.map((n,i)=>`<div class="dot" id="d${i}">${n[0]}</div><div class="lbl" id="l${i}">${n[1]}</div>`).join('')}
+    names.forEach((n,i)=>{const p=seg(lt,.3+i*.12,.6+i*.12);const d=$('d'+i),l=$('l'+i);d.style.left=sx(i)+'px';d.style.top=y+'px';d.style.transform=`scale(${eb(p)})`;d.style.background=i===gi?'#e23a1a':'#2a3cf5';l.style.left=sx(i)+'px';l.style.top=(y+u*4.4)+'px';l.style.opacity=p});
+    $('s5h').style.opacity=seg(lt,.1,.6);
+    const gx=sx(gi);
+    STREAM.forEach((s,i)=>{const e=$('q'+i);const a=1.8+s.d,p=seg(lt,a,a+1.1),q=seg(lt,a+1.1,a+1.9);const sx0=-u*22,gate=gx-u*21;let x=sx0+(gate-sx0)*eo(p),yy=y-u*9+s.dy*u*5,rot=0;if(q>0){x=gate-q*u*8;yy+=ei(q)*H*.7;rot=-40*q}e.style.transform=`translate(${x}px,${yy}px) rotate(${rot}deg)`;e.style.opacity=p>0?1-seg(q,.5,1):0;e.style.borderColor=q>0?'#e23a1a':'#3a2030'});
+    const w=$('win');const wp=seg(lt,6,8.2);const wx=sx(0)+(sx(names.length-2)-sx(0))*eo(wp);w.style.transform=`translate(${wx-u*15}px,${y-u*14}px)`;w.style.opacity=seg(lt,5.6,6);
+    const f=$('fin');const fp=seg(lt,8.2,8.45);f.style.opacity=fp;f.style.transform=`translate(${wx+u*3}px,${y-u*21}px) rotate(-8deg) scale(${2-eo(fp)})`;
+    const c=eo(seg(lt,2,8.5));$('cntn').textContent=Math.round(83*c)+'%';$('cnt').style.opacity=seg(lt,1.8,2.2);$('cnt').style.bottom=P?'14%':'7%'}
+  // S6 terminal
+  if(vis('s6',t,25,30.8,.2,.3)){const lt=t-25;$('s6h').style.opacity=seg(lt,.1,.5);const n=Math.floor(TERMLEN*seg(lt,.7,4.4));let left=n,h='';for(const [c,s] of TERM){if(left<=0)break;const piece=s.slice(0,left);left-=s.length;h+=c?`<span class="${c}">${piece}</span>`:piece}const cur=(Math.floor(lt*3)%2)?'█':' ';const term=$('term');term.innerHTML=h+cur;const tw=term.offsetWidth,th=term.offsetHeight;term.style.left=((W-tw)/2)+'px';term.style.top=(H*(P?.42:.4))+'px'}
+  // S7 passport
+  if(vis('s7',t,30.8,35.4,.2,.3)){const lt=t-30.8;PASS.forEach((p,i)=>{const e=$('p'+i);const k=seg(lt,.5+i*.45,.75+i*.45);const cx=P?W/2:W*(.3+.2*i),cy=P?H*(.3+.2*i)+u*6:H*.52;e.style.left=cx+'px';e.style.top=cy+'px';e.style.opacity=k;e.style.transform=`rotate(${(i-1)*8}deg) scale(${2.2-1.2*eo(k)})`})}
+  // S8 end
+  if(vis('s8',t,35.4,40,.2,.01)){const lt=t-35.4;[['e1',.1],['e2',.6],['e3',1.4],['e4',1.9]].forEach(([id,a])=>{const p=seg(lt,a,a+.35);const e=$(id);e.style.opacity=p;e.style.transform=`translateY(${(1-eb(p))*36}px)`})}
+}
+window.seek=render;
+window.TRAILER_DURATION=D;
+if(!location.search.includes('render')){const t0=performance.now();const loop=()=>{render(((performance.now()-t0)/1000)%D);requestAnimationFrame(loop)};document.fonts.ready.then(loop)}
+}
+</script>
+</body>
+</html>
