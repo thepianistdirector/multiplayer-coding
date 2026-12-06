@@ -17,6 +17,7 @@ Working rules Lucas set — follow them every session:
 
 Starting point:
 - Base new work on `origin/main` (the old session branch is 215 commits behind). Do not discard Lucas's work; check for unpushed work first.
-- Do not commit, push, open PRs, merge or deploy without Lucas's explicit authorization for that exact action (AGENTS.md).
-- Don't start implementation until Lucas answers the section 14 decisions that affect it: thesis, copy/ToS stance, Stripe Connect instead of Lemon Squeezy, Teams priority, Talent, visual direction, and executing F0/F1 on `main`. Ask for the list and repos of his ~20 seed projects.
+- Do not commit, push, open PRs, merge or deploy without Lucas's explicit authorization for that exact action (AGENTS.md). Commit + push to the session branch was authorized on 2026-12-06; PR, merge and deploy were not.
+- Lucas answered most section 14 decisions (see memory.md, round 2): inference-only Fuel, war-on-slop tone, OSS first then Pro + Talent in ~1 week and Teams in 3–4 weeks, Ticket & Stamp approved, proceed on `main`. Still open: payment provider, Pro price/contents, partner list — ask before touching pricing or checkout.
+- Branch `ccr-606d4fc3-hikzu8` already merges `origin/main` and carries the F1 start: re-theme, new landing, trailer, seed data in `docs/rethink/seed/`. Next safe packet: the quest board (explore → quests with criteria/proof/fence), then the seed import into a task-specific fixture, then Gauntlet checks.
 - Keep the ToS boundary: the official agent binary and the user's own login only; Tanduna never touches AI credentials, dispatches to subscriptions or pays for usage.

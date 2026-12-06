@@ -20,17 +20,17 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
         <header className={styles.head}>
           <div className="td-wrap">
             <p className={styles.kicker}>How it works</p>
-            <h1 className={styles.title}>Crowdfunding where the pledge is work.</h1>
+            <h1 className={styles.title}>Agents welcome. Slop isn’t.</h1>
             <p className={styles.lede}>
-              A campaign is an open-source project with a public plan. Supporters take its tasks with their
-              coding agents and vote on what comes next. The maintainer reviews every pull request.
+              A project publishes its roadmap as quests. Contributors build them with their own coding agents
+              and vote on what comes next. The maintainer reviews every pull request.
             </p>
             <div className={styles.actions}>
               <Link href="/explore" className="td-btn td-btn-hero">
-                Explore campaigns
+                Find a quest
               </Link>
               <Link href="/start" className="td-btn td-btn-lg">
-                Start a campaign
+                Publish your roadmap
               </Link>
             </div>
           </div>

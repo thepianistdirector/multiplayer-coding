@@ -99,7 +99,7 @@ const TERM=[['d','$ '],['','tanduna run MF-041\n'],['p','✓ '],['','claude · y
 const TERMLEN=TERM.reduce((a,x)=>a+x[1].length,0);
 function vis(id,t,a,b,fi=.25,fo=.25){const o=Math.min(seg(t,a,a+fi),1-seg(t,b-fo,b));$(id).style.opacity=(t<a||t>b)?0:o;return t>=a&&t<=b}
 function render(t){
-  const W=innerWidth,H=innerHeight,u=Math.min(W/100,H/100*1.78)*(portrait()?1:1),P=portrait();
+  const W=innerWidth,H=innerHeight,P=portrait(),u=P?Math.min(1.7*W/100,H/100):Math.min(W/100,H/100*1.78);
   // S1
   if(vis('s1',t,0,4.6,.2,.3)){const k=eo(seg(t,.2,1.8));$('s1n').textContent=Math.round(40*k)+'%';$('s1n').style.transform=`scale(${.7+.3*eb(seg(t,.2,.8))})`;$('s1t').style.opacity=seg(t,1.6,2.2);$('s1t').style.transform=`translateY(${(1-eo(seg(t,1.6,2.2)))*30}px)`}
   // S2 + S3 flood
@@ -120,9 +120,9 @@ function render(t){
     names.forEach((n,i)=>{const p=seg(lt,.3+i*.12,.6+i*.12);const d=$('d'+i),l=$('l'+i);d.style.left=sx(i)+'px';d.style.top=y+'px';d.style.transform=`scale(${eb(p)})`;d.style.background=i===gi?'#e23a1a':'#2a3cf5';l.style.left=sx(i)+'px';l.style.top=(y+u*4.4)+'px';l.style.opacity=p});
     $('s5h').style.opacity=seg(lt,.1,.6);
     const gx=sx(gi);
-    STREAM.forEach((s,i)=>{const e=$('q'+i);const a=1.8+s.d,p=seg(lt,a,a+1.1),q=seg(lt,a+1.1,a+1.9);const sx0=-u*22,gate=gx-u*21;let x=sx0+(gate-sx0)*eo(p),yy=y-u*9+s.dy*u*5,rot=0;if(q>0){x=gate-q*u*8;yy+=ei(q)*H*.7;rot=-40*q}e.style.transform=`translate(${x}px,${yy}px) rotate(${rot}deg)`;e.style.opacity=p>0?1-seg(q,.5,1):0;e.style.borderColor=q>0?'#e23a1a':'#3a2030'});
-    const w=$('win');const wp=seg(lt,6,8.2);const wx=sx(0)+(sx(names.length-2)-sx(0))*eo(wp);w.style.transform=`translate(${wx-u*15}px,${y-u*14}px)`;w.style.opacity=seg(lt,5.6,6);
-    const f=$('fin');const fp=seg(lt,8.2,8.45);f.style.opacity=fp;f.style.transform=`translate(${wx+u*3}px,${y-u*21}px) rotate(-8deg) scale(${2-eo(fp)})`;
+    STREAM.forEach((s,i)=>{const e=$('q'+i);const a=1.8+s.d,p=seg(lt,a,a+1.1),q=seg(lt,a+1.1,a+1.9);const sx0=-u*22,gate=gx-u*21;let x=sx0+(gate-sx0)*eo(p),yy=y-u*9+s.dy*u*5,rot=0;if(q>0){x=gate-q*u*8;yy+=ei(q)*H*.7;rot=-40*q}e.style.transform=`translate(${x}px,${yy}px) rotate(${rot}deg)`;e.style.opacity=p>0?1-seg(q,.15,.55):0;e.style.borderColor=q>0?'#e23a1a':'#3a2030'});
+    const w=$('win');const wp=seg(lt,6,8.2);const wEnd=P?W/2:(sx(gi)+sx(gi+1))/2;const wx=sx(0)+(wEnd-sx(0))*eo(wp);w.style.transform=`translate(${wx-u*15}px,${P?y+u*9:y-u*13}px)`;w.style.opacity=seg(lt,5.6,6);
+    const f=$('fin');const fp=seg(lt,8.2,8.45);f.style.opacity=fp;f.style.transform=`translate(${wx-u*2}px,${P?y+u*14:y-u*8}px) rotate(-8deg) scale(${2-eo(fp)})`;
     const c=eo(seg(lt,2,8.5));$('cntn').textContent=Math.round(83*c)+'%';$('cnt').style.opacity=seg(lt,1.8,2.2);$('cnt').style.bottom=P?'14%':'7%'}
   // S6 terminal
   if(vis('s6',t,25,30.8,.2,.3)){const lt=t-25;$('s6h').style.opacity=seg(lt,.1,.5);const n=Math.floor(TERMLEN*seg(lt,.7,4.4));let left=n,h='';for(const [c,s] of TERM){if(left<=0)break;const piece=s.slice(0,left);left-=s.length;h+=c?`<span class="${c}">${piece}</span>`:piece}const cur=(Math.floor(lt*3)%2)?'█':' ';const term=$('term');term.innerHTML=h+cur;const tw=term.offsetWidth,th=term.offsetHeight;term.style.left=((W-tw)/2)+'px';term.style.top=(H*(P?.42:.4))+'px'}

@@ -2,6 +2,16 @@
 
 Append-only learnings from working sessions: wins, mistakes and decisions with their why. Newest first.
 
+## 2026-12-06 (night) · F1 slice started on the real app + trailer rendered
+
+- **Shipped to the branch:** Ticket & Stamp tokens in `apps/web/app/globals.css` (same token names, new values, so every route re-themes at once), Archivo/Inter/JetBrains Mono via next/font in `layout.tsx`, a new landing (war-on-slop hero, the 7-station route, inference-only backing, "The roadmap decides. Not the loudest PR."), "Publish your roadmap" instead of "Start a campaign", and the How it works hero. Why: tokens were the contract almost every component paints with (only cover scrims hard-code dark), so a token-level swap gave the whole app the new look with zero component rewrites.
+- **Honesty rule applied:** stations and backer forms that do not run yet (Gauntlet, Record, Fuel line, Partner credits, Autopilot) carry "Soon". The hero line "We built the bouncer" is aspirational until the Gauntlet exists; re-check before a public launch claim.
+- **Evidence:** web Vitest 127 files / 1,355 tests pass; eslint and prettier clean on changed files; `next build` passes (fonts fetched at build); rendered at 1440 and 390 on /, /explore, /p/neon-colony, /how-it-works, /pricing, /auth/sign-in with no console errors and no horizontal overflow; token pairs meet WCAG AA (lowest 4.68:1). Not tested: Playwright e2e suite, keyboard walk-through, screen reader.
+- **Decision:** did not import the 20 seed projects into the file fixture. Why: production already shows Lucas's prepared projects from live data (`PREPARED_CAMPAIGN_SLUGS`), and changing the fixture would rewrite many test expectations. The extracted data lives in `docs/rethink/seed/seed-projects.json` (20 projects, 128 quests, sizes inferred) for a later import packet.
+- **Trailer:** `docs/rethink/trailer/tanduna-trailer-16x9.mp4` and `-9x16.mp4` (40 s, H.264 + AAC, synthesized audio, no paid credits). Mistake fixed: the finalist ticket covered the headline (16:9) and clipped (9:16) because the JS unit didn't match the CSS portrait unit; JS now uses the same `--u` formula. Lesson: when JS positions elements sized by CSS vars, derive both from one formula.
+- **Gotchas:** root `package.json` is `"type":"module"`, so Node scripts using `require` must be `.cjs`. Running `next build` while `next dev` runs on the same `.next` can break the dev server; stop dev first.
+- **Still pending (Lucas):** subscription payment provider, Pro price/contents (the pricing page still shows the old $25 creator plan and "campaigns" wording), partner list.
+
 ## 2026-12-06 (later) · Decisions round 2
 
 - **No USD for tasks or projects. Ever.** Backers contribute inference only: their local agent (Run/Autopilot), a capped key (OpenRouter/provider) used by Tanduna-hosted runners for claimed quests, or partner inference credits. Why: Lucas wants the community to give capacity, not money; this also removes money-transmission risk and bounty-swarm incentives. Money exists only in Pro/Teams/Talent subscriptions and partner deals. "Sign in with ChatGPT" plan route was not selected.

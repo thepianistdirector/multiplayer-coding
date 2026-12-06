@@ -3,49 +3,51 @@
 @tailwind utilities;
 
 /*
- * Tanduna visual system, rebuilt from the selected reference (Linear, March 2026
- * interface) on 2026-09-04.
+ * Tanduna visual system: "Ticket & Stamp" (rethink of 2026-12-06,
+ * docs/rethink/2026-12-06-tanduna-first-principles.md section 10).
  *
- * Token names are the pre-existing contract that every route paints with; the values
- * are new. Canvas is near-black (#08090a), content sits on a slightly lifted panel,
- * type is a single sans-serif stack that uses fonts already on the machine, and the
- * one accent is a restrained mint used for focus, selection and the primary control
- * inside the workspace. No serif, no amber, no uppercase mono captions.
- *
- * Reference proportions this file encodes: 64px/64px hero at weight 510 with
- * -0.022em tracking on a 1344px container with 32px side padding; 28px sidebar rows
- * at 13px with 8px icon gap, 7px side padding and 8px radius; 12px/14px group
- * captions; 20px/26.6px content title; 40px location and view bars; rounded content
- * panel inset inside the app frame.
+ * Token names are the pre-existing contract every route paints with; the values
+ * changed. Canvas is warm paper, content sits on white "tickets" with ink borders,
+ * the one accent is cobalt (focus, selection, primary control), stamp red marks a
+ * verdict (bounced, finalist, merged) and highlighter yellow marks Fuel only.
+ * Display type is Archivo (wide, heavy), body Inter, data JetBrains Mono; the font
+ * variables come from next/font in app/layout.tsx.
  */
 :root {
-  --bg-canvas: #08090a;
-  --bg-rail: #0b0c0d;
-  --bg-sidebar: #08090a;
-  --bg-surface: #0f1011;
-  --bg-elevated: #161719;
-  --bg-hover: #1c1d21;
-  --border-subtle: #1f2023;
-  --border-strong: #2e3035;
-  --text-primary: #f7f8f8;
-  --text-body: #c9ccd1;
-  --text-secondary: #9ca0a8;
-  --text-muted: #7c828c;
-  --accent-primary: #4cc9a2;
-  --accent-primary-hover: #62d5b1;
-  --accent-secondary: #7fd9bf;
-  --accent-ink: #06120e;
-  --accent-soft: rgba(76, 201, 162, 0.12);
-  --success: #4cc38a;
-  --warning: #e8b33c;
-  --danger: #ef6461;
-  --info: #6e9bff;
-  --focus-ring: #7fd9bf;
+  color-scheme: light;
+  --bg-canvas: #f4f1ea;
+  --bg-rail: #ece8de;
+  --bg-sidebar: #efebe2;
+  --bg-surface: #ffffff;
+  --bg-elevated: #fbfaf6;
+  --bg-hover: #ebe6da;
+  --border-subtle: #e0dacb;
+  --border-strong: #c9c1ad;
+  --text-primary: #0b0e1f;
+  --text-body: #2b2f45;
+  --text-secondary: #4d5370;
+  --text-muted: #5f647c;
+  --accent-primary: #2a3cf5;
+  --accent-primary-hover: #1d2ed8;
+  --accent-secondary: #2a3cf5;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(42, 60, 245, 0.1);
+  --stamp: #e23a1a;
+  --stamp-ink: #c22f12;
+  --highlight: #ffe14a;
+  --ticket-shadow: 0 3px 0 rgba(11, 14, 31, 0.9);
+  --success: #12804a;
+  --warning: #9a5a00;
+  --danger: #c22f12;
+  --info: #2a3cf5;
+  --focus-ring: #2a3cf5;
   --font-sans:
-    'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI',
-    Roboto, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    var(--font-inter, 'Inter Variable'), Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-display: var(--font-archivo, Archivo), var(--font-sans);
   --font-serif: var(--font-sans);
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --font-mono:
+    var(--font-jetbrains, 'JetBrains Mono'), ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 }
 
 html,
@@ -64,8 +66,9 @@ body {
 h1,
 h2,
 h3 {
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
 
@@ -75,7 +78,7 @@ h3 {
 }
 
 ::selection {
-  background: rgba(76, 201, 162, 0.28);
+  background: rgba(42, 60, 245, 0.2);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -153,7 +156,7 @@ h3 {
     top: 0;
     z-index: 40;
     height: 64px;
-    background: rgba(8, 9, 10, 0.86);
+    background: rgba(244, 241, 234, 0.9);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border-bottom: 1px solid var(--border-subtle);
@@ -296,8 +299,8 @@ h3 {
     border-radius: 12px;
     background: var(--bg-canvas);
     box-shadow:
-      0 40px 100px -24px rgba(0, 0, 0, 0.75),
-      0 0 0 1px rgba(255, 255, 255, 0.02);
+      0 30px 70px -40px rgba(11, 14, 31, 0.35),
+      0 0 0 1px rgba(11, 14, 31, 0.025);
     overflow: hidden;
   }
   .td-showcase-caption {
@@ -419,7 +422,7 @@ h3 {
     padding: 10px 12px;
     border: 1px solid var(--border-subtle);
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(11, 14, 31, 0.025);
     min-width: 0;
   }
   .td-mini-fact {
@@ -462,7 +465,7 @@ h3 {
     margin: 0;
     font-size: clamp(28px, 3.4vw, 48px);
     line-height: 1.05;
-    font-weight: 510;
+    font-weight: 800;
     letter-spacing: -0.022em;
     max-width: 18ch;
     text-wrap: balance;
@@ -525,8 +528,8 @@ h3 {
     border-radius: 12px;
     background: var(--bg-surface);
     box-shadow:
-      0 30px 80px -30px rgba(0, 0, 0, 0.7),
-      0 0 0 1px rgba(255, 255, 255, 0.02);
+      0 24px 60px -36px rgba(11, 14, 31, 0.3),
+      0 0 0 1px rgba(11, 14, 31, 0.025);
     overflow: hidden;
     min-width: 0;
   }
@@ -751,7 +754,7 @@ h3 {
   }
   .td-nav-link[aria-current='page'],
   .td-nav-link[data-active='true'] {
-    background: rgba(255, 255, 255, 0.07);
+    background: rgba(11, 14, 31, 0.07);
     color: var(--text-primary);
   }
   .td-nav-label {
@@ -816,7 +819,7 @@ h3 {
     padding: 6px 7px 8px;
     margin-bottom: 2px;
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.03);
+    background: rgba(11, 14, 31, 0.025);
     min-width: 0;
   }
   .td-side-project-name {
@@ -1372,7 +1375,7 @@ h3 {
     padding: 0 8px;
     margin: 0 -8px 4px;
     border-radius: 6px;
-    background: rgba(255, 255, 255, 0.03);
+    background: rgba(11, 14, 31, 0.025);
   }
   .td-group-head h2,
   .td-section-head h2 {
@@ -1499,7 +1502,7 @@ h3 {
     font-size: 15px;
   }
   .td-btn-hero:hover {
-    background: #e4e6e8;
+    background: #262b4a;
   }
   .td-btn-ghost {
     background: transparent;
@@ -1633,7 +1636,7 @@ h3 {
     padding: 10px 12px;
     border: 1px solid var(--border-strong);
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(11, 14, 31, 0.025);
     cursor: pointer;
     min-width: 0;
   }
@@ -1732,7 +1735,7 @@ h3 {
   .td-box {
     border: 1px solid var(--border-subtle);
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(11, 14, 31, 0.025);
     padding: 14px;
     min-width: 0;
   }
@@ -1776,7 +1779,7 @@ h3 {
     border-color: rgba(76, 195, 138, 0.5);
   }
   .td-notice[data-tone='accent'] {
-    border-color: rgba(76, 201, 162, 0.5);
+    border-color: rgba(42, 60, 245, 0.5);
   }
   .td-notice a {
     color: var(--accent-secondary);
@@ -1831,7 +1834,7 @@ h3 {
     padding: 8px 12px;
     border: 1px solid var(--border-subtle);
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(11, 14, 31, 0.025);
     font-size: 12.5px;
     line-height: 1.45;
     color: var(--text-secondary);
@@ -1975,7 +1978,7 @@ h3 {
     padding: 12px 14px;
     border: 1px solid var(--border-subtle);
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(11, 14, 31, 0.025);
     min-width: 0;
   }
   .td-option:has(input:checked) {
@@ -2207,7 +2210,7 @@ h3 {
     padding: 8px 8px 16px;
     background: var(--bg-canvas);
     border-bottom: 1px solid var(--border-subtle);
-    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 18px 40px -12px rgba(11, 14, 31, 0.25);
   }
   .td-menu-inline {
     padding: 6px 0 0;
@@ -2313,7 +2316,7 @@ h3 {
   .td-power {
     border: 1px solid var(--border-strong);
     border-radius: 8px;
-    background: linear-gradient(180deg, rgba(76, 201, 162, 0.08), rgba(255, 255, 255, 0.02) 60%);
+    background: linear-gradient(180deg, rgba(42, 60, 245, 0.06), rgba(11, 14, 31, 0.025) 60%);
     padding: 14px;
     min-width: 0;
     display: grid;
@@ -2323,7 +2326,7 @@ h3 {
   .td-power[data-state='not-member'],
   .td-power[data-state='role-excluded'],
   .td-power[data-state='not-in-roster'] {
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(11, 14, 31, 0.025);
     border-color: var(--border-subtle);
   }
   .td-power-head {
@@ -2481,7 +2484,7 @@ h3 {
     padding: 0 7px;
     border-radius: 6px;
     border: 1px solid var(--border-subtle);
-    background: rgba(255, 255, 255, 0.03);
+    background: rgba(11, 14, 31, 0.025);
     font-size: 11.5px;
     color: var(--text-secondary);
     white-space: nowrap;
@@ -2506,7 +2509,7 @@ h3 {
     padding: 8px 10px;
     border: 1px solid var(--border-subtle);
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(11, 14, 31, 0.025);
   }
   .td-model-name {
     display: inline-flex;
@@ -2530,7 +2533,7 @@ h3 {
     padding: 10px 12px;
     border: 1px solid var(--border-subtle);
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(11, 14, 31, 0.025);
   }
   .td-claim[data-mine='true'] {
     border-color: var(--accent-primary);
@@ -2637,7 +2640,7 @@ h3 {
 .td-history-nav-count {
   margin-left: auto;
   flex: none;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(11, 14, 31, 0.08);
   color: var(--text-primary);
 }
 .td-history-list {
@@ -2661,7 +2664,7 @@ h3 {
   content: '';
   flex: 1 1 auto;
   height: 1px;
-  background: rgba(76, 201, 162, 0.5);
+  background: rgba(42, 60, 245, 0.5);
 }
 .td-history-marker:focus-visible {
   outline: 2px solid var(--focus-ring);

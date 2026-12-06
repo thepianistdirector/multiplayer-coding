@@ -40,7 +40,7 @@ export function GlobalLinks({ viewer }: { viewer: Viewer }) {
       </NavLink>
       <NavLink href="/start" className="td-nav-link">
         <Icon name="compose" />
-        <span className="td-nav-label">Start a campaign</span>
+        <span className="td-nav-label">Publish your roadmap</span>
       </NavLink>
       <NavLink href="/docs" className="td-nav-link">
         <Icon name="info" />
@@ -139,7 +139,7 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
               How it works
             </NavLink>
             <NavLink href="/start" className="td-sitelink">
-              Start a campaign
+              Publish your roadmap
             </NavLink>
             <NavLink href="/docs" className="td-sitelink">
               Docs
@@ -187,13 +187,13 @@ export function SiteFooter({ viewer }: { viewer: Viewer }) {
             <Mark size={18} tone="mono" />
             <span className="font-semibold text-[var(--text-primary)]">Tanduna</span>
           </p>
-          <p>Crowdfunding for open source, paid in work.</p>
+          <p>Agents welcome. Slop isn’t.</p>
           <p>© 2026 Tanduna · Public beta</p>
         </div>
         <nav aria-label="Footer" className="td-footer-links">
           <Link href="/explore">Explore</Link>
           <Link href="/how-it-works">How it works</Link>
-          <Link href="/start">Start a campaign</Link>
+          <Link href="/start">Publish your roadmap</Link>
           <Link href="/pricing">Pricing</Link>
           <Link href="/docs">Docs</Link>
           {viewer ? (

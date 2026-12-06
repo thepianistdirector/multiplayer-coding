@@ -40,11 +40,11 @@ td:first-child{font-weight:600}
 @media(max-width:640px){.route{grid-template-columns:minmax(0,1fr);gap:12px;padding:20px}.route::before{left:46px;right:auto;top:30px;bottom:30px;width:5px;height:auto}.stn{grid-template-columns:56px minmax(0,1fr);justify-items:start;text-align:left;column-gap:14px}.stn .dot{grid-row:span 2}table{font-size:14px}}
 </style></head><body><main>
 <h1>Tanduna, repensado desde primeros principios</h1>
-<p><strong>Estado:</strong> propuesta para decidir · 6 de diciembre de 2026 · preparado por Claude a partir de la entrevista con Lucas.
-<strong>Prototipo:</strong> <a href="https://claude.ai/artifact/KpCjStN3NSNGZPM2MFFC92">abrir el prototipo</a> · en el repo: <code>docs/rethink/prototype/index.html</code> (en inglés, clickeable, con datos de ejemplo).</p><nav class="scroll secnav"><a href="#en-30-segundos">En 30 segundos</a><a href="#1-primeros-principios">Primeros principios</a><a href="#2-la-tesis-y-el-posicionamiento">La tesis y el posicionamient</a><a href="#3-el-recorrido-nico">El recorrido único</a><a href="#4-anti-slop-por-construccin">Anti-slop por construcción</a><a href="#5-las-tres-formas-de-aportar">Las tres formas de aportar</a><a href="#6-reputacin-poder-y-juego">Reputación, poder y juego</a><a href="#7-modelo-de-negocio">Modelo de negocio</a><a href="#8-arranque-en-fro-desde-cero">Arranque en frío (desde cero</a><a href="#9-riesgos">Riesgos</a><a href="#10-ui-diagnstico-y-nueva-direccin">UI: diagnóstico y nueva dire</a><a href="#11-qu-se-reutiliza-del-cdigo-actual">Qué se reutiliza del código </a><a href="#12-plan-de-ejecucin">Plan de ejecución</a><a href="#13-mtricas">Métricas</a><a href="#14-decisiones-que-necesito-de-vos">Decisiones que necesito de v</a><a href="#fuentes">Fuentes</a></nav>
+<p><strong>Estado:</strong> v2, decisiones de Lucas incorporadas (ver sección 14) · 6 de diciembre de 2026 · preparado por Claude a partir de la entrevista con Lucas.
+<strong>Prototipo:</strong> [abrir el prototipo] · <strong>Tráiler:</strong> <code>docs/rethink/trailer/</code>(https://claude.ai/artifact/KpCjStN3NSNGZPM2MFFC92) · en el repo: <code>docs/rethink/prototype/index.html</code> (en inglés, clickeable, con datos de ejemplo).</p><nav class="scroll secnav"><a href="#en-30-segundos">En 30 segundos</a><a href="#1-primeros-principios">Primeros principios</a><a href="#2-la-tesis-y-el-posicionamiento">La tesis y el posicionamient</a><a href="#3-el-recorrido-nico">El recorrido único</a><a href="#4-anti-slop-por-construccin">Anti-slop por construcción</a><a href="#5-las-tres-formas-de-aportar">Las tres formas de aportar</a><a href="#6-reputacin-poder-y-juego">Reputación, poder y juego</a><a href="#7-modelo-de-negocio">Modelo de negocio</a><a href="#8-arranque-en-fro-desde-cero">Arranque en frío (desde cero</a><a href="#9-riesgos">Riesgos</a><a href="#10-ui-diagnstico-y-nueva-direccin">UI: diagnóstico y nueva dire</a><a href="#11-qu-se-reutiliza-del-cdigo-actual">Qué se reutiliza del código </a><a href="#12-plan-de-ejecucin">Plan de ejecución</a><a href="#13-mtricas">Métricas</a><a href="#14-decisiones">Decisiones</a><a href="#fuentes">Fuentes</a></nav>
 <figure class="route" aria-label="Recorrido único de una contribución"><div class="stn"><div class="dot">R</div><b>Roadmap</b><span>el proyecto decide</span></div><div class="stn"><div class="dot">Q</div><b>Quest</b><span>spec aceptada</span></div><div class="stn"><div class="dot">C</div><b>Claim</b><span>uno, con lease</span></div><div class="stn"><div class="dot">A</div><b>Run</b><span>tu agente, tu login</span></div><div class="stn key"><div class="dot">G</div><b>Gauntlet</b><span>83% se frena acá</span></div><div class="stn"><div class="dot">M</div><b>Review</b><span>solo finalistas</span></div><div class="stn"><div class="dot">✓</div><b>Record</b><span>vivo a 30 días</span></div></figure><h2 id="en-30-segundos">En 30 segundos</h2>
 <p><strong>Tesis.</strong> Los agentes abaratan muchísimo la escritura de código. Lo escaso ahora es la atención del maintainer y la dirección del proyecto. Tanduna deja de ser "otra plataforma de crowdfunding con tareas" y pasa a ser <strong>la capa de admisión del open source hecho con agentes</strong>. Entra solo trabajo que el proyecto pidió, hecho por gente de confianza y ya verificado por gates automáticos, al ritmo que el maintainer puede revisar.</p>
-<p><strong>La frase:</strong> <em>Pagá por review, no por pull requests.</em></p>
+<p><strong>La frase:</strong> <em>Agents welcome. Slop isn't.</em> Y el enemigo es explícito: el slop está matando al open source, y Tanduna es el patovica.</p>
 <p><strong>Qué cambia respecto de hoy:</strong></p>
 <div class="scroll"><table>
 <thead>
@@ -60,7 +60,7 @@ td:first-child{font-weight:600}
 </tr>
 <tr>
 <td>"Back open source with your agents" (crowdfunding)</td>
-<td>"Lend your agent to open source" (contribución verificada)</td>
+<td>"AI slop is killing open source. We built the bouncer." (guerra contra el slop)</td>
 </tr>
 <tr>
 <td>El maintainer revisa todo lo que llega</td>
@@ -71,8 +71,8 @@ td:first-child{font-weight:600}
 <td><strong>Record</strong>: reputación que solo sube con resultados (mergeado y vivo a 30 días)</td>
 </tr>
 <tr>
-<td>La plata no tenía un mecanismo concreto</td>
-<td><strong>Fuel</strong>: plata para recompensas de quests ya aceptadas, review y cómputo; nunca bounties abiertos</td>
+<td>Capacidad expresada como "dólares equivalentes de API"</td>
+<td><strong>Fuel = solo inferencia</strong>: tu agente local, tu key con tope, o créditos de partners. <strong>Nunca USD para tareas o proyectos</strong></td>
 </tr>
 <tr>
 <td>UI tipo clon de Linear, con muchos estados vacíos y mucha explicación</td>
@@ -80,7 +80,7 @@ td:first-child{font-weight:600}
 </tr>
 </tbody>
 </table></div>
-<p><strong>Las decisiones que necesito de vos están en la sección 14.</strong></p>
+<p><strong>Las decisiones tomadas y las pendientes están en la sección 14.</strong></p>
 <hr />
 <h2 id="1-primeros-principios">1. Primeros principios</h2>
 <p>Son seis verdades de base. Todo lo demás se deriva de ellas.</p>
@@ -97,16 +97,18 @@ td:first-child{font-weight:600}
 <ul>
 <li>Los <strong>maintainers</strong> publican specs ya aceptadas, derivadas de su roadmap.</li>
 <li>Los <strong>contributors</strong> de confianza toman una a la vez y la resuelven con su propio agente, en su propia máquina.</li>
-<li>Los <strong>backers</strong> financian review y cómputo para trabajo ya aceptado.</li>
+<li>Los <strong>backers</strong> aportan inferencia (su agente, su key con tope o créditos de partners) a trabajo ya aceptado. Nunca dólares.</li>
 <li>La <strong>reputación</strong> solo se genera con resultados verificados en GitHub, y es portable como un CV.</li>
 </ul>
 <p>Hoy nadie combina estas cuatro piezas. Algora y Opire son bounties sueltos, Polar se volvió un merchant of record y Gitcoin financia rondas. Ninguno controla la admisión.</p>
-<p><strong>Opciones de tagline</strong> (el nombre Tanduna se mantiene):</p>
+<p><strong>Tono (decidido): guerra contra el slop.</strong> Se nombra al enemigo, no a marcas ni a proveedores.</p>
 <ul>
-<li><strong>Lend your agent to open source.</strong> Mi recomendación para el héroe: es corta, concreta, para devs, y es la que puse en el prototipo.</li>
-<li><em>Pay for review, not for pull requests.</em> Para maintainers y backers.</li>
-<li><em>Your agent. Their roadmap. Zero slop.</em></li>
-<li><em>Give your ideas a team</em>: queda como línea secundaria para creadores de ideas.</li>
+<li>Héroe: <strong>AI slop is killing open source. We built the bouncer.</strong></li>
+<li>Línea de marca: <strong>Agents welcome. Slop isn't.</strong></li>
+<li>Para contributors: <em>Your agent. Their roadmap. Zero slop.</em></li>
+<li>Para maintainers: <em>Only finalists reach you.</em></li>
+<li>Para compartir en X: <em>My agent shipped 3 open-source quests last night. 0 slop.</em> (Night report) y <em>83% of agent PRs never reached the maintainer. That's the point.</em> (dato del proyecto).</li>
+<li><em>Give your ideas a team</em> queda como línea secundaria para creadores de ideas.</li>
 </ul>
 <h2 id="3-el-recorrido-nico">3. El recorrido único</h2>
 <p>Todo contributor, humano o agente, pasa por las mismas siete estaciones:</p>
@@ -174,7 +176,7 @@ td:first-child{font-weight:600}
 <li>modo (Claim o Race);</li>
 <li>tier requerido;</li>
 <li>elegibilidad para Autopilot;</li>
-<li>recompensa opcional.</li>
+<li>Fuel asignado (inferencia), si el proyecto tiene.</li>
 </ul>
 <p>Si se edita algo relevante para la ejecución, se invalidan los claims y los leases. Eso ya existe en el código con las revisiones inmutables.</p>
 <h2 id="4-anti-slop-por-construccin">4. Anti-slop por construcción</h2>
@@ -210,7 +212,7 @@ td:first-child{font-weight:600}
 </tr>
 </tbody>
 </table></div>
-<p>El dato que hay que mostrar con orgullo: <strong>"83% de los intentos se detuvieron antes de que un maintainer los viera"</strong> (número de ejemplo en el prototipo). Esa es la promesa.</p>
+<p>El dato que hay que mostrar con orgullo, y el gancho para X: <strong>"83% de los intentos se detuvieron antes de que un maintainer los viera"</strong> (número de ejemplo en el prototipo). Esa es la promesa.</p>
 <p><strong>La escalera de confianza</strong> está inspirada en los privilegios de Stack Overflow, no en badges:</p>
 <div class="scroll"><table>
 <thead>
@@ -268,49 +270,41 @@ td:first-child{font-weight:600}
 </ul>
 <p>A la mañana te deja un <strong>Night report</strong> compartible ("mi agente hizo 3 quests de OSS anoche, 2 pasaron todos los gates"). Es el loop viral.</p>
 <p><strong>Lo que Tanduna nunca hace:</strong> tocar, guardar o rutear credenciales de IA; usar el Agent SDK con login de suscripción; "despachar" trabajo a planes ajenos; pagar por uso de tokens. Este diseño es compatible con los términos <em>por construcción</em>. Además, el camino nuevo y sancionado de OpenAI ("Sign in with ChatGPT", con tope semanal por app, anunciado en el DevDay de septiembre de 2026) merece una postulación aparte.</p>
-<h3>5.2 Plata: "Fuel"</h3>
-<p>La plata nunca va a bounties abiertos. Va a trabajo ya aceptado y a las personas que lo revisan.</p>
+<h3>5.2 Fuel: solo inferencia, nunca plata</h3>
+<p><strong>Decisión de Lucas:</strong> los backers aportan <strong>inferencia</strong>, no USD. No hay recompensas en dinero por quests, ni pago a Stewards, ni fondos en dólares para proyectos. La plata solo existe en las suscripciones Pro/Teams, en Talent y en los acuerdos con partners. Esto además elimina el riesgo de transmisión de dinero y el incentivo de enjambre de los bounties.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Vehículo</th>
+<th>Forma de Fuel</th>
 <th>Cómo funciona</th>
-<th>Riel recomendado</th>
+<th>Se mide en</th>
 <th>Fase</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Quest reward</strong></td>
-<td>Un backer o el proyecto pone USD sobre una quest <em>aceptada</em>. Se paga a quien logra el merge. No se paga por intentar.</td>
-<td>Stripe Connect (separate charges &amp; transfers, con liberación al merge). Global Payouts ya incluye Uruguay. Alternativa: alianza con Algora.</td>
-<td>F2</td>
+<td><strong>Tu agente</strong> (Run y Autopilot)</td>
+<td>Tu Claude Code o Codex, en tu máquina, con tu login, sobre quests que elegís</td>
+<td>Agent-hours y tokens que reporta el agente</td>
+<td>F1 (Run), F2 (Autopilot)</td>
 </tr>
 <tr>
-<td><strong>Steward pay</strong></td>
-<td>Financia horas de review, que es lo escaso. Se paga por review aceptado por el maintainer.</td>
-<td>Igual que arriba</td>
-<td>F2</td>
-</tr>
-<tr>
-<td><strong>Fuel line (BYOK)</strong></td>
-<td>El backer conecta <em>su</em> key de OpenRouter vía OAuth PKCE, con límite y reset. La key y el límite quedan en su cuenta. Los runners hosteados de Tanduna la usan solo para quests reclamadas, y el backer ve cada corrida.</td>
-<td>OpenRouter OAuth PKCE (BYOK con fee de 5% después de un umbral)</td>
+<td><strong>Fuel line</strong> (key con tope)</td>
+<td>El backer conecta su key (OpenRouter vía OAuth PKCE, o key de proveedor) con un límite. La key y el límite viven en su cuenta. Runners hosteados por Tanduna la usan solo para quests reclamadas del proyecto que eligió, y el backer ve cada corrida.</td>
+<td>Tokens o agent-hours asignados al proyecto</td>
 <td>F3</td>
 </tr>
 <tr>
-<td><strong>Pool</strong></td>
-<td>Donaciones a un fiscal host (Open Source Collective). Tanduna compra inferencia con <em>su</em> cuenta API comercial y la corre en runners hosteados para quests aprobadas. El donante nunca recibe acceso a inferencia.</td>
-<td>Fiscal host + API comercial</td>
-<td>F3</td>
+<td><strong>Partner credits</strong></td>
+<td>Labs y empresas de herramientas para devs donan créditos de inferencia a un proyecto, un hito o un jam. El crédito queda rotulado con el nombre del partner.</td>
+<td>Tokens</td>
+<td>F2–F3</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Alerta de stack:</strong>
-- <strong>Lemon Squeezy no admite marketplaces y, según una fuente secundaria, cierra el 31 de marzo de 2027.</strong> Sirve como mucho para la suscripción Pro, y aun así conviene migrar.
-- Para Fuel hace falta Stripe Connect. Tanduna nunca debe custodiar fondos por su cuenta, porque eso entra en terreno de transmisión de dinero.</p>
+<p>Cada proyecto muestra su Fuel en unidades de inferencia, por ejemplo "4.2M tokens en 3 líneas, 11 agentes en turno esta semana". Nunca se muestra en dólares. Los costos de infraestructura de los runners hosteados los paga Tanduna y son parte del modelo de negocio (sección 7).</p>
 <h3>5.3 Atención: ser Steward</h3>
-<p>Revisar es contribuir. Un Steward gana standing por cada review con el que el maintainer coincide, y puede cobrar Steward pay. Esto convierte el cuello de botella en un rol aspiracional.</p>
+<p>Revisar es contribuir. Un Steward gana <strong>standing</strong> por cada review con el que el maintainer coincide. Sin pago en dinero. Esto convierte el cuello de botella en un rol aspiracional y en un escalón de la escalera de confianza.</p>
 <h2 id="6-reputacin-poder-y-juego">6. Reputación, poder y juego</h2>
 <p><strong>Record (el pasaporte).</strong>
 - Cada proyecto en el que contribuiste es un sello, con el número de quests mergeadas.
@@ -322,7 +316,7 @@ td:first-child{font-weight:600}
 - standing = suma de quests mergeadas y vivas, ponderadas por tamaño, más reviews en los que el maintainer coincidió, más permanencia;
 - tiene decaimiento suave;
 - se le restan los rechazos;
-- la plata aporta como máximo un porcentaje configurable (20% por defecto) para que no haya plutocracia;
+- el Fuel aportado (inferencia) suma como máximo un porcentaje configurable (20% por defecto), para que nadie compre el roadmap;
 - se toma una foto fija al abrir cada votación.</p>
 <p><strong>Gobierno configurable por proyecto:</strong></p>
 <div class="scroll"><table>
@@ -356,42 +350,48 @@ td:first-child{font-weight:600}
 <ul>
 <li><strong>Temporadas</strong> trimestrales, empezando por <strong>Season 0: "Build the builder"</strong>. El ranking es por <em>impacto</em> = tamaño × mergeado × vivo a 30 días, más reviews acertados. <strong>Nunca velocidad ni volumen</strong>: los rankings globales de velocidad los ganan los bots, por eso Advent of Code sacó el suyo en 2025.</li>
 <li><strong>Leaderboards de crew y por proyecto</strong>, privados o semi-privados, por encima del ranking global.</li>
-<li><strong>Jams patrocinados</strong>: un hito, 72 horas, crews de hasta 4 personas y Fuel de un sponsor rotulado.</li>
+<li><strong>Jams patrocinados</strong>: un hito, 72 horas, crews de hasta 4 personas y créditos de inferencia de un partner, rotulados.</li>
 <li><strong>Evitar:</strong> contar PRs (ver el spam de Hacktoberfest 2020), bounties abiertos, tokens o cripto, y votos ponderados por plata sin defensa contra cuentas falsas (sybil).</li>
 </ul>
 <h2 id="7-modelo-de-negocio">7. Modelo de negocio</h2>
-<p><strong>Línea roja: el open source no paga nunca por coordinar.</strong> Tampoco hay comisión sobre la plata de OSS, más allá de las fees del procesador, que se trasladan tal cual.</p>
+<p><strong>Línea roja: el open source nunca paga y nunca mueve dinero en Tanduna.</strong> No hay USD para tareas ni proyectos.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
 <th>Fuente</th>
 <th>Qué es</th>
-<th>Por qué tiene sentido</th>
+<th>Cuándo</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>Tanduna Teams / Pro</strong></td>
-<td>El mismo gauntlet, presupuesto de review y Record, pero para el roadmap <em>interno</em> de una empresa y los agentes de sus empleados. Incluye proyectos privados.</td>
-<td>Es la mayor oportunidad: toda empresa con agentes tiene el mismo problema de slop interno. Además retoma el trabajo privado que quedó pausado.</td>
+<td><strong>Pro</strong></td>
+<td>Para maintainers y creadores que quieren más: proyectos privados, más presupuesto de review, analytics, gauntlet con más checks y Autopilot con más capacidad.</td>
+<td>1 semana después del lanzamiento OSS</td>
+</tr>
+<tr>
+<td><strong>Talent</strong></td>
+<td>Búsqueda de contributors por Record verificado, con consentimiento explícito del contributor. Lo pagan las empresas que contratan.</td>
+<td>1 semana después del lanzamiento OSS</td>
+</tr>
+<tr>
+<td><strong>Teams / Enterprise</strong></td>
+<td>El mismo gauntlet, presupuesto de review y Record para el roadmap interno de una empresa y los agentes de sus empleados, con SSO, políticas y runners propios.</td>
+<td>3–4 semanas después del lanzamiento OSS</td>
 </tr>
 <tr>
 <td><strong>Partners dev-tool</strong></td>
-<td>Empresas que patrocinan quests, jams y créditos para contributors (por ejemplo, 3 meses de su producto al llegar a Builder), con placements rotulados en Discover.</td>
-<td>Siguen el modelo de Vercel OSS y de Claude/Codex for OSS (6 meses de Max/Pro para maintainers), pero dirigido a contributors con trabajo verificado. Para el partner es adquisición de clientes.</td>
-</tr>
-<tr>
-<td><strong>Talent (propuesta)</strong></td>
-<td>Búsqueda de contributors por Record verificado, con consentimiento del contributor.</td>
-<td>El Record ya es un CV; vale plata para reclutadores.</td>
+<td>Patrocinan jams y quests con créditos de inferencia y dan trials a contributors con tier (por ejemplo, al llegar a Builder). Placements rotulados en Discover.</td>
+<td>Desde Season 0</td>
 </tr>
 <tr>
 <td><strong>Donaciones a Tanduna</strong></td>
-<td>Tanduna es un proyecto más en Tanduna, y quien aporta tiene voz y voto en su roadmap.</td>
-<td>Coherencia y narrativa de lanzamiento.</td>
+<td>Tanduna es un proyecto más en Tanduna; quien aporta tiene voz en su roadmap.</td>
+<td>Desde el lanzamiento</td>
 </tr>
 </tbody>
 </table></div>
+<p>El proveedor de pagos para las suscripciones lo define Lucas en unos días. Lemon Squeezy queda descartado para cualquier flujo tipo marketplace (no los admite, y su cierre está reportado para marzo de 2027).</p>
 <h2 id="8-arranque-en-fro-desde-cero">8. Arranque en frío (desde cero)</h2>
 <ol>
 <li><strong>Valor single-player.</strong>
@@ -433,14 +433,14 @@ td:first-child{font-weight:600}
 <td>Solo proyectos opt-in, quest aceptada, límite de claims, rate-limit por usuario</td>
 </tr>
 <tr>
-<td>Fondos tratados como transmisión de dinero</td>
+<td>Costo de runners hosteados (Fuel lines)</td>
 <td>Media</td>
-<td>Stripe Connect o fiscal host; Tanduna no custodia fondos</td>
+<td>Límite de corridas por proyecto; Fuel lines recién en F3; precio de Pro y Teams cubre infraestructura</td>
 </tr>
 <tr>
 <td>Manipulación de reputación y votos (sybil)</td>
 <td>Media</td>
-<td>Vouch, antigüedad de GitHub, solo resultados vivos, topes por persona y por plata</td>
+<td>Vouch, antigüedad de GitHub, solo resultados vivos, topes por persona y por Fuel</td>
 </tr>
 <tr>
 <td>Agente que "toma represalias" contra un maintainer (caso matplotlib, feb 2026)</td>
@@ -454,12 +454,11 @@ td:first-child{font-weight:600}
 </tr>
 </tbody>
 </table></div>
-<p><strong>Sobre el encuadre "agresivo" que elegiste:</strong></p>
+<p><strong>Sobre el tono agresivo (decidido: guerra contra el slop):</strong></p>
 <ul>
-<li>El <em>mecanismo</em> que propongo es el compatible con los términos (tu agente, tu máquina, tu login). Eso no le quita audacia al producto.</li>
-<li>Lo que sí recomiendo evitar en el <em>copy</em> son las expresiones que la investigación marca como cruce de línea: "donate/share/pool your subscription", "earn from your plan", "we dispatch tasks to your agent".</li>
-<li>"Lend your agent to open source" es audaz y se puede defender, porque el que corre el agente sos vos, sobre proyectos que vos elegís.</li>
-<li>Si querés ir más lejos en el copy, es una decisión de riesgo tuya. Está en la sección 14.</li>
+<li>El enemigo es el slop, no las marcas ni los proveedores. El copy no nombra a Anthropic, OpenAI ni a competidores.</li>
+<li>El mecanismo sigue siendo compatible con los términos: tu agente, tu máquina, tu login. Tanduna nunca toca credenciales de IA ni "despacha" trabajo a suscripciones.</li>
+<li>Se evitan frases que la investigación marca como cruce de línea: "donate/share/pool your subscription", "earn from your plan".</li>
 </ul>
 <h2 id="10-ui-diagnstico-y-nueva-direccin">10. UI: diagnóstico y nueva dirección</h2>
 <p><strong>Diagnóstico</strong> (lo audité corriendo <code>main</code> en local):</p>
@@ -476,10 +475,10 @@ td:first-child{font-weight:600}
 <li><em>Proyecto:</em> Roadmap, Quests, Review, Crew, Fuel y Reglas.</li>
 <li>Canales, treasury y builds desaparecen como secciones. La conversación vive en cada quest y en GitHub o Discord.</li>
 </ul>
-<p><strong>Dirección visual: "Ticket &amp; Stamp"</strong> (implementada en el prototipo):</p>
+<p><strong>Dirección visual: "Ticket &amp; Stamp"</strong> (aprobada por Lucas, con la consigna de reducir texto):</p>
 <ul>
 <li><em>Idea:</em> la quest es un <strong>ticket perforado</strong> que va juntando <strong>sellos</strong> (Spec accepted, Claimed, Gates 5/5, Merged) y termina en el <strong>pasaporte</strong> del contributor.</li>
-<li><em>Color:</em> blanco papel y tinta, cobalto <code>#2a3cf5</code> como color dominante, bermellón de sello <code>#e23a1a</code> como acento y amarillo resaltador solo para plata.</li>
+<li><em>Color:</em> blanco papel y tinta, cobalto <code>#2a3cf5</code> como color dominante, bermellón de sello <code>#e23a1a</code> como acento y amarillo resaltador solo para Fuel (inferencia).</li>
 <li><em>Tipografía:</em> Archivo expandida 800 para títulos y números de ticket, Inter para la UI y JetBrains Mono para comandos.</li>
 <li><em>Tema oscuro:</em> la misma idea de noche.</li>
 <li>Direcciones descartadas:</li>
@@ -534,39 +533,34 @@ td:first-child{font-weight:600}
 <p><strong>Se archiva o se pausa:</strong> canales propios, treasury, build slots, páginas de campaña tipo crowdfunding, pricing privado viejo y Lemon Squeezy para marketplace.</p>
 <p><strong>Dato de contexto:</strong> el último trabajo en <code>main</code> es del 8 de septiembre. Esta rama de sesión (<code>ccr-606d4fc3-hikzu8</code>) está 215 commits atrás de <code>main</code>, y el checkout "sucio" de tu Mac no está en el remoto. Antes de implementar hay que partir de <code>main</code> y reconciliar.</p>
 <h2 id="12-plan-de-ejecucin">12. Plan de ejecución</h2>
+<p>Orden decidido: <strong>primero todo lo OSS</strong>, después Pro y Talent, después lo empresarial.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
 <th>Fase</th>
-<th>Duración</th>
+<th>Cuándo</th>
 <th>Entregable</th>
 <th>Criterio de éxito</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><strong>F0 · Validar</strong></td>
-<td>2 semanas</td>
-<td>Landing nueva con lista de espera; 10 entrevistas con maintainers (5 ancla); 3 proyectos semilla con quests escritas</td>
-<td>5 maintainers dicen "lo uso" y 200 contributors en espera</td>
-</tr>
-<tr>
-<td><strong>F1 · Loop mínimo</strong></td>
-<td>6 semanas</td>
-<td>Repo → quests redactadas por IA; Quest como contrato; <code>tanduna run</code> con Claude Code y Codex; gauntlet v1 (CI, cerca, tamaño, review cruzado); presupuesto de review; Record v1</td>
+<td><strong>F1 · OSS</strong></td>
+<td>Ya (semana 0)</td>
+<td>Nueva UI Ticket &amp; Stamp en la app real; tablero de quests; los 20 proyectos semilla con quests desde sus repos; Quest como contrato; <code>tanduna run</code> con Claude Code y Codex; gauntlet v1; presupuesto de review; Record v1; tráiler de lanzamiento</td>
 <td>50 quests mergeadas de terceros; menos de 10 minutos de maintainer por quest aceptada</td>
 </tr>
 <tr>
-<td><strong>F2 · Comunidad</strong></td>
-<td>6 semanas</td>
-<td>Autopilot con topes; Night report; tiers y Stewards; gobierno configurable; Season 0; Quest rewards y Steward pay con Stripe Connect</td>
-<td>Retención W4 de contributors ≥ 30%; supervivencia a 30 días ≥ 90%</td>
+<td><strong>F2 · Pro + Talent + comunidad</strong></td>
+<td>Semana 1</td>
+<td>Plan Pro (proveedor de pagos a definir); Talent con consentimiento; Autopilot con topes; Night report; tiers y Stewards; gobierno configurable; Season 0; partner credits</td>
+<td>Primeros pagos Pro; retención W4 de contributors ≥ 30%</td>
 </tr>
 <tr>
-<td><strong>F3 · Escala y plata</strong></td>
-<td>8 semanas</td>
-<td>Fuel lines BYOK y runners hosteados; Pool vía fiscal host; Teams/Pro; partners y jams</td>
-<td>3 partners pagos; 5 equipos en Teams</td>
+<td><strong>F3 · Teams / Enterprise</strong></td>
+<td>Semanas 3–4</td>
+<td>Teams con SSO, políticas y runners propios; Fuel lines con runners hosteados</td>
+<td>5 equipos en Teams; 3 partners activos</td>
 </tr>
 </tbody>
 </table></div>
@@ -578,17 +572,25 @@ td:first-child{font-weight:600}
 <li><strong>Contributors:</strong> activación (primer claim en menos de 24 h), retención W4 y porcentaje que activa Autopilot.</li>
 <li><strong>Negocio:</strong> maintainers que vuelven a publicar quests, Fuel comprometido y partners activos.</li>
 </ul>
-<h2 id="14-decisiones-que-necesito-de-vos">14. Decisiones que necesito de vos</h2>
+<h2 id="14-decisiones">14. Decisiones</h2>
+<p><strong>Tomadas por Lucas (6/12/2026):</strong></p>
 <ol>
-<li><strong>Tesis:</strong> ¿aceptás el giro de "crowdfunding de agentes" a "capa de admisión: pagá por review, no por PRs"?</li>
-<li><strong>Copy y términos de servicio:</strong> ¿mantenemos "Lend your agent to open source" con el mecanismo compatible, o querés un copy más agresivo sabiendo el riesgo?</li>
-<li><strong>Pagos:</strong> ¿reemplazamos Lemon Squeezy por Stripe Connect, más un fiscal host para el Pool?</li>
-<li><strong>Teams/Pro como cuña B2B:</strong> ¿lo priorizamos en F3 o antes?</li>
-<li><strong>Talent (Record como señal de contratación):</strong> ¿sí o no?</li>
-<li><strong>Visual:</strong> ¿"Ticket &amp; Stamp" va, o querés ver otras direcciones?</li>
-<li><strong>Ejecución:</strong> ¿arranco F0/F1 sobre <code>main</code> (nueva rama), conservando backend y reemplazando la UI?</li>
-<li><strong>Tus ~20 proyectos:</strong> necesito la lista y los repos para preparar las quests semilla.</li>
+<li>Tesis de capa de admisión: <strong>aprobada</strong>.</li>
+<li>Tono: <strong>más agresivo y viral, guerra contra el slop</strong>, sin nombrar marcas. Se suma un <strong>tráiler de lanzamiento</strong> (motion de 30–45 s, 16:9 y 9:16).</li>
+<li>Proveedor de pagos para Pro: <strong>lo define Lucas en unos días</strong>.</li>
+<li>Orden: <strong>OSS primero; Pro en 1 semana; Teams y lo empresarial en 3–4 semanas</strong>.</li>
+<li>Talent: <strong>sí, en 1 semana</strong>.</li>
+<li>Visual Ticket &amp; Stamp: <strong>aprobado, con menos texto</strong> y aplicando buenas prácticas de diseño de UI.</li>
+<li>Ejecución: <strong>proceder</strong> sobre <code>main</code>.</li>
+<li>Proyectos semilla: los <strong>20 repos públicos</strong> de <code>thepianistdirector</code> de septiembre de 2026.</li>
+<li>Backers: <strong>solo inferencia</strong> (agente local, key con tope, créditos de partners). <strong>Nada de USD</strong> para tareas ni proyectos.</li>
 </ol>
+<p><strong>Pendientes:</strong></p>
+<ul>
+<li>Proveedor de pagos para Pro, Talent y Teams.</li>
+<li>Precio de Pro y qué incluye exactamente.</li>
+<li>Qué labs o partners contactar para los créditos de inferencia de Season 0.</li>
+</ul>
 <h2 id="fuentes">Fuentes</h2>
 <p>Las marcas indican el nivel de confianza: <strong>[P]</strong> fuente primaria, <strong>[S]</strong> fuente secundaria o solo fragmento, <strong>[U]</strong> sin verificar. Las fuentes [S] y [U] hay que confirmarlas antes de usarlas en público.</p>
 <ul>

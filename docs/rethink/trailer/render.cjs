@@ -1,5 +1,5 @@
 // Render trailer.html frame by frame to MP4 (H.264 + AAC) in 16:9 and 9:16.
-// Usage: node render.js <outDir>   (needs Playwright with Chromium, ffmpeg and python3)
+// Usage: node render.cjs <outDir>   (needs Playwright with Chromium, ffmpeg and python3)
 const { chromium } = require('playwright');
 const { execFileSync } = require('child_process');
 const fs = require('fs');

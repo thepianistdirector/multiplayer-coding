@@ -83,7 +83,7 @@ export function Pricing({ viewer }: { viewer: Viewer }) {
               <h2 className={styles.h2}>Ready to publish a plan?</h2>
               <div className={styles.actions}>
                 <Link href="/start" className="td-btn td-btn-hero">
-                  Start a campaign
+                  Publish your roadmap
                 </Link>
                 <Link href="/how-it-works" className="td-btn td-btn-ghost td-btn-lg">
                   How it works
