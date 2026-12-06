@@ -1,3 +1,4 @@
+import type { TaskPlanningRequirements } from './task-planning-requirements.js';
 import type { TaskSupersession } from './task-supersession.js';
 import type { TaskPublicationSummary } from './task-publication-types.js';
 import type {
@@ -8,6 +9,8 @@ import type {
   PollWeightPolicy,
 } from '@multiplayer/domain';
 import type {
+  ProfileSkill,
+  ProfileLink,
   LedgerEntry,
   Notification,
   NotificationCategory,
@@ -132,9 +135,12 @@ export interface OrgMemberSummary {
   userId: string;
   role: string;
   displayName: string;
+  /** Exact public profile username, or null when no verified profile is available. */
+  username: string | null;
 }
 
 export interface MessageSummary {
+  mentions?: import('./message-mentions.js').MessageMention[];
   id: string;
   body: string;
   createdAt: number;
@@ -143,6 +149,7 @@ export interface MessageSummary {
 }
 
 export interface TaskSummary {
+  planningRequirements?: TaskPlanningRequirements | null;
   supersession?: TaskSupersession | null;
   publication?: TaskPublicationSummary;
   id: string;
@@ -254,6 +261,8 @@ export interface ReleaseSummary {
 }
 
 export interface PublicProfileView {
+  skills: ProfileSkill[];
+  links: ProfileLink[];
   username: string;
   displayName: string;
   bio: string;
@@ -407,6 +416,7 @@ export interface TreasuryLedgerView {
 }
 
 export function toTaskSummary(task: {
+  planningRequirements?: TaskPlanningRequirements | null;
   supersession?: TaskSupersession | null;
   id: string;
   title: string;
@@ -434,6 +444,7 @@ export function toTaskSummary(task: {
     } : null,
     modelRequirement: task.modelRequirement,
     supersession: task.supersession ?? null,
+    planningRequirements: structuredClone(task.planningRequirements ?? null),
   };
 }
 
@@ -556,3 +567,7 @@ export function toJamSummary(jam: {
     endsAt: jam.endsAt,
   };
 }
+
+export type { ProjectNeedView, PublicProjectNeedView, ProjectNeedsQuery, PublicProjectNeedsQuery, NeedPage } from './project-needs.js';
+
+export type { PublicProjectNeedSummary, PublicProjectNeedSummariesQuery } from './project-needs.js';

@@ -6,11 +6,14 @@ import { ContentTitle, Group } from '../../../../components/tanduna/LocationBar'
 import { OrganizationNav } from '../../../../components/tanduna/OrganizationNav';
 import { ProjectListItem } from '../../../../components/tanduna/ProjectListItem';
 import { loadOrgWorkspace } from '../../../../lib/load-org';
+import { isOrganizationMember, organizationProjectNewPath } from '../../../../lib/organization-project-form';
 
 export default async function OrgProjects({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
   const { org, projects, members, user } = await loadOrgWorkspace(orgSlug);
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
+  // Any actual member, in any role, may start a project here; the New route checks again.
+  const member = isOrganizationMember(members, user?.id ?? null);
 
   return (
     <SiteFrame viewer={viewer}>
@@ -32,6 +35,13 @@ export default async function OrgProjects({ params }: { params: Promise<{ orgSlu
             title="Projects"
             count={projects.length}
             sub={`Projects from ${org.name} that you can open. Organization access still follows each project's visibility.`}
+            actions={
+              member ? (
+                <Link href={organizationProjectNewPath(org.slug)} className="td-btn td-btn-primary td-btn-sm">
+                  New
+                </Link>
+              ) : undefined
+            }
           />
         </div>
         <OrganizationNav

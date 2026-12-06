@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { GuideNavigationList } from './GuideNavigationList';
 import type { ReactNode } from 'react';
 import { SiteFrame, type Viewer } from './Frame';
 import { GUIDE_SECTIONS, guideHref } from './GuideContent';
@@ -18,7 +19,7 @@ export function GuideFrame({ viewer, children }: { viewer: Viewer; children: Rea
       <div className={styles.page}>
         <nav aria-label="Guide sections" className={styles.nav}>
           <p className={styles.navCaption}>Guide</p>
-          <ul className={styles.navList}>
+          <GuideNavigationList className={styles.navList ?? ''}>
             <li>
               <NavLink href="/guide" exact className={styles.navLink ?? ''}>
                 <Icon name="home" size={14} />
@@ -33,7 +34,7 @@ export function GuideFrame({ viewer, children }: { viewer: Viewer; children: Rea
                 </NavLink>
               </li>
             ))}
-          </ul>
+          </GuideNavigationList>
           <div className={styles.navFoot}>
             <Link href="/explore" className={styles.navFootLink}>
               Explore projects

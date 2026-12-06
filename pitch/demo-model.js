@@ -40,12 +40,12 @@
   function isDemoState(state) {
     return Boolean(
       state &&
-        typeof state === 'object' &&
-        state.project &&
-        state.task &&
-        state.runner &&
-        typeof state.runner.online === 'boolean' &&
-        Array.isArray(state.events),
+      typeof state === 'object' &&
+      state.project &&
+      state.task &&
+      state.runner &&
+      typeof state.runner.online === 'boolean' &&
+      Array.isArray(state.events),
     );
   }
 
@@ -101,14 +101,21 @@
         if (!AGENTS.has(action.agent)) {
           return fail(state, 'Choose Codex or Claude Code for this demo.');
         }
-        if (!Number.isInteger(action.minutes) || action.minutes <= 0 || action.minutes > MAX_MINUTES) {
+        if (
+          !Number.isInteger(action.minutes) ||
+          action.minutes <= 0 ||
+          action.minutes > MAX_MINUTES
+        ) {
           return fail(state, 'Agent minutes must be a positive integer no greater than 120.');
         }
         if (!DEVICES.has(device)) {
           return fail(state, 'Choose a personal, team, or hosted demo runner.');
         }
         if (!Number.isSafeInteger(maxTokens) || maxTokens <= 0 || maxTokens > MAX_TOKENS) {
-          return fail(state, 'Maximum tokens must be a positive safe integer no greater than 1000000000000.');
+          return fail(
+            state,
+            'Maximum tokens must be a positive safe integer no greater than 1000000000000.',
+          );
         }
         state.pledge = {
           agent: action.agent,

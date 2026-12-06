@@ -114,21 +114,34 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     const { POST } = setup(fakeApp());
     const response = await POST(request({ jsonrpc: '2.0', id: 'tools', method: 'tools/list', params: {} }));
     const body = await responseBody(response) as {
-      result: { tools: Array<{ name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }> };
+      result: { tools: Array<{ name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean } }> };
     };
 
     expect(body.result.tools.map((tool) => tool.name)).toEqual([
+      'tanduna.task_questions.create',
+      'tanduna.task_questions.get',
+      'tanduna.task_questions.list',
+      'tanduna.task_questions.history',
+      'tanduna.task_questions.record_decision',
       'tanduna.projects.search',
       'tanduna.projects.get',
       'tanduna.tasks.list',
       'tanduna.tasks.get',
+      'tanduna.tasks.get_requirements',
+      'tanduna.tasks.set_requirements',
+      'tanduna.tasks.set_model_requirement',
       'tanduna.tasks.brief',
       'tanduna.proposals.list',
       'tanduna.proposals.get',
+      'tanduna.repositories.candidates',
       'tanduna.projects.create',
       'tanduna.projects.update_story',
       'tanduna.projects.join',
+      'tanduna.channels.read',
       'tanduna.channels.post_message',
+      'tanduna.threads.read',
+      'tanduna.threads.post_reply',
+      'tanduna.inbox.list',
       'tanduna.proposals.create',
       'tanduna.proposals.open_vote',
       'tanduna.proposals.vote',
@@ -140,7 +153,14 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.task_plans.save_draft',
       'tanduna.task_plans.submit_draft',
       'tanduna.task_plans.list_published',
+      ...['list_public', 'list', 'get', 'find_created', 'publish', 'update', 'set_status'].map(name => `tanduna.needs.${name}`),
     ]);
+    for (const name of ['get', 'list', 'history'])
+      expect(body.result.tools.find(tool => tool.name === `tanduna.task_questions.${name}`)?.annotations)
+        .toMatchObject({ readOnlyHint: true, destructiveHint: false, idempotentHint: true });
+    for (const name of ['create', 'record_decision'])
+      expect(body.result.tools.find(tool => tool.name === `tanduna.task_questions.${name}`)?.annotations)
+        .toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.projects.search')?.annotations)
       .toMatchObject({ readOnlyHint: true, destructiveHint: false });
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.tasks.update')?.annotations)
@@ -193,10 +213,23 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     });
   });
 
+  it('lists only projected actor-bound repository choices and tells an agent how to authorize missing choices', async () => {
+    const listGitHubRepositoryCandidates = vi.fn().mockResolvedValue([{ id: 'choice', fullName: 'owner/repo', visibility: 'PRIVATE', installationAccountLogin: 'owner', expiresAt: 123, userId: 'hidden', installationId: 99 }]);
+    const { POST, saveApp } = setup(fakeApp({ listGitHubRepositoryCandidates }));
+    const call = () => POST(request({ jsonrpc: '2.0', id: 'choices', method: 'tools/call', params: { name: 'tanduna.repositories.candidates', arguments: {} } }));
+    expect(await responseBody(await call())).toMatchObject({ result: { isError: false, structuredContent: { candidates: [{ id: 'choice', fullName: 'owner/repo', visibility: 'PRIVATE', installationAccount: 'owner', expiresAt: 123 }], projectCreationUrl: '/app/projects/new' } } });
+    expect(listGitHubRepositoryCandidates).toHaveBeenCalledExactlyOnceWith(actor.id);
+    expect(saveApp).not.toHaveBeenCalled();
+    listGitHubRepositoryCandidates.mockResolvedValue([]);
+    const missing = JSON.stringify(await responseBody(await call()));
+    expect(missing).toContain('/app/projects/new');
+    expect(missing).toContain('No repository choice is available');
+  });
+
   it('awaits project creation, passes explicit null license metadata, then saves', async () => {
     const project = { id: 'prj_new', slug: 'new-project' };
-    const createProject = vi.fn().mockResolvedValue(project);
-    const app = fakeApp({ createProject });
+    const createProjectWithRepository = vi.fn().mockResolvedValue({ project, repository: { id: 'repo_new', provider: 'github', providerRepositoryId: '42', fullName: 'owner/repo', htmlUrl: 'https://github.com/owner/repo', defaultBranch: 'main', visibility: 'PUBLIC', refreshedAt: 123 } });
+    const app = fakeApp({ createProjectWithRepository });
     const { POST, saveApp } = setup(app);
     const response = await POST(request({
       jsonrpc: '2.0', id: 4, method: 'tools/call',
@@ -205,13 +238,14 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
         arguments: {
           name: 'New project', slug: 'new-project', tagline: 'A useful thing.',
           descriptionMarkdown: '# New project\n\nA useful thing.', visibility: 'PUBLIC',
-          kind: 'OPEN_SOURCE', licenseSpdx: null, organizationId: null, category: 'tools',
+          kind: 'OPEN_SOURCE', licenseSpdx: null, organizationId: null, category: 'tools', repositoryCandidateId: 'choice',
         },
       },
     }));
 
-    expect(createProject).toHaveBeenCalledExactlyOnceWith(actor.id, expect.objectContaining({
-      slug: 'new-project', licenseSpdx: null, organizationId: null,
+    expect(createProjectWithRepository).toHaveBeenCalledExactlyOnceWith(actor.id, expect.objectContaining({
+      project: expect.objectContaining({ slug: 'new-project', licenseSpdx: null, organizationId: null }),
+      repositoryCandidateId: 'choice', orderedMediaIds: [],
     }));
     expect(saveApp).toHaveBeenCalledExactlyOnceWith(app);
     expect(await responseBody(response)).toMatchObject({
@@ -220,9 +254,9 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
   });
 
   it('scopes and posts an idempotent channel message before saving', async () => {
-    const getScopedChannel = vi.fn().mockResolvedValue({ channel: { id: 'chn_1' } });
+    const getScopedChannelMetadata = vi.fn().mockResolvedValue({ channel: { id: 'chn_1' } });
     const postMessage = vi.fn().mockResolvedValue({ id: 'msg_1', body: 'Hello' });
-    const app = fakeApp({ getScopedChannel, postMessage });
+    const app = fakeApp({ getScopedChannelMetadata, postMessage });
     const { POST, saveApp } = setup(app);
     await POST(request({
       jsonrpc: '2.0', id: 5, method: 'tools/call',
@@ -232,7 +266,7 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       },
     }));
 
-    expect(getScopedChannel).toHaveBeenCalledExactlyOnceWith('commonwild', 'chn_1', actor.id);
+    expect(getScopedChannelMetadata).toHaveBeenCalledExactlyOnceWith('commonwild', 'chn_1', actor.id);
     expect(postMessage).toHaveBeenCalledExactlyOnceWith(actor.id, 'chn_1', 'Hello', 'client-1');
     expect(saveApp).toHaveBeenCalledExactlyOnceWith(app);
   });
@@ -311,8 +345,8 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
   });
 
   it('returns tool execution failures without saving or reporting success', async () => {
-    const createProject = vi.fn().mockRejectedValue(new DomainError('QUOTA_EXCEEDED', 'Limit reached'));
-    const app = fakeApp({ createProject });
+    const createProjectWithRepository = vi.fn().mockRejectedValue(new DomainError('QUOTA_EXCEEDED', 'Limit reached'));
+    const app = fakeApp({ createProjectWithRepository });
     const { POST, saveApp } = setup(app);
     const response = await POST(request({
       jsonrpc: '2.0', id: 9, method: 'tools/call',
@@ -320,7 +354,7 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
         name: 'tanduna.projects.create',
         arguments: {
           name: 'New project', slug: 'new-project', tagline: 'Useful.', descriptionMarkdown: 'Useful.',
-          visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null, category: 'tools',
+          visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null, category: 'tools', repositoryCandidateId: 'choice',
         },
       },
     }));

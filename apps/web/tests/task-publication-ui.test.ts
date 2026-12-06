@@ -72,8 +72,7 @@ describe('ordinary task publication presentation', () => {
     const passed = renderToStaticMarkup(
       createElement(TaskPublicationStatus, { publication: summary }),
     );
-    expect(passed).toContain('Reviewed by Tanduna');
-    expect(passed).toContain('does not verify code execution or accepted work');
+    expect(passed).toContain('<span>Reviewed</span>');
     for (const data of [
       { ...summary, state: 'SUBMITTED' as const },
       { ...summary, reviewEvidenceKind: 'fixture' as const },
@@ -84,7 +83,7 @@ describe('ordinary task publication presentation', () => {
       expect(hasPublishedProviderReview(data)).toBe(false);
       expect(
         renderToStaticMarkup(createElement(TaskPublicationStatus, { publication: data })),
-      ).not.toContain('Reviewed by Tanduna');
+      ).not.toContain('<span>Reviewed</span>');
     }
   });
 
@@ -101,10 +100,10 @@ describe('ordinary task publication presentation', () => {
         },
       }),
     );
-    expect(legacy).toContain('Legacy task · Unreviewed');
+    expect(legacy).toContain('Unreviewed');
     expect(legacy).not.toContain('<details>');
     const passed = renderToStaticMarkup(
-      createElement(TaskPublicationStatus, { publication: summary }),
+      createElement(TaskPublicationStatus, { publication: summary, prerequisites: [], taskHrefBase: '/p/project/tasks' }),
     );
     expect(passed).toContain('<details><summary');
     expect(passed.split('<details>')[0]).not.toContain(hash);

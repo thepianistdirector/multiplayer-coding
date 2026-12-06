@@ -90,8 +90,8 @@ export async function issueSessionTx(
   userId: string,
   meta: { ip?: string | null; userAgent?: string | null } | undefined,
   // When the authorization behind this session was decided. issue_session refuses a
-  // decision older than an account transfer, because the lock only orders the insert
-  // and does not revalidate what the caller concluded before it started waiting.
+  // decision older than an account transfer or password recovery. The lock only orders
+  // the insert and does not revalidate what the caller concluded before waiting.
   // Callers with no earlier decision pass the instant they are issuing at.
   decidedAt: number,
 ): Promise<{ token: string; refreshToken: string; session: Session }> {

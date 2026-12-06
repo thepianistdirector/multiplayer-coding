@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { InlineMarkdown, PlainMarkdown, parseBlocks, renderInline } from '../components/tanduna/PlainMarkdown';
-import { StageBody, type StageCampaign } from '../components/tanduna/LandingCampaignStage';
 
 /**
  * Saved stories carry ordinary inline Markdown: a repository link written as
@@ -91,34 +90,5 @@ describe('inline Markdown in saved prose', () => {
       { kind: 'list', items: ['one', 'two'] },
     ]);
     expect(renderInline('plain')).toEqual(['plain']);
-  });
-
-  it('shows the same link and code on the landing stage story, inside its clamped paragraph', () => {
-    const slug = 'example-plan';
-    const campaign: StageCampaign = {
-      slug,
-      name: 'Example plan',
-      tagline: 'A tagline.',
-      owner: null,
-      state: 'preparing',
-      href: `/projects/${slug}`,
-      tasksHref: `/p/${slug}/tasks`,
-      story: [{ heading: 'Project stage', text: STAGE_PARAGRAPH }],
-      poll: null,
-      tasks: [],
-      plannedTasks: 0,
-      planningPolls: 0,
-      members: 1,
-    };
-    const html = renderToStaticMarkup(
-      createElement(StageBody, { campaign, mode: 'task', step: 0, running: false, onChooseStep: () => {}, footer: null }),
-    );
-    expect(html).toContain('href="https://github.com/example-owner/example-plan"');
-    expect(html).toMatch(/<code[^>]*>AGPL-3\.0<\/code>/);
-    expect(html).not.toContain('](');
-    expect(html).not.toContain('<p><p');
-    // The preparation sentence states the rule, not a promise: crowdfunding needs the public repository and license.
-    expect(html).toContain('Read the plan and task briefs. Capacity pledging is upcoming.');
-    expect(html).not.toMatch(/crowdfunding is open\b/i);
   });
 });

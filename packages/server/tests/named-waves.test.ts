@@ -1,3 +1,4 @@
+import { prepareTaskPlanningFixture } from './helpers/task-planning-fixture.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -24,10 +25,11 @@ describe('ordinary named-wave draft lifecycle', () => {
   beforeEach(async () => {
     app = await createTestApp();
     await app.createSeedUser({ id: 'owner', email: 'waves@local.test', username: 'waveowner', displayName: 'Owner', password: 'password123' });
-    const project = await app.createProject('owner', { name: 'Wave fixture', slug: 'waves', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    const project = await app.createSeedProject('owner', { name: 'Wave fixture', slug: 'waves', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     projectId = project.id;
     tasks = [];
     for (const title of ['One', 'Two', 'Three']) tasks.push((await app.createTask('owner', projectId, { ...fields, title })).id);
+    await prepareTaskPlanningFixture(app, project, await Promise.all(tasks.map(async id => (await app.getScopedTask('waves', id, 'owner')).task)));
     proposalId = (await app.createProposal('owner', projectId, 'Plan waves', 'Frozen choice context')).id;
     input = { proposalId, expectedRevision: null, plan: { optionKey: 'yes', waves: [{ name: '  Foundation  ', taskIds: [tasks[0]!] }, { name: 'Launch', taskIds: [tasks[1]!] }], unassignedTaskIds: [tasks[2]!], dependencies: [{ taskId: tasks[1]!, dependsOnTaskIds: [tasks[0]!] }] } };
   });
@@ -54,12 +56,12 @@ describe('ordinary named-wave draft lifecycle', () => {
     }
   });
 
-  it('freezes version2 waves for review, exact approval and consistent task/brief readback', async () => {
+  it('freezes version3 requirements and waves for review, exact approval and consistent task/brief readback', async () => {
     const draft = await app.saveTaskPublicationDraft('owner', projectId, input);
     const submitted = await app.submitTaskPublicationDraft('owner', projectId, { proposalId, expectedDraftRevision: draft.revision });
     const snapshot = submitted.request.snapshot;
-    expect(snapshot.schemaVersion).toBe(2);
-    if (snapshot.schemaVersion !== 2) throw new Error('Expected V2');
+    expect(snapshot.schemaVersion).toBe(3);
+    if (snapshot.schemaVersion !== 3) throw new Error('Expected V3');
     expect(snapshot.waves).toEqual(draft.plan.waves.map(({ id, name }) => ({ id, name })));
     expect(snapshot.tasks.map((task) => task.waveId)).toEqual([draft.plan.waves[0]!.id, draft.plan.waves[1]!.id, null]);
     expect((await app.reviewTaskPublication('owner', submitted.id)).review.status).toBe('PENDING');
@@ -126,18 +128,18 @@ describe('ordinary named-wave draft lifecycle', () => {
     if (view.publicationId) {
       const publication = await app.getTaskPublication('waves', view.publicationId, 'owner');
       expect(saved?.revision).toBe(1);
-      expect(publication.request.snapshot.schemaVersion === 2 && publication.request.snapshot.waves[0]!.name).toBe('Foundation');
+      expect(publication.request.snapshot.schemaVersion === 3 && publication.request.snapshot.waves[0]!.name).toBe('Foundation');
     } else {
       expect(saved?.revision).toBe(2);
       expect(saved?.plan.waves[0]!.name).toBe('Competing edit');
     }
   });
 
-  it('preserves ordinary version1 submission and leaves its wave explicitly unassigned', async () => {
+  it('upgrades unnamed new submissions to V3 while retaining an explicitly unassigned wave', async () => {
     const submitted = await app.submitTaskPublication('owner', projectId, { proposalId, optionKey: 'yes', taskIds: [tasks[0]!] });
-    expect(submitted.request.snapshot.schemaVersion).toBe(1);
-    expect(submitted.request.snapshot).not.toHaveProperty('waves');
-    expect(submitted.request.snapshot.tasks[0]).not.toHaveProperty('waveId');
+    expect(submitted.request.snapshot.schemaVersion).toBe(3);
+    expect(submitted.request.snapshot).toHaveProperty('waves', []);
+    expect(submitted.request.snapshot.tasks[0]).toHaveProperty('waveId', null);
     expect((await app.getScopedTaskView('waves', tasks[0]!, 'owner')).task.publication?.wave).toBeNull();
     expect((await app.getTaskWorkBrief('waves', tasks[0]!, 'owner')).markdown).toContain('### Wave\n\nUnassigned.');
   });

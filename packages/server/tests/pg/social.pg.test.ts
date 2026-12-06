@@ -49,7 +49,7 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
       email: 'alice@local.test',
       username: 'alice',
     });
-    const project = await harness.app.createProject('usr_bob', projectInput('neon-colony'));
+    const project = await harness.app.createSeedProject('usr_bob', projectInput('neon-colony'));
     const member = await harness.app.joinCommunity('usr_alice', project.id);
     expect(member?.role).toBe('MEMBER');
     expect(member?.sponsored).toBe(false);
@@ -67,7 +67,7 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
       email: 'member@aster.test',
       username: 'aster-member',
     });
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_founder',
       projectInput('project-aster', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
     );
@@ -239,7 +239,7 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
       email: 'atomic-recipient@local.test',
       username: 'atomicrecipient',
     });
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_atomic_owner',
       projectInput('atomic-invite', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
     );
@@ -289,7 +289,7 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
       email: 'legacyinvitee@local.test',
       username: 'legacyinvitee',
     });
-    const project = await harness.app.createProject('usr_legacy_owner', projectInput('legacy-own'));
+    const project = await harness.app.createSeedProject('usr_legacy_owner', projectInput('legacy-own'));
     const rawToken = 'invtok_legacy_owner';
     // Simulate a pre-guard persisted OWNER invite; creation now rejects these,
     // so inject the row directly.
@@ -336,11 +336,11 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
          'max_external_active_builder', '1'::jsonb, 'user', 'usr_builder_target', 0, NULL, 0
        )`,
     );
-    const first = await harness.app.createProject(
+    const first = await harness.app.createSeedProject(
       'usr_builder_owner',
       projectInput('builder-quota-one'),
     );
-    const second = await harness.app.createProject(
+    const second = await harness.app.createSeedProject(
       'usr_builder_owner',
       projectInput('builder-quota-two'),
     );
@@ -444,7 +444,7 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
       email: 'outsider@local.test',
       username: 'outsiderx',
     });
-    const project = await harness.app.createProject('usr_inv_owner', projectInput('owner-gate'));
+    const project = await harness.app.createSeedProject('usr_inv_owner', projectInput('owner-gate'));
     // Authorized caller: the OWNER role itself is invalid.
     await expect(
       harness.app.inviteToProject('usr_inv_owner', project.id, 'x@local.test', 'OWNER'),
@@ -477,10 +477,10 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
       username: 'freeuser',
     });
 
-    const one = await harness.app.createProject('usr_a', projectInput('p1'));
-    const two = await harness.app.createProject('usr_a', projectInput('p2'));
-    const three = await harness.app.createProject('usr_a', projectInput('p3'));
-    const four = await harness.app.createProject('usr_b', projectInput('p4'));
+    const one = await harness.app.createSeedProject('usr_a', projectInput('p1'));
+    const two = await harness.app.createSeedProject('usr_a', projectInput('p2'));
+    const three = await harness.app.createSeedProject('usr_a', projectInput('p3'));
+    const four = await harness.app.createSeedProject('usr_b', projectInput('p4'));
 
     await harness.app.grantBuilder('usr_a', one.id, 'usr_free');
     await harness.app.grantBuilder('usr_a', two.id, 'usr_free');
@@ -532,23 +532,23 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
          'max_owned_active_projects', '10'::jsonb, 'user', 'usr_quota_owner', 0, NULL, 60
        )`,
     );
-    const first = await harness.app.createProject(
+    const first = await harness.app.createSeedProject(
       'usr_quota_owner',
       projectInput('quota-direct-one'),
     );
-    const second = await harness.app.createProject(
+    const second = await harness.app.createSeedProject(
       'usr_quota_owner',
       projectInput('quota-direct-two'),
     );
-    const third = await harness.app.createProject(
+    const third = await harness.app.createSeedProject(
       'usr_quota_owner',
       projectInput('quota-direct-three'),
     );
-    const sponsoredProject = await harness.app.createProject(
+    const sponsoredProject = await harness.app.createSeedProject(
       'usr_quota_owner',
       projectInput('quota-sponsored'),
     );
-    const noSlotsProject = await harness.app.createProject(
+    const noSlotsProject = await harness.app.createSeedProject(
       'usr_quota_owner',
       projectInput('quota-no-slots'),
     );
@@ -791,7 +791,7 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
       email: 'alice@local.test',
       username: 'alice',
     });
-    const project = await harness.app.createProject('usr_bob', projectInput('follow-me'));
+    const project = await harness.app.createSeedProject('usr_bob', projectInput('follow-me'));
     await harness.app.followProject('usr_alice', project.id);
     const requested = await harness.app.requestBuilder('usr_alice', project.id);
     expect(requested).toEqual({ status: 'requested' });

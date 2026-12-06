@@ -43,7 +43,7 @@ export function taskReadiness(tasks: readonly TaskSummary[]): TaskReadiness {
   return counts;
 }
 
-const PLANNED_WAIT = 'claim a planned task to coordinate with the team; confirm readiness, repository and scope before implementation.';
+const PLANNED_WAIT = 'claim a planned task to take it on.';
 
 /**
  * One instruction that matches the saved state. Execution and delivery wording
@@ -53,8 +53,8 @@ const PLANNED_WAIT = 'claim a planned task to coordinate with the team; confirm 
 export function readinessHelp(r: TaskReadiness): string {
   if (r.open === 0) {
     return r.closed > 0
-      ? 'Every saved task is done or cancelled; nothing is open. New tasks appear when a maintainer creates them from approved proposals.'
-      : 'No tasks saved yet. They appear when a maintainer creates them from approved proposals.';
+      ? 'Every task is done or cancelled.'
+      : 'No tasks yet.';
   }
   if (r.ready > 0) {
     const rest = [
@@ -62,7 +62,7 @@ export function readinessHelp(r: TaskReadiness): string {
       r.backlog > 0 ? `${plural(r.backlog, 'more task waits', 'more tasks wait')} in the backlog` : null,
       r.unpublished > 0 ? `${plural(r.unpublished, 'task awaits', 'tasks await')} publication` : null,
     ].filter((part): part is string => part !== null);
-    return `${plural(r.ready, 'task is', 'tasks are')} marked Ready by a maintainer. Open one, check that its brief names the repository and scope, then deliver through that repository for the maintainer’s review. A brief reserves nothing.${rest.length > 0 ? ` ${rest.join('; ')}.` : ''}`;
+    return `${plural(r.ready, 'task is', 'tasks are')} ready. Open one and deliver through the repository.${rest.length > 0 ? ` ${rest.join('; ')}.` : ''}`;
   }
   const unpublished = r.unpublished > 0
     ? `${plural(r.unpublished, 'task awaits', 'tasks await')} publication and cannot be claimed.`
@@ -70,33 +70,48 @@ export function readinessHelp(r: TaskReadiness): string {
   if (r.underway > 0) {
     const planned = r.backlog > 0
       ? `${plural(r.backlog, 'planned task waits', 'planned tasks wait')} in the backlog; ${PLANNED_WAIT}`
-      : r.unpublished > 0 ? '' : 'Nothing further is planned yet.';
+      : r.unpublished > 0 ? '' : 'Nothing else is planned yet.';
     return [`${plural(r.underway, 'task is', 'tasks are')} claimed or underway.`, planned, unpublished].filter(Boolean).join(' ');
   }
   if (r.backlog === 0) return unpublished;
-  return `${r.unpublished > 0 ? 'Published or legacy plans wait in the backlog.' : 'Every open task is still in the backlog.'} Review the plan and the saved briefs now; ${PLANNED_WAIT}${unpublished ? ` ${unpublished}` : ''}`;
+  return `${r.unpublished > 0 ? 'Published or legacy plans wait in the backlog.' : 'Every open task is still in the backlog.'} ${PLANNED_WAIT}${unpublished ? ` ${unpublished}` : ''}`;
 }
 
 /** Short state line for a footnote: counts by state, or the reason nothing can be picked. */
 export function readinessSummary(r: TaskReadiness): string {
-  if (r.open === 0) return r.closed > 0 ? 'Nothing open; all saved tasks are done or cancelled.' : 'No tasks saved yet.';
+  if (r.open === 0) return r.closed > 0 ? 'All tasks done or cancelled.' : 'No tasks yet.';
   const parts = [
     r.ready > 0 ? `${r.ready} Ready` : null,
     r.underway > 0 ? `${r.underway} claimed or underway` : null,
     r.backlog > 0 ? `${r.backlog} planned` : null,
     r.unpublished > 0 ? `${r.unpublished} awaiting publication` : null,
   ].filter((part): part is string => part !== null);
-  if (r.ready === 0 && r.underway === 0 && r.unpublished === 0) return 'All planned; none marked Ready yet.';
-  return `${parts.join(', ')}.${r.ready === 0 && r.backlog === 0 ? ' None available to claim.' : ''}`;
+  return `${parts.join(', ')}.`;
+}
+
+/**
+ * The one step a member can take from the saved counts, with the list view that
+ * shows exactly the work the label names. Available work (Ready, then planned
+ * Backlog) preselects the existing `available=1` filter; underway, unpublished
+ * and the plain fallback open the open-task list, which contains that work.
+ */
+function readinessStep(r: TaskReadiness): { label: string; available: boolean } {
+  if (r.ready > 0) return { label: 'Pick a Ready task', available: true };
+  if (r.underway > 0) return { label: 'See tasks underway', available: false };
+  if (r.backlog > 0) return { label: 'Review planned tasks', available: true };
+  if (r.unpublished > 0) return { label: 'See unpublished tasks', available: false };
+  return { label: 'See tasks', available: false };
 }
 
 /** Label for the one link to the task list, matching what a member can actually do there. */
 export function readinessAction(r: TaskReadiness): string {
-  if (r.ready > 0) return 'Pick a Ready task';
-  if (r.underway > 0) return 'See tasks underway';
-  if (r.backlog > 0) return 'Review planned tasks';
-  if (r.unpublished > 0) return 'See unpublished tasks';
-  return 'See tasks';
+  return readinessStep(r).label;
+}
+
+/** The same step with its destination; label and filter are chosen together. */
+export function readinessLink(r: TaskReadiness, base: string): { label: string; href: string } {
+  const step = readinessStep(r);
+  return { label: step.label, href: step.available ? `${base}?available=1` : base };
 }
 
 /**

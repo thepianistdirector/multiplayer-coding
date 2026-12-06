@@ -1,12 +1,19 @@
 import React from 'react';
+import { DiscoveryNeeds } from './DiscoveryNeeds';
+import { needKinds, needLabel } from '../../lib/project-needs-form';
 import Link from 'next/link';
-import type { JamSummary, Project, ScopedProposalView } from '@multiplayer/server';
+import type { PublicProjectNeedSummary, JamSummary, Project, ScopedProposalView } from '@multiplayer/server';
+import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
+import { PlanMeter } from './PlanMeter';
+import type { ProgressSummary } from './ProjectProgress';
 import { StatusTag, Tag } from './Tag';
-import { capacitySlider, exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
-import { CROWDFUNDING_REQUIREMENT, CROWDFUNDING_STATE, formatDate, kindLabel, plural, visibilityLabel } from './labels';
+import { exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
+import type { PlanProgress } from '../../lib/landing-campaigns';
+import type { ProjectMedia } from '../../lib/project-media-form';
+import { CROWDFUNDING_STATE, formatDate, kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
 
 export type DiscoveryFeaturedProject = {
@@ -20,8 +27,11 @@ export type DiscoveryFeaturedCampaign = DiscoveryFeaturedProject;
 /*
  * Cover illustrations
  *
- * The four prepared projects with an AI-generated reference image (an exact slug
- * map in GeneratedCover) show that picture. Every other project gets one of six
+ * A project whose maintainers saved images shows the first of them as its cover,
+ * with their own alt text and caption, marked as a concept reference only when
+ * they marked it so (see DiscoveryProjectCover). Without a saved cover, the
+ * prepared projects with an AI-generated reference image (an exact slug map in
+ * GeneratedCover) show that picture. Every other project gets one of six
  * conceptual scenes: a playable colony, a
  * developer workshop, a collaborative sprite canvas, an orbital map, a data signal
  * mesh and a field atlas. The scene is scored from the project's own words. Words in
@@ -153,28 +163,70 @@ export function ProjectScene({ scene, variant }: { scene: SceneName; variant: Sc
   );
 }
 
+/*
+ * Rendered widths of a reference cover in each Explore frame, derived from
+ * DiscoveryCampaigns.module.css so the browser fetches the smallest sufficient
+ * candidate. Page content = min(1280px, 100vw) − 40px (−28px at ≤680px). Every
+ * frame has a 1px border each side (stage and cards), so the picture is 2px
+ * narrower than its box; the stage cover also loses its 1px right border above
+ * 820px. Constants round so a width is never understated.
+ *
+ * Stage: 1.08 of 2.08 columns of (content − 2px), −1px, above 820px; full width below.
+ * Cards: 3 columns with 16px gaps above 1024px, 2 down to 681px, 1 below.
+ * Other spaces: same columns with 12px gaps.
+ */
+const STAGE_COVER_SIZES =
+  '(min-width: 1280px) 641.81px, (min-width: 821px) calc(51.924vw - 22.8px), (min-width: 681px) calc(100vw - 42px), calc(100vw - 30px)';
+const CARD_COVER_SIZES =
+  '(min-width: 1280px) 400.67px, (min-width: 1025px) calc(33.334vw - 26px), (min-width: 681px) calc(50vw - 30px), calc(100vw - 30px)';
+const OTHER_COVER_SIZES =
+  '(min-width: 1280px) 403.34px, (min-width: 1025px) calc(33.334vw - 23.33px), (min-width: 681px) calc(50vw - 28px), calc(100vw - 30px)';
+
 /**
- * One project's cover: the reference image when the slug has one, else the
- * decorative scene. `note` adds the scene's corner label; the reference image
- * carries its own caption. `priority` loads the picture eagerly for the featured stage.
+ * One project's cover: the saved image when the maintainers chose one, else the
+ * reference image when the slug has one, else the decorative scene. The saved
+ * image falls back to that same art if it cannot be served. `note` adds the
+ * scene's corner label; the reference image carries its own caption. `priority`
+ * loads the picture eagerly for the featured stage. `sizes` is the rendered
+ * width of this frame per breakpoint, for the reference image's candidates.
  */
 function ProjectCover({
   project,
+  media = null,
   priority = false,
   note = false,
+  sizes,
 }: {
   project: Pick<Project, 'slug' | 'name' | 'category' | 'tagline'>;
+  /** The first saved image, when the page supplied one for this project. */
+  media?: ProjectMedia | null;
   priority?: boolean;
   note?: boolean;
+  sizes: string;
 }) {
   const cover = generatedCover(project.slug);
-  if (cover) return <GeneratedCover cover={cover} priority={priority} />;
-  return (
+  const art = cover ? (
+    <GeneratedCover cover={cover} priority={priority} sizes={sizes} />
+  ) : (
     <>
       <ProjectScene {...projectArt(project)} />
       {note ? <span className={styles.coverNote}>Concept illustration</span> : null}
     </>
   );
+  // Keyed by media id so a cover that failed earlier is tried again when it comes back after another one.
+  if (media) return <DiscoveryProjectCover key={media.id} media={media} priority={priority} showCaption={note} fallback={art} />;
+  return art;
+}
+
+/**
+ * The cover link is decorative when it only repeats the generated or scene art,
+ * and it is never a tab stop; the title link is the keyboard route. When the
+ * maintainers chose a cover, its alt text, caption, reference label and any
+ * unavailable status are their words, so the link stays in the reading order
+ * for assistive technology.
+ */
+function coverLinkA11y(media: ProjectMedia | null): { 'aria-hidden'?: 'true'; tabIndex: -1 } {
+  return media ? { tabIndex: -1 } : { 'aria-hidden': 'true', tabIndex: -1 };
 }
 
 /** The declared SPDX identifier, or the plain fact that none was declared. Never inferred from kind or visibility. */
@@ -186,6 +238,35 @@ function declaredLicense(licenseSpdx: string | null): string {
 function kindAndCategory(project: Pick<Project, 'kind' | 'category'>): string {
   const kind = kindLabel(project.kind);
   return project.category ? `${kind} · ${project.category}` : kind;
+}
+
+/**
+ * A card's progress line: the small plan meter and, when the project has waves
+ * with current scope, the waves-complete count (named waves with noncancelled
+ * current tasks; the frozen all-wave overview is a separate view). Every figure
+ * is projected from the canonical
+ * published-scope summary root supplied; `open` is the rest of the current scope
+ * (not started or blocked). Nothing here is inferred from tasks, and no link is
+ * added, so the card's title and cover links stay the only anchors.
+ */
+function CardProgress({ summary, size }: { summary: ProgressSummary; size: 'sm' | 'md' }) {
+  const { progress, waves } = summary;
+  const plan: PlanProgress = {
+    done: progress.done,
+    active: progress.active,
+    open: Math.max(0, progress.total - progress.done - progress.active),
+    total: progress.total,
+  };
+  return (
+    <div className={styles.cardProgress}>
+      <PlanMeter plan={plan} size={size} originalTotal={summary.originalTaskCount} />
+      {waves.total > 0 ? (
+        <p className={styles.cardWaves}>
+          {waves.done} of {plural(waves.total, 'wave')} complete
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function featuredEstimate(proposal: ScopedProposalView | null) {
@@ -211,9 +292,15 @@ export function DiscoveryCampaigns({
   filters,
   jams,
   viewer,
+  covers = {},
+  progressByProject = {},
+  needsByProject = {},
+  needsError = false,
 }: {
   /** Every PUBLIC result, independent of kind and license. None is a token campaign. */
   publicProjects: Project[];
+  needsByProject?: Record<string, PublicProjectNeedSummary>;
+  needsError?: boolean;
   /** Viewer-visible results that are not public (unlisted, private), shown with their actual labels. */
   otherProjects: Project[];
   featured: DiscoveryFeaturedProject | null;
@@ -222,14 +309,25 @@ export function DiscoveryCampaigns({
   filters: ExploreFilters;
   jams: JamSummary[];
   viewer: boolean;
+  /** The first saved image per project id, as the page read it; null or absent means no saved cover. */
+  covers?: Record<string, ProjectMedia | null>;
+  /**
+   * Canonical published-scope progress per project id, as the page read it. Null or
+   * absent means unknown: the card then shows no progress, never zero or complete.
+   */
+  progressByProject?: Record<string, ProgressSummary | null>;
 }) {
-  const filtered = Boolean(filters.q || filters.kind || filters.category);
+  const coverFor = (project: Pick<Project, 'id'>): ProjectMedia | null =>
+    Object.prototype.hasOwnProperty.call(covers, project.id) ? (covers[project.id] ?? null) : null;
+  const progressFor = (project: Pick<Project, 'id'>): ProgressSummary | null =>
+    Object.hasOwn(progressByProject, project.id) ? (progressByProject[project.id] ?? null) : null;
+  const filtered = Boolean(filters.q || filters.kind || filters.category || filters.needs || filters.needKind || filters.skill);
   const resultCount = publicProjects.length + otherProjects.length;
   const remaining = featured
     ? publicProjects.filter((project) => project.id !== featured.project.id)
     : publicProjects;
   const option = featuredEstimate(featured?.proposal ?? null);
-  const capacityAvailable = featured?.proposal?.options.some((item) => capacitySlider(item.estimatedTokens) !== null) ?? false;
+  const featuredProgress = featured ? progressFor(featured.project) : null;
   const featuredStory = featured
     ? firstStoryParagraph(featured.project.descriptionMarkdown, featured.project.tagline)
     : '';
@@ -261,6 +359,9 @@ export function DiscoveryCampaigns({
           </div>
           {filters.kind ? <input type="hidden" name="kind" value={filters.kind} /> : null}
           {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
+          {filters.needs ? <input type="hidden" name="needs" value={filters.needs} /> : null}
+          {filters.needKind ? <input type="hidden" name="needKind" value={filters.needKind} /> : null}
+          {filters.skill ? <input type="hidden" name="skill" value={filters.skill} /> : null}
           <button type="submit" className="td-btn">
             Search
           </button>
@@ -276,10 +377,20 @@ export function DiscoveryCampaigns({
         <h2 id="browse-title" className="sr-only">
           Filter projects
         </h2>
+        <form key={exploreHref(filters)} action="/explore" method="get" className="mb-5 flex min-w-0 flex-wrap items-end gap-3">
+          {(['q', 'kind', 'category'] as const).map((key) => filters[key] ? <input key={key} type="hidden" name={key} value={filters[key]} /> : null)}
+          <label className="flex items-center gap-2 py-2 text-sm"><input type="checkbox" name="needs" value="1" defaultChecked={Boolean(filters.needs || filters.needKind || filters.skill)} />Open needs</label>
+          <div className="grid min-w-0 gap-1 text-sm"><label htmlFor="explore-need-kind">Need kind</label><select id="explore-need-kind" name="needKind" defaultValue={filters.needKind ?? ''} className="td-input"><option value="">Any need kind</option>{needKinds.map((kind) => <option key={kind} value={kind}>{needLabel(kind)}</option>)}</select></div>
+          <div className="grid min-w-0 gap-1 text-sm"><label htmlFor="explore-skill">Skill</label><input id="explore-skill" name="skill" defaultValue={filters.skill ?? ''} className="td-input" placeholder="For example, TypeScript" /></div>
+          <button className="td-btn" type="submit">Apply need filters</button>
+          {filters.needKind ? <Link className="text-sm underline" href={exploreHref({ ...filters, needKind: '' })}>Clear need kind</Link> : null}
+          {filters.skill ? <Link className="text-sm underline" href={exploreHref({ ...filters, skill: '' })}>Clear skill</Link> : null}
+          {filters.needs || filters.needKind || filters.skill ? <Link className="text-sm underline" href={exploreHref({ ...filters, needs: '', needKind: '', skill: '' })}>Clear need filters</Link> : null}
+        </form>
         <div className={styles.filterBar}>
           <nav aria-label="Filter by project kind" className={styles.chips}>
             <Link
-              href={exploreHref({ q: filters.q, category: filters.category })}
+              href={exploreHref({ ...filters, kind: '' })}
               aria-current={filters.kind ? undefined : 'page'}
             >
               All projects
@@ -287,7 +398,7 @@ export function DiscoveryCampaigns({
             {kinds.map((item) => (
               <Link
                 key={item}
-                href={exploreHref({ q: filters.q, kind: item, category: filters.category })}
+                href={exploreHref({ ...filters, kind: item })}
                 aria-current={filters.kind === item ? 'page' : undefined}
               >
                 {kindLabel(item)}
@@ -297,7 +408,7 @@ export function DiscoveryCampaigns({
           {categories.length > 0 ? (
             <nav aria-label="Filter by category" className={styles.chips}>
               <Link
-                href={exploreHref({ q: filters.q, kind: filters.kind })}
+                href={exploreHref({ ...filters, category: '' })}
                 aria-current={filters.category ? undefined : 'page'}
               >
                 Every category
@@ -305,7 +416,7 @@ export function DiscoveryCampaigns({
               {categories.map((item) => (
                 <Link
                   key={item}
-                  href={exploreHref({ q: filters.q, kind: filters.kind, category: item })}
+                  href={exploreHref({ ...filters, category: item })}
                   aria-current={filters.category === item ? 'page' : undefined}
                 >
                   {item}
@@ -321,15 +432,15 @@ export function DiscoveryCampaigns({
         </div>
       </section>
 
+      {needsError ? <div role="alert" className="my-5 rounded border border-[var(--border-default)] p-4"><p>Open needs could not be loaded. Matching results are unavailable.</p><Link className="mt-2 inline-block underline" href={exploreHref(filters)}>Retry loading needs</Link></div> : null}
       {featured ? (
         <section className={styles.stage} aria-labelledby="featured-title">
           <Link
             href={`/projects/${featured.project.slug}`}
             className={styles.stageCover}
-            aria-hidden="true"
-            tabIndex={-1}
+            {...coverLinkA11y(coverFor(featured.project))}
           >
-            <ProjectCover project={featured.project} priority note />
+            <ProjectCover project={featured.project} media={coverFor(featured.project)} priority note sizes={STAGE_COVER_SIZES} />
           </Link>
           {/*
             Identity, tagline and the primary action come first in DOM and on screen
@@ -339,7 +450,7 @@ export function DiscoveryCampaigns({
           <div className={styles.stageBody}>
             <p className={styles.stageEyebrow}>
               <Icon name="sparkle" size={13} />
-              {featured.proposal ? 'Featured · open proposal' : 'Featured project'}
+              Featured
             </p>
             <h2 id="featured-title">
               <Link href={`/projects/${featured.project.slug}`}>{featured.project.name}</Link>
@@ -350,6 +461,8 @@ export function DiscoveryCampaigns({
                 Explore the project
               </Link>
             </div>
+            {needsByProject[featured.project.id] ? <DiscoveryNeeds needs={needsByProject[featured.project.id]!.sample} slug={featured.project.slug} count={needsByProject[featured.project.id]!.openNeedCount} /> : null}
+            {featuredProgress ? <CardProgress summary={featuredProgress} size="md" /> : null}
             <div className={styles.stageDetails}>
               {featuredStory !== featured.project.tagline ? (
                 <p className={styles.stageStory}>{featuredStory}</p>
@@ -359,7 +472,7 @@ export function DiscoveryCampaigns({
                 <li>{kindLabel(featured.project.kind)}</li>
                 <li>{declaredLicense(featured.project.licenseSpdx)}</li>
                 {featured.project.category ? <li>{featured.project.category}</li> : null}
-                <li>Crowdfunding {CROWDFUNDING_STATE.toLowerCase()}</li>
+                <li>{CROWDFUNDING_STATE}</li>
               </ul>
               {featured.proposal ? (
                 <div className={styles.stageProposal}>
@@ -374,11 +487,9 @@ export function DiscoveryCampaigns({
                         ? ` · ${formatInteger(option.estimatedTokens.min)} - ${formatInteger(option.estimatedTokens.max)} tokens`
                         : ' · token estimate not recorded'}
                     </p>
-                  ) : (
-                    <p>No planning estimate is recorded for these alternatives.</p>
-                  )}
+                  ) : null}
                   <Link href={`/projects/${featured.project.slug}#capacity-title`} className={styles.stageProposalLink}>
-                    {capacityAvailable ? 'Try the capacity preview' : 'Read proposal alternatives'}
+                    Read the open poll
                     <Icon name="arrow-right" size={14} />
                   </Link>
                 </div>
@@ -392,24 +503,22 @@ export function DiscoveryCampaigns({
         <div className={styles.sectionHead}>
           <div>
             <h2 id="campaign-title">{featured ? 'More public projects' : 'Public projects'}</h2>
-            <p>
-              Covers are concept illustrations, and every project here is in preparation. {CROWDFUNDING_REQUIREMENT}
-            </p>
           </div>
-          <span>{plural(resultCount, 'result')}</span>
+          {needsError && (filters.needs || filters.needKind || filters.skill) ? <span>Results unavailable</span> : <span>{plural(resultCount, 'result')}</span>}
         </div>
 
-        {remaining.length > 0 ? (
+        {needsError && (filters.needs || filters.needKind || filters.skill) ? null : remaining.length > 0 ? (
           <div className={styles.grid}>
-            {remaining.map((project) => (
+            {remaining.map((project) => {
+              const progress = progressFor(project);
+              return (
               <article key={project.id} className={styles.card}>
                 <Link
                   href={`/projects/${project.slug}`}
                   className={styles.cardCover}
-                  aria-hidden="true"
-                  tabIndex={-1}
+                  {...coverLinkA11y(coverFor(project))}
                 >
-                  <ProjectCover project={project} />
+                  <ProjectCover project={project} media={coverFor(project)} sizes={CARD_COVER_SIZES} />
                 </Link>
                 <div className={styles.cardBody}>
                   <p className={styles.cardMeta}>
@@ -420,9 +529,12 @@ export function DiscoveryCampaigns({
                     <Link href={`/projects/${project.slug}`}>{project.name}</Link>
                   </h3>
                   <p className={styles.cardTagline}>{project.tagline}</p>
+                  {needsByProject[project.id] ? <DiscoveryNeeds needs={needsByProject[project.id]!.sample} slug={project.slug} count={needsByProject[project.id]!.openNeedCount} /> : null}
+                  {progress ? <CardProgress summary={progress} size="sm" /> : null}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         ) : featured ? (
           <p className={styles.gridNote}>
@@ -452,14 +564,15 @@ export function DiscoveryCampaigns({
           <div className={styles.sectionHead}>
             <div>
               <h2 id="other-title">Also visible to you</h2>
-              <p>Unlisted or private results outside the public list, shown with their actual visibility and kind.</p>
             </div>
           </div>
           <div className={styles.otherGrid}>
-            {otherProjects.map((project) => (
+            {otherProjects.map((project) => {
+              const progress = progressFor(project);
+              return (
               <article key={project.id} className={styles.otherCard}>
                 <div className={styles.otherCover}>
-                  <ProjectCover project={project} />
+                  <ProjectCover project={project} media={coverFor(project)} sizes={OTHER_COVER_SIZES} />
                 </div>
                 <div className={styles.otherBody}>
                   <div className={styles.otherTags}>
@@ -472,9 +585,11 @@ export function DiscoveryCampaigns({
                     <Link href={`/projects/${project.slug}`}>{project.name}</Link>
                   </h3>
                   <p>{project.tagline}</p>
+                  {progress ? <CardProgress summary={progress} size="sm" /> : null}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         </section>
       ) : null}
@@ -484,7 +599,6 @@ export function DiscoveryCampaigns({
           <div className={styles.sectionHead}>
             <div>
               <h2 id="jams-title">Build jams</h2>
-              <p>Time-bounded community events from the current catalog.</p>
             </div>
           </div>
           <div className={styles.jamList}>

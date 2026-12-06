@@ -13,8 +13,9 @@ export async function requirePublicationResult(result: Promise<PublicationAction
 }
 
 /** Expected server errors travel as data; the reviewed panel receives readable client errors. */
-export function TaskPublicationWorkspace({ actions, prepareBase, initialTaskEligible = true, ...props }: Omit<ComponentProps<typeof TaskPublicationPanel>, 'actions'> & {
+export function TaskPublicationWorkspace({ actions, prepareBase, correctionBase, initialTaskEligible = true, ...props }: Omit<ComponentProps<typeof TaskPublicationPanel>, 'actions'> & {
   prepareBase?: string;
+  correctionBase?: string | undefined;
   initialTaskEligible?: boolean;
   actions: {
     submit: (input: PublicationSubmitInput) => Promise<PublicationActionResponse>;
@@ -24,11 +25,11 @@ export function TaskPublicationWorkspace({ actions, prepareBase, initialTaskElig
 }) {
   const router = useRouter();
   if (!props.initialPublication && prepareBase) return <section className="space-y-3 text-sm">
-    <p>Choose a poll in discussion to prepare its task plan. Name and order waves, assign tasks and dependencies, then save a draft before submitting it for review.</p>
-    {props.polls.length ? <ul className="space-y-2">{props.polls.filter(poll => poll.status === 'DISCUSSION').map(poll => <li key={poll.id}><Link className="td-link" href={`${prepareBase}/${poll.id}/tasks${initialTaskEligible ? `?task=${encodeURIComponent(props.initialTaskId)}` : ''}`}>Prepare task plan: {poll.title}</Link></li>)}</ul> : <p>Create a poll in discussion before preparing this task for publication.</p>}
-    <p className="td-muted">{initialTaskEligible ? 'An existing saved plan opens as saved; this task is preselected only for a new plan.' : 'Only unclaimed draft tasks can be added. This task cannot currently be selected.'} Submitted names and assignments are frozen.</p>
+    <p>Plans publish through a poll. Pick the poll in discussion this task answers.</p>
+    {props.polls.length ? <ul className="space-y-2">{props.polls.filter(poll => poll.status === 'DISCUSSION').map(poll => <li key={poll.id}><Link className="td-link" href={`${prepareBase}/${poll.id}/tasks${initialTaskEligible ? `?task=${encodeURIComponent(props.initialTaskId)}` : ''}`}>Prepare task plan: {poll.title}</Link></li>)}</ul> : <p><Link className="td-link" href={`${prepareBase}/new`}>Create a poll</Link> to publish this task.</p>}
+    {initialTaskEligible ? null : <p className="td-muted">Only unclaimed draft tasks can be added.</p>}
   </section>;
-  return <TaskPublicationPanel {...props} onConfirmedReload={() => router.refresh()} actions={{
+  return <TaskPublicationPanel {...props} correctionBase={correctionBase ?? prepareBase} onConfirmedReload={() => router.refresh()} actions={{
     submit: (input) => requirePublicationResult(actions.submit(input)),
     review: (id) => requirePublicationResult(actions.review(id)),
     get: (id) => requirePublicationResult(actions.get(id)),

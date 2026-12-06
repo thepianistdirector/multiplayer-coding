@@ -1,0 +1,185 @@
+{
+  "deployment": "dpl_AVg2AGM19xhQ3sKxxSUnQRzMrLGY",
+  "source": "1069ac8ce1fbbb6aae73700e3e5bec89fbbdfe0a",
+  "started": "2026-09-06T05:47:07.519Z",
+  "checks": [
+    {
+      "width": 1440,
+      "path": "/",
+      "status": 200,
+      "url": "https://tanduna.com/"
+    },
+    {
+      "width": 1440,
+      "path": "/explore",
+      "status": 200,
+      "url": "https://tanduna.com/explore"
+    },
+    {
+      "width": 1440,
+      "path": "/guide/connect-through-mcp",
+      "status": 200,
+      "url": "https://tanduna.com/guide/connect-through-mcp"
+    },
+    {
+      "width": 1440,
+      "path": "/p/motion-foundry/proposals/prp_326eb1de782cf0b2d5293fb0830059b4/tasks",
+      "status": 200,
+      "url": "https://tanduna.com/auth/sign-in"
+    },
+    {
+      "width": 1440,
+      "path": "/p/motion-foundry/proposals/prp_326eb1de782cf0b2d5293fb0830059b4/revise",
+      "status": 200,
+      "url": "https://tanduna.com/auth/sign-in"
+    },
+    {
+      "width": 390,
+      "path": "/",
+      "status": 200,
+      "url": "https://tanduna.com/"
+    },
+    {
+      "width": 390,
+      "path": "/explore",
+      "status": 200,
+      "url": "https://tanduna.com/explore"
+    },
+    {
+      "width": 390,
+      "path": "/guide/connect-through-mcp",
+      "status": 200,
+      "url": "https://tanduna.com/guide/connect-through-mcp"
+    },
+    {
+      "width": 390,
+      "path": "/p/motion-foundry/proposals/prp_326eb1de782cf0b2d5293fb0830059b4/tasks",
+      "status": 200,
+      "url": "https://tanduna.com/auth/sign-in"
+    },
+    {
+      "width": 390,
+      "path": "/p/motion-foundry/proposals/prp_326eb1de782cf0b2d5293fb0830059b4/revise",
+      "status": 200,
+      "url": "https://tanduna.com/auth/sign-in"
+    },
+    {
+      "width": 320,
+      "path": "/",
+      "status": 200,
+      "url": "https://tanduna.com/"
+    },
+    {
+      "width": 320,
+      "path": "/explore",
+      "status": 200,
+      "url": "https://tanduna.com/explore"
+    },
+    {
+      "width": 320,
+      "path": "/guide/connect-through-mcp",
+      "status": 200,
+      "url": "https://tanduna.com/guide/connect-through-mcp"
+    },
+    {
+      "width": 320,
+      "path": "/p/motion-foundry/proposals/prp_326eb1de782cf0b2d5293fb0830059b4/tasks",
+      "status": 200,
+      "url": "https://tanduna.com/auth/sign-in"
+    },
+    {
+      "width": 320,
+      "path": "/p/motion-foundry/proposals/prp_326eb1de782cf0b2d5293fb0830059b4/revise",
+      "status": 200,
+      "url": "https://tanduna.com/auth/sign-in"
+    }
+  ],
+  "images": [
+    {
+      "path": "project-references/commonwild-concept.png",
+      "status": 200,
+      "bytes": 2703210,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/compute-commons-concept.png",
+      "status": 200,
+      "bytes": 2016120,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/context-harbor-concept.png",
+      "status": 200,
+      "bytes": 1953200,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/drift-concord-concept.png",
+      "status": 200,
+      "bytes": 2572053,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/folio-commons-concept.png",
+      "status": 200,
+      "bytes": 1724695,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/intent-relay-concept.png",
+      "status": 200,
+      "bytes": 1994629,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/lore-commons-concept.png",
+      "status": 200,
+      "bytes": 1495479,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/manyfold-lands-concept.png",
+      "status": 200,
+      "bytes": 2869786,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/matter-commons-concept.png",
+      "status": 200,
+      "bytes": 2084317,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/motion-foundry-concept.png",
+      "status": 200,
+      "bytes": 1820328,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/patchwork-studio-concept.png",
+      "status": 200,
+      "bytes": 1114766,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/rehearsal-worlds-concept.png",
+      "status": 200,
+      "bytes": 2051711,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/renewal-engine-concept.png",
+      "status": 200,
+      "bytes": 2089493,
+      "sourceBytesEqual": true
+    },
+    {
+      "path": "project-references/wonder-relay-concept.png",
+      "status": 200,
+      "bytes": 2605870,
+      "sourceBytesEqual": true
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": []
+}

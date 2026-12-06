@@ -13,7 +13,7 @@ describe('ordinary followed public projects', () => {
   beforeEach(async () => {
     app = await createTestApp();
     for (const name of ['owner', 'reader']) await app.createSeedUser({ id: `usr_${name}`, email: `${name}@followed.test`, username: name, displayName: name, password: 'password123' });
-    const project = (name: string) => app.createProject('usr_owner', { name, slug: name.toLowerCase(), tagline: `${name} project`, descriptionMarkdown: 'Ordinary public project', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    const project = (name: string) => app.createSeedProject('usr_owner', { name, slug: name.toLowerCase(), tagline: `${name} project`, descriptionMarkdown: 'Ordinary public project', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     firstId = (await project('First')).id;
     secondId = (await project('Second')).id;
   });

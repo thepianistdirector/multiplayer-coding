@@ -1,10 +1,15 @@
+import { TaskPlanningRequirementsView } from '../../../../../components/tanduna/TaskPlanningRequirementsView';
 import { taskWorkStatus } from '../../../../../lib/task-work-status';
 import { legacyTaskCanBeSuperseded } from '../../../../../lib/task-supersession-form';
 import { TaskSupersessionNotice } from '../../../../../components/tanduna/TaskSupersessionNotice';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { TASK_EFFORT_LEVELS } from '@multiplayer/server';
 import type { ReactNode } from 'react';
-import { capabilitiesForProjectRole, type ProjectRole } from '@multiplayer/domain';
+import { capabilitiesForProjectRole, isDomainError, type ProjectRole } from '@multiplayer/domain';
+import { TaskQuestions } from '../../../../../components/tanduna/TaskQuestions';
+import { loadTaskQuestionSection } from '../../../../../lib/task-question-web';
+import { askQuestionAction, recordAnswerAction, readQuestionStateAction } from './question-actions';
 import { Avatar } from '../../../../../components/tanduna/Avatar';
 import { Empty } from '../../../../../components/tanduna/Empty';
 import { Icon } from '../../../../../components/tanduna/Icon';
@@ -45,7 +50,8 @@ function missingFields(task: SavedTask): string[] {
   if (fields.baseSha === null) missing.push('base commit');
   if (fields.allowedPaths.length === 0) missing.push('allowed paths');
   if (fields.acceptanceCriteria.length === 0) missing.push('acceptance criteria');
-  if (fields.requiredCommands.length === 0) missing.push('required commands');
+  const automated = task.planningRequirements?.verification?.automated;
+  if (fields.requiredCommands.length === 0 && !automated?.commands.length && !automated?.notApplicableReason?.trim()) missing.push('required commands');
   return missing;
 }
 
@@ -54,9 +60,9 @@ function stateLine(task: SavedTask): string {
   if (task.status === 'DONE') return 'Done.';
   if (task.status === 'CANCELLED') return 'Cancelled.';
   if (task.status === 'READY') return 'Ready for a contributor.';
-  if (task.status === 'CLAIMED') return 'Claimed for coordination. No agent run is started by a claim.';
+  if (task.status === 'CLAIMED') return 'Claimed.';
   if (UNDERWAY.has(task.status)) return `${humanize(task.status)}.`;
-  return 'Backlog. You can claim it to coordinate the planned work.';
+  return 'Backlog. Claim it to take it on.';
 }
 
 function listWords(items: readonly string[]): string {
@@ -124,13 +130,35 @@ export default async function TaskPage({
   const app = await getApp();
   const viewerId = user?.id ?? null;
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(projectSlug, taskId, viewerId));
-  const { members } = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId));
+  const workspace = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId));
+  const { members } = workspace;
+  // Questions: native capabilities for this feature only. Malformed selection/cursor
+  // parameters are a generic 404 here; authorization codes keep the existing collapse.
+  // Started now and settled below together with the independent task-summary chain,
+  // so neither read waits for the other once the task and workspace are authorized.
+  const questionSectionRead = loadOrNotFound(async () => {
+    try {
+      return await loadTaskQuestionSection(app, { slug: projectSlug, taskId }, user ?? null, task.revision, workspace, query);
+    } catch (error) {
+      if (isDomainError(error) && error.code === 'INVALID_INPUT') notFound();
+      throw error;
+    }
+  });
+  const questionOrigin = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   const caps = membership ? capabilitiesForProjectRole(membership.role as ProjectRole) : null;
   const canMaintain = caps?.has('task.create') ?? false;
-  const { task: taskSummary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
-  const prerequisites = await loadTaskPrerequisites(app, project.slug, taskSummary.publication?.dependsOnTaskIds ?? [], viewerId);
+  const summaryRead = (async () => {
+    const { task: taskSummary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
+    const prerequisites = await loadTaskPrerequisites(app, project.slug, taskSummary.publication?.dependsOnTaskIds ?? [], viewerId);
+    return { taskSummary, prerequisites };
+  })();
+  const [questionSection, { taskSummary, prerequisites }] = await Promise.all([questionSectionRead, summaryRead]);
   const frozen = taskPublicationFrozen(taskSummary.publication);
+  // Frozen editing notice only: effective task.create through the native capability
+  // union (project role plus organization OWNER/ADMIN), so an org admin who is not an
+  // explicit project member still sees the advice. Read only for signed-in frozen views.
+  const canEditFrozen = frozen && viewerId !== null ? (await app.capabilitiesFor(viewerId, project)).has('task.create') : false;
   const canSupersede = project.visibility === 'PUBLIC' && legacyTaskCanBeSuperseded(task, taskSummary.publication) && Boolean(viewerId && (await app.capabilitiesFor(viewerId, project)).has('task.create'));
   const publication = canMaintain && taskSummary.publication?.publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, taskSummary.publication!.publicationId!, viewerId)) : null;
   const proposalRows = canMaintain && !publication ? (await app.listProjectProposals(projectSlug, viewerId)).proposals.filter((item) => item.status === 'DISCUSSION') : [];
@@ -204,12 +232,12 @@ export default async function TaskPage({
               ) : null}
             </>
           }
-          sub={task.supersession ? 'Superseded. Preserved instructions; unavailable to claim.' : taskSummary.publication?.state === 'DRAFT' ? 'Draft task. Submit its plan for review before publication.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted plan. Publication follows review and approval of its exact poll option.' : stateLine(task)}
+          sub={task.supersession ? 'Superseded. Unavailable to claim.' : taskSummary.publication?.state === 'DRAFT' ? 'Draft. Submit the plan for review to publish it.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted for review.' : stateLine(task)}
         />
 
         <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
         <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} prerequisites={prerequisites} taskHrefBase={`/p/${project.slug}/tasks`} /></div>
-        {frozen ? <p className="td-notice mt-4">Submitted task content and model instructions are frozen. Create a new task version and poll to change them.</p> : null}
+        {frozen && canEditFrozen ? <p className="td-notice mt-4">Submitted content is frozen. Create a new version to change it.</p> : null}
         <div className="td-split mt-6">
           <div>
             {canMaintain && !task.supersession ? <Group id="publication-title" title="Task publication" flush>
@@ -245,9 +273,20 @@ export default async function TaskPage({
                   ))}
                 </ol>
               ) : (
-                <Empty align="start" title="No acceptance criteria saved." body="Ask a maintainer what done means before starting." />
+                <Empty align="start" title="No acceptance criteria saved." />
               )}
             </Group>
+
+            <TaskQuestions
+              data={questionSection}
+              origin={questionOrigin}
+              actions={{
+                ask: questionSection.ask ? askQuestionAction.bind(null, projectSlug, taskId) : null,
+                askRead: questionSection.ask ? readQuestionStateAction.bind(null, projectSlug, taskId, null) : null,
+                record: questionSection.answer ? recordAnswerAction.bind(null, projectSlug, taskId, questionSection.answer.questionId) : null,
+                answerRead: questionSection.answer ? readQuestionStateAction.bind(null, projectSlug, taskId, questionSection.answer.questionId) : null,
+              }}
+            />
           </div>
 
           <aside aria-label="Task properties">
@@ -273,7 +312,7 @@ export default async function TaskPage({
                 <TaskClaimForm action={claimAction} slug={project.slug} taskId={task.id} />
               ) : (
                 <p className="td-more !mt-0">
-                  {task.supersession ? 'Superseded. Unavailable to claim.' : unpublished ? 'Claims open after task publication.' : !user ? (
+                  {task.supersession ? 'Superseded. Unavailable to claim.' : unpublished ? 'Claims open after publication.' : !user ? (
                     <>
                       Nobody yet. <Link href="/auth/sign-in">Sign in</Link> and join the project to take it.
                     </>
@@ -333,6 +372,8 @@ export default async function TaskPage({
                 </Fact>
               </dl>
             </Group>
+
+            {task.planningRequirements ? <Group id="planning-title" title="Planning requirements"><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></Group> : null}
 
             <Group id="validation-title" title="Validation">
               <p className="td-more !mt-0 mb-1">Required commands</p>

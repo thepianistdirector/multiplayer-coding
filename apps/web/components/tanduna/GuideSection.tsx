@@ -144,23 +144,23 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
 }
 
 /**
- * The four projects planned from zero, with their real public repositories. Each
- * repository is public under AGPL-3.0-only and holds the plan documents; there is
- * no built product, funding or automatic execution. The Tanduna page for each
- * project is the saved plan; whether the platform records the crowdfunding
- * confirmation is shown on that page, not asserted here.
+ * The published idea projects planned from zero, with their real public
+ * repositories. Each repository is public under AGPL-3.0-only and holds the plan
+ * documents; there is no built product, funding or automatic execution. The
+ * Tanduna page for each project is the saved plan; whether the platform records
+ * the crowdfunding confirmation is shown on that page, not asserted here.
  */
 function PreparedProjects() {
   return (
     <section className={styles.section} aria-labelledby="prepared-title">
       <div className={styles.sectionHeadRow}>
         <h2 id="prepared-title" className={styles.sectionTitle}>
-          Four projects planned from zero
+          {PREPARED_PROJECTS.length} projects planned from zero
         </h2>
         <Tag tone="muted">In preparation</Tag>
       </div>
       <p className={styles.sectionLede}>
-        The first projects on Tanduna were started from nothing by their creator. Each has a public GitHub repository
+        These projects on Tanduna were started from nothing by their creator. Each has a public GitHub repository
         under the {PREPARED_PROJECTS_LICENSE} license holding its plan. No product is built, nothing is funded, no work
         runs automatically, and the repositories contain the plan documents only, no source code yet.
       </p>
@@ -189,29 +189,31 @@ function PreparedProjects() {
 }
 
 /**
- * The owner-confirmed creator publication catalog, labelled upcoming. These are
- * publication amounts for creators, not participant fees, and nothing here
- * activates a plan, counts a slot or opens a checkout.
+ * The cost facts that are settled: unlimited free creation during beta, what
+ * stays free and for whom, and that after-beta creator plans are scoped to
+ * publishing campaigns and listed on the pricing page. Nothing here activates a
+ * plan, counts a slot or opens a checkout.
  */
 function CreatorPlans() {
   return (
     <section className={styles.section} aria-labelledby="plans-title">
       <div className={styles.sectionHeadRow}>
         <h2 id="plans-title" className={styles.sectionTitle}>
-          Creator plans
+          What it costs
         </h2>
-        <Tag tone="info">Upcoming</Tag>
+        <Tag tone="accent">Beta</Tag>
       </div>
       <p className={styles.sectionLede}>
-        Public projects created during beta stay free forever. New publications after beta will require a paid creator
-        account. Reading, joining, discussing and voting stay free. This is a future quote; billing is not active.
+        During beta, everyone may create unlimited public and private projects for free. Public projects created
+        during beta stay free after it. Reading, joining, discussing and voting are free. Creator plans for
+        publishing after beta are on the pricing page; nothing is charged during beta.
       </p>
       <table className={styles.table}>
         <thead>
           <tr>
-            <th scope="col">Plan</th>
-            <th scope="col">Active published campaigns</th>
-            <th scope="col">Amount</th>
+            <th scope="col">What</th>
+            <th scope="col">Applies to</th>
+            <th scope="col">Cost</th>
           </tr>
         </thead>
         <tbody>
@@ -225,8 +227,8 @@ function CreatorPlans() {
         </tbody>
       </table>
       <p className={styles.fine}>
-        Limits count active published campaigns; archiving a campaign frees its slot. A campaign is an open-source
-        project with a public GitHub repository. Tanduna’s Public setting is only visibility.
+        A campaign is an open-source project with a public GitHub repository. Tanduna’s Public setting is only
+        visibility, a private project is not a campaign, and neither changes any of the above.
       </p>
     </section>
   );

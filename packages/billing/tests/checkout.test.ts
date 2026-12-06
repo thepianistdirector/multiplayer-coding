@@ -1,3 +1,4 @@
+// Explicit future deployment fixture: beta blocking is covered separately.
 import { describe, expect, it, vi } from 'vitest';
 import {
   CheckoutError,
@@ -138,7 +139,9 @@ describe('Lemon Squeezy checkout creation', () => {
     );
     const adapter = liveAdapter(fetchCheckout, true);
 
-    const checkout = await adapter.createCheckout(privateProjectInput({ planKey: 'project_boost' }));
+    const checkout = await adapter.createCheckout(
+      privateProjectInput({ planKey: 'project_boost' }),
+    );
 
     expect(checkout).toEqual({
       url: 'https://store.example.test/checkout/test_1',
@@ -167,19 +170,22 @@ describe('Lemon Squeezy checkout creation', () => {
     ['builder_plus', 'user'],
     ['project_free', 'project'],
     ['capacity_pass', 'project'],
-  ] as const)('rejects the %s plan outside private project checkout scope', async (planKey, subjectType) => {
-    const fetchCheckout: CheckoutFetch = vi.fn(async () => response(checkoutDocument));
-    const adapter = liveAdapter(fetchCheckout);
-    const input = {
-      planKey,
-      subjectType,
-      subjectId: 'subject_1',
-      visibility: 'PRIVATE',
-    } as unknown as PrivateProjectCheckoutInput;
+  ] as const)(
+    'rejects the %s plan outside private project checkout scope',
+    async (planKey, subjectType) => {
+      const fetchCheckout: CheckoutFetch = vi.fn(async () => response(checkoutDocument));
+      const adapter = liveAdapter(fetchCheckout);
+      const input = {
+        planKey,
+        subjectType,
+        subjectId: 'subject_1',
+        visibility: 'PRIVATE',
+      } as unknown as PrivateProjectCheckoutInput;
 
-    await expect(adapter.createCheckout(input)).rejects.toMatchObject({ code: 'INVALID_SCOPE' });
-    expect(fetchCheckout).not.toHaveBeenCalled();
-  });
+      await expect(adapter.createCheckout(input)).rejects.toMatchObject({ code: 'INVALID_SCOPE' });
+      expect(fetchCheckout).not.toHaveBeenCalled();
+    },
+  );
 
   it('reports a missing variant mapping before calling the provider', async () => {
     const fetchCheckout: CheckoutFetch = vi.fn(async () => response(checkoutDocument));
@@ -277,16 +283,21 @@ describe('Lemon Squeezy checkout creation', () => {
     expect(fetchCheckout).not.toHaveBeenCalled();
   });
 
-  it.each(['', '   '])('rejects a blank project ID before calling the provider', async (subjectId) => {
-    const fetchCheckout: CheckoutFetch = vi.fn(async () => response(checkoutDocument));
-    const adapter = liveAdapter(fetchCheckout);
+  it.each(['', '   '])(
+    'rejects a blank project ID before calling the provider',
+    async (subjectId) => {
+      const fetchCheckout: CheckoutFetch = vi.fn(async () => response(checkoutDocument));
+      const adapter = liveAdapter(fetchCheckout);
 
-    await expect(adapter.createCheckout(privateProjectInput({ subjectId }))).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-      retryable: false,
-    });
-    expect(fetchCheckout).not.toHaveBeenCalled();
-  });
+      await expect(
+        adapter.createCheckout(privateProjectInput({ subjectId })),
+      ).rejects.toMatchObject({
+        code: 'INVALID_INPUT',
+        retryable: false,
+      });
+      expect(fetchCheckout).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects a provider success document without a usable absolute checkout URL', async () => {
     const fetchCheckout: CheckoutFetch = vi.fn(async () =>
@@ -367,3 +378,8 @@ describe('Lemon Squeezy checkout creation', () => {
     });
   });
 });
+
+vi.mock('@multiplayer/domain', async (original) => ({
+  ...(await original<typeof import('@multiplayer/domain')>()),
+  getProjectPricingPhase: () => 'AFTER_BETA',
+}));

@@ -44,7 +44,7 @@ describe('ordinary conversation return destination', () => {
   it('preserves the conversation on every signup link on the complete sign-in page', async () => {
     vi.stubEnv('AUTH_MODE', 'supabase');
     const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ next: channelPath }) }));
-    const links = [...html.matchAll(/href="(\/auth\/sign-up[^\"]*)"/g)].map((match) => match[1]);
+    const links = [...html.matchAll(/href="(\/auth\/sign-up[^"]*)"/g)].map((match) => match[1]);
     expect(links).toEqual([authReturnEntry('/auth/sign-up', channelPath), authReturnEntry('/auth/sign-up', channelPath)]);
   });
 
@@ -116,7 +116,11 @@ describe('ordinary conversation return destination', () => {
     }
     expect(auth.signUp).toHaveBeenLastCalledWith({ email: identity.email, password: 'fixture-password', redirectTo: 'https://app.test/auth/callback' });
     expect(app.db.users).toHaveLength(0); expect(state.persist).not.toHaveBeenCalled();
-    const confirmed = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-confirmation' }, cookie), app, state.persist, { client: auth, env });
+    const preview = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-confirmation' }, cookie), app, state.persist, { client: auth, env });
+    expect(await preview.json()).toEqual({ status: 'account_confirmation_required', email: identity.email });
+    expect(preview.headers.get('set-cookie')).toBeNull();
+    expect(app.db.users).toHaveLength(0); expect(state.persist).not.toHaveBeenCalled();
+    const confirmed = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-confirmation', confirmAccount: 'true' }, cookie), app, state.persist, { client: auth, env });
     expect((await confirmed.json()).redirectTo).toBe(authReturnEntry('/auth/onboarding', channelPath));
     expect(confirmed.headers.get('set-cookie')).toContain('Max-Age=0');
   });
@@ -138,7 +142,13 @@ describe('ordinary conversation return destination', () => {
     expect(start.headers.get('set-cookie')).toContain('Max-Age=600');
     expect(start.headers.get('set-cookie')).toContain('HttpOnly');
     const app = new MultiplayerApp();
-    const complete = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-access' }, cookie), app, state.persist, { client: auth, env });
+    const preview = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-access' }, cookie), app, state.persist, { client: auth, env });
+    expect(await preview.json()).toEqual({ status: 'account_confirmation_required', email: identity.email });
+    expect(preview.headers.get('set-cookie')).toBeNull();
+    expect(app.db.users).toHaveLength(0); expect(state.persist).not.toHaveBeenCalled();
+    expect(auth.verifyAccessToken).toHaveBeenCalledExactlyOnceWith('fixture-access');
+    vi.mocked(auth.verifyAccessToken).mockClear();
+    const complete = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-access', confirmAccount: 'true' }, cookie), app, state.persist, { client: auth, env });
     expect(await complete.json()).toMatchObject({ redirectTo: authReturnEntry('/auth/onboarding', channelPath) });
     expect(complete.headers.get('set-cookie')).toContain(`${CONVERSATION_RETURN_COOKIE}=;`);
     expect(complete.headers.get('set-cookie')).toContain('Max-Age=0');
@@ -158,7 +168,7 @@ describe('ordinary conversation return destination', () => {
     const app = new MultiplayerApp(); state.app = app;
     await app.createSeedUser({ id: 'observer_owner', email: 'observer-owner@local.test', username: 'observer_owner', displayName: 'Owner', password: 'password123' });
     const observer = await app.createSeedUser({ id: 'observer', email: 'observer-return@local.test', username: 'observer_return', displayName: 'Observer', password: 'password123' });
-    const project = await app.createProject('observer_owner', { name: 'Observer conversation', slug: 'observer-conversation', tagline: 'Fixture', descriptionMarkdown: 'Ordinary fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    const project = await app.createSeedProject('observer_owner', { name: 'Observer conversation', slug: 'observer-conversation', tagline: 'Fixture', descriptionMarkdown: 'Ordinary fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     await app.joinCommunity(observer.id, project.id);
     // Explicit pre-existing read-only membership fixture; role mutation controls are outside this UI test.
     app.db.projectMembers.find((member) => member.projectId === project.id && member.userId === observer.id)!.role = 'OBSERVER';
@@ -166,7 +176,7 @@ describe('ordinary conversation return destination', () => {
     const channel = app.db.channels.find((item) => item.projectId === project.id)!;
     state.actor = observer;
     const html = renderToStaticMarkup(await ChannelPage({ params: Promise.resolve({ projectSlug: project.slug, channelId: channel.id }) }));
-    expect(html).toContain('Your role can read this conversation but cannot post.');
+    expect(html).toContain('can read this conversation but not post.');
     expect(html).toContain('Observer');
     expect(html).not.toContain('Join and return to conversation');
     expect(html).not.toContain('name="body"');
@@ -181,7 +191,7 @@ describe('ordinary conversation return destination', () => {
     const app = new MultiplayerApp(); state.app = app;
     await app.createSeedUser({ id: 'owner', email: 'return-owner@local.test', username: 'return_owner', displayName: 'Owner', password: 'password123' });
     const user = await app.createSeedUser({ id: 'visitor', email: 'return-visitor@local.test', username: 'return_visitor', displayName: 'Visitor', password: 'password123' });
-    const project = await app.createProject('owner', { name: 'Conversation return', slug: 'return-fixture', tagline: 'Fixture', descriptionMarkdown: 'Ordinary fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    const project = await app.createSeedProject('owner', { name: 'Conversation return', slug: 'return-fixture', tagline: 'Fixture', descriptionMarkdown: 'Ordinary fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     const channel = app.db.channels.find((item) => item.projectId === project.id)!;
     const destination = `/p/${project.slug}/channels/${channel.id}`;
     const params = Promise.resolve({ projectSlug: project.slug, channelId: channel.id });

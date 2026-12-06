@@ -401,7 +401,8 @@
 
 .notice a {
   color: var(--accent-secondary);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 .notice a:hover {

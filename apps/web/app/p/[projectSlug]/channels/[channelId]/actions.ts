@@ -16,7 +16,7 @@ export async function joinConversationAction(data: FormData): Promise<void> {
   if (!user) redirect(authReturnEntry('/auth/sign-in', destination));
   if (user.usernameClaimedAt === null) redirect(authReturnEntry('/auth/onboarding', destination));
   const app = await getApp();
-  const { project } = await loadOrNotFound(() => app.getScopedChannel(slug, channelId, user.id));
+  const { project } = await loadOrNotFound(() => app.getScopedChannelMetadata(slug, channelId, user.id));
   await loadOrNotFound(() => app.getPublicProject(project.slug, user.id));
   const { members } = await loadOrNotFound(() => app.loadProjectWorkspace(project.slug, user.id));
   if (members.some((member) => member.userId === user.id)) redirect(destination);

@@ -57,6 +57,7 @@ export default async function TaskPlanPage({
         <TaskWaveEditor
           key={proposalId}
           proposalId={proposalId}
+          projectSlug={projectSlug}
           pollStatus={view.proposal.status}
           initialDraft={draft}
           initialTaskId={initialTaskId}

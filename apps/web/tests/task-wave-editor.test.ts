@@ -157,7 +157,7 @@ describe('named wave preparation UI', () => {
       'Wave for Task a',
       'Dependencies for Task c',
       'Reload saved plan',
-      'Review is not activated here',
+      'Review is not enabled on this server',
     ])
       expect(html).toContain(text);
     expect(html).toContain('disabled="">Submit saved plan for review');

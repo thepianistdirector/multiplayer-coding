@@ -17,7 +17,7 @@ const content: ProjectCampaignContentSnapshot = {
 async function fixture(save?: (app: MultiplayerApp) => Promise<void>) {
   const app = new MultiplayerApp();
   await app.createSeedUser({ id: 'story_owner', email: 'story-owner@local.test', username: 'story_owner', displayName: 'Story fixture owner', password: 'password123' });
-  const project = await app.createProject('story_owner', { name: 'Story fixture', slug: 'story-fixture', tagline: 'Local only', descriptionMarkdown: 'Original story', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null });
+  const project = await app.createSeedProject('story_owner', { name: 'Story fixture', slug: 'story-fixture', tagline: 'Local only', descriptionMarkdown: 'Original story', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null });
   const persist = vi.fn(async () => { if (save) await save(app); });
   const { POST } = createTandunaMcpHandlers({ getApp: async () => app, saveApp: persist, resolveActor: async () => ({ id: 'story_owner' }) as User });
   const call = async (tool: string, args: object) => {
@@ -91,7 +91,7 @@ describe('ordinary MCP public campaign story', () => {
     const { project, call, expected } = await fixture(async () => { throw new Error('Local fixture disk unavailable'); });
     const result = await call(name, { projectSlug: project.slug, expected, content });
     expect(result.isError).toBe(true);
-    expect(result.structuredContent).toBeUndefined();
-    expect(result.content[0].text).toContain('No success was recorded');
+    expect(result.structuredContent).toMatchObject({ error: { code: 'OUTCOME_UNKNOWN' } });
+    expect(result.content[0].text).toContain('may already have been saved');
   });
 });

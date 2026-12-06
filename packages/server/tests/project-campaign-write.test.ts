@@ -18,7 +18,7 @@ describe('ordinary public campaign content authoring', () => {
   beforeEach(async () => {
     app = await createTestApp();
     for (const id of ['owner', 'editor', 'member']) await app.createSeedUser({ id, email: `${id}@campaign-write.test`, username: `campaign_${id}`, displayName: id, password: 'password123' });
-    const project = await app.createProject('owner', { name: 'Campaign authoring fixture', slug: 'campaign-authoring', tagline: 'Existing tagline', descriptionMarkdown: 'Legacy description', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: 'MIT' });
+    const project = await app.createSeedProject('owner', { name: 'Campaign authoring fixture', slug: 'campaign-authoring', tagline: 'Existing tagline', descriptionMarkdown: 'Legacy description', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: 'MIT' });
     projectId = project.id; initial = await app.getProjectCampaignContent('campaign-authoring', 'owner');
   });
   it('saves, reloads, reorders and clears only campaign content with exact meaningful text', async () => {

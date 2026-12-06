@@ -13,16 +13,25 @@ import type {
   ProjectRepositoryConnection,
   SourceControlIdentityRecord,
 } from './models.js';
-import type { MultiplayerApp } from './app.js';
+import { MultiplayerApp } from './app.js';
+import type { CreateProjectFields } from './project-create.js';
+import { applyFileProjectCreation, prepareFileProjectCreation } from './project-create.js';
+import { attachFileProjectMedia, validateFileMediaSelection } from './project-media.js';
+import {
+  taskPublicationPersistence,
+  withTaskPublicationWrite,
+} from './task-publication-file-persistence.js';
 
 export const GITHUB_CONNECTION_TTL_MS = 10 * 60 * 1_000;
 
+export type GitHubConnectionPurpose = 'identity' | 'project_creation' | 'project_connection';
+
 /** Personal ownership uses the refreshed stable owner ID, never installation access or login text. */
-export function isPersonallyOwnedPublicRepository(
+export function isPersonallyOwnedRepository(
   repository: { private: boolean; owner: { id: number } },
   providerUserId: string,
 ): boolean {
-  return !repository.private && String(repository.owner.id) === providerUserId;
+  return String(repository.owner.id) === providerUserId;
 }
 
 export type GitHubConnectionAdapter =
@@ -41,9 +50,145 @@ export interface LiveGitHubConnectionOptions {
 export interface GitHubConnectionCompletion {
   connectionId: string;
   projectSlug: string | null;
+  purpose: GitHubConnectionPurpose;
   identity: SourceControlIdentityRecord;
   candidates: GitHubRepositoryCandidateRecord[];
   expiresAt: number;
+}
+
+function inferredPurpose(
+  projectSlug: string | null | undefined,
+  explicit: GitHubConnectionPurpose | undefined,
+): GitHubConnectionPurpose {
+  const purpose = explicit ?? (projectSlug ? 'project_connection' : 'identity');
+  if (purpose === 'project_connection' && !projectSlug) {
+    throw new DomainError('INVALID_INPUT', 'Project connection requires a project');
+  }
+  if (purpose !== 'project_connection' && projectSlug) {
+    throw new DomainError('INVALID_INPUT', 'This GitHub connection purpose cannot target a project');
+  }
+  return purpose;
+}
+
+function repositoryVisibility(repository: { private: boolean }): 'PUBLIC' | 'PRIVATE' {
+  return repository.private ? 'PRIVATE' : 'PUBLIC';
+}
+
+type RepositoryFirstCreationIntent = NonNullable<GitHubRepositoryCandidateRecord['creationInput']>;
+
+export function normalizeRepositoryFirstCreationIntent(
+  project: CreateProjectFields,
+  orderedMediaIds: string[] | undefined,
+): RepositoryFirstCreationIntent {
+  return {
+    project: {
+      name: project.name,
+      slug: project.slug,
+      tagline: project.tagline,
+      descriptionMarkdown: project.descriptionMarkdown,
+      visibility: project.visibility,
+      kind: project.kind,
+      licenseSpdx: project.licenseSpdx === undefined
+        ? (project.kind === 'OPEN_SOURCE' ? 'MIT' : null)
+        : project.licenseSpdx,
+      organizationId: project.organizationId ?? null,
+      category: project.category ?? 'tools',
+    },
+    orderedMediaIds: orderedMediaIds ?? [],
+  };
+}
+
+export function sameRepositoryFirstCreationIntent(
+  left: RepositoryFirstCreationIntent | null,
+  right: RepositoryFirstCreationIntent,
+): boolean {
+  // PostgreSQL jsonb preserves values, not object-key insertion order.
+  return left !== null && JSON.stringify(normalizeRepositoryFirstCreationIntent(
+    left.project, left.orderedMediaIds,
+  )) === JSON.stringify(normalizeRepositoryFirstCreationIntent(right.project, right.orderedMediaIds));
+}
+
+function completedFileCreation(
+  app: MultiplayerApp,
+  actorId: string,
+  candidate: GitHubRepositoryCandidateRecord,
+  intent: RepositoryFirstCreationIntent,
+): { project: import('./models.js').Project; repository: ProjectRepositoryConnection } | null {
+  if (!candidate.createdProjectId) return null;
+  if (!sameRepositoryFirstCreationIntent(candidate.creationInput, intent)) {
+    throw new DomainError('CONFLICT', 'This repository choice was already used for a different project');
+  }
+  const project = app.db.projects.find(
+    (item) => item.id === candidate.createdProjectId && item.ownerUserId === actorId,
+  );
+  const repository = app.db.repositories.find((item) => item.projectId === candidate.createdProjectId);
+  if (!project || !repository) {
+    throw new DomainError('INVALID_STATE', 'The previously created project could not be recovered');
+  }
+  return { project: { ...project }, repository: { ...repository } };
+}
+
+function assertStableRepositoryCandidate(
+  candidate: GitHubRepositoryCandidateRecord,
+  repository: {
+    id: number;
+    nodeId: string;
+    fullName: string;
+    owner: { id: number; nodeId: string };
+  },
+): void {
+  if (
+    repository.id !== candidate.repositoryId ||
+    repository.nodeId !== candidate.repositoryNodeId ||
+    repository.fullName !== candidate.fullName ||
+    repository.owner.id !== candidate.ownerId ||
+    repository.owner.nodeId !== candidate.ownerNodeId
+  ) {
+    throw new DomainError('CONFLICT', 'GitHub repository identity changed');
+  }
+}
+
+export function assertRepositoryVisibilityCompatible(
+  projectVisibility: CreateProjectFields['visibility'],
+  repository: { private: boolean },
+): void {
+  if (projectVisibility === 'PUBLIC' && repository.private) {
+    throw new DomainError('INVALID_INPUT', 'Public projects require a public GitHub repository');
+  }
+}
+
+function repositoryConnection(
+  actorId: string,
+  projectId: string,
+  candidate: GitHubRepositoryCandidateRecord,
+  facts: Awaited<ReturnType<Extract<GitHubConnectionAdapter, { mode: 'live' }>['appClient']['getRepositoryFacts']>>,
+  at: number,
+  existing?: ProjectRepositoryConnection,
+): ProjectRepositoryConnection {
+  return {
+    id: existing?.id ?? createId('repo'),
+    projectId,
+    provider: 'github',
+    installationId: candidate.installationId,
+    providerRepositoryId: String(facts.repository.id),
+    repositoryNodeId: facts.repository.nodeId,
+    ownerProviderId: String(facts.repository.owner.id),
+    ownerNodeId: facts.repository.owner.nodeId,
+    ownerLogin: facts.repository.owner.login,
+    name: facts.repository.name,
+    fullName: facts.repository.fullName,
+    htmlUrl: facts.repository.htmlUrl,
+    defaultBranch: facts.repository.defaultBranch,
+    visibility: repositoryVisibility(facts.repository),
+    licenseKey: facts.license?.key ?? null,
+    licenseName: facts.license?.name ?? null,
+    licenseSpdx: facts.license?.spdxId ?? null,
+    licenseHtmlUrl: facts.license?.htmlUrl ?? null,
+    licensePath: facts.license?.path ?? null,
+    connectedByUserId: actorId,
+    createdAt: existing?.createdAt ?? at,
+    refreshedAt: at,
+  };
 }
 
 export function createDisabledGitHubConnectionAdapter(): GitHubConnectionAdapter {
@@ -197,9 +342,11 @@ export async function beginGitHubRepositoryConnection(
   app: MultiplayerApp,
   actorId: string,
   projectSlug?: string | null,
+  explicitPurpose?: GitHubConnectionPurpose,
 ): Promise<{ authorizationUrl: string; expiresAt: number }> {
   ownUser(app, actorId);
   const adapter = configured(app);
+  const purpose = inferredPurpose(projectSlug, explicitPurpose);
   const project = projectSlug ? await app.getProjectBySlug(projectSlug, actorId) : null;
   const state = randomToken('ghc');
   const createdAt = now();
@@ -213,13 +360,14 @@ export async function beginGitHubRepositoryConnection(
     liveStateIds.has(item.id),
   );
   app.db.githubRepositoryCandidates = app.db.githubRepositoryCandidates.filter((item) =>
-    liveStateIds.has(item.connectionId),
+    liveStateIds.has(item.connectionId) || item.createdProjectId !== null,
   );
   app.db.githubConnectionStates.push({
     id: createId('ghc'),
     stateHash: hashToken(state),
     userId: actorId,
     projectId: project?.id ?? null,
+    purpose,
     createdAt,
     expiresAt,
     consumedAt: null,
@@ -247,7 +395,7 @@ export async function completeGitHubRepositoryConnection(
   const { githubUser, accessible } = await exchangeGitHubConnection(
     adapter,
     input.code,
-    project !== null,
+    state.purpose !== 'identity',
     input.signal,
   );
 
@@ -262,12 +410,12 @@ export async function completeGitHubRepositoryConnection(
     (candidate) => candidate.connectionId !== state.id,
   );
   const candidates: GitHubRepositoryCandidateRecord[] = accessible
-    .filter(({ repository }) => isPersonallyOwnedPublicRepository(repository, String(githubUser.id)))
+    .filter(({ repository }) => isPersonallyOwnedRepository(repository, String(githubUser.id)) && (project?.visibility !== 'PUBLIC' || !repository.private))
     .map(({ installationId, installationAccount, repository }) => ({
       id: createId('ghr'),
       connectionId: state.id,
       userId: actorId,
-      projectId: project!.id,
+      projectId: project?.id ?? null,
       installationId,
       installationAccountId: installationAccount.id,
       installationAccountNodeId: installationAccount.nodeId,
@@ -281,13 +429,17 @@ export async function completeGitHubRepositoryConnection(
       ownerLogin: repository.owner.login,
       htmlUrl: repository.htmlUrl,
       defaultBranch: repository.defaultBranch,
+      visibility: repositoryVisibility(repository),
       permissions: repository.permissions,
       expiresAt,
+      createdProjectId: null,
+      creationInput: null,
     }));
   app.db.githubRepositoryCandidates.push(...candidates);
   return {
     connectionId: state.id,
     projectSlug: project?.slug ?? null,
+    purpose: state.purpose,
     identity,
     candidates: candidates.map((candidate) => ({ ...candidate })),
     expiresAt,
@@ -298,7 +450,7 @@ export async function cancelGitHubRepositoryConnection(
   app: MultiplayerApp,
   actorId: string,
   stateToken: string,
-): Promise<{ connectionId: string; projectSlug: string | null }> {
+): Promise<{ connectionId: string; projectSlug: string | null; purpose: GitHubConnectionPurpose }> {
   ownUser(app, actorId);
   const state = app.db.githubConnectionStates.find(
     (item) => item.stateHash === hashToken(stateToken),
@@ -309,7 +461,7 @@ export async function cancelGitHubRepositoryConnection(
   }
   const project = state.projectId ? projectForId(app, state.projectId) : null;
   state.consumedAt = cancelledAt;
-  return { connectionId: state.id, projectSlug: project?.slug ?? null };
+  return { connectionId: state.id, projectSlug: project?.slug ?? null, purpose: state.purpose };
 }
 
 export async function getSourceControlIdentity(
@@ -323,22 +475,90 @@ export async function getSourceControlIdentity(
   return identity ? { ...identity } : null;
 }
 
+/** Reauthorization refreshes choices without deleting records needed by in-flight requests. */
+export function latestGitHubRepositoryCandidates(
+  candidates: GitHubRepositoryCandidateRecord[],
+): GitHubRepositoryCandidateRecord[] {
+  const latest = new Map<string, GitHubRepositoryCandidateRecord>();
+  for (const candidate of candidates) {
+    const key = `${candidate.installationId}:${candidate.repositoryId}`;
+    const previous = latest.get(key);
+    if (!previous || candidate.expiresAt > previous.expiresAt ||
+      (candidate.expiresAt === previous.expiresAt && candidate.id > previous.id)) {
+      latest.set(key, candidate);
+    }
+  }
+  return [...latest.values()].sort((a, b) =>
+    (a.fullName < b.fullName ? -1 : a.fullName > b.fullName ? 1 : 0) ||
+    a.installationId - b.installationId,
+  ).map((candidate) => ({ ...candidate }));
+}
+
 export async function listGitHubRepositoryCandidates(
   app: MultiplayerApp,
   actorId: string,
-  projectSlug: string,
+  projectSlug?: string | null,
 ): Promise<GitHubRepositoryCandidateRecord[]> {
   ownUser(app, actorId);
-  const project = await app.getProjectBySlug(projectSlug, actorId);
+  const project = projectSlug ? await app.getProjectBySlug(projectSlug, actorId) : null;
   const at = now();
-  return app.db.githubRepositoryCandidates
+  return latestGitHubRepositoryCandidates(app.db.githubRepositoryCandidates
     .filter(
       (candidate) =>
         candidate.userId === actorId &&
-        candidate.projectId === project.id &&
+        candidate.projectId === (project?.id ?? null) &&
+        candidate.createdProjectId === null &&
         candidate.expiresAt > at,
     )
-    .map((candidate) => ({ ...candidate }));
+  );
+}
+
+export async function verifyGitHubRepositoryCandidate(
+  app: MultiplayerApp,
+  actorId: string,
+  candidateId: string,
+): Promise<GitHubRepositoryCandidateRecord> {
+  ownUser(app, actorId);
+  const candidate = app.db.githubRepositoryCandidates.find(
+    (item) =>
+      item.id === candidateId &&
+      item.userId === actorId &&
+      item.createdProjectId === null &&
+      item.expiresAt > now(),
+  );
+  if (!candidate) {
+    throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+  }
+  const adapter = configured(app);
+  const facts = await adapter.appClient.getRepositoryFacts(
+    candidate.installationId,
+    candidate.ownerLogin,
+    candidate.name,
+  );
+  assertStableRepositoryCandidate(candidate, facts.repository);
+  const identity = await getSourceControlIdentity(app, actorId);
+  if (
+    !identity ||
+    !isPersonallyOwnedRepository(facts.repository, identity.providerUserId) ||
+    facts.repository.owner.nodeId !== identity.providerNodeId
+  ) {
+    throw new DomainError('INVALID_INPUT', 'Choose a repository owned by your linked GitHub account. Organization repositories are not supported.');
+  }
+  if (candidate.projectId) {
+    const project = projectForId(app, candidate.projectId);
+    await app.requireView(actorId, project);
+    assertRepositoryVisibilityCompatible(project.visibility, facts.repository);
+  }
+  if (candidate.expiresAt <= now() || candidate.createdProjectId !== null ||
+      !app.db.githubRepositoryCandidates.includes(candidate)) {
+    throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+  }
+  return {
+    ...candidate,
+    defaultBranch: facts.repository.defaultBranch,
+    htmlUrl: facts.repository.htmlUrl,
+    visibility: repositoryVisibility(facts.repository),
+  };
 }
 
 export async function connectGitHubRepository(
@@ -363,49 +583,159 @@ export async function connectGitHubRepository(
     candidate.ownerLogin,
     candidate.name,
   );
-  if (
-    facts.repository.id !== candidate.repositoryId ||
-    facts.repository.nodeId !== candidate.repositoryNodeId ||
-    facts.repository.fullName !== candidate.fullName
-  ) {
-    throw new DomainError('CONFLICT', 'GitHub repository identity changed');
+  return withTaskPublicationWrite(app, async () => {
+    const currentProject = projectForId(app, project.id);
+    await app.requireCap(actorId, currentProject, 'repo.connect');
+    const currentCandidate = app.db.githubRepositoryCandidates.find(
+      (item) => item.id === candidate.id && item.userId === actorId &&
+        item.projectId === currentProject.id && item.expiresAt > now(),
+    );
+    if (!currentCandidate) {
+      throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+    }
+    assertStableRepositoryCandidate(currentCandidate, facts.repository);
+    assertRepositoryVisibilityCompatible(currentProject.visibility, facts.repository);
+    const identity = app.db.sourceControlIdentities.find(
+      (item) => item.userId === actorId && item.provider === 'github',
+    );
+    if (
+      !identity ||
+      !isPersonallyOwnedRepository(facts.repository, identity.providerUserId) ||
+      facts.repository.owner.nodeId !== identity.providerNodeId
+    ) {
+      throw new DomainError('INVALID_INPUT', 'Choose a repository owned by your linked GitHub account. Organization repositories are not supported.');
+    }
+    const existing = app.db.repositories.find((item) => item.projectId === currentProject.id);
+    const connection = repositoryConnection(actorId, currentProject.id, currentCandidate, facts, now(), existing);
+    if (existing) Object.assign(existing, connection);
+    else app.db.repositories.push(connection);
+    app.db.githubRepositoryCandidates = app.db.githubRepositoryCandidates.filter(
+      (item) => item.id !== currentCandidate.id,
+    );
+    return { ...connection };
+  });
+}
+
+export async function createProjectWithRepository(
+  app: MultiplayerApp,
+  actorId: string,
+  input: {
+    project: CreateProjectFields;
+    repositoryCandidateId: string;
+    orderedMediaIds?: string[];
+  },
+): Promise<{ project: import('./models.js').Project; repository: ProjectRepositoryConnection }> {
+  ownUser(app, actorId);
+  const intent = normalizeRepositoryFirstCreationIntent(input.project, input.orderedMediaIds);
+  const candidate = app.db.githubRepositoryCandidates.find(
+    (item) =>
+      item.id === input.repositoryCandidateId &&
+      item.userId === actorId &&
+      item.projectId === null &&
+      (item.createdProjectId !== null || item.expiresAt > now()),
+  );
+  if (!candidate) {
+    throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
   }
-  if (facts.repository.private) {
-    throw new DomainError('INVALID_INPUT', 'Only public GitHub repositories can be connected');
-  }
+  const completed = completedFileCreation(app, actorId, candidate, intent);
+  if (completed) return completed;
+  const adapter = configured(app);
+  const facts = await adapter.appClient.getRepositoryFacts(
+    candidate.installationId,
+    candidate.ownerLogin,
+    candidate.name,
+  );
+  assertStableRepositoryCandidate(candidate, facts.repository);
+  assertRepositoryVisibilityCompatible(input.project.visibility, facts.repository);
   const identity = await getSourceControlIdentity(app, actorId);
-  if (!identity || !isPersonallyOwnedPublicRepository(facts.repository, identity.providerUserId)) {
-    throw new DomainError('INVALID_INPUT', 'Choose a public repository owned by your linked GitHub account. Organization repositories are not supported.');
+  if (
+    !identity ||
+    !isPersonallyOwnedRepository(facts.repository, identity.providerUserId) ||
+    facts.repository.owner.nodeId !== identity.providerNodeId
+  ) {
+    throw new DomainError('INVALID_INPUT', 'Choose a repository owned by your linked GitHub account. Organization repositories are not supported.');
   }
-  const at = now();
-  const existing = app.db.repositories.find((item) => item.projectId === project.id);
-  const connection: ProjectRepositoryConnection = {
-    id: existing?.id ?? createId('repo'),
-    projectId: project.id,
-    provider: 'github',
-    installationId: candidate.installationId,
-    providerRepositoryId: String(facts.repository.id),
-    repositoryNodeId: facts.repository.nodeId,
-    ownerProviderId: String(facts.repository.owner.id),
-    ownerNodeId: facts.repository.owner.nodeId,
-    ownerLogin: facts.repository.owner.login,
-    name: facts.repository.name,
-    fullName: facts.repository.fullName,
-    htmlUrl: facts.repository.htmlUrl,
-    defaultBranch: facts.repository.defaultBranch,
-    visibility: 'PUBLIC',
-    licenseKey: facts.license?.key ?? null,
-    licenseName: facts.license?.name ?? null,
-    licenseSpdx: facts.license?.spdxId ?? null,
-    licenseHtmlUrl: facts.license?.htmlUrl ?? null,
-    licensePath: facts.license?.path ?? null,
-    connectedByUserId: actorId,
-    createdAt: existing?.createdAt ?? at,
-    refreshedAt: at,
-  };
-  if (existing) Object.assign(existing, connection);
-  else app.db.repositories.push(connection);
-  return { ...connection };
+  const mediaIds = input.orderedMediaIds ?? [];
+  const writer = taskPublicationPersistence(app);
+  return withTaskPublicationWrite(app, async () => {
+    const selectedCandidate = app.db.githubRepositoryCandidates.find(
+      (item) => item.id === candidate.id && item.userId === actorId && item.projectId === null,
+    );
+    if (!selectedCandidate) {
+      throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+    }
+    const racedCompletion = completedFileCreation(app, actorId, selectedCandidate, intent);
+    if (racedCompletion) return racedCompletion;
+    const currentCandidate = app.db.githubRepositoryCandidates.find(
+      (item) =>
+        item.id === selectedCandidate.id &&
+        item.userId === actorId &&
+        item.projectId === null &&
+        item.createdProjectId === null &&
+        item.expiresAt > now(),
+    );
+    if (!currentCandidate) {
+      throw new DomainError('INVALID_INPUT', 'GitHub repository candidate is invalid or expired');
+    }
+    assertStableRepositoryCandidate(currentCandidate, facts.repository);
+    assertRepositoryVisibilityCompatible(input.project.visibility, facts.repository);
+    const currentIdentity = app.db.sourceControlIdentities.find(
+      (item) => item.userId === actorId && item.provider === 'github',
+    );
+    if (
+      !currentIdentity ||
+      !isPersonallyOwnedRepository(facts.repository, currentIdentity.providerUserId) ||
+      facts.repository.owner.nodeId !== currentIdentity.providerNodeId
+    ) {
+      throw new DomainError('INVALID_INPUT', 'Choose a repository owned by your linked GitHub account. Organization repositories are not supported.');
+    }
+    validateFileMediaSelection(app, actorId, mediaIds);
+    const prepared = await prepareFileProjectCreation(app, actorId, input.project);
+    const staged = new MultiplayerApp(structuredClone(app.db), app.adapters);
+    const lengths = {
+      projects: app.db.projects.length,
+      projectMembers: app.db.projectMembers.length,
+      projectMessageCounters: app.db.projectMessageCounters.length,
+      projectMemberReadBaselines: app.db.projectMemberReadBaselines.length,
+      grants: app.db.grants.length,
+      creditAccounts: app.db.creditAccounts.length,
+      channels: app.db.channels.length,
+      audit: app.db.audit.length,
+      repositories: app.db.repositories.length,
+    };
+    const project = applyFileProjectCreation(staged, actorId, input.project, prepared);
+    const repository = repositoryConnection(actorId, project.id, currentCandidate, facts, now());
+    staged.db.repositories.push(repository);
+    attachFileProjectMedia(staged, actorId, project, mediaIds);
+    const stagedCandidate = staged.db.githubRepositoryCandidates.find((item) => item.id === currentCandidate.id);
+    if (!stagedCandidate) throw new DomainError('INVALID_STATE', 'Repository candidate staging failed');
+    stagedCandidate.createdProjectId = project.id;
+    stagedCandidate.creationInput = structuredClone(intent);
+    let committed = false;
+    const commit = () => {
+      if (committed) return;
+      app.db.projects.push(...structuredClone(staged.db.projects.slice(lengths.projects)));
+      app.db.projectMembers.push(...structuredClone(staged.db.projectMembers.slice(lengths.projectMembers)));
+      app.db.projectMessageCounters.push(...structuredClone(staged.db.projectMessageCounters.slice(lengths.projectMessageCounters)));
+      app.db.projectMemberReadBaselines.push(...structuredClone(staged.db.projectMemberReadBaselines.slice(lengths.projectMemberReadBaselines)));
+      app.db.grants.push(...structuredClone(staged.db.grants.slice(lengths.grants)));
+      app.db.creditAccounts.push(...structuredClone(staged.db.creditAccounts.slice(lengths.creditAccounts)));
+      app.db.channels.push(...structuredClone(staged.db.channels.slice(lengths.channels)));
+      app.db.audit.push(...structuredClone(staged.db.audit.slice(lengths.audit)));
+      app.db.repositories.push(...structuredClone(staged.db.repositories.slice(lengths.repositories)));
+      for (const mediaId of mediaIds) {
+        const next = staged.db.projectMedia.find((item) => item.id === mediaId);
+        const current = app.db.projectMedia.find((item) => item.id === mediaId);
+        if (next && current) Object.assign(current, structuredClone(next));
+      }
+      const liveCandidate = app.db.githubRepositoryCandidates.find((item) => item.id === currentCandidate.id);
+      if (liveCandidate) Object.assign(liveCandidate, structuredClone(stagedCandidate));
+      committed = true;
+    };
+    await writer(staged.db, commit);
+    commit();
+    return { project, repository: { ...repository } };
+  });
 }
 
 export async function getProjectRepositoryConnection(

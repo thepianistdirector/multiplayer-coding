@@ -58,7 +58,7 @@ describe('events', () => {
         occurredAt: '2026-01-01T00:00:01Z',
         traceId: 'trace-2',
         payload: {},
-      } as Parameters<typeof ingestEvents>[1][number],
+      },
     ]);
 
     expect(state.events).toHaveLength(2);

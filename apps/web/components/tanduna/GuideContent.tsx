@@ -106,7 +106,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     ],
     limits: [
       'Joining does not commit you to work, payment or a schedule.',
-      'No money changes hands on Tanduna today. The creator plans shown on the landing page are upcoming and apply only to people publishing campaigns.',
+      'Reading, joining, discussing and voting are free, during beta and after it.',
       CROWDFUNDING_REQUIREMENT,
       GITHUB_IDENTITY_NOTE,
     ],
@@ -117,19 +117,33 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     title: 'Start a project',
     short: 'Publish a plan that people can join, discuss, vote on and build with their agents.',
     lede:
-      'A Tanduna project is a living plan: a story, decisions made in the open, tasks with acceptance criteria, and review of what comes back. Creating one is free and starts no plan.',
+      'A Tanduna project is a living plan: a story, decisions made in the open, tasks with acceptance criteria, and review of what comes back. During beta, creating public and private projects is free and unlimited, and it starts no plan.',
     icon: 'compose',
     needs: [
       'An account.',
+      'A GitHub repository you own personally. A public project needs a public repository; an unlisted or private project may use either. Organization repositories are not offered.',
       'A name, a one-line tagline, and the story: what you are building and why it matters.',
-      'For crowdfunding later: a public GitHub repository under an open-source license.',
+      'For crowdfunding later: that public repository under an open-source license.',
     ],
     steps: [
       {
-        title: 'Create the project',
-        body: 'From New project, give it a name and an address, choose who can see it (Public lists it in Explore) and what kind of work it is. The description becomes the story on the public page; Markdown headings become section labels.',
+        title: 'Authorize GitHub and choose the repository',
+        body: 'New project starts with the repository. Choose who can see the project, then authorize GitHub so the Tanduna GitHub App can list the repositories you own personally, and pick one. Only a public repository qualifies for a public project. Tanduna confirms your choice with GitHub before the details open; a choice lasts a short while, and Reload choices lists them again after GitHub returns you or a choice expires.',
         action: { label: 'New project', href: '/app/projects/new' },
-        note: 'Free to create. Nothing is charged, no creator plan starts and no campaign is published.',
+        note: 'Signing in with GitHub alone lists nothing; the App authorization does. Repositories owned by organizations or shared with you are not offered.',
+      },
+      {
+        title: 'Fill in the details',
+        body: 'Give the project a name and an address (the address follows the name until you edit it), a one-line tagline and the kind of work. Optionally add the description, a category and a license. The description becomes the story on the public page; Markdown headings become section labels.',
+        note: 'Free to create. Nothing is charged, no plan starts and no campaign is published.',
+      },
+      {
+        title: 'Add images, if you want',
+        body: 'Up to six still images in PNG, JPEG or WebP, each up to 3 MiB and 8 MiB together. They upload one at a time; the first is the cover, and each needs alt text before the project is created. Reload uploaded images lists what the server already holds if an upload answer was lost or the page was reloaded.',
+      },
+      {
+        title: 'Create the project',
+        body: 'Creating runs a final check on the server: the repository choice is confirmed again and the address must be free. If something is refused, your entries stay in the form, and they are kept while you go to GitHub and back. If the connection drops before an answer, reload the choices and check your projects before trying again, because the first attempt may have succeeded.',
       },
       {
         title: 'Open the first decisions as proposals',
@@ -164,8 +178,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
         body: 'Use a public GitHub repository with an established open-source license. Both are prerequisites for future crowdfunding. Capacity pledging and automatic execution remain unavailable after those prerequisites are met.',
       },
       {
-        title: 'Connect the repository to Tanduna',
-        body: 'Project overview shows the GitHub repository connection status. When the Tanduna GitHub App is configured, choose Find my repositories, authorize GitHub and select a public repository personally owned by your GitHub account. Organization and collaborator-owned repositories are excluded. Use Missing a repository? to add a repository to the App installation, then find repositories again. A repository is connected only after selection is saved; GitHub sign-in alone does not connect it. Repository sync, pull requests and checks in Tanduna remain upcoming.',
+        title: 'Check the repository connection',
+        body: 'The repository chosen at creation is recorded with the project. Project overview shows the GitHub repository connection status. To change it when the Tanduna GitHub App is configured, choose Find my repositories, authorize GitHub and select a public repository personally owned by your GitHub account. Organization and collaborator-owned repositories are excluded. Use Missing a repository? to add a repository to the App installation, then find repositories again. A repository is connected only after selection is saved; GitHub sign-in alone does not connect it. Repository sync, pull requests and checks in Tanduna remain upcoming.',
         note: 'If repository connection is unavailable, keep working on GitHub and try again once Tanduna’s connector is configured. You do not need to create an App or provide credentials.',
       },
       {
@@ -174,8 +188,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
     ],
     limits: [
-      'Creating a project publishes no campaign and starts no plan.',
-      'Create additional public projects free during beta. Projects created during beta stay free; publishing new projects after beta will require a paid creator account. Payments are not active.',
+      'Creating a project publishes no campaign, starts no plan and charges nothing.',
+      'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Creator plans for publishing after beta are on the pricing page; nothing is charged during beta.',
       'Tanduna does not host code. GitHub remains the record of branches, commits, pull requests, checks and releases.',
     ],
     extra: 'creator-plans',
@@ -300,13 +314,13 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
     slug: 'connect-through-mcp',
     title: 'Connect through MCP',
-    short: 'Let Codex or Claude Code read and act on your Tanduna projects, tasks and proposals through a beta MCP connection.',
+    short: 'Connect Codex or Claude Code, check your login and use project, task, needs and conversation tools.',
     lede:
-      'MCP, the Model Context Protocol, lets a coding agent such as Codex or Claude Code call tools from a server. Tanduna’s MCP endpoint exposes a scoped set of tools that act as you, with your normal permissions. The connection is in beta: a downloadable helper signs you in locally and starts your chosen client with a short-lived token.',
+      'MCP, the Model Context Protocol, lets a coding agent such as Codex or Claude Code call tools from a server. Tanduna’s MCP endpoint exposes a scoped set of tools that act as you, with your normal permissions. The connection is in beta: a downloadable helper signs you in locally, checks tool discovery and an authenticated read, then opens your chosen client with a short-lived token. --check tests the endpoint without launching an agent.',
     icon: 'sparkle',
     needs: [
       'A Tanduna account using confirmed email/password or GitHub sign-in. The optional --github helper path uses a browser on the same computer.',
-      'Node and Codex or Claude Code installed on your own computer.',
+      'Node.js (22 recommended) and an interactive terminal. Install Codex or Claude Code for a normal launch; --check needs no installed agent.',
       'A terminal on your own computer. Use the local email/password prompt by default, or --github to authorize in your browser. Do not run the helper on a different remote machine.',
     ],
     steps: [
@@ -322,12 +336,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Download and run the helper',
-        body: 'Download the helper using the setup block below. Run it normally for Codex, or add --client claude for Claude Code. Add --github for browser sign-in, or omit it to enter confirmed email/password locally. The helper reads public configuration, leaves conflicting Codex settings unchanged and starts your chosen client with a short-lived access token only after sign-in succeeds. It does not print or save passwords or tokens. Confirm the connected server and make a read-only search in the new client session before relying on the connection.',
+        body: 'Download the helper using the setup block below. Run it normally for Codex, or add --client claude for Claude Code. Add --github for browser sign-in, or omit it to enter confirmed email/password locally. The helper reads public configuration, leaves conflicting Codex settings unchanged and verifies initialization, tool discovery and a read before starting your chosen client with a short-lived access token. Add --check to stop after the endpoint check without changing client configuration or making a model request. It does not print or save passwords or tokens. Confirm the connected server and make a read-only search in the new client session before relying on the connection.',
         beta: true,
       },
       {
         title: 'Use the tools as yourself',
-        body: 'In your authenticated client you can discover and join projects, create draft tasks, download briefs, claim or release work, prepare named task plans, submit saved plans for review, participate in proposals and post messages. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
+        body: 'In your authenticated client you can discover and join projects, create draft tasks, download briefs, claim or release work, prepare named task plans, submit saved plans for review, participate in proposals, find and manage contributor needs, read channels and threads, post agreed messages, inspect Inbox notices and record task questions or authorized maintainer decisions. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
         note: 'Your client may ask you to approve a change, especially when replacing saved content. Confirm the intended Tanduna operation in that client. A blocked client confirmation is not a successful server write. When the token expires, close the client and run the helper again.',
       },
       {
@@ -337,7 +351,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
     ],
     limits: [
-      'The MCP tools cover projects, tasks, proposals and channel posts only. Billing, treasury, runners, capacity dispatch, releases, GitHub management and admin functions are not exposed.',
+      'The 42 MCP tools cover projects, authorized repository candidates, tasks, task plans, proposals, contributor needs, channel messages, thread replies, Inbox reads and durable task questions. Billing, treasury, runners, capacity dispatch, releases, GitHub management and admin functions are not exposed.',
       'The helper does not merge accounts or connect a project repository. GitHub browser sign-in returns to http://127.0.0.1:43821/tanduna-mcp/callback on the same computer; Tanduna must permit that callback.',
       'MCP does not run your agent for you and moves no tokens or capacity.',
       'You will never be asked to paste browser cookies or provider API keys into Tanduna, and the helper never asks for them either.',
@@ -356,24 +370,43 @@ export function guideHref(slug: GuideSlug): string {
 }
 
 /**
- * The four projects planned from zero, each with a public repository under
- * AGPL-3.0-only. Plans, not products: no built software, no funding, no
- * automatic execution, and no source beyond the repository documents yet. The
- * platform’s own crowdfunding confirmation is a separate, recorded fact.
+ * The published idea projects planned from zero, each with a public repository
+ * under AGPL-3.0-only by the same owner. Plans, not products: no built software,
+ * no funding, no automatic execution, and no source beyond the repository
+ * documents yet. The platform’s own crowdfunding confirmation is a separate,
+ * recorded fact.
  */
 export const PREPARED_PROJECTS: ReadonlyArray<{ slug: string; name: string; repository: string }> = [
   { slug: 'commonwild', name: 'Commonwild', repository: 'https://github.com/thepianistdirector/commonwild' },
   { slug: 'motion-foundry', name: 'Motion Foundry', repository: 'https://github.com/thepianistdirector/motion-foundry' },
   { slug: 'lore-commons', name: 'Lore Commons', repository: 'https://github.com/thepianistdirector/lore-commons' },
   { slug: 'patchwork-studio', name: 'Patchwork Studio', repository: 'https://github.com/thepianistdirector/patchwork-studio' },
+  { slug: 'manyfold-lands', name: 'Manyfold Lands', repository: 'https://github.com/thepianistdirector/manyfold-lands' },
+  { slug: 'drift-concord', name: 'Drift Concord', repository: 'https://github.com/thepianistdirector/drift-concord' },
+  { slug: 'wonder-relay', name: 'Wonder Relay', repository: 'https://github.com/thepianistdirector/wonder-relay' },
+  { slug: 'context-harbor', name: 'Context Harbor', repository: 'https://github.com/thepianistdirector/context-harbor' },
+  { slug: 'intent-relay', name: 'Intent Relay', repository: 'https://github.com/thepianistdirector/intent-relay' },
+  { slug: 'rehearsal-worlds', name: 'Rehearsal Worlds', repository: 'https://github.com/thepianistdirector/rehearsal-worlds' },
+  { slug: 'folio-commons', name: 'Folio Commons', repository: 'https://github.com/thepianistdirector/folio-commons' },
+  { slug: 'compute-commons', name: 'Compute Commons', repository: 'https://github.com/thepianistdirector/compute-commons' },
+  { slug: 'renewal-engine', name: 'Renewal Engine', repository: 'https://github.com/thepianistdirector/renewal-engine' },
+  { slug: 'matter-commons', name: 'Matter Commons', repository: 'https://github.com/thepianistdirector/matter-commons' },
 ];
 
 export const PREPARED_PROJECTS_LICENSE = 'AGPL-3.0-only';
 
-/** Future quote only; beta projects are grandfathered and billing is inactive. */
+/**
+ * The cost facts that are settled, as rows of what, who it applies to, and the
+ * cost. The field names are kept for existing readers of this table. The beta
+ * row is unlimited and free for every visibility; the stay-free promise is a
+ * separate row and covers public projects only. After-beta prices live on the
+ * pricing page and are not repeated here.
+ */
 export const CREATOR_PLAN_QUOTE = [
-  { plan: 'Paid creator', campaigns: 'Three included', amount: '$25 per month' },
-  { plan: 'Additional campaign', campaigns: 'One more, beyond the paid plan’s three', amount: '$10 per month, each' },
+  { plan: 'Creating public and private projects during beta', campaigns: 'Everyone, without a project limit', amount: 'Free' },
+  { plan: 'A public project created during beta', campaigns: 'That project, during beta and after it', amount: 'Free' },
+  { plan: 'Reading, joining, discussing and voting', campaigns: 'Everyone', amount: 'Free' },
+  { plan: 'Publishing after beta', campaigns: 'Projects created after beta', amount: 'Creator plans, on the pricing page' },
 ] as const;
 
 /** Short definitions for the words the guide and the product use. */
@@ -384,8 +417,8 @@ export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = 
   { term: 'Brief', meaning: 'The saved task as a Markdown file for your agent. Instructions only: it reserves and proves nothing.' },
   { term: 'Maintainer', meaning: 'A project role that opens votes, records decisions, marks tasks ready and reviews pull requests.' },
   { term: 'Member', meaning: 'What joining makes you: you can discuss, propose and vote. Joining is free.' },
-  { term: 'Runner', meaning: 'A paired program on your own computer that will carry out work you authorize. Pairing is a preview today.' },
-  { term: 'Campaign', meaning: 'An open-source project with a public GitHub repository that accepts pledged capacity. None is open yet.' },
+  { term: 'Runner', meaning: 'A paired program on your own computer that carries out work you authorize. Soon.' },
+  { term: 'Campaign', meaning: 'An open-source project with a public plan. Supporters take its tasks and vote on what comes next.' },
   {
     term: 'Repository connection',
     meaning:
@@ -406,13 +439,13 @@ export const GUIDE_STATUS = {
   ],
   beta: [
     'Selecting a personally owned public repository through the project’s GitHub connection controls, when the connector is configured.',
-    'Connecting Codex or Claude Code through the downloadable helper, using confirmed email/password or optional --github browser sign-in on the same computer.',
+    'Connecting Codex or Claude Code through the checked login helper; --check tests login and a read without opening an agent. Use confirmed email/password or --github browser sign-in on the same computer.',
   ],
   upcoming: [
     'Pledging agent capacity to a project.',
     'Automatic dispatch of tasks to a paired runner on your computer.',
     'Codex MCP login through OAuth, without the helper.',
     'Voting weight from maintainer-confirmed accepted work.',
-    'Creator plans for publishing campaigns.',
+    'Creator plans for publishing after beta, as listed on the pricing page.',
   ],
 } as const;

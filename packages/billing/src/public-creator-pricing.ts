@@ -1,3 +1,5 @@
+import { getProjectPricingPhase, type ProjectPricingPhase } from '@multiplayer/domain';
+
 export type PublicCreatorPlan = 'FREE' | 'CREATOR';
 
 export type PublicCreatorPricingErrorCode = 'INVALID_INPUT' | 'ARITHMETIC_OVERFLOW';
@@ -19,13 +21,13 @@ export interface PublicCreatorPricingCatalog {
   plans: {
     FREE: {
       accountMonthlyUsdMinorUnits: 0;
-      includedActivePublishedCampaigns: 1;
+      includedActivePublishedCampaigns: 1 | null;
       additionalCampaignCapacityAvailable: false;
     };
     CREATOR: {
-      accountMonthlyUsdMinorUnits: 2_500;
-      includedActivePublishedCampaigns: 3;
-      additionalActivePublishedCampaignMonthlyUsdMinorUnits: 1_000;
+      accountMonthlyUsdMinorUnits: 2_500 | 0;
+      includedActivePublishedCampaigns: 3 | null;
+      additionalActivePublishedCampaignMonthlyUsdMinorUnits: 1_000 | 0;
     };
   };
   chargeBasis: 'CREATOR_ACCOUNT_PUBLICATION_CAPACITY_ONLY';
@@ -35,6 +37,8 @@ export interface PublicCreatorPricingCatalog {
 }
 
 export interface PublicCreatorPublicationQuoteInput {
+  /** Pure catalog intent only; never controls a live checkout or creation authority. */
+  phase?: ProjectPricingPhase;
   currentPlan: PublicCreatorPlan;
   activePublishedCampaignCount: number;
   prospectivePublishingCount: number;
@@ -70,7 +74,8 @@ export interface PublicCreatorPublicationQuote {
   activePublishedCampaignCount: number;
   prospectivePublishingCount: number;
   projectedActivePublishedCampaignCount: number;
-  includedActivePublishedCampaignCount: number;
+  /** null means unlimited during beta. */
+  includedActivePublishedCampaignCount: number | null;
   additionalActivePublishedCampaignCount: number;
   lineItems: PublicCreatorPricingLineItem[];
   monthlyTotalUsdMinorUnits: number;
@@ -82,7 +87,10 @@ const CREATOR_INCLUDED_CAMPAIGNS = 3;
 const CREATOR_ACCOUNT_MONTHLY_USD_MINOR_UNITS = 2_500;
 const ADDITIONAL_CAMPAIGN_MONTHLY_USD_MINOR_UNITS = 1_000;
 
-export function getPublicCreatorPricingCatalog(): PublicCreatorPricingCatalog {
+export function getPublicCreatorPricingCatalog(
+  phase: ProjectPricingPhase = getProjectPricingPhase(),
+): PublicCreatorPricingCatalog {
+  assertPhase(phase);
   return {
     currency: 'USD',
     billingInterval: 'MONTH',
@@ -90,14 +98,14 @@ export function getPublicCreatorPricingCatalog(): PublicCreatorPricingCatalog {
     plans: {
       FREE: {
         accountMonthlyUsdMinorUnits: 0,
-        includedActivePublishedCampaigns: FREE_INCLUDED_CAMPAIGNS,
+        includedActivePublishedCampaigns: phase === 'BETA' ? null : FREE_INCLUDED_CAMPAIGNS,
         additionalCampaignCapacityAvailable: false,
       },
       CREATOR: {
-        accountMonthlyUsdMinorUnits: CREATOR_ACCOUNT_MONTHLY_USD_MINOR_UNITS,
-        includedActivePublishedCampaigns: CREATOR_INCLUDED_CAMPAIGNS,
+        accountMonthlyUsdMinorUnits: phase === 'BETA' ? 0 : CREATOR_ACCOUNT_MONTHLY_USD_MINOR_UNITS,
+        includedActivePublishedCampaigns: phase === 'BETA' ? null : CREATOR_INCLUDED_CAMPAIGNS,
         additionalActivePublishedCampaignMonthlyUsdMinorUnits:
-          ADDITIONAL_CAMPAIGN_MONTHLY_USD_MINOR_UNITS,
+          phase === 'BETA' ? 0 : ADDITIONAL_CAMPAIGN_MONTHLY_USD_MINOR_UNITS,
       },
     },
     chargeBasis: 'CREATOR_ACCOUNT_PUBLICATION_CAPACITY_ONLY',
@@ -105,6 +113,12 @@ export function getPublicCreatorPricingCatalog(): PublicCreatorPricingCatalog {
     inferenceIncluded: false,
     hostingCreditIncluded: false,
   };
+}
+
+function assertPhase(phase: ProjectPricingPhase): void {
+  if (phase !== 'BETA' && phase !== 'AFTER_BETA') {
+    throw new PublicCreatorPricingError('INVALID_INPUT', 'phase must be BETA or AFTER_BETA.');
+  }
 }
 
 function assertCount(name: string, value: number): void {
@@ -167,11 +181,10 @@ function creatorLineItems(projectedCount: number): {
 export function quotePublicCreatorPublication(
   input: PublicCreatorPublicationQuoteInput,
 ): PublicCreatorPublicationQuote {
+  const phase = input.phase ?? getProjectPricingPhase();
+  assertPhase(phase);
   if (input.currentPlan !== 'FREE' && input.currentPlan !== 'CREATOR') {
-    throw new PublicCreatorPricingError(
-      'INVALID_INPUT',
-      'currentPlan must be FREE or CREATOR.',
-    );
+    throw new PublicCreatorPricingError('INVALID_INPUT', 'currentPlan must be FREE or CREATOR.');
   }
   assertCount('activePublishedCampaignCount', input.activePublishedCampaignCount);
   assertCount('prospectivePublishingCount', input.prospectivePublishingCount);
@@ -180,6 +193,24 @@ export function quotePublicCreatorPublication(
     input.activePublishedCampaignCount,
     input.prospectivePublishingCount,
   );
+
+  if (phase === 'BETA') {
+    return {
+      quoteOnly: true,
+      currency: 'USD',
+      billingInterval: 'MONTH',
+      currentPlan: input.currentPlan,
+      pricedPlan: 'FREE',
+      activePublishedCampaignCount: input.activePublishedCampaignCount,
+      prospectivePublishingCount: input.prospectivePublishingCount,
+      projectedActivePublishedCampaignCount: projectedCount,
+      includedActivePublishedCampaignCount: null,
+      additionalActivePublishedCampaignCount: 0,
+      lineItems: [],
+      monthlyTotalUsdMinorUnits: 0,
+      requirement: { kind: 'NONE' },
+    };
+  }
 
   if (input.currentPlan === 'FREE' && projectedCount <= FREE_INCLUDED_CAMPAIGNS) {
     return {

@@ -1,3 +1,5 @@
+import { parseOrganizationDetailsPatch, parseExpectedOrganizationFields, type OrganizationDetailsPatch } from '../organization-details.js';
+import { parseProfileDetailsPatch, parseExpectedProfileFields, requireExpectedProfileFields, type ProfileDetailsPatch } from '../profile-details.js';
 import {
   assertCapability,
   canEnumerateInSearch,
@@ -11,8 +13,9 @@ import {
 import { hashPassword } from '../app.js';
 import { isPlaceholderEmail, isTransportSafeEmail, normalizeEmail } from '../auth/constants.js';
 import type { ViewerContext } from '../contract.js';
+import type { CreateProjectFields } from '../project-create.js';
 import { createId, now } from '../ids.js';
-import { publicUser, type Organization, type Project, type StoredUser, type User } from '../models.js';
+import { publicUser, type ProfileSkill, type ProfileLink, type Organization, type Project, type StoredUser, type User } from '../models.js';
 import type {
   CreateLocalUserInput,
   SeedUserInput,
@@ -23,10 +26,13 @@ import type {
 import {
   canViewOrganizationPg,
   findOrganizationBySlug,
+  findUser,
+  mapOrganization,
   insertGrantsFromPlan,
   isUniqueViolation,
   loadProjectBySlug,
   loadPublicProfiles,
+  loadPublicProfileSummaries,
   loadVisibleProjectBySlug,
   mapProject,
   mapProjectMember,
@@ -38,7 +44,7 @@ import {
   userEntitlementsPg,
   viewerPg,
 } from './authz.js';
-import type { PgContext } from './client.js';
+import type { PgContext, PoolClient } from './client.js';
 import { withActor, withService } from './client.js';
 import { grantPersonalFree } from './personal-plan.js';
 
@@ -180,13 +186,7 @@ export async function createOrganization(
       );
       const row = result.rows[0];
       if (!row) throw new DomainError('FORBIDDEN', 'Organization creation denied');
-      return {
-        id: String(row.id),
-        slug: String(row.slug),
-        name: String(row.name),
-        billingAccountId: String(row.billing_account_id),
-        createdAt: Number(row.created_at),
-      };
+      return mapOrganization(row);
     } catch (error) {
       if (isUniqueViolation(error)) throw new DomainError('CONFLICT', 'Organization slug taken');
       throw error;
@@ -194,23 +194,12 @@ export async function createOrganization(
   });
 }
 
-export async function createProject(
-  ctx: PgContext,
+export async function createProjectInTransaction(
+  tx: PoolClient,
   userId: string,
-  input: {
-    name: string;
-    slug: string;
-    tagline: string;
-    descriptionMarkdown: string;
-    visibility: Project['visibility'];
-    kind: Project['kind'];
-    licenseSpdx?: string | null;
-    organizationId?: string | null;
-    category?: string;
-  },
+  input: CreateProjectFields,
 ): Promise<Project> {
-  return withService(ctx.servicePool, userId, async (tx) => {
-    try {
+  try {
       const result = await tx.query<Record<string, unknown>>(
         `SELECT * FROM create_project_guarded(
           $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::text[],$14
@@ -244,21 +233,28 @@ export async function createProject(
         subjectId: project.id,
       });
       return project;
-    } catch (error) {
-      if (isUniqueViolation(error)) throw new DomainError('CONFLICT', 'Project slug taken');
-      const quota = ownedProjectQuota(error);
-      if (quota) {
-        throw new DomainError('QUOTA_EXCEEDED', 'Active owned project limit reached', {
-          used: quota.used,
-          max: quota.max,
-        });
-      }
-      if (isPrivilegeDenied(error)) {
-        throw new DomainError('FORBIDDEN', 'Project creation denied');
-      }
-      throw error;
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new DomainError('CONFLICT', 'Project slug taken');
+    const quota = ownedProjectQuota(error);
+    if (quota) {
+      throw new DomainError('QUOTA_EXCEEDED', 'Active owned project limit reached', {
+        used: quota.used,
+        max: quota.max,
+      });
     }
-  });
+    if (isPrivilegeDenied(error)) {
+      throw new DomainError('FORBIDDEN', 'Project creation denied');
+    }
+    throw error;
+  }
+}
+
+export async function createSeedProject(
+  ctx: PgContext,
+  userId: string,
+  input: CreateProjectFields,
+): Promise<Project> {
+  return withService(ctx.servicePool, userId, (tx) => createProjectInTransaction(tx, userId, input));
 }
 
 export async function getProjectBySlug(
@@ -414,35 +410,118 @@ export async function listActorProjects(ctx: PgContext, userId: string): Promise
   });
 }
 
+export async function listActorOrganizations(ctx: PgContext, userId: string): Promise<Array<Pick<Organization, 'id' | 'slug' | 'name'>>> {
+  return withActor(ctx.pool, userId, async (tx) => {
+    const result = await tx.query<Pick<Organization, 'id' | 'slug' | 'name'>>(
+      `SELECT o.id, o.slug, o.name FROM organizations o
+       INNER JOIN org_members m ON m.organization_id = o.id
+       WHERE m.user_id = $1`,
+      [userId],
+    );
+    return result.rows.sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
+  });
+}
+
 export async function getPublicProfile(
   ctx: PgContext,
   username: string,
+  expectedUserId?: string,
 ): Promise<PublicProfileView> {
-  return withActor(ctx.pool, null, async (tx) => {
-    const result = await tx.query<{
-      id: string;
-      username: string;
-      display_name: string;
-      bio: string;
-    }>('SELECT id, username, display_name, bio FROM lookup_public_profile($1)', [username]);
-    const row = result.rows[0];
-    if (!row) throw new DomainError('NOT_FOUND', 'User not found');
-    const viewer = await viewerPg(tx, null);
-    const owned = await tx.query(
-      'SELECT * FROM projects WHERE owner_user_id = $1 ORDER BY created_at ASC, id ASC',
-      [row.id],
+  return withActor(ctx.pool, null, (tx) => publicProfile(tx, username, expectedUserId));
+}
+
+async function publicProfile(
+  tx: PoolClient,
+  username: string,
+  expectedUserId?: string,
+): Promise<PublicProfileView> {
+  const result = await tx.query<{
+    id: string;
+    username: string;
+    display_name: string;
+    bio: string;
+    skills: ProfileSkill[];
+    links: ProfileLink[];
+  }>(
+    `SELECT p.id, p.username, p.display_name, p.bio,
+       COALESCE(d.skills, '[]'::jsonb) AS skills, COALESCE(d.links, '[]'::jsonb) AS links
+     FROM lookup_public_profile($1) p LEFT JOIN profile_details d ON d.user_id = p.id`,
+    [username],
+  );
+  const row = result.rows[0];
+  if (!row || (expectedUserId !== undefined && row.id !== expectedUserId)) {
+    throw new DomainError('NOT_FOUND', 'User not found');
+  }
+  const supplied = parseProfileDetailsPatch({ skills: row.skills, links: row.links });
+  const viewer = await viewerPg(tx, null);
+  const owned = await tx.query(
+    'SELECT * FROM projects WHERE owner_user_id = $1 ORDER BY created_at ASC, id ASC',
+    [row.id],
+  );
+  const projects: Project[] = [];
+  for (const raw of owned.rows as Record<string, unknown>[]) {
+    const project = mapProject(raw);
+    if (canEnumerateInSearch(await projectAccessFor(tx, project), viewer)) projects.push(project);
+  }
+  return {
+    username: row.username,
+    displayName: row.display_name,
+    bio: row.bio,
+    skills: supplied.skills!,
+    links: supplied.links!,
+    projects,
+  };
+}
+
+export async function updateProfile(
+  ctx: PgContext,
+  actorId: string,
+  input: ProfileDetailsPatch,
+  expectedFields?: ProfileDetailsPatch,
+): Promise<PublicProfileView> {
+  const patch = parseProfileDetailsPatch(input);
+  const expected = parseExpectedProfileFields(patch, expectedFields);
+  return withActor(ctx.pool, actorId, async (tx) => {
+    // Serialize partial updates to this profile, including the first details-row insert.
+    const user = await tx.query<{ username: string; display_name: string; bio: string }>(
+      'SELECT username, display_name, bio FROM users WHERE id = $1 FOR UPDATE',
+      [actorId],
     );
-    const projects: Project[] = [];
-    for (const raw of owned.rows as Record<string, unknown>[]) {
-      const project = mapProject(raw);
-      if (canEnumerateInSearch(await projectAccessFor(tx, project), viewer)) projects.push(project);
+    if (!user.rows[0]) throw new DomainError('UNAUTHORIZED', 'Sign in to edit your profile');
+    if (expected !== undefined) {
+      const current = await tx.query<{ skills: ProfileSkill[]; links: ProfileLink[] }>(
+        'SELECT skills, links FROM profile_details WHERE user_id = $1',
+        [actorId],
+      );
+      requireExpectedProfileFields(
+        {
+          displayName: user.rows[0].display_name,
+          bio: user.rows[0].bio,
+          skills: current.rows[0]?.skills ?? [],
+          links: current.rows[0]?.links ?? [],
+        },
+        expected,
+      );
     }
-    return {
-      username: row.username,
-      displayName: row.display_name,
-      bio: row.bio,
-      projects,
-    };
+
+    if (Object.keys(patch).length) {
+      await tx.query(
+        'UPDATE users SET display_name = COALESCE($2, display_name), bio = COALESCE($3, bio) WHERE id = $1',
+        [actorId, patch.displayName ?? null, patch.bio ?? null],
+      );
+      await tx.query(
+        `INSERT INTO profile_details (user_id, skills, links)
+        VALUES ($1, COALESCE($2::jsonb, '[]'::jsonb), COALESCE($3::jsonb, '[]'::jsonb))
+        ON CONFLICT (user_id) DO UPDATE SET
+          skills = COALESCE($2::jsonb, profile_details.skills), links = COALESCE($3::jsonb, profile_details.links)`,
+        [
+          actorId,
+          patch.skills === undefined ? null : JSON.stringify(patch.skills),
+          patch.links === undefined ? null : JSON.stringify(patch.links),
+        ],
+      );
+    }
+    return publicProfile(tx, user.rows[0].username);
   });
 }
 
@@ -466,13 +545,22 @@ export async function loadProjectWorkspace(
       members.map((member) => member.userId),
     );
     const viewer = await viewerPg(tx, viewerId);
-    const allProjects = await tx.query('SELECT * FROM projects ORDER BY created_at ASC, id ASC');
-    const rail: Project[] = [];
-    for (const raw of allProjects.rows as Record<string, unknown>[]) {
-      const item = mapProject(raw);
-      if (canEnumerateInSearch(await projectAccessFor(tx, item), viewer)) rail.push(item);
-      if (rail.length >= 8) break;
-    }
+    // Apply canEnumerateInSearch before the bound, in addition to the existing RLS.
+    // Public drafts never enumerate, even for their owner/admin. Private/unlisted
+    // projects still require the domain's owner, member, invite or admin access;
+    // organization-only RLS visibility does not grant domain enumeration.
+    const railRows = await tx.query(
+      `SELECT p.* FROM projects p
+       WHERE (p.visibility = 'PUBLIC' AND p.status <> 'DRAFT')
+          OR (p.visibility IN ('PRIVATE', 'UNLISTED') AND $1::text IS NOT NULL AND (
+            $2::boolean OR p.owner_user_id = $1
+            OR EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = $1)
+            OR has_matching_project_invite(p.id, 'MEMBER')
+          ))
+       ORDER BY p.created_at ASC, p.id ASC LIMIT 8`,
+      [viewerId, viewer.isPlatformAdmin === true],
+    );
+    const rail = (railRows.rows as Record<string, unknown>[]).map(mapProject);
     return {
       project,
       channels: channelRows.rows.map((channel) => ({ id: channel.id, name: channel.name })),
@@ -509,7 +597,7 @@ export async function listOrganizationMembers(
       'SELECT user_id, role FROM org_members WHERE organization_id = $1',
       [org.id],
     );
-    const names = await loadPublicProfiles(
+    const profiles = await loadPublicProfileSummaries(
       tx,
       memberRows.rows.map((row) => row.user_id),
     );
@@ -518,8 +606,28 @@ export async function listOrganizationMembers(
       members: memberRows.rows.map((row) => ({
         userId: row.user_id,
         role: row.role,
-        displayName: names.get(row.user_id) ?? row.user_id,
+        displayName: profiles.get(row.user_id)?.displayName ?? row.user_id,
+        username: profiles.get(row.user_id)?.username ?? null,
       })),
     };
+  });
+}
+
+export async function updateOrganizationDetails(ctx: PgContext, actorId: string, slug: string, input: OrganizationDetailsPatch, expectedInput?: OrganizationDetailsPatch): Promise<Organization> {
+  const patch = parseOrganizationDetailsPatch(input), expected = parseExpectedOrganizationFields(patch, expectedInput);
+  return withActor(ctx.pool, actorId, async tx => {
+    if (!(await findUser(tx, actorId))) throw new DomainError('UNAUTHORIZED', 'Sign in to edit organization details');
+    try {
+      const result = await tx.query('SELECT * FROM update_organization_details_guarded($1,$2::jsonb,$3::jsonb)', [slug, JSON.stringify(patch), expected === undefined ? null : JSON.stringify(expected)]);
+      if (!result.rows[0]) throw new DomainError('NOT_FOUND', 'Organization not found');
+      return mapOrganization(result.rows[0]);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === 'P0002') throw new DomainError('NOT_FOUND', 'Organization not found');
+      if (code === '42501') throw new DomainError('FORBIDDEN', 'Only the organization owner can edit these details');
+      if (code === '22023') throw new DomainError('INVALID_INPUT', 'Invalid organization metadata');
+      if (code === '40001') throw new DomainError('CONFLICT', 'Organization details changed. Reload before retrying these fields.');
+      throw error;
+    }
   });
 }

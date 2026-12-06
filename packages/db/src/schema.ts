@@ -2,6 +2,9 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  customType,
+  foreignKey,
+  check,
   index,
   integer,
   jsonb,
@@ -9,9 +12,11 @@ import {
   primaryKey,
   text,
   uniqueIndex,
+  unique,
 } from 'drizzle-orm/pg-core';
 
 const epochMs = (name: string) => bigint(name, { mode: 'number' });
+const bytea = customType<{ data: Uint8Array }>({ dataType: () => 'bytea' });
 
 export const users = pgTable(
   'users',
@@ -48,6 +53,14 @@ export const users = pgTable(
   ],
 );
 
+export const profileDetails = pgTable('profile_details', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  skills: jsonb('skills').notNull().default([]),
+  links: jsonb('links').notNull().default([]),
+});
+
 export const sessions = pgTable(
   'sessions',
   {
@@ -73,6 +86,8 @@ export const organizations = pgTable(
     id: text('id').primaryKey(),
     slug: text('slug').notNull(),
     name: text('name').notNull(),
+    description: text('description').notNull().default(''),
+    websiteUrl: text('website_url'),
     billingAccountId: text('billing_account_id').notNull(),
     createdAt: epochMs('created_at').notNull(),
   },
@@ -123,6 +138,47 @@ export const projects = pgTable(
   (table) => [uniqueIndex('projects_slug_idx').on(table.slug)],
 );
 
+export const projectProgressBaselines = pgTable('project_progress_baselines', {
+  projectId: text('project_id')
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  confirmedBy: text('confirmed_by').references(() => users.id, { onDelete: 'set null' }),
+  taskCount: integer('task_count').notNull(),
+  waveCount: integer('wave_count').notNull(),
+  confirmedAt: epochMs('confirmed_at').notNull(),
+  scope: jsonb('scope').notNull(),
+});
+
+export const projectMedia = pgTable(
+  'project_media',
+  {
+    id: text('id').primaryKey(),
+    ownerUserId: text('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    uploadKey: text('upload_key').notNull(),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+    contentType: text('content_type').notNull(),
+    bytes: bytea('bytes').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    altText: text('alt_text').notNull().default(''),
+    caption: text('caption').notNull().default(''),
+    isReference: boolean('is_reference').notNull().default(false),
+    position: integer('position'),
+    createdAt: epochMs('created_at').notNull(),
+    expiresAt: epochMs('expires_at'),
+    attachedAt: epochMs('attached_at'),
+  },
+  (table) => [
+    uniqueIndex('project_media_owner_upload_key_idx').on(table.ownerUserId, table.uploadKey),
+    // SQL migration additionally defers this constraint during gallery reordering.
+    unique('project_media_project_position_unique').on(table.projectId, table.position),
+    index('project_media_staged_expiry_idx')
+      .on(table.ownerUserId, table.expiresAt)
+      .where(sql`${table.projectId} IS NULL`),
+  ],
+);
+
 export const projectMembers = pgTable(
   'project_members',
   {
@@ -132,6 +188,7 @@ export const projectMembers = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    messageJoinPosition: epochMs('message_join_position').notNull(),
     role: text('role').notNull(),
     sponsored: boolean('sponsored').notNull().default(false),
     createdAt: epochMs('created_at').notNull(),
@@ -172,31 +229,181 @@ export const follows = pgTable(
   (table) => [primaryKey({ columns: [table.projectId, table.userId] })],
 );
 
-export const channels = pgTable('channels', {
-  id: text('id').primaryKey(),
-  projectId: text('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  topic: text('topic').notNull().default(''),
-  kind: text('kind').notNull(),
-});
+export const channels = pgTable(
+  'channels',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    topic: text('topic').notNull().default(''),
+    kind: text('kind').notNull(),
+  },
+  (table) => [unique('channels_id_project_unique').on(table.id, table.projectId)],
+);
 
-export const messages = pgTable('messages', {
-  id: text('id').primaryKey(),
-  projectId: text('project_id')
-    .notNull()
-    .references(() => projects.id, { onDelete: 'cascade' }),
-  channelId: text('channel_id')
-    .notNull()
-    .references(() => channels.id, { onDelete: 'cascade' }),
-  authorUserId: text('author_user_id').references(() => users.id, { onDelete: 'set null' }),
-  authorType: text('author_type').notNull(),
-  body: text('body').notNull(),
-  createdAt: epochMs('created_at').notNull(),
-  deletedAt: epochMs('deleted_at'),
-  nonce: text('nonce').notNull(),
-});
+export const messages = pgTable(
+  'messages',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    channelId: text('channel_id')
+      .notNull()
+      .references(() => channels.id, { onDelete: 'cascade' }),
+    authorUserId: text('author_user_id').references(() => users.id, { onDelete: 'set null' }),
+    authorType: text('author_type').notNull(),
+    body: text('body').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+    deletedAt: epochMs('deleted_at'),
+    nonce: text('nonce').notNull(),
+    threadRootId: text('thread_root_id'),
+    arrivalPosition: epochMs('arrival_position').notNull(),
+  },
+  (table) => [
+    unique('messages_reaction_scope_unique').on(table.id, table.projectId, table.channelId),
+    foreignKey({
+      name: 'messages_thread_scope_fk',
+      columns: [table.threadRootId, table.projectId, table.channelId],
+      foreignColumns: [table.id, table.projectId, table.channelId],
+    }).onDelete('cascade'),
+    index('messages_thread_page')
+      .on(
+        table.projectId,
+        table.channelId,
+        table.threadRootId,
+        table.createdAt,
+        sql`${table.id} COLLATE "C"`,
+      )
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('messages_root_arrival')
+      .on(table.projectId, table.channelId, table.arrivalPosition)
+      .where(sql`${table.deletedAt} IS NULL AND ${table.threadRootId} IS NULL`),
+    index('messages_root_page')
+      .on(table.projectId, table.channelId, table.createdAt, sql`${table.id} COLLATE "C"`)
+      .where(sql`${table.deletedAt} IS NULL AND ${table.threadRootId} IS NULL`),
+    uniqueIndex('messages_project_arrival_unique').on(table.projectId, table.arrivalPosition),
+    index('messages_history_page')
+      .on(table.projectId, table.channelId, table.createdAt, sql`${table.id} COLLATE "C"`)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('messages_channel_arrival')
+      .on(table.projectId, table.channelId, table.arrivalPosition)
+      .where(sql`${table.deletedAt} IS NULL`),
+    check(
+      'messages_arrival_position_check',
+      sql`${table.arrivalPosition} BETWEEN 1 AND 9007199254740991`,
+    ),
+  ],
+);
+
+export const threadSubscriptions = pgTable(
+  'thread_subscriptions',
+  {
+    rootMessageId: text('root_message_id').notNull(),
+    projectId: text('project_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    userId: text('user_id').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.rootMessageId, table.userId] }),
+    foreignKey({
+      columns: [table.rootMessageId, table.projectId, table.channelId],
+      foreignColumns: [messages.id, messages.projectId, messages.channelId],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.projectId, table.userId],
+      foreignColumns: [projectMembers.projectId, projectMembers.userId],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const messageReactionVersions = pgTable(
+  'message_reaction_versions',
+  {
+    messageId: text('message_id').primaryKey(),
+    projectId: text('project_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    version: epochMs('version').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.messageId, table.projectId, table.channelId],
+      foreignColumns: [messages.id, messages.projectId, messages.channelId],
+    }).onDelete('cascade'),
+    check(
+      'message_reaction_versions_version_check',
+      sql`${table.version} BETWEEN 0 AND 9007199254740991`,
+    ),
+  ],
+);
+export const messageReactions = pgTable(
+  'message_reactions',
+  {
+    messageId: text('message_id').notNull(),
+    projectId: text('project_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    reactionKey: text('reaction_key').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.messageId, table.userId, table.reactionKey] }),
+    foreignKey({
+      columns: [table.messageId, table.projectId, table.channelId],
+      foreignColumns: [messages.id, messages.projectId, messages.channelId],
+    }).onDelete('cascade'),
+    check(
+      'message_reactions_reaction_key_check',
+      sql`${table.reactionKey} IN ('like','heart','celebrate','rocket','eyes','idea')`,
+    ),
+  ],
+);
+
+export const projectMessageCounters = pgTable(
+  'project_message_counters',
+  {
+    projectId: text('project_id')
+      .primaryKey()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    lastPosition: epochMs('last_position').notNull(),
+  },
+  (table) => [
+    check(
+      'project_message_counters_last_position_check',
+      sql`${table.lastPosition} BETWEEN 0 AND 9007199254740991`,
+    ),
+  ],
+);
+
+export const channelReadStates = pgTable(
+  'channel_read_states',
+  {
+    projectId: text('project_id').notNull(),
+    userId: text('user_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    readThrough: epochMs('read_through').notNull(),
+    updatedAt: epochMs('updated_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.channelId] }),
+    foreignKey({
+      columns: [table.projectId, table.userId],
+      foreignColumns: [projectMembers.projectId, projectMembers.userId],
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.channelId, table.projectId],
+      foreignColumns: [channels.id, channels.projectId],
+    }).onDelete('cascade'),
+    index('channel_read_states_project_user').on(table.projectId, table.userId),
+    check(
+      'channel_read_states_read_through_check',
+      sql`${table.readThrough} BETWEEN 0 AND 9007199254740991`,
+    ),
+  ],
+);
 
 export const proposals = pgTable('proposals', {
   approvedOptionKey: text('approved_option_key'),
@@ -277,6 +484,8 @@ export const proposalRevisions = pgTable('proposal_revisions', {
 });
 
 export const tasks = pgTable('tasks', {
+  planningRequirements: jsonb('planning_requirements'),
+  planningSourceEvidence: jsonb('planning_source_evidence'),
   supersession: jsonb('supersession'),
   id: text('id').primaryKey(),
   projectId: text('project_id')
@@ -305,33 +514,52 @@ export const taskRevisions = pgTable('task_revisions', {
 });
 
 export const taskPublicationDrafts = pgTable('task_publication_drafts', {
-  proposalId: text('proposal_id').primaryKey().references(() => proposals.id, { onDelete: 'cascade' }),
-  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  proposalId: text('proposal_id')
+    .primaryKey()
+    .references(() => proposals.id, { onDelete: 'cascade' }),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
   revision: integer('revision').notNull(),
   plan: jsonb('plan').notNull(),
-  updatedBy: text('updated_by').notNull().references(() => users.id),
+  updatedBy: text('updated_by')
+    .notNull()
+    .references(() => users.id),
   updatedAt: epochMs('updated_at').notNull(),
 });
 
 export const taskPublications = pgTable('task_publications', {
   id: text('id').primaryKey(),
-  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-  proposalId: text('proposal_id').notNull().unique().references(() => proposals.id, { onDelete: 'cascade' }),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  proposalId: text('proposal_id')
+    .notNull()
+    .unique()
+    .references(() => proposals.id, { onDelete: 'cascade' }),
   optionKey: text('option_key').notNull(),
   status: text('status').notNull(),
   request: jsonb('request').notNull(),
   review: jsonb('review').notNull(),
   reviewAttempt: jsonb('review_attempt'),
-  createdBy: text('created_by').notNull().references(() => users.id),
+  createdBy: text('created_by')
+    .notNull()
+    .references(() => users.id),
   createdAt: epochMs('created_at').notNull(),
   publishedAt: epochMs('published_at'),
 });
 
 export const taskPublicationEntries = pgTable('task_publication_entries', {
-  taskId: text('task_id').primaryKey().references(() => tasks.id, { onDelete: 'cascade' }),
-  projectId: text('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  taskId: text('task_id')
+    .primaryKey()
+    .references(() => tasks.id, { onDelete: 'cascade' }),
+  projectId: text('project_id')
+    .notNull()
+    .references(() => projects.id, { onDelete: 'cascade' }),
   state: text('state').notNull().default('DRAFT'),
-  publicationId: text('publication_id').references(() => taskPublications.id, { onDelete: 'cascade' }),
+  publicationId: text('publication_id').references(() => taskPublications.id, {
+    onDelete: 'cascade',
+  }),
   proposalId: text('proposal_id').references(() => proposals.id, { onDelete: 'cascade' }),
   pollVisible: boolean('poll_visible').notNull().default(false),
 });
@@ -520,6 +748,7 @@ export const githubConnectionStates = pgTable('github_connection_states', {
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
   projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+  purpose: text('purpose').notNull(),
   createdAt: epochMs('created_at').notNull(),
   expiresAt: epochMs('expires_at').notNull(),
   consumedAt: epochMs('consumed_at'),
@@ -535,9 +764,7 @@ export const githubRepositoryCandidates = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    projectId: text('project_id')
-      .notNull()
-      .references(() => projects.id, { onDelete: 'cascade' }),
+    projectId: text('project_id').references(() => projects.id, { onDelete: 'cascade' }),
     installationId: bigint('installation_id', { mode: 'number' }).notNull(),
     installationAccountId: bigint('installation_account_id', { mode: 'number' }).notNull(),
     installationAccountNodeId: text('installation_account_node_id').notNull(),
@@ -551,8 +778,13 @@ export const githubRepositoryCandidates = pgTable(
     ownerLogin: text('owner_login').notNull(),
     htmlUrl: text('html_url').notNull(),
     defaultBranch: text('default_branch').notNull(),
+    visibility: text('visibility').notNull().default('PUBLIC'),
     permissions: jsonb('permissions'),
     expiresAt: epochMs('expires_at').notNull(),
+    createdProjectId: text('created_project_id').references(() => projects.id, {
+      onDelete: 'cascade',
+    }),
+    creationInput: jsonb('creation_input'),
   },
   (table) => [
     uniqueIndex('github_repository_candidates_connection_repo_idx').on(
@@ -609,6 +841,30 @@ export const creditLedger = pgTable('credit_ledger', {
   actorUserId: text('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
 });
 
+export const messageMentions = pgTable(
+  'message_mentions',
+  {
+    messageId: text('message_id').notNull(),
+    projectId: text('project_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    startUtf16: integer('start_utf16').notNull(),
+    endUtf16: integer('end_utf16').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    username: text('username').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.messageId, table.startUtf16] }),
+    foreignKey({
+      columns: [table.messageId, table.projectId, table.channelId],
+      foreignColumns: [messages.id, messages.projectId, messages.channelId],
+    }).onDelete('cascade'),
+    check('message_mentions_start_utf16_check', sql`${table.startUtf16} >= 0`),
+    check('message_mentions_end_utf16_check', sql`${table.endUtf16} > ${table.startUtf16}`),
+  ],
+);
+
 export const notifications = pgTable(
   'notifications',
   {
@@ -620,12 +876,30 @@ export const notifications = pgTable(
     body: text('body').notNull(),
     read: boolean('read').notNull().default(false),
     category: text('category'),
+    mentionMessageId: text('mention_message_id').references(() => messages.id, {
+      onDelete: 'cascade',
+    }),
+    replyMessageId: text('reply_message_id').references(() => messages.id, { onDelete: 'cascade' }),
     targetUrl: text('target_url'),
     readAt: epochMs('read_at'),
     archivedAt: epochMs('archived_at'),
     createdAt: epochMs('created_at').notNull(),
   },
   (table) => [
+    uniqueIndex('notifications_message_recipient')
+      .on(sql`COALESCE(${table.mentionMessageId}, ${table.replyMessageId})`, table.userId)
+      .where(sql`${table.mentionMessageId} IS NOT NULL OR ${table.replyMessageId} IS NOT NULL`),
+    check(
+      'notifications_mention_category',
+      sql`${table.mentionMessageId} IS NULL OR (${table.replyMessageId} IS NULL AND ${table.category} IS NOT DISTINCT FROM 'MENTION')`,
+    ),
+    uniqueIndex('notifications_reply_recipient')
+      .on(table.replyMessageId, table.userId)
+      .where(sql`${table.replyMessageId} IS NOT NULL`),
+    check(
+      'notifications_reply_category',
+      sql`${table.replyMessageId} IS NULL OR ${table.category} IS NOT DISTINCT FROM 'REPLY'`,
+    ),
     index('notifications_inbox_order_idx').on(
       table.userId,
       table.createdAt.desc(),
@@ -849,17 +1123,153 @@ export const joinRequests = pgTable(
   ],
 );
 
+export const taskQuestions = pgTable(
+  'task_questions',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id),
+    taskId: text('task_id')
+      .notNull()
+      .references(() => tasks.id),
+    channelId: text('channel_id')
+      .notNull()
+      .references(() => channels.id),
+    taskRevisionId: text('task_revision_id').notNull(),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: epochMs('created_at').notNull(),
+    input: jsonb('input').notNull(),
+  },
+  (table) => [
+    uniqueIndex('task_question_nonce').on(
+      table.projectId,
+      table.createdBy,
+      sql`(${table.input}->>'nonce')`,
+    ),
+    index('task_questions_page').on(table.projectId, table.taskId, table.createdAt, table.id),
+  ],
+);
+export const taskQuestionDecisions = pgTable(
+  'task_question_decisions',
+  {
+    id: text('id').primaryKey(),
+    questionId: text('question_id')
+      .notNull()
+      .references(() => taskQuestions.id),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id),
+    sequence: integer('sequence').notNull(),
+    recordedBy: text('recorded_by')
+      .notNull()
+      .references(() => users.id),
+    recordedAt: epochMs('recorded_at').notNull(),
+    disposition: text('disposition').notNull(),
+    answer: text('answer').notNull(),
+    input: jsonb('input').notNull(),
+    citation: jsonb('citation'),
+  },
+  (table) => [
+    unique().on(table.questionId, table.sequence),
+    uniqueIndex('task_question_decision_nonce').on(
+      table.questionId,
+      table.recordedBy,
+      sql`(${table.input}->>'nonce')`,
+    ),
+  ],
+);
+
+export const projectNeeds = pgTable(
+  'project_needs',
+  {
+    id: text('id').primaryKey(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    creatorActorId: text('creator_actor_id').notNull(),
+    requestKey: text('request_key').notNull(),
+    creationContent: jsonb('creation_content').notNull(),
+    kind: text('kind').notNull(),
+    status: text('status').notNull(),
+    summary: text('summary').notNull(),
+    skills: text('skills').array().notNull(),
+    skillKeys: text('skill_keys').array().notNull(),
+    destinationKind: text('destination_kind').notNull(),
+    destinationId: text('destination_id'),
+    revision: integer('revision').notNull(),
+    createdAt: epochMs('created_at').notNull(),
+    updatedAt: epochMs('updated_at').notNull(),
+  },
+  (table) => [
+    unique('project_needs_project_id_creator_actor_id_request_key_key').on(
+      table.projectId,
+      table.creatorActorId,
+      table.requestKey,
+    ),
+    index('project_needs_project_status_page').on(
+      table.projectId,
+      table.status,
+      table.createdAt.desc(),
+      sql`${table.id} COLLATE "C" DESC`,
+    ),
+    index('project_needs_open_page')
+      .on(table.createdAt.desc(), sql`${table.id} COLLATE "C" DESC`)
+      .where(sql`${table.status} = 'OPEN'`),
+    index('project_needs_skill_keys').using('gin', table.skillKeys),
+    check(
+      'project_needs_kind_check',
+      sql`${table.kind} IN ('DEVELOPMENT','DESIGN','DOCUMENTATION','TESTING','OTHER')`,
+    ),
+    check('project_needs_status_check', sql`${table.status} IN ('OPEN','FILLED','CLOSED')`),
+    check('project_needs_revision_check', sql`${table.revision} >= 1`),
+    check('project_needs_summary_check', sql`char_length(${table.summary}) BETWEEN 1 AND 500`),
+    check(
+      'project_needs_destination_kind_check',
+      sql`${table.destinationKind} IN ('PROJECT','TASK','PROPOSAL','CHANNEL')`,
+    ),
+    check(
+      'project_needs_destination_check',
+      sql`(${table.destinationKind} = 'PROJECT' AND ${table.destinationId} IS NULL) OR (${table.destinationKind} <> 'PROJECT' AND ${table.destinationId} IS NOT NULL AND char_length(${table.destinationId}) BETWEEN 1 AND 200 AND ${table.destinationId} ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$')`,
+    ),
+    check(
+      'project_needs_id_check',
+      sql`char_length(${table.id}) BETWEEN 1 AND 200 AND ${table.id} ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$'`,
+    ),
+    check(
+      'project_needs_request_key_check',
+      sql`char_length(${table.requestKey}) BETWEEN 8 AND 200 AND ${table.requestKey} ~ '^[A-Za-z0-9][A-Za-z0-9._:-]*$'`,
+    ),
+    check('project_needs_created_at_check', sql`${table.createdAt} BETWEEN 0 AND 9007199254740991`),
+    check('project_needs_updated_at_check', sql`${table.updatedAt} BETWEEN 0 AND 9007199254740991`),
+  ],
+);
+
 export const schema = {
+  projectNeeds,
+  taskQuestions,
+  taskQuestionDecisions,
+  profileDetails,
   users,
   sessions,
   organizations,
   orgMembers,
   projects,
+  projectMedia,
+  projectProgressBaselines,
   projectMembers,
   invites,
   follows,
   channels,
   messages,
+  messageMentions,
+  threadSubscriptions,
+  messageReactions,
+  messageReactionVersions,
+  projectMessageCounters,
+  channelReadStates,
   proposals,
   proposalOptions,
   votes,
@@ -905,15 +1315,28 @@ export const schema = {
 
 export const TENANT_TABLES = [
   'users',
+  'profile_details',
+  'task_questions',
+  'task_question_decisions',
   'sessions',
+  'session_recovery_fences',
   'organizations',
   'org_members',
   'projects',
+  'project_media',
+  'project_needs',
+  'project_progress_baselines',
   'project_members',
   'invites',
   'follows',
   'channels',
   'messages',
+  'message_mentions',
+  'thread_subscriptions',
+  'project_message_counters',
+  'channel_read_states',
+  'message_reactions',
+  'message_reaction_versions',
   'proposals',
   'proposal_options',
   'votes',

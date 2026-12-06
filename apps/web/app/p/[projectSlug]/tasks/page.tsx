@@ -68,7 +68,7 @@ export default async function TasksPage({
                 count: filteredCounts.open,
               },
               {
-                label: 'Done and cancelled',
+                label: 'Closed',
                 href: taskFilterHref(base, { ...filters, view: 'closed' }),
                 current: view === 'closed',
                 count: filteredCounts.closed,
@@ -96,27 +96,27 @@ export default async function TasksPage({
             ) : undefined
           }
         />
-
-        {canCreate ? (
+        {/* Publication happens on a proposal in discussion; the proposal page carries the plan editor. */}
+        {canCreate && readiness.unpublished > 0 ? (
           <p className="td-more">
-            Open a task to submit it, or an ordered task set with dependencies, against a poll in
-            discussion. Draft and submitted work stays with maintainers until review and approval
-            publish it.
+            <Link href={`/p/${project.slug}/proposals`} className="td-link">Publish</Link>
           </p>
         ) : null}
+
         {totals.all > 0 ? (
           <>
             <TaskFilters key={taskFilterHref(base, filters)} base={base} filters={filters} />
-            <p role="status" className="td-more">
-              {plural(shown.length, 'task')} on this page · {plural(page.total, 'matching task')} in
-              this view.
-            </p>
+            {filtered ? (
+              <p role="status" className="td-more">
+                {plural(page.total, 'match', 'matches')}
+              </p>
+            ) : null}
           </>
         ) : null}
 
         {page.reset ? (
           <p role="status" className="td-more">
-            The saved page no longer matches this list. Showing the first page.
+            Showing the first page.
           </p>
         ) : null}
 
@@ -124,7 +124,6 @@ export default async function TasksPage({
           {totals.all === 0 ? (
             <Empty
               title="No tasks yet."
-              body="Maintainers can add work with acceptance criteria or turn an approved proposal into a task."
               actions={
                 <Link href={`/p/${project.slug}/proposals`} className="td-btn td-btn-sm">
                   See proposals
@@ -157,7 +156,7 @@ export default async function TasksPage({
                   href={view === 'open' ? `${base}?view=closed` : base}
                   className="td-btn td-btn-sm"
                 >
-                  {view === 'open' ? 'Show done and cancelled' : 'Show open tasks'}
+                  {view === 'open' ? 'Show closed' : 'Show open'}
                 </Link>
               }
             />

@@ -1,3 +1,4 @@
+import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -44,7 +45,7 @@ describe('ordinary legacy task supersession', () => {
     adapters.taskPublicationReview = { mode: 'responses', async review(request) { return { requestId: request.requestId, snapshotHash: request.snapshotHash, scope: 'TEXTUAL_PREPUBLICATION_REVIEW', status: 'PASSED', startedAt: 1, summary: 'Synthetic publication fixture, not actual review.', limitations: ['No provider called.'], findings: [], evidence: { kind: 'provider', responseId: 'fixture-response', requestedModel: 'fixture-model', model: 'fixture-model', providerCreatedAtSeconds: 1, receivedAt: 2, usage: null } }; } };
     app = await createTestApp({ adapters });
     for (const id of ['owner', 'maintainer', 'member']) await app.createSeedUser({ id, email: `${id}@supersession.test`, username: `sup_${id}`, displayName: id, password: 'password123' });
-    const project = await app.createProject('owner', { name: 'LOCAL legacy supersession fixture', slug, tagline: 'Planning fixture', descriptionMarkdown: '', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null });
+    const project = await app.createSeedProject('owner', { name: 'LOCAL legacy supersession fixture', slug, tagline: 'Planning fixture', descriptionMarkdown: '', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null });
     projectId = project.id;
     await app.joinCommunity('member', projectId);
     await app.joinCommunity('maintainer', projectId);
@@ -55,6 +56,7 @@ describe('ordinary legacy task supersession', () => {
     await app.setTaskModelRequirement('owner', old.id, requirement);
     old = structuredClone(await stored());
     const replacement = await app.createTask('owner', projectId, { ...fields, title: 'Replacement draft instructions' });
+    await preparePublicationReadFixture(app, { id: projectId }, [replacement]);
     const poll = await app.createProposal('owner', projectId, 'Replacement plan', 'A separately reviewed and approved replacement plan.');
     const option = (await app.getScopedProposalView(slug, poll.id, 'owner')).options[0]!.key;
     plan = await app.submitTaskPublication('owner', projectId, { proposalId: poll.id, optionKey: option, taskIds: [replacement.id] });
@@ -66,6 +68,9 @@ describe('ordinary legacy task supersession', () => {
   });
 
   it('records one planning closure with exact content, durable readback and stable retries', async () => {
+    const legacyOverview = await app.listPublicProjectOverview(slug, null);
+    expect(legacyOverview.tasks.find(row => row.id === old.id)).toEqual((await app.listProjectTasks(slug, null)).tasks.find(row => row.id === old.id));
+    expect(legacyOverview.tasks.find(row => row.id === old.id)?.publication?.state).toBe('LEGACY_UNREVIEWED');
     const result = await app.supersedeLegacyTask('maintainer', slug, input);
     expect(result.status).toBe('CANCELLED');
     expect(originalContent(result)).toEqual(originalContent(old));
@@ -77,6 +82,9 @@ describe('ordinary legacy task supersession', () => {
     expect(detail.task.supersession).toEqual(result.supersession);
     expect(detail.task.publication?.state).toBe('LEGACY_UNREVIEWED');
     expect(detail.task.publication?.publicationId).toBeNull();
+    const overview = await app.listPublicProjectOverview(slug, null);
+    expect(overview.tasks.find(row => row.id === old.id)).toEqual((await app.listProjectTasks(slug, null)).tasks.find(row => row.id === old.id));
+    expect(overview.tasks.find(row => row.id === old.id)?.supersession).toEqual(result.supersession);
     expect((await app.listProjectTaskPage(slug, null, { view: 'closed' })).tasks.find(row => row.id === old.id)?.supersession).toEqual(result.supersession);
     expect((await app.listProjectTaskPage(slug, null, { view: 'open' })).tasks.some(row => row.id === old.id)).toBe(false);
     const brief = await app.getTaskWorkBrief(slug, old.id, null);
@@ -150,7 +158,7 @@ describe('ordinary legacy task supersession', () => {
     if (app instanceof MultiplayerApp) app.db.proposals.find(row => row.id === plan.proposalId)!.approvedOptionKey = null;
     else await ownerTestPool()!.query('UPDATE proposals SET approved_option_key=NULL WHERE id=$1', [plan.proposalId]);
     await expect(app.supersedeLegacyTask('owner', slug, input)).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    const other = await app.createProject('owner', { name: 'Other public fixture', slug: 'other-public-fixture', tagline: '', descriptionMarkdown: '', kind: 'OPEN_SOURCE', visibility: 'PUBLIC' });
+    const other = await app.createSeedProject('owner', { name: 'Other public fixture', slug: 'other-public-fixture', tagline: '', descriptionMarkdown: '', kind: 'OPEN_SOURCE', visibility: 'PUBLIC' });
     const otherTask = await app.createTask('owner', other.id, fields); await legacy(otherTask);
     await expect(app.supersedeLegacyTask('owner', other.slug, { ...input, taskId: otherTask.id, expected: expected(otherTask) })).rejects.toMatchObject({ code: 'INVALID_STATE' });
     expect((await stored()).supersession ?? null).toBeNull();

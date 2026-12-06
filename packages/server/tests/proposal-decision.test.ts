@@ -11,7 +11,7 @@ import { comparison } from './helpers/proposal-decision-fixture.js';
 async function fixture() {
   const app = new MultiplayerApp();
   await app.createSeedUser({ id: 'owner', email: 'owner@local.test', username: 'owner', displayName: 'Owner', password: 'password123' });
-  const project = await app.createProject('owner', { name: 'Decision fixture', slug: 'decision-fixture', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+  const project = await app.createSeedProject('owner', { name: 'Decision fixture', slug: 'decision-fixture', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
   return { app, project };
 }
 

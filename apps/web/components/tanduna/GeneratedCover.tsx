@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import styles from './GeneratedCover.module.css';
 
 /**
@@ -8,10 +9,16 @@ import styles from './GeneratedCover.module.css';
  * no provider, storage or upload path behind it, and no other project gets an
  * image from here. Callers fall back to their existing generated scenes for every
  * other slug.
+ *
+ * Serving: every record points at an immutable PNG under `public/`. The picture is
+ * rendered through the Next image runtime, which serves a resized, re-encoded
+ * candidate from that same file for the width the browser actually needs; the
+ * original PNG stays where it is and is never edited. Only these known public
+ * assets go through that route. Uploaded, viewer-bound media keeps its own path.
  */
 
-export const GENERATED_COVER_CAPTION = 'AI-generated reference · Planned product';
-export const GENERATED_COVER_NOTE = 'A visual reference for what we want to build. No working product exists yet.';
+export const GENERATED_COVER_CAPTION = 'Concept art';
+export const GENERATED_COVER_NOTE = 'Concept art for the planned product.';
 
 export type GeneratedCoverRecord = {
   src: string;
@@ -21,7 +28,11 @@ export type GeneratedCoverRecord = {
   height: number;
 };
 
-/* Every source PNG is 1672 by 941. */
+/*
+ * Intrinsic dimensions. The fourteen source PNGs are all 1672 by 941. The six
+ * prepared research projects have no record here: their covers are ordinary
+ * maintainer uploads, and until one is saved they use the decorative fallback.
+ */
 const WIDTH = 1672;
 const HEIGHT = 941;
 
@@ -132,22 +143,45 @@ export function generatedCover(slug: string): GeneratedCoverRecord | null {
 }
 
 /**
+ * Layout hint used when a caller gives none: the picture may be as wide as the
+ * viewport. Callers that know their frame pass a tighter `sizes` so a card never
+ * downloads a hero-sized candidate.
+ */
+export const GENERATED_COVER_DEFAULT_SIZES = '100vw';
+
+/**
  * The picture with its short, always-visible caption. Fills a positioned parent
  * (the parent keeps its own aspect ratio, radius and border); the image takes the
  * remaining height with a centred cover fit, so the caption never sits on top of
  * the picture and never clips at narrow widths.
+ *
+ * `sizes` describes the rendered width of the frame per breakpoint, so the browser
+ * picks the smallest sufficient candidate from the srcset. `priority` preloads the
+ * picture and drops lazy loading; the installed Next (15.5.23) passes
+ * `fetchPriority` through unchanged rather than deriving it from `priority`, so
+ * the high fetch priority is set here explicitly. Every other cover stays lazy.
  */
-export function GeneratedCover({ cover, priority = false }: { cover: GeneratedCoverRecord; priority?: boolean }) {
+export function GeneratedCover({
+  cover,
+  priority = false,
+  sizes = GENERATED_COVER_DEFAULT_SIZES,
+}: {
+  cover: GeneratedCoverRecord;
+  priority?: boolean;
+  /** Media-query list of rendered widths, e.g. `(min-width: 1024px) 33vw, 100vw`. */
+  sizes?: string;
+}) {
   return (
     <figure className={styles.cover}>
-      <img
+      <Image
         className={styles.image}
         src={cover.src}
         alt={cover.alt}
         width={cover.width}
         height={cover.height}
-        loading={priority ? 'eager' : 'lazy'}
-        decoding="async"
+        sizes={sizes}
+        priority={priority}
+        {...(priority ? { fetchPriority: 'high' as const } : {})}
       />
       <figcaption className={styles.caption}>{GENERATED_COVER_CAPTION}</figcaption>
     </figure>

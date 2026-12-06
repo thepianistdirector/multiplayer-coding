@@ -1,7 +1,10 @@
 import Link from 'next/link';
+import { memberProfileHref } from '../../lib/organization-project-form';
 import type { OrgMemberSummary } from '../../lib/scoped';
 import { Avatar } from './Avatar';
 import { Tag } from './Tag';
+
+export { memberProfileHref };
 
 const ROLE_ORDER: Record<string, number> = {
   ORG_OWNER: 0,
@@ -35,32 +38,38 @@ export function sortOrganizationMembers(members: OrgMemberSummary[]): OrgMemberS
 }
 
 /**
- * The organization contract exposes member ids and display names, but not their
- * usernames. Only the current viewer has a verified profile URL, so other names
- * remain text instead of becoming guessed, broken links.
+ * Members in role order. A row is a link only when the projection carries the
+ * member's username; otherwise the name stays plain text, including for the
+ * viewer. The viewer's own row is marked as such whether or not it links.
  */
 export function OrganizationMemberList({
   members,
   viewer,
 }: {
   members: OrgMemberSummary[];
-  viewer: { id: string; username: string } | null;
+  /** The current viewer, to decorate their own row. Only `id` is read. */
+  viewer: { id: string; username?: string | null } | null;
 }) {
   return (
     <ul className="td-list">
       {members.map((member) => {
-        const isViewer = member.userId === viewer?.id;
+        const isViewer = viewer !== null && member.userId === viewer.id;
+        const href = memberProfileHref(member.username);
+        const you = isViewer ? <span className="ml-2 text-[12px] font-normal text-[var(--text-muted)]">you</span> : null;
         return (
           <li key={member.userId} className="td-row">
             <Avatar name={member.displayName} />
             <div className="td-row-main">
-              {isViewer && viewer ? (
-                <Link href={`/u/${viewer.username}`} className="td-row-title">
+              {href ? (
+                <Link href={href} className="td-row-title">
                   {member.displayName}
-                  <span className="ml-2 text-[12px] font-normal text-[var(--text-muted)]">you</span>
+                  {you}
                 </Link>
               ) : (
-                <p className="td-row-title m-0">{member.displayName}</p>
+                <p className="td-row-title m-0">
+                  {member.displayName}
+                  {you}
+                </p>
               )}
             </div>
             <div className="td-row-meta">

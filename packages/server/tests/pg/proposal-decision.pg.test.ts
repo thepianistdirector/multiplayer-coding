@@ -17,7 +17,7 @@ describe.skipIf(!PG_ENABLED)('ordinary recorded poll decision pg', () => {
   afterAll(async () => { await harness?.close(); });
 
   it('round trips explicit choice while preserving options, frozen voters and contrary ballot/advice', async () => {
-    const project = await harness.app.createProject('owner', projectInput('decision'));
+    const project = await harness.app.createSeedProject('owner', projectInput('decision'));
     const proposal = await harness.app.createProposal('owner', project.id, 'Choose plan', 'Context', comparison);
     await harness.app.openVote('owner', proposal.id);
     await harness.app.vote('owner', proposal.id, 'small');
@@ -37,7 +37,7 @@ describe.skipIf(!PG_ENABLED)('ordinary recorded poll decision pg', () => {
   });
 
   it('retains compatible unknown binary approvals and null rejection choices', async () => {
-    const project = await harness.app.createProject('owner', projectInput('binary'));
+    const project = await harness.app.createSeedProject('owner', projectInput('binary'));
     const binary = await harness.app.createProposal('owner', project.id, 'Binary', 'Context');
     await harness.app.openVote('owner', binary.id);
     expect((await harness.app.decideProposal('owner', binary.id, true)).approvedOptionKey).toBeNull();
@@ -64,7 +64,7 @@ describe.skipIf(!PG_ENABLED)('ordinary recorded poll decision pg', () => {
       }
       await insertUser(owner, { id: 'owner', email: 'owner@local.test', username: 'owner' });
       const oldApp = new PgApp({ pool, servicePool });
-      const project = await oldApp.createProject('owner', projectInput('old-decisions'));
+      const project = await oldApp.createSeedProject('owner', projectInput('old-decisions'));
       const proposal = await oldApp.createProposal('owner', project.id, 'Old comparison', 'Preserved', comparison);
       await oldApp.openVote('owner', proposal.id);
       await oldApp.vote('owner', proposal.id, 'small');
@@ -78,8 +78,12 @@ describe.skipIf(!PG_ENABLED)('ordinary recorded poll decision pg', () => {
       expect((await owner.query('SELECT * FROM proposal_options ORDER BY id')).rows).toEqual(options);
       expect((await oldApp.getScopedProposalView(project.slug, proposal.id, null)).proposal.approvedOptionKey).toBeNull();
     } finally {
-      await pool.end(); await servicePool.end(); await owner.end();
-      await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`); await admin.end();
+      try {
+        await pool.end(); await servicePool.end(); await owner.end();
+        await admin.query(`DROP DATABASE "${name}"`);
+      } finally {
+        await admin.end();
+      }
     }
   });
 });

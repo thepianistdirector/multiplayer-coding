@@ -1,5 +1,7 @@
 'use client';
 
+import { usePrehydrationDraft } from './usePrehydrationDraft';
+
 import Link from 'next/link';
 import {
   useActionState,
@@ -93,6 +95,7 @@ export function PollProposalForm({
     values.options.map((_, index) => index),
   );
   const nextId = useRef(values.options.length);
+  const formId = usePrehydrationDraft(({ data }) => setValues(readProposalFormValues(data)));
   const [openDetails, setOpenDetails] = useState<Record<string, boolean>>({});
   const summaryRef = useRef<HTMLDivElement>(null);
 
@@ -200,7 +203,7 @@ export function PollProposalForm({
     values.policy.totalWeightCap.trim().length > 0;
 
   return (
-    <form key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
+    <form id={formId} key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
       <input type="hidden" name="slug" value={slug} />
 
       {state.status === 'invalid' ? (
@@ -241,7 +244,7 @@ export function PollProposalForm({
           {state.status === 'transport' ? (
             <p>
               Your entries are kept below.{' '}
-              <Link href={`/p/${slug}/proposals`}>Check the proposal list</Link> before retrying to
+              <Link href={`/p/${slug}/proposals`} target="_blank" rel="noreferrer" aria-label="Check the proposal list (opens in a new tab)">Check the proposal list</Link> before retrying to
               avoid creating a duplicate.
             </p>
           ) : (
@@ -250,7 +253,9 @@ export function PollProposalForm({
         </div>
       ) : null}
 
-      <fieldset className="td-fieldset">
+      <fieldset disabled={pending} className="grid min-w-0 gap-6">
+      <legend className="sr-only">Proposal details</legend>
+      <fieldset disabled={pending} className="td-fieldset">
         <legend className="td-legend">What is being decided</legend>
         <TextField
           field="title"
@@ -265,7 +270,7 @@ export function PollProposalForm({
         <TextField
           field="body"
           label="Description"
-          hint="Why this matters, what it depends on, and how people should think about it. Headings and bullet lists are shown as plain text."
+          hint="Why this matters and what it depends on."
           value={values.body}
           onChange={(value) => setField('body', value)}
           error={errorFor('body')}
@@ -274,7 +279,7 @@ export function PollProposalForm({
         />
       </fieldset>
 
-      <fieldset className="td-fieldset">
+      <fieldset disabled={pending} className="td-fieldset">
         <legend className="td-legend">Poll</legend>
         <div role="radiogroup" aria-labelledby="poll-kind-label" className="grid gap-2">
           <p id="poll-kind-label" className="td-label mb-0">
@@ -294,7 +299,7 @@ export function PollProposalForm({
             checked={values.pollKind === 'options'}
             onChange={() => setField('pollKind', 'options')}
             title="Compare options"
-            body="Two to eight alternatives with explanations, risks, and optional estimates for agent tokens and developer effort."
+            body="Two to eight alternatives with explanations, risks and optional estimates."
           />
         </div>
 
@@ -368,11 +373,7 @@ export function PollProposalForm({
                           <span className="td-details-note">optional</span>
                         </summary>
                         <div className="td-details-body grid gap-3">
-                          <p className="td-hint mt-0">
-                            Inference tokens an agent would likely use to carry out this option. An
-                            estimate is not a price, a transfer of provider credit, or measured use.
-                            Leave it blank if nobody has estimated it; the poll will say so.
-                          </p>
+                          <p className="td-hint mt-0">Tokens an agent would likely use for this option. Blank means unestimated.</p>
                           <div className="td-field-grid td-field-grid-2">
                             <TextField
                               field={optionField(index, 'estimateMin')}
@@ -411,11 +412,7 @@ export function PollProposalForm({
                           />
                           <fieldset className="mt-2 grid gap-3 border-0 border-t border-solid border-[var(--border-subtle)] pt-4">
                             <legend className="text-[13px] font-medium">Developer effort</legend>
-                            <p className="td-hint mt-0">
-                              Total human effort in person-minutes, including review. Two people
-                              working for one hour is 120 person-minutes. Leave all four fields
-                              blank if unknown.
-                            </p>
+                            <p className="td-hint mt-0">Person-minutes, including review. Blank means unknown.</p>
                             <div className="td-field-grid td-field-grid-2">
                               <TextField
                                 field={optionField(index, 'developerMin')}
@@ -496,12 +493,7 @@ export function PollProposalForm({
                 </span>
               </summary>
               <div className="td-details-body grid gap-3">
-                <p className="td-hint mt-0">
-                  Record a recommendation that already exists, for example from an analysis someone
-                  ran and reviewed. Tanduna does not generate one here. It is shown to voters as
-                  advice with its source; it never casts a ballot, decides the result, or authorizes
-                  work.
-                </p>
+                <p className="td-hint mt-0">A recommendation shown to voters as advice, with its source.</p>
                 <SelectField
                   field={advisoryField('recommendedOption')}
                   label="Recommended option"
@@ -578,10 +570,8 @@ export function PollProposalForm({
         <div className="td-details-body grid gap-5">
           <div className="grid gap-2 text-[13px] leading-relaxed text-[var(--text-secondary)]">
             <p>
-              By default every eligible member&apos;s ballot counts 1. You can add weight for
-              project roles and for time on the project, each with a cap. When a maintainer opens
-              voting, the roster of eligible members and each member&apos;s weight are frozen for
-              this poll; members who join later are not included.
+              Every ballot counts 1. You can add capped weight for roles and for time on the project.
+              Roster and weights freeze when voting opens.
             </p>
             <p>
               Eligible: members whose role can post in project channels ({eligibleRoles.join(', ')}
@@ -590,7 +580,7 @@ export function PollProposalForm({
             </p>
           </div>
 
-          <fieldset className="td-fieldset">
+          <fieldset disabled={pending} className="td-fieldset">
             <legend className="td-label">Additions for project roles</legend>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {POLICY_ROLES.map((role) => (
@@ -619,7 +609,7 @@ export function PollProposalForm({
             />
           </fieldset>
 
-          <fieldset className="td-fieldset">
+          <fieldset disabled={pending} className="td-fieldset">
             <legend className="td-label">Additions for time on the project</legend>
             <div className="td-field-grid td-field-grid-3">
               <TextField
@@ -667,10 +657,7 @@ export function PollProposalForm({
             compact
           />
 
-          <p className="td-hint mt-0">
-            Contributed capacity: not counted. There is no measured contribution source yet, so this
-            component stays at 0 and cannot be turned on here.
-          </p>
+          <p className="td-hint mt-0">Contributed capacity: not counted yet.</p>
 
           <div className="td-box">
             <p className="td-box-title">How a ballot will count</p>
@@ -699,11 +686,9 @@ export function PollProposalForm({
             Cancel
           </Link>
         </div>
-        <p className="td-hint">
-          The proposal opens in discussion. A maintainer opens voting later, which freezes who can
-          vote and how much each ballot counts. Nothing is saved until the server accepts it.
-        </p>
+        <p className="td-hint">Opens in discussion. A maintainer opens voting later.</p>
       </div>
+      </fieldset>
     </form>
   );
 }

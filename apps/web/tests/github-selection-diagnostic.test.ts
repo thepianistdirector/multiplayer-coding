@@ -16,7 +16,7 @@ describe('ordinary repository selection failure reporting', () => {
     const error = Object.assign(new Error('Ordinary provider fixture'), { name: 'GitHubApiError', status: 401 });
     const response = await handleGitHubConnectionSelect(request(), app(error), 'fixture', save);
     expect(response.status).toBe(502);
-    expect(await response.json()).toEqual({ error: { code: 'PROVIDER_ERROR', message: 'GitHub request failed' } });
+    expect(await response.json()).toEqual({ error: { code: 'PROVIDER_ERROR', message: 'GitHub request failed', reason: 'repository' } });
     expect(warn).toHaveBeenCalledWith('Tanduna repository selection failed', { kind: 'provider_http', code: null, status: 401 });
     expect(save).not.toHaveBeenCalled();
   });

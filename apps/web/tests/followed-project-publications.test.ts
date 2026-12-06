@@ -48,7 +48,7 @@ describe('ordinary followed project published plan preview', () => {
     const publications = await loadFollowedProjectPublications(app, [project('a'), project('b')], 'viewer');
     expect(publications).toMatchObject({ failedProjects: 1 }); expect(publications.items).toHaveLength(1);
     const html = renderToStaticMarkup(React.createElement(FollowedProjects, { projects: [project('a'), project('b')], publications: publications }));
-    expect(html).toContain('Some followed projects could not be checked.'); expect(html).toContain('Reload Home to retry'); expect(html).not.toContain('No published plans in this preview.');
+    expect(html).toContain('Some followed projects could not be checked.'); expect(html).toContain('Reload Home to retry'); expect(html).not.toContain('No published plans yet.');
   });
 
   it('retries fresh reads after a failure and displays the confirmed result without caching an empty preview', async () => {
@@ -61,16 +61,16 @@ describe('ordinary followed project published plan preview', () => {
   it('shows capped coverage and distinct empty versus total-failure states', () => {
     const projects = Array.from({ length: 8 }, (_, n) => project(String(n)));
     const empty = renderToStaticMarkup(React.createElement(FollowedProjects, { projects: projects, publications: { items: [], checkedProjects: 5, totalProjects: 8, failedProjects: 0 } }));
-    expect(empty).toContain('Checking the first 5 of your 8 followed projects listed above.'); expect(empty).toContain('No published plans in this preview.'); expect(empty).toContain('Following a project does not join it.');
+    expect(empty).toContain('Checking the first 5 of your 8 followed projects listed above.'); expect(empty).toContain('No published plans yet.');
     const failed = renderToStaticMarkup(React.createElement(FollowedProjects, { projects: projects, publications: { items: [], checkedProjects: 5, totalProjects: 8, failedProjects: 5 } }));
-    expect(failed).toContain('Published plans could not be loaded.'); expect(failed).not.toContain('No published plans in this preview.');
+    expect(failed).toContain('Published plans could not be loaded.'); expect(failed).not.toContain('No published plans yet.');
   });
 
   it('uses actual saved follows separately from membership and removes their preview reads after unfollow', async () => {
     const app = new MultiplayerApp();
     await app.createSeedUser({ id: 'owner', email: 'activity-owner@local.test', username: 'activity_owner', displayName: 'Owner', password: 'password123' });
     await app.createSeedUser({ id: 'viewer', email: 'activity-viewer@local.test', username: 'activity_viewer', displayName: 'Viewer', password: 'password123' });
-    const saved = await app.createProject('owner', { name: 'Activity fixture', slug: 'activity-fixture', tagline: 'Local only', descriptionMarkdown: 'Fixture', kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: null });
+    const saved = await app.createSeedProject('owner', { name: 'Activity fixture', slug: 'activity-fixture', tagline: 'Local only', descriptionMarkdown: 'Fixture', kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: null });
     await app.followProject('viewer', saved.id);
     expect(await app.listActorProjects('viewer')).toEqual([]);
     const first = await app.listFollowedPublicProjects('viewer'); expect(first.map(p => p.id)).toEqual([saved.id]);

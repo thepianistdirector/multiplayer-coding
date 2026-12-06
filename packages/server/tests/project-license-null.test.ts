@@ -29,7 +29,7 @@ describe('ordinary public project license intent', () => {
       email: 'license-fixture@local.test',
       password: 'password123',
     });
-    const project = await app.createProject('usr_license', {
+    const project = await app.createSeedProject('usr_license', {
       name: 'License intent fixture',
       slug: 'license-intent-fixture',
       tagline: 'Ordinary local fixture',

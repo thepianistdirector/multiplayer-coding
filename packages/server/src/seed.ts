@@ -107,7 +107,7 @@ export async function seedApp(app?: AppContract & TrustedSeeding): Promise<AppCo
   const created = [];
   for (const item of catalog) {
     created.push(
-      await target.createProject(item.owner, {
+      await target.createSeedProject(item.owner, {
         name: item.name,
         slug: item.slug,
         tagline: item.tagline,
@@ -119,7 +119,7 @@ export async function seedApp(app?: AppContract & TrustedSeeding): Promise<AppCo
     );
   }
 
-  const aster = await target.createProject('usr_founder', {
+  const aster = await target.createSeedProject('usr_founder', {
     name: 'Project Aster',
     slug: 'project-aster',
     tagline: 'Private commercial launch system.',

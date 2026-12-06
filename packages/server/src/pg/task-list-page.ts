@@ -29,7 +29,7 @@ async function pagePublications(
     ) detail ON true
     LEFT JOIN LATERAL (
       SELECT item, ordinality FROM jsonb_array_elements(
-        CASE WHEN p.request->'snapshot'->>'schemaVersion' = '2' THEN p.request->'snapshot'->'waves' ELSE '[]'::jsonb END
+        CASE WHEN p.request->'snapshot'->>'schemaVersion' IN ('2', '3') THEN p.request->'snapshot'->'waves' ELSE '[]'::jsonb END
       ) WITH ORDINALITY AS w(item, ordinality)
       WHERE item->>'id' = detail.item->>'waveId' LIMIT 1
     ) wave ON true

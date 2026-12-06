@@ -144,7 +144,7 @@ export interface CreateGitHubDraftPullRequestInput {
 }
 
 export interface GitHubAppClient {
-  createInstallationToken(installationId: number, repositoryIds?: number[]): Promise<GitHubInstallationToken>;
+  createInstallationToken(installationId: number, repositoryIds?: number[], permissions?: { issues: 'write' }): Promise<GitHubInstallationToken>;
   listInstallationRepositories(installationId: number): Promise<GitHubRepository[]>;
   getRepositoryFacts(installationId: number, owner: string, repository: string): Promise<GitHubRepositoryFacts>;
   listIssues(installationId: number, owner: string, repository: string, state?: 'open' | 'closed' | 'all'): Promise<GitHubIssue[]>;
@@ -467,7 +467,7 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
   }
 
   const client: GitHubAppClient = {
-    async createInstallationToken(installationId, repositoryIds) {
+    async createInstallationToken(installationId, repositoryIds, requestedPermissions) {
       positiveInteger(installationId, 'GitHub installation id');
       if (repositoryIds) repositoryIds.forEach((id) => positiveInteger(id, 'GitHub repository id'));
       const jwt = createGitHubAppJwt(options.appId, options.privateKey, now());
@@ -476,7 +476,7 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
         url: `${apiBaseUrl}/app/installations/${installationId}/access_tokens`,
         token: jwt,
         appJwt: true,
-        body: JSON.stringify(repositoryIds ? { repository_ids: repositoryIds } : {}),
+        body: JSON.stringify({ ...(repositoryIds ? { repository_ids: repositoryIds } : {}), ...(requestedPermissions ? { permissions: requestedPermissions } : {}) }),
       });
       const body = record(response.body, 'installation token');
       const selection = body.repository_selection;

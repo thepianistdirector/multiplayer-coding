@@ -12,7 +12,7 @@ describe('ordinary public project follows', () => {
     for (const name of ['owner', 'reader']) {
       await app.createSeedUser({ id: `usr_${name}`, email: `${name}@follow.test`, username: name, displayName: name, password: 'password123' });
     }
-    const project = await app.createProject('usr_owner', { name: 'Follow project', slug: 'follow-project', tagline: 'Follow', descriptionMarkdown: 'Follow', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    const project = await app.createSeedProject('usr_owner', { name: 'Follow project', slug: 'follow-project', tagline: 'Follow', descriptionMarkdown: 'Follow', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
     expect(await app.isFollowingProject('usr_reader', project.id)).toBe(false);
     await app.followProject('usr_reader', project.id);
     expect(await app.isFollowingProject('usr_reader', project.id)).toBe(true);

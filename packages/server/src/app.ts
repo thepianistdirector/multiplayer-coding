@@ -1,3 +1,33 @@
+import * as projectNeeds from './project-needs-file.js';
+import type { ProjectNeedsQuery, PublicProjectNeedsQuery, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput } from './project-needs.js';
+import {
+  resolveMessageMentions,
+  mentionNotifications,
+  messageWithMentions,
+} from './message-mentions.js';
+import { canReadReplyNotification } from './message-threads.js';
+import * as messageThreads from './message-threads-file.js';
+import type { MessageThreadQuery } from './message-threads.js';
+import * as messageReactions from './message-reactions-file.js';
+import type { MessageReactionKey } from './message-reactions.js';
+import * as channelHistory from './channel-history-file.js';
+import type { ChannelHistoryQuery } from './channel-history.js';
+import { appendChannelMessage, insertChannelHistoryMember } from './channel-history-file-state.js';
+import { getProjectProgress, confirmProjectProgressBaseline } from './project-progress.js';
+import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, QuestionPageQuery } from './task-questions.js';
+import * as taskQuestions from './task-questions.js';
+import * as feedback from './feedback.js';
+import { fileFeedbackStore } from './feedback-file.js';
+import { feedbackAdapterFromEnv } from './feedback-adapter.js';
+import { organizationDetails, updateOrganizationDetails, type OrganizationDetailsPatch } from './organization-details.js';
+import { updateProfile, type ProfileDetailsPatch } from './profile-details.js';
+import * as channelConversation from './channel-conversation.js';
+import type { ChannelConversationQuery } from './channel-conversation.js';
+import { withTaskPublicationWrite, taskPublicationPersistence } from './task-publication-file-persistence.js';
+import * as taskPlanning from './task-planning-persistence.js';
+import type { TaskPlanningRequirements } from './task-planning-requirements.js';
+import * as projectMedia from './project-media.js';
+import type { CreateStagedProjectMediaInput, ProjectMedia, ProjectMediaSelection, StagedProjectMedia, UpdateProjectMediaInput } from './project-media.js';
 import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';
 import * as publicationCorrections from './task-publication-corrections.js';
 import * as taskReviewMessages from './task-review-messages.js';
@@ -6,11 +36,16 @@ import { updateProjectCampaignContent } from './project-campaign-mutation.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import * as taskListPage from './task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
-import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
+import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
 import { supersedeLegacyTask, requireNotSuperseded, type SupersedeLegacyTaskInput } from './task-supersession.js';
 import { approvedOptionForDecision } from './proposal-decision.js';
 import * as sourceControl from './source-control.js';
+import {
+  applyFileProjectCreation,
+  prepareFileProjectCreation,
+  type CreateProjectFields,
+} from './project-create.js';
 import * as taskPublications from './task-publications.js';
 import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublicationReviewRecovery } from './task-publication-types.js';
 import type { TaskPublicationReviewAdapter } from './task-publication-review.js';
@@ -23,7 +58,6 @@ import {
   assertExternalBuilderQuota,
   assertManifestMatch,
   assertNoWithdrawal,
-  assertOwnedProjectQuota,
   assertPersonalRunnerQuota,
   assertProjectRunnerAllowed,
   canEnumerateInSearch,
@@ -74,7 +108,7 @@ import { createGitHubAdapter, type GitHubAdapter, type NormalizedGitHubEvent } f
 import { createInProcessRealtime, type RealtimeTransport } from '@multiplayer/realtime';
 import { createMemoryObjectStore, type ObjectStore } from '@multiplayer/storage';
 import { createImageGenAdapter, type ImageGenAdapter } from '@multiplayer/image-gen';
-import { loadConfig } from '@multiplayer/config';
+import { configuredWebhookSecret, loadConfig } from '@multiplayer/config';
 import type { AppContract, MemorySnapshot, TrustedSeeding } from './contract.js';
 import * as queries from './app-queries.js';
 import * as wave2 from './auth/app-methods.js';
@@ -120,6 +154,8 @@ import {
 import { requireClaimablePublicationState, applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
 
 export interface AppAdapters {
+  feedback?: feedback.FeedbackAdapter | undefined;
+  taskPlanningEvidence?: import('./task-planning-requirements.js').TaskPlanningEvidenceAdapter;
   taskPublicationReview?: TaskPublicationReviewAdapter;
   taskPublicationReviewRecovery?: TaskPublicationReviewRecovery;
   githubConnection: sourceControl.GitHubConnectionAdapter;
@@ -134,13 +170,16 @@ export interface AppAdapters {
 
 export function defaultAdapters(): AppAdapters {
   const config = loadConfig();
+  const githubWebhookSecret = configuredWebhookSecret(process.env.GITHUB_WEBHOOK_SECRET);
+  const billingWebhookSecret = configuredWebhookSecret(process.env.LEMONSQUEEZY_WEBHOOK_SECRET);
   if (config.authEmailMode === 'live') {
     throw new Error('Live email delivery adapter is not configured');
   }
   return {
-    github: createGitHubAdapter({ mode: 'mock' }),
+    feedback: feedbackAdapterFromEnv(),
+    github: createGitHubAdapter({ mode: 'mock', ...(githubWebhookSecret ? { webhookSecret: githubWebhookSecret } : {}) }),
     githubConnection: sourceControl.createDisabledGitHubConnectionAdapter(),
-    billing: createBillingAdapter({ mode: 'mock' }),
+    billing: createBillingAdapter({ mode: 'mock', ...(billingWebhookSecret ? { webhookSecret: billingWebhookSecret } : {}) }),
     storage: createMemoryObjectStore(),
     realtime: createInProcessRealtime(),
     imageGen: createImageGenAdapter({ IMAGE_GENERATION_ENABLED: 'false' }),
@@ -159,6 +198,43 @@ export function defaultAdapters(): AppAdapters {
 }
 
 export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeeding {
+  createTaskQuestion(actor: string, slug: string, input: CreateTaskQuestionInput) {
+    return taskQuestions.createTaskQuestion(this, actor, slug, input);
+  }
+  getTaskQuestion(slug: string, id: string, actor: string | null) {
+    return taskQuestions.getTaskQuestion(this, slug, id, actor);
+  }
+  listTaskQuestions(slug: string, taskId: string, actor: string | null, query?: QuestionPageQuery) {
+    return taskQuestions.listTaskQuestions(this, slug, taskId, actor, query);
+  }
+  recordTaskQuestionDecision(
+    actor: string,
+    slug: string,
+    id: string,
+    input: RecordTaskQuestionDecisionInput,
+  ) {
+    return taskQuestions.recordTaskQuestionDecision(this, actor, slug, id, input);
+  }
+  listTaskQuestionDecisions(
+    slug: string,
+    id: string,
+    actor: string | null,
+    query?: QuestionPageQuery,
+  ) {
+    return taskQuestions.listTaskQuestionDecisions(this, slug, id, actor, query);
+  }
+
+  feedbackAvailable(): boolean { return this.adapters.feedback !== undefined; }
+  submitFeedback(input: feedback.FeedbackInput, context: feedback.FeedbackContext) { return feedback.submitFeedback(fileFeedbackStore(this), this.adapters.feedback, input, context); }
+  getFeedbackStatus(nonce: string) { return feedback.getFeedbackStatus(fileFeedbackStore(this), this.adapters.feedback, nonce); }
+  async createStagedProjectMedia(actorId: string, input: CreateStagedProjectMediaInput): Promise<StagedProjectMedia> { return projectMedia.createStagedProjectMedia(this, actorId, input); }
+  async listStagedProjectMedia(actorId: string): Promise<StagedProjectMedia[]> { return projectMedia.listStagedProjectMedia(this, actorId); }
+  async listProjectMedia(slug: string, viewerId: string | null): Promise<ProjectMedia[]> { return projectMedia.listProjectMedia(this, slug, viewerId); }
+  async readProjectMedia(id: string, viewerId: string | null): Promise<{ media: ProjectMedia; bytes: Uint8Array } | null> { return projectMedia.readProjectMedia(this, id, viewerId); }
+  async deleteStagedProjectMedia(actorId: string, id: string): Promise<void> { return projectMedia.deleteStagedProjectMedia(this, actorId, id); }
+  async updateStagedProjectMediaDetails(actorId: string, selections: ProjectMediaSelection[]): Promise<StagedProjectMedia[]> { return projectMedia.updateStagedProjectMediaDetails(this, actorId, selections); }
+  async updateProjectMedia(actorId: string, slug: string, input: UpdateProjectMediaInput): Promise<ProjectMedia[]> { return projectMedia.updateProjectMedia(this, actorId, slug, input); }
+
   readonly db: AppDatabase;
   readonly adapters: AppAdapters;
 
@@ -171,8 +247,8 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return structuredClone(this.db);
   }
 
-  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null) {
-    return sourceControl.beginGitHubRepositoryConnection(this, actorId, projectSlug);
+  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null, purpose?: sourceControl.GitHubConnectionPurpose) {
+    return sourceControl.beginGitHubRepositoryConnection(this, actorId, projectSlug, purpose);
   }
 
   completeGitHubRepositoryConnection(actorId: string, input: { state: string; code: string; signal?: AbortSignal }) {
@@ -187,8 +263,12 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return sourceControl.getSourceControlIdentity(this, actorId);
   }
 
-  listGitHubRepositoryCandidates(actorId: string, projectSlug: string) {
+  listGitHubRepositoryCandidates(actorId: string, projectSlug?: string | null) {
     return sourceControl.listGitHubRepositoryCandidates(this, actorId, projectSlug);
+  }
+
+  verifyGitHubRepositoryCandidate(actorId: string, candidateId: string) {
+    return sourceControl.verifyGitHubRepositoryCandidate(this, actorId, candidateId);
   }
 
   connectGitHubRepository(actorId: string, input: { projectSlug: string; candidateId: string }) {
@@ -197,6 +277,17 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   getProjectRepositoryConnection(projectSlug: string, viewerId: string | null) {
     return sourceControl.getProjectRepositoryConnection(this, projectSlug, viewerId);
+  }
+
+  createProjectWithRepository(
+    actorId: string,
+    input: {
+      project: CreateProjectFields;
+      repositoryCandidateId: string;
+      orderedMediaIds?: string[];
+    },
+  ) {
+    return sourceControl.createProjectWithRepository(this, actorId, input);
   }
 
   private user(userId: string): User {
@@ -332,7 +423,11 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (!org || !await this.canViewOrganization(org.id, userId)) {
       throw new DomainError('NOT_FOUND', 'Organization not found');
     }
-    return { ...org };
+    return organizationDetails(org);
+  }
+
+  updateOrganizationDetails(actorId: string, slug: string, input: OrganizationDetailsPatch, expected?: OrganizationDetailsPatch) {
+    return updateOrganizationDetails(this, actorId, slug, input, expected);
   }
 
   async listOrganizationProjects(orgId: string, userId: string | null) {
@@ -452,6 +547,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   async completeSupabaseSignIn(input: {
     identity: import('./auth/supabase-provider.js').SupabaseVerifiedIdentity;
+    passwordRecovery?: true;
     ip?: string | null;
     userAgent?: string | null;
   }) {
@@ -569,6 +665,8 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     }
     const org = {
       id: createId('org'),
+      description: '',
+      websiteUrl: null,
       slug: input.slug,
       name: input.name,
       billingAccountId: createId('bill'),
@@ -586,100 +684,9 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return { ...org };
   }
 
-  async createProject(
-    userId: string,
-    input: {
-      name: string;
-      slug: string;
-      tagline: string;
-      descriptionMarkdown: string;
-      visibility: Project['visibility'];
-      kind: Project['kind'];
-      licenseSpdx?: string | null;
-      organizationId?: string | null;
-      category?: string;
-    },
-  ) {
-    this.user(userId);
-    if (this.db.projects.some((project) => project.slug === input.slug)) {
-      throw new DomainError('CONFLICT', 'Project slug taken');
-    }
-    if (input.visibility === 'PRIVATE' && !input.organizationId) {
-      // allowed: personal private project
-    }
-    if (input.organizationId) {
-      const organization = this.db.organizations.find((item) => item.id === input.organizationId);
-      const affiliated = this.db.organizationMembers.some(
-        (member) => member.organizationId === input.organizationId && member.userId === userId,
-      );
-      if (!organization || !affiliated) {
-        throw new DomainError('FORBIDDEN', 'Project organization denied');
-      }
-    }
-    const ownedActive = this.db.projects.filter(
-      (project) => project.ownerUserId === userId && project.status === 'ACTIVE' && !project.archivedAt,
-    ).length;
-    // Public beta projects remain free; non-public project policy is unchanged.
-    if (input.visibility !== 'PUBLIC') {
-      assertOwnedProjectQuota(ownedActive, await this.userEntitlements(userId));
-    }
-    const project: Project = {
-      id: createId('prj'),
-      organizationId: input.organizationId ?? null,
-      ownerUserId: userId,
-      slug: input.slug,
-      name: input.name,
-      tagline: input.tagline,
-      descriptionMarkdown: input.descriptionMarkdown,
-      visibility: input.visibility,
-      kind: input.kind,
-      status: 'ACTIVE',
-      licenseSpdx:
-        input.licenseSpdx === undefined
-          ? (input.kind === 'OPEN_SOURCE' ? 'MIT' : null)
-          : input.licenseSpdx,
-      betaFree: input.visibility === 'PUBLIC',
-      coverObjectKey: null,
-      category: input.category ?? 'tools',
-      createdAt: now(),
-      archivedAt: null,
-    };
-    this.db.projects.push(project);
-    this.db.projectMembers.push({
-      projectId: project.id,
-      userId,
-      role: 'OWNER',
-      sponsored: false,
-      createdAt: now(),
-    });
-    this.db.grants.push(
-      ...grantFromPlan({
-        id: createId('grn'),
-        source: 'project_plan',
-        planKey: 'project_free',
-        subjectType: 'project',
-        subjectId: project.id,
-        startsAt: 0,
-        expiresAt: null,
-      }),
-    );
-    this.db.creditAccounts.push({
-      id: createId('cred'),
-      ownerType: 'project',
-      ownerId: project.id,
-      balanceMicro: 0,
-    });
-    for (const name of ['general', 'current-build', 'proposals', 'releases']) {
-      this.db.channels.push({
-        id: createId('chn'),
-        projectId: project.id,
-        name,
-        topic: name,
-        kind: name === 'releases' ? 'announcement' : 'text',
-      });
-    }
-    this.audit(userId, 'project.create', 'project', project.id);
-    return { ...project };
+  async createSeedProject(userId: string, input: CreateProjectFields) {
+    const prepared = await prepareFileProjectCreation(this, userId, input);
+    return applyFileProjectCreation(this, userId, input, prepared);
   }
 
   async followProject(userId: string, projectId: string) {
@@ -731,7 +738,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       await this.requireView(userId, project);
     }
     if (!this.db.projectMembers.some((m) => m.projectId === projectId && m.userId === userId)) {
-      this.db.projectMembers.push({
+      insertChannelHistoryMember(this.db, {
         projectId,
         userId,
         role: 'MEMBER',
@@ -821,7 +828,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
           sponsored: false,
         });
       }
-      this.db.projectMembers.push({
+      insertChannelHistoryMember(this.db, {
         projectId: invite.projectId,
         userId,
         role: invite.role,
@@ -931,28 +938,57 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   }
 
   async postMessage(userId: string, channelId: string, body: string, nonce = createId('nce')) {
-    const channel = this.db.channels.find((item) => item.id === channelId);
-    if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
-    const project = this.project(channel.projectId);
-    await this.requireCap(userId, project, 'channel.write');
-    const existing = this.db.messages.find((m) => m.nonce === nonce && m.channelId === channelId);
-    if (existing) return existing;
-    const message = {
-      id: createId('msg'),
-      projectId: project.id,
-      channelId,
-      authorUserId: userId,
-      authorType: 'HUMAN' as const,
-      body,
-      createdAt: now(),
-      deletedAt: null,
-      nonce,
-    };
-    this.db.messages.push(message);
-    void this.adapters.realtime.publish(`project:${project.id}`, 'message.created', message);
-    return message;
+    return withTaskPublicationWrite(this, async () => {
+      const channel = this.db.channels.find((item) => item.id === channelId);
+      if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
+      const project = this.project(channel.projectId);
+      await this.requireCap(userId, project, 'channel.write');
+      const existing = this.db.messages.find((m) => m.nonce === nonce && m.channelId === channelId);
+      if (existing) {
+        if (existing.threadRootId || existing.authorUserId !== userId)
+          throw new DomainError('CONFLICT', 'Message nonce already used', {
+            kind: 'THREAD_NONCE_SCOPE',
+          });
+        return messageWithMentions(this.db, existing);
+      }
+      const message = {
+        threadRootId: null,
+        id: createId('msg'),
+        projectId: project.id,
+        channelId,
+        authorUserId: userId,
+        authorType: 'HUMAN' as const,
+        body,
+        createdAt: now(),
+        deletedAt: null,
+        nonce,
+      };
+      const mentions = resolveMessageMentions(this.db, message);
+      const notifications = mentionNotifications(this.db, message, mentions);
+      const staged = {
+        ...this.db,
+        messageMentions: [...this.db.messageMentions, mentions],
+        notifications: [...this.db.notifications, ...notifications],
+        messages: [...this.db.messages],
+        projectMessageCounters: this.db.projectMessageCounters.map((c) => ({ ...c })),
+        messageArrivalPositions: [...this.db.messageArrivalPositions],
+      };
+      appendChannelMessage(staged, message);
+      await taskPublicationPersistence(this)(staged, () => {
+        this.db.messageMentions = staged.messageMentions;
+        this.db.notifications.push(...notifications);
+        this.db.messages = staged.messages;
+        this.db.projectMessageCounters = staged.projectMessageCounters;
+        this.db.messageArrivalPositions = staged.messageArrivalPositions;
+      });
+      void this.adapters.realtime.publish(
+        `project:${project.id}`,
+        'message.created',
+        messageWithMentions(this.db, message),
+      );
+      return messageWithMentions(this.db, message);
+    });
   }
-
   async createProposal(
     userId: string,
     projectId: string,
@@ -1156,6 +1192,12 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   listTaskReviewMessages(userId: string, query: TaskReviewMessageQuery = {}): Promise<TaskReviewMessagePage> {
     return taskReviewMessages.listTaskReviewMessages(this, userId, query);
   }
+  listPublishedTaskPlanHeaders(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanHeaderPage> {
+    return publicationPlans.listPublishedTaskPlanHeaders(this, projectSlug, viewerId, input);
+  }
+  getPublishedTaskPlanTaskPage(projectSlug: string, publicationId: string, viewerId: string | null, input: PublishedTaskPlanTaskRequest = {}): Promise<PublishedTaskPlanTaskPage> {
+    return publicationPlans.getPublishedTaskPlanTaskPage(this, projectSlug, publicationId, viewerId, input);
+  }
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
     return publicationPlans.listPublishedTaskPlans(this, projectSlug, viewerId, input);
   }
@@ -1169,14 +1211,14 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return publicationDrafts.getTaskPublicationDraft(this, projectSlug, proposalId, viewerId);
   }
   saveTaskPublicationDraft(userId: string, projectId: string, input: SaveTaskPublicationDraftInput) {
-    return publicationDrafts.saveTaskPublicationDraft(this, userId, projectId, input);
+    return withTaskPublicationWrite(this, () => publicationDrafts.saveTaskPublicationDraft(this, userId, projectId, input));
   }
   submitTaskPublicationDraft(userId: string, projectId: string, input: SubmitTaskPublicationDraftInput) {
-    return publicationDrafts.submitTaskPublicationDraft(this, userId, projectId, input);
+    return withTaskPublicationWrite(this, () => publicationDrafts.submitTaskPublicationDraft(this, userId, projectId, input));
   }
 
   submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput) {
-    return taskPublications.submitTaskPublication(this, userId, projectId, input);
+    return withTaskPublicationWrite(this, () => taskPublications.submitTaskPublication(this, userId, projectId, input));
   }
 
   reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED') {
@@ -1188,58 +1230,69 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   }
 
   async createTask(userId: string, projectId: string, fields: TaskRevisionFields) {
-    const project = this.project(projectId);
-    await this.requireCap(userId, project, 'task.create');
-    const revisionId = createId('trev');
-    const revisionHash = await hashTaskRevision(fields);
-    const task: Task = {
-      id: createId('tsk'),
-      projectId,
-      title: fields.title,
-      status: 'READY' as const,
-      revision: 1,
-      revisionId,
-      revisionHash,
-      fields,
-      claim: null,
-      modelRequirement: null,
-      createdAt: now(),
-    };
-    this.db.tasks.push(task);
-    taskPublications.registerDraftTask(this.db, task);
-    return task;
+    return withTaskPublicationWrite(this, async () => {
+      const project = this.project(projectId);
+      await this.requireCap(userId, project, 'task.create');
+      const revisionId = createId('trev');
+      const revisionHash = await hashTaskRevision(fields);
+      const task: Task = {
+        id: createId('tsk'),
+        projectId,
+        title: fields.title,
+        status: 'READY' as const,
+        revision: 1,
+        revisionId,
+        revisionHash,
+        fields,
+        claim: null,
+        modelRequirement: null,
+        createdAt: now(),
+      };
+      this.db.tasks.push(task);
+      taskPublications.registerDraftTask(this.db, task);
+      return task;
+    });
   }
 
   supersedeLegacyTask(actorId: string, projectSlug: string, input: SupersedeLegacyTaskInput): Promise<Task> {
     return supersedeLegacyTask(this, actorId, projectSlug, input);
   }
 
+  setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number) {
+    return taskPlanning.setTaskPlanningRequirements(this, actorId, taskId, requirements, expectedRevision);
+  }
+  getTaskPlanningRequirements(actorId: string, taskId: string) {
+    return taskPlanning.getTaskPlanningRequirements(this, actorId, taskId);
+  }
+
   async updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number) {
-    const task = this.db.tasks.find((item) => item.id === taskId);
-    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
-    await this.requireCap(userId, this.project(task.projectId), 'task.create');
-    const nextHash = await hashTaskRevision(fields);
-    // Compare after the awaited hash, immediately before the synchronous mutation.
-    if (expectedRevision !== undefined && expectedRevision !== task.revision) {
-      throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
-    }
-    requireNotSuperseded(task);
-    taskPublications.requireEditableTaskPublication(this.db, taskId);
-    task.revision += 1;
-    task.revisionId = createId('trev');
-    task.revisionHash = nextHash;
-    task.fields = fields;
-    task.title = fields.title;
-    for (const pledge of this.db.pledges.filter((item) => item.taskId === taskId)) {
-      const next = invalidatePledgeOnRevisionChange(pledge.status, pledge.taskRevisionHash, nextHash);
-      if (next === 'INVALIDATED') {
-        pledge.status = next;
-        for (const lease of this.db.leases.filter((item) => item.pledgeId === pledge.id && item.claimedAt === null)) {
-          lease.revokedAt = now();
+    return withTaskPublicationWrite(this, async () => {
+      const task = this.db.tasks.find((item) => item.id === taskId);
+      if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+      await this.requireCap(userId, this.project(task.projectId), 'task.create');
+      const nextHash = await hashTaskRevision(fields);
+      // Compare after the awaited hash, immediately before the synchronous mutation.
+      if (expectedRevision !== undefined && expectedRevision !== task.revision) {
+        throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
+      }
+      requireNotSuperseded(task);
+      taskPublications.requireEditableTaskPublication(this.db, taskId);
+      task.revision += 1;
+      task.revisionId = createId('trev');
+      task.revisionHash = nextHash;
+      task.fields = fields;
+      task.title = fields.title;
+      for (const pledge of this.db.pledges.filter((item) => item.taskId === taskId)) {
+        const next = invalidatePledgeOnRevisionChange(pledge.status, pledge.taskRevisionHash, nextHash);
+        if (next === 'INVALIDATED') {
+          pledge.status = next;
+          for (const lease of this.db.leases.filter((item) => item.pledgeId === pledge.id && item.claimedAt === null)) {
+            lease.revokedAt = now();
+          }
         }
       }
-    }
-    return task;
+      return task;
+    });
   }
 
   private canReadTask(userId: string, task: Task): boolean {
@@ -1288,18 +1341,20 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   }
 
   async setTaskModelRequirement(userId: string, taskId: string, requirement: TaskModelRequirement | null, expectedRequirement?: TaskModelRequirement | null): Promise<Task> {
-    const task = this.db.tasks.find((item) => item.id === taskId);
-    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
-    await this.requireCap(userId, this.project(task.projectId), 'task.create');
-    const member = this.db.projectMembers.find((item) => item.projectId === task.projectId && item.userId === userId);
-    if (!member || !capabilitiesForProjectRole(member.role).has('task.create')) {
-      throw new DomainError('FORBIDDEN', 'Project task.create capability is required');
-    }
-    requireNotSuperseded(task);
-    taskPublications.requireEditableTaskPublication(this.db, taskId);
-    requireCurrentTaskModelRequirement(task.modelRequirement, expectedRequirement);
-    task.modelRequirement = normalizeTaskModelRequirement(requirement);
-    return task;
+    return withTaskPublicationWrite(this, async () => {
+      const task = this.db.tasks.find((item) => item.id === taskId);
+      if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+      await this.requireCap(userId, this.project(task.projectId), 'task.create');
+      const member = this.db.projectMembers.find((item) => item.projectId === task.projectId && item.userId === userId);
+      if (!member || !capabilitiesForProjectRole(member.role).has('task.create')) {
+        throw new DomainError('FORBIDDEN', 'Project task.create capability is required');
+      }
+      requireNotSuperseded(task);
+      taskPublications.requireEditableTaskPublication(this.db, taskId);
+      requireCurrentTaskModelRequirement(task.modelRequirement, expectedRequirement);
+      task.modelRequirement = normalizeTaskModelRequirement(requirement);
+      return task;
+    });
   }
 
   async activateBuildSlot(userId: string, projectId: string, title: string, taskId: string | null = null) {
@@ -1596,7 +1651,23 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return { lease, run };
   }
 
-  async appendRunEvent(runId: string, type: string, body: string, _leaseToken?: string) {
+  private async requireRunLease(runId: string, token?: string) {
+    if (!token) throw new DomainError('FORBIDDEN', 'Lease token required');
+    const tokenHash = await hashLeaseToken(token);
+    const lease = this.db.leases.find((item) => item.runId === runId && item.tokenHash === tokenHash);
+    const runner = lease && this.db.runners.find((item) => item.id === lease.runnerId);
+    if (!lease || !lease.claimedAt || lease.revokedAt || lease.expiresAt <= now() || !runner || runner.status === 'REVOKED') {
+      throw new DomainError('FORBIDDEN', 'Lease token required');
+    }
+    return this.requireRun(runId);
+  }
+
+  async appendRunEvent(runId: string, type: string, body: string, leaseToken?: string) {
+    await this.requireRunLease(runId, leaseToken);
+    return this.appendAuthorizedRunEvent(runId, type, body);
+  }
+
+  private async appendAuthorizedRunEvent(runId: string, type: string, body: string) {
     const run = this.db.runs.find((item) => item.id === runId);
     if (!run) throw new DomainError('NOT_FOUND', 'Run not found');
     const seq = this.db.runEvents.filter((event) => event.runId === runId).length + 1;
@@ -1606,34 +1677,34 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return event;
   }
 
-  async markRunRunning(runId: string, _leaseToken?: string) {
-    const run = this.requireRun(runId);
+  async markRunRunning(runId: string, leaseToken?: string) {
+    const run = await this.requireRunLease(runId, leaseToken);
     run.status = transitionRun(run.status, 'RUNNING');
     return run;
   }
 
-  async checkpointRun(runId: string, checkpoint: string, _leaseToken?: string) {
-    const run = this.requireRun(runId);
+  async checkpointRun(runId: string, checkpoint: string, leaseToken?: string) {
+    const run = await this.requireRunLease(runId, leaseToken);
     run.checkpoint = checkpoint;
-    await this.appendRunEvent(runId, 'checkpoint', checkpoint);
+    await this.appendAuthorizedRunEvent(runId, 'checkpoint', checkpoint);
     return run;
   }
 
-  async blockProviderLimit(runId: string, summary: string, _leaseToken?: string) {
-    const run = this.requireRun(runId);
+  async blockProviderLimit(runId: string, summary: string, leaseToken?: string) {
+    const run = await this.requireRunLease(runId, leaseToken);
     run.status = transitionRun(run.status, 'BLOCKED_PROVIDER_LIMIT');
-    await this.appendRunEvent(runId, 'provider_limit', summary);
+    await this.appendAuthorizedRunEvent(runId, 'provider_limit', summary);
     return run;
   }
 
-  async completeSimulatedRun(runId: string, _leaseToken?: string) {
-    const run = this.requireRun(runId);
+  async completeSimulatedRun(runId: string, leaseToken?: string) {
+    const run = await this.requireRunLease(runId, leaseToken);
     const task = this.db.tasks.find((item) => item.id === run.taskId);
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
     const project = this.project(run.projectId);
     run.branch = `agent/${task.id.slice(0, 8)}`;
-    await this.appendRunEvent(runId, 'git.branch', run.branch);
-    await this.appendRunEvent(runId, 'tests', 'simulated tests passed');
+    await this.appendAuthorizedRunEvent(runId, 'git.branch', run.branch);
+    await this.appendAuthorizedRunEvent(runId, 'tests', 'simulated tests passed');
     const pr = await this.adapters.github.createDraftPullRequest({
       repositoryId: task.fields.repositoryId ?? project.id,
       repositoryName: `${project.slug}/repo`,
@@ -1661,7 +1732,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (task.status === 'CLAIMED') task.status = transitionTask(task.status, 'IN_PROGRESS');
     if (task.status === 'BLOCKED') task.status = transitionTask(task.status, 'IN_PROGRESS');
     if (task.status === 'IN_PROGRESS') task.status = transitionTask(task.status, 'IN_REVIEW');
-    await this.appendRunEvent(runId, 'pr.draft', pr.htmlUrl);
+    await this.appendAuthorizedRunEvent(runId, 'pr.draft', pr.htmlUrl);
     this.notify(run.pledgeId ? this.db.pledges.find((p) => p.id === run.pledgeId)?.contributorId ?? '' : '', 'Draft PR opened', pr.htmlUrl);
     return { run, pullRequest: pr };
   }
@@ -1693,8 +1764,9 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   async cancelRun(userId: string, runId: string) {
     const run = this.requireRun(runId);
     await this.requireCap(userId, this.project(run.projectId), 'run.cancel');
+    if (run.status === 'CANCELLED') return run;
     run.status = transitionRun(run.status, 'CANCELLED');
-    await this.appendRunEvent(runId, 'cancelled', `cancelled by ${userId}`);
+    await this.appendAuthorizedRunEvent(runId, 'cancelled', `cancelled by ${userId}`);
     return run;
   }
 
@@ -1728,6 +1800,9 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   async createJam(actorId: string, input: { slug: string; name: string; description: string; startsAt: number; endsAt: number }) {
     await this.requireCap(actorId, 'jam.host');
+    if (this.db.jams.some((jam) => jam.slug === input.slug)) {
+      throw new DomainError('CONFLICT', 'Jam slug taken');
+    }
     const jam = {
       id: createId('jam'),
       slug: input.slug,
@@ -1841,14 +1916,14 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   async inbox(userId: string) {
     return this.db.notifications
-      .filter((item) => item.userId === userId)
+      .filter((item) => item.userId === userId && canReadReplyNotification(this.db,item,userId))
       .map(actionableNotification)
       .sort(compareNotificationsNewestFirst);
   }
 
   async queryInbox(userId: string, query: InboxQuery = {}) {
     return pageNotifications(
-      this.db.notifications.filter((item) => item.userId === userId),
+      this.db.notifications.filter((item) => item.userId === userId && canReadReplyNotification(this.db,item,userId)),
       query,
     );
   }
@@ -1856,7 +1931,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   async markNotificationRead(userId: string, notificationId: string, read: boolean) {
     if (typeof read !== 'boolean') throw new DomainError('INVALID_INPUT', 'Invalid notification read state');
     const notification = this.db.notifications.find(
-      (item) => item.id === notificationId && item.userId === userId,
+      (item) => item.id === notificationId && item.userId === userId && canReadReplyNotification(this.db,item,userId),
     );
     if (!notification) throw new DomainError('NOT_FOUND', 'Notification not found');
     notification.read = read;
@@ -1869,7 +1944,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (ids.size === 0) return [];
     const archivedAt = now();
     const notifications = this.db.notifications.filter(
-      (item) => item.userId === userId && ids.has(item.id),
+      (item) => item.userId === userId && ids.has(item.id) && canReadReplyNotification(this.db,item,userId),
     );
     for (const notification of notifications) {
       notification.archivedAt ??= archivedAt;
@@ -1936,6 +2011,12 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   listActorProjects(userId: string) {
     return queries.listActorProjects(this, userId);
   }
+  async listActorOrganizations(userId: string) {
+    const memberIds = new Set(this.db.organizationMembers.filter((member) => member.userId === userId).map((member) => member.organizationId));
+    return this.db.organizations.filter((org) => memberIds.has(org.id))
+      .map(({ id, slug, name }) => ({ id, slug, name }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
+  }
   async listFollowedPublicProjects(userId: string): Promise<Project[]> {
     const followedIds = new Set(this.db.projectFollows.filter((follow) => follow.userId === userId).map((follow) => follow.projectId));
     return (await this.searchProjects(userId)).filter((project) => project.visibility === 'PUBLIC' && followedIds.has(project.id));
@@ -1943,8 +2024,12 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   listPersonalRunners(userId: string) {
     return queries.listPersonalRunners(this, userId);
   }
-  getPublicProfile(username: string) {
-    return queries.getPublicProfile(this, username);
+  updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch) {
+    return updateProfile(this, actorId, input, expected);
+  }
+
+  getPublicProfile(username: string, expectedUserId?: string) {
+    return queries.getPublicProfile(this, username, expectedUserId);
   }
   loadProjectWorkspace(projectSlug: string, viewerId: string | null) {
     return queries.loadProjectWorkspace(this, projectSlug, viewerId);
@@ -1952,12 +2037,27 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   listProjectHome(projectSlug: string, viewerId: string | null) {
     return queries.listProjectHome(this, projectSlug, viewerId);
   }
+  confirmProjectProgressBaseline(actorId: string, projectSlug: string) { return confirmProjectProgressBaseline(this, actorId, projectSlug); }
+  getProjectProgress(projectSlug: string, viewerId: string | null) { return getProjectProgress(this, projectSlug, viewerId); }
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: taskListPage.TaskPageRequest) {
     return taskListPage.listProjectTaskPage(this, projectSlug, viewerId, input);
   }
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return queries.listProjectTasks(this, projectSlug, viewerId);
   }
+  getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null) { return channelHistory.getScopedChannelMetadata(this, slug, channelId, viewerId); }
+  readMessageThread(slug:string,threadId:string,viewerId:string|null,query?:MessageThreadQuery) { return messageThreads.readMessageThread(this,slug,threadId,viewerId,query); }
+  postThreadReply(actorId:string,slug:string,threadId:string,body:string,nonce:string) { return messageThreads.postThreadReply(this,actorId,slug,threadId,body,nonce); }
+  setThreadSubscription(actorId:string,slug:string,threadId:string,active:boolean) { return messageThreads.setThreadSubscription(this,actorId,slug,threadId,active); }
+  setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean) { return messageReactions.setMessageReaction(this, actorId, slug, channelId, messageId, key, active); }
+  readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery) { return channelHistory.readChannelHistory(this, slug, channelId, viewerId, query); }
+  advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string) { return channelHistory.advanceChannelRead(this, actorId, slug, channelId, throughMessageId); }
+  listChannelUnread(slug: string, viewerId: string | null) { return channelHistory.listChannelUnread(this, slug, viewerId); }
+
+  readChannelConversation(projectSlug: string, channelId: string, viewerId: string | null, query?: ChannelConversationQuery) {
+    return channelConversation.readChannelConversation(this, projectSlug, channelId, viewerId, query);
+  }
+
   getScopedChannel(projectSlug: string, channelId: string, viewerId: string | null) {
     return queries.getScopedChannel(this, projectSlug, channelId, viewerId);
   }
@@ -2006,6 +2106,15 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   listPublicProjectOverview(projectSlug: string, viewerId: string | null) {
     return queries.listPublicProjectOverview(this, projectSlug, viewerId);
   }
+  getPublicProjectNeedSummaries(query: import('./project-needs.js').PublicProjectNeedSummariesQuery) { return projectNeeds.getPublicProjectNeedSummaries(this, query); }
+  getProjectNeed(slug: string, id: string, viewerId: string | null) { return projectNeeds.getProjectNeed(this, slug, id, viewerId); }
+  findCreatedProjectNeed(actorId: string, slug: string, requestKey: string) { return projectNeeds.findCreatedProjectNeed(this, actorId, slug, requestKey); }
+  publishProjectNeed(actorId: string, slug: string, input: PublishProjectNeedInput) { return projectNeeds.publishProjectNeed(this, actorId, slug, input); }
+  updateProjectNeed(actorId: string, slug: string, id: string, input: UpdateProjectNeedInput) { return projectNeeds.updateProjectNeed(this, actorId, slug, id, input); }
+  setProjectNeedStatus(actorId: string, slug: string, id: string, input: SetProjectNeedStatusInput) { return projectNeeds.setProjectNeedStatus(this, actorId, slug, id, input); }
+  listProjectNeeds(slug: string, viewerId: string | null, query?: ProjectNeedsQuery) { return projectNeeds.listProjectNeeds(this, slug, viewerId, query); }
+  listPublicProjectNeeds(query?: PublicProjectNeedsQuery) { return projectNeeds.listPublicProjectNeeds(this, query); }
+
   updateProjectCampaignContent(actorId: string, projectSlug: string, input: UpdateProjectCampaignContentInput) {
     return updateProjectCampaignContent(this, actorId, projectSlug, input);
   }

@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { TaskCorrectionFindings } from './TaskCorrectionFindings';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type {
@@ -41,6 +43,7 @@ export interface TaskWaveEditorActions {
 /** Local preparation never changes the immutable publication; submit sends only the saved revision. */
 export function TaskWaveEditor({
   proposalId,
+  projectSlug,
   pollStatus: initialPollStatus,
   options,
   tasks,
@@ -51,6 +54,7 @@ export function TaskWaveEditor({
   actions,
 }: {
   proposalId: string;
+  projectSlug?: string;
   pollStatus: string;
   options: readonly { key: string; label: string; body?: string }[];
   tasks: readonly { id: string; title: string }[];
@@ -88,10 +92,12 @@ export function TaskWaveEditor({
     if (error) errorRef.current?.focus();
   }, [error]);
   const input = savedTaskPlanInput(plan),
-    dirty = !saved || JSON.stringify(input) !== JSON.stringify(saved.plan);
+    dirty = !saved || JSON.stringify(input) !== JSON.stringify(savedTaskPlanInput(editableTaskPlan(saved.plan)));
   const selected = selectedPlanTasks(plan),
     submitProblem = taskPlanProblem(input, true);
   const locked = publication !== null || pollStatus !== 'DISCUSSION' || needsReload;
+  /** Submitted or out of discussion: correction findings are history, not current instructions. */
+  const historical = publication !== null || pollStatus !== 'DISCUSSION';
   const taskTitles = new Map(tasks.map(task => [task.id, task.title]));
   const selectedSet = new Set(selected);
   const title = (id: string) => taskTitles.get(id) ?? id;
@@ -190,6 +196,7 @@ export function TaskWaveEditor({
       plan.dependencies.find((row) => row.taskId === taskId)?.dependsOnTaskIds ?? [];
     return (
       <li key={taskId} className="td-box min-w-0 space-y-3">
+
         <p className="break-words font-medium">
           {index + 1}. {title(taskId)}
         </p>
@@ -306,14 +313,12 @@ export function TaskWaveEditor({
   }
   return (
     <section className="min-w-0 space-y-5 break-words" aria-labelledby={`${formId}-title`}>
+      {saved?.plan.correctionSource && projectSlug ? <TaskCorrectionFindings source={saved.plan.correctionSource} slug={projectSlug} mode={historical ? 'historical' : 'actionable'}/> : null}
+      {projectSlug && !historical && selected.length ? <details className="text-sm"><summary className="cursor-pointer">Edit selected task instructions</summary><ul className="mt-2 space-y-2">{selected.map(id=><li key={id}><Link className="underline underline-offset-2" href={`/p/${projectSlug}/tasks/${id}/edit`} target="_blank">{title(id)} · Edit (new tab)</Link></li>)}</ul><p className="mt-2 td-muted">Save changes in each task editor, then return here to save and submit this plan.</p></details> : null}
       <h2 id={`${formId}-title`} className="text-lg font-medium">
         Named waves and task plan
       </h2>
-      <p className="text-sm td-muted">
-        Waves are ordered groups within this poll’s plan. Save preparation separately; submission
-        freezes its names, task assignments, dependencies and exact poll option for review and
-        voting.
-      </p>
+      <p className="text-sm td-muted">Ordered groups of tasks. Submission freezes the plan for review and voting.</p>
       {error ? (
         <p
           ref={errorRef}
@@ -333,6 +338,7 @@ export function TaskWaveEditor({
       {publication ? (
         <>
           <TaskPublicationWorkspace
+            correctionBase={projectSlug ? `/p/${projectSlug}/proposals` : undefined}
             key={publication.id}
             initialTaskId=""
             tasks={[]}
@@ -379,14 +385,12 @@ export function TaskWaveEditor({
           </p>
           {pollStatus !== 'DISCUSSION' ? (
             <p className="td-notice">
-              Voting has opened or this poll is closed. This plan cannot be saved or submitted. Use
-              a new poll for changes.
+              Voting has opened, so this plan is read-only.
             </p>
           ) : null}
           {needsReload ? (
             <p className="td-notice">
-              Submission was not confirmed. Reload saved plan and status before making another
-              change.
+              Submission was not confirmed. Reload before changing anything.
             </p>
           ) : null}
           <form
@@ -443,10 +447,7 @@ export function TaskWaveEditor({
                 >
                   Add task to plan
                 </button>
-                <p className="text-sm td-muted">
-                  New selections start in Unassigned. Removing a task here removes its dependency
-                  references from this plan; it does not delete the task.
-                </p>
+                <p className="text-sm td-muted">New tasks start in Unassigned.</p>
               </div>
               {plan.waves.map((wave, index) => (
                 <section
@@ -503,10 +504,7 @@ export function TaskWaveEditor({
                       {wave.taskIds.map((id, i) => taskRow(id, wave.key, wave.taskIds, i))}
                     </ol>
                   ) : (
-                    <p className="text-sm td-muted">
-                      Empty wave. Assign tasks before submission. Removing a wave moves its tasks to
-                      Unassigned.
-                    </p>
+                    <p className="text-sm td-muted">Empty wave.</p>
                   )}
                 </section>
               ))}
@@ -528,9 +526,6 @@ export function TaskWaveEditor({
               </button>
               <section className="min-w-0 space-y-3" aria-label="Unassigned tasks">
                 <h3 className="font-medium">Unassigned</h3>
-                <p className="text-sm td-muted">
-                  Tasks without a named wave follow all named groups in the plan.
-                </p>
                 {plan.unassignedTaskIds.length ? (
                   <ol className="space-y-3">
                     {plan.unassignedTaskIds.map((id, i) =>
@@ -581,10 +576,7 @@ export function TaskWaveEditor({
               {pending === 'submit' ? 'Submitting saved plan…' : 'Submit saved plan for review'}
             </button>
             {reviewMode === 'disabled' ? (
-              <p className="text-sm td-muted">
-                Review is not activated here. A submitted plan stays pending until a reviewer is
-                available.
-              </p>
+              <p className="text-sm td-muted">Review is not enabled on this server; submissions stay pending.</p>
             ) : null}
           </div>
           <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">

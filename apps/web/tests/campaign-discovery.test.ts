@@ -66,13 +66,12 @@ describe('campaign contribution actions', () => {
         capacityProposal: { proposal: { id: 'proposal', title: 'Choose an approach', body: '', status: 'DISCUSSION', advisory: null }, options: [{ ...option, estimatedTokens }] } as unknown as ScopedProposalView,
         membershipLabel: null, actions: null, joinHint: null,
       }));
+      expect(html).toContain('Read the open poll');
       if (estimatedTokens === estimate) {
-        expect(html).toContain('Try capacity preview');
-        expect(html).toContain('Try the theoretical capacity preview');
+        expect(html).toContain('theoretical-capacity');
       } else {
-        expect(html.match(/Read proposal alternatives/g)).toHaveLength(2);
-        expect(html).not.toContain('Try capacity preview');
-        expect(html).not.toContain('Try the theoretical capacity preview');
+        expect(html).not.toContain('theoretical-capacity');
+        expect(html).toContain(option.label);
       }
     }
   });
@@ -150,8 +149,7 @@ describe('campaign discovery helpers', () => {
       expect(html).toContain('Community jam');
       expect(html).toContain('Commercial');
       expect(html).toContain('License not declared');
-      expect(html).toContain('Crowdfunding in preparation');
-      expect(html).toContain('public GitHub repository');
+      expect(html).toContain('In preparation');
       // The kind label "Open source" never appears for a jam or a commercial project.
       expect(html).not.toContain('Open source');
       expect(html).not.toMatch(/public campaign|active campaign|funds raised|funded/i);
@@ -262,5 +260,7 @@ describe('campaign discovery helpers', () => {
       'Build together. Across two lines.',
     );
     expect(firstStoryParagraph('# Project', 'Fallback')).toBe('Fallback');
+    expect(firstStoryParagraph('![Image](/api/v1/project-media/pim_one)\n\nActual story.', 'Fallback')).toBe('Actual story.');
+    expect(firstStoryParagraph('![Image](/api/v1/project-media/pim_one)', 'Fallback')).toBe('Fallback');
   });
 });

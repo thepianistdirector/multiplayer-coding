@@ -1,22 +1,16 @@
+import { MCP_HELPER_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_NEEDS_GUIDANCE, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
 import { AgentSetupButton } from './AgentSetupButton';
 import { TANDUNA_MCP_TOOLS } from '../../lib/mcp-tools';
 import { Icon } from './Icon';
 import { Tag } from './Tag';
 import styles from './Guide.module.css';
 
-/**
- * The beta MCP connection, as implemented by the backend owner: the endpoint,
- * the public helper download, the two commands, what the helper does and does
- * not do, and the exact tool surface. Root confirms the integrated endpoint at
- * runtime before any deployment claim, so the block is labelled beta and the
- * verification line says what is still pending. Change values here only.
- */
-
+/** Setup copy shared with the generated agent reference; tools use the endpoint registry. */
 export const MCP_ENDPOINT = 'https://tanduna.com/api/mcp';
 export const MCP_HELPER_URL = 'https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs';
 export const MCP_HELPER_FILE = 'tanduna-mcp-codex-login.mjs';
 
-const COMMANDS = [`curl -fsS ${MCP_HELPER_URL} -o ${MCP_HELPER_FILE}`, `# Codex, with GitHub sign-in`, `node ${MCP_HELPER_FILE} --github`, `# Or Claude Code, with GitHub sign-in`, `node ${MCP_HELPER_FILE} --client claude --github`];
+
 
 const TOOL_GROUPS = [...new Set(TANDUNA_MCP_TOOLS.map((tool) => tool.name.split('.')[1]!))].map((area) => ({
   area,
@@ -94,25 +88,28 @@ export function GuideMcpSetup() {
 
       <h3 className={styles.subTitle}>Choose your client</h3>
       <pre className={styles.commands} tabIndex={0}>
-        <code>{COMMANDS.join('\n')}</code>
+        <code>{MCP_HELPER_COMMANDS.join('\n')}</code>
       </pre>
       <ul className={styles.plainList}>
-        <li>Requires Node.js (22 recommended) and your chosen client installed. Run the helper on the same computer as your browser.</li>
+        <li>Requires Node.js (22 recommended) and an interactive terminal. A normal launch also needs your chosen client installed; --check does not. Run the helper on the same computer as your browser.</li>
         <li>With --github, finish consent in your browser while the terminal stays open. Otherwise, enter your Tanduna email and password directly in the terminal. The helper starts your chosen client with a short-lived session.</li>
         <li>It does not print or save your password or the token. When the session expires, close that client process and run the helper again.</li>
         <li>A conflicting Codex entry is preserved. Review or rename it before trying again; the helper explains the conflict.</li>
       </ul>
 
       <h3 className={styles.subTitle}>Check the connection</h3>
-      <p className={styles.sectionLede}>Open your client’s MCP menu (in Claude Code, /mcp), confirm Tanduna connects and inspect the available tools. Ask your agent to run tanduna.projects.search before making any changes. Registration and client setup are separate: a saved configuration alone is not a working session.</p>
-      <h3 className={styles.subTitle}>If sign-in stalls</h3>
-      <ul className={styles.plainList}>
-        <li>GitHub returns to http://127.0.0.1:43821/tanduna-mcp/callback on this computer. If the browser does not open, use the URL shown in your terminal.</li>
-        <li>If port 43821 is busy, close the earlier helper and retry. For remote terminals, run the helper on the computer with your browser instead.</li>
-        <li>A 401 means the session needs a fresh login. For a 403, check your project membership and whether your role permits the action.</li>
-        <li>Keep passwords and tokens out of agent conversations. Complete client account login yourself when Codex or Claude Code requires it.</li>
-      </ul>
-
+      <p className={styles.sectionLede}>{MCP_CONNECTION_CHECK}</p>
+      <pre className={styles.commands} tabIndex={0}><code>{MCP_CHECK_COMMAND}</code></pre>
+      <p className={styles.sectionLede}>Omit --github to check with email/password. In Claude Code, inspect Tanduna in /mcp after a normal launch. The standalone claude mcp list command does not establish that the helper’s session configuration loaded.</p>
+      <h3 className={styles.subTitle}>Your client configuration</h3>
+      <p className={styles.sectionLede}>{MCP_CLIENT_SESSIONS}</p>
+      <h3 className={styles.subTitle}>If sign-in or connection fails</h3>
+      <dl className={styles.setup}>{MCP_RECOVERY.map(item => <div key={item.problem} className={styles.setupRow}><dt>{item.problem}</dt><dd>{item.action}</dd></div>)}</dl>
+      <h3 className={styles.subTitle}>Find work and contributor needs</h3>
+      <p className={styles.sectionLede}>{MCP_TASK_DISCOVERY}</p>
+      <p className={styles.sectionLede}>{MCP_NEEDS_GUIDANCE}</p>
+      <h3 className={styles.subTitle}>Recover an uncertain change</h3>
+      <p className={styles.sectionLede}>{MCP_WRITE_RECOVERY}</p>
       <h3 className={styles.subTitle}>What the tools cover</h3>
       <p className={styles.sectionLede}>
         {TOOL_COUNT} scoped tools, each running with your own permissions. Not the whole platform: {NOT_EXPOSED.join(', ')}{' '}
@@ -121,7 +118,7 @@ export function GuideMcpSetup() {
       <dl className={styles.tools}>
         {TOOL_GROUPS.map(({ area, tools }) => (
           <div key={area} className={styles.toolGroup}>
-            <dt>{area === 'task_plans' ? 'Task plans' : area[0]!.toUpperCase() + area.slice(1)}</dt>
+            <dt>{area[0]!.toUpperCase() + area.slice(1).replaceAll('_', ' ')}</dt>
             <dd>
               <ul className={styles.toolList}>
                 {tools.map((tool) => (

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Tanduna",
-  "updatedAt": "2026-09-06",
+  "updatedAt": "2026-09-07",
   "baseline": {
     "branch": "codex/tanduna-remote-20260905",
     "head": "10b8e9f",
@@ -248,10 +248,11 @@
       "wave": "W1",
       "owner": "Fable",
       "paths": [
-        "apps/web/app/p/[projectSlug]/settings/general/page.tsx",
-        "apps/web/components/tanduna/CampaignEditor*",
-        "apps/web/lib/campaign-form.ts",
-        "apps/web/tests/campaign-form.test.ts",
+        "apps/web/app/p/[projectSlug]/story/page.tsx",
+        "apps/web/app/p/[projectSlug]/story/actions.ts",
+        "apps/web/components/tanduna/ProjectStoryForm.tsx",
+        "apps/web/lib/project-story-form.ts",
+        "apps/web/tests/project-story-form.test.ts",
         "apps/web/app/projects/[projectSlug]/page.tsx",
         "apps/web/components/tanduna/CampaignProject.tsx"
       ],
@@ -267,14 +268,19 @@
         "The public page reads and renders saved structured story sections and links, with legacy description fallback; the editor is not a disconnected storage form."
       ],
       "tests": [
-        "pnpm --filter @multiplayer/web exec vitest run tests/campaign-form.test.ts",
+        "pnpm --filter @multiplayer/web exec vitest run tests/project-story-form.test.ts",
         "pnpm --filter @multiplayer/web typecheck",
         "Browser: save, reorder, clear and recover a failed story/link save without losing fields, then verify public readback at desktop and 390px."
       ],
-      "currentEvidence": "Discovery uses project text and authored CSS fallback covers. No campaign content editor or resolved real-cover workflow exists.",
-      "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "The /p/[projectSlug]/story editor/action and project-story-form helper already exist. Root compared nine core story/mutation paths in main2e5669e6 to recordedR22d785c045 byte-for-byte; ProjectStoryForm only shortens one related-link hint. R22 evidence records12+4 local production-build PostgreSQL browser groups for save/order/remove/reload/public readback, conflicts and native/abort/lost-response recovery at1440/390/320. Current R31 candidate full709web run includes10passing story-form tests. Shared public display has later media/copy integration; this reconciliation does not rerun its complete current story flow or establish hosted owner saves/user acceptance. The former absent-editor/cover claim is superseded; no duplicate editor is needed.",
+      "gate": "READY",
+      "status": "AUTOMATED_PASS",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-campaign-story-ui-review.md",
+        "docs/handoffs/remote-review/20260906-story-images-integration.md",
+        "docs/handoffs/remote-review/20260906-r22-release.md",
+        "docs/handoffs/remote-review/20260907-story-evidence-reconciliation.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -313,14 +319,16 @@
         "TEST_PG=1 pnpm --filter @multiplayer/server exec vitest run tests/pg/project-roadmap.pg.test.ts --fileParallelism=false",
         "pnpm --filter @multiplayer/server typecheck"
       ],
-      "currentEvidence": "Structured proposal options and decision statuses exist, but there is no separate accepted roadmap or initiative entity. Treating current options as additive milestones would be false.",
-      "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "Immutable published plans, named wave IDs/order and scoped plan queries already exist. Root reproduced200/1000-task whole-plan responses of1,090,927/5,446,347 JSON bytes in synthetic native fixtures; generic task pages preserve metadata but do not traverse one frozen plan. An isolated additive header/frozen-task paging backend is in progress, without UI, migration or review-format changes. Independent initiative lifecycle and normative wave outcomes/criteria remain unfinished; no full acceptance or production performance claim.",
+      "gate": "READY",
+      "status": "IN_PROGRESS",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-roadmap-continuity.md"
+      ],
       "execution": {
-        "builder": null,
+        "builder": "original_orders_audit, bounded Astra backend packet",
         "critic": null,
-        "workspace": null
+        "workspace": "/tmp/tanduna-t007-bounded-reads-2211"
       },
       "resource": "core-data",
       "model": "gpt-6-astra / high / native Codex subagent",
@@ -352,10 +360,12 @@
         "pnpm --filter @multiplayer/web typecheck",
         "Browser scenario: compare a discussion proposal, a rejected option, and one accepted roadmap item at 1280px, 390px, and 320px; verify only the accepted item appears in the roadmap."
       ],
-      "currentEvidence": "Discovery R2 provides a theoretical one-option comparison and explicitly says alternatives are not a roadmap. No accepted-roadmap UI can be truthful until T007 exists.",
+      "currentEvidence": "Bounded frozen published-roadmap consumer is locally implemented and browser verified for200/1000task plans, independent paging, immutable review/reference content and keyboard/mobile/no-JS recovery. See docs/handoffs/remote-review/20260907-bounded-roadmap-consumer.md. Full accepted-work/scenario and linked-decision acceptance remains incomplete; not deployed.",
       "gate": "DEPENDENCY",
       "status": "PLANNED",
-      "evidence": [],
+      "evidence": [
+        "docs/handoffs/remote-review/20260907-bounded-roadmap-consumer.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -2491,7 +2501,7 @@
       "wave": "W1",
       "owner": "Astra",
       "paths": [
-        "packages/db/migrations/NEXT_profile_details.sql",
+        "packages/db/migrations/0046_profile_details.sql",
         "packages/server/src/models.ts",
         "packages/server/src/query-types.ts",
         "packages/server/src/contract.ts",
@@ -2511,10 +2521,12 @@
         "pnpm --filter @multiplayer/server exec vitest run tests/profile-details.test.ts",
         "TEST_PG=1 DATABASE_URL=\"${TANDUNA_TASK_DATABASE_URL:?Set an isolated task database URL}\" pnpm --filter @multiplayer/server exec vitest run tests/pg/profile-details.pg.test.ts --fileParallelism=false"
       ],
-      "currentEvidence": "PublicProfileView exposes username, displayName, bio, and projects only; profile_skills and profile_links do not exist in the schema or contract.",
+      "currentEvidence": "Profile fields and stable ordered skills/links are implemented through shared file/PostgreSQL AppContract updates with dirty-field compare-and-set, exact authored text, legacy repair and durable readback. Root and independent backend/concurrency/migration probes pass;0046 is applied and R27 deployed. This closes the bounded data task; hosted authenticated profile writes remain NOT TESTED.",
       "gate": "READY",
-      "status": "PLANNED",
-      "evidence": [],
+      "status": "RUNTIME_VERIFIED",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-r27-production-release.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -2523,7 +2535,7 @@
       "resource": "core-data",
       "model": "gpt-6-astra / high / native Codex subagent",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
-      "acceptanceComplete": false
+      "acceptanceComplete": true
     },
     {
       "id": "T067",
@@ -2550,10 +2562,12 @@
         "pnpm --filter @multiplayer/web exec vitest run tests/profile-form.test.ts",
         "Browser: edit a multiline bio, reorder skills, add and remove labeled links, force one failed save, retry, reload /app/settings/profile and /u/[username], and verify persisted order, focus, URLs, and 390 px/320 px wrapping."
       ],
-      "currentEvidence": "The accepted /u/[username] route is read-only and shows bio plus public projects; /app/settings/profile and a profile form are absent.",
-      "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "Fable R3 profile editor/public projection is integrated and deployed in R27.24 focused form tests and independent legacy probes pass. Local real Next/actions/PostgreSQL browser evidence includes14 final recovery/legacy/layout passes and earlier passing conflict/lost-response cases; the initial readiness failure is preserved and corrected. Production anonymous public-profile checks pass. Hosted authenticated writes and Lucas visual acceptance remain NOT TESTED.",
+      "gate": "READY",
+      "status": "RUNTIME_VERIFIED",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-r27-production-release.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -2562,7 +2576,7 @@
       "resource": "frontend-workspace",
       "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
-      "acceptanceComplete": false
+      "acceptanceComplete": true
     },
     {
       "id": "T068",
@@ -2570,7 +2584,7 @@
       "wave": "W1",
       "owner": "Astra",
       "paths": [
-        "packages/db/migrations/NEXT_organization_profile.sql",
+        "packages/db/migrations/0048_organization_details.sql",
         "packages/server/src/models.ts",
         "packages/server/src/contract.ts",
         "packages/server/src/app.ts",
@@ -2589,10 +2603,13 @@
         "pnpm --filter @multiplayer/server exec vitest run tests/organization-settings.test.ts",
         "TEST_PG=1 DATABASE_URL=\"${TANDUNA_TASK_DATABASE_URL:?Set an isolated task database URL}\" pnpm --filter @multiplayer/server exec vitest run tests/pg/organization-settings.pg.test.ts --fileParallelism=false"
       ],
-      "currentEvidence": "Organization contains only slug, name, billingAccountId, and createdAt; the accepted organization routes are read-only and no /o/[orgSlug]/settings route exists.",
+      "currentEvidence": "Owner-only name/description/website contract is implemented and integrated locally. Root9 fresh PostgreSQL tests/2 file-only skips, independent12 file probes and full605 file/830 PostgreSQL/24 included RLS cases pass. Populated upgrade, atomic selected-field conflicts and recovery preserve organization identity/associations.R28/0048 is now deployed with exact function/grants readback and18hydration/63public/3anonymous checks; hosted authenticated edits remain NOT TESTED. This closes the bounded backend contract; T128 owns rendered acceptance.",
       "gate": "READY",
-      "status": "PLANNED",
-      "evidence": [],
+      "status": "AUTOMATED_PASS",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-organization-settings.md",
+        "docs/handoffs/remote-review/20260906-r28-production-release.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -2601,7 +2618,7 @@
       "resource": "core-data",
       "model": "gpt-6-astra / high / native Codex subagent",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
-      "acceptanceComplete": false
+      "acceptanceComplete": true
     },
     {
       "id": "T069",
@@ -2627,10 +2644,13 @@
       "tests": [
         "pnpm --filter @multiplayer/server exec vitest run tests/organization-workspace.test.ts"
       ],
-      "currentEvidence": "createProject accepts organizationId, but the accepted new-project form never supplies an organization and OrganizationMemberList documents that non-viewer usernames are unavailable for links.",
-      "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "Accepted bounded backend: verified nullable public usernames preserve existing visibility/roles; fixed-organization native creation/replay is covered. Reproduced file quota-await membership-removal race is closed before mutation with durable staging preservation. Root/independent26file/49PGincl24RLS and types/lint pass; full618file/842PG matrix passes. T129 rendered controls and OAuth/recovery have bounded local acceptance; hosted writes remain untested. R29 is deployed through PR10/mainace1a72 with18 hydration/63 public/6 anonymous production checks; authenticated hosted writes remain NOT TESTED.",
+      "gate": "READY",
+      "status": "AUTOMATED_PASS",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-organization-workspace.md",
+        "docs/handoffs/remote-review/20260906-r29-production-release.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -2639,7 +2659,7 @@
       "resource": "core-data",
       "model": "gpt-6-astra / high / native Codex subagent",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
-      "acceptanceComplete": false
+      "acceptanceComplete": true
     },
     {
       "id": "T070",
@@ -4924,10 +4944,13 @@
         "pnpm --filter @multiplayer/web exec vitest run tests/organization-settings-form.test.ts",
         "Browser: update organization name, multiline description, and website; force one failed save, retry, reload overview/settings, and verify the slug and project/member lists did not change."
       ],
-      "currentEvidence": "Organization contains only slug, name, billingAccountId, and createdAt; the accepted organization routes are read-only and no /o/[orgSlug]/settings route exists.",
-      "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "Fable R4 editor is integrated after independent closure of stale confirmation and newline recovery findings. Root650 web tests/build/types/lint pass; four actual Next/actions/PostgreSQL R3 failures become four R4 passes, plus39 general browser passes at1440/390/320. Independent9component cases and5 native boundary probes pass with meaningful old-source failures. Owner/dirty-fieldCAS/draft/focus/legacy behavior and concise labels are verified locally.R28/0048 is deployed after exact readback and18hydration/63public/3anonymous checks; hosted authenticated organization writes and Lucas visual acceptance are NOT TESTED.",
+      "gate": "READY",
+      "status": "RUNTIME_VERIFIED",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-organization-settings.md",
+        "docs/handoffs/remote-review/20260906-r28-production-release.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -4936,7 +4959,7 @@
       "resource": "frontend-workspace",
       "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
-      "acceptanceComplete": false
+      "acceptanceComplete": true
     },
     {
       "id": "T129",
@@ -4965,10 +4988,13 @@
         "pnpm --filter @multiplayer/web exec vitest run tests/organization-project-form.test.ts",
         "Browser: from /o/[orgSlug]/projects create a project after one failed submit, reload the organization list, and open every available member profile link at desktop, 390 px, and 320 px."
       ],
-      "currentEvidence": "createProject accepts organizationId, but the accepted new-project form never supplies an organization and OrganizationMemberList documents that non-viewer usernames are unavailable for links.",
-      "gate": "DEPENDENCY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "Fable R2 plus reviewed R3 one-word labels is locally accepted. Root705web/build/types/lint,6 actual callback/storage regressions,9 supplemental PG browser cases and exact-ID lost-response/no-auto-retry proof pass. General22PASS/1 mistaken repository-name assertion is retained and resolved by exact-ID proof; independent13healthy probes and11SSR checks pass with meaningful old-source failures. No hosted authenticated write or user acceptance claim; final release is recorded separately. R29 is deployed through PR10/mainace1a72 with18 hydration/63 public/6 anonymous production checks; authenticated hosted writes remain NOT TESTED.",
+      "gate": "READY",
+      "status": "RUNTIME_VERIFIED",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-organization-workspace.md",
+        "docs/handoffs/remote-review/20260906-r29-production-release.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -4977,7 +5003,7 @@
       "resource": "frontend-workspace",
       "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra critic on frozen candidate, followed by root reproduction of material evidence. UI requires rendered ordinary flow and error/recovery checks.",
-      "acceptanceComplete": false
+      "acceptanceComplete": true
     },
     {
       "id": "T130",
@@ -5349,11 +5375,14 @@
       "paths": [
         "packages/server/src/contract.ts",
         "packages/server/src/project-campaign.ts",
+        "packages/server/src/project-campaign-write.ts",
+        "packages/server/src/project-campaign-mutation.ts",
+        "packages/server/src/pg/project-campaign-write.ts",
         "packages/server/src/app.ts",
         "packages/server/src/pg/app.ts",
-        "packages/server/src/pg/economy.ts",
+        "packages/server/src/index.ts",
         "packages/server/tests/project-campaign-write.test.ts",
-        "packages/server/tests/pg/project-campaign-write.pg.test.ts"
+        "packages/db/migrations/0039_project_campaign_content_write.sql"
       ],
       "dependsOn": [
         "T005"
@@ -5367,10 +5396,15 @@
         "File and PostgreSQL tests: save, edit, reorder, clear, invalid input and rollback preserve expected records.",
         "Fresh database migration/readback; server and web typechecks."
       ],
-      "currentEvidence": "File3ordinarytests/typechecks pass, Pg0/2 stop before UPDATE projects with SQLSTATE42501. Existing project-editor write prerequisite unavailable; no control/grant/function/service bypass attempted. Candidate frozen/unintegrated under no-cyber direction.",
-      "gate": "DEFERRED",
-      "status": "BLOCKED",
-      "evidence": [],
+      "currentEvidence": "The earlier42501 unintegrated candidate remains historical (including the execution workspace below). Integrated0039 provides the guarded project.configure story mutation; nine core story/mutation paths match recordedR22d785c045 on currentmain2e5669e6. Both actual PR14 integration logs pass7file/7PG campaign-write cases with one backend-specific skip per run; no new test was run solely for this metadata correction. R22 migration/readback and local browser integration evidence are retained. No generic project UPDATE grant or bypass is added. Current hosted owner story mutation and actual hosted MCP client write remain unestablished by this reconciliation.",
+      "gate": "READY",
+      "status": "AUTOMATED_PASS",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-campaign-story-backend-handoff.md",
+        "docs/handoffs/remote-review/20260906-story-images-integration.md",
+        "docs/handoffs/remote-review/20260906-r22-release.md",
+        "docs/handoffs/remote-review/20260907-story-evidence-reconciliation.md"
+      ],
       "execution": {
         "builder": "astra_organizations_ui",
         "critic": null,
@@ -5716,7 +5750,9 @@
         "apps/web/app/projects/[projectSlug]/tasks/[taskId]/page.tsx",
         "apps/web/components/tanduna/PublicTaskBrief.tsx",
         "apps/web/components/tanduna/PublicTaskBrief.module.css",
-        "docs/design/public-task-brief.md"
+        "docs/design/public-task-brief.md",
+        "apps/web/components/tanduna/TaskModel.tsx",
+        "apps/web/tests/public-task-roadmap.test.ts"
       ],
       "dependsOn": [
         "T151"
@@ -5730,21 +5766,22 @@
         "Browser: open publictask, downloadbrief, compare savedrevision/criteria, reload and recover ordinary downloadfailure atdesktop390/320.",
         "Webbuild andfocusedhelpertests for any formatting/inputstate introduced."
       ],
-      "currentEvidence": "Earlier public-page/download runtime evidence remains historical. Latest remote revision renders saved model/effort/note and coordination claims consistently; independently approved, root focused presentation3tests and Node22 build PASS. Actual candidate desktop390/320/public Markdown consistency and recovery remain pending after desktop process takeover.",
-      "gate": "NONE",
-      "status": "AUTOMATED_PASS",
+      "currentEvidence": "Runtime source d544ee83 adds the essential one-word Roadmap link for bound published provider reviews and fixes valid long model-note grid overflow without changing saved words or download transport. Actual Fable5.1Medium session4a90e095 with independent three-path review; root709web tests/types/lint/format/build pass. Local file-AppContract/HTTP exact3briefs,1frozenplan,9native denied reads and6generic404 routes pass. Browser1440/390/320 navigation/revision/criteria/prerequisite/model/effort/download and6consumed abort/503 Back/reload/manual-retry cases pass; final10PASS plus2full-note geometry checks. Original selector/model-label driver assumptions and real390overflow failure are retained separately. Synthetic local review/repository data; no hosted authenticated or deployment claim. Earlier desktop process gap is superseded by this local evidence.",
+      "gate": "READY",
+      "status": "RUNTIME_VERIFIED",
       "evidence": [
-        "docs/handoffs/remote-review/2026-09-05-ui-review.md"
+        "docs/handoffs/remote-review/2026-09-05-ui-review.md",
+        "docs/handoffs/remote-review/20260907-public-task-brief.md"
       ],
       "execution": {
-        "builder": "Fable5.1 XHigh session 2eaf7c07-873f-4494-9cdd-ee73d67cc25f (already running before High rule)",
-        "critic": "astra_organizations_ui",
-        "workspace": "/Users/lsantana/Developer/tanduna-local-work/backend-continuation-20260904/scratch/fable-public-task-builder"
+        "builder": "Fable5.1 Medium session4a90e095-e9b0-45ac-8540-9e799820457e; original attribution retained in prior evidence",
+        "critic": "onboarding_core_acceptance, root source and runtime review",
+        "workspace": "/tmp/tanduna-t152-root-0015"
       },
       "resource": "task-brief-ui",
       "model": "claude-fable-5-1 / medium / verified included Claude Max route; owner-authorized Astra frontend fallback when unavailable",
       "verification": "Different Astra reviews frozen candidate; root reproduces material evidence and integrates only owned contextual changes.",
-      "acceptanceComplete": false
+      "acceptanceComplete": true
     },
     {
       "id": "T153",
@@ -5873,13 +5910,21 @@
         "apps/web/lib/mcp-tools.ts",
         "apps/web/lib/docs-reference.ts",
         "docs/product/tanduna-mcp.md",
-        "packages/server/src/contract.ts"
+        "packages/server/src/contract.ts",
+        "apps/web/lib/task-question-form.ts",
+        "apps/web/lib/task-question-web.ts",
+        "apps/web/app/p/[projectSlug]/tasks/[taskId]/question-actions.ts",
+        "apps/web/app/p/[projectSlug]/tasks/[taskId]/page.tsx",
+        "apps/web/components/tanduna/TaskQuestions.tsx",
+        "apps/web/components/tanduna/TaskQuestionForms.tsx",
+        "apps/web/tests/task-question-web.test.ts",
+        "apps/web/tests/task-question-page.test.ts"
       ],
       "dependsOn": [],
       "acceptance": [
         "Post scoped questions/progress with task and PR context; safe nonce retry after an uncertain response.",
         "Read conversations/replies incrementally with bounded results and actual message IDs. Document polling; stateless MCP does not itself wake an agent.",
-        "Pause dependent work for unresolved critical decisions; independent work may continue. Resolution authority awaits owner preference.",
+        "Pause dependent work for unresolved critical decisions; independent work may continue. A maintainer explicitly records the decision, optionally citing a decided poll; replies and poll outcomes do not resolve questions automatically.",
         "Preserve existing capabilities and GitHub authority for PRs, reviews, issues and commits; require provider confirmation for write claims.",
         "Document proactive updates, follow-up cadence, waiting and chat/poll/GitHub choices in the copyable agent setup and detailed guide.",
         "Focused ordinary tests plus actual supported client calls and browser/database readback before release claims."
@@ -5888,10 +5933,15 @@
         "Exact owned ordinary MCP conversation tests, named before execution.",
         "Actual Codex/Claude calls and ordinary browser/database readback for the accepted slice."
       ],
-      "currentEvidence": "Owner requested2026-09-06. Existing MCP posts channel messages and creates/reads polls; dedicated history/reply tools and critical-decision workflow are not implemented.",
-      "gate": "READY",
-      "status": "PLANNED",
-      "evidence": [],
+      "currentEvidence": "Bounded conversation reads/guidance and five revision-bound task-question MCP operations are implemented in both AppContract backends; reviewed0050 is applied and native source remains deployed. Public32-tool catalog reads pass. The task-local web consumer is locally runtime verified atde12008 (retained in5f3fcd5): scoped roles/history, exact retries and account binding, early hydration/no-JS, decided-poll citation and intentional successive submissions. Root904web/types/lint/format/build, independent native file/PostgreSQL boundary closure, scheduling controls and18release-tool tests pass; exact471source/258file package is built and byte-verified. InitialPR24head2ddb has16passingchecks and both666file/928PG/separate24RLS logs. FinalheadCI, merge and task-question deployment remain pending. Original fixture/text-comparison failures and successful-action POST cancellation signals are preserved with their scoped disposition. Authenticated hosted Codex/Claude question/decision calls remain NOT_TESTED; full T156 acceptance and agent wakeups are not claimed.",
+      "gate": "INTEGRATION",
+      "status": "IN_PROGRESS",
+      "evidence": [
+        "docs/handoffs/remote-review/20260906-roadmap-continuity.md",
+        "docs/handoffs/remote-review/20260907-task-questions-and-workspace-performance.md",
+        "docs/handoffs/remote-review/20260907-r35-production-release.md",
+        "docs/handoffs/remote-review/20260907-task-question-workspace.md"
+      ],
       "execution": {
         "builder": null,
         "critic": null,
@@ -5900,7 +5950,8 @@
       "resource": "mcp-community",
       "model": "gpt-6-astra / high / native Codex subagent",
       "verification": "Different Astra reviews frozen consequential changes; root reproduces material client/runtime evidence.",
-      "acceptanceComplete": false
+      "acceptanceComplete": false,
+      "decision": "Owner confirmed explicit maintainer-recorded resolution on 2026-09-07. WAIT/CONTINUE/STOP coordinate work; they do not grant execution, task acceptance, leases or provider authority."
     }
   ]
 }

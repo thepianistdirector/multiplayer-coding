@@ -34,9 +34,13 @@ export function GlobalLinks({ viewer }: { viewer: Viewer }) {
         <Icon name="compass" />
         <span className="td-nav-label">Explore</span>
       </NavLink>
-      <NavLink href="/jams" className="td-nav-link">
-        <Icon name="flag" />
-        <span className="td-nav-label">Jams</span>
+      <NavLink href="/how-it-works" className="td-nav-link">
+        <Icon name="bolt" />
+        <span className="td-nav-label">How it works</span>
+      </NavLink>
+      <NavLink href="/start" className="td-nav-link">
+        <Icon name="compose" />
+        <span className="td-nav-label">Start a campaign</span>
       </NavLink>
       <NavLink href="/docs" className="td-nav-link">
         <Icon name="info" />
@@ -71,26 +75,32 @@ export function GlobalLinks({ viewer }: { viewer: Viewer }) {
 
 /**
  * Top row of every workspace sidebar: brand, search (discovery) and the one
- * creation action that belongs to the current context.
+ * creation action that belongs to the current context. A sidebar that already
+ * lists Explore as a row passes `explore={false}` to avoid the duplicate icon;
+ * app-wide callers keep the default.
  */
 export function SidebarHeader({
   viewer,
   create,
+  explore = true,
 }: {
   viewer: Viewer;
   create?: { href: string; label: string } | undefined;
+  explore?: boolean;
 }) {
   return (
     <>
-    <div className="td-sidebar-head">
+    <div className="td-sidebar-head" data-actions={Number(explore) + Number(Boolean(create))}>
       <Link href="/" className="td-ws">
         <Mark size={18} />
         <span>Tanduna</span>
         <BetaTag />
       </Link>
-      <Link href="/explore" className="td-iconbtn" aria-label="Explore projects" title="Explore projects">
-        <Icon name="search" />
-      </Link>
+      {explore ? (
+        <Link href="/explore" className="td-iconbtn" aria-label="Explore projects" title="Explore projects">
+          <Icon name="search" />
+        </Link>
+      ) : null}
       {create ? (
         <Link href={create.href} className="td-iconbtn td-iconbtn-raised" aria-label={create.label} title={create.label}>
           <Icon name="compose" />
@@ -98,7 +108,7 @@ export function SidebarHeader({
       ) : null}
     </div>
       <div className="mb-3 flex min-w-0 items-center justify-between gap-2 px-2">
-        {viewer ? <span className="min-w-0 truncate text-[12px] text-[var(--text-secondary)]" title={`Signed in as ${viewer.displayName}`}>{viewer.displayName}</span> : <span className="text-[12px] text-[var(--text-secondary)]">Your account</span>}
+        {viewer ? <Link href={`/u/${viewer.username}`} className="min-w-0 truncate text-[12px] text-[var(--text-secondary)] hover:underline" aria-label={`Profile: ${viewer.displayName}`} title={`Signed in as ${viewer.displayName}`}>{viewer.displayName}</Link> : <span className="text-[12px] text-[var(--text-secondary)]">Your account</span>}
         <AccountAction signedIn={viewer !== null} />
       </div>
     </>
@@ -125,8 +135,11 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
             <NavLink href="/explore" className="td-sitelink">
               Explore
             </NavLink>
-            <NavLink href="/jams" className="td-sitelink">
-              Jams
+            <NavLink href="/how-it-works" className="td-sitelink">
+              How it works
+            </NavLink>
+            <NavLink href="/start" className="td-sitelink">
+              Start a campaign
             </NavLink>
             <NavLink href="/docs" className="td-sitelink">
               Docs
@@ -140,7 +153,7 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
             ) : (
               <>
                 <Link href="/auth/sign-up" className="td-btn td-btn-hero td-sitenav-btn">
-                  Create account
+                  Join free
                 </Link>
               </>
             )}
@@ -161,6 +174,43 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
         {children}
       </div>
     </>
+  );
+}
+
+/** Shared footer of the marketing pages: brand, one line, the public routes and the account door. */
+export function SiteFooter({ viewer }: { viewer: Viewer }) {
+  return (
+    <footer className="td-footer">
+      <div className="td-wrap td-footer-grid">
+        <div>
+          <p className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
+            <Mark size={18} tone="mono" />
+            <span className="font-semibold text-[var(--text-primary)]">Tanduna</span>
+          </p>
+          <p>Crowdfunding for open source, paid in work.</p>
+          <p>© 2026 Tanduna · Public beta</p>
+        </div>
+        <nav aria-label="Footer" className="td-footer-links">
+          <Link href="/explore">Explore</Link>
+          <Link href="/how-it-works">How it works</Link>
+          <Link href="/start">Start a campaign</Link>
+          <Link href="/pricing">Pricing</Link>
+          <Link href="/docs">Docs</Link>
+          {viewer ? (
+            <Link href="/app">Home</Link>
+          ) : (
+            <>
+              <Link href="/auth/sign-in">Sign in</Link>
+              <Link href="/auth/sign-up">Create account</Link>
+            </>
+          )}
+          {/* Direct contact: a plain external link. No email or feedback form yet; neither is configured. */}
+          <a href="https://x.com/CrazyUtopian" rel="me noopener noreferrer" aria-label="Tanduna on X">
+            X
+          </a>
+        </nav>
+      </div>
+    </footer>
   );
 }
 

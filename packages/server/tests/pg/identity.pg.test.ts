@@ -65,7 +65,7 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     expect((harness.app as unknown as Record<string, unknown>).snapshot).toBeUndefined();
   });
 
-  it('creates an organization and project, then enforces PROJ-04 concurrently', async () => {
+  it('creates an organization and enforces the AFTER_BETA non-public PROJ-04 cap concurrently', async () => {
     await insertUser(harness.owner, {
       id: 'usr_free',
       email: 'free@local.test',
@@ -79,24 +79,103 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     expect(org.slug).toBe('free-labs');
     expect(org.billingAccountId.startsWith('bill_')).toBe(true);
 
-    await harness.app.createProject('usr_free', projectInput('one'));
-    await harness.app.createProject('usr_free', projectInput('two'));
+    // Only the local migration owner controls this future deployment fixture.
+    await harness.owner.query(`CREATE OR REPLACE FUNCTION public.project_pricing_phase()
+      RETURNS text LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp
+      AS $$ SELECT 'AFTER_BETA'::text $$`);
+    try {
+      await harness.app.createSeedProject(
+        'usr_free',
+        projectInput('one', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
+      );
+      await harness.app.createSeedProject(
+        'usr_free',
+        projectInput('two', { visibility: 'UNLISTED' }),
+      );
 
-    const raced = await Promise.allSettled([
-      harness.app.createProject('usr_free', projectInput('three-a')),
-      harness.app.createProject('usr_free', projectInput('three-b')),
-    ]);
-    const fulfilled = raced.filter((result) => result.status === 'fulfilled');
-    const rejected = raced.filter((result) => result.status === 'rejected');
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
-    expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(DomainError);
-    expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({
-      code: 'QUOTA_EXCEEDED',
+      const raced = await Promise.allSettled([
+        harness.app.createSeedProject(
+          'usr_free',
+          projectInput('three-a', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
+        ),
+        harness.app.createSeedProject(
+          'usr_free',
+          projectInput('three-b', { visibility: 'UNLISTED' }),
+        ),
+      ]);
+      const fulfilled = raced.filter((result) => result.status === 'fulfilled');
+      const rejected = raced.filter((result) => result.status === 'rejected');
+      expect(fulfilled).toHaveLength(1);
+      expect(rejected).toHaveLength(1);
+      expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(DomainError);
+      expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({
+        code: 'QUOTA_EXCEEDED',
+      });
+
+      const owned = await harness.app.searchProjects('usr_free');
+      expect(owned.filter((project) => project.ownerUserId === 'usr_free')).toHaveLength(3);
+      await expect(
+        harness.app.createSeedProject(
+          'usr_free',
+          projectInput('still-capped', { visibility: 'PRIVATE' }),
+        ),
+      ).rejects.toMatchObject({ code: 'QUOTA_EXCEEDED' });
+    } finally {
+      await harness.owner.query(`CREATE OR REPLACE FUNCTION public.project_pricing_phase()
+        RETURNS text LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp
+        AS $$ SELECT 'BETA'::text $$`);
+    }
+    // Restore the current deployment policy before checking public grandfathering.
+    const publicBeta = await harness.app.createSeedProject('usr_free', projectInput('public-beta'));
+    expect(publicBeta.visibility).toBe('PUBLIC');
+    expect(publicBeta.betaFree).toBe(true);
+  });
+
+  it('allows concurrent non-public beta creation beyond the retained paid cap', async () => {
+    expect(
+      (await harness.owner.query('SELECT project_pricing_phase() AS phase')).rows[0].phase,
+    ).toBe('BETA');
+    await insertUser(harness.owner, {
+      id: 'usr_beta_race',
+      email: 'beta-race@local.test',
+      username: 'betarace',
     });
-
-    const owned = await harness.app.searchProjects('usr_free');
-    expect(owned.filter((project) => project.ownerUserId === 'usr_free')).toHaveLength(3);
+    for (let n = 0; n < 3; n++)
+      await harness.app.createSeedProject(
+        'usr_beta_race',
+        projectInput(`beta-first-${n}`, { visibility: 'PRIVATE' }),
+      );
+    const raced = await Promise.allSettled([
+      harness.app.createSeedProject(
+        'usr_beta_race',
+        projectInput('beta-private', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
+      ),
+      harness.app.createSeedProject(
+        'usr_beta_race',
+        projectInput('beta-unlisted', { visibility: 'UNLISTED' }),
+      ),
+    ]);
+    expect(raced.filter((result) => result.status === 'fulfilled')).toHaveLength(2);
+    expect(raced.filter((result) => result.status === 'rejected')).toHaveLength(0);
+    const owned = (await harness.app.searchProjects('usr_beta_race')).filter(
+      (project) => project.ownerUserId === 'usr_beta_race',
+    );
+    expect(owned).toHaveLength(5);
+    expect(owned.every((project) => project.betaFree === false)).toBe(true);
+    expect(await harness.app.searchProjects(null)).toEqual([]);
+    for (const project of owned) {
+      expect(
+        (
+          await harness.owner.query(
+            'SELECT user_id,role FROM project_members WHERE project_id=$1',
+            [project.id],
+          )
+        ).rows,
+      ).toEqual([{ user_id: 'usr_beta_race', role: 'OWNER' }]);
+      expect((await harness.app.getPublicProject(project.slug, 'usr_beta_race')).id).toBe(
+        project.id,
+      );
+    }
   });
 
   it('rolls back project creation when the project-free grant cannot be written', async () => {
@@ -108,12 +187,18 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     await harness.owner.query('REVOKE INSERT ON entitlement_grants FROM app_service');
     try {
       await expect(
-        harness.app.createProject('usr_atomic', projectInput('atomic-project')),
+        harness.app.createSeedProject('usr_atomic', projectInput('atomic-project')),
       ).rejects.toBeInstanceOf(DomainError);
     } finally {
       await harness.owner.query('GRANT INSERT ON entitlement_grants TO app_service');
     }
-    for (const table of ['projects', 'project_members', 'channels', 'credit_accounts', 'audit_log']) {
+    for (const table of [
+      'projects',
+      'project_members',
+      'channels',
+      'credit_accounts',
+      'audit_log',
+    ]) {
       const rows = await harness.owner.query<{ n: number }>(
         `SELECT count(*)::int AS n FROM ${table}`,
       );
@@ -141,7 +226,7 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
       name: 'Aster Labs',
       slug: 'aster-labs',
     });
-    await harness.app.createProject(
+    await harness.app.createSeedProject(
       'usr_founder',
       projectInput('project-aster', {
         name: 'Project Aster',
@@ -150,11 +235,11 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
         organizationId: org.id,
       }),
     );
-    await harness.app.createProject(
+    await harness.app.createSeedProject(
       'usr_founder',
       projectInput('quiet-unlisted', { visibility: 'UNLISTED' }),
     );
-    await harness.app.createProject(
+    await harness.app.createSeedProject(
       'usr_founder',
       projectInput('neon-public', { name: 'Neon Public' }),
     );
@@ -212,7 +297,7 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
       name: 'Cap Org',
       slug: 'cap-org',
     });
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_owner',
       projectInput('cap-proj', { organizationId: org.id }),
     );
@@ -303,7 +388,13 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     mem.db.projects.push(project);
     mem.db.projectMembers.push(
       { projectId: project.id, userId: 'usr_owner', role: 'OWNER', sponsored: false, createdAt: 1 },
-      { projectId: project.id, userId: 'usr_member', role: 'MEMBER', sponsored: false, createdAt: 1 },
+      {
+        projectId: project.id,
+        userId: 'usr_member',
+        role: 'MEMBER',
+        sponsored: false,
+        createdAt: 1,
+      },
     );
 
     for (const userId of ['usr_owner', 'usr_member', 'usr_billing'] as const) {
@@ -315,7 +406,9 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     expect((await harness.app.capabilitiesFor('usr_billing', project)).has('treasury.manage')).toBe(
       true,
     );
-    expect((await harness.app.capabilitiesFor('usr_billing', project)).has('plan.apply')).toBe(true);
+    expect((await harness.app.capabilitiesFor('usr_billing', project)).has('plan.apply')).toBe(
+      true,
+    );
     expect((await harness.app.capabilitiesFor('usr_billing', project)).has('channel.read')).toBe(
       false,
     );

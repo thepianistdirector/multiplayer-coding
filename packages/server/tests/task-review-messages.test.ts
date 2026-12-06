@@ -1,3 +1,4 @@
+import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -14,8 +15,9 @@ describe('ordinary task review messages', () => {
   let projectId: string;
   let verdict: 'FAILED' | 'CHANGES_REQUESTED';
   let publication: TaskPublication;
-  async function createPlan(title = 'Saved poll title') {
+  async function createPlan(title = 'Saved poll title', complete = true) {
     const task = await app.createTask('owner', projectId, fields);
+    if (complete) await preparePublicationReadFixture(app, { id: projectId }, [task]);
     const poll = await app.createProposal('owner', projectId, title, 'Saved poll content');
     const key = (await app.getScopedProposalView('review-messages', poll.id, 'owner')).options[0]!.key;
     return app.submitTaskPublication('owner', projectId, { proposalId: poll.id, optionKey: key, taskIds: [task.id] });
@@ -37,7 +39,7 @@ describe('ordinary task review messages', () => {
     } };
     app = await createTestApp({ adapters });
     for (const id of ['owner', 'other']) await app.createSeedUser({ id, email: `${id}@review-messages.test`, username: `msg_${id}`, displayName: id, password: 'password123' });
-    projectId = (await app.createProject('owner', { name: 'LOCAL review messages', slug: 'review-messages', tagline: 'Test fixture', descriptionMarkdown: '', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' })).id;
+    projectId = (await app.createSeedProject('owner', { name: 'LOCAL review messages', slug: 'review-messages', tagline: 'Test fixture', descriptionMarkdown: '', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' })).id;
     await app.joinCommunity('other', projectId);
     if (app instanceof MultiplayerApp) app.db.projectMembers.find(m => m.projectId === projectId && m.userId === 'other')!.role = 'MAINTAINER';
     else await ownerTestPool()!.query("UPDATE project_members SET role='MAINTAINER' WHERE project_id=$1 AND user_id='other'", [projectId]);
@@ -64,6 +66,18 @@ describe('ordinary task review messages', () => {
     const page = await app.listTaskReviewMessages('owner');
     expect(page.items).toHaveLength(2);
     expect(page.items.find(row => row.publicationId === publication.id)).toMatchObject({ status: 'CHANGES_REQUESTED', summary: 'Specify the help copy destination.', fixture: true, findingCount: 4, findings: [expect.objectContaining({ detail: 'Saved finding 1' }), expect.objectContaining({ detail: 'Saved finding 2' }), expect.objectContaining({ detail: 'Saved finding 3' })] });
+  });
+  it('retains deterministic V3 incomplete-requirements feedback instead of presenting only adapter findings', async () => {
+    verdict = 'CHANGES_REQUESTED';
+    const incomplete = await createPlan('Intentionally incomplete V3 plan', false);
+    const reviewed = await app.reviewTaskPublication('owner', incomplete.id);
+    expect(reviewed.request.snapshot.schemaVersion).toBe(3);
+    const row = (await app.listTaskReviewMessages('owner')).items.find(item => item.publicationId === incomplete.id)!;
+    expect(row.status).toBe('CHANGES_REQUESTED');
+    expect(row.findingCount).toBe(5);
+    expect(row.findings).toHaveLength(3);
+    expect(row.summary).toContain('complete task requirements and confirmed source references');
+    expect(reviewed.review.status).toBe('CHANGES_REQUESTED');
   });
   it('removes failed attempt on ordinary retry and uses a new identity for the next terminal result', async () => {
     expect((await app.listTaskReviewMessages('owner')).items).toEqual([]);

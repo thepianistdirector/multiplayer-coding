@@ -1,3 +1,14 @@
+export { MESSAGE_REACTION_PRESETS } from './message-reactions.js';
+export type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
+export type { ScopedChannelMetadata, ChannelHistoryMessage, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
+export { CHANNEL_HISTORY_LIMITS } from './channel-history.js';
+export { parseCreateTaskQuestion, parseRecordTaskQuestionDecision } from './task-questions.js';
+export type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, TaskQuestionView, TaskQuestionDecisionView, QuestionPage, QuestionPageQuery } from './task-questions.js';
+export { ORGANIZATION_DETAILS_LIMITS, parseOrganizationDetailsPatch } from './organization-details.js';
+export type { OrganizationDetailsPatch } from './organization-details.js';
+export { PROFILE_DETAILS_LIMITS, parseProfileDetailsPatch } from './profile-details.js';
+export type { ProfileDetailsPatch } from './profile-details.js';
+export type { ProfileSkill, ProfileLink } from './models.js';
 export type { TaskReviewMessage, TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 export { PROJECT_CAMPAIGN_CONTENT_LIMITS, parseProjectCampaignContentSnapshot, parseExpectedProjectCampaignContentSnapshot, parseUpdateProjectCampaignContentInput } from './project-campaign-write.js';
 export type { ProjectCampaignContentSnapshot, UpdateProjectCampaignContentInput } from './project-campaign-write.js';
@@ -130,12 +141,42 @@ export * from './task-publication-types.js';
 export * from './task-publication-review.js';
 
 export { createDisabledGitHubConnectionAdapter, createLiveGitHubConnectionAdapter, githubConnectionAdapterFromEnv } from './source-control.js';
-export type { GitHubConnectionAdapter, GitHubConnectionCompletion, LiveGitHubConnectionOptions } from './source-control.js';
+export type { GitHubConnectionAdapter, GitHubConnectionCompletion, GitHubConnectionPurpose, LiveGitHubConnectionOptions } from './source-control.js';
 export type { SourceControlIdentityRecord, GitHubConnectionStateRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
+export type { CreateProjectFields } from './project-create.js';
 
-export type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
+export type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeader, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 
 export { TASK_SUPERSESSION_LIMITS, parseSupersedeLegacyTaskInput, type SupersedeLegacyTaskInput, type TaskSupersession } from './task-supersession.js';
 
 export { parseTaskPublicationCorrectionInput } from './task-publication-corrections.js';
 export type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionResult, TaskPublicationCorrectionSource, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';
+
+export * from './task-planning-requirements.js';
+export { createGitHubTaskPlanningEvidenceAdapter, createPublicGitHubTaskPlanningEvidenceAdapter, taskPlanningEvidenceAdapterFromEnv } from './task-planning-source-observer.js';
+export type { ProjectMedia, ProjectMediaRecord, StagedProjectMedia, ProjectMediaSelection, CreateStagedProjectMediaInput, UpdateProjectMediaInput } from './project-media.js';
+export { PROJECT_MEDIA_LIMITS } from './project-media.js';
+export { CHANNEL_CONVERSATION_LIMITS } from './channel-conversation.js';
+export type { ChannelConversationQuery, ChannelConversationPage } from './channel-conversation.js';
+
+export type { PublishedPlanReadDisplay, FrozenTaskReference } from './task-publication-plans.js';
+export { feedbackAdapterFromEnv } from './feedback-adapter.js';
+export { FeedbackNotSent, parseFeedback } from './feedback.js';
+export type { FeedbackInput, FeedbackContext, FeedbackResult, FeedbackAdapter } from './feedback.js';
+
+export { contactEmailConfigFromEnv, createContactEmailService, createResendContactProvider, ContactEmailError, CONTACT_WEBHOOK_BYTES, readContactBody, verifyContactEmailWebhook } from './contact-email.js';
+export type { ContactEmailConfig, ContactEmailService } from './contact-email.js';
+export { createPgContactEmailStore } from './pg/contact-email.js';
+
+export type { ProjectProgressBaseline, ConfirmProjectProgressBaselineResult, ProjectProgress, TaskProgressCounts, CurrentPublishedTaskState } from './project-progress.js';
+
+export type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
+
+export type { MessageMention } from './message-mentions.js';
+
+export { PROJECT_NEED_KINDS, PROJECT_NEED_STATUSES, projectNeedSkillKey } from './project-needs.js';
+export type { ProjectNeedKind, ProjectNeedStatus, ProjectNeedDestination, ProjectNeedContent, ProjectNeed, ProjectNeedView, PublicProjectNeedView, ProjectNeedsQuery, PublicProjectNeedsQuery, NeedPage, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput } from './project-needs.js';
+
+export type { PublicProjectNeedSummary, PublicProjectNeedSummariesQuery } from './project-needs.js';
+
+export { needId, needObject, needText, parseProjectNeedsQuery, parsePublishProjectNeed, parseUpdateProjectNeed, parseSetProjectNeedStatus } from './project-needs.js';

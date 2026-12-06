@@ -7,7 +7,7 @@ describe.skipIf(!PG_ENABLED)('ordinary public project follows', () => {
   afterAll(async () => { await harness?.close(); });
   it('persists an ordinary follow and repeat follow once', async () => {
     for (const name of ['owner', 'reader']) await insertUser(harness.owner, { id: `usr_${name}`, email: `${name}@follow.test`, username: name });
-    const project = await harness.app.createProject('usr_owner', projectInput('follow-project'));
+    const project = await harness.app.createSeedProject('usr_owner', projectInput('follow-project'));
     expect(await harness.app.isFollowingProject('usr_reader', project.id)).toBe(false);
     await harness.app.followProject('usr_reader', project.id);
     expect(await harness.app.isFollowingProject('usr_reader', project.id)).toBe(true);

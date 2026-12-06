@@ -31,7 +31,7 @@ async function trio() {
     displayName: 'Out',
     password,
   });
-  const project = await app.createProject(owner.id, {
+  const project = await app.createSeedProject(owner.id, {
     name: 'Pub',
     slug: 'pub-proj',
     tagline: 't',
@@ -72,7 +72,7 @@ describe('membership', () => {
 
   it('creates, joins, revokes, and expires join links; rejects PRIVATE creation', async () => {
     const { app, owner, member, outsider } = await trio();
-    const unlisted = await app.createProject(owner.id, {
+    const unlisted = await app.createSeedProject(owner.id, {
       name: 'Hidden',
       slug: 'hidden-proj',
       tagline: 't',
@@ -122,7 +122,7 @@ describe('membership', () => {
     });
     vi.useRealTimers();
 
-    const privateProject = await app.createProject(owner.id, {
+    const privateProject = await app.createSeedProject(owner.id, {
       name: 'Priv',
       slug: 'priv-proj',
       tagline: 't',
@@ -275,7 +275,7 @@ describe('membership', () => {
       });
       owners.push(nextOwner);
       projects.push(
-        await app.createProject(nextOwner.id, {
+        await app.createSeedProject(nextOwner.id, {
           name: `Project ${suffix}`,
           slug: `active-role-${suffix}`,
           tagline: 't',
@@ -382,7 +382,7 @@ describe('membership', () => {
 
   it('stops dead invites from addressing joinCommunity on both visibilities', async () => {
     const { app, owner, member, outsider } = await trio();
-    const unlisted = await app.createProject(owner.id, {
+    const unlisted = await app.createSeedProject(owner.id, {
       name: 'Shy',
       slug: 'shy-proj',
       tagline: 't',
@@ -390,7 +390,7 @@ describe('membership', () => {
       visibility: 'UNLISTED',
       kind: 'OPEN_SOURCE',
     });
-    const privateProject = await app.createProject(owner.id, {
+    const privateProject = await app.createSeedProject(owner.id, {
       name: 'Sealed',
       slug: 'sealed-proj',
       tagline: 't',
@@ -433,7 +433,7 @@ describe('membership', () => {
 
   it('lets a join-link holder request to join an UNLISTED project', async () => {
     const { app, owner, outsider } = await trio();
-    const unlisted = await app.createProject(owner.id, {
+    const unlisted = await app.createSeedProject(owner.id, {
       name: 'Quiet',
       slug: 'quiet-proj',
       tagline: 't',
@@ -472,7 +472,7 @@ describe('membership', () => {
     const ownerSession = await app.signIn(owner.email, password);
     await app.reauthenticate(ownerSession.token, password);
     for (const status of ['DRAFT', 'PAUSED', 'ARCHIVED'] as const) {
-      const project = await app.createProject(owner.id, {
+      const project = await app.createSeedProject(owner.id, {
         name: `${status} admission`,
         slug: `${status.toLowerCase()}-admission`,
         tagline: 't',
@@ -586,7 +586,7 @@ describe('membership', () => {
       (request) => request.id === inviteRequest.id,
     )).toMatchObject({ status: 'APPROVED', decidedByUserId: member.id });
 
-    const unlisted = await app.createProject(owner.id, {
+    const unlisted = await app.createSeedProject(owner.id, {
       name: 'Link admission',
       slug: 'link-admission',
       tagline: 't',

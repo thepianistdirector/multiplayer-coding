@@ -9,7 +9,7 @@ import { filterSavedTasks, readTaskFilters } from '../lib/task-filters';
 
 const fields = {title:'Frozen objective',goal:'The agreed objective',body:'The complete **immutable** instructions',acceptanceCriteria:['The exact acceptance criterion'],repositoryId:'repo-saved',baseSha:'base-commit',allowedPaths:['src/help'],prohibitedPaths:['src/billing'],requiredCommands:['pnpm test:help'],networkPolicy:'none' as const,secretScope:['local-scope-reference'],maxExecutionPermissions:['read_workspace'],expectedArtifactType:'draft_pull_request' as const};
 const summary = {state:'SUBMITTED' as const,publicationId:'pub-1',reviewStatus:'PENDING' as const,reviewEvidenceKind:null,snapshotHash:'hash',roadmapPosition:1,dependsOnTaskIds:[]};
-const publication={id:'pub-1',projectId:'project-1',proposalId:'poll-1',optionKey:'build',status:'SUBMITTED',request:{requestId:'req-1',snapshotHash:'hash',snapshot:{tasks:[{taskId:'task-1',revision:3,revisionId:'rev-3',fields,modelRequirement:{allowed:[{provider:'openai',model:'fixture-model',minEffort:'high'}],note:'Frozen model note'},dependsOnTaskIds:[]},{taskId:'task-2',revision:1,revisionId:'rev-1',fields:{...fields,title:'Second frozen task'},modelRequirement:null,dependsOnTaskIds:['task-1']}]}},review:{requestId:'req-1',snapshotHash:'hash',scope:'TEXTUAL_PREPUBLICATION_REVIEW',status:'PENDING',reason:'disabled'}} as TaskPublication;
+const publication={id:'pub-1',projectId:'project-1',proposalId:'poll-1',optionKey:'build',status:'SUBMITTED',request:{requestId:'req-1',snapshotHash:'hash',snapshot:{schemaVersion:1,projectId:'project-1',approval:{proposalId:'poll-1',proposalRevision:1,optionKey:'build',title:'Build',body:'Approved plan'},tasks:[{taskId:'task-1',revision:3,revisionId:'rev-3',fields,modelRequirement:{allowed:[{provider:'openai',model:'fixture-model',minEffort:'high'}],note:'Frozen model note'},dependsOnTaskIds:[]},{taskId:'task-2',revision:1,revisionId:'rev-1',fields:{...fields,title:'Second frozen task'},modelRequirement:null,dependsOnTaskIds:['task-1']}]}},review:{requestId:'req-1',snapshotHash:'hash',scope:'TEXTUAL_PREPUBLICATION_REVIEW',status:'PENDING',reason:'disabled'}} as TaskPublication;
 
 describe('ordinary publication UI recovery',()=>{
  beforeAll(()=>vi.stubGlobal('React',React));afterAll(()=>vi.unstubAllGlobals());
@@ -27,8 +27,13 @@ describe('ordinary publication UI recovery',()=>{
  it('describes unpublished Backlog briefs without inviting a claim',()=>{
   const project={id:'project-1',name:'Project',slug:'project',license:null} as Project;
   const task={id:'task-1',title:fields.title,revision:1,status:'BACKLOG',fields,modelRequirement:null} as SavedTask;
-  for(const state of ['DRAFT','SUBMITTED'] as const){const html=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state}}));expect(html).toContain('Claims open after review and approval publish this task.');expect(html).not.toContain('Claim it in the workspace');}
-  const legacy=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state:'LEGACY_UNREVIEWED'}}));expect(legacy).toContain('Claim it in the workspace');
+  for(const state of ['DRAFT','SUBMITTED'] as const){const html=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state}}));expect(html).toContain('Claims open after publication.');
+   // The unpublished brief keeps its notice and workspace link but never invites the impossible claim.
+   expect(html).not.toContain('Claim this task');expect(html).not.toMatch(/to claim it\./);expect(html).toContain('to follow publication.');}
+  const legacy=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state:'LEGACY_UNREVIEWED'}}));expect(legacy).not.toContain('Claims open after publication.');
+  // A published or legacy Backlog task still shows the claim step, so the gate is publication-aware, not removed.
+  expect(legacy).toContain('Claim this task');
+  const published=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state:'PUBLISHED'}}));expect(published).toContain('Claim this task');
  });
  it('shows saved dependencies and roadmap order in the public task facts without inventing a wave',()=>{
   const project={id:'project-1',name:'Project',slug:'project'} as Project;
@@ -39,7 +44,7 @@ describe('ordinary publication UI recovery',()=>{
   expect(facts).toContain('<dt>Prerequisites</dt><dd><ul');
   expect(facts).toContain('task-1');
   expect(facts).not.toContain('Not configured');
-  expect(facts).toContain('Unassigned');
+  expect(facts).toContain('<dt>Wave</dt><dd data-empty="true">None</dd>');
  });
  it('renders every immutable task instruction and dependency for voters without edit, claim, or unpublished-task links',()=>{
   const html=renderToStaticMarkup(createElement(TaskPublicationPlan,{publication,optionLabel:'Build this plan'}));

@@ -1,5 +1,7 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
+
 import { executeSimulatedRun } from '@multiplayer/runner-protocol';
 import { requireActor } from '../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
@@ -16,6 +18,8 @@ export async function cancelRun(formData: FormData): Promise<void> {
     await app.cancelRun(user.id, runId);
   });
   await saveApp(app);
+  revalidatePath(`/p/${slug}/runs/${runId}`);
+  revalidatePath(`/p/${slug}/runs`);
 }
 
 export async function startSim(formData: FormData): Promise<void> {
@@ -34,9 +38,6 @@ export async function startSim(formData: FormData): Promise<void> {
         manifest: manifest.manifest,
         digest: manifest.digest,
       });
-    } else if (run.status === 'LEASED' || run.status === 'STARTING' || run.status === 'RUNNING') {
-      await app.markRunRunning(run.id);
-      await app.completeSimulatedRun(run.id);
     }
   });
   await saveApp(app);

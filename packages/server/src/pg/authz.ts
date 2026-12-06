@@ -220,6 +220,8 @@ export function mapOrganization(row: Record<string, unknown>): Organization {
     id: asText(row.id, 'id'),
     slug: asText(row.slug, 'slug'),
     name: asText(row.name, 'name'),
+    description: row.description == null ? '' : asText(row.description, 'description'),
+    websiteUrl: row.website_url == null ? null : asText(row.website_url, 'websiteUrl'),
     billingAccountId: asText(row.billing_account_id, 'billingAccountId'),
     createdAt: asEpoch(row.created_at),
   };
@@ -291,6 +293,23 @@ export async function loadUser(
   const row = result.rows[0] as Record<string, unknown> | undefined;
   if (!row) throw new DomainError('NOT_FOUND', 'User not found');
   return mapUser(row);
+}
+
+/** Only columns returned by the existing public profile lookup are used for member links. */
+export async function loadPublicProfileSummaries(
+  tx: PoolClient,
+  ids: string[],
+): Promise<Map<string, { displayName: string; username: string | null }>> {
+  const profiles = new Map<string, { displayName: string; username: string | null }>();
+  if (ids.length === 0) return profiles;
+  const result = await tx.query<{ id: string; display_name: string; username: string | null }>(
+    'SELECT id, username, display_name FROM lookup_public_profiles($1::text[])',
+    [ids],
+  );
+  for (const row of result.rows) {
+    profiles.set(row.id, { displayName: row.display_name, username: row.username || null });
+  }
+  return profiles;
 }
 
 export async function loadPublicProfiles(

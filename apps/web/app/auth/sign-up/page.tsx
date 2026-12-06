@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AuthShell, readAuthMode } from '../../../components/tanduna/AuthShell';
 import { AuthSignUpForm } from '../../../components/tanduna/AuthSignUpForm';
-import { afterAuthDestination, authReturnEntry, conversationReturnPath } from '../../../lib/auth-return';
+import { afterAuthDestination, authReturnEntry, authReturnPath } from '../../../lib/auth-return';
 import { cancelConversationReturn } from '../sign-in/actions';
 import { currentActor } from '../../../lib/actor';
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SignUpPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
-  const next = conversationReturnPath((await searchParams).next);
+  const next = authReturnPath((await searchParams).next);
   const mode = readAuthMode();
   const user = await currentActor();
 
@@ -34,7 +34,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
           ) : (
             <>
               <Link href={afterAuthDestination(user, next)} className="td-btn td-btn-hero">
-                {next ? 'Return to conversation' : 'Open your home'}
+                {next ? 'Continue' : 'Open your home'}
               </Link>
               <Link href={authReturnEntry('/auth/onboarding', next)} className="td-btn td-btn-lg">
                 First steps
@@ -74,7 +74,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
         </p>
       }
     >
-      {next ? <div className="td-notice mb-5"><p>After confirmation and username setup, return to this conversation. <Link href={next}>View conversation</Link></p><form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form></div> : null}
+      {next ? <div className="td-notice mb-5"><p>Continue after confirming your account and username. <Link href={next}>Back</Link></p><form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form></div> : null}
       <AuthSignUpForm nextPath={next} />
     </AuthShell>
   );

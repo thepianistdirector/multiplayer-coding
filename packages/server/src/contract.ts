@@ -1,10 +1,24 @@
+import type { ProjectNeedsQuery, PublicProjectNeedsQuery, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput, NeedPage, ProjectNeedView, PublicProjectNeedView } from './project-needs.js';
+import type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
+import type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
+import type { ScopedChannelMetadata, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
+import type { ProjectProgress, ConfirmProjectProgressBaselineResult } from './project-progress.js';
+import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, TaskQuestionView, TaskQuestionDecisionView, QuestionPage, QuestionPageQuery } from './task-questions.js';
+import type { ContactEmailService } from './contact-email.js';
+import type { FeedbackInput, FeedbackContext, FeedbackResult } from './feedback.js';
+import type { OrganizationDetailsPatch } from './organization-details.js';
+import type { ProfileDetailsPatch } from './profile-details.js';
+import type { ChannelConversationPage, ChannelConversationQuery } from './channel-conversation.js';
+import type { TaskPlanningRequirements, TaskPlanningCompleteness } from './task-planning-requirements.js';
+import type { CreateStagedProjectMediaInput, ProjectMedia, ProjectMediaSelection, StagedProjectMedia, UpdateProjectMediaInput } from './project-media.js';
 import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionResult, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';
 import type { TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
-import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from './task-publication-plans.js';
+import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
 import type { SupersedeLegacyTaskInput } from './task-supersession.js';
+import type { CreateProjectFields } from './project-create.js';
 import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublication } from './task-publication-types.js';
 import type { BillingEvent } from '@multiplayer/billing';
 import type {
@@ -34,6 +48,7 @@ import type {
   JamTeam,
   JamTrack,
   Notification,
+  Message,
   Organization,
   JoinRequest,
   Project,
@@ -105,6 +120,7 @@ export interface ViewerContext {
  */
 export interface TrustedSeeding {
   createSeedUser(input: SeedUserInput): Promise<User>;
+  createSeedProject(actorId: string, input: CreateProjectFields): Promise<Project>;
 }
 
 /**
@@ -118,11 +134,56 @@ export interface MemorySnapshot {
 }
 
 export interface AppContract {
-  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null): Promise<{ authorizationUrl: string; expiresAt: number }>;
+  createTaskQuestion(
+    actorId: string,
+    projectSlug: string,
+    input: CreateTaskQuestionInput,
+  ): Promise<TaskQuestionView>;
+  getTaskQuestion(
+    projectSlug: string,
+    questionId: string,
+    viewerId: string | null,
+  ): Promise<TaskQuestionView>;
+  listTaskQuestions(
+    projectSlug: string,
+    taskId: string,
+    viewerId: string | null,
+    query?: QuestionPageQuery,
+  ): Promise<QuestionPage<TaskQuestionView>>;
+  recordTaskQuestionDecision(
+    actorId: string,
+    projectSlug: string,
+    questionId: string,
+    input: RecordTaskQuestionDecisionInput,
+  ): Promise<{ recorded: TaskQuestionDecisionView; question: TaskQuestionView }>;
+  listTaskQuestionDecisions(
+    projectSlug: string,
+    questionId: string,
+    viewerId: string | null,
+    query?: QuestionPageQuery,
+  ): Promise<QuestionPage<TaskQuestionDecisionView>>;
+
+  /** Trusted host-only webhook service; never expose through unsigned user or MCP transport. */
+  contactEmail?: ContactEmailService | undefined;
+  feedbackAvailable(): boolean;
+  /** Host must derive context from its trusted proxy boundary, never request JSON. */
+  submitFeedback(input: FeedbackInput, context: FeedbackContext): Promise<FeedbackResult>;
+  getFeedbackStatus(nonce: string): Promise<FeedbackResult>;
+
+  createStagedProjectMedia(actorId: string, input: CreateStagedProjectMediaInput): Promise<StagedProjectMedia>;
+  listStagedProjectMedia(actorId: string): Promise<StagedProjectMedia[]>;
+  listProjectMedia(slug: string, viewerId: string | null): Promise<ProjectMedia[]>;
+  readProjectMedia(id: string, viewerId: string | null): Promise<{ media: ProjectMedia; bytes: Uint8Array } | null>;
+  deleteStagedProjectMedia(actorId: string, id: string): Promise<void>;
+  updateStagedProjectMediaDetails(actorId: string, selections: ProjectMediaSelection[]): Promise<StagedProjectMedia[]>;
+  updateProjectMedia(actorId: string, slug: string, input: UpdateProjectMediaInput): Promise<ProjectMedia[]>;
+
+  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null, purpose?: 'identity' | 'project_creation' | 'project_connection'): Promise<{ authorizationUrl: string; expiresAt: number }>;
   completeGitHubRepositoryConnection(actorId: string, input: { state: string; code: string; signal?: AbortSignal }): Promise<GitHubConnectionCompletion>;
-  cancelGitHubRepositoryConnection(actorId: string, state: string): Promise<{ connectionId: string; projectSlug: string | null }>;
+  cancelGitHubRepositoryConnection(actorId: string, state: string): Promise<{ connectionId: string; projectSlug: string | null; purpose: 'identity' | 'project_creation' | 'project_connection' }>;
   getSourceControlIdentity(actorId: string): Promise<SourceControlIdentityRecord | null>;
-  listGitHubRepositoryCandidates(actorId: string, projectSlug: string): Promise<GitHubRepositoryCandidateRecord[]>;
+  listGitHubRepositoryCandidates(actorId: string, projectSlug?: string | null): Promise<GitHubRepositoryCandidateRecord[]>;
+  verifyGitHubRepositoryCandidate(actorId: string, candidateId: string): Promise<GitHubRepositoryCandidateRecord>;
   connectGitHubRepository(actorId: string, input: { projectSlug: string; candidateId: string }): Promise<ProjectRepositoryConnection>;
   getProjectRepositoryConnection(projectSlug: string, viewerId: string | null): Promise<ProjectRepositoryConnection | null>;
 
@@ -134,6 +195,7 @@ export interface AppContract {
   userEntitlements(userId: string, at?: number): Promise<EffectiveEntitlements>;
   projectEntitlements(projectId: string, at?: number): Promise<EffectiveEntitlements>;
   canViewOrganization(orgId: string, userId: string | null): Promise<boolean>;
+  updateOrganizationDetails(actorId: string, slug: string, input: OrganizationDetailsPatch, expected?: OrganizationDetailsPatch): Promise<Organization>;
   getOrganization(slug: string, userId: string | null): Promise<Organization>;
   listOrganizationProjects(orgId: string, userId: string | null): Promise<Project[]>;
   getScopedTask(
@@ -178,6 +240,8 @@ export interface AppContract {
     identity: SupabaseVerifiedIdentity;
     ip?: string | null;
     userAgent?: string | null;
+    /** Trusted caller only: provider password update and identity verification succeeded. */
+    passwordRecovery?: true;
   }): Promise<AuthSessionResult>;
   beginGitHubOAuth(input: {
     redirectTo?: string | null;
@@ -266,20 +330,14 @@ export interface AppContract {
   ): Promise<ProjectMember>;
   removeMember(sessionToken: string, projectId: string, userId: string): Promise<void>;
   createOrganization(userId: string, input: { name: string; slug: string }): Promise<Organization>;
-  createProject(
-    userId: string,
+  createProjectWithRepository(
+    actorId: string,
     input: {
-      name: string;
-      slug: string;
-      tagline: string;
-      descriptionMarkdown: string;
-      visibility: Project['visibility'];
-      kind: Project['kind'];
-      licenseSpdx?: string | null;
-      organizationId?: string | null;
-      category?: string;
+      project: CreateProjectFields;
+      repositoryCandidateId: string;
+      orderedMediaIds?: string[];
     },
-  ): Promise<Project>;
+  ): Promise<{ project: Project; repository: ProjectRepositoryConnection }>;
   followProject(userId: string, projectId: string): Promise<void>;
   unfollowProject(userId: string, projectId: string): Promise<void>;
   isFollowingProject(userId: string, projectId: string): Promise<boolean>;
@@ -318,6 +376,8 @@ export interface AppContract {
   decideProposal(userId: string, proposalId: string, approved: boolean, approvedOptionKey?: string): Promise<Proposal>;
   listTaskReviewMessages(userId: string, query?: TaskReviewMessageQuery): Promise<TaskReviewMessagePage>;
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input?: PublishedTaskPlanRequest): Promise<PublishedTaskPlanPage>;
+  listPublishedTaskPlanHeaders(projectSlug: string, viewerId: string | null, input?: PublishedTaskPlanRequest): Promise<PublishedTaskPlanHeaderPage>;
+  getPublishedTaskPlanTaskPage(projectSlug: string, publicationId: string, viewerId: string | null, input?: PublishedTaskPlanTaskRequest): Promise<PublishedTaskPlanTaskPage>;
   getTaskPublicationCorrectionDraft(actorId: string, slug: string, input: TaskPublicationCorrectionLookup): Promise<TaskPublicationCorrectionResult | null>;
   createTaskPublicationCorrectionDraft(actorId: string, slug: string, input: CreateTaskPublicationCorrectionInput): Promise<TaskPublicationCorrectionResult>;
   getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null>;
@@ -327,6 +387,8 @@ export interface AppContract {
   reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED'): Promise<TaskPublication>;
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
+  setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number): Promise<Task>;
+  getTaskPlanningRequirements(actorId: string, taskId: string): Promise<{ task: Task; completeness: TaskPlanningCompleteness }>;
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number): Promise<Task>;
   supersedeLegacyTask(actorId: string, projectSlug: string, input: SupersedeLegacyTaskInput): Promise<Task>;
   claimTask(userId: string, taskId: string, note?: string | null): Promise<Task>;
@@ -444,13 +506,26 @@ export interface AppContract {
   listPublicJams(): Promise<JamSummary[]>;
   getJamBySlug(jamSlug: string): Promise<JamDetailView>;
   listActorProjects(userId: string): Promise<Project[]>;
+  listActorOrganizations(userId: string): Promise<Array<Pick<Organization, 'id' | 'slug' | 'name'>>>;
   listFollowedPublicProjects(userId: string): Promise<Project[]>;
   listPersonalRunners(userId: string): Promise<RunnerSummary[]>;
-  getPublicProfile(username: string): Promise<PublicProfileView>;
+  getPublicProfile(username: string, expectedUserId?: string): Promise<PublicProfileView>;
+  updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch): Promise<PublicProfileView>;
   loadProjectWorkspace(projectSlug: string, viewerId: string | null): Promise<ProjectWorkspaceView>;
   listProjectHome(projectSlug: string, viewerId: string | null): Promise<ProjectHomeView>;
+  confirmProjectProgressBaseline(actorId: string, projectSlug: string): Promise<ConfirmProjectProgressBaselineResult>;
+  getProjectProgress(projectSlug: string, viewerId: string | null): Promise<ProjectProgress>;
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest): Promise<ProjectTaskPage>;
   listProjectTasks(projectSlug: string, viewerId: string | null): Promise<ProjectTaskListView>;
+  getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null): Promise<ScopedChannelMetadata>;
+  setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean): Promise<MessageReactionState>;
+  readMessageThread(slug:string,threadId:string,viewerId:string|null,query?:MessageThreadQuery):Promise<MessageThreadPage>;
+  postThreadReply(actorId:string,slug:string,threadId:string,body:string,nonce:string):Promise<Message>;
+  setThreadSubscription(actorId:string,slug:string,threadId:string,active:boolean):Promise<MessageThreadSummary>;
+  readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery): Promise<ChannelHistoryPage>;
+  advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string): Promise<ChannelReadState>;
+  listChannelUnread(slug: string, viewerId: string | null): Promise<ChannelUnreadList>;
+  readChannelConversation(projectSlug: string, channelId: string, viewerId: string | null, query?: ChannelConversationQuery): Promise<ChannelConversationPage>;
   getScopedChannel(
     projectSlug: string,
     channelId: string,
@@ -510,6 +585,15 @@ export interface AppContract {
     projectSlug: string,
     viewerId: string | null,
   ): Promise<ProjectOverviewView>;
+  getPublicProjectNeedSummaries(query: import('./project-needs.js').PublicProjectNeedSummariesQuery): Promise<import('./project-needs.js').PublicProjectNeedSummary[]>;
+  getProjectNeed(slug: string, id: string, viewerId: string | null): Promise<ProjectNeedView>;
+  findCreatedProjectNeed(actorId: string, slug: string, requestKey: string): Promise<ProjectNeedView | null>;
+  publishProjectNeed(actorId: string, slug: string, input: PublishProjectNeedInput): Promise<{ need: ProjectNeedView; created: boolean }>;
+  updateProjectNeed(actorId: string, slug: string, id: string, input: UpdateProjectNeedInput): Promise<ProjectNeedView>;
+  setProjectNeedStatus(actorId: string, slug: string, id: string, input: SetProjectNeedStatusInput): Promise<ProjectNeedView>;
+  listProjectNeeds(slug: string, viewerId: string | null, query?: ProjectNeedsQuery): Promise<NeedPage<ProjectNeedView>>;
+  listPublicProjectNeeds(query?: PublicProjectNeedsQuery): Promise<NeedPage<PublicProjectNeedView>>;
+
   updateProjectCampaignContent(actorId: string, projectSlug: string, input: UpdateProjectCampaignContentInput): Promise<ProjectCampaignContentView>;
   getProjectCampaignContent(
     projectSlug: string,

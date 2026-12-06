@@ -59,7 +59,7 @@ describe('file project campaign content', () => {
     const result = await app.getProjectCampaignContent('field-atlas', null);
 
     expect(result).toEqual({
-      project: project(),
+      project: { ...project(), betaFree: true },
       cover: null,
       links: null,
       storySections: null,
@@ -94,7 +94,7 @@ describe('file project campaign content', () => {
     const result = await resumed.getProjectCampaignContent('field-atlas', null);
 
     expect(result).toEqual({
-      project: project({ coverObjectKey: 'projects/field-atlas/cover.webp' }),
+      project: { ...project({ coverObjectKey: 'projects/field-atlas/cover.webp' }), betaFree: true },
       cover: {
         url: 'https://media.example.test/projects/field-atlas/cover.webp?ttl=3600',
         altText: 'Volunteers marking sites on a field map',

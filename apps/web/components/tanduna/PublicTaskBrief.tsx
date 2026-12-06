@@ -1,13 +1,14 @@
 'use client';
 
 import Link from 'next/link';
+import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
 import { taskWorkStatus } from '../../lib/task-work-status';
 import { TaskSupersessionNotice } from './TaskSupersessionNotice';
 import type { ReactNode } from 'react';
 import type { AppContract, Project } from '@multiplayer/server';
 import type { TaskPrerequisite } from '../../lib/task-prerequisites';
 import { Empty } from './Empty';
-import { TaskPublicationStatus, type TaskPublicationStatusData } from './TaskPublicationStatus';
+import { TaskPublicationStatus, hasPublishedProviderReview, type TaskPublicationStatusData } from './TaskPublicationStatus';
 import { Icon } from './Icon';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
@@ -59,9 +60,13 @@ function CodeList({ values, ordered = false }: { values: readonly string[]; orde
 /**
  * Public detail of one saved task. Renders saved facts only: title, status,
  * revision, objective, work instructions, ordered acceptance criteria, and the
- * repository, scope and validation fields when configured. The one action is
- * the existing Markdown brief download, which always returns the saved data even
- * when the repository is not configured. Nothing here reserves work, starts an
+ * repository, scope and validation fields when configured. The actions are the
+ * existing Markdown brief download, which always returns the saved data even
+ * when the repository is not configured, a Roadmap link to the project's work
+ * plan shown only when the publication is genuinely bound (published, provider
+ * review passed, publication ID and snapshot hash present), and the way back to
+ * the project. The Roadmap link opens the project's current roadmap; it does not
+ * select an older plan for a superseded task. Nothing here reserves work, starts an
  * agent, records a run or certifies the project for token crowdfunding; that
  * needs an open-source license and a public GitHub repository, and neither is
  * read here. Execution, runner and protocol details stay out.
@@ -74,6 +79,9 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
   const projectHref = `/projects/${project.slug}`;
   const briefHref = `/p/${project.slug}/tasks/${task.id}/brief`;
   const membersHref = `/p/${project.slug}/members`;
+  const roadmapHref = `/projects/${project.slug}/roadmap`;
+  // Same gate the status label uses for "Reviewed": state alone is not a binding.
+  const showRoadmap = hasPublishedProviderReview(publication);
   // BACKLOG is the saved planning state; the task vocabulary has no draft value.
   const inBacklog = task.status === 'BACKLOG';
   const unpublished = publication?.state === 'DRAFT' || publication?.state === 'SUBMITTED';
@@ -117,15 +125,16 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
           <a href={briefHref} className="td-btn td-btn-primary td-btn-lg">
             Download Markdown brief
           </a>
+          {showRoadmap ? (
+            <Link href={roadmapHref} prefetch={false} className="td-btn td-btn-ghost td-btn-lg">
+              Roadmap
+            </Link>
+          ) : null}
           <Link href={projectHref} className="td-btn td-btn-ghost td-btn-lg">
             Back to project
           </Link>
         </div>
-        <p className={styles.hint}>
-          {task.supersession ? 'Preserved legacy instructions. This task is superseded and unavailable to claim.' : unpublished ? 'Unpublished task plan. Claims open after review and approval publish this task.' : inBacklog
-            ? 'Backlog task. Claim it in the workspace to coordinate the planned work.'
-            : 'Saved instructions for your agent. Claiming work is a separate step in the workspace.'}
-        </p>
+        {task.supersession ? <p className={styles.hint}>Superseded. Unavailable to claim.</p> : unpublished ? <p className={styles.hint}>Unpublished. Claims open after publication.</p> : null}
       </header>
 
       <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
@@ -159,12 +168,10 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
                 ))}
               </ol>
             ) : (
-              <Empty
-                title="No acceptance criteria saved."
-                body="This revision does not say what done means. Confirm it with a maintainer before starting work."
-              />
+              <Empty title="No acceptance criteria saved." />
             )}
           </section>
+          {task.planningRequirements ? <section aria-labelledby="planning-title"><div className={styles.sectionHead}><h2 id="planning-title">Planning requirements</h2></div><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></section> : null}
         </div>
 
         <aside className={styles.aside} aria-label="Task details">
@@ -173,24 +180,20 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
             {task.supersession ? <p className={styles.hint}>Read the replacement plan above for current planning. This downloaded brief preserves the old instructions.</p> : unpublished || inBacklog ? (
               <ol className={styles.steps}>
                 <li>Read the plan and acceptance criteria.</li>
-                <li>Download the brief and coordinate with a maintainer.</li>
-                <li>
-                  Confirm the repository, scope and readiness before starting implementation.
-                </li>
+                <li>Download the brief.</li>
+                {unpublished ? null : <li><Link href={`/p/${project.slug}/tasks/${task.id}`}>Claim this task</Link> to take it on.</li>}
               </ol>
             ) : (
               <ol className={styles.steps}>
-                <li>Download the brief and give it to the coding agent you already use.</li>
-                <li>Work in the repository the maintainer names, from the saved base commit when there is one.</li>
-                <li>
-                  Open a pull request on GitHub for maintainer review.
-                </li>
+                <li>Download the brief and hand it to your coding agent.</li>
+                <li>Work in the named repository from the saved base commit.</li>
+                <li>Open a pull request for review.</li>
               </ol>
             )}
             <p className={styles.fine}>
-              Declared license: <b>{licenseLabel(project.licenseSpdx)}</b>. Confirm the repository’s license before contributing.
+              License: <b>{licenseLabel(project.licenseSpdx)}</b>
             </p>
-            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open task workspace</Link>{task.supersession ? ' to read the preserved details.' : unpublished ? ' to follow publication.' : ' to claim or release work.'}</p>
+            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open in the workspace</Link>{task.supersession ? '.' : unpublished ? ' to follow publication.' : task.claim ? '.' : ' to claim it.'}</p>
           </section>
 
           <section className={styles.group} aria-labelledby="task-title">
@@ -200,7 +203,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
                 <code className={styles.mono}>{task.id}</code>
               </Fact>
               <Fact label="Wave" empty={!publication?.wave}>
-                {publication?.wave ? `${publication.wave.position}. ${publication.wave.name}` : 'Unassigned — no wave was recorded.'}
+                {publication?.wave ? `${publication.wave.position}. ${publication.wave.name}` : 'None'}
               </Fact>
               {publication?.roadmapPosition != null ? (
                 <Fact label="Roadmap position">{publication.roadmapPosition}</Fact>
@@ -227,12 +230,12 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
                 {savedValue(fields.baseSha)}
               </Fact>
             </dl>
-            <div className={styles.notice}>
+            {!task.planningSourceEvidence?.repository ? <div className={styles.notice}>
               <Icon name="info" size={14} />
               <p>
-                The task does not include a repository URL. Confirm the location with a <Link href={membersHref}>maintainer</Link> before starting.
+                No repository URL saved. Ask a <Link href={membersHref}>maintainer</Link>.
               </p>
-            </div>
+            </div> : <p className={styles.hint}>See the saved source observation in Planning requirements.</p>}
           </section>
 
           <section className={styles.group} aria-labelledby="scope-title">

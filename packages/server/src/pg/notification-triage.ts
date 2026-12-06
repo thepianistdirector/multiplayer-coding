@@ -14,7 +14,7 @@ import type { PgContext } from './client.js';
 import { withActor } from './client.js';
 
 const NOTIFICATION_COLUMNS = `
-  id, user_id, title, body, read, category, target_url, read_at, archived_at, created_at
+  id, user_id, title, body, read, category, target_url, read_at, archived_at, created_at, reply_message_id, mention_message_id
 `;
 
 export function mapNotification(row: Record<string, unknown>): InboxNotification {
@@ -36,6 +36,8 @@ export function mapNotification(row: Record<string, unknown>): InboxNotification
     body: asText(row.body, 'body'),
     read: row.read,
     category,
+    ...(row.mention_message_id ? {mentionMessageId:asTextOrNull(row.mention_message_id,'mentionMessageId')} : {}),
+    ...(row.reply_message_id ? {replyMessageId:asTextOrNull(row.reply_message_id,'replyMessageId')} : {}),
     targetUrl: asTextOrNull(row.target_url, 'targetUrl'),
     readAt: asEpochOrNull(row.read_at),
     archivedAt: asEpochOrNull(row.archived_at),

@@ -1,0 +1,165 @@
+import { DomainError } from '@multiplayer/domain';
+import type {
+  ProjectProgressBaseline,
+  ConfirmProjectProgressBaselineResult,
+  ProjectProgress,
+  TaskProgressCounts,
+  PublicationProgress,
+} from '../project-progress.js';
+import { addTaskProgress, emptyPublicationProgress } from '../project-progress.js';
+import { loadVisibleProjectBySlug } from './authz.js';
+import { withActor, type PgContext, type PoolClient, type Pool } from './client.js';
+
+/** One coherent snapshot for counts and separately bounded current task metadata. */
+export async function withProgressSnapshot<T>(
+  pool: Pool,
+  viewerId: string | null,
+  operation: (tx: PoolClient) => Promise<T>,
+): Promise<T> {
+  const tx = await pool.connect();
+  try {
+    await tx.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await tx.query("SELECT set_config('app.user_id',$1,true)", [viewerId ?? '']);
+    const result = await operation(tx);
+    await tx.query('COMMIT');
+    return result;
+  } catch (error) {
+    await tx.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    tx.release();
+  }
+}
+
+/** The same actual provider-pass binding as published-plan reads. */
+export const publishedProgressPredicate = `p.status = 'PUBLISHED' AND p.published_at IS NOT NULL
+  AND p.review->>'status' = 'PASSED' AND p.review->'evidence'->>'kind' = 'provider'
+  AND p.review->>'scope' = 'TEXTUAL_PREPUBLICATION_REVIEW'
+  AND p.review->>'requestId' = p.request->>'requestId'
+  AND p.review->>'snapshotHash' = p.request->>'snapshotHash'
+  AND p.request->'snapshot'->>'projectId' = p.project_id`;
+
+/** Expand each selected frozen plan once inside PostgreSQL; transfer no task bodies.
+ * The canonical entry prevents historical snapshots from contributing a task twice.
+ * DISTINCT ON also bounds malformed duplicate historical items to one current identity.
+ */
+const currentTasks = `selected_publications AS MATERIALIZED (
+  SELECT p.id,p.project_id,p.request FROM task_publications p
+  WHERE p.project_id=$1 AND ${publishedProgressPredicate} AND ($2::text[] IS NULL OR p.id=ANY($2))
+), frozen AS MATERIALIZED (
+  SELECT p.id AS publication_id,p.project_id,d.item->>'taskId' AS task_id,d.ordinality,
+    CASE WHEN p.request->'snapshot'->>'schemaVersion' IN ('2','3') THEN d.item->>'waveId' END AS wave_id
+  FROM selected_publications p
+  CROSS JOIN LATERAL jsonb_array_elements(p.request->'snapshot'->'tasks') WITH ORDINALITY d(item,ordinality)
+), current_tasks AS (
+  SELECT DISTINCT ON(t.id) t.id,f.publication_id,f.wave_id,t.status,t.supersession
+  FROM frozen f JOIN task_publication_entries e ON e.task_id=f.task_id AND e.project_id=f.project_id
+    AND e.publication_id=f.publication_id AND e.state='PUBLISHED'
+  JOIN tasks t ON t.id=e.task_id AND t.project_id=e.project_id
+  ORDER BY t.id,f.ordinality
+)`;
+const counts = `count(*) FILTER(WHERE status<>'CANCELLED' AND (supersession IS NULL OR supersession='null'::jsonb)) AS total,
+ count(*) FILTER(WHERE status='DONE' AND (supersession IS NULL OR supersession='null'::jsonb)) AS done,
+ count(*) FILTER(WHERE status IN ('CLAIMED','IN_PROGRESS','IN_REVIEW') AND (supersession IS NULL OR supersession='null'::jsonb)) AS active,
+ count(*) FILTER(WHERE status='BLOCKED' AND (supersession IS NULL OR supersession='null'::jsonb)) AS blocked,
+ count(*) FILTER(WHERE status='CANCELLED' OR (supersession IS NOT NULL AND supersession<>'null'::jsonb)) AS cancelled`;
+function mapCounts(row: Record<string, unknown>): TaskProgressCounts {
+  return {
+    total: Number(row.total),
+    done: Number(row.done),
+    active: Number(row.active),
+    blocked: Number(row.blocked),
+    cancelled: Number(row.cancelled),
+  };
+}
+/** One grouping query for a bounded header page (or selected task-page header). */
+export async function loadPublicationProgress(
+  tx: PoolClient,
+  projectId: string,
+  ids: string[],
+): Promise<Map<string, PublicationProgress>> {
+  const result = new Map<string, PublicationProgress>();
+  if (!ids.length) return result;
+  const rows = await tx.query(
+    `WITH ${currentTasks} SELECT publication_id,wave_id,${counts}
+    FROM current_tasks GROUP BY publication_id,wave_id`,
+    [projectId, ids],
+  );
+  for (const row of rows.rows) {
+    let plan = result.get(row.publication_id);
+    if (!plan) {
+      plan = emptyPublicationProgress();
+      result.set(row.publication_id, plan);
+    }
+    const group = mapCounts(row);
+    addTaskProgress(plan.progress, group);
+    if (row.wave_id === null) plan.unassignedProgress = group;
+    else plan.waves.set(row.wave_id, group);
+  }
+  return result;
+}
+export function getProjectProgress(
+  ctx: PgContext,
+  slug: string,
+  viewerId: string | null,
+): Promise<ProjectProgress> {
+  return withProgressSnapshot(ctx.pool, viewerId, async (tx) => {
+    const project = await loadVisibleProjectBySlug(tx, slug, viewerId);
+    const rows = await tx.query(
+      `WITH ${currentTasks}, groups AS (
+      SELECT publication_id,wave_id,${counts} FROM current_tasks GROUP BY publication_id,wave_id
+    ) SELECT COALESCE(sum(total),0) AS total,COALESCE(sum(done),0) AS done,
+      COALESCE(sum(active),0) AS active,COALESCE(sum(blocked),0) AS blocked,COALESCE(sum(cancelled),0) AS cancelled,
+      count(*) FILTER(WHERE wave_id IS NOT NULL AND total>0) AS wave_total,
+      count(*) FILTER(WHERE wave_id IS NOT NULL AND total>0 AND done=total) AS wave_done FROM groups`,
+      [project.id, null],
+    );
+    const row = rows.rows[0]!;
+    const baseline = await tx.query(
+      'SELECT project_id,task_count,wave_count,confirmed_at FROM project_progress_baselines WHERE project_id=$1',
+      [project.id],
+    );
+    return {
+      project,
+      progress: mapCounts(row),
+      waves: { total: Number(row.wave_total), done: Number(row.wave_done) },
+      originalBaseline: baseline.rows[0] ? mapBaseline(baseline.rows[0]) : null,
+    };
+  });
+}
+
+function mapBaseline(row: Record<string, unknown>): ProjectProgressBaseline {
+  return {
+    projectId: String(row.project_id),
+    taskCount: Number(row.task_count),
+    waveCount: Number(row.wave_count),
+    confirmedAt: Number(row.confirmed_at),
+  };
+}
+export async function confirmProjectProgressBaseline(
+  ctx: PgContext,
+  actorId: string,
+  slug: string,
+): Promise<ConfirmProjectProgressBaselineResult> {
+  try {
+    return await withActor(ctx.pool, actorId, async (tx) => {
+      const result = await tx.query(
+        'SELECT project_id,task_count,wave_count,confirmed_at,created FROM confirm_project_progress_baseline($1)',
+        [slug],
+      );
+      const row = result.rows[0]!;
+      return { baseline: mapBaseline(row), created: row.created === true };
+    });
+  } catch (error) {
+    const code = (error as { code?: string })?.code;
+    if (code === 'P0002') throw new DomainError('NOT_FOUND', 'Published project scope not found');
+    if (code === '42501')
+      throw new DomainError('FORBIDDEN', 'Missing project.configure capability');
+    if (code === 'P0001')
+      throw new DomainError(
+        'INVALID_STATE',
+        'Publish at least one current task before confirming the original baseline',
+      );
+    throw error;
+  }
+}

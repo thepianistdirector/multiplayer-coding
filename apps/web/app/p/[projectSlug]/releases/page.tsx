@@ -30,7 +30,6 @@ export default async function ReleasesPage({ params }: { params: Promise<{ proje
           <div className="mt-6">
             <Empty
               title="No releases yet."
-              body="Published versions appear here."
             />
           </div>
         )}

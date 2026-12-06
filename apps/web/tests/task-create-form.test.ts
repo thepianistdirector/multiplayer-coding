@@ -52,7 +52,7 @@ test('task creation rejects oversize input without truncating the draft', () => 
 test('created task and downloaded brief retain the entered acceptance criteria with the existing Ready status', async () => {
   const app = new MultiplayerApp();
   await app.createSeedUser({ id: 'usr_task_author', email: 'task-author@local.test', username: 'task_author', displayName: 'Task author', password: 'fixture-password' });
-  const project = await app.createProject('usr_task_author', { slug: 'task-authoring', name: 'Task authoring', tagline: 'Write tasks', descriptionMarkdown: '', kind: 'OPEN_SOURCE', visibility: 'PUBLIC' });
+  const project = await app.createSeedProject('usr_task_author', { slug: 'task-authoring', name: 'Task authoring', tagline: 'Write tasks', descriptionMarkdown: '', kind: 'OPEN_SOURCE', visibility: 'PUBLIC' });
   const result = validateTaskCreateValues(values);
   if (!result.ok) throw new Error('Expected valid input');
   const task = await app.createTask('usr_task_author', project.id, result.fields);

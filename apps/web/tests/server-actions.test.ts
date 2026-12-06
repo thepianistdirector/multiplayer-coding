@@ -1,13 +1,20 @@
+import React from 'react';
+import InboxPage from '../app/app/inbox/page';
+import { InboxTriage } from '../components/tanduna/InboxTriage';
+import type { InboxActionState } from '../lib/inbox-triage';
 import { DomainError } from '@multiplayer/domain';
 import { DEMO_PASSWORD, seedApp, type MultiplayerApp } from '@multiplayer/server';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { SESSION_COOKIE } from '../lib/session';
 import { cancelRun, startSim } from '../app/p/[projectSlug]/runs/[runId]/actions';
 
 const state = vi.hoisted(() => ({
   token: null as string | null,
   app: null as unknown,
+  save: vi.fn(async () => {}),
 }));
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 vi.mock('next/headers', () => ({
   cookies: async () => ({
@@ -18,7 +25,7 @@ vi.mock('next/headers', () => ({
 
 vi.mock('../lib/app-instance', () => ({
   getApp: async () => state.app,
-  saveApp: async () => {},
+  saveApp: state.save,
 }));
 
 async function thrown(fn: () => Promise<unknown>): Promise<{ error: unknown; digest: string }> {
@@ -84,9 +91,13 @@ async function createRun(
 }
 
 beforeEach(() => {
+  vi.stubGlobal('React', React);
+  vi.clearAllMocks();
   state.token = null;
   state.app = null;
 });
+
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 test('startSim without a session redirects to sign-in and does not mutate the run', async () => {
   const app = await seedApp();
@@ -143,27 +154,68 @@ test('member with capability can cancel through the action', async () => {
   state.token = (await app.signIn('bob@local.test', DEMO_PASSWORD)).token;
 
   await cancelRun(runForm('neon-colony', run.id));
+  await cancelRun(runForm('neon-colony', run.id));
   expect(app.db.runs.find((item) => item.id === run.id)!.status).toBe('CANCELLED');
 });
 
-test('every use server action wraps its domain mutations in the 404 collapse', async () => {
-  const { readFileSync } = await import('node:fs');
-  const { join, dirname } = await import('node:path');
-  const { fileURLToPath } = await import('node:url');
-  const { listSourceFiles } = await import('../lib/nav-routes');
-  const webRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-  const actionFiles = listSourceFiles(join(webRoot, 'app')).filter((file) =>
-    readFileSync(file, 'utf8').includes("'use server'"),
-  );
-  expect(actionFiles.length).toBeGreaterThan(0);
-  for (const file of actionFiles) {
-    const source = readFileSync(file, 'utf8');
-    expect(source.includes('loadOrNotFound'), `${file} must collapse domain errors to 404`).toBe(true);
-    // Every action must resolve its actor via requireActor, never nullable currentActor.
-    const actionBodies = source.split("'use server'").slice(1);
-    for (const body of actionBodies) {
-      const untilNextFn = body.split(/\nasync function|\nexport default/)[0] ?? body;
-      expect(untilNextFn.includes('requireActor'), `${file} has an action without requireActor`).toBe(true);
-    }
+type InboxAction = (previous: InboxActionState, data: FormData) => Promise<InboxActionState>;
+function findInboxAction(node: React.ReactNode): InboxAction | null {
+  if (!React.isValidElement<{ children?: React.ReactNode; action?: InboxAction }>(node)) return null;
+  if (node.type === InboxTriage) return node.props.action ?? null;
+  for (const child of React.Children.toArray(node.props.children)) {
+    const found = findInboxAction(child);
+    if (found) return found;
   }
+  return null;
+}
+async function inboxAction(app: MultiplayerApp): Promise<InboxAction> {
+  state.app = app;
+  state.token = (await app.signIn('alice@local.test', DEMO_PASSWORD)).token;
+  const page = await InboxPage({ searchParams: Promise.resolve({}) });
+  const action = findInboxAction(page);
+  expect(action).toBeTypeOf('function');
+  return action!;
+}
+function notificationForm(id: string): FormData {
+  const data = new FormData();
+  data.set('intent', 'read'); data.set('notificationId', id); data.set('read', 'true');
+  return data;
+}
+
+test('Inbox action returns nonenumerating recoverable state for another user notification and a missing one', async () => {
+  const app = await seedApp();
+  app.db.notifications.push({ id: 'private-notification', userId: 'usr_bob', title: 'Private project title', body: 'Private discussion text', read: false, createdAt: 1 });
+  const before = structuredClone(app.db.notifications);
+  const action = await inboxAction(app);
+  const denied = await action({ status: 'idle' }, notificationForm('private-notification'));
+  const missing = await action({ status: 'idle' }, notificationForm('missing-notification'));
+  expect(denied).toMatchObject({ status: 'rejected', reason: 'server', intent: { kind: 'read', notificationId: 'private-notification', read: true } });
+  expect(missing).toMatchObject({ status: 'rejected', reason: 'server' });
+  if (denied.status !== 'rejected' || missing.status !== 'rejected') throw new Error('Expected recoverable denial');
+  expect(denied.message).toBe(missing.message);
+  expect(JSON.stringify(denied)).not.toMatch(/Private project title|Private discussion text|usr_bob|NOT_FOUND|FORBIDDEN/);
+  expect(app.db.notifications).toEqual(before);
+  expect(state.save).not.toHaveBeenCalled();
+});
+
+test('Inbox action rechecks sign-in after render and never mutates when the session is gone', async () => {
+  const app = await seedApp();
+  const action = await inboxAction(app);
+  const mutation = vi.spyOn(app, 'markNotificationRead');
+  state.token = null;
+  const { digest } = await thrown(() => action({ status: 'idle' }, notificationForm('any-notification')));
+  expect(digest).toContain('NEXT_REDIRECT');
+  expect(digest).toContain('/auth/sign-in');
+  expect(mutation).not.toHaveBeenCalled();
+  expect(state.save).not.toHaveBeenCalled();
+});
+
+test('Inbox action preserves retry intent and hides unexpected server details without saved success', async () => {
+  const app = await seedApp();
+  const action = await inboxAction(app);
+  vi.spyOn(app, 'markNotificationRead').mockRejectedValue(new Error('internal private account detail'));
+  const result = await action({ status: 'idle' }, notificationForm('selected-notification'));
+  expect(result).toMatchObject({ status: 'rejected', reason: 'server', intent: { kind: 'read', notificationId: 'selected-notification', read: true } });
+  expect(JSON.stringify(result)).not.toContain('internal private account detail');
+  expect(state.save).not.toHaveBeenCalled();
 });

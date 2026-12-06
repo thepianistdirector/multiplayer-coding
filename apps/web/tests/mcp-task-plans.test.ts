@@ -62,9 +62,9 @@ const input = { projectSlug: 'mcp-plans', proposalId: 'poll1', expectedRevision:
 
 describe('ordinary MCP poll-bound task plans', () => {
   it('advertises the four explicit lifecycle tools and revision requirements without execution or publication claims', () => {
-    expect(TANDUNA_MCP_TOOLS).toHaveLength(22);
-    expect(TANDUNA_MCP_TOOLS.slice(-4).map((tool) => tool.name)).toEqual(names);
-    const [get, save, submit, list] = TANDUNA_MCP_TOOLS.slice(-4);
+    expect(TANDUNA_MCP_TOOLS).toHaveLength(42);
+    expect(TANDUNA_MCP_TOOLS.filter(tool => names.includes(tool.name)).map((tool) => tool.name)).toEqual(names);
+    const [get, save, submit, list] = TANDUNA_MCP_TOOLS.filter(tool => names.includes(tool.name));
     expect(get!.annotations.readOnlyHint).toBe(true);
     expect(list!.annotations.readOnlyHint).toBe(true);
     expect(save!.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: false, destructiveHint: true });
@@ -96,7 +96,7 @@ describe('ordinary MCP poll-bound task plans', () => {
       displayName: 'Owner',
       password: 'password123',
     });
-    const project = await app.createProject('owner', {
+    const project = await app.createSeedProject('owner', {
       name: 'MCP plans',
       slug: 'mcp-plans',
       tagline: 'Fixture',
@@ -172,7 +172,7 @@ describe('ordinary MCP poll-bound task plans', () => {
           publication: {
             status: 'SUBMITTED',
             review: { status: 'PENDING' },
-            request: { snapshot: { schemaVersion: 2 } },
+            request: { snapshot: { schemaVersion: 3, tasks: expect.arrayContaining([expect.objectContaining({ planningRequirements: null, planningSourceEvidence: null })]) } },
           },
         },
       });
@@ -253,7 +253,7 @@ describe('ordinary MCP poll-bound task plans', () => {
       const save = vi.fn(async () => {});
       const result = await transport(app as unknown as AppContract, save)(name!, args as object);
       expect(result.isError).toBe(true);
-      expect(result.structuredContent).toBeUndefined();
+      expect(result.structuredContent).toMatchObject({ error: { code: 'INVALID_INPUT' } });
       expect(result.content[0].text.length).toBeGreaterThan(0);
       expect(app.getProjectBySlug).not.toHaveBeenCalled();
       expect(app.saveTaskPublicationDraft).not.toHaveBeenCalled();
@@ -302,8 +302,8 @@ describe('ordinary MCP poll-bound task plans', () => {
         throw new Error('Fixture disk unavailable');
       })(name!, args);
       expect(failure.isError).toBe(true);
-      expect(failure.structuredContent).toBeUndefined();
-      expect(failure.content[0].text).toContain('No success was recorded');
+      expect(failure.structuredContent).toMatchObject({ error: { code: 'OUTCOME_UNKNOWN' } });
+      expect(failure.content[0].text).toContain('may already have been saved');
     },
   );
 

@@ -1,3 +1,6 @@
+import { mentionsForMessage } from './message-mentions.js';
+import { getScopedChannelMetadata } from './channel-history-file.js';
+import { parseProfileDetailsPatch } from './profile-details.js';
 import { canReadTaskPublication, getTaskPublicationSummary, publicationForProposal, publicationHasProviderPass, requireProposalPublicationVisible, requireTaskPublicationVisible } from './task-publications.js';
 import {
   DomainError,
@@ -207,13 +210,20 @@ export async function listPersonalRunners(
 export async function getPublicProfile(
   app: MultiplayerApp,
   username: string,
+  expectedUserId?: string,
 ): Promise<PublicProfileView> {
   const user = app.db.users.find((item) => item.username === username);
-  if (!user) throw new DomainError('NOT_FOUND', 'User not found');
+  if (!user || (expectedUserId !== undefined && user.id !== expectedUserId)) {
+    throw new DomainError('NOT_FOUND', 'User not found');
+  }
+  const details = app.db.profileDetails.find(row => row.userId === user.id);
+  const parsed = parseProfileDetailsPatch({ skills: details?.skills ?? [], links: details?.links ?? [] });
   return {
     username: user.username,
     displayName: user.displayName,
     bio: user.bio,
+    skills: parsed.skills!,
+    links: parsed.links!,
     projects: (await app.searchProjects(null)).filter((project) => project.ownerUserId === user.id),
   };
 }
@@ -283,16 +293,13 @@ export async function getScopedChannel(
   channelId: string,
   viewerId: string | null,
 ): Promise<ScopedChannelView> {
-  const project = await app.getPublicProject(projectSlug, viewerId);
-  const channel = app.db.channels.find(
-    (item) => item.id === channelId && item.projectId === project.id,
-  );
-  if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
+  const {project,channel}=await getScopedChannelMetadata(app,projectSlug,channelId,viewerId);
   const messages = app.db.messages
-    .filter((message) => message.channelId === channel.id)
+    .filter((message) => message.projectId === project.id && message.channelId === channel.id && !message.threadRootId && message.deletedAt === null)
     .map((message) => ({
       id: message.id,
       body: message.body,
+      mentions: mentionsForMessage(app.db,message),
       createdAt: message.createdAt,
       authorType: message.authorType,
       authorDisplayName: message.authorUserId
@@ -655,12 +662,15 @@ export async function listOrganizationMembers(
   const org = await app.getOrganization(orgSlug, viewerId);
   const members = app.db.organizationMembers
     .filter((member) => member.organizationId === org.id)
-    .map((member) => ({
-      userId: member.userId,
-      role: member.role,
-      displayName:
-        app.db.users.find((user) => user.id === member.userId)?.displayName ?? member.userId,
-    }));
+    .map((member) => {
+      const profile = app.db.users.find((user) => user.id === member.userId);
+      return {
+        userId: member.userId,
+        role: member.role,
+        displayName: profile?.displayName ?? member.userId,
+        username: profile?.username || null,
+      };
+    });
   return { org, members };
 }
 

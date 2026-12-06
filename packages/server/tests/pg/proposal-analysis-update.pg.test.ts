@@ -118,7 +118,7 @@ describe.skipIf(!PG_ENABLED)('proposal analysis updates pg', () => {
   });
 
   it('round-trips author and maintainer edits, conflicts atomically, and freezes on open', async () => {
-    const project = await harness.app.createProject('usr_owner', projectInput('analysis-update'));
+    const project = await harness.app.createSeedProject('usr_owner', projectInput('analysis-update'));
     await harness.app.joinCommunity('usr_author', project.id);
     await harness.app.joinCommunity('usr_maintainer', project.id);
     await harness.owner.query(

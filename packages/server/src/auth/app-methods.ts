@@ -1,3 +1,5 @@
+import { insertChannelHistoryMember, removeChannelHistoryMember } from '../channel-history-file-state.js';
+import { withTaskPublicationWrite } from '../task-publication-file-persistence.js';
 import { loadConfig } from '@multiplayer/config';
 import {
   assertExternalBuilderQuota,
@@ -477,6 +479,8 @@ export async function completeSupabaseSignIn(
     identity: SupabaseVerifiedIdentity;
     ip?: string | null;
     userAgent?: string | null;
+    /** Trusted caller only: provider password update and identity verification succeeded. */
+    passwordRecovery?: true;
   },
 ): Promise<AuthSessionResult> {
   const wasPresent = app.db.users.some((item) => item.id === supabaseAppUserId(input.identity.subject));
@@ -485,6 +489,16 @@ export async function completeSupabaseSignIn(
     ip: input.ip ?? null,
     userAgent: input.userAgent ?? null,
   });
+  if (input.passwordRecovery === true) {
+    // No await between creating the replacement and retiring every previous family.
+    // Invalid identities fail before this point and leave existing sessions intact.
+    const revokedAt = now();
+    for (const session of app.db.sessions) {
+      if (session.userId === user.id && session.id !== issued.session.id) {
+        revokeSessionFamily(app, session, revokedAt);
+      }
+    }
+  }
   return {
     token: issued.token,
     refreshToken: issued.refreshToken,
@@ -1248,7 +1262,7 @@ export async function joinProjectByLink(
       sponsored: false,
       createdAt: now(),
     };
-    app.db.projectMembers.push(member);
+    insertChannelHistoryMember(app.db, member);
   }
   terminalizePendingJoinRequest(app, project.id, userId, userId);
   return { member: { ...member }, projectSlug: project.slug };
@@ -1378,7 +1392,7 @@ async function decideJoinRequest(
       (item) => item.projectId === request.projectId && item.userId === request.userId,
     );
     if (!existing) {
-      app.db.projectMembers.push({
+      insertChannelHistoryMember(app.db, {
         projectId: request.projectId,
         userId: request.userId,
         role: 'MEMBER',
@@ -1414,6 +1428,7 @@ export async function setMemberRole(
   userId: string,
   role: ProjectRole,
 ): Promise<ProjectMember> {
+  return withTaskPublicationWrite(app, async () => {
   const actor = liveSession(app, sessionToken);
   const project = requireProject(app, projectId);
   await app.requireCap(actor.userId, project, 'project.manage_roles');
@@ -1467,6 +1482,7 @@ export async function setMemberRole(
     completeBuilderAccessTransition(app, actor.userId, projectId, userId);
   }
   return { ...member };
+  });
 }
 
 export async function removeMember(
@@ -1475,6 +1491,7 @@ export async function removeMember(
   projectId: string,
   userId: string,
 ): Promise<void> {
+  return withTaskPublicationWrite(app, async () => {
   const actor = liveSession(app, sessionToken);
   const project = requireProject(app, projectId);
   // Authorization gates run before any membership/owner disclosure so an
@@ -1490,7 +1507,8 @@ export async function removeMember(
   if (project.ownerUserId === userId) {
     throw new DomainError('INVALID_STATE', 'Cannot remove the project owner');
   }
-  app.db.projectMembers.splice(memberIndex, 1);
+  removeChannelHistoryMember(app.db, memberIndex);
+  });
 }
 
 export function isLiveInviteForAccess(

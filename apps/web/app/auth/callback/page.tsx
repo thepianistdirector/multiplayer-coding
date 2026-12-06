@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { authReturnEntry, CONVERSATION_RETURN_COOKIE, conversationReturnPath } from '../../../lib/auth-return';
+import { authReturnEntry, CONVERSATION_RETURN_COOKIE, authReturnPath } from '../../../lib/auth-return';
 import { cancelConversationReturn } from '../sign-in/actions';
 import { AuthCallback } from '../../../components/tanduna/AuthCallback';
 import { AuthShell } from '../../../components/tanduna/AuthShell';
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
  * to establish the session; this page only frames it.
  */
 export default async function CallbackPage() {
-  const next = conversationReturnPath((await cookies()).get(CONVERSATION_RETURN_COOKIE)?.value);
+  const next = authReturnPath((await cookies()).get(CONVERSATION_RETURN_COOKIE)?.value);
   return (
     <AuthShell
       title="Finishing sign-in"

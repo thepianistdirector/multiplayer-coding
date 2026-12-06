@@ -1,8 +1,11 @@
 'use client';
 
+import { usePrehydrationDraft } from './usePrehydrationDraft';
+
 import Link from 'next/link';
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { guardFormAction } from '../../lib/conversation-form';
+import type { ProjectMedia } from '../../lib/project-media-form';
 import {
   projectStoryUncertain,
   STORY_LIMITS,
@@ -10,6 +13,7 @@ import {
   type ProjectStoryContent,
   type ProjectStoryState,
 } from '../../lib/project-story-form';
+import { StoryImagePicker, appendMarkdownBlock } from './StoryImagePicker';
 
 type Section = NonNullable<ProjectStoryContent['storySections']>[number] & {
   key: string;
@@ -55,11 +59,15 @@ export function ProjectStoryForm({
   slug,
   initialContent,
   action,
+  images = [],
 }: {
   slug: string;
   initialContent: ProjectStoryContent;
   action: ProjectStoryAction;
+  /** The project's saved images, offered for placement in the story text. Placement never uploads or removes one. */
+  images?: ProjectMedia[];
 }) {
+  const imagesHref = `/p/${slug}/images`;
   const guarded = useMemo(
     () => guardFormAction(action, (_error, data) => projectStoryUncertain(data)),
     [action],
@@ -86,6 +94,11 @@ export function ProjectStoryForm({
   const [links, setLinks] = useState(() =>
     linksOf(initial, original, 'linkSources' in state ? state.linkSources : undefined),
   );
+  const formId = usePrehydrationDraft(({ data }) => {
+    setDescription(String(data.get('descriptionMarkdown') ?? initial.descriptionMarkdown));
+    setSections((current) => current?.map((row, index) => ({ ...row, heading: String(data.getAll('sectionHeading')[index] ?? row.heading), bodyMarkdown: String(data.getAll('sectionBody')[index] ?? row.bodyMarkdown) })) ?? null);
+    setLinks((current) => current?.map((row, index) => ({ ...row, label: String(data.getAll('linkLabel')[index] ?? row.label), url: String(data.getAll('linkUrl')[index] ?? row.url) })) ?? null);
+  });
   const [intent, setIntent] = useState<'save' | 'reload'>('save');
   const nextKey = useRef(100);
   const notice = useRef<HTMLDivElement>(null);
@@ -123,8 +136,17 @@ export function ProjectStoryForm({
     });
     focus(`story-heading-${target}`);
   };
+  // Same predicate the public page uses: a section counts once it has any heading or body text.
+  // With such sections the public story shows them instead of the description, and the hero and
+  // excerpts take only the first plain paragraph, so an image placed in the description would not
+  // appear. The description picker is offered only while no section is visible.
+  const hasVisibleSections =
+    sections?.some(
+      (section) => section.heading.trim().length > 0 || section.bodyMarkdown.trim().length > 0,
+    ) ?? false;
   return (
     <form
+      id={formId}
       key={responseNumber}
       action={formAction}
       noValidate
@@ -199,6 +221,21 @@ export function ProjectStoryForm({
             onChange={(event) => setDescription(event.currentTarget.value)}
           />
           {feedback('description')}
+          {hasVisibleSections ? (
+            <p className="td-hint">
+              With story sections, the description only introduces the story on the public page.
+              Place images in a section below.
+            </p>
+          ) : (
+            <StoryImagePicker
+              images={images}
+              imagesHref={imagesHref}
+              onInsert={(markdown) => {
+                setDescription((current) => appendMarkdownBlock(current, markdown));
+                focus('story-description');
+              }}
+            />
+          )}
         </div>
         <fieldset id="story-sections" tabIndex={-1} className="grid min-w-0 gap-4">
           <legend className="td-label">Story sections</legend>
@@ -253,6 +290,22 @@ export function ProjectStoryForm({
                   }}
                 />
                 {feedback(`body-${index}`)}
+                <StoryImagePicker
+                  images={images}
+                  imagesHref={imagesHref}
+                  onInsert={(markdown) => {
+                    // Append to this exact section by key; heading, key and source stay as they are.
+                    setSections(
+                      (current) =>
+                        current?.map((row) =>
+                          row.key === section.key
+                            ? { ...row, bodyMarkdown: appendMarkdownBlock(row.bodyMarkdown, markdown) }
+                            : row,
+                        ) ?? null,
+                    );
+                    focus(`story-body-${index}`);
+                  }}
+                />
               </div>
               <div className="flex flex-wrap gap-2">
                 <button
@@ -325,10 +378,7 @@ export function ProjectStoryForm({
         </fieldset>
         <fieldset id="story-links" tabIndex={-1} className="grid min-w-0 gap-4">
           <legend className="td-label">Related links</legend>
-          <p className="td-hint">
-            Link to a website, documentation or other project resources. These links do not connect
-            a GitHub repository.
-          </p>
+          <p className="td-hint">Website, documentation or other project resources.</p>
           {links?.map((link, index) => (
             <div
               key={link.key}

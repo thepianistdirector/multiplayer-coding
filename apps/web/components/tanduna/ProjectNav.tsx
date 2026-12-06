@@ -3,10 +3,12 @@ import { Avatar } from './Avatar';
 import { SidebarHeader, type Viewer } from './Frame';
 import { Icon, type IconName } from './Icon';
 import { NavLink } from './NavLink';
-import { isPublicProject, kindLabel, roleLabel, roleRank, visibilityLabel } from './labels';
+import { ProjectDisclosure } from './ProjectDisclosure';
+import { isPublicProject, kindLabel, plural, roleLabel, roleRank, visibilityLabel } from './labels';
 
 export type ProjectNavProject = { slug: string; name: string; visibility: string; kind: string };
-export type ChannelEntry = { id: string; name: string };
+/** `unreadCount` is the viewer's personal count from the batched backend list; absent or zero shows nothing. */
+export type ChannelEntry = { id: string; name: string; unreadCount?: number };
 export type MemberEntry = { userId: string; displayName: string; role: string; sponsored: boolean };
 export type SwitcherEntry = { slug: string; name: string; visibility: string };
 
@@ -18,28 +20,36 @@ export type SwitcherEntry = { slug: string; name: string; visibility: string };
 export type Section = { label: string; href: string; exact: boolean; icon: IconName };
 export type NavGroup = { label: string | null; items: Section[] };
 
+/** Caption of the secondary group; the same word in the sidebar and the small-screen strip. */
+export const PROJECT_GROUP_LABEL = 'Project';
+
 /**
- * Workspace sections, grouped by what a person is doing: steering, building,
- * or looking after the project. Every href is an existing route.
+ * Workspace sections by job. The first group is primary and uncaptioned: orient
+ * (Overview), decide (Proposals), contribute (Tasks). The second group holds the
+ * records about the project that are consulted rather than worked in; it renders
+ * as a disclosure. Builds and Treasury are reached from the Overview's project
+ * details instead of everyday navigation. Every href is an existing route.
  */
 export function projectGroups(slug: string): NavGroup[] {
   return [
-    { label: null, items: [{ label: 'Overview', href: `/p/${slug}`, exact: true, icon: 'circle-dot' }] },
-    { label: 'Steer', items: [{ label: 'Proposals', href: `/p/${slug}/proposals`, exact: false, icon: 'vote' }] },
     {
-      label: 'Build',
+      label: null,
       items: [
+        { label: 'Overview', href: `/p/${slug}`, exact: true, icon: 'circle-dot' },
+        // Proposals are drafted and compared, not only balloted: the compose glyph reads
+        // better at 16px than the ballot box, which looked like an hourglass. The shared
+        // vote glyph stays on real ballot surfaces only.
+        { label: 'Proposals', href: `/p/${slug}/proposals`, exact: false, icon: 'compose' },
         { label: 'Tasks', href: `/p/${slug}/tasks`, exact: false, icon: 'check' },
-        { label: 'Builds', href: `/p/${slug}/builds`, exact: false, icon: 'bolt' },
-        { label: 'Pulls', href: `/p/${slug}/pulls`, exact: false, icon: 'pull' },
-        { label: 'Releases', href: `/p/${slug}/releases`, exact: false, icon: 'tag' },
       ],
     },
     {
-      label: 'Project',
+      label: PROJECT_GROUP_LABEL,
       items: [
+        { label: 'Needs', href: `/p/${slug}/needs`, exact: false, icon: 'sparkle' },
         { label: 'Members', href: `/p/${slug}/members`, exact: false, icon: 'users' },
-        { label: 'Treasury', href: `/p/${slug}/treasury`, exact: false, icon: 'coins' },
+        { label: 'Pulls', href: `/p/${slug}/pulls`, exact: false, icon: 'pull' },
+        { label: 'Releases', href: `/p/${slug}/releases`, exact: false, icon: 'tag' },
       ],
     },
   ];
@@ -49,21 +59,46 @@ export function projectSections(slug: string): Section[] {
   return projectGroups(slug).flatMap((group) => group.items);
 }
 
-/** The sections with their group captions, as the sidebar and the small-screen menu show them. */
-function SectionLinks({ slug }: { slug: string }) {
+/** The primary three, for callers that show only everyday sections. */
+export function primaryProjectSections(slug: string): Section[] {
+  return projectGroups(slug)[0]?.items ?? [];
+}
+
+/** The secondary records group. */
+export function projectRecordSections(slug: string): Section[] {
+  return projectGroups(slug)[1]?.items ?? [];
+}
+
+function SectionRows({ items }: { items: Section[] }) {
   return (
     <>
-      {projectGroups(slug).map((group, index) => (
-        <div key={group.label ?? index} className="td-nav">
-          {group.label ? <p className="td-nav-caption td-nav-caption-sub">{group.label}</p> : null}
-          {group.items.map((item) => (
-            <NavLink key={item.href} href={item.href} exact={item.exact} className="td-nav-link">
-              <Icon name={item.icon} />
-              <span className="td-nav-label">{item.label}</span>
-            </NavLink>
-          ))}
-        </div>
+      {items.map((item) => (
+        <NavLink key={item.href} href={item.href} exact={item.exact} className="td-nav-link">
+          <Icon name={item.icon} />
+          <span className="td-nav-label">{item.label}</span>
+        </NavLink>
       ))}
+    </>
+  );
+}
+
+/**
+ * The sections as the sidebar and the small-screen menu show them: the primary
+ * three as plain rows, then the records group inside a native disclosure that is
+ * open whenever the current route is inside it.
+ */
+function SectionLinks({ slug }: { slug: string }) {
+  const records = projectRecordSections(slug);
+  return (
+    <>
+      <nav aria-label="Project sections" className="td-nav td-nav-sub">
+        <SectionRows items={primaryProjectSections(slug)} />
+      </nav>
+      <ProjectDisclosure label={PROJECT_GROUP_LABEL} items={records} mode="inline">
+        <nav aria-label={PROJECT_GROUP_LABEL} className="td-nav td-nav-sub">
+          <SectionRows items={records} />
+        </nav>
+      </ProjectDisclosure>
     </>
   );
 }
@@ -75,6 +110,12 @@ function ChannelLinks({ slug, channels }: { slug: string; channels: ChannelEntry
         <NavLink key={channel.id} href={`/p/${slug}/channels/${channel.id}`} className="td-nav-link">
           <Icon name="hash" />
           <span className="td-nav-label">{channel.name}</span>
+          {channel.unreadCount !== undefined && channel.unreadCount > 0 ? (
+            <span className="td-history-nav-count">
+              <span aria-hidden="true">{channel.unreadCount}</span>
+              <span className="sr-only">{plural(channel.unreadCount, 'unread message')}</span>
+            </span>
+          ) : null}
         </NavLink>
       ))}
     </>
@@ -116,9 +157,11 @@ function HelpLinks() {
 }
 
 /**
- * Workspace sidebar for a project: brand row, account items, the project's
- * identity and grouped sections, its channels, the other projects the viewer can
- * open, and help. Compact 28px rows, 13px type, one icon per row.
+ * Workspace sidebar for a project: brand row and account items, the project's
+ * identity, its three primary sections and the records disclosure, its channels,
+ * the other projects the viewer can open (closed until needed), and help.
+ * Compact 28px rows, 13px type, one icon per row. No icon-only controls: Explore
+ * is a row below the brand, and creation lives beside the list it creates into.
  */
 export function ProjectSidebar({
   project,
@@ -138,10 +181,7 @@ export function ProjectSidebar({
   const others = source.filter((item) => item.slug !== project.slug);
   return (
     <>
-      <SidebarHeader
-        viewer={viewer}
-        create={viewer ? { href: `/p/${project.slug}/proposals/new`, label: 'New proposal' } : undefined}
-      />
+      <SidebarHeader viewer={viewer} explore={false} />
       <nav aria-label="Account" className="td-nav">
         {viewer ? (
           <>
@@ -162,9 +202,7 @@ export function ProjectSidebar({
       </nav>
       <div className="td-nav-group">
         <ProjectHead project={project} />
-        <nav aria-label="Project sections" className="td-nav td-nav-sub">
-          <SectionLinks slug={project.slug} />
-        </nav>
+        <SectionLinks slug={project.slug} />
       </div>
       <div className="td-nav-group">
         <p className="td-nav-caption">
@@ -178,26 +216,29 @@ export function ProjectSidebar({
           </nav>
         )}
       </div>
-      <div className="td-nav-group">
-        <p className="td-nav-caption">
-          <span>{own ? 'Your projects' : 'Projects'}</span>
-        </p>
-        {others.length === 0 ? (
-          <p className="td-nav-empty">No other projects visible to you.</p>
-        ) : (
-          <nav aria-label={own ? 'Your other projects' : 'Other projects'} className="td-nav td-nav-sub">
-            {others.map((item) => (
-              <Link key={item.slug} href={`/p/${item.slug}`} className="td-nav-link">
-                <Icon name="box" />
-                <span className="td-nav-label">{item.name}</span>
-                {item.visibility !== 'PUBLIC' ? (
-                  <span className="td-nav-note">{visibilityLabel(item.visibility)}</span>
-                ) : null}
-              </Link>
-            ))}
-          </nav>
-        )}
-      </div>
+      {viewer === null ? null : (
+        <details className="td-nav-details td-nav-group">
+          <summary className="td-nav-caption td-nav-summary">
+            <span>{own ? 'Your projects' : 'Projects'}</span>
+            <Icon name="chevron-down" size={12} />
+          </summary>
+          {others.length === 0 ? (
+            <p className="td-nav-empty">No other projects visible to you.</p>
+          ) : (
+            <nav aria-label={own ? 'Your other projects' : 'Other projects'} className="td-nav td-nav-sub">
+              {others.map((item) => (
+                <Link key={item.slug} href={`/p/${item.slug}`} className="td-nav-link">
+                  <Icon name="box" />
+                  <span className="td-nav-label">{item.name}</span>
+                  {item.visibility !== 'PUBLIC' ? (
+                    <span className="td-nav-note">{visibilityLabel(item.visibility)}</span>
+                  ) : null}
+                </Link>
+              ))}
+            </nav>
+          )}
+        </details>
+      )}
       <HelpLinks />
     </>
   );
@@ -209,9 +250,7 @@ export function ProjectMenuLinks({ project, channels }: { project: ProjectNavPro
     <>
       <div className="td-nav-group">
         <ProjectHead project={project} />
-        <nav aria-label="Project menu" className="td-nav td-nav-sub">
-          <SectionLinks slug={project.slug} />
-        </nav>
+        <SectionLinks slug={project.slug} />
       </div>
       {channels.length > 0 ? (
         <div className="td-nav-group">
@@ -228,25 +267,33 @@ export function ProjectMenuLinks({ project, channels }: { project: ProjectNavPro
 }
 
 /**
- * Horizontal, scrollable section strip for small screens. The workspace layout
- * renders it under the top strip so the current section is visible and the next
- * one is one tap away without opening the menu.
+ * Small-screen strip under the top bar: the same three primary sections as the
+ * sidebar, then the records group as a drop-down whose summary names the current
+ * section when the route is inside it. Channels stay in the menu. Four items fit
+ * at 320px without scrolling; if a label ever does not fit, the strip wraps
+ * rather than clipping.
  */
 export function ProjectTabs({ slug }: { slug: string }) {
+  const records = projectRecordSections(slug);
   return (
     <nav aria-label="Project sections" className="td-subnav">
       <div className="td-seg">
-        {projectSections(slug).map((item) => (
+        {primaryProjectSections(slug).map((item) => (
           <NavLink key={item.href} href={item.href} exact={item.exact} className="td-seg-item">
             {item.label}
           </NavLink>
         ))}
+        <ProjectDisclosure label={PROJECT_GROUP_LABEL} items={records} mode="menu">
+          <nav aria-label={PROJECT_GROUP_LABEL} className="td-nav">
+            <SectionRows items={records} />
+          </nav>
+        </ProjectDisclosure>
       </div>
     </nav>
   );
 }
 
-/** Who is on the project, maintainers first. Used in the overview's properties column. */
+/** Who is on the project, maintainers first. Available to pages that list people beside their content. */
 export function ProjectPeople({ slug, members, presorted = false }: { slug: string; members: MemberEntry[]; presorted?: boolean }) {
   const sorted = presorted ? members : [...members].sort(
     (a, b) => roleRank(a.role) - roleRank(b.role) || a.displayName.localeCompare(b.displayName),

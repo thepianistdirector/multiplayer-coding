@@ -1,9 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { PollVoterSnapshot, PollWeightPolicy, ProjectRole } from '@multiplayer/domain';
-import { Icon } from './Icon';
+import type { PollWeightPolicy, ProjectRole } from '@multiplayer/domain';
 import type { PollPhase } from './PollOptions';
-import type { PollStandingState } from './PollPolicy';
+import type { PollStandingState, PollVoterEntryDisplay } from './PollPolicy';
 import { roleLabel } from './labels';
 
 type Part = { key: 'base' | 'role' | 'tenure' | 'contribution'; label: string; value: number; note?: string | undefined };
@@ -14,7 +13,7 @@ type Part = { key: 'base' | 'role' | 'tenure' | 'contribution'; label: string; v
  * policy and the tenure part is left as "when voting opens".
  */
 function partsFor(input: {
-  entry: PollVoterSnapshot | null;
+  entry: PollVoterEntryDisplay | null;
   policy: PollWeightPolicy;
   role: string | null;
   equal: boolean;
@@ -41,9 +40,11 @@ function partsFor(input: {
 }
 
 /**
- * Your vote: the one number a member wants at the decision point, how it is
- * built, and what to do with it. Anonymous and non-member states keep the same
- * shape with a clear next action instead of a number.
+ * Standing at the ballot: one line with what the viewer's ballot counts (or why
+ * there is none), the saved ballot when one exists, and the next action. The
+ * exact parts, the frozen-versus-provisional distinction and the cap sit in a
+ * native "Weight" disclosure under the line. Anonymous and non-member states
+ * keep the same shape with a clear next action instead of a number.
  */
 export function VotingPower({
   standing,
@@ -64,7 +65,7 @@ export function VotingPower({
   legacyEqual?: boolean;
   cap: number;
 }) {
-  let number: ReactNode = null;
+  let number: number | null = null;
   let parts: Part[] = [];
   let line: ReactNode;
   let action: ReactNode = null;
@@ -91,7 +92,7 @@ export function VotingPower({
       if (phase !== 'closed') {
         action = (
           <Link href={`/projects/${slug}`} className="td-btn td-btn-sm">
-            Join {phase === 'open' && !legacyEqual ? 'for the next poll' : 'to vote'}
+            Join
           </Link>
         );
       }
@@ -133,58 +134,47 @@ export function VotingPower({
       break;
   }
 
-  const total = typeof number === 'number' ? number : 0;
-  const visibleParts = parts.filter((part) => part.value > 0);
+  // A frozen roster entry gives exact parts; before voting opens the parts are projected.
+  const frozen = standing.kind === 'can-vote' && standing.entry !== null;
+  const showWeight = parts.length > 1;
 
   return (
-    <div className="td-power" data-state={standing.kind}>
-      <div className="td-power-head">
-        <span className="td-power-label">Your vote</span>
-        {typeof number === 'number' ? (
-          <span className="td-power-num" aria-label={`Your ballot counts ${number}`}>
-            {number}
-            <small>{equalBallots ? 'ballot' : 'weight'}</small>
-          </span>
-        ) : (
-          <span className="td-power-num" data-empty="true" aria-hidden="true">
-            –
-          </span>
-        )}
-      </div>
-      {visibleParts.length > 1 && total > 0 ? (
-        <div className="td-power-bar" aria-hidden="true">
-          {visibleParts.map((part) => (
-            <span key={part.key} data-part={part.key} style={{ flexGrow: part.value }} />
-          ))}
-        </div>
-      ) : null}
-      {parts.length > 1 ? (
-        <ul className="td-power-parts">
-          {parts.map((part) => (
-            <li key={part.key} data-part={part.key} data-zero={part.value === 0 ? 'true' : undefined}>
-              <span className="td-power-part-dot" aria-hidden="true" />
-              <span className="td-power-part-label">{part.label}</span>
-              <span className="td-power-part-value">
-                {part.value > 0 ? `+${part.value}` : part.note ?? '+0'}
-              </span>
-            </li>
-          ))}
-          {capped || standing.kind === 'eligible-when-opens' ? (
-            <li data-part="cap">
-              <span className="td-power-part-dot" aria-hidden="true" />
-              <span className="td-power-part-label">Ballot cap</span>
-              <span className="td-power-part-value">{cap}</span>
-            </li>
-          ) : null}
-        </ul>
-      ) : null}
-      <p className="td-power-line">{line}</p>
-      {action ? <div className="td-form-actions mt-2">{action}</div> : null}
-      {standing.kind === 'can-vote' ? (
-        <a href="#poll-title" className="td-power-jump">
-          <Icon name="vote" size={12} />
-          Go to the ballot
-        </a>
+    <div className="td-standing" data-state={standing.kind}>
+      <p className="td-standing-line">
+        {number !== null ? (
+          <b>
+            <span className="sr-only">Your ballot counts {number}.</span>
+            <span aria-hidden="true">{equalBallots ? `Counts ${number}` : `Weight ${number}`}</span>
+          </b>
+        ) : null}
+        <span>{line}</span>
+      </p>
+      {action ? <div className="td-form-actions">{action}</div> : null}
+      {showWeight ? (
+        <details className="td-details">
+          <summary>
+            Weight
+            <span className="td-details-note">{frozen ? 'frozen' : standing.kind === 'eligible-when-opens' ? 'provisional' : null}</span>
+          </summary>
+          <ul className="td-power-parts border-t border-[var(--border-subtle)]">
+            {parts.map((part) => (
+              <li key={part.key} data-part={part.key} data-zero={part.value === 0 ? 'true' : undefined}>
+                <span className="td-power-part-dot" aria-hidden="true" />
+                <span className="td-power-part-label">{part.label}</span>
+                <span className="td-power-part-value">
+                  {part.value > 0 ? `+${part.value}` : part.note ?? '+0'}
+                </span>
+              </li>
+            ))}
+            {capped || standing.kind === 'eligible-when-opens' ? (
+              <li data-part="cap">
+                <span className="td-power-part-dot" aria-hidden="true" />
+                <span className="td-power-part-label">Ballot cap</span>
+                <span className="td-power-part-value">{cap}</span>
+              </li>
+            ) : null}
+          </ul>
+        </details>
       ) : null}
     </div>
   );

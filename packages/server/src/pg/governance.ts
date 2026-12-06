@@ -1,3 +1,4 @@
+import { loadMessageMentions } from './message-mentions.js';
 import { requireNotSuperseded } from '../task-supersession.js';
 import { approvedOptionForDecision } from '../proposal-decision.js';
 import * as taskPublications from './task-publications.js';
@@ -57,7 +58,6 @@ import {
   asEpoch,
   asEpochOrNull,
   assertChildVisibleByGuc,
-  isUniqueViolation,
   findProjectMember,
   loadPublicProfiles,
   loadProjectById,
@@ -145,7 +145,7 @@ function mapTaskFields(value: unknown): TaskRevisionFields {
   };
 }
 
-function mapMessage(row: Record<string, unknown>): Message {
+export function mapMessage(row: Record<string, unknown>): Message {
   return {
     id: asText(row.id, 'id'),
     projectId: asText(row.project_id, 'projectId'),
@@ -156,6 +156,7 @@ function mapMessage(row: Record<string, unknown>): Message {
     createdAt: asEpoch(row.created_at),
     deletedAt: asEpochOrNull(row.deleted_at),
     nonce: asText(row.nonce, 'nonce'),
+    threadRootId: asTextOrNull(row.thread_root_id, 'threadRootId'),
   };
 }
 
@@ -232,6 +233,8 @@ export function mapTask(row: Record<string, unknown>): Task {
     fields: mapTaskFields(row.fields),
     claim: (row.claim ?? null) as Task['claim'],
     modelRequirement: (row.model_requirement ?? null) as Task['modelRequirement'],
+    planningSourceEvidence: (row.planning_source_evidence ?? null) as Exclude<Task['planningSourceEvidence'], undefined>,
+    planningRequirements: (row.planning_requirements ?? null) as Exclude<Task['planningRequirements'], undefined>,
     supersession: (row.supersession ?? null) as Exclude<Task['supersession'], undefined>,
     createdAt: asEpoch(row.created_at),
   };
@@ -304,9 +307,22 @@ async function findMessageByNonce(
     nonce,
   ]);
   const row = result.rows[0] as Record<string, unknown> | undefined;
-  return row ? mapMessage(row) : null;
+  return row
+    ? {
+        ...mapMessage(row),
+        mentions: (await loadMessageMentions(tx, [String(row.id)])).get(String(row.id)) ?? [],
+      }
+    : null;
 }
 
+async function checkChannelNonceScope(tx: PoolClient,channelId:string,nonce:string):Promise<void> {
+  try { await tx.query('SELECT check_channel_nonce_scope($1,$2)',[channelId,nonce]); }
+  catch(error) {
+    const e=error as {code?:string;detail?:string};
+    if(e.code==='23505'&&e.detail==='THREAD_NONCE_SCOPE') throw new DomainError('CONFLICT','Message nonce already used',{kind:'THREAD_NONCE_SCOPE'});
+    throw error;
+  }
+}
 export async function postMessage(
   ctx: PgContext,
   userId: string,
@@ -318,43 +334,53 @@ export async function postMessage(
     const channel = await loadChannelRow(tx, channelId);
     const projectId = asText(channel.project_id, 'projectId');
     await requireCapPg(tx, userId, projectId, 'channel.write');
+    await checkChannelNonceScope(tx,channelId,nonce);
     const existing = await findMessageByNonce(tx, channelId, nonce);
-    if (existing) return { message: existing, created: false };
+    if (existing) {
+      if (existing.threadRootId || existing.authorUserId !== userId) throw new DomainError('CONFLICT','Message nonce already used',{kind:'THREAD_NONCE_SCOPE'});
+      return { message: existing, created: false };
+    }
     const message: Message = {
       id: createId('msg'),
       projectId,
       channelId,
       authorUserId: userId,
       authorType: 'HUMAN',
+      threadRootId: null,
       body,
       createdAt: now(),
       deletedAt: null,
       nonce,
     };
-    try {
-      await tx.query(
-        `INSERT INTO messages (
-           id, project_id, channel_id, author_user_id, author_type, body, created_at, deleted_at, nonce
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [
-          message.id,
-          message.projectId,
-          message.channelId,
-          message.authorUserId,
-          message.authorType,
-          message.body,
-          message.createdAt,
-          message.deletedAt,
-          message.nonce,
-        ],
-      );
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        const raced = await findMessageByNonce(tx, channelId, nonce);
-        if (raced) return { message: raced, created: false };
+    const inserted = await tx.query(
+      `INSERT INTO messages (
+         id, project_id, channel_id, author_user_id, author_type, body, created_at, deleted_at, nonce
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (channel_id, nonce) DO NOTHING RETURNING id`,
+      [
+        message.id,
+        message.projectId,
+        message.channelId,
+        message.authorUserId,
+        message.authorType,
+        message.body,
+        message.createdAt,
+        message.deletedAt,
+        message.nonce,
+      ],
+    );
+    if (inserted.rowCount === 0) {
+      // A concurrent winner commits before DO NOTHING completes. Read its saved
+      // message in a fresh statement without aborting this transaction.
+      await checkChannelNonceScope(tx,channelId,nonce);
+      const raced = await findMessageByNonce(tx, channelId, nonce);
+      if (raced) {
+        if (raced.threadRootId || raced.authorUserId !== userId) throw new DomainError('CONFLICT','Message nonce already used',{kind:'THREAD_NONCE_SCOPE'});
+        return { message: raced, created: false };
       }
-      throw error;
+      throw new DomainError('CONFLICT', 'Please try again');
     }
+    message.mentions=(await loadMessageMentions(tx,[message.id])).get(message.id) ?? [];
     return { message, created: true };
   });
   if (created) {
@@ -1033,10 +1059,11 @@ export async function getScopedChannel(
     );
     const channel = channelResult.rows[0] as { id: string; name: string } | undefined;
     if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
-    const messageRows = await tx.query('SELECT * FROM messages WHERE channel_id = $1 ORDER BY created_at', [
+    const messageRows = await tx.query('SELECT * FROM messages WHERE channel_id = $1 AND thread_root_id IS NULL AND deleted_at IS NULL ORDER BY created_at', [
       channel.id,
     ]);
     const messages = (messageRows.rows as Record<string, unknown>[]).map(mapMessage);
+    const mentions = await loadMessageMentions(tx,messages.map(m=>m.id));
     const authorIds = messages
       .map((message) => message.authorUserId)
       .filter((id): id is string => Boolean(id));
@@ -1047,6 +1074,7 @@ export async function getScopedChannel(
       messages: messages.map((message) => ({
         id: message.id,
         body: message.body,
+        mentions: mentions.get(message.id) ?? [],
         createdAt: message.createdAt,
         authorType: message.authorType,
         authorDisplayName: message.authorUserId

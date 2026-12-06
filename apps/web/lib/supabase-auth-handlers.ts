@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { isDomainError } from '@multiplayer/domain';
 import type { AppContract, AuthSessionResult, SupabaseAuthClient } from '@multiplayer/server';
-import { afterAuthDestination, CONVERSATION_RETURN_COOKIE, conversationReturnCookie, conversationReturnPath } from './auth-return';
+import { afterAuthDestination, CONVERSATION_RETURN_COOKIE, conversationReturnCookie, authReturnPath } from './auth-return';
 import { OriginError, assertSameOrigin } from './origin';
 import { clientIp } from './rate-limit';
 import { SESSION_COOKIE, readSessionToken, sessionCookieOptions } from './session';
@@ -79,7 +79,7 @@ export async function handleSupabaseSignUp(
     });
     if (!signedUp.session) {
       const response = NextResponse.json({ status: 'confirmation_required' }, { status: 202 });
-      const next = conversationReturnPath(body.next);
+      const next = authReturnPath(body.next);
       response.cookies.set(CONVERSATION_RETURN_COOKIE, next ?? '', { ...sessionCookieOptions(), maxAge: next ? 600 : 0 });
       return response;
     }
@@ -134,8 +134,17 @@ export async function handleSupabaseCallback(
     const accessToken = body.accessToken ?? '';
     if (body.newPassword) await auth.updatePassword(accessToken, body.newPassword);
     const identity = await auth.verifyAccessToken(accessToken);
+    // A navigated callback URL is not evidence that this browser intended to
+    // sign in as its token's owner. Preview the verified account without writes.
+    if (!body.newPassword && body.confirmAccount !== 'true') {
+      return NextResponse.json(
+        { status: 'account_confirmation_required', email: identity.email },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
     const result = await app.completeSupabaseSignIn({
       identity,
+      ...(body.newPassword ? { passwordRecovery: true as const } : {}),
       ip: clientIp(request),
       userAgent: request.headers.get('user-agent'),
     });
@@ -186,7 +195,7 @@ export async function handleSupabaseOnboarding(
 export function supabaseGitHubAuthorizeResponse(options: HandlerOptions = {}, destination?: unknown): Response {
   const authorizeUrl = client(options).githubAuthorizeUrl(supabaseCallbackUrl(options.env));
   const response = new NextResponse(null, { status: 303, headers: { Location: authorizeUrl } });
-  const next = conversationReturnPath(destination);
+  const next = authReturnPath(destination);
   response.cookies.set(CONVERSATION_RETURN_COOKIE, next ?? '', { ...sessionCookieOptions(), maxAge: next ? 600 : 0 });
   return response;
 }

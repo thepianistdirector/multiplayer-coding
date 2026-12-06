@@ -1,0 +1,793 @@
+{
+  "documentType": "codex-security.hardening-analysis",
+  "schemaVersion": "1.0",
+  "analysisId": "hardening_final",
+  "sourceScan": {
+    "scanId": "a6d3a51b-18e8-406d-80f3-b67525ac97ed",
+    "targetRevision": "23cee784fcc69a0debbf17b33288f02f334423e8",
+    "snapshotDigest": "codex-security-snapshot/v1:sha256:2113898b989794bc5d17751eebed23e93a61c71f91794adb6aea8737150ce39e",
+    "sourceDrift": "unknown",
+    "integrityState": "unsealed"
+  },
+  "assessment": {
+    "outcome": "opportunities_identified",
+    "summary": "We propose a canonical authenticated execution grant and an enforced local broker, retaining local-only simulation and real-process disablement until both are demonstrated."
+  },
+  "constraints": {
+    "profile": "balanced",
+    "changeHorizons": [
+      "incremental",
+      "medium_term"
+    ],
+    "nonNegotiables": [
+      "GitHub remains source-control authority.",
+      "One canonical edge/Rust execution protocol.",
+      "Hosted systems never receive local provider credentials or unrestricted filesystem authority.",
+      "Single-use expiring grants bind immutable accepted task revisions.",
+      "No real execution until authenticated authority and supported OS enforcement pass."
+    ],
+    "assumptions": [
+      "No measured latency, memory or availability budget supplied.",
+      "Runner findings have low conditional library exposure; no shipped remote Rust ingestion path established.",
+      "Structural options and runtime dependencies remain unselected."
+    ]
+  },
+  "opportunities": [
+    {
+      "opportunityId": "runner-authority",
+      "title": "Make edge and Rust share one authenticated execution grant",
+      "summary": "Consolidate authority, replay, deadlines and runner binding before wiring remote execution.",
+      "diagnosis": "The edge owns authenticated durable lease state, while the Rust library independently accepts a self-described delivery. No deployed bridge was established. Encryption alone cannot reconcile these authority models.",
+      "evidence": [
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "base-3",
+          "path": "crates/runner-cli/src/main.rs:134-174",
+          "claim": "The reviewed pairing client permits arbitrary plaintext HTTP destinations."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "base-4",
+          "path": "apps/edge/src/events.ts:51-104",
+          "claim": "Authenticated runner events accumulate in shared unbounded retention."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "source",
+          "evidenceId": "authority-source",
+          "path": "crates/runner-core/src/engine.rs:252-318",
+          "claim": "The original core verifies a manifest against its supplied key and independently supplied lease fields before local mutation."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "source",
+          "evidenceId": "edge-authority-source",
+          "path": "apps/edge/src/auth.ts:99-184",
+          "claim": "Edge authorization binds platform and runner roles, and runner operations use stored authority."
+        },
+        {
+          "claimType": "inferred",
+          "sourceKind": "source",
+          "evidenceId": "authority-ownership",
+          "path": "crates/runner-protocol/src/crypto.rs:106-119",
+          "claim": "We need an independently provisioned authority boundary and canonical signed lease representation before interpreting remote bytes as execution permission."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "runner-01",
+          "path": "crates/runner-core/src/engine.rs",
+          "claim": "Attacker-selected signing key: Independently provisioned signing authority is required. Current canonical severity is low, conditional library exposure; no shipped remote path established."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "runner-02",
+          "path": "crates/runner-core/src/engine.rs",
+          "claim": "Unsigned lease authority: All authority fields require an authenticated canonical grant. Current canonical severity is low, conditional library exposure; no shipped remote path established."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "runner-03",
+          "path": "crates/runner-core/src/engine.rs",
+          "claim": "Run identifier traversal: Strict identifiers and owned workspace construction are required. Current canonical severity is low, conditional library exposure; no shipped remote path established."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "runner-04",
+          "path": "crates/runner-core/src/engine.rs",
+          "claim": "Execution payload substitution: Adapters must consume accepted immutable bytes. Current canonical severity is low, conditional library exposure; no shipped remote path established."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "runner-05",
+          "path": "crates/runner-core/src/engine.rs",
+          "claim": "Completed or cancelled run restart: Execution handles must be consumed with durable state checks. Current canonical severity is low, conditional library exposure; no shipped remote path established."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "runner-06",
+          "path": "crates/runner-core/src/engine.rs",
+          "claim": "Ignored lease deadlines: Claim and execution admission must enforce authenticated deadlines. Current canonical severity is low, conditional library exposure; no shipped remote path established."
+        }
+      ],
+      "desiredInvariants": [
+        "A remote delivery cannot choose its verifier, runner, task revision, permissions, or deadlines independently of the platform's accepted grant.",
+        "One durable claim consumes one grant; retries can recover the same result but cannot authorize a second execution.",
+        "The adapter receives an immutable consumed execution handle and never another unverified payload.",
+        "Pairing is confidential and authenticated outside explicit loopback development.",
+        "Event ingestion cannot exhaust unrelated pairing or lease authority."
+      ],
+      "proposalPath": "proposals/runner-authority.md",
+      "options": [
+        {
+          "optionId": "local-gates",
+          "title": "Option 1: Keep local simulation and strengthen edge limits",
+          "kind": "baseline",
+          "summary": "Preserve fail-closed external execution and exact local delivery matching; bound existing edge event ingestion.",
+          "diagramPaths": {
+            "before": "diagrams/runner-authority-before.mmd",
+            "after": "diagrams/runner-authority-local-gates-after.mmd"
+          },
+          "findingCoverage": [
+            {
+              "findingId": "base-3",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Restrict plaintext to loopback and leave remote pairing disabled until HTTPS is supported."
+            },
+            {
+              "findingId": "base-4",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Request and retained-event quotas reduce exhaustion; shared global authority still limits failure isolation."
+            },
+            {
+              "findingId": "runner-01",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Attacker-selected signing key: Independently provisioned signing authority is required. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            },
+            {
+              "findingId": "runner-02",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Unsigned lease authority: All authority fields require an authenticated canonical grant. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            },
+            {
+              "findingId": "runner-03",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Run identifier traversal: Strict identifiers and owned workspace construction are required. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            },
+            {
+              "findingId": "runner-04",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Execution payload substitution: Adapters must consume accepted immutable bytes. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            },
+            {
+              "findingId": "runner-05",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Completed or cancelled run restart: Execution handles must be consumed with durable state checks. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            },
+            {
+              "findingId": "runner-06",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Ignored lease deadlines: Claim and execution admission must enforce authenticated deadlines. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            }
+          ],
+          "evidenceCoverage": [
+            {
+              "evidenceId": "authority-source",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Reject remote inputs rather than interpreting their self-described authority."
+            }
+          ],
+          "tradeoffs": [
+            {
+              "dimension": "security",
+              "direction": "improves",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "We remove the current remote execution admission surface and bound event retention, while retaining a shared control-plane failure domain.",
+              "validationPlan": "Run forged/replayed delivery, nonloopback transport and multi-run event-quota regressions."
+            },
+            {
+              "dimension": "performance",
+              "direction": "neutral",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "Exact local comparison adds no network hop; event byte accounting replaces repeated scans with bounded work.",
+              "validationPlan": "Compare local simulation duration and edge ingest CPU over increasing batches against the old implementation."
+            },
+            {
+              "dimension": "memory",
+              "direction": "improves",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "Finite event/run retention limits remove unbounded growth; a local outstanding delivery adds one bounded object.",
+              "validationPlan": "Measure retained heap under many valid event batches and verify it plateaus at configured caps."
+            },
+            {
+              "dimension": "reliability",
+              "direction": "improves",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "Explicit rejection is predictable, but pending local delivery is process-owned and cannot resume after restart.",
+              "validationPlan": "Restart between issue, claim and execute and verify no unintended resumption or duplicate completion."
+            },
+            {
+              "dimension": "operability",
+              "direction": "neutral",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "No new service is introduced, but operators must distinguish intentionally unavailable remote execution from failures.",
+              "validationPlan": "Check capability/status responses and actionable rejection telemetry without tokens."
+            },
+            {
+              "dimension": "migration",
+              "direction": "neutral",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "Existing local simulation remains; callers relying on the unwired public real-execution seam now receive errors.",
+              "validationPlan": "Run CLI/desktop simulation and ensure failures do not become successful provider results."
+            },
+            {
+              "dimension": "ergonomics",
+              "direction": "neutral",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "Callers have explicit simulation limits, but duplicated protocol representations remain.",
+              "validationPlan": "Review all public claim/execute entry points for bypasses or misleading capability flags."
+            },
+            {
+              "dimension": "rollback",
+              "direction": "improves",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "The safe fallback is continued disablement, not reopening the vulnerable admission path.",
+              "validationPlan": "Exercise disabling any experimental remote feature while retaining replay state."
+            }
+          ],
+          "residualRisks": [
+            "No remote runner functionality is delivered.",
+            "Shared edge authority can still suffer non-event control-plane outages.",
+            "Simulation does not prove sandbox enforcement."
+          ],
+          "implementationReadiness": {
+            "affectedComponents": [
+              "crates/runner-core",
+              "crates/runner-cli",
+              "apps/edge"
+            ],
+            "workPackages": [
+              "Retain local-only delivery gates and loopback transport restriction.",
+              "Add request, per-run, and total retention bounds and clear unsupported capability reporting."
+            ],
+            "acceptanceCriteria": [
+              "Untrusted delivery cannot mutate runner state.",
+              "Invalid remote transport sends no credential bytes.",
+              "Event loads respect finite retention caps."
+            ],
+            "migrationNotes": [
+              "Keep local fixtures explicit."
+            ],
+            "rollback": "Leave external work disabled; do not remove admission or quota guards."
+          }
+        },
+        {
+          "optionId": "canonical-grant",
+          "title": "Option 2: Introduce a canonical authenticated grant and consumed handle",
+          "kind": "structural",
+          "summary": "Use one versioned signed representation, provisioned platform keys, authenticated HTTPS pairing/claims, and isolated bounded event ingestion.",
+          "diagramPaths": {
+            "before": "diagrams/runner-authority-before.mmd",
+            "after": "diagrams/runner-authority-canonical-grant-after.mmd"
+          },
+          "findingCoverage": [
+            {
+              "findingId": "base-3",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Certificate-validating HTTPS replaces remote plaintext; retain loopback-only guard until rollout completes."
+            },
+            {
+              "findingId": "base-4",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Run-scoped event storage isolates blast radius, but quotas and expiry remain mandatory."
+            },
+            {
+              "findingId": "runner-01",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Attacker-selected signing key: Independently provisioned signing authority is required. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            },
+            {
+              "findingId": "runner-02",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Unsigned lease authority: All authority fields require an authenticated canonical grant. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            },
+            {
+              "findingId": "runner-03",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Run identifier traversal: Strict identifiers and owned workspace construction are required. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            },
+            {
+              "findingId": "runner-04",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Execution payload substitution: Adapters must consume accepted immutable bytes. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            },
+            {
+              "findingId": "runner-05",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Completed or cancelled run restart: Execution handles must be consumed with durable state checks. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            },
+            {
+              "findingId": "runner-06",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Ignored lease deadlines: Claim and execution admission must enforce authenticated deadlines. Retain local-only/exact-delivery, identifier, expiry and run-state tactical checks until the replacement boundary is validated."
+            }
+          ],
+          "evidenceCoverage": [
+            {
+              "evidenceId": "authority-source",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Pinned signatures and authoritative single-use claim replace self-described delivery authority; keep current disable gate until integration passes."
+            }
+          ],
+          "tradeoffs": [
+            {
+              "dimension": "security",
+              "direction": "improves",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "We bind all security-relevant fields to independently provisioned authority and consume an immutable execution handle; key provisioning and claim services become explicit trusted components.",
+              "validationPlan": "Use cross-language vectors plus adversarial signer, field, nonce, replay, clock and downgrade cases."
+            },
+            {
+              "dimension": "performance",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Authenticated claim adds network/durable-state latency; local verification remains bounded and event isolation changes request routing.",
+              "validationPlan": "Measure pairing and claim p50/p95/p99, signature CPU and reconnect behavior under representative concurrency before setting rollout budgets."
+            },
+            {
+              "dimension": "memory",
+              "direction": "unknown",
+              "confidence": "low",
+              "basis": "hypothetical",
+              "assessment": "Partitioned event buffers and durable deduplication replace one shared map; platform overhead per partition is not measured.",
+              "validationPlan": "Measure per-active-run heap, total retention and idle eviction at the expected active-run count."
+            },
+            {
+              "dimension": "reliability",
+              "direction": "improves",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Durable idempotency enables restart recovery and isolated events protect lease authority, while network loss must fail closed before new execution.",
+              "validationPlan": "Fault-inject lost claim replies, process restarts and event-partition failure; verify exactly one authorization and recoverable results."
+            },
+            {
+              "dimension": "operability",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "We add protocol-version, verifier-key rotation and claim audit ownership without logging raw bearer tokens.",
+              "validationPlan": "Rehearse key rotation/revocation and protocol sunset; ensure trace IDs correlate sanitized audit records."
+            },
+            {
+              "dimension": "migration",
+              "direction": "regresses",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "Both languages and edge storage need a coordinated versioned migration; accepting ambiguous legacy authority would defeat the new boundary.",
+              "validationPlan": "Dual-read fixtures only, then explicit negotiated protocol; old remote grants must fail rather than silently downgrade."
+            },
+            {
+              "dimension": "ergonomics",
+              "direction": "improves",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "An opaque consumed handle makes downstream callers unable to choose replacement execution bytes.",
+              "validationPlan": "Compile/test all adapters against the handle API and reject mutable object substitution at TS boundaries."
+            },
+            {
+              "dimension": "rollback",
+              "direction": "neutral",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "We can roll back to simulation-only, but cannot safely revive used grants or old verification rules.",
+              "validationPlan": "Disable remote claim issuance, drain bounded active work, and retain tombstones through maximum grant lifetime."
+            }
+          ],
+          "residualRisks": [
+            "Transport authentication cannot constrain a legitimately authorized malicious task.",
+            "Platform/key compromise remains privileged authority.",
+            "OS sandbox enforcement is a separate prerequisite for real execution."
+          ],
+          "implementationReadiness": {
+            "affectedComponents": [
+              "apps/edge/src/leases.ts",
+              "apps/edge/src/auth.ts",
+              "apps/edge/src/events.ts",
+              "crates/runner-protocol",
+              "crates/runner-core",
+              "packages/runner-protocol"
+            ],
+            "workPackages": [
+              "Specify canonical grant, key lifecycle and conformance vectors.",
+              "Implement authenticated pairing and durable idempotent claim.",
+              "Pass a consumed immutable handle to adapters and partition bounded events."
+            ],
+            "acceptanceCriteria": [
+              "All security-field changes invalidate the grant.",
+              "Unknown keys/versions and expired/replayed grants reject before writes.",
+              "No task body can replace the accepted revision at execution.",
+              "Failure of one event partition does not disable unrelated lease claims."
+            ],
+            "migrationNotes": [
+              "No third execution protocol; preserve edge/Rust convergence and GitHub result authority."
+            ],
+            "rollback": "Stop remote issuance and return to local simulation, retaining replay tombstones and revocation state."
+          }
+        }
+      ],
+      "recommendedOptionId": "canonical-grant",
+      "recommendation": "I recommend Option 2 as a prerequisite for online execution, while retaining Option 1's fail-closed behavior throughout migration."
+    },
+    {
+      "opportunityId": "runner-sandbox",
+      "title": "Turn runner policy into an enforced local execution boundary",
+      "summary": "Preserve the current real-execution stop until an OS-enforced broker can constrain tools and keep provider authentication outside their authority.",
+      "diagnosis": "The original code validates SandboxPolicy data but spawns Codex with ambient host access. We cannot infer enforcement from a policy object or worktree directory.",
+      "evidence": [
+        {
+          "claimType": "observed",
+          "sourceKind": "source",
+          "evidenceId": "ambient-execution",
+          "path": "crates/codex-adapter/src/lib.rs:203-221",
+          "claim": "Original execute_cli uses an ordinary child process with inherited environment except three removals, without applying SandboxPolicy to OS isolation."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "source",
+          "evidenceId": "policy-data",
+          "path": "crates/sandbox/src/lib.rs:73-106",
+          "claim": "SandboxPolicy construction and path validation are library checks, not demonstrated OS process isolation."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "source",
+          "evidenceId": "deadline-data",
+          "path": "crates/runner-core/src/engine.rs:339-370",
+          "claim": "The original runner uses pre-start timeout checking and a fresh adapter timeout; setup and output handling do not share a demonstrated remaining deadline."
+        },
+        {
+          "claimType": "inferred",
+          "sourceKind": "source",
+          "evidenceId": "enforcement-owner",
+          "path": "crates/runner-core/src/engine.rs:347-359",
+          "claim": "A single execution broker should own policy-to-process enforcement so an adapter cannot accidentally omit it."
+        },
+        {
+          "claimType": "observed",
+          "sourceKind": "finding",
+          "findingId": "runner-07",
+          "path": "crates/codex-adapter/src/lib.rs:203-221",
+          "claim": "Canonical low-severity library finding: real subprocess execution does not enforce the accepted sandbox policy."
+        }
+      ],
+      "desiredInvariants": [
+        "Every real tool process receives only granted workspace, network and environment authority.",
+        "Unsupported OS enforcement fails before process creation.",
+        "Provider authentication stays local and cannot be read by untrusted task tools or transmitted to hosted systems.",
+        "One monotonic remaining deadline and resource budget covers setup, descendants, execution, output and cleanup.",
+        "A command result never claims successful checks, a commit, or a draft PR without authoritative evidence."
+      ],
+      "proposalPath": "proposals/runner-sandbox.md",
+      "options": [
+        {
+          "optionId": "no-process",
+          "title": "Option 1: Keep real execution disabled",
+          "kind": "baseline",
+          "summary": "Allow explicit local simulation only and return an error at every real-execution entry point.",
+          "diagramPaths": {
+            "before": "diagrams/runner-sandbox-before.mmd",
+            "after": "diagrams/runner-sandbox-no-process-after.mmd"
+          },
+          "evidenceCoverage": [
+            {
+              "evidenceId": "ambient-execution",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Removing the subprocess path prevents this sink; it does not implement the future sandbox."
+            },
+            {
+              "evidenceId": "policy-data",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Policy remains data, but no real process relies on it for protection."
+            },
+            {
+              "evidenceId": "deadline-data",
+              "effect": "mitigates",
+              "tacticalFixRequired": true,
+              "rationale": "Fast local simulation avoids an unbounded external process; full deadline enforcement is still required before enablement."
+            }
+          ],
+          "tradeoffs": [
+            {
+              "dimension": "security",
+              "direction": "improves",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "The hazardous real subprocess sink is absent; local fixture writes remain host operations.",
+              "validationPlan": "Directly configure an executable sentinel and verify real adapter entry always fails without spawning."
+            },
+            {
+              "dimension": "performance",
+              "direction": "neutral",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "Simulation does not add isolation startup or provider latency.",
+              "validationPlan": "Measure fixture completion only; do not label it real-agent performance."
+            },
+            {
+              "dimension": "memory",
+              "direction": "neutral",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "No child process or output buffer is created.",
+              "validationPlan": "Confirm no child process and bounded event count during simulation."
+            },
+            {
+              "dimension": "reliability",
+              "direction": "improves",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "Unsupported functionality fails deterministically instead of claiming an unenforced sandbox.",
+              "validationPlan": "Check explicit error propagation through library, CLI and desktop state."
+            },
+            {
+              "dimension": "operability",
+              "direction": "neutral",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "No new platform support matrix; capability reporting must make disablement visible.",
+              "validationPlan": "Verify displayed adapters and sandbox modes do not imply executable capability."
+            },
+            {
+              "dimension": "migration",
+              "direction": "neutral",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "Existing simulated demos stay usable; real-adapter library callers lose the unsafe path.",
+              "validationPlan": "Run valid simulation and direct real-mode rejection coverage."
+            },
+            {
+              "dimension": "ergonomics",
+              "direction": "neutral",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "Developers retain deterministic fixtures but cannot exercise provider integration.",
+              "validationPlan": "Keep a clear typed unavailable result so callers do not retry as successful simulation."
+            },
+            {
+              "dimension": "rollback",
+              "direction": "improves",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "Remaining disabled is an immediate rollback destination for future sandbox experiments.",
+              "validationPlan": "Test feature disablement before process startup."
+            }
+          ],
+          "residualRisks": [
+            "Does not deliver real coding work.",
+            "Does not validate hostile-local-process isolation.",
+            "Capability reports may need separate correction to distinguish detected binaries from permitted execution."
+          ],
+          "implementationReadiness": {
+            "affectedComponents": [
+              "crates/codex-adapter",
+              "crates/runner-core",
+              "apps/runner-desktop"
+            ],
+            "workPackages": [
+              "Retain explicit real-mode rejection and honest capability reporting."
+            ],
+            "acceptanceCriteria": [
+              "No public adapter route launches a real process.",
+              "Simulation remains explicitly labeled."
+            ],
+            "migrationNotes": [
+              "Do not equate simulation artifacts with GitHub provider confirmations."
+            ],
+            "rollback": "Continue rejecting real execution."
+          },
+          "findingCoverage": [
+            {
+              "findingId": "runner-07",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Removing real subprocess execution stops the current sink; this does not implement a sandbox."
+            }
+          ]
+        },
+        {
+          "optionId": "local-broker",
+          "title": "Option 2: Add a fail-closed local execution broker",
+          "kind": "isolation",
+          "summary": "Make one local broker own supported OS sandbox profiles, immutable grants, process trees, egress, credential separation and bounded output.",
+          "diagramPaths": {
+            "before": "diagrams/runner-sandbox-before.mmd",
+            "after": "diagrams/runner-sandbox-local-broker-after.mmd"
+          },
+          "evidenceCoverage": [
+            {
+              "evidenceId": "ambient-execution",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Only the broker may create real processes and it must prove enforcement first; keep the disable gate until host-specific tests pass."
+            },
+            {
+              "evidenceId": "policy-data",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Policy is translated into tested OS enforcement rather than forwarded as an advisory object."
+            },
+            {
+              "evidenceId": "deadline-data",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "A remaining monotonic budget owns the process tree and all I/O phases."
+            }
+          ],
+          "tradeoffs": [
+            {
+              "dimension": "security",
+              "direction": "improves",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "Tools lose ambient home credentials and unrestricted network authority; the local broker and OS enforcement become trusted components.",
+              "validationPlan": "Run adversarial files, symlinks, child processes, network redirects, credential reads and forged completion tests on each supported OS."
+            },
+            {
+              "dimension": "performance",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Sandbox startup, broker IPC and egress filtering add work; compilation hot paths should remain in one workspace.",
+              "validationPlan": "Benchmark cold start, warm builds, filesystem-heavy tests and network-disabled tasks against the disabled-path development harness, without assuming a prior production baseline."
+            },
+            {
+              "dimension": "memory",
+              "direction": "regresses",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Broker state, child accounting and bounded output buffers cost memory, with explicit maximum per run.",
+              "validationPlan": "Measure RSS, descriptors, process count and output buffering under fork/output storms; any cap violation blocks rollout."
+            },
+            {
+              "dimension": "reliability",
+              "direction": "improves",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "Process-tree ownership and deadlines bound failure; broker crashes and unsupported OS profiles must stop work safely.",
+              "validationPlan": "Kill the broker and tools at every phase, saturate output, and verify cleanup plus recoverable non-success status."
+            },
+            {
+              "dimension": "operability",
+              "direction": "regresses",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "We own an OS-specific enforcement matrix and must distinguish unsupported policy from task failure.",
+              "validationPlan": "Publish tested capability profiles and sanitized denial diagnostics; rehearse emergency disablement per platform."
+            },
+            {
+              "dimension": "migration",
+              "direction": "regresses",
+              "confidence": "high",
+              "basis": "source-derived",
+              "assessment": "Adapters must stop spawning processes directly, and official provider authentication needs a narrow local integration whose feasibility is not yet established.",
+              "validationPlan": "Prove one supported profile end to end before adding platforms; reject deployment if the auth route requires granting tools access to account secrets."
+            },
+            {
+              "dimension": "ergonomics",
+              "direction": "improves",
+              "confidence": "medium",
+              "basis": "hypothetical",
+              "assessment": "A single broker API centralizes security decisions, but unsupported commands and network policies require explicit errors.",
+              "validationPlan": "Exercise ordinary task/test workflows and confirm denials explain the missing capability without revealing secrets."
+            },
+            {
+              "dimension": "rollback",
+              "direction": "neutral",
+              "confidence": "medium",
+              "basis": "source-derived",
+              "assessment": "We can stop new launches and return to simulation-only; active process trees need explicit termination and cleanup.",
+              "validationPlan": "Disable the broker mid-run, verify children terminate and local artifacts remain reviewable."
+            }
+          ],
+          "residualRisks": [
+            "OS or broker vulnerabilities remain in the trusted computing base.",
+            "Authenticated malicious tasks can misuse allowed capabilities.",
+            "Official provider-login integration feasibility and cross-platform enforcement remain open decisions.",
+            "A sandbox cannot attest that a claimed test or provider write actually occurred."
+          ],
+          "implementationReadiness": {
+            "affectedComponents": [
+              "crates/sandbox",
+              "crates/codex-adapter",
+              "crates/runner-core",
+              "apps/runner-desktop"
+            ],
+            "workPackages": [
+              "Specify enforced profiles and provider-authentication separation.",
+              "Implement broker-only process creation with remaining deadlines and bounded output.",
+              "Add per-platform adversarial integration matrix and staged capability enablement."
+            ],
+            "acceptanceCriteria": [
+              "Denied resources remain inaccessible to tools and descendants.",
+              "Unsupported profiles produce no process.",
+              "Timeout and cancellation end the whole process tree.",
+              "Secrets remain outside tool authority and hosted payloads.",
+              "Provider-confirmed results are distinct from simulations."
+            ],
+            "migrationNotes": [
+              "Requires canonical authenticated execution handles before remote work.",
+              "Platform/runtime dependencies require explicit design selection; none are installed by this proposal."
+            ],
+            "rollback": "Stop launches, terminate bounded active runs, and return to explicit simulation-only mode."
+          },
+          "findingCoverage": [
+            {
+              "findingId": "runner-07",
+              "effect": "addresses",
+              "tacticalFixRequired": true,
+              "rationale": "Broker-only process creation enforces supported policies; keep current disablement until adversarial profile validation."
+            }
+          ]
+        }
+      ],
+      "recommendedOptionId": "local-broker",
+      "recommendation": "I recommend Option 2 only after the canonical grant and a supported provider-authentication design are demonstrated; Option 1 remains the shipping posture until then."
+    }
+  ],
+  "unaffectedFindings": [
+    "base-1",
+    "base-2",
+    "web-login-csrf",
+    "storage-path-containment",
+    "simulation-lease-authority"
+  ],
+  "openQuestions": [
+    "How are verifier keys provisioned, rotated and revoked?",
+    "What claim recovery and clock-skew semantics preserve single-use deadlines?",
+    "Which OS/runtime enforcement profile is first supported?",
+    "Can official provider authentication remain outside untrusted tool authority?",
+    "What measured latency, memory and active-run budgets gate enablement?"
+  ],
+  "limitations": [
+    "Partial canonical scan coverage.",
+    "Whole dirty-source digest not independently recomputed by this hardening task.",
+    "No OS sandbox, real provider execution, deployment or performance claim."
+  ]
+}

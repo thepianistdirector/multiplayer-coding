@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 
 /** Narrow presentation contract; root binds actor/project and the existing server methods. */
@@ -34,7 +35,7 @@ export interface PublicationView {
       category: string;
       detail: string;
     }[];
-    evidence?: { kind: 'provider' | 'fixture'; source?: 'codex_cli'; model?: string; responseId?: string; requestedModel?: string; requestedEffort?: string; observedModel?: string | null; runId?: string; cliVersion?: string };
+    evidence?: { kind: 'provider' | 'fixture'; source?: 'codex_cli'; model?: string; responseId?: string; requestedModel?: string; requestedEffort?: string; requestedServiceTier?: string; observedModel?: string | null; runId?: string; cliVersion?: string };
   };
 }
 export interface PublicationSubmitInput {
@@ -99,6 +100,7 @@ export function TaskPublicationPanel({
   reviewMode = 'manual',
   onReloadPage = () => window.location.reload(),
   onConfirmedReload,
+  correctionBase,
 }: {
   initialTaskId: string;
   tasks: readonly { id: string; title: string }[];
@@ -109,6 +111,7 @@ export function TaskPublicationPanel({
   reviewMode?: 'manual' | 'remote_codex' | 'disabled';
   onReloadPage?: () => void;
   onConfirmedReload?: () => void;
+  correctionBase?: string | undefined;
 }) {
   const formId = useId();
   const [publication, setPublication] = useState(initialPublication);
@@ -216,10 +219,7 @@ export function TaskPublicationPanel({
       <h2 id={`${formId}-title`} className="font-medium">
         Publish a task set
       </h2>
-      <p className="text-sm td-muted">
-        Bind tasks to one exact poll option, request a review of the written plan, then open voting.
-        Publication follows approval of that option.
-      </p>
+      <p className="text-sm td-muted">Bind tasks to one poll option, request a review, then open voting.</p>
       {error ? (
         <p
           role="alert"
@@ -281,24 +281,17 @@ export function TaskPublicationPanel({
             </p>
           ) : null}
           {publication.review.status === 'CHANGES_REQUESTED' ? (
-            <p>
-              Create revised tasks and a new poll to address the findings; this submitted set cannot
-              be edited.
-            </p>
+            <div className="space-y-3">
+              <p>This plan needs changes before it can proceed to voting. Create editable copies, address the required findings, then submit the new plan. This original submission stays frozen.</p>
+              {correctionBase && publication.status === 'SUBMITTED' ? <Link className="td-btn td-btn-primary" href={`${correctionBase}/${publication.proposalId}/revise`}>Create corrected draft</Link> : null}
+              <p><Link className="underline underline-offset-2" href="/guide/task-review-checklist">Task review checklist</Link></p>
+            </div>
           ) : null}
           {publication.review.summary ? <p>{publication.review.summary}</p> : null}
-          {publication.review.findings?.length ? (
-            <ul className="list-disc space-y-1 pl-5">
-              {publication.review.findings.map((finding, index) => (
-                <li key={index}>
-                  <strong>
-                    {finding.severity === 'blocking' ? 'Required change' : 'Suggestion'}
-                  </strong>
-                  {finding.taskId ? ` · ${title(finding.taskId)}` : ''}: {finding.detail}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          {(['blocking','advisory'] as const).map(severity => {
+            const findings=publication.review.findings?.filter(finding=>finding.severity===severity)??[];
+            return findings.length ? <div key={severity}><h3 className="font-medium">{severity==='blocking'?'Required changes':'Suggestions (optional)'}</h3><ul className="list-disc space-y-2 pl-5">{findings.map((finding,index)=><li key={index}>{finding.taskId?<strong>{title(finding.taskId)}: </strong>:null}{finding.detail}</li>)}</ul></div> : null;
+          })}
           {publication.review.limitations?.length ? (
             <ul className="list-disc space-y-1 pl-5">
               {publication.review.limitations.map((limitation, index) => (
@@ -306,10 +299,6 @@ export function TaskPublicationPanel({
               ))}
             </ul>
           ) : null}
-          <p className="td-muted">
-            This review covers the written task plan. It does not execute code, verify work or
-            guarantee an outcome.
-          </p>
           <details>
             <summary className="cursor-pointer">Frozen tasks and review record</summary>
             <div className="mt-2 space-y-2">
@@ -332,7 +321,7 @@ export function TaskPublicationPanel({
               <code className="block break-all text-xs">{publication.request.snapshotHash}</code>
               {publication.review.evidence ? (
                 <p className="break-all">
-                  {publication.review.evidence.source === 'codex_cli' ? <>Review source: Codex CLI · Requested model: {publication.review.evidence.requestedModel ?? 'Not recorded'} · Requested effort: {publication.review.evidence.requestedEffort ?? 'Not recorded'} · Observed model: {publication.review.evidence.observedModel ?? 'Not reported by the CLI'} · Run: {publication.review.evidence.runId} · CLI version: {publication.review.evidence.cliVersion}</> : <>Evidence: {publication.review.evidence.kind} · Model: {publication.review.evidence.model} · Response: {publication.review.evidence.responseId}</>}
+                  {publication.review.evidence.source === 'codex_cli' ? <>Review source: Codex CLI · Requested model: {publication.review.evidence.requestedModel ?? 'Not recorded'} · Requested effort: {publication.review.evidence.requestedEffort ?? 'Not recorded'} · Requested service tier: {publication.review.evidence.requestedServiceTier ?? 'Not recorded'} · Observed model: {publication.review.evidence.observedModel ?? 'Not reported by the CLI'} · Run: {publication.review.evidence.runId} · CLI version: {publication.review.evidence.cliVersion}</> : <>Evidence: {publication.review.evidence.kind} · Model: {publication.review.evidence.model} · Response: {publication.review.evidence.responseId}</>}
                 </p>
               ) : null}
             </div>

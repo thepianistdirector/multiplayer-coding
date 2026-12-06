@@ -17,7 +17,8 @@
  *                   -> 202 {status:'confirmation_required'} when the email must be
  *                      confirmed, otherwise the signed_in result above.
  * - GET  github     -> redirects through the configured GitHub provider.
- * - POST callback   JSON {accessToken, newPassword?}
+ * - POST callback   JSON {accessToken} previews the verified account without a cookie.
+ *                   {accessToken, confirmAccount:'true'} or {accessToken, newPassword}
  *                   -> signed_in result + cookie. refreshToken is not used.
  *                      newPassword is sent only after a person types and confirms it
  *                      on the recovery form; never otherwise.
@@ -71,6 +72,7 @@ export function isUncertainOutcome(code: AuthErrorCode): boolean {
 }
 
 export type AuthOutcome =
+  | { kind: 'account_confirmation_required'; email: string }
   /** The server accepted and told the browser where to go. */
   | { kind: 'navigate'; to: string }
   /** Sign-up accepted; the account is not usable until an email link is opened. */
@@ -235,6 +237,9 @@ export async function readAuthResponse(flow: AuthFlow, response: Response, origi
     return { kind: 'confirmation_required' };
   }
   if (status >= 200 && status < 300) {
+    if (flow === 'callback' && declared === 'account_confirmation_required' && typeof body?.email === 'string') {
+      return { kind: 'account_confirmation_required', email: body.email };
+    }
     if (declared === 'confirmation_required') return { kind: 'confirmation_required' };
     if (declared === 'recovery_requested' || flow === 'recover') return { kind: 'accepted' };
     return { kind: 'navigate', to: destination ?? DEFAULT_AFTER_AUTH };

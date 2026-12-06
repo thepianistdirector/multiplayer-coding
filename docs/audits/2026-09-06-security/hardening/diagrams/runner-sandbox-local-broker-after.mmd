@@ -1,0 +1,9 @@
+flowchart LR
+  Core["Rust runner core"] -->|"Consumed grant and policy"| Broker["Local execution broker"]
+  Broker -->|"OS-enforced workspace and process limits"| Process["Untrusted tools"]
+  Process --> Workspace["Dedicated worktree"]
+  Process -->|"Deny or policy allowlist"| Proxy["Local egress enforcement"]
+  Proxy --> Network["Approved destinations"]
+  Provider["Local provider authentication"] -->|"Narrow provider operation"| Broker
+  Broker -->|"Bounded sanitized events"| Core
+  Host["Other host files and credentials"] -. "Denied to tools" .- Process

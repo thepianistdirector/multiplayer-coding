@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { authReturnEntry } from '../../../../lib/auth-return';
 import { Avatar } from '../../../../components/tanduna/Avatar';
 import { Empty } from '../../../../components/tanduna/Empty';
 import { Bar, ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
@@ -50,8 +51,8 @@ export default async function MembersPage({ params }: { params: Promise<{ projec
         crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Members' }]}
         actions={
           !membership ? (
-            <Link href={user ? `/projects/${project.slug}` : '/auth/sign-in'} className="td-btn td-btn-sm">
-              {user ? 'Join for free' : 'Sign in to join'}
+            <Link href={user ? `/projects/${project.slug}` : authReturnEntry('/auth/sign-in', `/projects/${project.slug}`)} className="td-btn td-btn-sm">
+              {user ? 'Join' : 'Sign in'}
             </Link>
           ) : null
         }

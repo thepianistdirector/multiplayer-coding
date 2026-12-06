@@ -1,6 +1,8 @@
-import { isDomainError, type TaskRevisionFields } from '@multiplayer/domain';
-import type { AppContract, SaveTaskPublicationDraftInput } from '@multiplayer/server';
-import { parseUpdateProjectCampaignContentInput, PROJECT_CAMPAIGN_CONTENT_LIMITS } from '@multiplayer/server';
+import { isDomainError, TASK_STATUSES, type TaskRevisionFields } from '@multiplayer/domain';
+import { projectNeedsMcpTools } from './mcp-project-needs';
+import type { AppContract, InboxQuery, MessageThreadQuery, SaveTaskPublicationDraftInput } from '@multiplayer/server';
+import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, PROJECT_CAMPAIGN_CONTENT_LIMITS } from '@multiplayer/server';
+import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
 
 type JsonObject = Record<string, unknown>;
 
@@ -29,7 +31,7 @@ interface ToolContext {
   saveApp(app: AppContract): Promise<void>;
 }
 
-interface RegisteredTool {
+export interface RegisteredTool {
   definition: McpToolDefinition;
   mutates: boolean;
   run(context: ToolContext, argumentsValue: unknown): Promise<object>;
@@ -89,6 +91,22 @@ function text(value: unknown, label: string, maxLength = 20_000): string {
   if (value.length > maxLength) throw new ToolInputError(`${label} is too long`);
   return value;
 }
+
+function nonNulText(value: unknown, label: string, maxLength: number): string {
+  const parsed = text(value, label, maxLength);
+  if (parsed.includes('\0')) throw new ToolInputError(`${label} must not contain NUL`);
+  return parsed;
+}
+
+function conversationLimit(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 100) {
+    throw new ToolInputError('limit must be an integer between 1 and 100');
+  }
+  return value;
+}
+
+const inboxStates = ['ALL', 'UNREAD', 'READ', 'ARCHIVED'] as const;
+const inboxCategories = ['GENERAL', 'MENTION', 'REPLY', 'PROJECT', 'PROPOSAL', 'TASK', 'REVIEW', 'RELEASE', 'JAM'] as const;
 
 function nullableText(value: unknown, label: string, maxLength = 20_000): string | null {
   if (value === null) return null;
@@ -238,6 +256,164 @@ const taskFieldsSchema = objectSchema(
 const tools: RegisteredTool[] = [
   {
     definition: {
+      name: 'tanduna.task_questions.create',
+      title: 'Record a blocking task question',
+      description:
+        'Save one question tied to the current task revision. Coordination only; does not post a message or change execution authority.',
+      inputSchema: objectSchema(
+        {
+          projectSlug: stringSchema('Project slug', 200),
+          taskId: stringSchema('Task ID', 300),
+          expectedTaskRevision: { type: 'integer', minimum: 1 },
+          channelId: stringSchema('Scoped channel ID', 300),
+          question: stringSchema('Question', 4000),
+          blockedWork: stringSchema('Work waiting on this answer', 2000),
+          contextUrl: nullableStringSchema('Optional HTTP(S) context link; never fetched', 2048),
+          nonce: stringSchema('Exact-input retry nonce', 300),
+        },
+        [
+          'projectSlug',
+          'taskId',
+          'expectedTaskRevision',
+          'channelId',
+          'question',
+          'blockedWork',
+          'nonce',
+        ],
+      ),
+      annotations: writeAnnotations({ idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, [
+        'projectSlug',
+        'taskId',
+        'expectedTaskRevision',
+        'channelId',
+        'question',
+        'blockedWork',
+        'contextUrl',
+        'nonce',
+      ]);
+      const { projectSlug, ...fields } = input;
+      return app.createTaskQuestion(
+        actorId,
+        text(projectSlug, 'projectSlug', 200),
+        parseCreateTaskQuestion(fields),
+      );
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.task_questions.get',
+      title: 'Read a task question',
+      description:
+        'Read current decision and its original task revision. CONTINUE is not execution permission.',
+      inputSchema: objectSchema(
+        {
+          projectSlug: stringSchema('Project slug', 200),
+          questionId: stringSchema('Question ID', 300),
+        },
+        ['projectSlug', 'questionId'],
+      ),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['projectSlug', 'questionId']);
+      return app.getTaskQuestion(
+        text(input.projectSlug, 'projectSlug', 200),
+        text(input.questionId, 'questionId', 300),
+        actorId,
+      );
+    },
+  },
+  ...(['list', 'history'] as const).map((kind) => ({
+    definition: {
+      name: kind === 'list' ? 'tanduna.task_questions.list' : 'tanduna.task_questions.history',
+      title: kind === 'list' ? 'List task questions' : 'Read question decision history',
+      description: 'Bounded read: default25/max100; retain exact scope and size with the cursor.',
+      inputSchema: objectSchema(
+        {
+          projectSlug: stringSchema('Project slug', 200),
+          [kind === 'list' ? 'taskId' : 'questionId']: stringSchema('Saved ID', 300),
+          limit: { type: 'integer', minimum: 1, maximum: 100 },
+          after: stringSchema('Saved cursor', 2048),
+        },
+        ['projectSlug', kind === 'list' ? 'taskId' : 'questionId'],
+      ),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }: ToolContext, value: unknown) {
+      const input = record(value);
+      const key = kind === 'list' ? 'taskId' : 'questionId';
+      exactKeys(input, ['projectSlug', key, 'limit', 'after']);
+      const query = {
+        ...(input.limit !== undefined ? { limit: positiveRevision(input.limit, 'limit') } : {}),
+        ...(input.after !== undefined ? { after: text(input.after, 'after', 2048) } : {}),
+      };
+      return kind === 'list'
+        ? app.listTaskQuestions(
+            text(input.projectSlug, 'projectSlug', 200),
+            text(input[key], key, 300),
+            actorId,
+            query,
+          )
+        : app.listTaskQuestionDecisions(
+            text(input.projectSlug, 'projectSlug', 200),
+            text(input[key], key, 300),
+            actorId,
+            query,
+          );
+    },
+  })),
+  {
+    definition: {
+      name: 'tanduna.task_questions.record_decision',
+      title: 'Record a maintainer decision',
+      description:
+        'An authorized maintainer explicitly records WAIT, CONTINUE or STOP for the pinned task revision. A decided poll may be cited; no poll, task, PR or runner is mutated.',
+      inputSchema: objectSchema(
+        {
+          projectSlug: stringSchema('Project slug', 200),
+          questionId: stringSchema('Question ID', 300),
+          expectedDecisionRevision: { type: 'integer', minimum: 0 },
+          disposition: { type: 'string', enum: ['WAIT', 'CONTINUE', 'STOP'] },
+          answer: stringSchema('Exact answer and instructions', 4000),
+          citedProposalId: nullableStringSchema('Optional decided poll ID', 300),
+          nonce: stringSchema('Exact-input decision retry nonce', 300),
+        },
+        ['projectSlug', 'questionId', 'expectedDecisionRevision', 'disposition', 'answer', 'nonce'],
+      ),
+      annotations: writeAnnotations({ idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, [
+        'projectSlug',
+        'questionId',
+        'expectedDecisionRevision',
+        'disposition',
+        'answer',
+        'citedProposalId',
+        'nonce',
+      ]);
+      const { projectSlug, questionId, ...fields } = input;
+      return app.recordTaskQuestionDecision(
+        actorId,
+        text(projectSlug, 'projectSlug', 200),
+        text(questionId, 'questionId', 300),
+        parseRecordTaskQuestionDecision(fields),
+      );
+    },
+  },
+
+  {
+    definition: {
       name: 'tanduna.projects.search',
       title: 'Search Tanduna projects',
       description: 'Find projects visible to the logged-in Tanduna user. An empty query lists the visible discovery set.',
@@ -283,15 +459,25 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.list',
       title: 'List project tasks',
-      description: 'List saved task summaries for one project visible to the logged-in user.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200) }, ['projectSlug']),
+      description: 'List visible saved task summaries. Prefer limit:25 for bounded results, with optional query, view, status and available filters. Follow page.nextCursor with the same filters and limit; page.reset means a stale cursor restarted at the first page. Omitting every paging/filter argument preserves the legacy complete list.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), limit: { type: 'integer', minimum: 1, maximum: 100 }, cursor: stringSchema('Opaque page.nextCursor; keep all filters and limit unchanged.', 16000), query: { type: 'string', maxLength: 200 }, view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES }, available: { type: 'boolean' } }, ['projectSlug']),
       annotations: readAnnotations,
     },
     mutates: false,
     async run({ app, actorId }, value) {
       const input = record(value);
-      exactKeys(input, ['projectSlug']);
-      return app.listProjectTasks(text(input.projectSlug, 'projectSlug', 200), actorId);
+      exactKeys(input, ['projectSlug', 'limit', 'cursor', 'query', 'view', 'status', 'available']);
+      const slug = nonNulText(input.projectSlug, 'projectSlug', 200);
+      if (Object.keys(input).every(key => key === 'projectSlug')) return app.listProjectTasks(slug, actorId);
+      if (input.available !== undefined && typeof input.available !== 'boolean') throw new ToolInputError('available must be a boolean');
+      return app.listProjectTaskPage(slug, actorId, {
+        pageSize: input.limit === undefined ? 25 : conversationLimit(input.limit),
+        ...(input.cursor === undefined ? {} : { cursor: nonNulText(input.cursor, 'cursor', 16000) }),
+        ...(input.query === undefined ? {} : { q: input.query === '' ? '' : nonNulText(input.query, 'query', 200) }),
+        ...(input.view === undefined ? {} : { view: enumValue(input.view, 'view', ['open', 'closed', 'all'] as const) }),
+        ...(input.status === undefined ? {} : { status: enumValue(input.status, 'status', TASK_STATUSES) }),
+        ...(input.available === undefined ? {} : { available: input.available as boolean }),
+      });
     },
   },
   {
@@ -314,6 +500,62 @@ const tools: RegisteredTool[] = [
         text(input.taskId, 'taskId', 300),
         actorId,
       );
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.tasks.get_requirements',
+      title: 'Read saved task planning requirements',
+      description: 'Read scoped maintainer planning requirements, current task revision, model instructions and field-specific completeness. Saved observations are host-supplied; completeness is not execution readiness or model attestation.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), taskId: stringSchema('Task ID.', 300) }, ['projectSlug', 'taskId']),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'taskId']);
+      const scoped = await app.getScopedTask(text(input.projectSlug, 'projectSlug', 200), text(input.taskId, 'taskId', 300), actorId);
+      return app.getTaskPlanningRequirements(actorId, scoped.task.id);
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.tasks.set_requirements',
+      title: 'Save task planning requirements',
+      description: 'Replace or clear planning requirements for an editable maintainer draft without claim, frozen publication or execution history. expectedRevision is mandatory; read again after a conflict. Incomplete drafts save with specific feedback. The host supplies source observations; callers cannot submit them. This does not attest a model, execute work or approve publication.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), taskId: stringSchema('Task ID.', 300), expectedRevision: revisionSchema, requirements: taskPlanningRequirementsSchema }, ['projectSlug', 'taskId', 'expectedRevision', 'requirements']),
+      annotations: writeAnnotations({ destructive: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'expectedRevision', 'requirements']);
+      const expectedRevision = positiveRevision(input.expectedRevision, 'expectedRevision');
+      const requirements = parseTaskPlanningRequirements(input.requirements);
+      const scoped = await app.getScopedTask(text(input.projectSlug, 'projectSlug', 200), text(input.taskId, 'taskId', 300), actorId);
+      await app.setTaskPlanningRequirements(actorId, scoped.task.id, requirements, expectedRevision);
+      return app.getTaskPlanningRequirements(actorId, scoped.task.id);
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.tasks.set_model_requirement',
+      title: 'Save permitted task model instructions',
+      description: 'Replace or clear permitted models and minimum effort on an editable maintainer task. Supply the exact last observed expectedRequirement, including null, to reject conflicting changes. The existing setter normalizes these instructions. Align them with saved planning preferences; this does not attest an executed model or change runner authorization.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), taskId: stringSchema('Task ID.', 300), requirement: taskModelRequirementSchema, expectedRequirement: taskModelRequirementSchema }, ['projectSlug', 'taskId', 'requirement', 'expectedRequirement']),
+      annotations: writeAnnotations({ destructive: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'requirement', 'expectedRequirement']);
+      let requirement, expectedRequirement;
+      try {
+        requirement = parseMcpTaskModelRequirement(input.requirement);
+        expectedRequirement = parseMcpTaskModelRequirement(input.expectedRequirement);
+      } catch (error) {
+        throw new ToolInputError((error as Error).message);
+      }
+      const scoped = await app.getScopedTask(text(input.projectSlug, 'projectSlug', 200), text(input.taskId, 'taskId', 300), actorId);
+      await app.setTaskModelRequirement(actorId, scoped.task.id, requirement, expectedRequirement);
+      return app.getTaskPlanningRequirements(actorId, scoped.task.id);
     },
   },
   {
@@ -377,9 +619,37 @@ const tools: RegisteredTool[] = [
   },
   {
     definition: {
+      name: 'tanduna.repositories.candidates',
+      title: 'List project-creation repository choices',
+      description: 'List unexpired repositories authorized through Tanduna\'s browser project-creation flow. Open /app/projects/new to authorize GitHub when no choices are available.',
+      inputSchema: objectSchema({}),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, []);
+      const candidates = await app.listGitHubRepositoryCandidates(actorId);
+      if (candidates.length === 0) {
+        throw new ToolInputError('No repository choice is available. Open /app/projects/new to authorize GitHub and choose a repository, then retry.');
+      }
+      return {
+        candidates: candidates.map((candidate) => ({
+          id: candidate.id,
+          fullName: candidate.fullName,
+          visibility: candidate.visibility,
+          installationAccount: candidate.installationAccountLogin,
+          expiresAt: candidate.expiresAt,
+        })),
+        projectCreationUrl: '/app/projects/new',
+      };
+    },
+  },
+  {
+    definition: {
       name: 'tanduna.projects.create',
       title: 'Create a Tanduna project',
-      description: 'Create one project owned by the logged-in user. This does not create or publish a source repository.',
+      description: 'Create one project atomically with a previously authorized GitHub repository. Read tanduna.repositories.candidates first. Browser uploads may supply only existing ordered media IDs; binary data is not accepted here.',
       inputSchema: objectSchema(
         {
           name: stringSchema('Project name.', 200),
@@ -391,27 +661,52 @@ const tools: RegisteredTool[] = [
           licenseSpdx: nullableStringSchema('Observed SPDX license, or null when not recorded.', 100),
           organizationId: nullableStringSchema('Owning organization ID, or null.', 300),
           category: stringSchema('Project category.', 100),
+          repositoryCandidateId: stringSchema('Opaque candidate ID from tanduna.repositories.candidates.', 300),
+          orderedMediaIds: {
+            type: 'array',
+            maxItems: 6,
+            uniqueItems: true,
+            items: stringSchema('Previously uploaded staged project media ID.', 300),
+          },
         },
-        ['name', 'slug', 'tagline', 'descriptionMarkdown', 'visibility', 'kind', 'licenseSpdx', 'category'],
+        ['name', 'slug', 'tagline', 'descriptionMarkdown', 'visibility', 'kind', 'licenseSpdx', 'category', 'repositoryCandidateId'],
       ),
       annotations: writeAnnotations(),
     },
     mutates: true,
     async run({ app, actorId }, value) {
       const input = record(value);
-      exactKeys(input, ['name', 'slug', 'tagline', 'descriptionMarkdown', 'visibility', 'kind', 'licenseSpdx', 'organizationId', 'category']);
-      const project = await app.createProject(actorId, {
-        name: text(input.name, 'name', 200),
-        slug: text(input.slug, 'slug', 200),
-        tagline: text(input.tagline, 'tagline', 500),
-        descriptionMarkdown: text(input.descriptionMarkdown, 'descriptionMarkdown', 100_000),
-        visibility: enumValue(input.visibility, 'visibility', ['PUBLIC', 'UNLISTED', 'PRIVATE'] as const),
-        kind: enumValue(input.kind, 'kind', ['OPEN_SOURCE', 'COMMUNITY_JAM', 'PRIVATE_COMMERCIAL'] as const),
-        licenseSpdx: nullableText(input.licenseSpdx, 'licenseSpdx', 100),
-        organizationId: input.organizationId === undefined ? null : nullableText(input.organizationId, 'organizationId', 300),
-        category: text(input.category, 'category', 100),
+      exactKeys(input, ['name', 'slug', 'tagline', 'descriptionMarkdown', 'visibility', 'kind', 'licenseSpdx', 'organizationId', 'category', 'repositoryCandidateId', 'orderedMediaIds']);
+      const created = await app.createProjectWithRepository(actorId, {
+        project: {
+          name: text(input.name, 'name', 200),
+          slug: text(input.slug, 'slug', 200),
+          tagline: text(input.tagline, 'tagline', 500),
+          descriptionMarkdown: text(input.descriptionMarkdown, 'descriptionMarkdown', 100_000),
+          visibility: enumValue(input.visibility, 'visibility', ['PUBLIC', 'UNLISTED', 'PRIVATE'] as const),
+          kind: enumValue(input.kind, 'kind', ['OPEN_SOURCE', 'COMMUNITY_JAM', 'PRIVATE_COMMERCIAL'] as const),
+          licenseSpdx: nullableText(input.licenseSpdx, 'licenseSpdx', 100),
+          organizationId: input.organizationId === undefined ? null : nullableText(input.organizationId, 'organizationId', 300),
+          category: text(input.category, 'category', 100),
+        },
+        repositoryCandidateId: text(input.repositoryCandidateId, 'repositoryCandidateId', 300),
+        orderedMediaIds: input.orderedMediaIds === undefined
+          ? []
+          : boundedArray(input.orderedMediaIds, 'orderedMediaIds', 6, (item, index) => text(item, `orderedMediaIds[${index}]`, 300)),
       });
-      return { project };
+      return {
+        project: created.project,
+        repository: {
+          id: created.repository.id,
+          provider: created.repository.provider,
+          repositoryId: created.repository.providerRepositoryId,
+          fullName: created.repository.fullName,
+          htmlUrl: created.repository.htmlUrl,
+          defaultBranch: created.repository.defaultBranch,
+          visibility: created.repository.visibility,
+          refreshedAt: created.repository.refreshedAt,
+        },
+      };
     },
   },
   {
@@ -453,6 +748,37 @@ const tools: RegisteredTool[] = [
   },
   {
     definition: {
+      name: 'tanduna.channels.read',
+      title: 'Read a project conversation',
+      description: 'Read current visible root messages oldest first by saved time and ID. Default 25, maximum 100. Each message ID is a threadId for tanduna.threads.read; replies are separate. Pass nextCursor as after to page. After draining pages, revisit with since=revisitSince and no after; deduplicate message IDs to retain new equal-time root messages. Reading does not subscribe or schedule a wakeup.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        channelId: stringSchema('Channel ID from tanduna.projects.get.', 300),
+        limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 },
+        after: stringSchema('Opaque nextCursor for paging within this channel and since window.', 2048),
+        since: { type: 'integer', minimum: 0, description: 'Inclusive timestamp. For a later revisit use revisitSince, omit after, and deduplicate IDs.' },
+      }, ['projectSlug', 'channelId']),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['projectSlug', 'channelId', 'limit', 'after', 'since']);
+      const query: { limit?: number; after?: string; since?: number } = {};
+      if (input.limit !== undefined) {
+        if (typeof input.limit !== 'number' || !Number.isInteger(input.limit) || input.limit < 1 || input.limit > 100) throw new ToolInputError('limit must be an integer between 1 and 100');
+        query.limit = input.limit;
+      }
+      if (input.after !== undefined) query.after = text(input.after, 'after', 2048);
+      if (input.since !== undefined) {
+        if (typeof input.since !== 'number' || !Number.isSafeInteger(input.since) || input.since < 0) throw new ToolInputError('since must be a nonnegative integer timestamp');
+        query.since = input.since;
+      }
+      return app.readChannelConversation(text(input.projectSlug, 'projectSlug', 200), text(input.channelId, 'channelId', 300), actorId, query);
+    },
+  },
+  {
+    definition: {
       name: 'tanduna.channels.post_message',
       title: 'Post a project message',
       description: 'Post a message to one visible project channel. nonce is required so client retries remain idempotent.',
@@ -472,7 +798,7 @@ const tools: RegisteredTool[] = [
       const input = record(value);
       exactKeys(input, ['projectSlug', 'channelId', 'body', 'nonce']);
       const channelId = text(input.channelId, 'channelId', 300);
-      await app.getScopedChannel(text(input.projectSlug, 'projectSlug', 200), channelId, actorId);
+      await app.getScopedChannelMetadata(text(input.projectSlug, 'projectSlug', 200), channelId, actorId);
       const message = await app.postMessage(
         actorId,
         channelId,
@@ -480,6 +806,95 @@ const tools: RegisteredTool[] = [
         text(input.nonce, 'nonce', 300),
       );
       return { message };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.threads.read',
+      title: 'Read a project message thread',
+      description: 'Read the original channel message and a bounded page of replies. Default latest 25, maximum 100, oldest first within each page. Cursors retain one arrival ceiling; make a fresh call without cursors for later replies. Reading does not subscribe or mark anything read.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        threadId: stringSchema('Root message ID from tanduna.channels.read or a saved thread target.', 300),
+        limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 },
+        before: stringSchema('Opaque olderCursor from this thread.', 2048),
+        after: stringSchema('Opaque newerCursor from this thread.', 2048),
+        focus: stringSchema('Exact reply ID in this thread. Cannot be combined with before or after.', 300),
+      }, ['projectSlug', 'threadId']),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['projectSlug', 'threadId', 'limit', 'before', 'after', 'focus']);
+      const query: MessageThreadQuery = {};
+      if (input.limit !== undefined) query.limit = conversationLimit(input.limit);
+      if (['before', 'after', 'focus'].filter((key) => input[key] !== undefined).length > 1) {
+        throw new ToolInputError('Use at most one of before, after or focus');
+      }
+      if (input.before !== undefined) query.before = nonNulText(input.before, 'before', 2048);
+      if (input.after !== undefined) query.after = nonNulText(input.after, 'after', 2048);
+      if (input.focus !== undefined) query.focus = nonNulText(input.focus, 'focus', 300);
+      return app.readMessageThread(
+        nonNulText(input.projectSlug, 'projectSlug', 200),
+        nonNulText(input.threadId, 'threadId', 300),
+        actorId,
+        query,
+      );
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.threads.post_reply',
+      title: 'Reply to a project message thread',
+      description: 'Post one reply within the person’s authorized conversation scope. Retain the original request and client nonce: confirmed same-context retries return the saved message without another reply or notification. This does not subscribe, accept work or run an agent.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        threadId: stringSchema('Saved root message ID.', 300),
+        body: { type: 'string', description: 'Exact authored text. A NEW reply must be nonblank, at most 10000 UTF-16 units, and contain no NUL. The domain checks new content after confirmed nonce lookup.' },
+        nonce: stringSchema('Nonblank client-generated nonce. Preserve exact bytes and retry only the same actor/channel/root request.', 200),
+      }, ['projectSlug', 'threadId', 'body', 'nonce']),
+      annotations: writeAnnotations({ idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['projectSlug', 'threadId', 'body', 'nonce']);
+      // The domain checks a confirmed nonce before validating NEW body content.
+      if (typeof input.body !== 'string') throw new ToolInputError('body must be a string');
+      const message = await app.postThreadReply(
+        actorId,
+        nonNulText(input.projectSlug, 'projectSlug', 200),
+        nonNulText(input.threadId, 'threadId', 300),
+        input.body,
+        nonNulText(input.nonce, 'nonce', 200),
+      );
+      return { message };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.inbox.list',
+      title: 'Read my Tanduna Inbox',
+      description: 'Read saved notifications for the current authenticated person, newest first. Default 50, maximum 100; ALL means non-archived. MENTION takes priority over REPLY for a mentioned subscriber, so inspect both or omit category. Reading never marks, archives, subscribes or schedules.',
+      inputSchema: objectSchema({
+        state: { type: 'string', enum: inboxStates, default: 'ALL' },
+        category: { type: 'string', enum: inboxCategories },
+        limit: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
+        cursor: stringSchema('Opaque nextCursor; retain the same state and category while paging.', 2048),
+      }, []),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['state', 'category', 'limit', 'cursor']);
+      const query: InboxQuery = {};
+      if (input.state !== undefined) query.state = enumValue(input.state, 'state', inboxStates);
+      if (input.category !== undefined) query.category = enumValue(input.category, 'category', inboxCategories);
+      if (input.limit !== undefined) query.limit = conversationLimit(input.limit);
+      if (input.cursor !== undefined) query.cursor = nonNulText(input.cursor, 'cursor', 2048);
+      return app.queryInbox(actorId, query);
     },
   },
   {
@@ -661,12 +1076,13 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.update',
       title: 'Replace a task revision',
-      description: 'Replace all saved fields of an editable scoped task. Submitted and published task plans are immutable; create a new draft for a different plan. This creates a new revision and can invalidate existing execution pledges.',
+      description: 'Replace all saved fields of an editable scoped task. Submitted and published task plans are immutable; create a new draft for a different plan. This creates a new revision and can invalidate existing execution pledges. New clients should supply expectedRevision from their last read to reject stale replacements; omission retains the older update behavior.',
       inputSchema: objectSchema(
         {
           projectSlug: stringSchema('Project slug.', 200),
           taskId: stringSchema('Task ID.', 300),
           fields: taskFieldsSchema,
+          expectedRevision: revisionSchema,
         },
         ['projectSlug', 'taskId', 'fields'],
       ),
@@ -675,13 +1091,17 @@ const tools: RegisteredTool[] = [
     mutates: true,
     async run({ app, actorId }, value) {
       const input = record(value);
-      exactKeys(input, ['projectSlug', 'taskId', 'fields']);
+      exactKeys(input, ['projectSlug', 'taskId', 'fields', 'expectedRevision']);
       const scoped = await app.getScopedTask(
         text(input.projectSlug, 'projectSlug', 200),
         text(input.taskId, 'taskId', 300),
         actorId,
       );
-      return { task: await app.updateTask(actorId, scoped.task.id, taskFields(input.fields)) };
+      const fields = taskFields(input.fields);
+      const task = input.expectedRevision === undefined
+        ? await app.updateTask(actorId, scoped.task.id, fields)
+        : await app.updateTask(actorId, scoped.task.id, fields, positiveRevision(input.expectedRevision, 'expectedRevision'));
+      return { task };
     },
   },
   {
@@ -755,6 +1175,8 @@ const tools: RegisteredTool[] = [
   },
 ];
 
+tools.push(...projectNeedsMcpTools);
+
 const byName = new Map(tools.map((tool) => [tool.definition.name, tool]));
 
 export const TANDUNA_MCP_TOOLS: readonly McpToolDefinition[] = tools.map((tool) => tool.definition);
@@ -767,8 +1189,8 @@ function success(value: object): McpToolResult {
   };
 }
 
-function failure(message: string): McpToolResult {
-  return { content: [{ type: 'text', text: message }], isError: true };
+function failure(message: string, code: string, recovery: string): McpToolResult {
+  return { content: [{ type: 'text', text: message }], structuredContent: { error: { code, message, recovery } }, isError: true };
 }
 
 export async function callTandunaMcpTool(
@@ -778,18 +1200,20 @@ export async function callTandunaMcpTool(
 ): Promise<McpToolResult | null> {
   const tool = byName.get(name);
   if (!tool) return null;
+  let mutationReturned = false;
   try {
     const result = await tool.run(context, argumentsValue);
+    mutationReturned = tool.mutates;
     if (tool.mutates) await context.saveApp(context.app);
     return success(result);
   } catch (error) {
-    if (error instanceof ToolInputError) return failure(error.message);
-    if (isDomainError(error)) {
+    if (!mutationReturned && error instanceof ToolInputError) return failure(error.message, 'INVALID_INPUT', 'Correct the named argument using this tool inputSchema before retrying.');
+    if (!mutationReturned && isDomainError(error)) {
       const message = error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN'
         ? 'The requested project or item is unavailable to this Tanduna user.'
         : error.message;
-      return failure(`${error.code}: ${message}`);
+      return failure(`${error.code}: ${message}`, error.code, error.code === 'CONFLICT' ? 'Read the current saved record and compare it with your intended changes. Do not replace its revision or creation key blindly.' : 'Check the tool arguments and your current project access. Read current state before another mutation.');
     }
-    return failure('Tanduna could not complete this tool call. No success was recorded.');
+    return failure(tool.mutates ? 'The result could not be confirmed. This operation may already have been saved. Read current state before retrying; keep the same nonce or requestKey when the tool supports one.' : 'Tanduna could not complete this read. Retry the same read when the service is available.', tool.mutates ? 'OUTCOME_UNKNOWN' : 'UNAVAILABLE', tool.mutates ? 'Read saved state first. Never generate a replacement nonce/requestKey to retry the same operation. For a tool without a replay key, verify whether the record already exists before creating another.' : 'Retry the same read; no mutation was requested.');
   }
 }

@@ -1,3 +1,24 @@
+import * as projectNeeds from './project-needs.js';
+import type { ProjectNeedsQuery, PublicProjectNeedsQuery, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput } from '../project-needs.js';
+import * as messageThreads from './message-threads.js';
+import type { MessageThreadQuery } from '../message-threads.js';
+import * as messageReactions from './message-reactions.js';
+import type { MessageReactionKey } from '../message-reactions.js';
+import * as channelHistory from './channel-history.js';
+import type { ChannelHistoryQuery } from '../channel-history.js';
+import { getProjectProgress, confirmProjectProgressBaseline } from './project-progress.js';
+import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, QuestionPageQuery } from '../task-questions.js';
+import * as taskQuestions from './task-questions.js';
+import * as feedback from '../feedback.js';
+import { pgFeedbackStore } from './feedback.js';
+import type { OrganizationDetailsPatch } from '../organization-details.js';
+import type { ProfileDetailsPatch } from '../profile-details.js';
+import * as channelConversation from './channel-conversation.js';
+import type { ChannelConversationQuery } from '../channel-conversation.js';
+import * as taskPlanning from './task-planning-requirements.js';
+import type { TaskPlanningRequirements } from '../task-planning-requirements.js';
+import * as projectMedia from './project-media.js';
+import type { CreateStagedProjectMediaInput, ProjectMedia, ProjectMediaSelection, StagedProjectMedia, UpdateProjectMediaInput } from '../project-media.js';
 import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionLookup } from '../task-publication-corrections.js';
 import * as publicationCorrections from './task-publication-corrections.js';
 import * as taskReviewMessages from './task-review-messages.js';
@@ -9,7 +30,7 @@ import type { TaskPageRequest } from '../task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
 import { supersedeLegacyTask } from './task-supersession.js';
 import type { SupersedeLegacyTaskInput } from '../task-supersession.js';
-import type { PublishedTaskPlanRequest, PublishedTaskPlanPage } from '../task-publication-plans.js';
+import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from '../task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
 import * as sourceControl from './source-control.js';
 import * as taskPublications from './task-publications.js';
@@ -24,6 +45,7 @@ import type {
 import { defaultAdapters, type AppAdapters } from '../app.js';
 import type { AppContract, TrustedSeeding } from '../contract.js';
 import type { Project, Task, TaskModelRequirement } from '../models.js';
+import type { CreateProjectFields } from '../project-create.js';
 import type { CreateLocalUserInput, SeedUserInput } from '../query-types.js';
 import { createServicePool, serviceDatabaseUrl } from '@multiplayer/db';
 import type { PgContext, Pool } from './client.js';
@@ -45,10 +67,47 @@ export interface PgAppOptions {
 }
 
 export class PgApp implements AppContract, TrustedSeeding {
+  createTaskQuestion(actor: string, slug: string, input: CreateTaskQuestionInput) {
+    return taskQuestions.createTaskQuestion(this.ctx(), actor, slug, input);
+  }
+  getTaskQuestion(slug: string, id: string, actor: string | null) {
+    return taskQuestions.getTaskQuestion(this.ctx(), slug, id, actor);
+  }
+  listTaskQuestions(slug: string, taskId: string, actor: string | null, query?: QuestionPageQuery) {
+    return taskQuestions.listTaskQuestions(this.ctx(), slug, taskId, actor, query);
+  }
+  recordTaskQuestionDecision(
+    actor: string,
+    slug: string,
+    id: string,
+    input: RecordTaskQuestionDecisionInput,
+  ) {
+    return taskQuestions.recordTaskQuestionDecision(this.ctx(), actor, slug, id, input);
+  }
+  listTaskQuestionDecisions(
+    slug: string,
+    id: string,
+    actor: string | null,
+    query?: QuestionPageQuery,
+  ) {
+    return taskQuestions.listTaskQuestionDecisions(this.ctx(), slug, id, actor, query);
+  }
+
+  contactEmail?: import('../contact-email.js').ContactEmailService | undefined;
+  feedbackAvailable(): boolean { return this.adapters.feedback !== undefined; }
+  submitFeedback(input: feedback.FeedbackInput, context: feedback.FeedbackContext) { return feedback.submitFeedback(pgFeedbackStore(this.servicePool), this.adapters.feedback, input, context); }
+  getFeedbackStatus(nonce: string) { return feedback.getFeedbackStatus(pgFeedbackStore(this.servicePool), this.adapters.feedback, nonce); }
+  async createStagedProjectMedia(actorId: string, input: CreateStagedProjectMediaInput): Promise<StagedProjectMedia> { return projectMedia.createStagedProjectMedia(this.ctx(), actorId, input); }
+  async listStagedProjectMedia(actorId: string): Promise<StagedProjectMedia[]> { return projectMedia.listStagedProjectMedia(this.ctx(), actorId); }
+  async listProjectMedia(slug: string, viewerId: string | null): Promise<ProjectMedia[]> { return projectMedia.listProjectMedia(this.ctx(), slug, viewerId); }
+  async readProjectMedia(id: string, viewerId: string | null): Promise<{ media: ProjectMedia; bytes: Uint8Array } | null> { return projectMedia.readProjectMedia(this.ctx(), id, viewerId); }
+  async deleteStagedProjectMedia(actorId: string, id: string): Promise<void> { return projectMedia.deleteStagedProjectMedia(this.ctx(), actorId, id); }
+  async updateStagedProjectMediaDetails(actorId: string, selections: ProjectMediaSelection[]): Promise<StagedProjectMedia[]> { return projectMedia.updateStagedProjectMediaDetails(this.ctx(), actorId, selections); }
+  async updateProjectMedia(actorId: string, slug: string, input: UpdateProjectMediaInput): Promise<ProjectMedia[]> { return projectMedia.updateProjectMedia(this.ctx(), actorId, slug, input); }
+
   readonly adapters: AppAdapters;
   readonly pool: Pool;
   readonly servicePool: Pool;
-  private readonly leaseTokens = new Map<string, string>();
 
   constructor(options: PgAppOptions) {
     this.pool = options.pool;
@@ -60,8 +119,8 @@ export class PgApp implements AppContract, TrustedSeeding {
     this.adapters = options.adapters ?? defaultAdapters();
   }
 
-  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null) {
-    return sourceControl.beginGitHubRepositoryConnection(this.ctx(), actorId, projectSlug);
+  beginGitHubRepositoryConnection(actorId: string, projectSlug?: string | null, purpose?: import('../source-control.js').GitHubConnectionPurpose) {
+    return sourceControl.beginGitHubRepositoryConnection(this.ctx(), actorId, projectSlug, purpose);
   }
 
   completeGitHubRepositoryConnection(actorId: string, input: { state: string; code: string; signal?: AbortSignal }) {
@@ -76,8 +135,12 @@ export class PgApp implements AppContract, TrustedSeeding {
     return sourceControl.getSourceControlIdentity(this.ctx(), actorId);
   }
 
-  listGitHubRepositoryCandidates(actorId: string, projectSlug: string) {
+  listGitHubRepositoryCandidates(actorId: string, projectSlug?: string | null) {
     return sourceControl.listGitHubRepositoryCandidates(this.ctx(), actorId, projectSlug);
+  }
+
+  verifyGitHubRepositoryCandidate(actorId: string, candidateId: string) {
+    return sourceControl.verifyGitHubRepositoryCandidate(this.ctx(), actorId, candidateId);
   }
 
   connectGitHubRepository(actorId: string, input: { projectSlug: string; candidateId: string }) {
@@ -88,12 +151,19 @@ export class PgApp implements AppContract, TrustedSeeding {
     return sourceControl.getProjectRepositoryConnection(this.ctx(), projectSlug, viewerId);
   }
 
-  private ctx(): PgContext {
-    return { pool: this.pool, servicePool: this.servicePool, adapters: this.adapters };
+  createProjectWithRepository(
+    actorId: string,
+    input: {
+      project: CreateProjectFields;
+      repositoryCandidateId: string;
+      orderedMediaIds?: string[];
+    },
+  ) {
+    return sourceControl.createProjectWithRepository(this.ctx(), actorId, input);
   }
 
-  private leaseTokenFor(runId: string, explicit?: string): string | undefined {
-    return explicit ?? this.leaseTokens.get(runId);
+  private ctx(): PgContext {
+    return { pool: this.pool, servicePool: this.servicePool, adapters: this.adapters };
   }
 
   viewer(userId: string | null) {
@@ -119,6 +189,10 @@ export class PgApp implements AppContract, TrustedSeeding {
   canViewOrganization(orgId: string, userId: string | null) {
     return identity.canViewOrganization(this.ctx(), orgId, userId);
   }
+  updateOrganizationDetails(actorId: string, slug: string, input: OrganizationDetailsPatch, expected?: OrganizationDetailsPatch) {
+    return identity.updateOrganizationDetails(this.ctx(), actorId, slug, input, expected);
+  }
+
   getOrganization(slug: string, userId: string | null) {
     return identity.getOrganization(this.ctx(), slug, userId);
   }
@@ -128,21 +202,8 @@ export class PgApp implements AppContract, TrustedSeeding {
   createOrganization(userId: string, input: { name: string; slug: string }) {
     return identity.createOrganization(this.ctx(), userId, input);
   }
-  createProject(
-    userId: string,
-    input: {
-      name: string;
-      slug: string;
-      tagline: string;
-      descriptionMarkdown: string;
-      visibility: Project['visibility'];
-      kind: Project['kind'];
-      licenseSpdx?: string | null;
-      organizationId?: string | null;
-      category?: string;
-    },
-  ) {
-    return identity.createProject(this.ctx(), userId, input);
+  createSeedProject(userId: string, input: CreateProjectFields) {
+    return identity.createSeedProject(this.ctx(), userId, input);
   }
   getProjectBySlug(slug: string, userId: string | null) {
     return identity.getProjectBySlug(this.ctx(), slug, userId);
@@ -166,6 +227,7 @@ export class PgApp implements AppContract, TrustedSeeding {
     identity: import('../auth/supabase-provider.js').SupabaseVerifiedIdentity;
     ip?: string | null;
     userAgent?: string | null;
+    passwordRecovery?: true;
   }) {
     return auth.completeSupabaseSignIn(this.ctx(), input);
   }
@@ -308,6 +370,12 @@ export class PgApp implements AppContract, TrustedSeeding {
   listTaskReviewMessages(userId: string, query: TaskReviewMessageQuery = {}): Promise<TaskReviewMessagePage> {
     return taskReviewMessages.listTaskReviewMessages(this.ctx(), userId, query);
   }
+  listPublishedTaskPlanHeaders(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanHeaderPage> {
+    return publicationPlans.listPublishedTaskPlanHeaders(this.ctx(), projectSlug, viewerId, input);
+  }
+  getPublishedTaskPlanTaskPage(projectSlug: string, publicationId: string, viewerId: string | null, input: PublishedTaskPlanTaskRequest = {}): Promise<PublishedTaskPlanTaskPage> {
+    return publicationPlans.getPublishedTaskPlanTaskPage(this.ctx(), projectSlug, publicationId, viewerId, input);
+  }
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
     return publicationPlans.listPublishedTaskPlans(this.ctx(), projectSlug, viewerId, input);
   }
@@ -339,6 +407,13 @@ export class PgApp implements AppContract, TrustedSeeding {
   createTask(userId: string, projectId: string, fields: TaskRevisionFields) {
     return governance.createTask(this.ctx(), userId, projectId, fields);
   }
+  setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number) {
+    return taskPlanning.setTaskPlanningRequirements(this.ctx(), actorId, taskId, requirements, expectedRevision);
+  }
+  getTaskPlanningRequirements(actorId: string, taskId: string) {
+    return taskPlanning.getTaskPlanningRequirements(this.ctx(), actorId, taskId);
+  }
+
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number) {
     return governance.updateTask(this.ctx(), userId, taskId, fields, expectedRevision);
   }
@@ -405,23 +480,22 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   async claimLease(runnerId: string, token: string, presentedDigest: string) {
     const result = await execution.claimLease(this.ctx(), runnerId, token, presentedDigest);
-    if (result.run) this.leaseTokens.set(result.run.id, token);
     return result;
   }
   appendRunEvent(runId: string, type: string, body: string, leaseToken?: string) {
-    return execution.appendRunEvent(this.ctx(), runId, type, body, this.leaseTokenFor(runId, leaseToken));
+    return execution.appendRunEvent(this.ctx(), runId, type, body, leaseToken);
   }
   markRunRunning(runId: string, leaseToken?: string) {
-    return execution.markRunRunning(this.ctx(), runId, this.leaseTokenFor(runId, leaseToken));
+    return execution.markRunRunning(this.ctx(), runId, leaseToken);
   }
   checkpointRun(runId: string, checkpoint: string, leaseToken?: string) {
-    return execution.checkpointRun(this.ctx(), runId, checkpoint, this.leaseTokenFor(runId, leaseToken));
+    return execution.checkpointRun(this.ctx(), runId, checkpoint, leaseToken);
   }
   blockProviderLimit(runId: string, summary: string, leaseToken?: string) {
-    return execution.blockProviderLimit(this.ctx(), runId, summary, this.leaseTokenFor(runId, leaseToken));
+    return execution.blockProviderLimit(this.ctx(), runId, summary, leaseToken);
   }
   completeSimulatedRun(runId: string, leaseToken?: string) {
-    return execution.completeSimulatedRun(this.ctx(), runId, this.leaseTokenFor(runId, leaseToken));
+    return execution.completeSimulatedRun(this.ctx(), runId, leaseToken);
   }
   cancelRun(userId: string, runId: string) {
     return execution.cancelRun(this.ctx(), userId, runId);
@@ -509,14 +583,21 @@ export class PgApp implements AppContract, TrustedSeeding {
   listActorProjects(userId: string) {
     return identity.listActorProjects(this.ctx(), userId);
   }
+  listActorOrganizations(userId: string) {
+    return identity.listActorOrganizations(this.ctx(), userId);
+  }
   listFollowedPublicProjects(userId: string) {
     return listFollowedPublicProjects(this.ctx(), userId);
   }
   listPersonalRunners(userId: string) {
     return execution.listPersonalRunners(this.ctx(), userId);
   }
-  getPublicProfile(username: string) {
-    return identity.getPublicProfile(this.ctx(), username);
+  updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch) {
+    return identity.updateProfile(this.ctx(), actorId, input, expected);
+  }
+
+  getPublicProfile(username: string, expectedUserId?: string) {
+    return identity.getPublicProfile(this.ctx(), username, expectedUserId);
   }
   loadProjectWorkspace(projectSlug: string, viewerId: string | null) {
     return identity.loadProjectWorkspace(this.ctx(), projectSlug, viewerId);
@@ -524,12 +605,27 @@ export class PgApp implements AppContract, TrustedSeeding {
   listProjectHome(projectSlug: string, viewerId: string | null) {
     return governance.listProjectHome(this.ctx(), projectSlug, viewerId);
   }
+  confirmProjectProgressBaseline(actorId: string, projectSlug: string) { return confirmProjectProgressBaseline(this.ctx(), actorId, projectSlug); }
+  getProjectProgress(projectSlug: string, viewerId: string | null) { return getProjectProgress(this.ctx(), projectSlug, viewerId); }
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest) {
     return taskListPage.listProjectTaskPage(this.ctx(), projectSlug, viewerId, input);
   }
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return governance.listProjectTasks(this.ctx(), projectSlug, viewerId);
   }
+  getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null) { return channelHistory.getScopedChannelMetadata(this.ctx(), slug, channelId, viewerId); }
+  readMessageThread(slug:string,threadId:string,viewerId:string|null,query?:MessageThreadQuery) { return messageThreads.readMessageThread(this.ctx(),slug,threadId,viewerId,query); }
+  postThreadReply(actorId:string,slug:string,threadId:string,body:string,nonce:string) { return messageThreads.postThreadReply(this.ctx(),actorId,slug,threadId,body,nonce); }
+  setThreadSubscription(actorId:string,slug:string,threadId:string,active:boolean) { return messageThreads.setThreadSubscription(this.ctx(),actorId,slug,threadId,active); }
+  setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean) { return messageReactions.setMessageReaction(this.ctx(), actorId, slug, channelId, messageId, key, active); }
+  readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery) { return channelHistory.readChannelHistory(this.ctx(), slug, channelId, viewerId, query); }
+  advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string) { return channelHistory.advanceChannelRead(this.ctx(), actorId, slug, channelId, throughMessageId); }
+  listChannelUnread(slug: string, viewerId: string | null) { return channelHistory.listChannelUnread(this.ctx(), slug, viewerId); }
+
+  readChannelConversation(projectSlug: string, channelId: string, viewerId: string | null, query?: ChannelConversationQuery) {
+    return channelConversation.readChannelConversation(this.ctx(), projectSlug, channelId, viewerId, query);
+  }
+
   getScopedChannel(projectSlug: string, channelId: string, viewerId: string | null) {
     return governance.getScopedChannel(this.ctx(), projectSlug, channelId, viewerId);
   }
@@ -575,6 +671,15 @@ export class PgApp implements AppContract, TrustedSeeding {
   listPublicProjectOverview(projectSlug: string, viewerId: string | null) {
     return economy.listPublicProjectOverview(this.ctx(), projectSlug, viewerId);
   }
+  getPublicProjectNeedSummaries(query: import('../project-needs.js').PublicProjectNeedSummariesQuery) { return projectNeeds.getPublicProjectNeedSummaries(this.ctx(), query); }
+  getProjectNeed(slug: string, id: string, viewerId: string | null) { return projectNeeds.getProjectNeed(this.ctx(), slug, id, viewerId); }
+  findCreatedProjectNeed(actorId: string, slug: string, requestKey: string) { return projectNeeds.findCreatedProjectNeed(this.ctx(), actorId, slug, requestKey); }
+  publishProjectNeed(actorId: string, slug: string, input: PublishProjectNeedInput) { return projectNeeds.publishProjectNeed(this.ctx(), actorId, slug, input); }
+  updateProjectNeed(actorId: string, slug: string, id: string, input: UpdateProjectNeedInput) { return projectNeeds.updateProjectNeed(this.ctx(), actorId, slug, id, input); }
+  setProjectNeedStatus(actorId: string, slug: string, id: string, input: SetProjectNeedStatusInput) { return projectNeeds.setProjectNeedStatus(this.ctx(), actorId, slug, id, input); }
+  listProjectNeeds(slug: string, viewerId: string | null, query?: ProjectNeedsQuery) { return projectNeeds.listProjectNeeds(this.ctx(), slug, viewerId, query); }
+  listPublicProjectNeeds(query?: PublicProjectNeedsQuery) { return projectNeeds.listPublicProjectNeeds(this.ctx(), query); }
+
   updateProjectCampaignContent(actorId: string, projectSlug: string, input: UpdateProjectCampaignContentInput) {
     return updateProjectCampaignContent(this.ctx(), actorId, projectSlug, input);
   }

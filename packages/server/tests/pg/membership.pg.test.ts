@@ -47,7 +47,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       email: 'out@local.test',
       username: 'outuser',
     });
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_own',
       projectInput('gate-proj', { visibility: 'UNLISTED' }),
     );
@@ -82,7 +82,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       email: 'join@local.test',
       username: 'joinuser',
     });
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_own',
       projectInput('link-proj', { visibility: 'UNLISTED' }),
     );
@@ -141,7 +141,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       email: 'join@local.test',
       username: 'joinuser',
     });
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_own',
       projectInput('exp-link', { visibility: 'UNLISTED' }),
     );
@@ -184,7 +184,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       email: 'out@local.test',
       username: 'outuser',
     });
-    const project = await harness.app.createProject('usr_own', projectInput('vis-proj'));
+    const project = await harness.app.createSeedProject('usr_own', projectInput('vis-proj'));
     await harness.app.createProjectJoinLink('usr_own', project.id);
     const request = await harness.app.requestToJoin('usr_member', project.id, { message: 'please' });
     const client = await harness.app.pool.connect();
@@ -222,7 +222,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       email: 'inv@local.test',
       username: 'invuser',
     });
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_own',
       projectInput('priv-own', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
     );
@@ -257,7 +257,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       email: 'esc@local.test',
       username: 'escuser',
     });
-    const project = await harness.app.createProject('usr_own', projectInput('esc-proj'));
+    const project = await harness.app.createSeedProject('usr_own', projectInput('esc-proj'));
     const invite = await harness.app.inviteToProject('usr_own', project.id, 'esc@local.test');
     const revokable = await harness.app.inviteToProject('usr_own', project.id, 'other@local.test');
     const ownerClient = await harness.app.pool.connect();
@@ -355,7 +355,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       email: 'member@local.test',
       username: 'memberuser',
     });
-    const project = await harness.app.createProject('usr_own', projectInput('link-grants'));
+    const project = await harness.app.createSeedProject('usr_own', projectInput('link-grants'));
     await harness.app.joinCommunity('usr_member', project.id);
     const created = await harness.app.createProjectJoinLink('usr_own', project.id);
 
@@ -505,7 +505,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       email: 'joiner@local.test',
       username: 'joiner',
     });
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_own',
       projectInput('revoke-race', { visibility: 'UNLISTED' }),
     );
@@ -551,7 +551,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       email: 'requester@local.test',
       username: 'requester',
     });
-    const project = await harness.app.createProject(
+    const project = await harness.app.createSeedProject(
       'usr_own',
       projectInput('request-revoke-race', { visibility: 'UNLISTED' }),
     );
@@ -602,7 +602,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       email: 'own@local.test',
       username: 'ownuser',
     });
-    const project = await harness.app.createProject('usr_own', projectInput('role-proj'));
+    const project = await harness.app.createSeedProject('usr_own', projectInput('role-proj'));
     await expect(
       harness.app.inviteToProject('usr_own', project.id, 'Casey@Local.TEST', 'WIZARD' as never),
     ).rejects.toMatchObject({ code: 'INVALID_STATE' });
@@ -626,7 +626,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
     const ownerSession = await harness.app.signIn('own@local.test', 'password123');
     await harness.app.reauthenticate(ownerSession.token, 'password123');
     for (const status of ['DRAFT', 'PAUSED', 'ARCHIVED'] as const) {
-      const project = await harness.app.createProject(
+      const project = await harness.app.createSeedProject(
         'usr_own',
         projectInput(`${status.toLowerCase()}-admission`),
       );
@@ -680,7 +680,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       email: 'requester@local.test',
       username: 'requester',
     });
-    const project = await harness.app.createProject('usr_own', projectInput('request-approval-race'));
+    const project = await harness.app.createSeedProject('usr_own', projectInput('request-approval-race'));
     const pending = await harness.app.requestToJoin('usr_requester', project.id);
     const initialNotifications = Number(
       (await harness.owner.query<{ n: number }>(
@@ -749,7 +749,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
     await insertUser(harness.owner, { id: 'usr_own', email: 'own@local.test', username: 'ownuser' });
     await insertUser(harness.owner, { id: 'usr_link', email: 'link@local.test', username: 'linkuser' });
     await insertUser(harness.owner, { id: 'usr_inv', email: 'inv@local.test', username: 'invuser' });
-    const linked = await harness.app.createProject(
+    const linked = await harness.app.createSeedProject(
       'usr_own',
       projectInput('link-terminal', { visibility: 'UNLISTED' }),
     );
@@ -759,7 +759,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
     });
     await harness.app.joinProjectByLink('usr_link', link.token);
 
-    const invited = await harness.app.createProject('usr_own', projectInput('invite-terminal'));
+    const invited = await harness.app.createSeedProject('usr_own', projectInput('invite-terminal'));
     const inviteRequest = await harness.app.requestToJoin('usr_inv', invited.id);
     const invite = await harness.app.inviteToProject('usr_own', invited.id, 'inv@local.test');
     await harness.app.acceptInvite('usr_inv', invite.token);

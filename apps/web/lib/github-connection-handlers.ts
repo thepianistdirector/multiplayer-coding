@@ -1,5 +1,5 @@
 import { isDomainError } from '@multiplayer/domain';
-import type { AppContract, ProjectRepositoryConnection } from '@multiplayer/server';
+import type { AppContract, GitHubConnectionPurpose, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from '@multiplayer/server';
 import { buildGitHubAppInstallUrl } from './github-project-connection';
 import { assertSameOrigin, OriginError } from './origin';
 
@@ -37,10 +37,10 @@ function errorResponse(error: unknown): Response {
               ? 409
               : 400;
     const message = status === 404 ? 'Not found' : error.message;
-    return Response.json({ error: { code: error.code, message } }, { status });
+    return Response.json({ error: { code: error.code, message, reason: 'repository' } }, { status });
   }
   return Response.json(
-    { error: { code: 'PROVIDER_ERROR', message: 'GitHub request failed' } },
+    { error: { code: 'PROVIDER_ERROR', message: 'GitHub request failed', reason: 'repository' } },
     { status: 502 },
   );
 }
@@ -93,7 +93,50 @@ function wantsJson(request: Request): boolean {
     );
 }
 
-function returnPath(projectSlug: string | null, status: 'connected' | 'cancelled' | 'install_required') {
+/** The server issues `<prefix>_<base64url>` states; only such a value travels back to the browser as `attempt`. */
+const ATTEMPT_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * The state of the callback being answered, bounded, or null. It is carried to
+ * the browser as correlation only: the creation page matches it against the
+ * per-tab record it stored before leaving, and decides nothing else from it.
+ */
+function boundedAttempt(url: URL): string | null {
+  const states = url.searchParams.getAll('state');
+  if (states.length !== 1) return null;
+  const state = states[0];
+  return state !== undefined && ATTEMPT_PATTERN.test(state) ? state : null;
+}
+
+/**
+ * The one state of this callback, or a 400. The core only ever issues bounded
+ * states, so a missing, repeated or out-of-bounds value can never complete or
+ * cancel anything; it is refused here before the core is asked, so a repeated
+ * parameter cannot consume a valid state while the browser is sent on without it.
+ */
+function boundedState(url: URL): string {
+  const state = boundedAttempt(url);
+  if (state === null) throw Object.assign(new Error('Malformed state'), { responseStatus: 400 });
+  return state;
+}
+
+function connectionErrorPath(attempt: string | null): string {
+  return attempt ? `/github/connection-error?attempt=${encodeURIComponent(attempt)}` : '/github/connection-error';
+}
+
+function returnPath(
+  purpose: GitHubConnectionPurpose,
+  projectSlug: string | null,
+  status: 'connected' | 'cancelled' | 'install_required',
+  attempt: string | null,
+) {
+  if (purpose === 'project_creation') {
+    // A creation may have started from the personal or an organization New route; the
+    // personal route resolves which from the attempt and its own per-tab record. Without
+    // the marker that route must not show a form, so the generic error page is used.
+    if (!attempt) return connectionErrorPath(null);
+    return `/app/projects/new?github=${status}&attempt=${encodeURIComponent(attempt)}`;
+  }
   const path = projectSlug ? `/p/${encodeURIComponent(projectSlug)}` : '/app';
   return `${path}?github=${status}`;
 }
@@ -129,6 +172,18 @@ export function publicRepositoryConnection(connection: ProjectRepositoryConnecti
   };
 }
 
+export function publicRepositoryCandidate(candidate: GitHubRepositoryCandidateRecord) {
+  return {
+    id: candidate.id,
+    fullName: candidate.fullName,
+    visibility: candidate.visibility,
+    defaultBranch: candidate.defaultBranch,
+    htmlUrl: candidate.htmlUrl,
+    installationAccount: candidate.installationAccountLogin,
+    expiresAt: candidate.expiresAt,
+  };
+}
+
 export async function handleGitHubConnectionStart(
   request: Request,
   app: AppContract,
@@ -142,9 +197,15 @@ export async function handleGitHubConnectionStart(
       body.projectSlug === undefined || body.projectSlug === null
         ? null
         : requiredString(body.projectSlug);
+    const purpose = body.purpose === undefined
+      ? undefined
+      : body.purpose === 'identity' || body.purpose === 'project_creation' || body.purpose === 'project_connection'
+        ? body.purpose
+        : (() => { throw Object.assign(new Error('Invalid purpose'), { responseStatus: 400 }); })();
     const result = await app.beginGitHubRepositoryConnection(
       await actorId(app, sessionToken),
       projectSlug,
+      purpose,
     );
     await save(app);
     return Response.json(result, { status: 201 });
@@ -160,10 +221,12 @@ export async function handleGitHubConnectionCallback(
   save: SaveApp,
   env: NodeJS.Dict<string> = process.env,
 ): Promise<Response> {
+  // Read before anything can throw, so every browser destination below can carry it.
+  const attempt = boundedAttempt(new URL(request.url));
   try {
     const url = new URL(request.url);
     const actor = await actorId(app, sessionToken);
-    const state = requiredString(url.searchParams.get('state'));
+    const state = boundedState(url);
     if (url.searchParams.get('error') === 'access_denied') {
       const cancelled = await app.cancelGitHubRepositoryConnection(actor, state);
       await save(app);
@@ -172,11 +235,11 @@ export async function handleGitHubConnectionCallback(
       }
       return new Response(null, {
         status: 303,
-        headers: { Location: returnPath(cancelled.projectSlug, 'cancelled') },
+        headers: { Location: returnPath(cancelled.purpose, cancelled.projectSlug, 'cancelled', attempt) },
       });
     }
     if (url.searchParams.has('error')) {
-      if (!wantsJson(request)) return new Response(null, { status: 303, headers: { Location: '/github/connection-error' } });
+      if (!wantsJson(request)) return new Response(null, { status: 303, headers: { Location: connectionErrorPath(attempt) } });
       return Response.json(
         { error: { code: 'INVALID_INPUT', message: 'GitHub authorization failed' } },
         { status: 400 },
@@ -191,8 +254,8 @@ export async function handleGitHubConnectionCallback(
       },
     );
     await save(app);
-    const needsInstallation = result.projectSlug !== null && result.candidates.length === 0;
-    const installUrl = result.projectSlug !== null ? installationUrl(env) : null;
+    const needsInstallation = result.purpose !== 'identity' && result.candidates.length === 0;
+    const installUrl = result.purpose !== 'identity' ? installationUrl(env) : null;
     if (wantsJson(request)) {
       return Response.json({ status: 'connected', ...result, installationUrl: installUrl });
     }
@@ -200,13 +263,15 @@ export async function handleGitHubConnectionCallback(
       status: 303,
       headers: {
         Location: returnPath(
+          result.purpose,
           result.projectSlug,
           needsInstallation ? 'install_required' : 'connected',
+          attempt,
         ),
       },
     });
   } catch (error) {
-    if (!wantsJson(request)) return new Response(null, { status: 303, headers: { Location: '/github/connection-error' } });
+    if (!wantsJson(request)) return new Response(null, { status: 303, headers: { Location: connectionErrorPath(attempt) } });
     return unauthenticated(error) ?? badRequest(error) ?? errorResponse(error);
   }
 }
@@ -230,14 +295,15 @@ export async function handleGitHubConnectionCandidates(
   env: NodeJS.Dict<string> = process.env,
 ): Promise<Response> {
   try {
-    const projectSlug = requiredString(new URL(request.url).searchParams.get('projectSlug'));
+    const rawProjectSlug = new URL(request.url).searchParams.get('projectSlug');
+    const projectSlug = rawProjectSlug === null ? null : requiredString(rawProjectSlug);
     const candidates = await app.listGitHubRepositoryCandidates(
       await actorId(app, sessionToken),
       projectSlug,
     );
     return Response.json({
       projectSlug,
-      candidates,
+      candidates: candidates.map(publicRepositoryCandidate),
       installationUrl: installationUrl(env),
     });
   } catch (error) {
@@ -276,6 +342,29 @@ export async function handleProjectGitHubConnection(
     const connection = await app.getProjectRepositoryConnection(projectSlug, actor?.id ?? null);
     return Response.json({ connection: publicRepositoryConnection(connection) });
   } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+export async function handleGitHubConnectionVerify(
+  request: Request,
+  app: AppContract,
+  sessionToken: string | null,
+): Promise<Response> {
+  try {
+    assertSameOrigin(request);
+    const body = await jsonObject(request);
+    if (Object.keys(body).some((key) => key !== 'candidateId')) {
+      throw Object.assign(new Error('Unexpected request field'), { responseStatus: 400 });
+    }
+    const candidate = await app.verifyGitHubRepositoryCandidate(
+      await actorId(app, sessionToken), requiredString(body.candidateId),
+    );
+    return Response.json({ candidate: publicRepositoryCandidate(candidate) });
+  } catch (error) {
+    const inputError = unauthenticated(error) ?? badRequest(error);
+    if (inputError) return inputError;
+    reportRepositorySelectionFailure(error);
     return errorResponse(error);
   }
 }

@@ -22,7 +22,7 @@ import {
   useFocusWhen,
   useRetryCountdown,
 } from './AuthFields';
-import { authReturnEntry, conversationReturnPath } from '../../lib/auth-return';
+import { authReturnEntry, authReturnPath } from '../../lib/auth-return';
 import styles from './AuthForms.module.css';
 
 export type DemoAccount = { email: string; password: string; role: string };
@@ -39,7 +39,7 @@ export type DemoAccount = { email: string; password: string; role: string };
  * one-click fills instead, because that is the only way to sign in there.
  */
 export function AuthSignInForm({ mode, demoAccounts, nextPath = null }: { mode: AuthMode; demoAccounts: DemoAccount[] | null; nextPath?: string | null }) {
-  const destination = conversationReturnPath(nextPath);
+  const destination = authReturnPath(nextPath);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<{ email: string | null; password: string | null }>({
@@ -161,10 +161,7 @@ export function AuthSignInForm({ mode, demoAccounts, nextPath = null }: { mode: 
         <>
           <Divider />
           <ProviderButton href={authReturnEntry('/api/v1/auth/github', destination)}>Continue with GitHub</ProviderButton>
-          <p className={styles.fine}>
-            GitHub sign-in opens GitHub, then returns here. Tanduna receives your GitHub identity only; it never asks
-            for your provider keys or browser cookies.
-          </p>
+          <p className={styles.fine}>Opens GitHub and returns here. Tanduna receives your identity only.</p>
         </>
       ) : null}
 

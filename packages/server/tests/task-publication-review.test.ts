@@ -258,6 +258,9 @@ describe('ordinary task publication review', () => {
     });
     expect(Object.isFrozen(states[0])).toBe(true);
     const inputs = sent.input as { role: string; content: string }[];
+    expect(inputs[0]!.content).toContain('fallback: null means no fallback is permitted');
+    expect(inputs[0]!.content).toContain('requiredSkills: [] means no mandatory skills');
+    expect(inputs[0]!.content).toContain('Missing models, repository observations, or observations for listed skills remain blocking.');
     expect(JSON.parse(inputs[1]!.content)).toEqual(request);
     expect(sent).toMatchObject({
       store: false,
