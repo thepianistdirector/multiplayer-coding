@@ -34,6 +34,10 @@ export function GlobalLinks({ viewer }: { viewer: Viewer }) {
         <Icon name="compass" />
         <span className="td-nav-label">Explore</span>
       </NavLink>
+      <NavLink href="/quests" className="td-nav-link">
+        <Icon name="list" />
+        <span className="td-nav-label">Quests</span>
+      </NavLink>
       <NavLink href="/how-it-works" className="td-nav-link">
         <Icon name="bolt" />
         <span className="td-nav-label">How it works</span>
@@ -132,8 +136,11 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
           <Brand href="/" />
           <BetaTag />
           <nav aria-label="Primary" className="td-sitenav-links">
+            <NavLink href="/quests" className="td-sitelink">
+              Quests
+            </NavLink>
             <NavLink href="/explore" className="td-sitelink">
-              Explore
+              Projects
             </NavLink>
             <NavLink href="/how-it-works" className="td-sitelink">
               How it works
@@ -191,6 +198,7 @@ export function SiteFooter({ viewer }: { viewer: Viewer }) {
           <p>© 2026 Tanduna · Public beta</p>
         </div>
         <nav aria-label="Footer" className="td-footer-links">
+          <Link href="/quests">Quests</Link>
           <Link href="/explore">Explore</Link>
           <Link href="/how-it-works">How it works</Link>
           <Link href="/start">Publish your roadmap</Link>

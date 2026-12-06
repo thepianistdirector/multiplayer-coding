@@ -86,10 +86,12 @@
 .title {
   max-width: 760px;
   margin: 0;
-  font-size: clamp(26px, 3.2vw, 40px);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3.8vw, 52px);
+  font-stretch: 108%;
+  font-weight: 800;
   letter-spacing: -0.03em;
-  line-height: 1.1;
+  line-height: 1.02;
 }
 
 .objective {
@@ -211,9 +213,9 @@
   gap: 10px;
   align-items: start;
   padding: 10px 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.02);
+  border: 1.5px solid var(--text-primary);
+  border-radius: 10px;
+  background: var(--bg-surface);
   counter-increment: criterion;
 }
 
@@ -497,4 +499,97 @@
     gap: 8px;
     padding: 10px;
   }
+}
+
+/* Ticket & Stamp quest additions (rethink 2026-12-06) -------------------- */
+.kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+.kicker a {
+  color: inherit;
+  text-decoration: none;
+}
+.kicker a:hover {
+  text-decoration: underline;
+}
+.kicker span {
+  color: var(--text-muted);
+}
+.contract {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin: 0 0 28px;
+  padding: 0;
+  list-style: none;
+  border: 1.5px solid var(--text-primary);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  box-shadow: var(--ticket-shadow);
+  overflow: hidden;
+}
+.contract li {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+  padding: 14px 18px;
+  border-right: 1.5px dashed var(--border-strong);
+}
+.contract li:last-child {
+  border-right: 0;
+}
+.contract span {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.contract b {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.contract b.contractPath {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+}
+.record {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 12px;
+  padding: 0 16px;
+}
+.record[open] {
+  padding-bottom: 16px;
+}
+.record > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 14px 0;
+  cursor: pointer;
+}
+.record > summary h2 {
+  display: inline;
+  margin: 0;
+  font-size: 16px;
+}
+.record > summary span {
+  font-size: 13px;
+  color: var(--text-secondary);
 }

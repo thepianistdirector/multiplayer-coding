@@ -1,0 +1,150 @@
+import Link from 'next/link';
+import { SiteFooter, SiteFrame, type Viewer } from './Frame';
+import { Icon } from './Icon';
+import { plural } from './labels';
+import { QUEST_PAGE_SIZE, categoryLabel, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
+import styles from './QuestBoard.module.css';
+
+/**
+ * The public quest board (rethink 2026-12-06): every open quest from every public
+ * project, as a ticket that shows its contract at a glance: goal, acceptance
+ * criteria, proof commands and the path fence. Everything shown is a saved task
+ * field; nothing here is estimated.
+ */
+export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: Board; filters: QuestBoardFilters }) {
+  const filtered = Boolean(filters.q || filters.category || filters.unclaimed);
+  const shown = filters.all ? board.quests : board.quests.slice(0, QUEST_PAGE_SIZE);
+  const hidden = board.quests.length - shown.length;
+  return (
+    <SiteFrame viewer={viewer}>
+      <main className={styles.page}>
+        <header className={styles.head}>
+          <div className="td-wrap">
+            <h1 className={styles.title}>
+              Pick a quest. <span>Ship it.</span>
+            </h1>
+            <p className={styles.lede}>Every quest comes from a project’s roadmap, with criteria and a fence. Your agent stays in its lane.</p>
+            <form action="/quests" method="get" className={styles.search} role="search">
+              <label htmlFor="quest-q" className="sr-only">
+                Search quests
+              </label>
+              <input id="quest-q" name="q" type="search" defaultValue={filters.q} placeholder="Search quests or projects" className="td-input" />
+              {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
+              {filters.unclaimed ? <input type="hidden" name="open" value="1" /> : null}
+              <button type="submit" className="td-btn td-btn-hero">
+                Search
+              </button>
+            </form>
+            <nav aria-label="Quest filters" className={styles.chips}>
+              <Link href={questFilterHref(filters, { unclaimed: !filters.unclaimed })} className={styles.chip} aria-current={filters.unclaimed ? 'true' : undefined} data-on={filters.unclaimed ? 'true' : undefined}>
+                Unclaimed only
+              </Link>
+              <span className={styles.sep} aria-hidden="true" />
+              <Link href={questFilterHref(filters, { category: '' })} className={styles.chip} aria-current={!filters.category ? 'true' : undefined} data-on={!filters.category ? 'true' : undefined}>
+                All
+              </Link>
+              {board.categories.map((category) => (
+                <Link
+                  key={category}
+                  href={questFilterHref(filters, { category })}
+                  className={styles.chip}
+                  aria-current={filters.category === category ? 'true' : undefined}
+                  data-on={filters.category === category ? 'true' : undefined}
+                >
+                  {categoryLabel(category)}
+                </Link>
+              ))}
+            </nav>
+          </div>
+        </header>
+
+        <section className={styles.board} aria-labelledby="quest-count">
+          <div className="td-wrap">
+            <p id="quest-count" className={styles.count} aria-live="polite">
+              {filtered ? `${board.quests.length} of ${plural(board.total, 'open quest')}` : plural(board.total, 'open quest')}
+              {filtered ? (
+                <Link href="/quests" className={styles.clear}>
+                  Clear filters
+                </Link>
+              ) : null}
+            </p>
+            {board.quests.length > 0 ? (
+              <ul className={styles.grid}>
+                {shown.map((entry) => (
+                  <QuestTicket key={entry.task.id} entry={entry} />
+                ))}
+              </ul>
+            ) : null}
+            {hidden > 0 ? (
+              <p className={styles.more}>
+                <Link href={questFilterHref(filters, { all: true })} className="td-btn td-btn-lg">
+                  Show all {board.quests.length}
+                </Link>
+              </p>
+            ) : null}
+            {board.quests.length > 0 ? null : (
+              <div className={styles.empty}>
+                <p className={styles.emptyTitle}>{board.total > 0 ? 'No quest matches.' : 'No open quests yet.'}</p>
+                <p>{board.total > 0 ? 'Try another word or clear the filters.' : 'Projects publish quests when a maintainer approves their roadmap.'}</p>
+                <div className={styles.emptyActions}>
+                  {board.total > 0 ? (
+                    <Link href="/quests" className="td-btn">
+                      Clear filters
+                    </Link>
+                  ) : null}
+                  <Link href="/start" className="td-btn td-btn-ghost">
+                    Publish your roadmap
+                    <Icon name="arrow-right" size={12} />
+                  </Link>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      </main>
+      <SiteFooter viewer={viewer} />
+    </SiteFrame>
+  );
+}
+
+/** One quest as a ticket. The title is the keyboard route; the brief is a secondary link. */
+export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
+  const { project, task } = entry;
+  const href = `/projects/${project.slug}/tasks/${task.id}`;
+  const wave = task.publication?.wave ?? null;
+  const fence = task.allowedPaths.filter((path) => path !== '**');
+  return (
+    <li className={styles.ticket} data-claimed={task.claim ? 'true' : undefined}>
+      <p className={styles.kicker}>
+        <Link href={`/projects/${project.slug}`}>{project.name}</Link>
+        {wave ? <span>· {wave.name}</span> : null}
+      </p>
+      <h2 className={styles.name}>
+        <Link href={href}>{task.title}</Link>
+      </h2>
+      {task.goal && task.goal !== task.title ? <p className={styles.goal}>{task.goal}</p> : null}
+      <ul className={styles.contract} aria-label="Contract">
+        <li>{plural(task.acceptanceCriteria.length, 'criterion', 'criteria')}</li>
+        <li>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual proof'}</li>
+        <li className={styles.fence} title={fence.join(', ') || 'Whole repository'}>
+          {fence.length > 0 ? fence[0] + (fence.length > 1 ? ` +${fence.length - 1}` : '') : 'Whole repo'}
+        </li>
+      </ul>
+      <div className={styles.stub}>
+        {task.claim ? (
+          <span className={styles.claimed}>Claimed · {task.claim.displayName}</span>
+        ) : (
+          <span className={styles.open}>Open</span>
+        )}
+        <a
+          href={`/p/${project.slug}/tasks/${task.id}/brief`}
+          className={styles.brief}
+          aria-label={`Download the brief for ${task.title} (Markdown)`}
+        >
+          <Icon name="list" size={12} />
+          Brief
+        </a>
+      </div>
+    </li>
+  );
+}

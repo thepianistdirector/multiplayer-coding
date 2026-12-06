@@ -2692,3 +2692,12 @@ h3 {
     margin-left: 0;
   }
 }
+
+/* Quest contract fact in task rows (rethink 2026-12-06). */
+.td-row-fence {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--bg-canvas);
+}

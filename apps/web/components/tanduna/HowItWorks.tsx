@@ -26,7 +26,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
               and vote on what comes next. The maintainer reviews every pull request.
             </p>
             <div className={styles.actions}>
-              <Link href="/explore" className="td-btn td-btn-hero">
+              <Link href="/quests" className="td-btn td-btn-hero">
                 Find a quest
               </Link>
               <Link href="/start" className="td-btn td-btn-lg">

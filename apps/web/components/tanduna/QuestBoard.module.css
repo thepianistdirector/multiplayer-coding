@@ -1,0 +1,275 @@
+/*
+ * Quest board (Ticket & Stamp). Tickets carry an ink border, a hard offset
+ * shadow and a perforated stub; a claimed quest is dimmed and stamped.
+ */
+.page {
+  padding-bottom: 64px;
+}
+.head {
+  padding: 56px 0 28px;
+}
+@media (min-width: 768px) {
+  .head {
+    padding: 80px 0 32px;
+  }
+}
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(36px, 5vw, 64px);
+  font-stretch: 112%;
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+.title span {
+  color: var(--accent-primary);
+}
+.lede {
+  margin: 14px 0 0;
+  max-width: 52ch;
+  font-size: 17px;
+  color: var(--text-body);
+}
+.search {
+  display: flex;
+  gap: 8px;
+  margin-top: 24px;
+  max-width: 560px;
+}
+.search input {
+  flex: 1 1 auto;
+  min-height: 40px;
+  border: 1.5px solid var(--text-primary);
+  background: var(--bg-surface);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-body);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.chip:hover {
+  border-color: var(--text-primary);
+}
+.chip[data-on='true'] {
+  border-color: var(--text-primary);
+  background: var(--text-primary);
+  color: var(--bg-canvas);
+}
+.sep {
+  width: 1px;
+  height: 20px;
+  background: var(--border-strong);
+}
+.board {
+  padding-top: 8px;
+}
+.count {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  margin: 0 0 16px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.clear {
+  color: var(--accent-primary);
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ticket {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
+  gap: 8px;
+  min-width: 0;
+  padding: 18px 18px 0;
+  border: 1.5px solid var(--text-primary);
+  border-radius: 14px;
+  background: var(--bg-surface);
+  box-shadow: var(--ticket-shadow);
+  transition: transform 0.15s ease;
+}
+.ticket:hover,
+.ticket:focus-within {
+  transform: translateY(-2px);
+}
+.ticket[data-claimed='true'] {
+  background: var(--bg-elevated);
+  box-shadow: none;
+}
+.kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+.kicker a {
+  color: inherit;
+  text-decoration: none;
+}
+.kicker a:hover {
+  text-decoration: underline;
+}
+.kicker span {
+  color: var(--text-muted);
+}
+.name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.name a {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.name a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+.name a:focus-visible {
+  outline: none;
+}
+.name a:focus-visible::after {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.goal {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.contract {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+.contract li {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--bg-canvas);
+  color: var(--text-body);
+}
+.fence {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stub {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 10px -18px 0;
+  padding: 10px 18px 12px;
+  border-top: 1.5px dashed var(--border-strong);
+  font-size: 13px;
+}
+.open {
+  font-weight: 700;
+  color: var(--success);
+}
+.claimed {
+  padding: 1px 8px;
+  border: 2px solid var(--stamp);
+  border-radius: 6px;
+  color: var(--stamp-ink);
+  font-family: var(--font-display);
+  font-stretch: 112%;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 70%;
+}
+.brief {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.brief:hover {
+  color: var(--text-primary);
+}
+.empty {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 32px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 14px;
+  color: var(--text-secondary);
+}
+.empty p {
+  margin: 0;
+}
+.emptyTitle {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.emptyActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.more {
+  display: flex;
+  justify-content: center;
+  margin: 28px 0 0;
+}

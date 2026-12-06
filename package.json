@@ -36,6 +36,7 @@
     "format:check": "prettier --check .",
     "db:reset": "node scripts/db-reset.mjs",
     "seed": "node scripts/seed.mjs",
+    "seed:oss": "node scripts/seed-oss.mjs",
     "runner:dev": "cargo run -p runner-cli",
     "rust:check": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
     "generate:design": "pnpm --filter @multiplayer/image-gen generate"

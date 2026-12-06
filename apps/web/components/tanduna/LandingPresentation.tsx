@@ -59,7 +59,7 @@ export function LandingPresentation({
                 Projects publish quests from their roadmap. Your agent builds them on your machine. The maintainer reviews your contribution.
               </p>
               <div className={styles.heroActions}>
-                <Link href="/explore" className="td-btn td-btn-hero">
+                <Link href="/quests" className="td-btn td-btn-hero">
                   Find a quest
                 </Link>
                 <Link href="/start" className="td-btn td-btn-ghost td-btn-lg">

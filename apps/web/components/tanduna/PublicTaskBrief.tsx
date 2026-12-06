@@ -9,6 +9,7 @@ import type { AppContract, Project } from '@multiplayer/server';
 import type { TaskPrerequisite } from '../../lib/task-prerequisites';
 import { Empty } from './Empty';
 import { TaskPublicationStatus, hasPublishedProviderReview, type TaskPublicationStatusData } from './TaskPublicationStatus';
+import { AgentSetupButton } from './AgentSetupButton';
 import { Icon } from './Icon';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
@@ -91,7 +92,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
       <nav aria-label="Breadcrumb" className={styles.crumbs}>
         <ol>
           <li data-ancestor="far">
-            <Link href="/explore">Explore</Link>
+            <Link href="/quests">Quests</Link>
             <Icon name="chevron-right" size={12} />
           </li>
           <li data-ancestor="parent">
@@ -113,6 +114,10 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
           <StatusTag kind="task" status={taskWorkStatus(task.status, publication)} />
           <Tag dot={false}>Revision {task.revision}</Tag>
         </div>
+        <p className={styles.kicker}>
+          <Link href={projectHref}>{project.name}</Link>
+          {publication?.wave ? <span>· {publication.wave.name}</span> : null}
+        </p>
         <h1 className={styles.title}>{task.title}</h1>
         {goal ? (
           <div className={styles.objective}>
@@ -136,6 +141,27 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
         </div>
         {task.supersession ? <p className={styles.hint}>Superseded. Unavailable to claim.</p> : unpublished ? <p className={styles.hint}>Unpublished. Claims open after publication.</p> : null}
       </header>
+
+      <ul className={styles.contract} aria-label="Quest contract">
+        <li>
+          <span>Criteria</span>
+          <b>{criteria.length}</b>
+        </li>
+        <li>
+          <span>Proof</span>
+          <b>{fields.requiredCommands.length > 0 ? fields.requiredCommands.length + ' command' + (fields.requiredCommands.length === 1 ? '' : 's') : 'Manual'}</b>
+        </li>
+        <li>
+          <span>Fence</span>
+          <b className={styles.contractPath}>
+            {fields.allowedPaths.filter((path) => path !== '**').join(', ') || 'Whole repo'}
+          </b>
+        </li>
+        <li>
+          <span>Delivers</span>
+          <b>{fields.expectedArtifactType ? fields.expectedArtifactType.replace(/_/g, ' ') : NOT_CONFIGURED}</b>
+        </li>
+      </ul>
 
       <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
       <div className="mb-6"><TaskPublicationStatus publication={publication ?? null} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>
@@ -171,7 +197,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
               <Empty title="No acceptance criteria saved." />
             )}
           </section>
-          {task.planningRequirements ? <section aria-labelledby="planning-title"><div className={styles.sectionHead}><h2 id="planning-title">Planning requirements</h2></div><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></section> : null}
+          {task.planningRequirements ? <section aria-labelledby="planning-title"><details className={styles.record}><summary><h2 id="planning-title">Planning requirements</h2><span>Models, baseline, checks and acceptance workflow</span></summary><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></details></section> : null}
         </div>
 
         <aside className={styles.aside} aria-label="Task details">
@@ -190,6 +216,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
                 <li>Open a pull request for review.</li>
               </ol>
             )}
+            {task.supersession ? null : <AgentSetupButton />}
             <p className={styles.fine}>
               License: <b>{licenseLabel(project.licenseSpdx)}</b>
             </p>

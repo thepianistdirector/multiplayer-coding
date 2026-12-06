@@ -2,6 +2,16 @@
 
 Append-only learnings from working sessions: wins, mistakes and decisions with their why. Newest first.
 
+## 2026-12-07 · Quest board, quest page, local OSS seed, neutral Pricing
+
+- **Lucas's answers this round:** build the quest board, the quest detail page and a workspace polish; keep "We built the bouncer" as launch positioning (accepted gap until the Gauntlet ships); seed the 20 projects into a **local fixture only**; Pricing gets **neutral copy** (OSS free always, Pro/Teams "coming", no price, no checkout) until he picks the provider and price.
+- **Shipped:** `/quests` board (all open quests across public projects as tickets: criteria, proof, fence, claim, brief; search, category, unclaimed-only; first 48 then "Show all"); quest page `/projects/[slug]/tasks/[id]` as a ticket (contract strip, Quests breadcrumb, agent setup button, planning record folded); "Quests" in nav and as the landing/How-it-works CTA; task rows show proof and fence; `TaskSummary` now carries `goal`, `requiredCommands`, `allowedPaths`; `pnpm seed:oss` (scripts/seed-oss.mjs).
+- **Why the seed publishes through the real flow:** anonymous viewers only see tasks whose publication entry is PUBLISHED, and publishing needs planning requirements + a provider-kind review pass + an approved proposal. The seed runs that exact flow with a synthetic local review (labeled, no model) so local screens match production behavior. It refuses Postgres/DATABASE_URL.
+- **Learning:** there is no cross-project task query in AppContract; the board reads each public project's open task page (fine at 26 projects; needs a server query before hundreds of projects).
+- **Learning:** web tests render components with classic JSX, so new markup tests must `vi.stubGlobal('React', React)`. Hand-built `TaskSummary` fixtures (cast partials) break when the type gains fields; update the fixture, don't make UI code defensive.
+- **Pre-existing, not fixed:** React "missing key" console warning on `/p/[slug]/*` pages (AppFrame/ProjectLayout/DisclosureMenu). Docs/guide still mention "Creator plans, on the pricing page" for projects created after beta; revisit when Pro is decided.
+- **Evidence:** web Vitest 128 files / 1,360 tests, server 805 tests (Postgres suites skipped: no database here, so the PG path of the new TaskSummary fields is NOT TESTED at runtime), eslint, prettier, typecheck and `next build` pass; rendered `/quests`, filters, empty state and quest page at 1440 and 390 with no console errors or overflow; keyboard path on `/quests` reaches every control with a visible ring.
+
 ## 2026-12-06 (night) · F1 slice started on the real app + trailer rendered
 
 - **Shipped to the branch:** Ticket & Stamp tokens in `apps/web/app/globals.css` (same token names, new values, so every route re-themes at once), Archivo/Inter/JetBrains Mono via next/font in `layout.tsx`, a new landing (war-on-slop hero, the 7-station route, inference-only backing, "The roadmap decides. Not the loudest PR."), "Publish your roadmap" instead of "Start a campaign", and the How it works hero. Why: tokens were the contract almost every component paints with (only cover scrims hard-code dark), so a token-level swap gave the whole app the new look with zero component rewrites.
