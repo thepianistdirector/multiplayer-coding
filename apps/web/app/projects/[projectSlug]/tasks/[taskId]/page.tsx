@@ -4,6 +4,8 @@ import { PublicTaskBrief } from '../../../../../components/tanduna/PublicTaskBri
 import { currentActor } from '../../../../../lib/actor';
 import { getApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../lib/not-found';
+import { QuestGauntlet, gauntletNotice } from '../../../../../components/tanduna/QuestGauntlet';
+import { saveGauntletRulesAction } from './gauntlet-actions';
 
 /**
  * Public task detail: /projects/:projectSlug/tasks/:taskId. Reads the saved project
@@ -13,10 +15,13 @@ import { loadOrNotFound } from '../../../../../lib/not-found';
  */
 export default async function PublicTaskPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ projectSlug: string; taskId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { projectSlug, taskId } = await params;
+  const query = await searchParams;
   const user = await currentActor();
   const app = await getApp();
   const { project, task } = await loadOrNotFound(() =>
@@ -24,10 +29,28 @@ export default async function PublicTaskPage({
   );
   const { task: summary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, user?.id ?? null));
   const prerequisites = await loadTaskPrerequisites(app, project.slug, summary.publication?.dependsOnTaskIds ?? [], user?.id ?? null);
+  const gauntlet = await loadOrNotFound(() => app.getQuestGauntlet(project.slug, task.id, user?.id ?? null));
+  const questUrl = new URL(`/projects/${project.slug}/tasks/${task.id}`, process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').href;
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   return (
     <SiteFrame viewer={viewer}>
-      <PublicTaskBrief project={project} task={task} publication={summary.publication ?? null} prerequisites={prerequisites} />
+      <PublicTaskBrief
+        project={project}
+        task={task}
+        publication={summary.publication ?? null}
+        prerequisites={prerequisites}
+        gauntlet={
+          <QuestGauntlet
+            view={gauntlet}
+            projectSlug={project.slug}
+            taskId={task.id}
+            questUrl={questUrl}
+            allowedPaths={task.fields.allowedPaths}
+            notice={gauntletNotice(query.gauntlet)}
+            saveAction={saveGauntletRulesAction}
+          />
+        }
+      />
     </SiteFrame>
   );
 }

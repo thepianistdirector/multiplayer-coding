@@ -1,3 +1,4 @@
+import * as gauntlet from './gauntlet.js';
 import * as projectNeeds from './project-needs.js';
 import type { ProjectNeedsQuery, PublicProjectNeedsQuery, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput } from '../project-needs.js';
 import * as messageThreads from './message-threads.js';
@@ -515,6 +516,18 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   applyGitHubWebhook(signature: string, eventName: string, rawBody: string, deliveryId: string) {
     return economy.applyGitHubWebhook(this.ctx(), signature, eventName, rawBody, deliveryId);
+  }
+
+  reconcileGauntlet(limit?: number) {
+    return gauntlet.reconcileGauntlet(this.ctx(), limit);
+  }
+
+  getQuestGauntlet(projectSlug: string, taskId: string, viewerId: string | null) {
+    return gauntlet.getQuestGauntlet(this.ctx(), projectSlug, taskId, viewerId);
+  }
+
+  setQuestGauntletSettings(actorId: string, projectSlug: string, taskId: string, settings: import('@multiplayer/domain').GauntletSettings | null) {
+    return gauntlet.setQuestGauntletSettings(this.ctx(), actorId, projectSlug, taskId, settings);
   }
   applyPlan(
     actorUserId: string,

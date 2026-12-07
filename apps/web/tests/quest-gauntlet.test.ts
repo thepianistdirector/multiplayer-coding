@@ -1,0 +1,105 @@
+import React, { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { GauntletPullView, QuestGauntletView } from '@multiplayer/server';
+import { QuestGauntlet, gauntletNotice } from '../components/tanduna/QuestGauntlet';
+
+const TASK = 'tsk_7bc433b02b9333efdb453c4f74979395';
+
+function pull(over: Partial<GauntletPullView> = {}): GauntletPullView {
+  return {
+    number: 7,
+    title: 'Fix the parser',
+    htmlUrl: 'https://github.com/octo/project/pull/7',
+    pullState: 'open',
+    draft: false,
+    headSha: 'a'.repeat(40),
+    authorLogin: 'mia',
+    status: 'PASSED',
+    checks: [],
+    changedLines: 24,
+    budget: 600,
+    evaluatedAt: 1,
+    publishState: 'PUBLISHED',
+    updatedAt: 1,
+    ...over,
+  };
+}
+
+function view(over: Partial<QuestGauntletView> = {}): QuestGauntletView {
+  return { taskId: TASK, settings: { sizeClass: 'M', maxChangedLines: null }, isDefault: true, budget: 600, canManage: false, pulls: [], ...over };
+}
+
+const action = async () => {};
+const render = (v: QuestGauntletView, notice = gauntletNotice(undefined), withAction = true) =>
+  renderToStaticMarkup(
+    createElement(QuestGauntlet, {
+      view: v,
+      projectSlug: 'motion-foundry',
+      taskId: TASK,
+      questUrl: `https://tanduna.test/projects/motion-foundry/tasks/${TASK}`,
+      allowedPaths: ['src/export/**', '**'],
+      notice,
+      ...(withAction ? { saveAction: action } : {}),
+    }),
+  );
+
+beforeAll(() => {
+  vi.stubGlobal('React', React);
+});
+
+describe('quest Gauntlet section', () => {
+  it('states the five rules with this quest’s link format, fence and budget', () => {
+    const html = render(view());
+    expect(html).toContain(`<code>quest/${TASK}</code>`);
+    expect(html).toContain(`Quest: https://tanduna.test/projects/motion-foundry/tasks/${TASK}`);
+    expect(html).toContain('<code>src/export/**</code>');
+    expect(html).not.toContain('<code>**</code>');
+    expect(html).toContain('<strong>600</strong> changed lines (size M)');
+    expect(html).toContain('No pull request has named this quest yet.');
+    expect(html).not.toContain('Size rule');
+  });
+
+  it('stamps verdicts and only says "On GitHub" once GitHub confirmed the check run', () => {
+    const html = render(
+      view({
+        pulls: [
+          pull(),
+          pull({
+            number: 8,
+            status: 'BOUNCED',
+            publishState: 'FAILED',
+            checks: [{ key: 'fence', status: 'fail', summary: '1 path is outside the quest fence.', details: ['package.json'] }],
+          }),
+          pull({ number: 9, status: null, publishState: 'NONE', htmlUrl: '', title: '' }),
+        ],
+      }),
+    );
+    expect(html).toContain('>Passed<');
+    expect(html).toContain('>Bounced<');
+    expect(html).toContain('>Not judged yet<');
+    expect(html.match(/On GitHub</g)).toHaveLength(1);
+    expect(html).toContain('Not on GitHub yet: retrying');
+    expect(html).toContain('Reading from GitHub');
+    expect(html).toContain('<code>package.json</code>');
+    expect(html).toContain('href="https://github.com/octo/project/pull/7"');
+    expect(html).not.toContain('href=""');
+  });
+
+  it('shows the size form to maintainers only, with the saved rule selected', () => {
+    expect(render(view({ canManage: true }), null, false)).not.toContain('Size rule');
+    const html = render(view({ canManage: true, isDefault: false, settings: { sizeClass: 'S', maxChangedLines: 120 }, budget: 120 }));
+    expect(html).toContain('Size rule');
+    expect(html).toMatch(/checked="" value="S"/);
+    expect(html).toContain('value="120"');
+    expect(html).toContain('Reset to M');
+    expect(html).toContain('(set by a maintainer)');
+  });
+
+  it('maps only known notices', () => {
+    expect(gauntletNotice('saved')?.tone).toBe('ok');
+    expect(gauntletNotice(['invalid'])?.tone).toBe('error');
+    expect(gauntletNotice('<script>')).toBeNull();
+    expect(render(view(), gauntletNotice('forbidden'))).toContain('role="alert"');
+  });
+});

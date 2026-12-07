@@ -1,0 +1,203 @@
+import { generateKeyPairSync } from 'node:crypto';
+
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  createGitHubAppClient,
+  createGitHubPullRequestGate,
+  createMockPullRequestGate,
+  gateTriggerFromWebhook,
+  type GitHubHttpRequest,
+  type GitHubHttpResponse,
+} from '../src/index.js';
+
+const OWN = 'Tanduna Gauntlet';
+const HEAD = 'a'.repeat(40);
+const keys = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const privateKey = keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+const actor = { id: 7, node_id: 'U_7', login: 'octo', html_url: 'https://github.com/octo' };
+const token: GitHubHttpResponse = {
+  status: 201,
+  body: { token: 'installation-token', expires_at: '2026-12-07T10:00:00Z', repository_selection: 'selected', permissions: { checks: 'write' } },
+};
+const pull = {
+  id: 81,
+  node_id: 'PR_81',
+  number: 3,
+  title: 'Quest work',
+  body: null,
+  state: 'open',
+  merged: false,
+  draft: false,
+  html_url: 'https://github.com/octo/project/pull/3',
+  user: actor,
+  head: { ref: 'quest/tsk_abcdef12', sha: HEAD },
+  base: { ref: 'main', sha: 'b'.repeat(40) },
+};
+const checkRun = (id: number, name: string, status = 'completed', conclusion: string | null = 'success') => ({
+  id,
+  node_id: `CR_${id}`,
+  name,
+  status,
+  conclusion,
+  html_url: null,
+  started_at: null,
+  completed_at: null,
+});
+
+function queued(...responses: GitHubHttpResponse[]) {
+  const requests: GitHubHttpRequest[] = [];
+  const transport = vi.fn(async (request: GitHubHttpRequest) => {
+    requests.push(request);
+    const response = responses.shift();
+    if (!response) throw new Error(`Unexpected request ${request.method} ${request.url}`);
+    return response;
+  });
+  const client = createGitHubAppClient({ appId: 1, privateKey, userAgent: 'Tanduna test', apiBaseUrl: 'https://api.example.test', transport });
+  return { requests, client };
+}
+
+const repo = { installationId: 99, fullName: 'octo/project', providerRepositoryId: '42' };
+
+describe('gate webhook triggers', () => {
+  const repository = { id: 42 };
+  it('re-evaluates a pull request on the actions that change its contract', () => {
+    for (const action of ['opened', 'reopened', 'synchronize', 'edited', 'ready_for_review', 'converted_to_draft']) {
+      expect(gateTriggerFromWebhook('pull_request', { action, number: 3, repository, pull_request: { head: { sha: HEAD, ref: 'quest/tsk_abcdef12' }, body: null } }, OWN)).toEqual({
+        providerRepositoryId: '42',
+        pullNumbers: [3],
+        headSha: HEAD,
+        closed: false,
+        link: { headRef: 'quest/tsk_abcdef12', body: '' },
+      });
+    }
+    expect(gateTriggerFromWebhook('pull_request', { action: 'closed', number: 3, repository }, OWN)?.closed).toBe(true);
+    expect(gateTriggerFromWebhook('pull_request', { action: 'labeled', number: 3, repository }, OWN)).toBeNull();
+    expect(gateTriggerFromWebhook('pull_request', { action: 'opened', number: 3 }, OWN)).toBeNull();
+    expect(gateTriggerFromWebhook('pull_request', { action: 'opened', number: -1, repository }, OWN)).toBeNull();
+  });
+
+  it('follows CI completion and ignores its own check run except a re-run request', () => {
+    expect(gateTriggerFromWebhook('check_suite', { action: 'completed', repository, check_suite: { head_sha: HEAD, pull_requests: [{ number: 3 }] } }, OWN)).toMatchObject({ pullNumbers: [3], headSha: HEAD });
+    expect(gateTriggerFromWebhook('check_suite', { action: 'requested', repository, check_suite: {} }, OWN)).toBeNull();
+    expect(gateTriggerFromWebhook('check_run', { action: 'completed', repository, check_run: { name: 'test', head_sha: HEAD, pull_requests: [] } }, OWN)).toMatchObject({ pullNumbers: [], headSha: HEAD });
+    expect(gateTriggerFromWebhook('check_run', { action: 'completed', repository, check_run: { name: OWN, head_sha: HEAD, pull_requests: [{ number: 3 }] } }, OWN)).toBeNull();
+    expect(gateTriggerFromWebhook('check_run', { action: 'rerequested', repository, check_run: { name: OWN, head_sha: HEAD, pull_requests: [{ number: 3 }] } }, OWN)).toMatchObject({ pullNumbers: [3] });
+    expect(gateTriggerFromWebhook('check_run', { action: 'rerequested', repository, check_run: { name: 'test', head_sha: HEAD } }, OWN)).toBeNull();
+    expect(gateTriggerFromWebhook('status', { state: 'failure', sha: HEAD, repository }, OWN)).toMatchObject({ pullNumbers: [], headSha: HEAD });
+    expect(gateTriggerFromWebhook('status', { state: 'pending', sha: HEAD, repository }, OWN)).toBeNull();
+    expect(gateTriggerFromWebhook('push', { repository }, OWN)).toBeNull();
+    expect(gateTriggerFromWebhook('ping', null, OWN)).toBeNull();
+  });
+});
+
+describe('live pull request gate', () => {
+  it('reads the pull request, its files, and head checks without its own run', async () => {
+    const fake = queued(
+      token,
+      { status: 200, body: pull },
+      token,
+      { status: 200, body: [{ filename: 'src/a.ts', previous_filename: 'src/old.ts', status: 'renamed', additions: 3, deletions: 1 }] },
+      token,
+      { status: 200, body: { check_runs: [checkRun(1, 'test'), checkRun(2, OWN, 'completed', 'failure'), checkRun(3, 'lint', 'in_progress', null)] } },
+      token,
+      { status: 200, body: { state: 'failure', sha: HEAD, total_count: 1, statuses: [{ id: 5, node_id: 'S_5', state: 'error', context: 'ci/legacy', description: null, target_url: null }] } },
+    );
+    const gate = createGitHubPullRequestGate(fake.client);
+    const facts = await gate.readPullRequest(repo, 3, OWN);
+    expect(facts).toMatchObject({
+      number: 3,
+      body: '',
+      state: 'open',
+      headRef: 'quest/tsk_abcdef12',
+      headSha: HEAD,
+      author: { providerUserId: '7', login: 'octo' },
+      files: [{ path: 'src/a.ts', previousPath: 'src/old.ts', additions: 3, deletions: 1 }],
+      filesTruncated: false,
+    });
+    expect(facts.checks).toEqual([
+      { name: 'test', status: 'completed', conclusion: 'success' },
+      { name: 'lint', status: 'in_progress', conclusion: null },
+      { name: 'ci/legacy', status: 'completed', conclusion: 'failure' },
+    ]);
+    const paths = fake.requests.filter((request) => !request.url.includes('access_tokens')).map((request) => new URL(request.url).pathname);
+    expect(paths).toEqual([
+      '/repos/octo/project/pulls/3',
+      '/repos/octo/project/pulls/3/files',
+      `/repos/octo/project/commits/${HEAD}/check-runs`,
+      `/repos/octo/project/commits/${HEAD}/status`,
+    ]);
+  });
+
+  it('creates a check run once, then updates the same run for that commit', async () => {
+    const fake = queued(token, { status: 201, body: checkRun(77, OWN, 'in_progress', null) }, token, { status: 200, body: checkRun(77, OWN) });
+    const gate = createGitHubPullRequestGate(fake.client);
+    const base = { name: OWN, headSha: HEAD, title: 'Waiting for CI', summary: 's', text: 't', detailsUrl: 'https://tanduna.test/q', externalId: 'gpr_1' };
+    expect(await gate.publishCheck(repo, { ...base, existingCheckRunId: null, status: 'in_progress', conclusion: null })).toEqual({ checkRunId: '77' });
+    expect(await gate.publishCheck(repo, { ...base, existingCheckRunId: '77', status: 'completed', conclusion: 'failure' })).toEqual({ checkRunId: '77' });
+    const writes = fake.requests.filter((request) => !request.url.includes('access_tokens'));
+    expect(writes.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
+      ['POST', '/repos/octo/project/check-runs'],
+      ['PATCH', '/repos/octo/project/check-runs/77'],
+    ]);
+    expect(JSON.parse(writes[0]!.body!)).toEqual({
+      name: OWN,
+      status: 'in_progress',
+      head_sha: HEAD,
+      details_url: 'https://tanduna.test/q',
+      external_id: 'gpr_1',
+      output: { title: 'Waiting for CI', summary: 's', text: 't' },
+    });
+    expect(JSON.parse(writes[1]!.body!)).toMatchObject({ status: 'completed', conclusion: 'failure' });
+    expect(JSON.parse(writes[1]!.body!)).not.toHaveProperty('head_sha');
+  });
+
+  it('refuses inconsistent check run writes before calling GitHub', async () => {
+    const fake = queued();
+    const api = fake.client;
+    const write = { installationId: 99, owner: 'octo', repository: 'project', name: OWN, detailsUrl: null, externalId: null, output: { title: 't', summary: 's' } };
+    await expect(api.createCheckRun({ ...write, headSha: HEAD, status: 'completed', conclusion: null })).rejects.toThrow(/needs a conclusion/);
+    await expect(api.createCheckRun({ ...write, headSha: HEAD, status: 'in_progress', conclusion: 'success' })).rejects.toThrow(/Only a completed/);
+    await expect(api.createCheckRun({ ...write, headSha: 'main', status: 'in_progress', conclusion: null })).rejects.toThrow(/full commit id/);
+    expect(fake.requests).toHaveLength(0);
+  });
+
+  it('flags a file list that reached the provider cap', async () => {
+    const page = Array.from({ length: 100 }, (_, i) => ({ filename: `f${i}`, status: 'added', additions: 1, deletions: 0 }));
+    const responses: GitHubHttpResponse[] = [token];
+    for (let i = 0; i < 30; i++) responses.push({ status: 200, headers: i < 29 ? { link: `<https://api.example.test/next${i}>; rel="next"` } : {}, body: page });
+    const fake = queued(...responses);
+    const result = await fake.client.listPullRequestFiles(99, 'octo', 'project', 3);
+    expect(result.files).toHaveLength(3000);
+    expect(result.truncated).toBe(true);
+  });
+});
+
+describe('mock pull request gate', () => {
+  it('serves stored pull requests, records writes, and fails once on demand', async () => {
+    const gate = createMockPullRequestGate();
+    gate.putPullRequest({
+      providerRepositoryId: '42',
+      number: 3,
+      title: 't',
+      body: '',
+      htmlUrl: 'https://github.com/octo/project/pull/3',
+      state: 'open',
+      draft: false,
+      headRef: 'quest/x',
+      headSha: HEAD,
+      author: null,
+      files: [],
+      filesTruncated: false,
+      checks: [{ name: OWN, status: 'completed', conclusion: 'success' }, { name: 'test', status: 'completed', conclusion: 'success' }],
+    });
+    expect((await gate.readPullRequest(repo, 3, OWN)).checks.map((check) => check.name)).toEqual(['test']);
+    await expect(gate.readPullRequest(repo, 4, OWN)).rejects.toThrow(/not found/);
+    gate.failNext.publish = new Error('GitHub is down');
+    const publication = { name: OWN, headSha: HEAD, existingCheckRunId: null, status: 'completed' as const, conclusion: 'success' as const, title: 't', summary: 's', text: '', detailsUrl: null, externalId: 'x' };
+    await expect(gate.publishCheck(repo, publication)).rejects.toThrow('GitHub is down');
+    expect(await gate.publishCheck(repo, publication)).toEqual({ checkRunId: '1' });
+    expect(await gate.publishCheck(repo, { ...publication, existingCheckRunId: '1' })).toEqual({ checkRunId: '1' });
+    expect(gate.published).toHaveLength(2);
+  });
+});

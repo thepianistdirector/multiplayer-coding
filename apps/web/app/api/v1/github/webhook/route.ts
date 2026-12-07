@@ -14,6 +14,8 @@ export async function POST(request: Request) {
   const app = await getApp();
   try {
     const event = await app.applyGitHubWebhook(signature, eventName, raw, deliveryId);
+    // No scheduler exists yet: each verified delivery also finishes a few Gauntlet runs a crash or outage left behind.
+    await app.reconcileGauntlet(5);
     await saveApp(app);
     return Response.json({ ok: true, event });
   } catch (error) {

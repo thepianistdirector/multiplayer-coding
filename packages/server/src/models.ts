@@ -690,6 +690,8 @@ export interface AppDatabase extends TaskPublicationStore {
   githubConnectionStates: GitHubConnectionStateRecord[];
   githubRepositoryCandidates: GitHubRepositoryCandidateRecord[];
   repositories: ProjectRepositoryConnection[];
+  gauntletPulls: import('./gauntlet.js').GauntletPullRecord[];
+  questGauntletSettings: import('./gauntlet.js').QuestGauntletSettingsRecord[];
 
   users: StoredUser[];
   sessions: Session[];
@@ -986,6 +988,8 @@ export function emptyDatabase(): AppDatabase {
     githubConnectionStates: [],
     githubRepositoryCandidates: [],
     repositories: [],
+    gauntletPulls: [],
+    questGauntletSettings: [],
     users: [],
     sessions: [],
     refreshTokens: [],
@@ -1111,6 +1115,8 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
       creationInput: candidate.creationInput ?? null,
     })),
     repositories: partial.repositories ?? base.repositories,
+    gauntletPulls: partial.gauntletPulls ?? [],
+    questGauntletSettings: partial.questGauntletSettings ?? [],
     projectMedia: partial.projectMedia ?? [],
     projectProgressBaselines: partial.projectProgressBaselines ?? [],
     taskQuestions: partial.taskQuestions ?? [],

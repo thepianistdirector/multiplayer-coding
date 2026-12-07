@@ -180,3 +180,12 @@ export type { ProjectNeedKind, ProjectNeedStatus, ProjectNeedDestination, Projec
 export type { PublicProjectNeedSummary, PublicProjectNeedSummariesQuery } from './project-needs.js';
 
 export { needId, needObject, needText, parseProjectNeedsQuery, parsePublishProjectNeed, parseUpdateProjectNeed, parseSetProjectNeedStatus } from './project-needs.js';
+export {
+  gauntletCheckOutput,
+  toGauntletPullView,
+  type GauntletOutcome,
+  type GauntletPublishState,
+  type GauntletPullRecord,
+  type GauntletPullView,
+  type QuestGauntletView,
+} from './gauntlet.js';

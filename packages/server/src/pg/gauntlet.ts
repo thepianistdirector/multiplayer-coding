@@ -1,0 +1,234 @@
+/** Postgres storage for the Gauntlet (migration 0059). Shared logic lives in ../gauntlet.ts. */
+import { DomainError, GAUNTLET_CHECK_NAME, normalizeGauntletSettings, type GauntletCheck, type GauntletSettings } from '@multiplayer/domain';
+import { gateTriggerFromWebhook } from '@multiplayer/github';
+import { loadConfig } from '@multiplayer/config';
+import {
+  handleGauntletTrigger,
+  isQuestOpen,
+  questGauntletView,
+  reconcileGauntlet as reconcileShared,
+  requireGauntletSettings,
+  type GauntletOutcome,
+  type GauntletPullRecord,
+  type GauntletStore,
+  type QuestGauntletView,
+} from '../gauntlet.js';
+import { now } from '../ids.js';
+import { requireNotSuperseded } from '../task-supersession.js';
+import { projectOrgCapabilitiesPg } from './authz.js';
+import { withActor, withService, type PgContext, type PoolClient } from './client.js';
+import { getScopedTask } from './governance.js';
+import { connectionRow } from './source-control.js';
+
+const PULL_COLUMNS = `id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, linked_task_ids, title, html_url,
+  pull_state, draft, head_sha, author_login, author_provider_user_id, status, checks, changed_lines, budget, evaluated_sha,
+  requested_at, evaluated_at, evaluation_error, check_run_id, check_run_sha, publish_state, publish_error, published_at, created_at, updated_at`;
+/** What app_user may read (0059 column grants): no error text, connection or author ids. */
+const PUBLIC_PULL_COLUMNS = `id, provider, provider_repository_id, pull_number, project_id, task_id, title, html_url, pull_state, draft, head_sha,
+  author_login, status, checks, changed_lines, budget, evaluated_sha, requested_at, evaluated_at, publish_state, published_at, created_at, updated_at`;
+
+const num = (value: unknown): number | null => (value === null || value === undefined ? null : Number(value));
+
+function mapPull(row: Record<string, unknown>): GauntletPullRecord {
+  return {
+    id: String(row.id),
+    provider: 'github',
+    providerRepositoryId: String(row.provider_repository_id),
+    pullNumber: Number(row.pull_number),
+    projectId: String(row.project_id),
+    connectionId: row.connection_id === undefined ? '' : String(row.connection_id),
+    taskId: (row.task_id as string | null) ?? null,
+    linkedTaskIds: (row.linked_task_ids as string[] | undefined) ?? [],
+    title: String(row.title),
+    htmlUrl: String(row.html_url),
+    pullState: row.pull_state as GauntletPullRecord['pullState'],
+    draft: row.draft === true,
+    headSha: String(row.head_sha),
+    authorLogin: (row.author_login as string | null) ?? null,
+    authorProviderUserId: (row.author_provider_user_id as string | null | undefined) ?? null,
+    status: (row.status as GauntletPullRecord['status']) ?? null,
+    checks: (row.checks as GauntletCheck[]) ?? [],
+    changedLines: num(row.changed_lines),
+    budget: num(row.budget),
+    evaluatedSha: (row.evaluated_sha as string | null) ?? null,
+    requestedAt: Number(row.requested_at),
+    evaluatedAt: num(row.evaluated_at),
+    evaluationError: (row.evaluation_error as string | null | undefined) ?? null,
+    checkRunId: (row.check_run_id as string | null | undefined) ?? null,
+    checkRunSha: (row.check_run_sha as string | null | undefined) ?? null,
+    publishState: row.publish_state as GauntletPullRecord['publishState'],
+    publishError: (row.publish_error as string | null | undefined) ?? null,
+    publishedAt: num(row.published_at),
+    createdAt: Number(row.created_at),
+    updatedAt: Number(row.updated_at),
+  };
+}
+
+function settingsFrom(value: unknown): GauntletSettings | null {
+  if (value === null || value === undefined) return null;
+  const settings = normalizeGauntletSettings(value);
+  if (!settings) throw new DomainError('INVALID_STATE', 'Invalid stored Gauntlet settings');
+  return settings;
+}
+
+export function pgGauntletStore(ctx: PgContext): GauntletStore {
+  const service = <T>(fn: (tx: PoolClient) => Promise<T>) => withService(ctx.servicePool, null, fn);
+  return {
+    connections: (providerRepositoryId) =>
+      service(async (tx) => {
+        const result = await tx.query('SELECT * FROM gauntlet_repository_connections($1)', [providerRepositoryId]);
+        return result.rows.map((row) => connectionRow(row as Record<string, unknown>));
+      }),
+    quest: (taskId) =>
+      service(async (tx) => {
+        const result = await tx.query<{ context: Record<string, unknown> | null }>('SELECT gauntlet_quest_context($1) AS context', [taskId]);
+        const row = result.rows[0]?.context;
+        if (!row) return null;
+        const state = String(row.publicationState);
+        const claimUserId = (row.claimUserId as string | null) ?? null;
+        return {
+          taskId: String(row.taskId),
+          projectId: String(row.projectId),
+          projectSlug: String(row.projectSlug),
+          repositoryId: (row.repositoryId as string | null) ?? null,
+          allowedPaths: row.allowedPaths as string[],
+          prohibitedPaths: row.prohibitedPaths as string[],
+          published: state === 'PUBLISHED' || state === 'LEGACY_UNREVIEWED',
+          open: isQuestOpen({ status: String(row.status), supersession: row.superseded === true ? {} : null }),
+          settings: settingsFrom(row.settings),
+          claim: claimUserId
+            ? { userId: claimUserId, holderName: (row.holderName as string | null) ?? 'Another contributor', holderProviderUserId: (row.holderProviderUserId as string | null) ?? null }
+            : null,
+        };
+      }),
+    findPull: (providerRepositoryId, pullNumber) =>
+      service(async (tx) => {
+        const result = await tx.query(`SELECT ${PULL_COLUMNS} FROM gauntlet_pulls WHERE provider = 'github' AND provider_repository_id = $1 AND pull_number = $2`, [providerRepositoryId, pullNumber]);
+        return result.rows[0] ? mapPull(result.rows[0] as Record<string, unknown>) : null;
+      }),
+    findPullsByHead: (providerRepositoryId, headSha) =>
+      service(async (tx) => {
+        const result = await tx.query(`SELECT ${PULL_COLUMNS} FROM gauntlet_pulls WHERE provider = 'github' AND provider_repository_id = $1 AND head_sha = $2 ORDER BY pull_number`, [providerRepositoryId, headSha]);
+        return result.rows.map((row) => mapPull(row as Record<string, unknown>));
+      }),
+    savePull: (record) =>
+      service(async (tx) => {
+        await tx.query(
+          `INSERT INTO gauntlet_pulls (${PULL_COLUMNS})
+           VALUES ($1,'github',$2,$3,$4,$5,$6,$7::text[],$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)
+           ON CONFLICT (provider, provider_repository_id, pull_number) DO UPDATE SET
+             project_id = EXCLUDED.project_id, connection_id = EXCLUDED.connection_id, task_id = EXCLUDED.task_id,
+             linked_task_ids = EXCLUDED.linked_task_ids, title = EXCLUDED.title, html_url = EXCLUDED.html_url,
+             pull_state = EXCLUDED.pull_state, draft = EXCLUDED.draft, head_sha = EXCLUDED.head_sha,
+             author_login = EXCLUDED.author_login, author_provider_user_id = EXCLUDED.author_provider_user_id,
+             status = EXCLUDED.status, checks = EXCLUDED.checks, changed_lines = EXCLUDED.changed_lines, budget = EXCLUDED.budget,
+             evaluated_sha = EXCLUDED.evaluated_sha, requested_at = EXCLUDED.requested_at, evaluated_at = EXCLUDED.evaluated_at,
+             evaluation_error = EXCLUDED.evaluation_error, check_run_id = EXCLUDED.check_run_id, check_run_sha = EXCLUDED.check_run_sha,
+             publish_state = EXCLUDED.publish_state, publish_error = EXCLUDED.publish_error, published_at = EXCLUDED.published_at,
+             updated_at = EXCLUDED.updated_at`,
+          [
+            record.id,
+            record.providerRepositoryId,
+            record.pullNumber,
+            record.projectId,
+            record.connectionId,
+            record.taskId,
+            record.linkedTaskIds,
+            record.title,
+            record.htmlUrl,
+            record.pullState,
+            record.draft,
+            record.headSha,
+            record.authorLogin,
+            record.authorProviderUserId,
+            record.status,
+            JSON.stringify(record.checks),
+            record.changedLines,
+            record.budget,
+            record.evaluatedSha,
+            record.requestedAt,
+            record.evaluatedAt,
+            record.evaluationError,
+            record.checkRunId,
+            record.checkRunSha,
+            record.publishState,
+            record.publishError,
+            record.publishedAt,
+            record.createdAt,
+            record.updatedAt,
+          ],
+        );
+      }),
+    unfinishedPulls: (limit) =>
+      service(async (tx) => {
+        const result = await tx.query(
+          `SELECT ${PULL_COLUMNS} FROM gauntlet_pulls
+           WHERE pull_state = 'open' AND (evaluated_at IS NULL OR evaluated_at < requested_at OR publish_state IN ('PENDING','FAILED'))
+           ORDER BY updated_at, id LIMIT $1`,
+          [limit],
+        );
+        return result.rows.map((row) => mapPull(row as Record<string, unknown>));
+      }),
+  };
+}
+
+/** Runs after the delivery is recorded; provider failures are stored, not thrown. */
+export async function runGauntletForWebhook(ctx: PgContext, eventName: string, payload: unknown): Promise<GauntletOutcome[]> {
+  const trigger = gateTriggerFromWebhook(eventName, payload, GAUNTLET_CHECK_NAME);
+  const gate = ctx.adapters.pullRequestGate;
+  if (!trigger || !gate) return [];
+  return handleGauntletTrigger(pgGauntletStore(ctx), gate, trigger, loadConfig().appUrl);
+}
+
+export async function reconcileGauntlet(ctx: PgContext, limit = 25): Promise<GauntletOutcome[]> {
+  const gate = ctx.adapters.pullRequestGate;
+  return gate ? reconcileShared(pgGauntletStore(ctx), gate, loadConfig().appUrl, limit) : [];
+}
+
+async function readView(tx: PoolClient, taskId: string, canManage: boolean): Promise<QuestGauntletView> {
+  const settingsRow = await tx.query<{ size_class: string; max_changed_lines: number | null }>(
+    'SELECT size_class, max_changed_lines FROM quest_gauntlet_settings WHERE task_id = $1',
+    [taskId],
+  );
+  const pulls = await tx.query(`SELECT ${PUBLIC_PULL_COLUMNS} FROM gauntlet_pulls WHERE task_id = $1 ORDER BY updated_at DESC LIMIT 50`, [taskId]);
+  const stored = settingsRow.rows[0];
+  const settings = stored ? settingsFrom({ sizeClass: stored.size_class, maxChangedLines: stored.max_changed_lines }) : null;
+  return questGauntletView(taskId, settings, canManage, pulls.rows.map((row) => mapPull(row as Record<string, unknown>)));
+}
+
+export async function getQuestGauntlet(ctx: PgContext, projectSlug: string, taskId: string, viewerId: string | null): Promise<QuestGauntletView> {
+  const { project, task } = await getScopedTask(ctx, projectSlug, taskId, viewerId);
+  return withActor(ctx.pool, viewerId, async (tx) => {
+    const canManage = viewerId !== null && (await projectOrgCapabilitiesPg(tx, viewerId, project)).has('task.create');
+    return readView(tx, task.id, canManage);
+  });
+}
+
+export async function setQuestGauntletSettings(
+  ctx: PgContext,
+  actorId: string,
+  projectSlug: string,
+  taskId: string,
+  input: GauntletSettings | null,
+): Promise<QuestGauntletView> {
+  const settings = requireGauntletSettings(input);
+  const { project, task } = await getScopedTask(ctx, projectSlug, taskId, actorId);
+  return withActor(ctx.pool, actorId, async (tx) => {
+    if (!(await projectOrgCapabilitiesPg(tx, actorId, project)).has('task.create')) {
+      throw new DomainError('FORBIDDEN', 'Only maintainers can change the Gauntlet rules for a quest');
+    }
+    requireNotSuperseded(task);
+    if (settings === null) {
+      await tx.query('DELETE FROM quest_gauntlet_settings WHERE task_id = $1', [task.id]);
+    } else {
+      await tx.query(
+        `INSERT INTO quest_gauntlet_settings (task_id, project_id, size_class, max_changed_lines, updated_by, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (task_id) DO UPDATE SET size_class = EXCLUDED.size_class, max_changed_lines = EXCLUDED.max_changed_lines,
+           updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
+        [task.id, project.id, settings.sizeClass, settings.maxChangedLines, actorId, now()],
+      );
+    }
+    return readView(tx, task.id, true);
+  });
+}

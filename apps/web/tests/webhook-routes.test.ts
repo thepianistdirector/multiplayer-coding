@@ -40,6 +40,8 @@ const providers = [
     name: 'GitHub',
     mutationName: 'applyGitHubWebhook',
     post: postGitHubWebhook,
+    // Each GitHub delivery also finishes a few Gauntlet runs a crash or outage left behind.
+    extra: () => ({ reconcileGauntlet: vi.fn(async () => []) }),
     request: () =>
       new Request('http://localhost/api/v1/github/webhook', {
         method: 'POST',
@@ -55,6 +57,7 @@ const providers = [
     name: 'billing',
     mutationName: 'applyBillingWebhook',
     post: postBillingWebhook,
+    extra: () => ({}),
     request: () =>
       new Request('http://localhost/api/v1/billing/webhook', {
         method: 'POST',
@@ -87,12 +90,13 @@ test.each(['', ' ', 'dev-github-webhook-secret', 'dev-lemonsqueezy-secret', ' de
   }
 });
 
-describe.each(providers)('$name webhook route', ({ mutationName, post, request }) => {
+describe.each(providers)('$name webhook route', ({ mutationName, post, request, extra }) => {
   test('waits for the authoritative mutation before saving and acknowledging', async () => {
     const event = { id: 'event-1', duplicate: false };
     const pendingMutation = deferred<typeof event>();
     const mutation = vi.fn(() => pendingMutation.promise);
-    const app = { [mutationName]: mutation };
+    const extras: Record<string, ReturnType<typeof vi.fn>> = extra();
+    const app = { [mutationName]: mutation, ...extras };
     state.app = app;
 
     let settled = false;
@@ -109,6 +113,10 @@ describe.each(providers)('$name webhook route', ({ mutationName, post, request }
 
     expect(state.saveApp).toHaveBeenCalledOnce();
     expect(state.saveApp).toHaveBeenCalledWith(app);
+    if (extras.reconcileGauntlet) {
+      expect(extras.reconcileGauntlet).toHaveBeenCalledWith(5);
+      expect(extras.reconcileGauntlet.mock.invocationCallOrder[0]!).toBeLessThan(state.saveApp.mock.invocationCallOrder[0]!);
+    }
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ ok: true, event });
   });

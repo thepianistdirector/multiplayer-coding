@@ -97,6 +97,8 @@ import {
   type ProposalPollInput,
   type RunStatus,
   type TaskRevisionFields,
+  GAUNTLET_CHECK_NAME,
+  type GauntletSettings,
 } from '@multiplayer/domain';
 import {
   applyBillingEvent,
@@ -104,7 +106,9 @@ import {
   type BillingAdapter,
   type BillingEvent,
 } from '@multiplayer/billing';
-import { createGitHubAdapter, type GitHubAdapter, type NormalizedGitHubEvent } from '@multiplayer/github';
+import { createGitHubAdapter, createMockPullRequestGate, gateTriggerFromWebhook, type GitHubAdapter, type NormalizedGitHubEvent, type PullRequestGatePort } from '@multiplayer/github';
+import { handleGauntletTrigger, reconcileGauntlet, type GauntletOutcome } from './gauntlet.js';
+import * as gauntletFile from './gauntlet-file.js';
 import { createInProcessRealtime, type RealtimeTransport } from '@multiplayer/realtime';
 import { createMemoryObjectStore, type ObjectStore } from '@multiplayer/storage';
 import { createImageGenAdapter, type ImageGenAdapter } from '@multiplayer/image-gen';
@@ -160,6 +164,8 @@ export interface AppAdapters {
   taskPublicationReviewRecovery?: TaskPublicationReviewRecovery;
   githubConnection: sourceControl.GitHubConnectionAdapter;
   github: GitHubAdapter;
+  /** Reads pull requests and publishes the Gauntlet check run. Absent: the Gauntlet does not run. */
+  pullRequestGate?: PullRequestGatePort;
   billing: BillingAdapter;
   storage: ObjectStore;
   realtime: RealtimeTransport;
@@ -178,6 +184,7 @@ export function defaultAdapters(): AppAdapters {
   return {
     feedback: feedbackAdapterFromEnv(),
     github: createGitHubAdapter({ mode: 'mock', ...(githubWebhookSecret ? { webhookSecret: githubWebhookSecret } : {}) }),
+    pullRequestGate: createMockPullRequestGate(),
     githubConnection: sourceControl.createDisabledGitHubConnectionAdapter(),
     billing: createBillingAdapter({ mode: 'mock', ...(billingWebhookSecret ? { webhookSecret: billingWebhookSecret } : {}) }),
     storage: createMemoryObjectStore(),
@@ -492,7 +499,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     eventName: string,
     rawBody: string,
     deliveryId: string,
-  ): Promise<NormalizedGitHubEvent & { duplicate: boolean }> {
+  ): Promise<NormalizedGitHubEvent & { duplicate: boolean; gauntlet: GauntletOutcome[] }> {
     if (!this.adapters.github.verifyWebhook(signature, rawBody)) {
       throw new DomainError('UNAUTHORIZED', 'forged github webhook');
     }
@@ -505,10 +512,26 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       (item) => item.source === 'github' && item.id === event.deliveryId,
     );
     if (existing) {
-      return { ...event, duplicate: true };
+      return { ...event, duplicate: true, gauntlet: [] };
     }
     this.db.webhookDeliveries.push({ id: event.deliveryId, source: 'github', receivedAt: now() });
-    return { ...event, duplicate: false };
+    const trigger = gateTriggerFromWebhook(eventName, payload, GAUNTLET_CHECK_NAME);
+    const gate = this.adapters.pullRequestGate;
+    const gauntlet = trigger && gate ? await handleGauntletTrigger(gauntletFile.fileGauntletStore(this), gate, trigger, loadConfig().appUrl) : [];
+    return { ...event, duplicate: false, gauntlet };
+  }
+
+  async reconcileGauntlet(limit = 25): Promise<GauntletOutcome[]> {
+    const gate = this.adapters.pullRequestGate;
+    return gate ? reconcileGauntlet(gauntletFile.fileGauntletStore(this), gate, loadConfig().appUrl, limit) : [];
+  }
+
+  getQuestGauntlet(projectSlug: string, taskId: string, viewerId: string | null) {
+    return gauntletFile.getQuestGauntlet(this, projectSlug, taskId, viewerId);
+  }
+
+  setQuestGauntletSettings(actorId: string, projectSlug: string, taskId: string, settings: GauntletSettings | null) {
+    return gauntletFile.setQuestGauntletSettings(this, actorId, projectSlug, taskId, settings);
   }
 
   async searchProjects(userId: string | null, query = '') {

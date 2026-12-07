@@ -1,0 +1,240 @@
+/**
+ * Provider port for the Gauntlet (Tanduna's pre-review gate). The server reads a
+ * pull request's facts and publishes one check run through this port; nothing
+ * GitHub-shaped leaks past it. GitHub stays authoritative: a verdict is only
+ * reported as published after GitHub returns the check run.
+ */
+import type { GitHubAppClient } from './app-client.js';
+
+export interface PullRequestRepositoryRef {
+  installationId: number;
+  /** "owner/name" as GitHub reports it. */
+  fullName: string;
+  providerRepositoryId: string;
+}
+
+export interface PullRequestFileFact {
+  path: string;
+  previousPath: string | null;
+  additions: number;
+  deletions: number;
+}
+
+export interface PullRequestCheckFact {
+  name: string;
+  /** Provider status; anything other than "completed" is still running. */
+  status: string;
+  conclusion: string | null;
+}
+
+export interface PullRequestFacts {
+  providerRepositoryId: string;
+  number: number;
+  title: string;
+  body: string;
+  htmlUrl: string;
+  state: 'open' | 'closed' | 'merged';
+  draft: boolean;
+  headRef: string;
+  headSha: string;
+  author: { providerUserId: string; login: string } | null;
+  files: PullRequestFileFact[];
+  /** The provider stopped listing files; the fence and size cannot be trusted. */
+  filesTruncated: boolean;
+  /** Check runs and commit statuses on the head commit, the Gauntlet's own excluded. */
+  checks: PullRequestCheckFact[];
+}
+
+export interface GateCheckPublication {
+  name: string;
+  headSha: string;
+  /** The check run already published for this head commit, to update instead of duplicating. */
+  existingCheckRunId: string | null;
+  status: 'in_progress' | 'completed';
+  conclusion: 'success' | 'failure' | null;
+  title: string;
+  summary: string;
+  text: string;
+  detailsUrl: string | null;
+  externalId: string;
+}
+
+export interface PullRequestGatePort {
+  readPullRequest(repository: PullRequestRepositoryRef, number: number, ownCheckName: string): Promise<PullRequestFacts>;
+  publishCheck(repository: PullRequestRepositoryRef, publication: GateCheckPublication): Promise<{ checkRunId: string }>;
+}
+
+export interface GateWebhookTrigger {
+  providerRepositoryId: string;
+  /** Pull requests the event names; empty for fork pull requests and commit statuses. */
+  pullNumbers: number[];
+  /** Head commit the event is about, to find stored pull requests when no number is given. */
+  headSha: string | null;
+  /** The pull request was closed or merged: record it, do not publish. */
+  closed: boolean;
+  /** For pull request events: the fields that name a quest, so unrelated pull requests are never read. */
+  link: { headRef: string; body: string } | null;
+}
+
+const PULL_ACTIONS = new Set(['opened', 'reopened', 'synchronize', 'edited', 'ready_for_review', 'converted_to_draft', 'closed']);
+
+const obj = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+const sha = (value: unknown): string | null => (typeof value === 'string' && /^[0-9a-f]{40}$/.test(value) ? value : null);
+const numbers = (value: unknown): number[] =>
+  Array.isArray(value)
+    ? value.map((item) => obj(item)?.number).filter((item): item is number => Number.isSafeInteger(item) && (item as number) > 0)
+    : [];
+
+/**
+ * Which pull requests an incoming webhook asks the Gauntlet to look at again.
+ * Returns null for events the Gauntlet ignores, including its own check run
+ * completing (which would otherwise loop).
+ */
+export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheckName: string): GateWebhookTrigger | null {
+  const body = obj(payload);
+  const repositoryId = obj(body?.repository)?.id;
+  if (!body || !Number.isSafeInteger(repositoryId)) return null;
+  const providerRepositoryId = String(repositoryId);
+  const action = typeof body.action === 'string' ? body.action : null;
+  if (event === 'pull_request') {
+    const pull = obj(body.pull_request);
+    const number = Number(body.number ?? pull?.number);
+    if (!action || !PULL_ACTIONS.has(action) || !Number.isSafeInteger(number) || number <= 0) return null;
+    const headRef = obj(pull?.head)?.ref;
+    return {
+      providerRepositoryId,
+      pullNumbers: [number],
+      headSha: sha(obj(pull?.head)?.sha),
+      closed: action === 'closed',
+      link: typeof headRef === 'string' ? { headRef, body: typeof pull?.body === 'string' ? pull.body : '' } : null,
+    };
+  }
+  if (event === 'check_suite') {
+    const suite = obj(body.check_suite);
+    if (action !== 'completed' || !suite) return null;
+    return { providerRepositoryId, pullNumbers: numbers(suite.pull_requests), headSha: sha(suite.head_sha), closed: false, link: null };
+  }
+  if (event === 'check_run') {
+    const run = obj(body.check_run);
+    if (!run) return null;
+    const own = run.name === ownCheckName;
+    // Our own run completing is our write echoing back; a re-run request on it is a maintainer asking again.
+    if (own ? action !== 'rerequested' : action !== 'completed') return null;
+    return { providerRepositoryId, pullNumbers: numbers(run.pull_requests), headSha: sha(run.head_sha), closed: false, link: null };
+  }
+  if (event === 'status') {
+    const state = body.state;
+    if (state === 'pending') return null;
+    return { providerRepositoryId, pullNumbers: [], headSha: sha(body.sha), closed: false, link: null };
+  }
+  return null;
+}
+
+function splitFullName(fullName: string): [string, string] {
+  const [owner, name, ...rest] = fullName.split('/');
+  if (!owner || !name || rest.length > 0) throw new Error(`Malformed repository name ${fullName}`);
+  return [owner, name];
+}
+
+/** The live port over the installation-scoped GitHub App client. */
+export function createGitHubPullRequestGate(client: GitHubAppClient): PullRequestGatePort {
+  return {
+    async readPullRequest(repository, number, ownCheckName) {
+      const [owner, name] = splitFullName(repository.fullName);
+      const pull = await client.getPullRequest(repository.installationId, owner, name, number);
+      // Sequential on purpose: one installation's rate limit, and a stable order for replay.
+      const { files, truncated } = await client.listPullRequestFiles(repository.installationId, owner, name, number);
+      const runs = await client.listCheckRuns(repository.installationId, owner, name, pull.head.sha);
+      const combined = await client.getCombinedStatus(repository.installationId, owner, name, pull.head.sha);
+      return {
+        providerRepositoryId: repository.providerRepositoryId,
+        number: pull.number,
+        title: pull.title,
+        body: pull.body,
+        htmlUrl: pull.htmlUrl,
+        state: pull.merged ? 'merged' : pull.state,
+        draft: pull.draft,
+        headRef: pull.head.ref,
+        headSha: pull.head.sha,
+        author: pull.author ? { providerUserId: String(pull.author.id), login: pull.author.login } : null,
+        files: files.map((file) => ({ path: file.filename, previousPath: file.previousFilename, additions: file.additions, deletions: file.deletions })),
+        filesTruncated: truncated,
+        checks: [
+          ...runs.filter((run) => run.name !== ownCheckName).map((run) => ({ name: run.name, status: run.status, conclusion: run.conclusion })),
+          ...combined.statuses
+            .filter((status) => status.context !== ownCheckName)
+            .map((status) => ({
+              name: status.context,
+              status: status.state === 'pending' ? 'pending' : 'completed',
+              conclusion: status.state === 'pending' ? null : status.state === 'error' ? 'failure' : status.state,
+            })),
+        ],
+      };
+    },
+    async publishCheck(repository, publication) {
+      const [owner, name] = splitFullName(repository.fullName);
+      const write = {
+        installationId: repository.installationId,
+        owner,
+        repository: name,
+        name: publication.name,
+        status: publication.status,
+        conclusion: publication.conclusion,
+        detailsUrl: publication.detailsUrl,
+        externalId: publication.externalId,
+        output: { title: publication.title, summary: publication.summary, text: publication.text },
+      };
+      const run = publication.existingCheckRunId
+        ? await client.updateCheckRun({ ...write, checkRunId: Number(publication.existingCheckRunId) })
+        : await client.createCheckRun({ ...write, headSha: publication.headSha });
+      return { checkRunId: String(run.id) };
+    },
+  };
+}
+
+export interface MockPullRequestGate extends PullRequestGatePort {
+  /** Pull requests the mock serves, keyed by `${providerRepositoryId}#${number}`. */
+  pulls: Map<string, PullRequestFacts>;
+  /** Every check run write, in order, as GitHub would have received it. */
+  published: Array<GateCheckPublication & { providerRepositoryId: string; checkRunId: string }>;
+  /** The next read or publish fails with this error, once. */
+  failNext: { read?: Error; publish?: Error };
+  putPullRequest(facts: PullRequestFacts): void;
+}
+
+/** In-memory port used by the local fixture and tests. It never touches the network. */
+export function createMockPullRequestGate(): MockPullRequestGate {
+  let nextRun = 1;
+  const gate: MockPullRequestGate = {
+    pulls: new Map(),
+    published: [],
+    failNext: {},
+    putPullRequest(facts) {
+      gate.pulls.set(`${facts.providerRepositoryId}#${facts.number}`, structuredClone(facts));
+    },
+    async readPullRequest(repository, number, ownCheckName) {
+      if (gate.failNext.read) {
+        const error = gate.failNext.read;
+        delete gate.failNext.read;
+        throw error;
+      }
+      const facts = gate.pulls.get(`${repository.providerRepositoryId}#${number}`);
+      if (!facts) throw new Error(`Pull request ${number} not found`);
+      const copy = structuredClone(facts);
+      copy.checks = copy.checks.filter((check) => check.name !== ownCheckName);
+      return copy;
+    },
+    async publishCheck(repository, publication) {
+      if (gate.failNext.publish) {
+        const error = gate.failNext.publish;
+        delete gate.failNext.publish;
+        throw error;
+      }
+      const checkRunId = publication.existingCheckRunId ?? String(nextRun++);
+      gate.published.push({ ...structuredClone(publication), providerRepositoryId: repository.providerRepositoryId, checkRunId });
+      return { checkRunId };
+    },
+  };
+  return gate;
+}

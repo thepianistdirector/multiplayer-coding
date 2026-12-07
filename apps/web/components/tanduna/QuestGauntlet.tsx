@@ -1,0 +1,193 @@
+import type { QuestGauntletView, GauntletPullView } from '@multiplayer/server';
+import { GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES, type GauntletCheck } from '@multiplayer/domain';
+import styles from './QuestGauntlet.module.css';
+
+/**
+ * The Gauntlet on a quest page: the rules a pull request must meet before a
+ * maintainer reads it, and the verdict for each pull request that named this
+ * quest. A verdict GitHub has not confirmed yet is labelled as such.
+ */
+export function QuestGauntlet({
+  view,
+  projectSlug,
+  taskId,
+  questUrl,
+  allowedPaths,
+  notice,
+  saveAction,
+}: {
+  view: QuestGauntletView;
+  projectSlug: string;
+  taskId: string;
+  questUrl: string;
+  allowedPaths: readonly string[];
+  notice: GauntletNotice | null;
+  saveAction?: (formData: FormData) => Promise<void>;
+}) {
+  const fence = allowedPaths.filter((path) => path !== '**');
+  return (
+    <section aria-labelledby="gauntlet-title" className={styles.section}>
+      <div className={styles.head}>
+        <h2 id="gauntlet-title">The Gauntlet</h2>
+        <span className={styles.count}>{view.pulls.length > 0 ? `${view.pulls.length} pull request${view.pulls.length === 1 ? '' : 's'}` : null}</span>
+      </div>
+      <p className={styles.lede}>Before a maintainer reads a pull request, it has to clear five checks against this quest. Nothing is merged and no code runs on Tanduna.</p>
+
+      <ol className={styles.rules} aria-label="Gauntlet rules">
+        <li>
+          <b>Link</b>
+          <span>
+            Branch <code>quest/{taskId}</code>, or a line <code>Quest: {questUrl}</code> in the description.
+          </span>
+        </li>
+        <li>
+          <b>Claim</b>
+          <span>Opened by the person who holds the claim, with their GitHub account linked on Tanduna.</span>
+        </li>
+        <li>
+          <b>Fence</b>
+          <span>{fence.length > 0 ? <>Changes stay inside {fence.map((path, index) => <span key={path}>{index > 0 ? ', ' : ''}<code>{path}</code></span>)}.</> : 'Any path in the repository, except excluded paths.'}</span>
+        </li>
+        <li>
+          <b>Size</b>
+          <span>
+            Up to <strong>{view.budget}</strong> changed lines
+            {view.settings.maxChangedLines === null ? ` (size ${view.settings.sizeClass})` : ' (set by a maintainer)'}. Lockfiles and generated files do not count.
+          </span>
+        </li>
+        <li>
+          <b>CI</b>
+          <span>The repository’s own checks pass. A repository without CI is not penalised.</span>
+        </li>
+      </ol>
+
+      {notice ? (
+        <p className={styles.notice} role={notice.tone === 'error' ? 'alert' : 'status'} data-tone={notice.tone}>
+          {notice.message}
+        </p>
+      ) : null}
+
+      {view.pulls.length > 0 ? (
+        <ul className={styles.pulls} aria-label="Pull requests for this quest">
+          {view.pulls.map((pull) => (
+            <PullVerdict key={pull.number} pull={pull} />
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.empty}>No pull request has named this quest yet.</p>
+      )}
+
+      {view.canManage && saveAction ? <GauntletRulesForm view={view} projectSlug={projectSlug} taskId={taskId} action={saveAction} /> : null}
+    </section>
+  );
+}
+
+export type GauntletNotice = { tone: 'ok' | 'error'; message: string };
+
+const NOTICES: Record<string, GauntletNotice> = {
+  saved: { tone: 'ok', message: 'Gauntlet rules saved. They apply from the next push.' },
+  reset: { tone: 'ok', message: 'Gauntlet rules reset to size M. They apply from the next push.' },
+  invalid: { tone: 'error', message: 'Choose S, M or L, and a line budget between 1 and 20000, or leave the budget empty.' },
+  forbidden: { tone: 'error', message: 'Only maintainers can change the Gauntlet rules.' },
+};
+
+export function gauntletNotice(value: string | string[] | undefined): GauntletNotice | null {
+  const key = Array.isArray(value) ? value[0] : value;
+  return key ? (NOTICES[key] ?? null) : null;
+}
+
+const STAMP: Record<'PASSED' | 'BOUNCED' | 'PENDING', string> = { PASSED: 'Passed', BOUNCED: 'Bounced', PENDING: 'Waiting for CI' };
+const CHECK_LABEL: Record<GauntletCheck['key'], string> = { link: 'Link', claim: 'Claim', fence: 'Fence', size: 'Size', ci: 'CI' };
+
+function PullVerdict({ pull }: { pull: GauntletPullView }) {
+  const failing = pull.checks.filter((check) => check.status === 'fail' || check.status === 'pending');
+  const state = pull.status ?? 'NONE';
+  return (
+    <li className={styles.pull} data-status={state}>
+      <div className={styles.pullHead}>
+        <span className={styles.stamp} data-status={state}>
+          {pull.status ? STAMP[pull.status] : 'Not judged yet'}
+        </span>
+        {pull.htmlUrl.startsWith('https://') ? (
+          <a href={pull.htmlUrl} className={styles.pullTitle} rel="noreferrer">
+            #{pull.number} {pull.title || 'Pull request'}
+          </a>
+        ) : (
+          <span className={styles.pullTitle}>#{pull.number} {pull.title || 'Pull request'}</span>
+        )}
+      </div>
+      <p className={styles.meta}>
+        {pull.authorLogin ? <span>@{pull.authorLogin}</span> : null}
+        {pull.changedLines !== null && pull.budget !== null ? <span>{pull.changedLines} / {pull.budget} lines</span> : null}
+        <span>{pull.pullState === 'open' ? (pull.draft ? 'Draft' : 'Open') : pull.pullState === 'merged' ? 'Merged' : 'Closed'}</span>
+        <span>{publishLabel(pull)}</span>
+      </p>
+      {failing.length > 0 ? (
+        <ul className={styles.checks}>
+          {failing.map((check) => (
+            <li key={check.key} data-status={check.status}>
+              <b>{CHECK_LABEL[check.key]}</b> {check.summary}
+              {check.details.length > 0 ? (
+                <span className={styles.details}>
+                  {check.details.map((detail) => (
+                    <code key={detail}>{detail}</code>
+                  ))}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+/** Honest delivery state: only "On GitHub" once the provider confirmed the check run. */
+function publishLabel(pull: GauntletPullView): string {
+  if (pull.status === null) return 'Reading from GitHub';
+  switch (pull.publishState) {
+    case 'PUBLISHED':
+      return 'On GitHub';
+    case 'FAILED':
+      return 'Not on GitHub yet: retrying';
+    case 'PENDING':
+      return 'Sending to GitHub';
+    default:
+      return 'Not sent to GitHub';
+  }
+}
+
+function GauntletRulesForm({ view, projectSlug, taskId, action }: { view: QuestGauntletView; projectSlug: string; taskId: string; action: (formData: FormData) => Promise<void> }) {
+  return (
+    <form action={action} className={styles.form} aria-labelledby="gauntlet-rules-title">
+      <h3 id="gauntlet-rules-title">Size rule</h3>
+      <input type="hidden" name="slug" value={projectSlug} />
+      <input type="hidden" name="taskId" value={taskId} />
+      <fieldset className={styles.sizes}>
+        <legend>Size class</legend>
+        {GAUNTLET_SIZE_CLASSES.map((size) => (
+          <label key={size}>
+            <input type="radio" name="sizeClass" value={size} defaultChecked={view.settings.sizeClass === size} />
+            <span>
+              <b>{size}</b> {GAUNTLET_SIZE_BUDGETS[size]} lines
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <label className={styles.override}>
+        <span>Line budget override (optional)</span>
+        <input type="number" name="maxChangedLines" min={1} max={20000} step={1} inputMode="numeric" defaultValue={view.settings.maxChangedLines ?? ''} className="td-input" />
+      </label>
+      <div className={styles.formActions}>
+        <button type="submit" name="intent" value="save" className="td-btn td-btn-primary">
+          Save rule
+        </button>
+        {view.isDefault ? null : (
+          <button type="submit" name="intent" value="reset" className="td-btn td-btn-ghost">
+            Reset to M
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

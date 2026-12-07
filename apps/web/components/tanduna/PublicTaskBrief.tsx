@@ -72,7 +72,7 @@ function CodeList({ values, ordered = false }: { values: readonly string[]; orde
  * needs an open-source license and a public GitHub repository, and neither is
  * read here. Execution, runner and protocol details stay out.
  */
-export function PublicTaskBrief({ project, task, publication, prerequisites }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[] }) {
+export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode }) {
   const fields = task.fields;
   const goal = fields.goal.trim();
   const body = fields.body.trim();
@@ -197,6 +197,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
               <Empty title="No acceptance criteria saved." />
             )}
           </section>
+          {gauntlet ?? null}
           {task.planningRequirements ? <section aria-labelledby="planning-title"><details className={styles.record}><summary><h2 id="planning-title">Planning requirements</h2><span>Models, baseline, checks and acceptance workflow</span></summary><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></details></section> : null}
         </div>
 
@@ -213,7 +214,9 @@ export function PublicTaskBrief({ project, task, publication, prerequisites }: {
               <ol className={styles.steps}>
                 <li>Download the brief and hand it to your coding agent.</li>
                 <li>Work in the named repository from the saved base commit.</li>
-                <li>Open a pull request for review.</li>
+                <li>
+                  Open the pull request from branch <code className={styles.mono}>quest/{task.id}</code>. The Gauntlet checks it before a maintainer does.
+                </li>
               </ol>
             )}
             {task.supersession ? null : <AgentSetupButton />}
