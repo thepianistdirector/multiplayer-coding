@@ -56,4 +56,34 @@ describe('Gauntlet mode from the environment', () => {
     await expect(gate.port.readPullRequest(repository, 7, 'Tanduna Gauntlet')).rejects.toThrow('live client reached');
     expect(appClient.getPullRequest).toHaveBeenCalledWith(42, 'octo', 'throwaway', 7);
   });
+
+  it('fails exactly one check-run write when the dev-only fault is set, then publishes normally', async () => {
+    const gate = pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_ONCE: '1' }, { mode: 'disabled' });
+    const publication = {
+      name: 'Tanduna Gauntlet',
+      headSha: 'a'.repeat(40),
+      status: 'completed',
+      conclusion: 'success',
+      detailsUrl: 'https://tanduna.test/q',
+      externalId: 'gpr_1',
+      title: 'Passed',
+      summary: 'ok',
+      text: 'ok',
+      existingCheckRunId: null,
+    } as const;
+    await expect(gate.port.publishCheck(repository, publication)).rejects.toThrow(
+      'Injected publish failure (GAUNTLET_FAULT_PUBLISH_ONCE)',
+    );
+    await expect(gate.port.publishCheck(repository, publication)).resolves.toEqual({ checkRunId: '1' });
+  });
+
+  it('refuses the publish fault in production and rejects unknown fault values', () => {
+    expect(() =>
+      pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_ONCE: '1', APP_ENV: 'production' }, { mode: 'disabled' }),
+    ).toThrow('GAUNTLET_FAULT_PUBLISH_ONCE is not allowed in production');
+    expect(() => pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_ONCE: 'yes' }, { mode: 'disabled' })).toThrow(
+      'GAUNTLET_FAULT_PUBLISH_ONCE must be 1 when set',
+    );
+    expect(pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_ONCE: '' }, { mode: 'disabled' }).mode).toBe('mock');
+  });
 });
