@@ -6,6 +6,8 @@ Cargo.lock
 
 # build and tool output
 .next
+.open-next
+.wrangler
 dist
 coverage
 .turbo

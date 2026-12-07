@@ -23,3 +23,5 @@ supabase/.temp
 .idea
 .vscode
 !design/generated/.gitkeep
+.open-next
+.dev.vars*

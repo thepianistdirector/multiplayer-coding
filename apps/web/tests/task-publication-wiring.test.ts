@@ -29,10 +29,10 @@ const publication = {
 const input = { proposalId: 'poll-1', optionKey: 'build', taskIds: ['task-1'], dependencies: [{ taskId: 'task-1', dependsOnTaskIds: [] }] };
 
 describe('ordinary task publication web wiring', () => {
-  it('uses the configured production reviewer delivery and supports an explicit pause', () => {
-    expect(publicationReviewMode(fake.app as never, { VERCEL_ENV: 'production' })).toBe('remote_codex');
-    expect(publicationReviewMode(fake.app as never, { VERCEL_ENV: 'production', TANDUNA_TASK_REVIEW_MODE: 'disabled' })).toBe('disabled');
-    expect(publicationReviewMode(fake.app as never, { VERCEL_ENV: 'preview' })).toBe('disabled');
+  it('uses the remote reviewer delivery only when configured, whatever the host says', () => {
+    expect(publicationReviewMode(fake.app as never, { TANDUNA_TASK_REVIEW_MODE: 'remote_codex' })).toBe('remote_codex');
+    expect(publicationReviewMode(fake.app as never, { TANDUNA_TASK_REVIEW_MODE: 'disabled' })).toBe('disabled');
+    expect(publicationReviewMode(fake.app as never, { VERCEL_ENV: 'production' })).toBe('disabled');
   });
 
   beforeEach(() => {

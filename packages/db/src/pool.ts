@@ -12,7 +12,20 @@ export interface PoolLimits {
   max?: number;
 }
 
+/**
+ * `DATABASE_POOL_PROFILE=edge` is for Cloudflare Workers behind Hyperdrive. A Worker may not reuse a
+ * socket opened by another request, so every connection serves one checkout and closes (Hyperdrive
+ * keeps the real pool at the edge); at most two per pool leaves outbound headroom under the
+ * per-request connection limit. TLS and the session timeouts come from Hyperdrive and the role defaults.
+ */
+function edgeProfile(): boolean {
+  return process.env.DATABASE_POOL_PROFILE === 'edge';
+}
+
 export function createPool(url: string, limits: PoolLimits = {}): pg.Pool {
+  if (edgeProfile()) {
+    return new pg.Pool({ connectionString: url, max: Math.min(limits.max ?? 2, 2), maxUses: 1, connectionTimeoutMillis: 10_000 });
+  }
   const ca = process.env.DATABASE_SSL_CA;
   const connectionUrl = new URL(url);
   // pg's URL sslmode would replace the explicit CA configuration below.

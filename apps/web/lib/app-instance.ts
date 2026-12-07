@@ -23,6 +23,7 @@ import {
   type AnalyticsAdapterOptions,
   type AppContract,
 } from '@multiplayer/server';
+import { applyHyperdriveBindings, currentRequestScope } from './hyperdrive';
 
 const DATA_FILE = path.resolve(process.cwd(), process.env.DATA_DIR ?? '../../.data', 'app.json');
 
@@ -109,11 +110,26 @@ export async function createConfiguredAppRuntime(
   return app;
 }
 
+const requestRuntimes = new WeakMap<object, Promise<AnalyticsRuntimeApp>>();
+
 export async function getApp(
   env: NodeJS.Dict<string> = process.env,
   factories: AppRuntimeFactories = defaultFactories,
   cwd = process.cwd(),
 ): Promise<AppContract> {
+  // Only Workers wait here; everywhere else the runtime is created in the same tick as before.
+  if (env.DATABASE_HYPERDRIVE === '1') {
+    await applyHyperdriveBindings(env);
+    loadConfig(env);
+    // One runtime per request: pools must not carry sockets from one request into another.
+    const scope = await currentRequestScope();
+    let runtime = requestRuntimes.get(scope);
+    if (!runtime) {
+      runtime = createConfiguredAppRuntime(env, factories, cwd);
+      requestRuntimes.set(scope, runtime);
+    }
+    return runtime;
+  }
   // Validate the current explicit provider configuration even when the runtime is cached.
   // Environment changes are uncommon in a running host, but returning a configured provider
   // while its current inputs are incomplete would make the cache hide an invalid deployment.
