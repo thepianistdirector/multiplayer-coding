@@ -299,7 +299,7 @@ const ROUTE: { name: string; line: string; live: boolean; gate?: boolean }[] = [
   { name: 'Quest', line: 'Goal, criteria, proof', live: true },
   { name: 'Claim', line: 'One builder, no double work', live: true },
   { name: 'Run', line: 'Your agent, your machine', live: true },
-  { name: 'Gauntlet', line: 'Where slop dies', live: false, gate: true },
+  { name: 'Gauntlet', line: 'Where slop dies', live: true, gate: true },
   { name: 'Review', line: 'A human says yes', live: true },
   { name: 'Record', line: 'Merged work you can’t fake', live: false },
 ];
