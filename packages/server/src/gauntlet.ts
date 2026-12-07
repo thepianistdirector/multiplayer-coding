@@ -382,9 +382,10 @@ export async function evaluateGauntletPull(
   // GitHub shows a newer run of ours than the stored one: a write whose answer was lost, a late write
   // from a worker that lost its lease, or a lost row. That run is what readers see, so it is the one kept right.
   const drifted = latest !== null && latest !== stored;
-  // A re-run writes a new run only while GitHub's latest run of ours is the stored one; otherwise the
-  // drifted run is the uncertain answer to an earlier re-run and is adopted instead of written twice.
-  const existingCheckRunId = rerun ? (drifted ? latest : null) : (latest ?? stored);
+  // A re-run adopts a drifted run only when it is the uncertain answer to a re-run write we recorded
+  // (its answer was lost); any other drift predates the request, which still gets its own new run.
+  const lostRerunWrite = rerun && drifted && record.rerunAttemptSeq !== null;
+  const existingCheckRunId = rerun ? (lostRerunWrite ? latest : null) : (latest ?? stored);
   // A re-run always writes: the maintainer asked GitHub for a new run and must see one.
   const unchanged = !rerun && !drifted && sameVerdict(record, verdict, facts.headSha) && record.publishState === 'PUBLISHED';
   const createsRerun = rerun && existingCheckRunId === null;
@@ -423,7 +424,7 @@ export async function evaluateGauntletPull(
   // Renewed right before the provider write, so only that bounded call runs outside a fresh lease.
   if (!(await lease.renew())) return null;
   // A new re-run run answers every re-run this pass knew of; an adopted one only the re-run it was written for.
-  const clearRerunUpTo = !rerun ? null : createsRerun ? record.requestSeq : (record.rerunAttemptSeq ?? record.requestSeq);
+  const clearRerunUpTo = !rerun ? null : createsRerun ? record.requestSeq : record.rerunAttemptSeq;
   return publishGauntletCheck(
     lease,
     store,
@@ -436,6 +437,9 @@ export async function evaluateGauntletPull(
     clearRerunUpTo,
   );
 }
+
+/** Outcomes of a pass that wrote a check run now, as opposed to reporting an earlier publication. */
+const WROTE_THIS_PASS = new WeakSet<GauntletOutcome>();
 
 async function publishGauntletCheck(
   lease: GauntletLease,
@@ -471,7 +475,9 @@ async function publishGauntletCheck(
       updatedAt: now(),
     };
     if (!(await store.savePull(published, { holder: lease.holder, clearRerunUpTo }))) return null;
-    return { pullNumber: record.pullNumber, status: record.status, publishState: 'PUBLISHED' };
+    const outcome: GauntletOutcome = { pullNumber: record.pullNumber, status: record.status, publishState: 'PUBLISHED' };
+    WROTE_THIS_PASS.add(outcome);
+    return outcome;
   } catch (error) {
     if (!(await store.savePull({ ...record, publishState: 'FAILED', publishError: errorText(error), updatedAt: now() }, { holder: lease.holder }))) return null;
     return { pullNumber: record.pullNumber, status: record.status, publishState: 'FAILED' };
@@ -521,6 +527,7 @@ async function runPull(
   const holder = createId('gls');
   let outcome: GauntletOutcome | null = null;
   for (let pass = 0; pass < MAX_PASSES; pass++) {
+    let wrote = false;
     const startedAt = now();
     const record = await store.acquirePull(providerRepositoryId, pullNumber, holder, startedAt, GAUNTLET_LEASE_MS);
     if (!record) return outcome;
@@ -531,14 +538,17 @@ async function runPull(
       const result = connections.length > 0 ? await evaluateGauntletPull(store, gate, connections, record, appUrl, lease) : undefined;
       // Lost the row to another worker: it owns every later request now.
       if (result === null) return outcome;
-      if (result) outcome = result;
+      if (result) {
+        outcome = result;
+        wrote = WROTE_THIS_PASS.has(result);
+      }
     } finally {
       after = await store.releasePull(providerRepositoryId, pullNumber, holder);
     }
     const newerRequest = after !== null && after.requestSeq > record.requestSeq;
-    // A re-run still pending after a pass that published (an adopted run answered only an earlier one)
-    // gets its pass now; after a failed write it waits for the next delivery.
-    const newerRerun = after !== null && after.rerunSeq !== null && (after.rerunSeq !== record.rerunSeq || outcome?.publishState === 'PUBLISHED');
+    // A re-run still pending after a pass that wrote a run (an adopted run answered only an earlier one)
+    // gets its pass now; after a failed write or a failed read it waits for the next delivery.
+    const newerRerun = after !== null && after.rerunSeq !== null && (after.rerunSeq !== record.rerunSeq || wrote);
     if (!newerRequest && !newerRerun) break;
   }
   return outcome;

@@ -726,4 +726,43 @@ describe('Gauntlet v0 across storage backends', () => {
     expect((await rows.findPull(REPO, 7))!).toMatchObject({ checkRunId: '3', rerunSeq: null, rerunAttemptSeq: null });
     expect(await app.reconcileGauntlet()).toEqual([]);
   });
+  it('gives a fresh re-run its own run even when an older late write drifted the latest run', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    await gate.publishCheck(
+      { installationId: 1, fullName: 'fixture/project', providerRepositoryId: REPO },
+      { ...gate.published[0]!, existingCheckRunId: null, conclusion: 'failure', title: 'Stale verdict' },
+    );
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    expect((await deliver('check_run', rerun)).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    // Run 2 predates the press, so it is not the press's answer: run 3 is.
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId])).toEqual([
+      ['1', null],
+      ['2', null],
+      ['3', null],
+    ]);
+    expect((await store().findPull(REPO, 7))!).toMatchObject({ checkRunId: '3', rerunSeq: null });
+  });
+
+  it('reads GitHub once per delivery while reads fail, keeping a pending re-run for later', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const read = gate.readPullRequest.bind(gate);
+    let reads = 0;
+    let down = true;
+    gate.readPullRequest = async (...args) => {
+      reads += 1;
+      if (down) throw new Error('GitHub timed out');
+      return read(...args);
+    };
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    await deliver('check_run', rerun);
+    expect(reads).toBe(1);
+    expect((await store().findPull(REPO, 7))!.rerunSeq).not.toBeNull();
+    down = false;
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.at(-1)).toMatchObject({ checkRunId: '2', existingCheckRunId: null });
+  });
 });
