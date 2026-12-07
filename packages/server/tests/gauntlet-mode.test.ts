@@ -1,0 +1,59 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { GitHubAppClient } from '@multiplayer/github';
+import { pullRequestGateFromEnv, type GitHubConnectionAdapter } from '../src/index.js';
+
+const repository = { installationId: 42, providerRepositoryId: '9001', fullName: 'octo/throwaway' };
+const SECRET = { GITHUB_WEBHOOK_SECRET: 'fixture-webhook-secret' };
+
+function liveConnection(): { adapter: GitHubConnectionAdapter; appClient: GitHubAppClient } {
+  const appClient = {
+    getPullRequest: vi.fn(async () => {
+      throw new Error('live client reached');
+    }),
+  } as unknown as GitHubAppClient;
+  return {
+    adapter: { mode: 'live', userClient: {} as never, appClient },
+    appClient,
+  };
+}
+
+describe('Gauntlet mode from the environment', () => {
+  it('defaults to the in-memory mock gate, which never touches the network', async () => {
+    const gate = pullRequestGateFromEnv({}, { mode: 'disabled' });
+    expect(gate.mode).toBe('mock');
+    await expect(gate.port.readPullRequest(repository, 1, 'Tanduna Gauntlet')).rejects.toThrow(
+      'Pull request 1 not found',
+    );
+    expect(pullRequestGateFromEnv({ GAUNTLET_MODE: ' mock ' }, { mode: 'disabled' }).mode).toBe('mock');
+  });
+
+  it('rejects any value other than mock or live instead of guessing', () => {
+    for (const value of ['LIVE', 'github', 'true', 'disabled']) {
+      expect(() => pullRequestGateFromEnv({ GAUNTLET_MODE: value, ...SECRET }, liveConnection().adapter)).toThrow(
+        'GAUNTLET_MODE must be mock or live',
+      );
+    }
+  });
+
+  it('refuses live mode without the live GitHub App connection', () => {
+    expect(() => pullRequestGateFromEnv({ GAUNTLET_MODE: 'live', ...SECRET }, { mode: 'disabled' })).toThrow(
+      'GAUNTLET_MODE=live requires GITHUB_CONNECTION_MODE=live',
+    );
+  });
+
+  it('refuses live mode without a webhook secret, since every delivery would be rejected', () => {
+    for (const secret of [undefined, '', '   ']) {
+      expect(() =>
+        pullRequestGateFromEnv({ GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: secret }, liveConnection().adapter),
+      ).toThrow('GAUNTLET_MODE=live requires GITHUB_WEBHOOK_SECRET');
+    }
+  });
+
+  it('uses the installation-scoped App client of the live connection', async () => {
+    const { adapter, appClient } = liveConnection();
+    const gate = pullRequestGateFromEnv({ GAUNTLET_MODE: 'live', ...SECRET }, adapter);
+    expect(gate.mode).toBe('live');
+    await expect(gate.port.readPullRequest(repository, 7, 'Tanduna Gauntlet')).rejects.toThrow('live client reached');
+    expect(appClient.getPullRequest).toHaveBeenCalledWith(42, 'octo', 'throwaway', 7);
+  });
+});

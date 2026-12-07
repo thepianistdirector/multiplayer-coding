@@ -10,7 +10,9 @@ import {
   feedbackAdapterFromEnv,
   type FeedbackAdapter,
   githubConnectionAdapterFromEnv,
+  pullRequestGateFromEnv,
   taskPlanningEvidenceAdapterFromEnv,
+  type ConfiguredPullRequestGate,
   type GitHubConnectionAdapter,
   type TaskPlanningEvidenceAdapter,
   createFileBackedApp,
@@ -27,7 +29,13 @@ const DATA_FILE = path.resolve(process.cwd(), process.env.DATA_DIR ?? '../../.da
 const globalForApp = globalThis as unknown as { __mpApp?: Promise<AppContract> };
 
 export interface AnalyticsRuntimeApp extends AppContract {
-  adapters: { analytics?: AnalyticsAdapter; githubConnection?: GitHubConnectionAdapter; taskPlanningEvidence?: TaskPlanningEvidenceAdapter; feedback?: FeedbackAdapter | undefined };
+  adapters: {
+    analytics?: AnalyticsAdapter;
+    githubConnection?: GitHubConnectionAdapter;
+    pullRequestGate?: ConfiguredPullRequestGate['port'];
+    taskPlanningEvidence?: TaskPlanningEvidenceAdapter;
+    feedback?: FeedbackAdapter | undefined;
+  };
 }
 
 export interface AppRuntimeFactories {
@@ -64,6 +72,8 @@ export async function createConfiguredAppRuntime(
   const config = loadConfig(env);
   const analytics = factories.createAnalyticsAdapter(analyticsOptions(config));
   const githubConnection = githubConnectionAdapterFromEnv(env);
+  // Resolved before any store opens, so a misconfigured live Gauntlet fails the first request instead of running half-wired.
+  const pullRequestGate = pullRequestGateFromEnv(env, githubConnection);
   let app: AnalyticsRuntimeApp;
 
   if (config.persistenceMode === 'postgres') {
@@ -86,6 +96,7 @@ export async function createConfiguredAppRuntime(
 
   app.adapters.analytics = analytics;
   app.adapters.githubConnection = githubConnection;
+  app.adapters.pullRequestGate = pullRequestGate.port;
   const feedback = feedbackAdapterFromEnv(env);
   if (feedback) app.adapters.feedback = feedback;
   else delete app.adapters.feedback;

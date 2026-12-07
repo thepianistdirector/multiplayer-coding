@@ -141,6 +141,7 @@ export * from './task-publication-types.js';
 export * from './task-publication-review.js';
 
 export { createDisabledGitHubConnectionAdapter, createLiveGitHubConnectionAdapter, githubConnectionAdapterFromEnv } from './source-control.js';
+export { pullRequestGateFromEnv, type ConfiguredPullRequestGate, type GauntletMode } from './gauntlet-mode.js';
 export type { GitHubConnectionAdapter, GitHubConnectionCompletion, GitHubConnectionPurpose, LiveGitHubConnectionOptions } from './source-control.js';
 export type { SourceControlIdentityRecord, GitHubConnectionStateRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
 export type { CreateProjectFields } from './project-create.js';
