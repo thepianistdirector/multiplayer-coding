@@ -3,7 +3,7 @@ import type { GitHubAppClient } from '@multiplayer/github';
 import { pullRequestGateFromEnv, type GitHubConnectionAdapter } from '../src/index.js';
 
 const repository = { installationId: 42, providerRepositoryId: '9001', fullName: 'octo/throwaway' };
-const SECRET = { GITHUB_WEBHOOK_SECRET: 'fixture-webhook-secret' };
+const SECRET = { GITHUB_WEBHOOK_SECRET: 'fixture-webhook-secret', GITHUB_APP_ID: '6099629' };
 
 function liveConnection(): { adapter: GitHubConnectionAdapter; appClient: GitHubAppClient } {
   const appClient = {
@@ -46,6 +46,14 @@ describe('Gauntlet mode from the environment', () => {
       expect(() =>
         pullRequestGateFromEnv({ GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: secret }, liveConnection().adapter),
       ).toThrow('GAUNTLET_MODE=live requires GITHUB_WEBHOOK_SECRET');
+    }
+  });
+
+  it('refuses live mode without a numeric App id, which tells our runs from impostors', () => {
+    for (const appId of [undefined, '', 'abc', '0', '-3', '1.5']) {
+      expect(() =>
+        pullRequestGateFromEnv({ GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: 'fixture-webhook-secret', GITHUB_APP_ID: appId }, liveConnection().adapter),
+      ).toThrow('GAUNTLET_MODE=live requires a numeric GITHUB_APP_ID');
     }
   });
 

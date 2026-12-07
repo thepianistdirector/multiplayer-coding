@@ -152,7 +152,7 @@ describe('live pull request gate', () => {
   });
 
   it('adopts only the latest run GitHub reports as this App\'s own', async () => {
-    const read = (runs: unknown[], ownAppId: number | null) => {
+    const read = (runs: unknown[], ownAppId: number) => {
       const fake = queued(
         token,
         { status: 200, body: pull },
@@ -176,8 +176,6 @@ describe('live pull request gate', () => {
       checkRun(16, 'test', 'completed', 'success', OWN_APP, mine),
     ];
     expect((await read(runs, OWN_APP)).ownCheckRunId).toBe('12');
-    // Without the App id nothing is adopted, so a same-named run of another App is never written to.
-    expect((await read(runs, null)).ownCheckRunId).toBeNull();
     expect((await read([checkRun(13, OWN, 'completed', 'success', OWN_APP, gateCheckExternalId('42', 4)), checkRun(14, OWN, 'completed', 'success', 999, mine)], OWN_APP)).ownCheckRunId).toBeNull();
   });
 
@@ -200,9 +198,13 @@ describe('live pull request gate', () => {
     ]);
   });
 
+  it('needs the numeric App id that tells its own runs from another App\'s', () => {
+    for (const appId of [0, -1, 1.5, Number.NaN]) expect(() => createGitHubPullRequestGate(queued().client, appId)).toThrow('numeric GitHub App id');
+  });
+
   it('creates a check run once, then updates the same run for that commit', async () => {
     const fake = queued(token, { status: 201, body: checkRun(77, OWN, 'in_progress', null) }, token, { status: 200, body: checkRun(77, OWN) });
-    const gate = createGitHubPullRequestGate(fake.client);
+    const gate = createGitHubPullRequestGate(fake.client, OWN_APP);
     const base = { name: OWN, headSha: HEAD, title: 'Waiting for CI', summary: 's', text: 't', detailsUrl: 'https://tanduna.test/q', externalId: 'gpr_1' };
     expect(await gate.publishCheck(repo, { ...base, existingCheckRunId: null, status: 'in_progress', conclusion: null })).toEqual({ checkRunId: '77' });
     expect(await gate.publishCheck(repo, { ...base, existingCheckRunId: '77', status: 'completed', conclusion: 'failure' })).toEqual({ checkRunId: '77' });

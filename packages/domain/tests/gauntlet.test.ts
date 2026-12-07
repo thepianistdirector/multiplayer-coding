@@ -115,6 +115,8 @@ describe('size', () => {
     const verdict = evaluateGauntlet(input({ filesTruncated: true }));
     expect(verdict.status).toBe('BOUNCED');
     expect(check(verdict, 'size').summary).toMatch(/Too many files/);
+    // Paths past the list were never seen, so the fence cannot claim every change is inside it.
+    expect(check(verdict, 'fence')).toMatchObject({ status: 'fail', summary: 'Too many files changed to check the fence in full.' });
   });
 
   it('bounces one line over the budget and passes exactly at it', () => {

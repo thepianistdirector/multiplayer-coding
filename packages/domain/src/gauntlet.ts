@@ -234,6 +234,9 @@ export function evaluateGauntlet(input: GauntletInput): GauntletVerdict {
     checks.push(
       offending.length > 0
         ? { key: 'fence', status: 'fail', summary: `${offending.length} ${offending.length === 1 ? 'path is' : 'paths are'} outside the quest fence.`, details: cap(offending) }
+        : input.filesTruncated
+        ? // Paths past the provider's list were never seen, so they cannot be called inside the fence.
+          { key: 'fence', status: 'fail', summary: 'Too many files changed to check the fence in full.', details: [] }
         : { key: 'fence', status: 'pass', summary: 'Every change is inside the fence.', details: [] },
     );
   }

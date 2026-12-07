@@ -151,8 +151,7 @@ export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheck
   return null;
 }
 
-function latestOwnRun(runs: readonly GitHubCheckRun[], ownCheckName: string, ownAppId: number | null, externalId: string): string | null {
-  if (ownAppId === null) return null;
+function latestOwnRun(runs: readonly GitHubCheckRun[], ownCheckName: string, ownAppId: number, externalId: string): string | null {
   const own = runs.filter((run) => run.name === ownCheckName && run.appId === ownAppId && run.externalId === externalId);
   if (own.length === 0) return null;
   return String(own.reduce((latest, run) => (run.id > latest.id ? run : latest)).id);
@@ -166,9 +165,11 @@ function splitFullName(fullName: string): [string, string] {
 
 /**
  * The live port over the installation-scoped GitHub App client. `ownAppId` is the App's id: only a run
- * that GitHub reports as owned by this App is ever adopted for an update. Without it nothing is adopted.
+ * GitHub reports as owned by this App is adopted for an update or left out of CI, so a same-named
+ * run of another App can neither be written to nor hide a failure.
  */
-export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: number | null = null): PullRequestGatePort {
+export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: number): PullRequestGatePort {
+  if (!Number.isSafeInteger(ownAppId) || ownAppId <= 0) throw new Error('The live Gauntlet needs the numeric GitHub App id');
   return {
     async readPullRequest(repository, number, ownCheckName) {
       const [owner, name] = splitFullName(repository.fullName);
@@ -195,7 +196,7 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
         // Gauntlet's name still counts, so a failing impostor cannot be dropped. The Gauntlet never writes statuses.
         checks: [
           ...runs
-            .filter((run) => !(run.name === ownCheckName && (ownAppId === null || run.appId === ownAppId)))
+            .filter((run) => !(run.name === ownCheckName && run.appId === ownAppId))
             .map((run) => ({ name: run.name, status: run.status, conclusion: run.conclusion })),
           ...combined.statuses.map((status) => ({
               name: status.context,
