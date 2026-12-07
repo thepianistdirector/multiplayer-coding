@@ -12,8 +12,9 @@
  *
  * One worker judges a pull request at a time: it takes a short lease on the row
  * before reading the provider. A delivery that finds the lease taken records its
- * request (requestedAt) and returns; the holder runs one more pass when a request
- * arrived after its pass began. Without this, concurrent deliveries each created
+ * request (requestSeq, a counter, so clocks and same-millisecond arrivals never
+ * matter) and returns; the holder runs one more pass when the counter moved past
+ * the value it started from. Without this, concurrent deliveries each created
  * a check run (14 on one pull request in the first live run).
  *
  * The Gauntlet never merges, never runs code, and ignores pull requests that do
@@ -73,6 +74,10 @@ export interface GauntletPullRecord {
   evaluatedSha: string | null;
   requestedAt: number;
   evaluatedAt: number | null;
+  /** Counts requests to judge this pull request; every requestPull adds one. */
+  requestSeq: number;
+  /** The requestSeq the last stored verdict covers. Behind requestSeq means a request is still unanswered. */
+  evaluatedSeq: number;
   evaluationError: string | null;
   checkRunId: string | null;
   checkRunSha: string | null;
@@ -133,14 +138,16 @@ export interface GauntletStore {
   findPull(providerRepositoryId: string, pullNumber: number): Promise<GauntletPullRecord | null>;
   findPullsByHead(providerRepositoryId: string, headSha: string): Promise<GauntletPullRecord[]>;
   /**
-   * Stores an evaluation or publication result. Never lowers requestedAt and never touches the lease.
+   * Stores an evaluation or publication result. Never lowers requestedAt or evaluatedSeq, never writes
+   * requestSeq, and never touches the lease.
    * The re-run request is only cleared through `clearRerunUpTo`, in the same write that records the
    * new check run, so a crash between the two can never make recovery write a second run.
    */
   savePull(record: GauntletPullRecord, clearRerunUpTo?: number | null): Promise<void>;
   /**
    * Records that a pull request needs judging. Inserts `stub` when there is no row; otherwise only
-   * raises requestedAt to `at` and, for a re-run, sets rerunRequestedAt. Nothing else is written.
+   * raises requestedAt to `at`, adds one to requestSeq and, for a re-run, sets rerunRequestedAt.
+   * Nothing else is written.
    */
   requestPull(stub: GauntletPullRecord, at: number, rerun: boolean): Promise<void>;
   /** Takes the row's lease when it is free or expired and returns the row; null when another worker holds it. */
@@ -257,6 +264,8 @@ function stubRecord(connection: ProjectRepositoryConnection, pullNumber: number,
     evaluatedSha: null,
     requestedAt: at,
     evaluatedAt: null,
+    requestSeq: 0,
+    evaluatedSeq: 0,
     evaluationError: null,
     checkRunId: null,
     checkRunSha: null,
@@ -382,6 +391,8 @@ export async function evaluateGauntletPull(
     budget: verdict.budget,
     evaluatedSha: facts.headSha,
     evaluatedAt: readAt,
+    // Requests recorded after the lease was taken are not covered; the holder or reconcile runs again.
+    evaluatedSeq: record.requestSeq,
     evaluationError: null,
     // A closed pull request keeps its last published check; nothing new is written to GitHub.
     publishState: unchanged || facts.state !== 'open' ? record.publishState : 'PENDING',
@@ -498,7 +509,7 @@ async function runPull(
     } finally {
       after = await store.releasePull(providerRepositoryId, pullNumber, holder);
     }
-    const newerRequest = after !== null && after.requestedAt > startedAt;
+    const newerRequest = after !== null && after.requestSeq > record.requestSeq;
     const newerRerun = after !== null && after.rerunRequestedAt !== null && after.rerunRequestedAt !== record.rerunRequestedAt;
     if (!newerRequest && !newerRerun) break;
   }
@@ -519,7 +530,7 @@ export function isUnfinishedPull(record: GauntletPullRecord): boolean {
   if (record.pullState !== 'open') return false;
   return (
     record.evaluatedAt === null ||
-    record.evaluatedAt < record.requestedAt ||
+    record.evaluatedSeq < record.requestSeq ||
     record.publishState === 'PENDING' ||
     record.publishState === 'FAILED' ||
     (record.rerunRequestedAt ?? null) !== null

@@ -84,6 +84,8 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
         createdAt: current.createdAt,
         // A request recorded while this result was computed must survive it.
         requestedAt: Math.max(current.requestedAt, copy.requestedAt),
+        requestSeq: current.requestSeq,
+        evaluatedSeq: Math.max(current.evaluatedSeq, copy.evaluatedSeq),
         rerunRequestedAt:
           clearRerunUpTo !== null && current.rerunRequestedAt !== null && current.rerunRequestedAt !== undefined && current.rerunRequestedAt <= clearRerunUpTo
             ? null
@@ -93,10 +95,11 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
     async requestPull(stub, at, rerun) {
       const current = row(stub.providerRepositoryId, stub.pullNumber);
       if (!current) {
-        db.gauntletPulls.push({ ...structuredClone(stub), requestedAt: at, updatedAt: Math.max(stub.updatedAt, at), rerunRequestedAt: rerun ? at : null });
+        db.gauntletPulls.push({ ...structuredClone(stub), requestedAt: at, requestSeq: 1, evaluatedSeq: 0, updatedAt: Math.max(stub.updatedAt, at), rerunRequestedAt: rerun ? at : null });
         return;
       }
       current.requestedAt = Math.max(current.requestedAt, at);
+      current.requestSeq += 1;
       current.updatedAt = Math.max(current.updatedAt, at);
       if (rerun) current.rerunRequestedAt = Math.max(current.rerunRequestedAt ?? 0, at);
     },

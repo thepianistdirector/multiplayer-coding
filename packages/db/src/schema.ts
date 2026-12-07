@@ -1315,6 +1315,8 @@ export const gauntletPulls = pgTable(
     leaseHolder: text('lease_holder'),
     leaseUntil: epochMs('lease_until'),
     rerunRequestedAt: epochMs('rerun_requested_at'),
+    requestSeq: bigint('request_seq', { mode: 'number' }).notNull().default(0),
+    evaluatedSeq: bigint('evaluated_seq', { mode: 'number' }).notNull().default(0),
   },
   (table) => [
     unique('gauntlet_pulls_provider_provider_repository_id_pull_number_key').on(

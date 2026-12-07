@@ -1116,7 +1116,13 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     })),
     repositories: partial.repositories ?? base.repositories,
     // Rows written before the re-run request existed (migration 0060 on Postgres) have none.
-    gauntletPulls: (partial.gauntletPulls ?? []).map((row) => ({ ...row, rerunRequestedAt: row.rerunRequestedAt ?? null })),
+    gauntletPulls: (partial.gauntletPulls ?? []).map((row) => ({
+      ...row,
+      rerunRequestedAt: row.rerunRequestedAt ?? null,
+      // Rows from before the request counter: still owed a verdict exactly when the old timestamps said so.
+      requestSeq: row.requestSeq ?? (row.evaluatedAt === null || row.evaluatedAt < row.requestedAt ? 1 : 0),
+      evaluatedSeq: row.evaluatedSeq ?? 0,
+    })),
     questGauntletSettings: partial.questGauntletSettings ?? [],
     projectMedia: partial.projectMedia ?? [],
     projectProgressBaselines: partial.projectProgressBaselines ?? [],

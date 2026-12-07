@@ -24,7 +24,7 @@ const PULL_COLUMNS = `id, provider, provider_repository_id, pull_number, project
   pull_state, draft, head_sha, author_login, author_provider_user_id, status, checks, changed_lines, budget, evaluated_sha,
   requested_at, evaluated_at, evaluation_error, check_run_id, check_run_sha, publish_state, publish_error, published_at, created_at, updated_at`;
 /** Writes go through PULL_COLUMNS; reads also return the re-run request (0060), which only requestPull and clearRerun write. */
-const READ_COLUMNS = `${PULL_COLUMNS}, rerun_requested_at`;
+const READ_COLUMNS = `${PULL_COLUMNS}, rerun_requested_at, request_seq, evaluated_seq`;
 const PULL_KEY = `provider = 'github' AND provider_repository_id = $1 AND pull_number = $2`;
 /** What app_user may read (0059 column grants): no error text, connection or author ids. */
 const PUBLIC_PULL_COLUMNS = `id, provider, provider_repository_id, pull_number, project_id, task_id, title, html_url, pull_state, draft, head_sha,
@@ -63,6 +63,8 @@ function mapPull(row: Record<string, unknown>): GauntletPullRecord {
     publishError: (row.publish_error as string | null | undefined) ?? null,
     publishedAt: num(row.published_at),
     rerunRequestedAt: num(row.rerun_requested_at),
+    requestSeq: Number(row.request_seq ?? 0),
+    evaluatedSeq: Number(row.evaluated_seq ?? 0),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
   };
@@ -118,8 +120,8 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
     savePull: (record, clearRerunUpTo = null) =>
       service(async (tx) => {
         await tx.query(
-          `INSERT INTO gauntlet_pulls (${PULL_COLUMNS})
-           VALUES ($1,'github',$2,$3,$4,$5,$6,$7::text[],$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)
+          `INSERT INTO gauntlet_pulls (${PULL_COLUMNS}, evaluated_seq)
+           VALUES ($1,'github',$2,$3,$4,$5,$6,$7::text[],$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$31)
            ON CONFLICT (provider, provider_repository_id, pull_number) DO UPDATE SET
              project_id = EXCLUDED.project_id, connection_id = EXCLUDED.connection_id, task_id = EXCLUDED.task_id,
              linked_task_ids = EXCLUDED.linked_task_ids, title = EXCLUDED.title, html_url = EXCLUDED.html_url,
@@ -130,6 +132,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
              evaluation_error = EXCLUDED.evaluation_error, check_run_id = EXCLUDED.check_run_id, check_run_sha = EXCLUDED.check_run_sha,
              publish_state = EXCLUDED.publish_state, publish_error = EXCLUDED.publish_error, published_at = EXCLUDED.published_at,
              updated_at = EXCLUDED.updated_at,
+             evaluated_seq = GREATEST(gauntlet_pulls.evaluated_seq, EXCLUDED.evaluated_seq),
              rerun_requested_at = CASE WHEN $30::bigint IS NOT NULL AND gauntlet_pulls.rerun_requested_at <= $30::bigint
                THEN NULL ELSE gauntlet_pulls.rerun_requested_at END`,
           [
@@ -163,6 +166,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
             record.createdAt,
             record.updatedAt,
             clearRerunUpTo,
+            record.evaluatedSeq,
           ],
         );
       }),
@@ -171,10 +175,11 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
         // Only the request is written on an existing row: a worker may be mid-pass on the rest of it.
         await tx.query(
           `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, linked_task_ids,
-             title, html_url, pull_state, draft, head_sha, checks, requested_at, publish_state, rerun_requested_at, created_at, updated_at)
-           VALUES ($1,'github',$2,$3,$4,$5,$6,$7::text[],$8,$9,$10,$11,$12,'[]'::jsonb,$13,'NONE',$14,$15,$13)
+             title, html_url, pull_state, draft, head_sha, checks, requested_at, publish_state, rerun_requested_at, created_at, updated_at, request_seq)
+           VALUES ($1,'github',$2,$3,$4,$5,$6,$7::text[],$8,$9,$10,$11,$12,'[]'::jsonb,$13,'NONE',$14,$15,$13,1)
            ON CONFLICT (provider, provider_repository_id, pull_number) DO UPDATE SET
              requested_at = GREATEST(gauntlet_pulls.requested_at, EXCLUDED.requested_at),
+             request_seq = gauntlet_pulls.request_seq + 1,
              updated_at = GREATEST(gauntlet_pulls.updated_at, EXCLUDED.requested_at),
              rerun_requested_at = CASE WHEN $16::boolean
                THEN GREATEST(COALESCE(gauntlet_pulls.rerun_requested_at, 0), EXCLUDED.requested_at)
@@ -233,7 +238,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
         const result = await tx.query(
           `SELECT ${READ_COLUMNS} FROM gauntlet_pulls
            WHERE pull_state = 'open'
-             AND (evaluated_at IS NULL OR evaluated_at < requested_at OR publish_state IN ('PENDING','FAILED') OR rerun_requested_at IS NOT NULL)
+             AND (evaluated_at IS NULL OR evaluated_seq < request_seq OR publish_state IN ('PENDING','FAILED') OR rerun_requested_at IS NOT NULL)
              AND (lease_until IS NULL OR lease_until <= $2)
            ORDER BY updated_at, id LIMIT $1`,
           [limit, at],

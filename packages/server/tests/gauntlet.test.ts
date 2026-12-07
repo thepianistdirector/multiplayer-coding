@@ -546,6 +546,24 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(await app.reconcileGauntlet()).toEqual([]);
   });
 
+  it('answers a request recorded mid-pass even when its clock is behind the holder', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const reads = stepReads();
+    const holder = deliver('pull_request', pullEvent(facts));
+    await vi.waitFor(() => expect(reads.waiting()).toBe(1));
+    // Another instance whose clock is behind (or the same millisecond) records a request.
+    const rows = store();
+    await rows.requestPull((await rows.findPull(REPO, 7))!, 1, false);
+    reads.release(0);
+    await vi.waitFor(() => expect(reads.waiting()).toBe(2));
+    reads.release(1);
+    expect((await holder).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    const row = (await rows.findPull(REPO, 7))!;
+    expect(row.evaluatedSeq).toBe(row.requestSeq);
+    expect(await app.reconcileGauntlet()).toEqual([]);
+  });
+
   it('leaves a request that arrived during the last allowed pass for reconcile', async () => {
     const facts = pull();
     gate.putPullRequest(facts);
@@ -555,12 +573,14 @@ describe('Gauntlet v0 across storage backends', () => {
     for (let pass = 0; pass < 3; pass++) {
       await vi.waitFor(() => expect(reads.waiting()).toBe(pass + 1));
       await new Promise((resolve) => setTimeout(resolve, 2));
-      expect((await deliver('pull_request', pullEvent(facts, 'edited'))).gauntlet[0]).toMatchObject({ deferred: true });
+      if (pass < 2) expect((await deliver('pull_request', pullEvent(facts, 'edited'))).gauntlet[0]).toMatchObject({ deferred: true });
+      // The last one comes from an instance whose clock is behind: a timestamp would call it answered.
+      else await store().requestPull((await store().findPull(REPO, 7))!, 1, false);
       reads.release(pass);
     }
     await holder;
     const row = (await store().findPull(REPO, 7))!;
-    expect(row.evaluatedAt! < row.requestedAt).toBe(true);
+    expect(row.evaluatedSeq).toBeLessThan(row.requestSeq);
     const reconciled = app.reconcileGauntlet();
     await vi.waitFor(() => expect(reads.waiting()).toBe(4));
     reads.release(3);
