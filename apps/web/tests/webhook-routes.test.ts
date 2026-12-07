@@ -35,13 +35,16 @@ function independentlyBrandedError(code: string, message: string): Error {
   return error;
 }
 
+// What GitHub's delivery log must show: which delivery published a verdict that had failed.
+const RECONCILED = [{ pullNumber: 1, status: 'BOUNCED', publishState: 'PUBLISHED' }];
+
 const providers = [
   {
     name: 'GitHub',
     mutationName: 'applyGitHubWebhook',
     post: postGitHubWebhook,
     // Each GitHub delivery also finishes a few Gauntlet runs a crash or outage left behind.
-    extra: () => ({ reconcileGauntlet: vi.fn(async () => []) }),
+    extra: () => ({ reconcileGauntlet: vi.fn(async () => RECONCILED) }),
     request: () =>
       new Request('http://localhost/api/v1/github/webhook', {
         method: 'POST',
@@ -118,7 +121,7 @@ describe.each(providers)('$name webhook route', ({ mutationName, post, request, 
       expect(extras.reconcileGauntlet.mock.invocationCallOrder[0]!).toBeLessThan(state.saveApp.mock.invocationCallOrder[0]!);
     }
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ ok: true, event });
+    await expect(response.json()).resolves.toEqual(extras.reconcileGauntlet ? { ok: true, event, reconciled: RECONCILED } : { ok: true, event });
   });
 
   test('maps an awaited domain rejection and never saves', async () => {

@@ -170,7 +170,7 @@ export interface GauntletInput {
     prohibitedPaths: readonly string[];
     settings: GauntletSettings | null;
   } | null;
-  /** Whether the pull request's repository is the quest's connected repository. */
+  /** Whether the quest's plan names this pull request's repository (a quest with no repository never does). */
   sameRepository: boolean;
   claim: {
     /** Provider user id of the account holding the claim, or null when it has no linked provider account. */
@@ -202,7 +202,7 @@ export function evaluateGauntlet(input: GauntletInput): GauntletVerdict {
   } else if (!input.quest) {
     checks.push({ key: 'link', status: 'fail', summary: 'The named quest does not exist or is not public.', details: [input.link.taskId] });
   } else if (!input.sameRepository) {
-    checks.push({ key: 'link', status: 'fail', summary: 'This repository is not the quest’s repository.', details: [] });
+    checks.push({ key: 'link', status: 'fail', summary: 'This quest is not linked to this repository.', details: [] });
   } else if (!input.quest.published || !input.quest.open) {
     checks.push({ key: 'link', status: 'fail', summary: input.quest.published ? 'The quest is closed.' : 'The quest is not published yet.', details: [] });
   } else {

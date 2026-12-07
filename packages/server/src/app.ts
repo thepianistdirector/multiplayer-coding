@@ -204,7 +204,19 @@ export function defaultAdapters(): AppAdapters {
   };
 }
 
+/**
+ * Marks the file-backed fixture across bundle copies. `next dev` compiles this package into each
+ * route separately, so the runtime cached by one route is not an `instanceof` the class another
+ * route imported, and a class check there silently skipped saving. `Symbol.for` is process-wide.
+ */
+const FILE_BACKED_APP = Symbol.for('@multiplayer/server/file-backed-app');
+
+export function isFileBackedApp(app: unknown): app is MultiplayerApp {
+  return typeof app === 'object' && app !== null && (app as Record<symbol, unknown>)[FILE_BACKED_APP] === true;
+}
+
 export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeeding {
+  readonly [FILE_BACKED_APP] = true;
   createTaskQuestion(actor: string, slug: string, input: CreateTaskQuestionInput) {
     return taskQuestions.createTaskQuestion(this, actor, slug, input);
   }

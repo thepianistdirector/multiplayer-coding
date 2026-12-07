@@ -1312,6 +1312,9 @@ export const gauntletPulls = pgTable(
     publishedAt: epochMs('published_at'),
     createdAt: epochMs('created_at').notNull(),
     updatedAt: epochMs('updated_at').notNull(),
+    leaseHolder: text('lease_holder'),
+    leaseUntil: epochMs('lease_until'),
+    rerunRequestedAt: epochMs('rerun_requested_at'),
   },
   (table) => [
     unique('gauntlet_pulls_provider_provider_repository_id_pull_number_key').on(

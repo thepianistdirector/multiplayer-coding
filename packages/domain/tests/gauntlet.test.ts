@@ -150,7 +150,7 @@ describe('verdict', () => {
   it('bounces a conflict, a missing quest, another repository, and an unpublished or closed quest', () => {
     expect(evaluateGauntlet(input({ link: { kind: 'conflict', taskIds: [TASK, OTHER] } })).status).toBe('BOUNCED');
     expect(check(evaluateGauntlet(input({ quest: null })), 'link').summary).toMatch(/does not exist/);
-    expect(check(evaluateGauntlet(input({ sameRepository: false })), 'link').summary).toMatch(/not the quest’s repository/);
+    expect(check(evaluateGauntlet(input({ sameRepository: false })), 'link').summary).toBe('This quest is not linked to this repository.');
     expect(check(evaluateGauntlet(input({ quest: { ...input().quest!, published: false } })), 'link').summary).toMatch(/not published/);
     expect(check(evaluateGauntlet(input({ quest: { ...input().quest!, open: false } })), 'link').summary).toMatch(/closed/);
   });

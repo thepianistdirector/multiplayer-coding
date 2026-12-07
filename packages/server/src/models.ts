@@ -1115,7 +1115,8 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
       creationInput: candidate.creationInput ?? null,
     })),
     repositories: partial.repositories ?? base.repositories,
-    gauntletPulls: partial.gauntletPulls ?? [],
+    // Rows written before the re-run request existed (migration 0060 on Postgres) have none.
+    gauntletPulls: (partial.gauntletPulls ?? []).map((row) => ({ ...row, rerunRequestedAt: row.rerunRequestedAt ?? null })),
     questGauntletSettings: partial.questGauntletSettings ?? [],
     projectMedia: partial.projectMedia ?? [],
     projectProgressBaselines: partial.projectProgressBaselines ?? [],

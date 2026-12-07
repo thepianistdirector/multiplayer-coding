@@ -4,7 +4,7 @@
  * GitHub-shaped leaks past it. GitHub stays authoritative: a verdict is only
  * reported as published after GitHub returns the check run.
  */
-import type { GitHubAppClient } from './app-client.js';
+import type { GitHubAppClient, GitHubCheckRun } from './app-client.js';
 
 export interface PullRequestRepositoryRef {
   installationId: number;
@@ -43,6 +43,12 @@ export interface PullRequestFacts {
   filesTruncated: boolean;
   /** Check runs and commit statuses on the head commit, the Gauntlet's own excluded. */
   checks: PullRequestCheckFact[];
+  /**
+   * The Gauntlet's own latest check run on the head commit, when the provider can prove it is ours.
+   * Lets a verdict update that run instead of adding another when no run id is stored (a lost row,
+   * a restart, or two deliveries racing).
+   */
+  ownCheckRunId: string | null;
 }
 
 export interface GateCheckPublication {
@@ -74,6 +80,8 @@ export interface GateWebhookTrigger {
   closed: boolean;
   /** For pull request events: the fields that name a quest, so unrelated pull requests are never read. */
   link: { headRef: string; body: string } | null;
+  /** A maintainer pressed Re-run on the Gauntlet's check (or Re-run all checks): write a new check run even if nothing changed. */
+  rerun: boolean;
 }
 
 const PULL_ACTIONS = new Set(['opened', 'reopened', 'synchronize', 'edited', 'ready_for_review', 'converted_to_draft', 'closed']);
@@ -88,8 +96,12 @@ const numbers = (value: unknown): number[] =>
 
 /**
  * Which pull requests an incoming webhook asks the Gauntlet to look at again.
- * Returns null for events the Gauntlet ignores, including its own check run
- * completing (which would otherwise loop).
+ * Returns null for events the Gauntlet ignores. Its own writes echo back as
+ * check_run created/completed and as check_suite completed for its own suite;
+ * all of them are ignored, because re-reading on an echo made concurrent
+ * deliveries write duplicate check runs (14 on one pull request in the first
+ * live run). CI completion arrives as check_run completed for the CI's own runs
+ * and as commit statuses, so check_suite completed adds nothing.
  */
 export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheckName: string): GateWebhookTrigger | null {
   const body = obj(payload);
@@ -108,12 +120,14 @@ export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheck
       headSha: sha(obj(pull?.head)?.sha),
       closed: action === 'closed',
       link: typeof headRef === 'string' ? { headRef, body: typeof pull?.body === 'string' ? pull.body : '' } : null,
+      rerun: false,
     };
   }
   if (event === 'check_suite') {
+    // GitHub sends rerequested only to the App that owns the suite: someone pressed "Re-run all checks".
     const suite = obj(body.check_suite);
-    if (action !== 'completed' || !suite) return null;
-    return { providerRepositoryId, pullNumbers: numbers(suite.pull_requests), headSha: sha(suite.head_sha), closed: false, link: null };
+    if (action !== 'rerequested' || !suite) return null;
+    return { providerRepositoryId, pullNumbers: numbers(suite.pull_requests), headSha: sha(suite.head_sha), closed: false, link: null, rerun: true };
   }
   if (event === 'check_run') {
     const run = obj(body.check_run);
@@ -121,14 +135,21 @@ export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheck
     const own = run.name === ownCheckName;
     // Our own run completing is our write echoing back; a re-run request on it is a maintainer asking again.
     if (own ? action !== 'rerequested' : action !== 'completed') return null;
-    return { providerRepositoryId, pullNumbers: numbers(run.pull_requests), headSha: sha(run.head_sha), closed: false, link: null };
+    return { providerRepositoryId, pullNumbers: numbers(run.pull_requests), headSha: sha(run.head_sha), closed: false, link: null, rerun: own };
   }
   if (event === 'status') {
     const state = body.state;
     if (state === 'pending') return null;
-    return { providerRepositoryId, pullNumbers: [], headSha: sha(body.sha), closed: false, link: null };
+    return { providerRepositoryId, pullNumbers: [], headSha: sha(body.sha), closed: false, link: null, rerun: false };
   }
   return null;
+}
+
+function latestOwnRun(runs: readonly GitHubCheckRun[], ownCheckName: string, ownAppId: number | null): string | null {
+  if (ownAppId === null) return null;
+  const own = runs.filter((run) => run.name === ownCheckName && run.appId === ownAppId);
+  if (own.length === 0) return null;
+  return String(own.reduce((latest, run) => (run.id > latest.id ? run : latest)).id);
 }
 
 function splitFullName(fullName: string): [string, string] {
@@ -137,8 +158,11 @@ function splitFullName(fullName: string): [string, string] {
   return [owner, name];
 }
 
-/** The live port over the installation-scoped GitHub App client. */
-export function createGitHubPullRequestGate(client: GitHubAppClient): PullRequestGatePort {
+/**
+ * The live port over the installation-scoped GitHub App client. `ownAppId` is the App's id: only a run
+ * that GitHub reports as owned by this App is ever adopted for an update. Without it nothing is adopted.
+ */
+export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: number | null = null): PullRequestGatePort {
   return {
     async readPullRequest(repository, number, ownCheckName) {
       const [owner, name] = splitFullName(repository.fullName);
@@ -160,6 +184,7 @@ export function createGitHubPullRequestGate(client: GitHubAppClient): PullReques
         author: pull.author ? { providerUserId: String(pull.author.id), login: pull.author.login } : null,
         files: files.map((file) => ({ path: file.filename, previousPath: file.previousFilename, additions: file.additions, deletions: file.deletions })),
         filesTruncated: truncated,
+        ownCheckRunId: latestOwnRun(runs, ownCheckName, ownAppId),
         checks: [
           ...runs.filter((run) => run.name !== ownCheckName).map((run) => ({ name: run.name, status: run.status, conclusion: run.conclusion })),
           ...combined.statuses
@@ -200,7 +225,8 @@ export interface MockPullRequestGate extends PullRequestGatePort {
   published: Array<GateCheckPublication & { providerRepositoryId: string; checkRunId: string }>;
   /** The next read or publish fails with this error, once. */
   failNext: { read?: Error; publish?: Error };
-  putPullRequest(facts: PullRequestFacts): void;
+  /** `ownCheckRunId` is derived from the mock's own writes, as GitHub would report it. */
+  putPullRequest(facts: Omit<PullRequestFacts, 'ownCheckRunId'>): void;
 }
 
 /** In-memory port used by the local fixture and tests. It never touches the network. */
@@ -211,7 +237,7 @@ export function createMockPullRequestGate(): MockPullRequestGate {
     published: [],
     failNext: {},
     putPullRequest(facts) {
-      gate.pulls.set(`${facts.providerRepositoryId}#${facts.number}`, structuredClone(facts));
+      gate.pulls.set(`${facts.providerRepositoryId}#${facts.number}`, { ...structuredClone(facts), ownCheckRunId: null });
     },
     async readPullRequest(repository, number, ownCheckName) {
       if (gate.failNext.read) {
@@ -223,6 +249,9 @@ export function createMockPullRequestGate(): MockPullRequestGate {
       if (!facts) throw new Error(`Pull request ${number} not found`);
       const copy = structuredClone(facts);
       copy.checks = copy.checks.filter((check) => check.name !== ownCheckName);
+      // Like GitHub, the mock knows which runs it wrote on the head commit.
+      const own = gate.published.filter((run) => run.providerRepositoryId === repository.providerRepositoryId && run.headSha === copy.headSha && run.name === ownCheckName);
+      copy.ownCheckRunId = own.length > 0 ? String(Math.max(...own.map((run) => Number(run.checkRunId)))) : null;
       return copy;
     },
     async publishCheck(repository, publication) {

@@ -65,5 +65,7 @@ function selectGate(env: NodeJS.Dict<string>, connection: GitHubConnectionAdapte
   if (!configuredWebhookSecret(env.GITHUB_WEBHOOK_SECRET)) {
     throw new Error('GAUNTLET_MODE=live requires GITHUB_WEBHOOK_SECRET');
   }
-  return { mode, port: createGitHubPullRequestGate(connection.appClient) };
+  // The App id lets the gate adopt only runs GitHub reports as this App's own.
+  const appId = Number(env.GITHUB_APP_ID);
+  return { mode, port: createGitHubPullRequestGate(connection.appClient, Number.isSafeInteger(appId) && appId > 0 ? appId : null) };
 }

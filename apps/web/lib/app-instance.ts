@@ -17,7 +17,7 @@ import {
   type TaskPlanningEvidenceAdapter,
   createFileBackedApp,
   createPgRuntime,
-  MultiplayerApp,
+  isFileBackedApp,
   persistDatabase,
   type AnalyticsAdapter,
   type AnalyticsAdapterOptions,
@@ -141,7 +141,8 @@ export async function getApp(
 }
 
 export async function saveApp(app: AppContract): Promise<void> {
-  if (app instanceof MultiplayerApp) {
+  // Not `instanceof`: under `next dev` the cached runtime may come from another route's copy of the class.
+  if (isFileBackedApp(app)) {
     await persistDatabase(app.db, DATA_FILE);
   }
 }

@@ -13,7 +13,7 @@ export type { TaskReviewMessage, TaskReviewMessageQuery, TaskReviewMessagePage }
 export { PROJECT_CAMPAIGN_CONTENT_LIMITS, parseProjectCampaignContentSnapshot, parseExpectedProjectCampaignContentSnapshot, parseUpdateProjectCampaignContentInput } from './project-campaign-write.js';
 export type { ProjectCampaignContentSnapshot, UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 export type { TaskPageRequest, ProjectTaskPage, TaskPageFilters, TaskViewCounts } from './task-list-page.js';
-export { MultiplayerApp, defaultAdapters, hashPassword, verifyPassword } from './app.js';
+export { MultiplayerApp, defaultAdapters, hashPassword, isFileBackedApp, verifyPassword } from './app.js';
 export type { AppAdapters } from './app.js';
 export { createPollAnalysisAdapter } from './poll-analysis.js';
 export type {

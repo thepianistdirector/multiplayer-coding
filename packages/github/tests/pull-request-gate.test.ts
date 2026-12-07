@@ -34,7 +34,8 @@ const pull = {
   head: { ref: 'quest/tsk_abcdef12', sha: HEAD },
   base: { ref: 'main', sha: 'b'.repeat(40) },
 };
-const checkRun = (id: number, name: string, status = 'completed', conclusion: string | null = 'success') => ({
+const OWN_APP = 1;
+const checkRun = (id: number, name: string, status = 'completed', conclusion: string | null = 'success', appId: number | null = null) => ({
   id,
   node_id: `CR_${id}`,
   name,
@@ -43,6 +44,7 @@ const checkRun = (id: number, name: string, status = 'completed', conclusion: st
   html_url: null,
   started_at: null,
   completed_at: null,
+  ...(appId === null ? {} : { app: { id: appId, slug: `app-${appId}` } }),
 });
 
 function queued(...responses: GitHubHttpResponse[]) {
@@ -69,6 +71,7 @@ describe('gate webhook triggers', () => {
         headSha: HEAD,
         closed: false,
         link: { headRef: 'quest/tsk_abcdef12', body: '' },
+        rerun: false,
       });
     }
     expect(gateTriggerFromWebhook('pull_request', { action: 'closed', number: 3, repository }, OWN)?.closed).toBe(true);
@@ -78,16 +81,31 @@ describe('gate webhook triggers', () => {
   });
 
   it('follows CI completion and ignores its own check run except a re-run request', () => {
-    expect(gateTriggerFromWebhook('check_suite', { action: 'completed', repository, check_suite: { head_sha: HEAD, pull_requests: [{ number: 3 }] } }, OWN)).toMatchObject({ pullNumbers: [3], headSha: HEAD });
-    expect(gateTriggerFromWebhook('check_suite', { action: 'requested', repository, check_suite: {} }, OWN)).toBeNull();
-    expect(gateTriggerFromWebhook('check_run', { action: 'completed', repository, check_run: { name: 'test', head_sha: HEAD, pull_requests: [] } }, OWN)).toMatchObject({ pullNumbers: [], headSha: HEAD });
+    expect(gateTriggerFromWebhook('check_run', { action: 'completed', repository, check_run: { name: 'test', head_sha: HEAD, pull_requests: [] } }, OWN)).toMatchObject({ pullNumbers: [], headSha: HEAD, rerun: false });
+    expect(gateTriggerFromWebhook('check_run', { action: 'created', repository, check_run: { name: OWN, head_sha: HEAD, pull_requests: [{ number: 3 }] } }, OWN)).toBeNull();
     expect(gateTriggerFromWebhook('check_run', { action: 'completed', repository, check_run: { name: OWN, head_sha: HEAD, pull_requests: [{ number: 3 }] } }, OWN)).toBeNull();
-    expect(gateTriggerFromWebhook('check_run', { action: 'rerequested', repository, check_run: { name: OWN, head_sha: HEAD, pull_requests: [{ number: 3 }] } }, OWN)).toMatchObject({ pullNumbers: [3] });
+    expect(gateTriggerFromWebhook('check_run', { action: 'rerequested', repository, check_run: { name: OWN, head_sha: HEAD, pull_requests: [{ number: 3 }] } }, OWN)).toMatchObject({ pullNumbers: [3], rerun: true });
     expect(gateTriggerFromWebhook('check_run', { action: 'rerequested', repository, check_run: { name: 'test', head_sha: HEAD } }, OWN)).toBeNull();
-    expect(gateTriggerFromWebhook('status', { state: 'failure', sha: HEAD, repository }, OWN)).toMatchObject({ pullNumbers: [], headSha: HEAD });
+    expect(gateTriggerFromWebhook('status', { state: 'failure', sha: HEAD, repository }, OWN)).toMatchObject({ pullNumbers: [], headSha: HEAD, rerun: false });
     expect(gateTriggerFromWebhook('status', { state: 'pending', sha: HEAD, repository }, OWN)).toBeNull();
     expect(gateTriggerFromWebhook('push', { repository }, OWN)).toBeNull();
     expect(gateTriggerFromWebhook('ping', null, OWN)).toBeNull();
+  });
+
+  it('ignores every check suite completion, which echoed its own writes, and treats "Re-run all checks" as a re-run', () => {
+    // Our own suite completing echoed every check run we wrote; CI suites are covered by their check runs.
+    for (const app of [{ id: OWN_APP }, { id: 15368 }]) {
+      expect(gateTriggerFromWebhook('check_suite', { action: 'completed', repository, check_suite: { app, head_sha: HEAD, pull_requests: [{ number: 3 }] } }, OWN)).toBeNull();
+    }
+    expect(gateTriggerFromWebhook('check_suite', { action: 'requested', repository, check_suite: {} }, OWN)).toBeNull();
+    expect(gateTriggerFromWebhook('check_suite', { action: 'rerequested', repository, check_suite: { head_sha: HEAD, pull_requests: [{ number: 3 }] } }, OWN)).toEqual({
+      providerRepositoryId: '42',
+      pullNumbers: [3],
+      headSha: HEAD,
+      closed: false,
+      link: null,
+      rerun: true,
+    });
   });
 });
 
@@ -103,7 +121,7 @@ describe('live pull request gate', () => {
       token,
       { status: 200, body: { state: 'failure', sha: HEAD, total_count: 1, statuses: [{ id: 5, node_id: 'S_5', state: 'error', context: 'ci/legacy', description: null, target_url: null }] } },
     );
-    const gate = createGitHubPullRequestGate(fake.client);
+    const gate = createGitHubPullRequestGate(fake.client, OWN_APP);
     const facts = await gate.readPullRequest(repo, 3, OWN);
     expect(facts).toMatchObject({
       number: 3,
@@ -114,6 +132,8 @@ describe('live pull request gate', () => {
       author: { providerUserId: '7', login: 'octo' },
       files: [{ path: 'src/a.ts', previousPath: 'src/old.ts', additions: 3, deletions: 1 }],
       filesTruncated: false,
+      // Run 2 carries no app, so it cannot be proven ours and is never adopted.
+      ownCheckRunId: null,
     });
     expect(facts.checks).toEqual([
       { name: 'test', status: 'completed', conclusion: 'success' },
@@ -127,6 +147,27 @@ describe('live pull request gate', () => {
       `/repos/octo/project/commits/${HEAD}/check-runs`,
       `/repos/octo/project/commits/${HEAD}/status`,
     ]);
+  });
+
+  it('adopts only the latest run GitHub reports as this App\'s own', async () => {
+    const read = (runs: unknown[], ownAppId: number | null) => {
+      const fake = queued(
+        token,
+        { status: 200, body: pull },
+        token,
+        { status: 200, body: [] },
+        token,
+        { status: 200, body: { check_runs: runs } },
+        token,
+        { status: 200, body: { state: 'success', sha: HEAD, total_count: 0, statuses: [] } },
+      );
+      return createGitHubPullRequestGate(fake.client, ownAppId).readPullRequest(repo, 3, OWN);
+    };
+    const runs = [checkRun(10, OWN, 'completed', 'failure', OWN_APP), checkRun(12, OWN, 'completed', 'failure', OWN_APP), checkRun(14, OWN, 'completed', 'success', 999), checkRun(16, 'test', 'completed', 'success', OWN_APP)];
+    expect((await read(runs, OWN_APP)).ownCheckRunId).toBe('12');
+    // Without the App id nothing is adopted, so a same-named run of another App is never written to.
+    expect((await read(runs, null)).ownCheckRunId).toBeNull();
+    expect((await read([checkRun(14, OWN, 'completed', 'success', 999)], OWN_APP)).ownCheckRunId).toBeNull();
   });
 
   it('creates a check run once, then updates the same run for that commit', async () => {
@@ -199,5 +240,7 @@ describe('mock pull request gate', () => {
     expect(await gate.publishCheck(repo, publication)).toEqual({ checkRunId: '1' });
     expect(await gate.publishCheck(repo, { ...publication, existingCheckRunId: '1' })).toEqual({ checkRunId: '1' });
     expect(gate.published).toHaveLength(2);
+    // Like GitHub, the mock reports the latest run it wrote on the head commit.
+    expect((await gate.readPullRequest(repo, 3, OWN)).ownCheckRunId).toBe('1');
   });
 });

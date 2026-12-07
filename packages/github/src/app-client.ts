@@ -114,6 +114,8 @@ export interface GitHubCheckRun {
   htmlUrl: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  /** The GitHub App that owns the run, when GitHub reports it. */
+  appId: number | null;
 }
 
 export interface GitHubCommitStatus {
@@ -420,7 +422,14 @@ function checkRun(value: unknown): GitHubCheckRun {
     htmlUrl: nullableText(item.html_url, 'check run html url'),
     startedAt: nullableText(item.started_at, 'check run started at'),
     completedAt: nullableText(item.completed_at, 'check run completed at'),
+    appId: checkRunAppId(item.app),
   };
+}
+
+function checkRunAppId(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const id = record(value, 'check run app').id;
+  return Number.isSafeInteger(id) && (id as number) > 0 ? (id as number) : null;
 }
 
 function commitStatus(value: unknown): GitHubCommitStatus {

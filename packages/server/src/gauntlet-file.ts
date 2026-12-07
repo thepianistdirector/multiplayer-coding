@@ -15,8 +15,29 @@ import { now } from './ids.js';
 import { publicationEntry } from './task-publications.js';
 import { requireNotSuperseded } from './task-supersession.js';
 
+/**
+ * The file fixture runs in one process, so leases live in memory beside the database and are not
+ * persisted: a restart frees them, as an expired lease would.
+ */
+const leases = new WeakMap<object, Map<string, { holder: string; until: number }>>();
+
+function leaseMap(db: object): Map<string, { holder: string; until: number }> {
+  let map = leases.get(db);
+  if (!map) leases.set(db, (map = new Map()));
+  return map;
+}
+
+const pullKey = (providerRepositoryId: string, pullNumber: number) => `github:${providerRepositoryId}#${pullNumber}`;
+
 export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
   const db = app.db;
+  const held = leaseMap(db);
+  const row = (providerRepositoryId: string, pullNumber: number) =>
+    db.gauntletPulls.find((item) => item.provider === 'github' && item.providerRepositoryId === providerRepositoryId && item.pullNumber === pullNumber);
+  const read = (providerRepositoryId: string, pullNumber: number) => {
+    const found = row(providerRepositoryId, pullNumber);
+    return found ? { ...structuredClone(found), rerunRequestedAt: found.rerunRequestedAt ?? null } : null;
+  };
   return {
     async connections(providerRepositoryId) {
       return db.repositories.filter((item) => item.provider === 'github' && item.providerRepositoryId === providerRepositoryId).map((item) => ({ ...item }));
@@ -44,8 +65,7 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
       };
     },
     async findPull(providerRepositoryId, pullNumber) {
-      const found = db.gauntletPulls.find((item) => item.providerRepositoryId === providerRepositoryId && item.pullNumber === pullNumber);
-      return found ? structuredClone(found) : null;
+      return read(providerRepositoryId, pullNumber);
     },
     async findPullsByHead(providerRepositoryId, headSha) {
       return db.gauntletPulls.filter((item) => item.providerRepositoryId === providerRepositoryId && item.headSha === headSha).map((item) => structuredClone(item));
@@ -53,15 +73,53 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
     async savePull(record) {
       const index = db.gauntletPulls.findIndex((item) => item.provider === record.provider && item.providerRepositoryId === record.providerRepositoryId && item.pullNumber === record.pullNumber);
       const copy = structuredClone(record);
-      if (index === -1) db.gauntletPulls.push(copy);
-      else db.gauntletPulls[index] = { ...copy, id: db.gauntletPulls[index]!.id, createdAt: db.gauntletPulls[index]!.createdAt };
+      if (index === -1) {
+        db.gauntletPulls.push({ ...copy, rerunRequestedAt: null });
+        return;
+      }
+      const current = db.gauntletPulls[index]!;
+      db.gauntletPulls[index] = {
+        ...copy,
+        id: current.id,
+        createdAt: current.createdAt,
+        // A request recorded while this result was computed must survive it.
+        requestedAt: Math.max(current.requestedAt, copy.requestedAt),
+        rerunRequestedAt: current.rerunRequestedAt ?? null,
+      };
     },
-    async unfinishedPulls(limit) {
+    async requestPull(stub, at, rerun) {
+      const current = row(stub.providerRepositoryId, stub.pullNumber);
+      if (!current) {
+        db.gauntletPulls.push({ ...structuredClone(stub), requestedAt: at, updatedAt: Math.max(stub.updatedAt, at), rerunRequestedAt: rerun ? at : null });
+        return;
+      }
+      current.requestedAt = Math.max(current.requestedAt, at);
+      current.updatedAt = Math.max(current.updatedAt, at);
+      if (rerun) current.rerunRequestedAt = Math.max(current.rerunRequestedAt ?? 0, at);
+    },
+    async acquirePull(providerRepositoryId, pullNumber, holder, at, leaseMs) {
+      if (!row(providerRepositoryId, pullNumber)) return null;
+      const key = pullKey(providerRepositoryId, pullNumber);
+      const lease = held.get(key);
+      if (lease && lease.until > at) return null;
+      held.set(key, { holder, until: at + leaseMs });
+      return read(providerRepositoryId, pullNumber);
+    },
+    async releasePull(providerRepositoryId, pullNumber, holder) {
+      const key = pullKey(providerRepositoryId, pullNumber);
+      if (held.get(key)?.holder === holder) held.delete(key);
+      return read(providerRepositoryId, pullNumber);
+    },
+    async clearRerun(providerRepositoryId, pullNumber, upTo) {
+      const current = row(providerRepositoryId, pullNumber);
+      if (current && current.rerunRequestedAt !== null && current.rerunRequestedAt !== undefined && current.rerunRequestedAt <= upTo) current.rerunRequestedAt = null;
+    },
+    async unfinishedPulls(limit, at) {
       return db.gauntletPulls
-        .filter(isUnfinishedPull)
+        .filter((item) => isUnfinishedPull(item) && !((held.get(pullKey(item.providerRepositoryId, item.pullNumber))?.until ?? 0) > at))
         .sort((a, b) => a.updatedAt - b.updatedAt)
         .slice(0, limit)
-        .map((item) => structuredClone(item));
+        .map((item) => ({ ...structuredClone(item), rerunRequestedAt: item.rerunRequestedAt ?? null }));
     },
   };
 }

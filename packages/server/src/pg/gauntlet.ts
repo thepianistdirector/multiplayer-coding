@@ -23,6 +23,9 @@ import { connectionRow } from './source-control.js';
 const PULL_COLUMNS = `id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, linked_task_ids, title, html_url,
   pull_state, draft, head_sha, author_login, author_provider_user_id, status, checks, changed_lines, budget, evaluated_sha,
   requested_at, evaluated_at, evaluation_error, check_run_id, check_run_sha, publish_state, publish_error, published_at, created_at, updated_at`;
+/** Writes go through PULL_COLUMNS; reads also return the re-run request (0060), which only requestPull and clearRerun write. */
+const READ_COLUMNS = `${PULL_COLUMNS}, rerun_requested_at`;
+const PULL_KEY = `provider = 'github' AND provider_repository_id = $1 AND pull_number = $2`;
 /** What app_user may read (0059 column grants): no error text, connection or author ids. */
 const PUBLIC_PULL_COLUMNS = `id, provider, provider_repository_id, pull_number, project_id, task_id, title, html_url, pull_state, draft, head_sha,
   author_login, status, checks, changed_lines, budget, evaluated_sha, requested_at, evaluated_at, publish_state, published_at, created_at, updated_at`;
@@ -59,6 +62,7 @@ function mapPull(row: Record<string, unknown>): GauntletPullRecord {
     publishState: row.publish_state as GauntletPullRecord['publishState'],
     publishError: (row.publish_error as string | null | undefined) ?? null,
     publishedAt: num(row.published_at),
+    rerunRequestedAt: num(row.rerun_requested_at),
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
   };
@@ -103,12 +107,12 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
       }),
     findPull: (providerRepositoryId, pullNumber) =>
       service(async (tx) => {
-        const result = await tx.query(`SELECT ${PULL_COLUMNS} FROM gauntlet_pulls WHERE provider = 'github' AND provider_repository_id = $1 AND pull_number = $2`, [providerRepositoryId, pullNumber]);
+        const result = await tx.query(`SELECT ${READ_COLUMNS} FROM gauntlet_pulls WHERE ${PULL_KEY}`, [providerRepositoryId, pullNumber]);
         return result.rows[0] ? mapPull(result.rows[0] as Record<string, unknown>) : null;
       }),
     findPullsByHead: (providerRepositoryId, headSha) =>
       service(async (tx) => {
-        const result = await tx.query(`SELECT ${PULL_COLUMNS} FROM gauntlet_pulls WHERE provider = 'github' AND provider_repository_id = $1 AND head_sha = $2 ORDER BY pull_number`, [providerRepositoryId, headSha]);
+        const result = await tx.query(`SELECT ${READ_COLUMNS} FROM gauntlet_pulls WHERE provider = 'github' AND provider_repository_id = $1 AND head_sha = $2 ORDER BY pull_number`, [providerRepositoryId, headSha]);
         return result.rows.map((row) => mapPull(row as Record<string, unknown>));
       }),
     savePull: (record) =>
@@ -122,7 +126,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
              pull_state = EXCLUDED.pull_state, draft = EXCLUDED.draft, head_sha = EXCLUDED.head_sha,
              author_login = EXCLUDED.author_login, author_provider_user_id = EXCLUDED.author_provider_user_id,
              status = EXCLUDED.status, checks = EXCLUDED.checks, changed_lines = EXCLUDED.changed_lines, budget = EXCLUDED.budget,
-             evaluated_sha = EXCLUDED.evaluated_sha, requested_at = EXCLUDED.requested_at, evaluated_at = EXCLUDED.evaluated_at,
+             evaluated_sha = EXCLUDED.evaluated_sha, requested_at = GREATEST(gauntlet_pulls.requested_at, EXCLUDED.requested_at), evaluated_at = EXCLUDED.evaluated_at,
              evaluation_error = EXCLUDED.evaluation_error, check_run_id = EXCLUDED.check_run_id, check_run_sha = EXCLUDED.check_run_sha,
              publish_state = EXCLUDED.publish_state, publish_error = EXCLUDED.publish_error, published_at = EXCLUDED.published_at,
              updated_at = EXCLUDED.updated_at`,
@@ -159,13 +163,77 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
           ],
         );
       }),
-    unfinishedPulls: (limit) =>
+    requestPull: (stub, at, rerun) =>
+      service(async (tx) => {
+        // Only the request is written on an existing row: a worker may be mid-pass on the rest of it.
+        await tx.query(
+          `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, linked_task_ids,
+             title, html_url, pull_state, draft, head_sha, checks, requested_at, publish_state, rerun_requested_at, created_at, updated_at)
+           VALUES ($1,'github',$2,$3,$4,$5,$6,$7::text[],$8,$9,$10,$11,$12,'[]'::jsonb,$13,'NONE',$14,$15,$13)
+           ON CONFLICT (provider, provider_repository_id, pull_number) DO UPDATE SET
+             requested_at = GREATEST(gauntlet_pulls.requested_at, EXCLUDED.requested_at),
+             updated_at = GREATEST(gauntlet_pulls.updated_at, EXCLUDED.requested_at),
+             rerun_requested_at = CASE WHEN $16::boolean
+               THEN GREATEST(COALESCE(gauntlet_pulls.rerun_requested_at, 0), EXCLUDED.requested_at)
+               ELSE gauntlet_pulls.rerun_requested_at END`,
+          [
+            stub.id,
+            stub.providerRepositoryId,
+            stub.pullNumber,
+            stub.projectId,
+            stub.connectionId,
+            stub.taskId,
+            stub.linkedTaskIds,
+            stub.title,
+            stub.htmlUrl,
+            stub.pullState,
+            stub.draft,
+            stub.headSha,
+            at,
+            rerun ? at : null,
+            stub.createdAt,
+            rerun,
+          ],
+        );
+      }),
+    acquirePull: (providerRepositoryId, pullNumber, holder, at, leaseMs) =>
+      service(async (tx) => {
+        // The row lock makes the check-and-take atomic across instances.
+        const result = await tx.query(
+          `UPDATE gauntlet_pulls SET lease_holder = $3, lease_until = $4::bigint + $5::bigint
+           WHERE ${PULL_KEY} AND (lease_until IS NULL OR lease_until <= $4::bigint)
+           RETURNING ${READ_COLUMNS}`,
+          [providerRepositoryId, pullNumber, holder, at, leaseMs],
+        );
+        return result.rows[0] ? mapPull(result.rows[0] as Record<string, unknown>) : null;
+      }),
+    releasePull: (providerRepositoryId, pullNumber, holder) =>
+      service(async (tx) => {
+        await tx.query(`UPDATE gauntlet_pulls SET lease_holder = NULL, lease_until = NULL WHERE ${PULL_KEY} AND lease_holder = $3`, [
+          providerRepositoryId,
+          pullNumber,
+          holder,
+        ]);
+        const result = await tx.query(`SELECT ${READ_COLUMNS} FROM gauntlet_pulls WHERE ${PULL_KEY}`, [providerRepositoryId, pullNumber]);
+        return result.rows[0] ? mapPull(result.rows[0] as Record<string, unknown>) : null;
+      }),
+    clearRerun: (providerRepositoryId, pullNumber, upTo) =>
+      service(async (tx) => {
+        await tx.query(`UPDATE gauntlet_pulls SET rerun_requested_at = NULL WHERE ${PULL_KEY} AND rerun_requested_at <= $3`, [
+          providerRepositoryId,
+          pullNumber,
+          upTo,
+        ]);
+      }),
+    unfinishedPulls: (limit, at) =>
       service(async (tx) => {
         const result = await tx.query(
-          `SELECT ${PULL_COLUMNS} FROM gauntlet_pulls
-           WHERE pull_state = 'open' AND (evaluated_at IS NULL OR evaluated_at < requested_at OR publish_state IN ('PENDING','FAILED'))
+          `SELECT ${READ_COLUMNS} FROM gauntlet_pulls
+           WHERE pull_state = 'open'
+             AND (evaluated_at IS NULL OR evaluated_at < requested_at OR publish_state IN ('PENDING','FAILED') OR rerun_requested_at IS NOT NULL)
+             AND (lease_until IS NULL OR lease_until <= $2)
            ORDER BY updated_at, id LIMIT $1`,
-          [limit],
+          [limit, at],
         );
         return result.rows.map((row) => mapPull(row as Record<string, unknown>));
       }),

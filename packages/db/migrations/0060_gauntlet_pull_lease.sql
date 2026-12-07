@@ -1,0 +1,22 @@
+-- Gauntlet: one evaluation per pull request at a time, across instances.
+-- The first live run wrote 14 check runs for one pull request because concurrent
+-- webhook deliveries each read, judged and published the same pull request. A
+-- worker now takes a short lease on the row before it reads GitHub; a delivery
+-- that finds the lease taken only raises requested_at, and the holder runs one
+-- more pass. A crashed holder's lease expires, so reconcile can take the row.
+--
+-- rerun_requested_at records a maintainer's "Re-run" until a new check run is
+-- written, so a re-run that meets a busy row or a failed write is not lost.
+
+ALTER TABLE public.gauntlet_pulls
+  ADD COLUMN lease_holder text CHECK (lease_holder IS NULL OR char_length(lease_holder) BETWEEN 1 AND 200),
+  ADD COLUMN lease_until bigint,
+  ADD COLUMN rerun_requested_at bigint,
+  ADD CONSTRAINT gauntlet_pulls_lease_check CHECK ((lease_holder IS NULL) = (lease_until IS NULL));
+
+DROP INDEX public.gauntlet_pulls_unfinished_idx;
+CREATE INDEX gauntlet_pulls_unfinished_idx ON public.gauntlet_pulls(updated_at)
+  WHERE pull_state = 'open' AND (evaluated_at IS NULL OR evaluated_at < requested_at OR publish_state IN ('PENDING','FAILED') OR rerun_requested_at IS NOT NULL);
+
+-- app_user keeps its 0059 column grants: the lease and the re-run request stay server-side.
+-- app_service already holds table-level SELECT, INSERT and UPDATE on gauntlet_pulls.

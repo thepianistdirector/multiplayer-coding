@@ -10,6 +10,12 @@
  *   2. the verdict is stored before it is published, with publishState PENDING;
  *   3. it is only PUBLISHED after the provider returns the check run.
  *
+ * One worker judges a pull request at a time: it takes a short lease on the row
+ * before reading the provider. A delivery that finds the lease taken records its
+ * request (requestedAt) and returns; the holder runs one more pass when a request
+ * arrived after its pass began. Without this, concurrent deliveries each created
+ * a check run (14 on one pull request in the first live run).
+ *
  * The Gauntlet never merges, never runs code, and ignores pull requests that do
  * not name a quest.
  */
@@ -73,6 +79,8 @@ export interface GauntletPullRecord {
   publishState: GauntletPublishState;
   publishError: string | null;
   publishedAt: number | null;
+  /** A maintainer asked for a re-run at this time and no new check run has been written since. */
+  rerunRequestedAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -124,16 +132,38 @@ export interface GauntletStore {
   quest(taskId: string): Promise<GauntletQuestContext | null>;
   findPull(providerRepositoryId: string, pullNumber: number): Promise<GauntletPullRecord | null>;
   findPullsByHead(providerRepositoryId: string, headSha: string): Promise<GauntletPullRecord[]>;
+  /**
+   * Stores an evaluation or publication result. Never lowers requestedAt, and never touches the
+   * re-run request or the lease: those belong to requestPull, clearRerun, acquirePull and releasePull.
+   */
   savePull(record: GauntletPullRecord): Promise<void>;
-  /** Rows whose evaluation or publication did not finish, oldest first. */
-  unfinishedPulls(limit: number): Promise<GauntletPullRecord[]>;
+  /**
+   * Records that a pull request needs judging. Inserts `stub` when there is no row; otherwise only
+   * raises requestedAt to `at` and, for a re-run, sets rerunRequestedAt. Nothing else is written.
+   */
+  requestPull(stub: GauntletPullRecord, at: number, rerun: boolean): Promise<void>;
+  /** Takes the row's lease when it is free or expired and returns the row; null when another worker holds it. */
+  acquirePull(providerRepositoryId: string, pullNumber: number, holder: string, at: number, leaseMs: number): Promise<GauntletPullRecord | null>;
+  /** Drops the lease if `holder` still holds it, and returns the row as it is now. */
+  releasePull(providerRepositoryId: string, pullNumber: number, holder: string): Promise<GauntletPullRecord | null>;
+  /** Clears a re-run request made at or before `upTo` (a newer one stays). */
+  clearRerun(providerRepositoryId: string, pullNumber: number, upTo: number): Promise<void>;
+  /** Rows whose evaluation, publication or re-run did not finish and that no live lease holds, oldest first. */
+  unfinishedPulls(limit: number, at: number): Promise<GauntletPullRecord[]>;
 }
 
 export interface GauntletOutcome {
   pullNumber: number;
   status: GauntletStatus | null;
   publishState: GauntletPublishState;
+  /** Another worker held the pull request; it will run once more for this request. */
+  deferred?: true;
 }
+
+/** Long enough for one pass (four provider reads and one write); a crashed holder frees the row after it. */
+export const GAUNTLET_LEASE_MS = 60_000;
+/** Passes one worker runs for one pull request before leaving newer requests to the next delivery. */
+const MAX_PASSES = 3;
 
 const CLOSED_TASK = new Set(['DONE', 'CANCELLED']);
 const ERROR_MAX = 500;
@@ -226,6 +256,7 @@ function stubRecord(connection: ProjectRepositoryConnection, pullNumber: number,
     publishState: 'NONE',
     publishError: null,
     publishedAt: null,
+    rerunRequestedAt: null,
     createdAt: at,
     updatedAt: at,
   };
@@ -290,16 +321,19 @@ export async function evaluateGauntletPull(
   const link = parseQuestLink({ branch: facts.headRef, body: facts.body });
   const linkedTaskIds = link.kind === 'linked' ? [link.taskId] : link.kind === 'conflict' ? link.taskIds : [];
   const resolved = link.kind === 'linked' ? await store.quest(link.taskId) : null;
-  // A quest from another repository's project is reported as unknown, never confirmed to exist.
-  const quest = resolved && connections.some((item) => item.id === resolved.repositoryId && item.projectId === resolved.projectId) ? resolved : null;
+  // A quest from a project this repository is not connected to is reported as unknown, never confirmed to exist.
+  const known = resolved && connections.some((item) => item.projectId === resolved.projectId) ? resolved : null;
+  // A quest of the connected project whose plan names another repository, or none, is not this repository's quest.
+  const quest = known && connections.some((item) => item.id === known.repositoryId && item.projectId === known.projectId) ? known : null;
   const owner = quest ? (connections.find((item) => item.id === quest.repositoryId) ?? connection) : connection;
+  const rerun = record.rerunRequestedAt !== null;
 
   const verdict = evaluateGauntlet({
     link,
-    quest: quest
-      ? { id: quest.taskId, published: quest.published, open: quest.open, allowedPaths: quest.allowedPaths, prohibitedPaths: quest.prohibitedPaths, settings: quest.settings }
+    quest: known
+      ? { id: known.taskId, published: known.published, open: known.open, allowedPaths: known.allowedPaths, prohibitedPaths: known.prohibitedPaths, settings: known.settings }
       : null,
-    sameRepository: true,
+    sameRepository: quest !== null,
     claim: quest?.claim ? { holderProviderUserId: quest.claim.holderProviderUserId, holderName: quest.claim.holderName } : null,
     authorProviderUserId: facts.author?.providerUserId ?? '',
     files: facts.files,
@@ -308,7 +342,8 @@ export async function evaluateGauntletPull(
   });
 
   const at = now();
-  const unchanged = sameVerdict(record, verdict, facts.headSha) && record.publishState === 'PUBLISHED';
+  // A re-run always writes: the maintainer asked GitHub for a new run and must see one.
+  const unchanged = !rerun && sameVerdict(record, verdict, facts.headSha) && record.publishState === 'PUBLISHED';
   const next: GauntletPullRecord = {
     ...record,
     projectId: owner.projectId,
@@ -336,7 +371,20 @@ export async function evaluateGauntletPull(
   };
   await store.savePull(next);
   if (next.publishState !== 'PENDING') return { pullNumber: next.pullNumber, status: next.status, publishState: next.publishState };
-  return publishGauntletCheck(store, gate, owner, next, quest ? `${appUrl.replace(/\/$/, '')}/projects/${quest.projectSlug}/tasks/${quest.taskId}` : null, verdict);
+  // Update the run we wrote for this commit; with no stored id, adopt our run GitHub already shows, so a
+  // lost row or a restart does not add a second one. A re-run is the one case that writes a new run.
+  const existingCheckRunId = rerun ? null : next.checkRunSha === facts.headSha ? next.checkRunId : facts.ownCheckRunId;
+  const outcome = await publishGauntletCheck(
+    store,
+    gate,
+    owner,
+    next,
+    existingCheckRunId,
+    quest ? `${appUrl.replace(/\/$/, '')}/projects/${quest.projectSlug}/tasks/${quest.taskId}` : null,
+    verdict,
+  );
+  if (rerun && outcome.publishState === 'PUBLISHED') await store.clearRerun(record.providerRepositoryId, record.pullNumber, record.rerunRequestedAt!);
+  return outcome;
 }
 
 async function publishGauntletCheck(
@@ -344,6 +392,7 @@ async function publishGauntletCheck(
   gate: PullRequestGatePort,
   connection: ProjectRepositoryConnection,
   record: GauntletPullRecord,
+  existingCheckRunId: string | null,
   questUrl: string | null,
   verdict: GauntletVerdict,
 ): Promise<GauntletOutcome> {
@@ -352,7 +401,7 @@ async function publishGauntletCheck(
     const { checkRunId } = await gate.publishCheck(repositoryRef(connection), {
       name: GAUNTLET_CHECK_NAME,
       headSha: record.headSha,
-      existingCheckRunId: record.checkRunSha === record.headSha ? record.checkRunId : null,
+      existingCheckRunId,
       status: verdict.status === 'PENDING' ? 'in_progress' : 'completed',
       conclusion: verdict.status === 'PENDING' ? null : verdict.status === 'PASSED' ? 'success' : 'failure',
       ...output,
@@ -384,33 +433,67 @@ export async function handleGauntletTrigger(
   }
   const outcomes: GauntletOutcome[] = [];
   for (const [number, existing] of targets) {
-    let record = existing;
-    if (!record) {
+    if (!existing) {
       // Only a pull request event can introduce a pull request, and only when it names a quest.
       if (!trigger.link || !trigger.headSha) continue;
       if (parseQuestLink({ branch: trigger.link.headRef, body: trigger.link.body }).kind === 'none') continue;
-      record = stubRecord(connections[0]!, number, trigger.headSha, now());
-    } else {
-      record = { ...record, requestedAt: now(), updatedAt: now() };
     }
-    await store.savePull(record);
-    outcomes.push(await evaluateGauntletPull(store, gate, connections, record, appUrl));
+    const at = now();
+    await store.requestPull(existing ?? stubRecord(connections[0]!, number, trigger.headSha!, at), at, trigger.rerun);
+    const outcome = await runPull(store, gate, trigger.providerRepositoryId, number, appUrl);
+    outcomes.push(outcome ?? { pullNumber: number, status: existing?.status ?? null, publishState: existing?.publishState ?? 'NONE', deferred: true });
   }
   return outcomes;
 }
 
-/** Finishes evaluations and publications a crash or provider outage left behind. */
+/**
+ * Judges one pull request under its lease. Returns null when another worker holds it: that worker sees
+ * the request on the row and runs again. A request that arrives during a pass gets one more pass here.
+ */
+async function runPull(
+  store: GauntletStore,
+  gate: PullRequestGatePort,
+  providerRepositoryId: string,
+  pullNumber: number,
+  appUrl: string,
+): Promise<GauntletOutcome | null> {
+  const holder = createId('gls');
+  let outcome: GauntletOutcome | null = null;
+  for (let pass = 0; pass < MAX_PASSES; pass++) {
+    const startedAt = now();
+    const record = await store.acquirePull(providerRepositoryId, pullNumber, holder, startedAt, GAUNTLET_LEASE_MS);
+    if (!record) return outcome;
+    let after: GauntletPullRecord | null;
+    try {
+      const connections = await store.connections(providerRepositoryId);
+      if (connections.length > 0) outcome = await evaluateGauntletPull(store, gate, connections, record, appUrl);
+    } finally {
+      after = await store.releasePull(providerRepositoryId, pullNumber, holder);
+    }
+    const newerRequest = after !== null && after.requestedAt > startedAt;
+    const newerRerun = after !== null && after.rerunRequestedAt !== null && after.rerunRequestedAt !== record.rerunRequestedAt;
+    if (!newerRequest && !newerRerun) break;
+  }
+  return outcome;
+}
+
+/** Finishes evaluations, publications and re-runs a crash, an outage or a busy row left behind. */
 export async function reconcileGauntlet(store: GauntletStore, gate: PullRequestGatePort, appUrl: string, limit = 25): Promise<GauntletOutcome[]> {
   const outcomes: GauntletOutcome[] = [];
-  for (const record of await store.unfinishedPulls(limit)) {
-    const connections = await store.connections(record.providerRepositoryId);
-    if (connections.length === 0) continue;
-    outcomes.push(await evaluateGauntletPull(store, gate, connections, record, appUrl));
+  for (const record of await store.unfinishedPulls(limit, now())) {
+    const outcome = await runPull(store, gate, record.providerRepositoryId, record.pullNumber, appUrl);
+    if (outcome) outcomes.push(outcome);
   }
   return outcomes;
 }
 
 export function isUnfinishedPull(record: GauntletPullRecord): boolean {
   if (record.pullState !== 'open') return false;
-  return record.evaluatedAt === null || record.evaluatedAt < record.requestedAt || record.publishState === 'PENDING' || record.publishState === 'FAILED';
+  return (
+    record.evaluatedAt === null ||
+    record.evaluatedAt < record.requestedAt ||
+    record.publishState === 'PENDING' ||
+    record.publishState === 'FAILED' ||
+    (record.rerunRequestedAt ?? null) !== null
+  );
 }
