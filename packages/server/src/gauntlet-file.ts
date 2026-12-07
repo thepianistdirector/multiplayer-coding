@@ -36,7 +36,7 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
     db.gauntletPulls.find((item) => item.provider === 'github' && item.providerRepositoryId === providerRepositoryId && item.pullNumber === pullNumber);
   const read = (providerRepositoryId: string, pullNumber: number) => {
     const found = row(providerRepositoryId, pullNumber);
-    return found ? { ...structuredClone(found), rerunRequestedAt: found.rerunRequestedAt ?? null } : null;
+    return found ? { ...structuredClone(found), rerunSeq: found.rerunSeq ?? null } : null;
   };
   return {
     async connections(providerRepositoryId) {
@@ -70,12 +70,13 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
     async findPullsByHead(providerRepositoryId, headSha) {
       return db.gauntletPulls.filter((item) => item.providerRepositoryId === providerRepositoryId && item.headSha === headSha).map((item) => structuredClone(item));
     },
-    async savePull(record, clearRerunUpTo = null) {
+    async savePull(record, { holder, clearRerunUpTo = null } = {}) {
+      if (holder !== undefined && held.get(pullKey(record.providerRepositoryId, record.pullNumber))?.holder !== holder) return false;
       const index = db.gauntletPulls.findIndex((item) => item.provider === record.provider && item.providerRepositoryId === record.providerRepositoryId && item.pullNumber === record.pullNumber);
       const copy = structuredClone(record);
       if (index === -1) {
-        db.gauntletPulls.push({ ...copy, rerunRequestedAt: null });
-        return;
+        db.gauntletPulls.push({ ...copy, rerunSeq: null });
+        return true;
       }
       const current = db.gauntletPulls[index]!;
       db.gauntletPulls[index] = {
@@ -86,22 +87,23 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
         requestedAt: Math.max(current.requestedAt, copy.requestedAt),
         requestSeq: current.requestSeq,
         evaluatedSeq: Math.max(current.evaluatedSeq, copy.evaluatedSeq),
-        rerunRequestedAt:
-          clearRerunUpTo !== null && current.rerunRequestedAt !== null && current.rerunRequestedAt !== undefined && current.rerunRequestedAt <= clearRerunUpTo
+        rerunSeq:
+          clearRerunUpTo !== null && current.rerunSeq !== null && current.rerunSeq !== undefined && current.rerunSeq <= clearRerunUpTo
             ? null
-            : (current.rerunRequestedAt ?? null),
+            : (current.rerunSeq ?? null),
       };
+      return true;
     },
     async requestPull(stub, at, rerun) {
       const current = row(stub.providerRepositoryId, stub.pullNumber);
       if (!current) {
-        db.gauntletPulls.push({ ...structuredClone(stub), requestedAt: at, requestSeq: 1, evaluatedSeq: 0, updatedAt: Math.max(stub.updatedAt, at), rerunRequestedAt: rerun ? at : null });
+        db.gauntletPulls.push({ ...structuredClone(stub), requestedAt: at, requestSeq: 1, evaluatedSeq: 0, updatedAt: Math.max(stub.updatedAt, at), rerunSeq: rerun ? 1 : null });
         return;
       }
       current.requestedAt = Math.max(current.requestedAt, at);
       current.requestSeq += 1;
       current.updatedAt = Math.max(current.updatedAt, at);
-      if (rerun) current.rerunRequestedAt = Math.max(current.rerunRequestedAt ?? 0, at);
+      if (rerun) current.rerunSeq = current.requestSeq;
     },
     async acquirePull(providerRepositoryId, pullNumber, holder, at, leaseMs) {
       if (!row(providerRepositoryId, pullNumber)) return null;
@@ -127,7 +129,7 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
         .filter((item) => isUnfinishedPull(item) && !((held.get(pullKey(item.providerRepositoryId, item.pullNumber))?.until ?? 0) > at))
         .sort((a, b) => a.updatedAt - b.updatedAt)
         .slice(0, limit)
-        .map((item) => ({ ...structuredClone(item), rerunRequestedAt: item.rerunRequestedAt ?? null }));
+        .map((item) => ({ ...structuredClone(item), rerunSeq: item.rerunSeq ?? null }));
     },
   };
 }

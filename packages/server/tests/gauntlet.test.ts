@@ -331,14 +331,21 @@ describe('Gauntlet v0 across storage backends', () => {
     const stale = (await rows.findPull(REPO, 7))!;
     const later = stale.requestedAt + 5_000;
     await rows.requestPull(stale, later, true);
-    await rows.savePull({ ...stale, title: 'Saved by a slower pass', rerunRequestedAt: null });
+    expect(await rows.savePull({ ...stale, title: 'Saved by a slower pass', rerunSeq: null })).toBe(true);
     const row = (await rows.findPull(REPO, 7))!;
-    expect(row).toMatchObject({ title: 'Saved by a slower pass', requestedAt: later, rerunRequestedAt: later });
-    // Only the write that records a run started after the request clears it, and a newer request survives.
-    await rows.savePull(row, later - 1);
-    expect((await rows.findPull(REPO, 7))!.rerunRequestedAt).toBe(later);
-    await rows.savePull(row, later);
-    expect((await rows.findPull(REPO, 7))!.rerunRequestedAt).toBeNull();
+    const rerunSeq = stale.requestSeq + 1;
+    expect(row).toMatchObject({ title: 'Saved by a slower pass', requestedAt: later, requestSeq: rerunSeq, rerunSeq });
+    // Only the write whose pass started after the re-run request clears it; a newer request survives.
+    await rows.savePull(row, { clearRerunUpTo: rerunSeq - 1 });
+    expect((await rows.findPull(REPO, 7))!.rerunSeq).toBe(rerunSeq);
+    await rows.savePull(row, { clearRerunUpTo: rerunSeq });
+    expect((await rows.findPull(REPO, 7))!.rerunSeq).toBeNull();
+    // A worker that no longer holds the row writes nothing.
+    const at = Date.now();
+    await rows.acquirePull(REPO, 7, 'gls_owner', at, GAUNTLET_LEASE_MS);
+    expect(await rows.savePull({ ...row, title: 'From a stale worker' }, { holder: 'gls_stale' })).toBe(false);
+    expect(await rows.savePull({ ...row, title: 'From the owner' }, { holder: 'gls_owner' })).toBe(true);
+    expect((await rows.findPull(REPO, 7))!.title).toBe('From the owner');
   });
 
   it('writes a new check run when a maintainer presses Re-run, even with nothing changed', async () => {
@@ -542,7 +549,7 @@ describe('Gauntlet v0 across storage backends', () => {
       ['2', null],
       ['2', '2'],
     ]);
-    expect((await store().findPull(REPO, 7))!).toMatchObject({ checkRunId: '2', rerunRequestedAt: null });
+    expect((await store().findPull(REPO, 7))!).toMatchObject({ checkRunId: '2', rerunSeq: null });
     expect(await app.reconcileGauntlet()).toEqual([]);
   });
 
@@ -585,5 +592,91 @@ describe('Gauntlet v0 across storage backends', () => {
     await vi.waitFor(() => expect(reads.waiting()).toBe(4));
     reads.release(3);
     expect(await reconciled).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+  });
+  /** Blocks each check-run write before it reaches GitHub until the test releases it. */
+  function stepPublishes() {
+    const gates: Array<() => void> = [];
+    const publish = gate.publishCheck.bind(gate);
+    gate.publishCheck = async (...args) => {
+      await new Promise<void>((resolve) => gates.push(resolve));
+      return publish(...args);
+    };
+    return { waiting: () => gates.length, release: (index: number) => gates[index]!() };
+  }
+
+  it('never records the write of a worker that lost its lease while publishing', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const writes = stepPublishes();
+    const stalled = deliver('pull_request', pullEvent(facts));
+    await vi.waitFor(() => expect(writes.waiting()).toBe(1));
+    const rows = store();
+    expect(await rows.acquirePull(REPO, 7, 'gls_successor', Date.now() + GAUNTLET_LEASE_MS + 1, GAUNTLET_LEASE_MS)).not.toBeNull();
+    writes.release(0);
+    expect((await stalled).gauntlet).toEqual([{ pullNumber: 7, status: null, publishState: 'NONE', deferred: true }]);
+    // The successor's view of the row is untouched: still PENDING, no run id from the stale worker.
+    expect((await rows.findPull(REPO, 7))!).toMatchObject({ publishState: 'PENDING', checkRunId: null });
+  });
+
+  it('answers a second re-run pressed while the first one is being written', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const writes = stepPublishes();
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    const first = deliver('check_run', rerun);
+    await vi.waitFor(() => expect(writes.waiting()).toBe(1));
+    // The second press comes from an instance whose clock is behind.
+    const rows = store();
+    await rows.requestPull((await rows.findPull(REPO, 7))!, 1, true);
+    writes.release(0);
+    await vi.waitFor(() => expect(writes.waiting()).toBe(2));
+    writes.release(1);
+    expect((await first).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId])).toEqual([
+      ['1', null],
+      ['2', null],
+      ['3', null],
+    ]);
+    expect((await rows.findPull(REPO, 7))!.rerunSeq).toBeNull();
+  });
+
+  it('adopts a re-run write whose answer was lost after the pull request moved to a new head', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    // A new commit lands; the re-run pressed on the old head's run is judged on the new head.
+    gate.putPullRequest(pull({ headSha: HEAD_B }));
+    const publish = gate.publishCheck.bind(gate);
+    let loseAnswer = true;
+    gate.publishCheck = async (...args) => {
+      const result = await publish(...args);
+      if (loseAnswer) {
+        loseAnswer = false;
+        throw new Error('socket hang up');
+      }
+      return result;
+    };
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    expect((await deliver('check_run', rerun)).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'FAILED' }]);
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId, run.headSha])).toEqual([
+      ['1', null, HEAD_A],
+      ['2', null, HEAD_B],
+      ['2', '2', HEAD_B],
+    ]);
+  });
+
+  it('answers a reopen recorded while the last pass saw the pull request closed', async () => {
+    const closed = pull({ state: 'closed' });
+    gate.putPullRequest(closed);
+    await deliver('pull_request', pullEvent(pull()));
+    expect((await store().findPull(REPO, 7))!.pullState).toBe('closed');
+    // The reopen delivery found the row busy and only recorded its request.
+    gate.putPullRequest(pull());
+    const rows = store();
+    await rows.requestPull((await rows.findPull(REPO, 7))!, Date.now(), false);
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect((await rows.findPull(REPO, 7))!.pullState).toBe('open');
   });
 });
