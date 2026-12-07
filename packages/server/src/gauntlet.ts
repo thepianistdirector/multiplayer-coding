@@ -84,7 +84,6 @@ export interface GauntletPullRecord {
   publishState: GauntletPublishState;
   publishError: string | null;
   publishedAt: number | null;
-  /** A maintainer asked for a re-run at this time and no new check run has been written since. */
   /** A maintainer asked for a re-run as request number `rerunSeq` (a requestSeq value), and no new run answers it yet. */
   rerunSeq: number | null;
   /**
