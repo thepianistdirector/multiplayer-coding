@@ -70,7 +70,7 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
     async findPullsByHead(providerRepositoryId, headSha) {
       return db.gauntletPulls.filter((item) => item.providerRepositoryId === providerRepositoryId && item.headSha === headSha).map((item) => structuredClone(item));
     },
-    async savePull(record) {
+    async savePull(record, clearRerunUpTo = null) {
       const index = db.gauntletPulls.findIndex((item) => item.provider === record.provider && item.providerRepositoryId === record.providerRepositoryId && item.pullNumber === record.pullNumber);
       const copy = structuredClone(record);
       if (index === -1) {
@@ -84,7 +84,10 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
         createdAt: current.createdAt,
         // A request recorded while this result was computed must survive it.
         requestedAt: Math.max(current.requestedAt, copy.requestedAt),
-        rerunRequestedAt: current.rerunRequestedAt ?? null,
+        rerunRequestedAt:
+          clearRerunUpTo !== null && current.rerunRequestedAt !== null && current.rerunRequestedAt !== undefined && current.rerunRequestedAt <= clearRerunUpTo
+            ? null
+            : (current.rerunRequestedAt ?? null),
       };
     },
     async requestPull(stub, at, rerun) {
@@ -110,9 +113,11 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
       if (held.get(key)?.holder === holder) held.delete(key);
       return read(providerRepositoryId, pullNumber);
     },
-    async clearRerun(providerRepositoryId, pullNumber, upTo) {
-      const current = row(providerRepositoryId, pullNumber);
-      if (current && current.rerunRequestedAt !== null && current.rerunRequestedAt !== undefined && current.rerunRequestedAt <= upTo) current.rerunRequestedAt = null;
+    async renewPull(providerRepositoryId, pullNumber, holder, at, leaseMs) {
+      const key = pullKey(providerRepositoryId, pullNumber);
+      if (held.get(key)?.holder !== holder) return false;
+      held.set(key, { holder, until: at + leaseMs });
+      return true;
     },
     async unfinishedPulls(limit, at) {
       return db.gauntletPulls

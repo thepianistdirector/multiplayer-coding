@@ -6,6 +6,7 @@ import {
   createGitHubAppClient,
   createGitHubPullRequestGate,
   createMockPullRequestGate,
+  gateCheckExternalId,
   gateTriggerFromWebhook,
   type GitHubHttpRequest,
   type GitHubHttpResponse,
@@ -35,7 +36,7 @@ const pull = {
   base: { ref: 'main', sha: 'b'.repeat(40) },
 };
 const OWN_APP = 1;
-const checkRun = (id: number, name: string, status = 'completed', conclusion: string | null = 'success', appId: number | null = null) => ({
+const checkRun = (id: number, name: string, status = 'completed', conclusion: string | null = 'success', appId: number | null = null, externalId: string | null = null) => ({
   id,
   node_id: `CR_${id}`,
   name,
@@ -45,6 +46,7 @@ const checkRun = (id: number, name: string, status = 'completed', conclusion: st
   started_at: null,
   completed_at: null,
   ...(appId === null ? {} : { app: { id: appId, slug: `app-${appId}` } }),
+  external_id: externalId,
 });
 
 function queued(...responses: GitHubHttpResponse[]) {
@@ -163,11 +165,20 @@ describe('live pull request gate', () => {
       );
       return createGitHubPullRequestGate(fake.client, ownAppId).readPullRequest(repo, 3, OWN);
     };
-    const runs = [checkRun(10, OWN, 'completed', 'failure', OWN_APP), checkRun(12, OWN, 'completed', 'failure', OWN_APP), checkRun(14, OWN, 'completed', 'success', 999), checkRun(16, 'test', 'completed', 'success', OWN_APP)];
+    const mine = gateCheckExternalId('42', 3);
+    expect(mine).toBe('github:42#3');
+    const runs = [
+      checkRun(10, OWN, 'completed', 'failure', OWN_APP, mine),
+      checkRun(12, OWN, 'completed', 'failure', OWN_APP, mine),
+      // Another pull request on the same head commit, another App, and CI.
+      checkRun(13, OWN, 'completed', 'success', OWN_APP, gateCheckExternalId('42', 4)),
+      checkRun(14, OWN, 'completed', 'success', 999, mine),
+      checkRun(16, 'test', 'completed', 'success', OWN_APP, mine),
+    ];
     expect((await read(runs, OWN_APP)).ownCheckRunId).toBe('12');
     // Without the App id nothing is adopted, so a same-named run of another App is never written to.
     expect((await read(runs, null)).ownCheckRunId).toBeNull();
-    expect((await read([checkRun(14, OWN, 'completed', 'success', 999)], OWN_APP)).ownCheckRunId).toBeNull();
+    expect((await read([checkRun(13, OWN, 'completed', 'success', OWN_APP, gateCheckExternalId('42', 4)), checkRun(14, OWN, 'completed', 'success', 999, mine)], OWN_APP)).ownCheckRunId).toBeNull();
   });
 
   it('creates a check run once, then updates the same run for that commit', async () => {
@@ -235,7 +246,7 @@ describe('mock pull request gate', () => {
     expect((await gate.readPullRequest(repo, 3, OWN)).checks.map((check) => check.name)).toEqual(['test']);
     await expect(gate.readPullRequest(repo, 4, OWN)).rejects.toThrow(/not found/);
     gate.failNext.publish = new Error('GitHub is down');
-    const publication = { name: OWN, headSha: HEAD, existingCheckRunId: null, status: 'completed' as const, conclusion: 'success' as const, title: 't', summary: 's', text: '', detailsUrl: null, externalId: 'x' };
+    const publication = { name: OWN, headSha: HEAD, existingCheckRunId: null, status: 'completed' as const, conclusion: 'success' as const, title: 't', summary: 's', text: '', detailsUrl: null, externalId: gateCheckExternalId('42', 3) };
     await expect(gate.publishCheck(repo, publication)).rejects.toThrow('GitHub is down');
     expect(await gate.publishCheck(repo, publication)).toEqual({ checkRunId: '1' });
     expect(await gate.publishCheck(repo, { ...publication, existingCheckRunId: '1' })).toEqual({ checkRunId: '1' });

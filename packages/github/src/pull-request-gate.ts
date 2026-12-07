@@ -44,9 +44,10 @@ export interface PullRequestFacts {
   /** Check runs and commit statuses on the head commit, the Gauntlet's own excluded. */
   checks: PullRequestCheckFact[];
   /**
-   * The Gauntlet's own latest check run on the head commit, when the provider can prove it is ours.
-   * Lets a verdict update that run instead of adding another when no run id is stored (a lost row,
-   * a restart, or two deliveries racing).
+   * The Gauntlet's own latest check run for this pull request on the head commit: written by this App
+   * and carrying this pull request's `gateCheckExternalId`. Lets a verdict update that run instead of
+   * adding another when no run id is stored (a lost row or a restart). Two pull requests can share a
+   * head commit, so the external id, not the commit, decides which run belongs to which.
    */
   ownCheckRunId: string | null;
 }
@@ -82,6 +83,11 @@ export interface GateWebhookTrigger {
   link: { headRef: string; body: string } | null;
   /** A maintainer pressed Re-run on the Gauntlet's check (or Re-run all checks): write a new check run even if nothing changed. */
   rerun: boolean;
+}
+
+/** The stable id a Gauntlet check run carries, one per pull request, so its run can be found again. */
+export function gateCheckExternalId(providerRepositoryId: string, number: number): string {
+  return `github:${providerRepositoryId}#${number}`;
 }
 
 const PULL_ACTIONS = new Set(['opened', 'reopened', 'synchronize', 'edited', 'ready_for_review', 'converted_to_draft', 'closed']);
@@ -145,9 +151,9 @@ export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheck
   return null;
 }
 
-function latestOwnRun(runs: readonly GitHubCheckRun[], ownCheckName: string, ownAppId: number | null): string | null {
+function latestOwnRun(runs: readonly GitHubCheckRun[], ownCheckName: string, ownAppId: number | null, externalId: string): string | null {
   if (ownAppId === null) return null;
-  const own = runs.filter((run) => run.name === ownCheckName && run.appId === ownAppId);
+  const own = runs.filter((run) => run.name === ownCheckName && run.appId === ownAppId && run.externalId === externalId);
   if (own.length === 0) return null;
   return String(own.reduce((latest, run) => (run.id > latest.id ? run : latest)).id);
 }
@@ -184,7 +190,7 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
         author: pull.author ? { providerUserId: String(pull.author.id), login: pull.author.login } : null,
         files: files.map((file) => ({ path: file.filename, previousPath: file.previousFilename, additions: file.additions, deletions: file.deletions })),
         filesTruncated: truncated,
-        ownCheckRunId: latestOwnRun(runs, ownCheckName, ownAppId),
+        ownCheckRunId: latestOwnRun(runs, ownCheckName, ownAppId, gateCheckExternalId(repository.providerRepositoryId, pull.number)),
         checks: [
           ...runs.filter((run) => run.name !== ownCheckName).map((run) => ({ name: run.name, status: run.status, conclusion: run.conclusion })),
           ...combined.statuses
@@ -250,7 +256,8 @@ export function createMockPullRequestGate(): MockPullRequestGate {
       const copy = structuredClone(facts);
       copy.checks = copy.checks.filter((check) => check.name !== ownCheckName);
       // Like GitHub, the mock knows which runs it wrote on the head commit.
-      const own = gate.published.filter((run) => run.providerRepositoryId === repository.providerRepositoryId && run.headSha === copy.headSha && run.name === ownCheckName);
+      const externalId = gateCheckExternalId(repository.providerRepositoryId, number);
+      const own = gate.published.filter((run) => run.providerRepositoryId === repository.providerRepositoryId && run.headSha === copy.headSha && run.name === ownCheckName && run.externalId === externalId);
       copy.ownCheckRunId = own.length > 0 ? String(Math.max(...own.map((run) => Number(run.checkRunId)))) : null;
       return copy;
     },

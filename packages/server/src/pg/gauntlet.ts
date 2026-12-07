@@ -115,7 +115,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
         const result = await tx.query(`SELECT ${READ_COLUMNS} FROM gauntlet_pulls WHERE provider = 'github' AND provider_repository_id = $1 AND head_sha = $2 ORDER BY pull_number`, [providerRepositoryId, headSha]);
         return result.rows.map((row) => mapPull(row as Record<string, unknown>));
       }),
-    savePull: (record) =>
+    savePull: (record, clearRerunUpTo = null) =>
       service(async (tx) => {
         await tx.query(
           `INSERT INTO gauntlet_pulls (${PULL_COLUMNS})
@@ -129,7 +129,9 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
              evaluated_sha = EXCLUDED.evaluated_sha, requested_at = GREATEST(gauntlet_pulls.requested_at, EXCLUDED.requested_at), evaluated_at = EXCLUDED.evaluated_at,
              evaluation_error = EXCLUDED.evaluation_error, check_run_id = EXCLUDED.check_run_id, check_run_sha = EXCLUDED.check_run_sha,
              publish_state = EXCLUDED.publish_state, publish_error = EXCLUDED.publish_error, published_at = EXCLUDED.published_at,
-             updated_at = EXCLUDED.updated_at`,
+             updated_at = EXCLUDED.updated_at,
+             rerun_requested_at = CASE WHEN $30::bigint IS NOT NULL AND gauntlet_pulls.rerun_requested_at <= $30::bigint
+               THEN NULL ELSE gauntlet_pulls.rerun_requested_at END`,
           [
             record.id,
             record.providerRepositoryId,
@@ -160,6 +162,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
             record.publishedAt,
             record.createdAt,
             record.updatedAt,
+            clearRerunUpTo,
           ],
         );
       }),
@@ -217,13 +220,13 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
         const result = await tx.query(`SELECT ${READ_COLUMNS} FROM gauntlet_pulls WHERE ${PULL_KEY}`, [providerRepositoryId, pullNumber]);
         return result.rows[0] ? mapPull(result.rows[0] as Record<string, unknown>) : null;
       }),
-    clearRerun: (providerRepositoryId, pullNumber, upTo) =>
+    renewPull: (providerRepositoryId, pullNumber, holder, at, leaseMs) =>
       service(async (tx) => {
-        await tx.query(`UPDATE gauntlet_pulls SET rerun_requested_at = NULL WHERE ${PULL_KEY} AND rerun_requested_at <= $3`, [
-          providerRepositoryId,
-          pullNumber,
-          upTo,
-        ]);
+        const result = await tx.query(
+          `UPDATE gauntlet_pulls SET lease_until = $4::bigint + $5::bigint WHERE ${PULL_KEY} AND lease_holder = $3 RETURNING 1`,
+          [providerRepositoryId, pullNumber, holder, at, leaseMs],
+        );
+        return (result.rowCount ?? 0) > 0;
       }),
     unfinishedPulls: (limit, at) =>
       service(async (tx) => {

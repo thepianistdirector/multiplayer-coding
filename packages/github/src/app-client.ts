@@ -116,6 +116,8 @@ export interface GitHubCheckRun {
   completedAt: string | null;
   /** The GitHub App that owns the run, when GitHub reports it. */
   appId: number | null;
+  /** The id the writing App attached to the run. */
+  externalId: string | null;
 }
 
 export interface GitHubCommitStatus {
@@ -423,6 +425,7 @@ function checkRun(value: unknown): GitHubCheckRun {
     startedAt: nullableText(item.started_at, 'check run started at'),
     completedAt: nullableText(item.completed_at, 'check run completed at'),
     appId: checkRunAppId(item.app),
+    externalId: typeof item.external_id === 'string' && item.external_id !== '' ? item.external_id : null,
   };
 }
 

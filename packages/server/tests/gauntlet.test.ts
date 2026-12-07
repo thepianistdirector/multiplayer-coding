@@ -334,9 +334,10 @@ describe('Gauntlet v0 across storage backends', () => {
     await rows.savePull({ ...stale, title: 'Saved by a slower pass', rerunRequestedAt: null });
     const row = (await rows.findPull(REPO, 7))!;
     expect(row).toMatchObject({ title: 'Saved by a slower pass', requestedAt: later, rerunRequestedAt: later });
-    await rows.clearRerun(REPO, 7, later - 1);
+    // Only the write that records a run started after the request clears it, and a newer request survives.
+    await rows.savePull(row, later - 1);
     expect((await rows.findPull(REPO, 7))!.rerunRequestedAt).toBe(later);
-    await rows.clearRerun(REPO, 7, later);
+    await rows.savePull(row, later);
     expect((await rows.findPull(REPO, 7))!.rerunRequestedAt).toBeNull();
   });
 
@@ -476,5 +477,93 @@ describe('Gauntlet v0 across storage backends', () => {
       { pullNumber: 9, status: 'PASSED', publishState: 'PUBLISHED' },
     ]);
     expect(gate.published).toHaveLength(writes);
+  });
+  /** Blocks each provider read after it fetched its facts until the test releases that read. */
+  function stepReads() {
+    const gates: Array<() => void> = [];
+    const read = gate.readPullRequest.bind(gate);
+    gate.readPullRequest = async (...args) => {
+      const facts = await read(...args);
+      await new Promise<void>((resolve) => gates.push(resolve));
+      return facts;
+    };
+    return { waiting: () => gates.length, release: (index: number) => gates[index]!() };
+  }
+
+  it('writes nothing from a worker whose lease another worker took over', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const reads = stepReads();
+    const stalled = deliver('pull_request', pullEvent(facts));
+    await vi.waitFor(() => expect(reads.waiting()).toBe(1));
+    // The stalled worker outlived its lease and another one took the row.
+    const rows = store();
+    const takeover = Date.now() + GAUNTLET_LEASE_MS + 1;
+    expect(await rows.acquirePull(REPO, 7, 'gls_successor', takeover, GAUNTLET_LEASE_MS)).not.toBeNull();
+    reads.release(0);
+    expect((await stalled).gauntlet).toEqual([{ pullNumber: 7, status: null, publishState: 'NONE', deferred: true }]);
+    expect(gate.published).toEqual([]);
+    expect((await rows.findPull(REPO, 7))!).toMatchObject({ evaluatedAt: null, publishState: 'NONE' });
+  });
+
+  it('never adopts the run of another pull request on the same head commit', async () => {
+    const first = pull();
+    gate.putPullRequest(first);
+    await deliver('pull_request', pullEvent(first));
+    // A second pull request from the same commit into another base branch.
+    const second = pull({ number: 8, htmlUrl: 'https://github.com/fixture/project/pull/8' });
+    gate.putPullRequest(second);
+    await deliver('pull_request', pullEvent(second));
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId, run.externalId])).toEqual([
+      ['1', null, `github:${REPO}#7`],
+      ['2', null, `github:${REPO}#8`],
+    ]);
+  });
+
+  it('adopts a re-run whose write reached GitHub but whose answer was lost, instead of writing it twice', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const publish = gate.publishCheck.bind(gate);
+    let loseAnswer = true;
+    gate.publishCheck = async (...args) => {
+      const result = await publish(...args);
+      if (loseAnswer) {
+        loseAnswer = false;
+        throw new Error('socket hang up');
+      }
+      return result;
+    };
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    expect((await deliver('check_run', rerun)).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'FAILED' }]);
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId])).toEqual([
+      ['1', null],
+      ['2', null],
+      ['2', '2'],
+    ]);
+    expect((await store().findPull(REPO, 7))!).toMatchObject({ checkRunId: '2', rerunRequestedAt: null });
+    expect(await app.reconcileGauntlet()).toEqual([]);
+  });
+
+  it('leaves a request that arrived during the last allowed pass for reconcile', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const reads = stepReads();
+    const holder = deliver('pull_request', pullEvent(facts));
+    // Every pass is overtaken by a newer delivery while it reads, up to the pass cap.
+    for (let pass = 0; pass < 3; pass++) {
+      await vi.waitFor(() => expect(reads.waiting()).toBe(pass + 1));
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      expect((await deliver('pull_request', pullEvent(facts, 'edited'))).gauntlet[0]).toMatchObject({ deferred: true });
+      reads.release(pass);
+    }
+    await holder;
+    const row = (await store().findPull(REPO, 7))!;
+    expect(row.evaluatedAt! < row.requestedAt).toBe(true);
+    const reconciled = app.reconcileGauntlet();
+    await vi.waitFor(() => expect(reads.waiting()).toBe(4));
+    reads.release(3);
+    expect(await reconciled).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
   });
 });
