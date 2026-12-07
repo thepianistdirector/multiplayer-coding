@@ -2,6 +2,17 @@
 
 Append-only learnings from working sessions: wins, mistakes and decisions with their why. Newest first.
 
+## 2026-12-07 (evening, UTC 18:36–19:25) · Live Gauntlet re-test on `f9485f8`
+
+Lucas's browser agent re-ran the test against the fixed code (evidence: `~/Downloads/gauntlet-retest/`: screenshots A2, A3, F1–F4, E1–E9, `deliveries.csv`, `bodies.txt`, `times.txt`). No new PRs; GitHub state read back by me through the read-only API.
+- **PART A (real connect flow):** repo connected 18:36:39 UTC; the watcher reseeded at 18:36:54 (every quest now carries the connection's `repositoryId`) and restarted the server with `GAUNTLET_FAULT_PUBLISH_FAILURES=2`. The quest page showed "Gauntlet live: pass".
+- **Fault, LIVE VERIFIED:** redelivering PR #1's `opened` (`cad58306…`) returned 200 with `publishState FAILED` in both `gauntlet` and `reconciled`, and GitHub kept the old run `146686593700`. Redelivering the ping (`61e33886…`) returned `reconciled … PUBLISHED` and GitHub showed the new run `146907856874` with every rule passing except CI.
+- **Quest lookup, Claim, Fence, Size, Link: LIVE VERIFIED.** All 8 `opened` redeliveries returned 200. #3 bounced on Claim only ("claimed by Alice Builder"), #5 on Size only (10 > 5), #7 on the Link conflict with Claim and Fence skipped, #4 on Fence (`docs/notes.md`), #8 produced no check. #1, #2 and #6 ended success.
+- **Duplicates fixed, LIVE VERIFIED:** own runs per head went from 14,1,1,1,1,2,4,0,6 to 15,2,2,2,2,3,5,0,7: exactly one new run per quest PR (the old runs carry the pre-fix `external_id`, so none was adopted), and each later event updated that run in place (#1, #3, #5 and #6 picked up CI success with no new run). 54 deliveries from 19:06 to 19:25, all 2xx, at most 2 `check_run` deliveries in any 5 s window. Local rows: every PR `PUBLISHED`, `evaluated_seq = request_seq`, no lease held, no server errors.
+- **Not verified live:** (1) the Re-run button (D1): on a passing check GitHub shows only "Re-run all checks", not a per-check button, so the agent skipped it. A failing Tanduna run (#3) should show a per-check Re-run. (2) The final CI state of #4, #7 and #9: GitHub Actions returned "Startup failure" ("An unexpected error has occurred") on repeated re-runs. A run that never starts creates no check run, so those PRs still show the old billing-locked CI failure.
+- **#6 "failed at startup" after a success is not a Gauntlet defect:** the attempt that failed at startup has no check run on the commit; the check-runs API lists only the successful `test` run (`146912495004`) and the old failure, so "CI pass" is the commit's real state.
+- **Learning:** GitHub's check UI offers a per-check Re-run only on failing checks; test the Re-run path on a bounced PR, or the plan needs "Re-run all checks" scoped to the App's suite.
+
 ## 2026-12-07 (late night) · First live Gauntlet run: diagnosis (fixes pending)
 
 The browser session opened PRs #1–#9 on `thepianistdirector/tanduna-gauntlet-sandbox` (evidence: `~/Downloads/gauntlet-evidence/`, 124 deliveries in `C1-deliveries.csv`). Read-only diagnosis, each claim with its source:
