@@ -87,6 +87,11 @@ export interface GauntletPullRecord {
   /** A maintainer asked for a re-run at this time and no new check run has been written since. */
   /** A maintainer asked for a re-run as request number `rerunSeq` (a requestSeq value), and no new run answers it yet. */
   rerunSeq: number | null;
+  /**
+   * The requestSeq of the last re-run write sent to GitHub whose result is not recorded yet. If its
+   * answer was lost and recovery adopts the run it created, only re-runs up to this one are answered.
+   */
+  rerunAttemptSeq: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -275,6 +280,7 @@ function stubRecord(connection: ProjectRepositoryConnection, pullNumber: number,
     publishError: null,
     publishedAt: null,
     rerunSeq: null,
+    rerunAttemptSeq: null,
     createdAt: at,
     updatedAt: at,
   };
@@ -372,8 +378,17 @@ export async function evaluateGauntletPull(
   });
 
   const at = now();
+  const stored = record.checkRunSha === facts.headSha ? record.checkRunId : null;
+  const latest = facts.ownCheckRunId;
+  // GitHub shows a newer run of ours than the stored one: a write whose answer was lost, a late write
+  // from a worker that lost its lease, or a lost row. That run is what readers see, so it is the one kept right.
+  const drifted = latest !== null && latest !== stored;
+  // A re-run writes a new run only while GitHub's latest run of ours is the stored one; otherwise the
+  // drifted run is the uncertain answer to an earlier re-run and is adopted instead of written twice.
+  const existingCheckRunId = rerun ? (drifted ? latest : null) : (latest ?? stored);
   // A re-run always writes: the maintainer asked GitHub for a new run and must see one.
-  const unchanged = !rerun && sameVerdict(record, verdict, facts.headSha) && record.publishState === 'PUBLISHED';
+  const unchanged = !rerun && !drifted && sameVerdict(record, verdict, facts.headSha) && record.publishState === 'PUBLISHED';
+  const createsRerun = rerun && existingCheckRunId === null;
   const next: GauntletPullRecord = {
     ...record,
     projectId: owner.projectId,
@@ -399,6 +414,8 @@ export async function evaluateGauntletPull(
     // A closed pull request keeps its last published check; nothing new is written to GitHub.
     publishState: unchanged || facts.state !== 'open' ? record.publishState : 'PENDING',
     publishError: unchanged ? record.publishError : null,
+    // Recorded before the provider write, so a crash or a lost answer still knows which re-run it served.
+    rerunAttemptSeq: createsRerun ? record.requestSeq : record.rerunAttemptSeq,
     updatedAt: at,
   };
   // A worker that outlived its lease must not write over the one that took the row.
@@ -406,13 +423,8 @@ export async function evaluateGauntletPull(
   if (next.publishState !== 'PENDING') return { pullNumber: next.pullNumber, status: next.status, publishState: next.publishState };
   // Renewed right before the provider write, so only that bounded call runs outside a fresh lease.
   if (!(await lease.renew())) return null;
-  const stored = next.checkRunSha === facts.headSha ? next.checkRunId : null;
-  // Update the run we wrote for this commit; with no stored id, adopt this pull request's run GitHub
-  // already shows, so a lost row or a restart does not add a second one. A re-run writes a new run only
-  // while GitHub's latest run of ours is the one we stored; anything else is a write whose answer was
-  // lost (or a row that was), and is adopted instead of written twice.
-  const latest = facts.ownCheckRunId;
-  const existingCheckRunId = rerun ? (latest !== null && latest !== stored ? latest : null) : (stored ?? latest);
+  // A new re-run run answers every re-run this pass knew of; an adopted one only the re-run it was written for.
+  const clearRerunUpTo = !rerun ? null : createsRerun ? record.requestSeq : (record.rerunAttemptSeq ?? record.requestSeq);
   return publishGauntletCheck(
     lease,
     store,
@@ -422,7 +434,7 @@ export async function evaluateGauntletPull(
     existingCheckRunId,
     quest ? `${appUrl.replace(/\/$/, '')}/projects/${quest.projectSlug}/tasks/${quest.taskId}` : null,
     verdict,
-    rerun ? record.requestSeq : null,
+    clearRerunUpTo,
   );
 }
 
@@ -449,7 +461,16 @@ async function publishGauntletCheck(
       detailsUrl: questUrl,
       externalId: gateCheckExternalId(record.providerRepositoryId, record.pullNumber),
     });
-    const published: GauntletPullRecord = { ...record, checkRunId, checkRunSha: record.headSha, publishState: 'PUBLISHED', publishError: null, publishedAt: now(), updatedAt: now() };
+    const published: GauntletPullRecord = {
+      ...record,
+      checkRunId,
+      checkRunSha: record.headSha,
+      publishState: 'PUBLISHED',
+      publishError: null,
+      publishedAt: now(),
+      rerunAttemptSeq: null,
+      updatedAt: now(),
+    };
     if (!(await store.savePull(published, { holder: lease.holder, clearRerunUpTo }))) return null;
     return { pullNumber: record.pullNumber, status: record.status, publishState: 'PUBLISHED' };
   } catch (error) {
@@ -516,7 +537,9 @@ async function runPull(
       after = await store.releasePull(providerRepositoryId, pullNumber, holder);
     }
     const newerRequest = after !== null && after.requestSeq > record.requestSeq;
-    const newerRerun = after !== null && after.rerunSeq !== null && after.rerunSeq !== record.rerunSeq;
+    // A re-run still pending after a pass that published (an adopted run answered only an earlier one)
+    // gets its pass now; after a failed write it waits for the next delivery.
+    const newerRerun = after !== null && after.rerunSeq !== null && (after.rerunSeq !== record.rerunSeq || outcome?.publishState === 'PUBLISHED');
     if (!newerRequest && !newerRerun) break;
   }
   return outcome;

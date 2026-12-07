@@ -679,4 +679,51 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
     expect((await rows.findPull(REPO, 7))!.pullState).toBe('open');
   });
+  it('repairs the run GitHub shows when a late write left a newer run than the stored one', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    // A worker that lost its lease mid-write lands a run with an old verdict after the successor finished.
+    await gate.publishCheck(
+      { installationId: 1, fullName: 'fixture/project', providerRepositoryId: REPO },
+      { ...gate.published[0]!, existingCheckRunId: null, conclusion: 'failure', title: 'Stale verdict' },
+    );
+    expect(gate.published.at(-1)!.checkRunId).toBe('2');
+    // Nothing changed in the pull request, yet the run readers see is repaired.
+    expect((await deliver('pull_request', pullEvent(facts, 'edited'))).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.at(-1)).toMatchObject({ checkRunId: '2', existingCheckRunId: '2', conclusion: 'success' });
+    expect((await store().findPull(REPO, 7))!.checkRunId).toBe('2');
+    const writes = gate.published.length;
+    await deliver('pull_request', pullEvent(facts, 'edited'));
+    expect(gate.published).toHaveLength(writes);
+  });
+
+  it('still answers a second re-run when the first one\'s write lost its answer', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const rows = store();
+    const publish = gate.publishCheck.bind(gate);
+    let first = true;
+    gate.publishCheck = async (...args) => {
+      if (!first) return publish(...args);
+      first = false;
+      // While the first re-run's write is out, the maintainer presses Re-run again; then the answer is lost.
+      await rows.requestPull((await rows.findPull(REPO, 7))!, Date.now(), true);
+      await publish(...args);
+      throw new Error('socket hang up');
+    };
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    // The same delivery finishes it: the failed write, the adoption, then the second press's own run.
+    await deliver('check_run', rerun);
+    // Run 2 answered the first press (adopted after the lost answer); run 3 answers the second.
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId])).toEqual([
+      ['1', null],
+      ['2', null],
+      ['2', '2'],
+      ['3', null],
+    ]);
+    expect((await rows.findPull(REPO, 7))!).toMatchObject({ checkRunId: '3', rerunSeq: null, rerunAttemptSeq: null });
+    expect(await app.reconcileGauntlet()).toEqual([]);
+  });
 });

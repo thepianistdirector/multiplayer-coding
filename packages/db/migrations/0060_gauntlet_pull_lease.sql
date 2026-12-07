@@ -11,11 +11,14 @@
 -- rerun_seq records a maintainer's "Re-run" (as the request_seq it arrived with)
 -- until a new check run is written, so a re-run that meets a busy row or a failed
 -- write is not lost, and a second re-run during a write is never cleared by it.
+-- rerun_attempt_seq is the re-run a write was sent for, recorded before the write,
+-- so adopting a run whose answer was lost answers that re-run and no later one.
 
 ALTER TABLE public.gauntlet_pulls
   ADD COLUMN lease_holder text CHECK (lease_holder IS NULL OR char_length(lease_holder) BETWEEN 1 AND 200),
   ADD COLUMN lease_until bigint,
   ADD COLUMN rerun_seq bigint CHECK (rerun_seq IS NULL OR rerun_seq > 0),
+  ADD COLUMN rerun_attempt_seq bigint CHECK (rerun_attempt_seq IS NULL OR rerun_attempt_seq > 0),
   ADD COLUMN request_seq bigint NOT NULL DEFAULT 0 CHECK (request_seq >= 0),
   ADD COLUMN evaluated_seq bigint NOT NULL DEFAULT 0 CHECK (evaluated_seq >= 0),
   ADD CONSTRAINT gauntlet_pulls_lease_check CHECK ((lease_holder IS NULL) = (lease_until IS NULL));
@@ -29,5 +32,5 @@ CREATE INDEX gauntlet_pulls_unfinished_idx ON public.gauntlet_pulls(updated_at)
   WHERE evaluated_seq < request_seq
      OR (pull_state = 'open' AND (evaluated_at IS NULL OR publish_state IN ('PENDING','FAILED') OR rerun_seq IS NOT NULL));
 
--- app_user keeps its 0059 column grants: the lease, the counters and the re-run request stay server-side.
+-- app_user keeps its 0059 column grants: the lease, the counters and the re-run state stay server-side.
 -- app_service already holds table-level SELECT, INSERT and UPDATE on gauntlet_pulls.

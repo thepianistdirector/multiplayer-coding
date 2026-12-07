@@ -104,7 +104,7 @@ describe.skipIf(!PG_ENABLED)('Gauntlet storage boundaries (0059)', () => {
   });
 
   it('keeps provider error text, connection and author ids server-side and refuses raw writes', async () => {
-    for (const column of ['evaluation_error', 'publish_error', 'connection_id', 'author_provider_user_id', 'linked_task_ids', 'check_run_id', 'lease_holder', 'lease_until', 'rerun_seq', 'request_seq', 'evaluated_seq']) {
+    for (const column of ['evaluation_error', 'publish_error', 'connection_id', 'author_provider_user_id', 'linked_task_ids', 'check_run_id', 'lease_holder', 'lease_until', 'rerun_seq', 'rerun_attempt_seq', 'request_seq', 'evaluated_seq']) {
       await expect(withActor(pool, 'owner', (tx) => tx.query(`SELECT ${column} FROM gauntlet_pulls`))).rejects.toMatchObject({ code: '42501' });
     }
     for (const command of ["UPDATE gauntlet_pulls SET status = 'PASSED'", 'DELETE FROM gauntlet_pulls', "INSERT INTO gauntlet_pulls(id) VALUES ('x')"]) {
