@@ -91,6 +91,8 @@ export interface GauntletPullRecord {
    * answer was lost and recovery adopts the run it created, only re-runs up to this one are answered.
    */
   rerunAttemptSeq: number | null;
+  /** GitHub's latest run of ours when that re-run write was sent: only a different run can be its answer. */
+  rerunAttemptBase: string | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -280,6 +282,7 @@ function stubRecord(connection: ProjectRepositoryConnection, pullNumber: number,
     publishedAt: null,
     rerunSeq: null,
     rerunAttemptSeq: null,
+    rerunAttemptBase: null,
     createdAt: at,
     updatedAt: at,
   };
@@ -384,7 +387,8 @@ export async function evaluateGauntletPull(
   const drifted = latest !== null && latest !== stored;
   // A re-run adopts a drifted run only when it is the uncertain answer to a re-run write we recorded
   // (its answer was lost); any other drift predates the request, which still gets its own new run.
-  const lostRerunWrite = rerun && drifted && record.rerunAttemptSeq !== null;
+  // A drift already visible when that write was sent is not its answer either (the write may have been refused).
+  const lostRerunWrite = rerun && drifted && record.rerunAttemptSeq !== null && latest !== record.rerunAttemptBase;
   const existingCheckRunId = rerun ? (lostRerunWrite ? latest : null) : (latest ?? stored);
   // A re-run always writes: the maintainer asked GitHub for a new run and must see one.
   const unchanged = !rerun && !drifted && sameVerdict(record, verdict, facts.headSha) && record.publishState === 'PUBLISHED';
@@ -416,6 +420,7 @@ export async function evaluateGauntletPull(
     publishError: unchanged ? record.publishError : null,
     // Recorded before the provider write, so a crash or a lost answer still knows which re-run it served.
     rerunAttemptSeq: createsRerun ? record.requestSeq : record.rerunAttemptSeq,
+    rerunAttemptBase: createsRerun ? latest : record.rerunAttemptBase,
     updatedAt: at,
   };
   // A worker that outlived its lease must not write over the one that took the row.
@@ -472,6 +477,7 @@ async function publishGauntletCheck(
       publishError: null,
       publishedAt: now(),
       rerunAttemptSeq: null,
+      rerunAttemptBase: null,
       updatedAt: now(),
     };
     if (!(await store.savePull(published, { holder: lease.holder, clearRerunUpTo }))) return null;

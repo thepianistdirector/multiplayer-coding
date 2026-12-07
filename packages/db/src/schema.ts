@@ -1316,6 +1316,7 @@ export const gauntletPulls = pgTable(
     leaseUntil: epochMs('lease_until'),
     rerunSeq: bigint('rerun_seq', { mode: 'number' }),
     rerunAttemptSeq: bigint('rerun_attempt_seq', { mode: 'number' }),
+    rerunAttemptBase: text('rerun_attempt_base'),
     requestSeq: bigint('request_seq', { mode: 'number' }).notNull().default(0),
     evaluatedSeq: bigint('evaluated_seq', { mode: 'number' }).notNull().default(0),
   },

@@ -97,7 +97,7 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
     async requestPull(stub, at, rerun) {
       const current = row(stub.providerRepositoryId, stub.pullNumber);
       if (!current) {
-        db.gauntletPulls.push({ ...structuredClone(stub), requestedAt: at, requestSeq: 1, evaluatedSeq: 0, rerunAttemptSeq: null, updatedAt: Math.max(stub.updatedAt, at), rerunSeq: rerun ? 1 : null });
+        db.gauntletPulls.push({ ...structuredClone(stub), requestedAt: at, requestSeq: 1, evaluatedSeq: 0, rerunAttemptSeq: null, rerunAttemptBase: null, updatedAt: Math.max(stub.updatedAt, at), rerunSeq: rerun ? 1 : null });
         return;
       }
       current.requestedAt = Math.max(current.requestedAt, at);

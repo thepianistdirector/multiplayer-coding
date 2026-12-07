@@ -1123,6 +1123,7 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
       requestSeq: row.requestSeq ?? (row.evaluatedAt === null || row.evaluatedAt < row.requestedAt ? 1 : 0),
       evaluatedSeq: row.evaluatedSeq ?? 0,
       rerunAttemptSeq: row.rerunAttemptSeq ?? null,
+      rerunAttemptBase: row.rerunAttemptBase ?? null,
     })),
     questGauntletSettings: partial.questGauntletSettings ?? [],
     projectMedia: partial.projectMedia ?? [],
