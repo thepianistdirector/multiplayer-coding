@@ -1,13 +1,12 @@
 name: gauntlet-reconcile
 
-# Finishes Gauntlet checks whose publish failed (GitHub outage, crash) without waiting for the
-# repository's next webhook delivery. Needs the repository variable TANDUNA_URL (for example
-# https://tanduna.com) and the secret GAUNTLET_RECONCILE_SECRET, equal to the server's value.
-# Without them the job reports that it is not configured and succeeds.
+# Manual fallback for the Worker's Cron Trigger: finishes Gauntlet checks whose publish failed
+# (GitHub outage, crash) without waiting for the repository's next webhook delivery. Not scheduled:
+# this repository is private and a schedule would bill Actions minutes. Needs the repository
+# variable TANDUNA_URL (for example https://tanduna.com) and the secret GAUNTLET_RECONCILE_SECRET,
+# equal to the server's value. Without them the job reports that it is not configured and succeeds.
 
 on:
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 permissions: {}
