@@ -1,0 +1,36 @@
+name: gauntlet-reconcile
+
+# Finishes Gauntlet checks whose publish failed (GitHub outage, crash) without waiting for the
+# repository's next webhook delivery. Needs the repository variable TANDUNA_URL (for example
+# https://tanduna.com) and the secret GAUNTLET_RECONCILE_SECRET, equal to the server's value.
+# Without them the job reports that it is not configured and succeeds.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: gauntlet-reconcile
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Reconcile unfinished Gauntlet checks
+        env:
+          TANDUNA_URL: ${{ vars.TANDUNA_URL }}
+          RECONCILE_SECRET: ${{ secrets.GAUNTLET_RECONCILE_SECRET }}
+        run: |
+          if [ -z "$TANDUNA_URL" ] || [ -z "$RECONCILE_SECRET" ]; then
+            echo "::notice::TANDUNA_URL or GAUNTLET_RECONCILE_SECRET is not set; nothing to do."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            --request POST \
+            --header "Authorization: Bearer $RECONCILE_SECRET" \
+            "${TANDUNA_URL%/}/api/v1/gauntlet/reconcile"
