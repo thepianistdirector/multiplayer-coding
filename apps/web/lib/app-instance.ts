@@ -26,7 +26,10 @@ import {
 
 const DATA_FILE = path.resolve(process.cwd(), process.env.DATA_DIR ?? '../../.data', 'app.json');
 
-const globalForApp = globalThis as unknown as { __mpApp?: Promise<AppContract> };
+const globalForApp = globalThis as unknown as {
+  __mpApp?: Promise<AppContract>;
+  __mpGauntletMode?: ConfiguredPullRequestGate['mode'];
+};
 
 export interface AnalyticsRuntimeApp extends AppContract {
   adapters: {
@@ -115,12 +118,22 @@ export async function getApp(
   // Environment changes are uncommon in a running host, but returning a configured provider
   // while its current inputs are incomplete would make the cache hide an invalid deployment.
   loadConfig(env);
+  // The same rule for the Gauntlet: a cached runtime must never keep serving the mock gate after
+  // live was asked for, and live prerequisites are checked on every call.
+  const gauntletMode = pullRequestGateFromEnv(env, githubConnectionAdapterFromEnv(env)).mode;
+  if (globalForApp.__mpApp && globalForApp.__mpGauntletMode !== gauntletMode) {
+    throw new Error(
+      `GAUNTLET_MODE changed from ${globalForApp.__mpGauntletMode} to ${gauntletMode}; restart the server`,
+    );
+  }
   if (!globalForApp.__mpApp) {
     const pending = createConfiguredAppRuntime(env, factories, cwd);
     globalForApp.__mpApp = pending;
+    globalForApp.__mpGauntletMode = gauntletMode;
     void pending.catch(() => {
       if (globalForApp.__mpApp === pending) {
         delete globalForApp.__mpApp;
+        delete globalForApp.__mpGauntletMode;
       }
     });
   }

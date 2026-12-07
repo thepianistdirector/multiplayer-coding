@@ -1,7 +1,8 @@
 import { createAnalyticsAdapter } from '@multiplayer/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createConfiguredAppRuntime,
+  getApp,
   type AnalyticsRuntimeApp,
   type AppRuntimeFactories,
 } from '../lib/app-instance';
@@ -27,7 +28,14 @@ const liveConnection = {
   GITHUB_APP_SLUG: 'tanduna-connect',
 };
 
+const globalRuntime = globalThis as typeof globalThis & { __mpApp?: unknown; __mpGauntletMode?: unknown };
+
 describe('web runtime Gauntlet composition', () => {
+  afterEach(() => {
+    delete globalRuntime.__mpApp;
+    delete globalRuntime.__mpGauntletMode;
+  });
+
   it('attaches the mock gate by default', async () => {
     const { factories: f, fileApp } = factories();
     const app = await createConfiguredAppRuntime({ PERSISTENCE_MODE: 'file' }, f, '/workspace/apps/web');
@@ -58,5 +66,21 @@ describe('web runtime Gauntlet composition', () => {
     );
     expect(app.adapters.pullRequestGate).toBeDefined();
     expect('published' in app.adapters.pullRequestGate!).toBe(false);
+  });
+
+  it('never serves a cached mock runtime once live is requested', async () => {
+    const { factories: f, fileApp } = factories();
+    await expect(getApp({ PERSISTENCE_MODE: 'file' }, f, '/workspace/apps/web')).resolves.toBe(fileApp);
+    await expect(
+      getApp({ PERSISTENCE_MODE: 'file', GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: 'fixture-secret' }, f, '/workspace/apps/web'),
+    ).rejects.toThrow('GAUNTLET_MODE=live requires GITHUB_CONNECTION_MODE=live');
+    await expect(
+      getApp(
+        { ...liveConnection, PERSISTENCE_MODE: 'file', GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: 'fixture-secret' },
+        f,
+        '/workspace/apps/web',
+      ),
+    ).rejects.toThrow('GAUNTLET_MODE changed from mock to live; restart the server');
+    expect(f.createFileBackedApp).toHaveBeenCalledTimes(1);
   });
 });
