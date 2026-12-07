@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TaskSummary } from '@multiplayer/server';
 import { QuestBoard } from '../components/tanduna/QuestBoard';
-import { QUEST_PAGE_SIZE, categoryLabel, filterQuests, questFilterHref, readQuestFilters, type QuestBoardEntry } from '../lib/quest-board';
+import { QUEST_PAGE_SIZE, categoryLabel, filterQuests, loadQuestBoard, questFilterHref, readQuestFilters, type QuestBoardEntry } from '../lib/quest-board';
 
 function task(over: Partial<TaskSummary> & { id: string; title: string }): TaskSummary {
   return {
@@ -84,5 +84,24 @@ describe('quest board markup', () => {
   it('tells an empty filter result from an empty board', () => {
     expect(render([], 3, { q: 'zzz', category: '', unclaimed: false, all: false })).toContain('No quest matches.');
     expect(render([], 0)).toContain('No open quests yet.');
+  });
+});
+
+describe('quest board loader', () => {
+  it('reads every page of every public project as an anonymous reader, whoever is signed in', async () => {
+    const project = { slug: 'motion-foundry', name: 'Motion Foundry', category: 'creative-tools', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' };
+    const pages: Record<string, { tasks: TaskSummary[]; page: { nextCursor: string | null } }> = {
+      first: { tasks: [task({ id: 't1', title: 'One' })], page: { nextCursor: 'c2' } },
+      c2: { tasks: [task({ id: 't2', title: 'Two' })], page: { nextCursor: null } },
+    };
+    const searchProjects = vi.fn(async () => [project]);
+    const listProjectTaskPage = vi.fn(async (_slug: string, _viewer: string | null, input?: { cursor?: string }) => pages[input?.cursor ?? 'first']!);
+    const app = { searchProjects, listProjectTaskPage } as never;
+    const board = await loadQuestBoard(app, { q: '', category: '', unclaimed: false, all: true });
+    expect(board.quests.map((entry) => entry.task.id).sort()).toEqual(['t1', 't2']);
+    expect(board.total).toBe(2);
+    // A maintainer's own drafts must never reach the public board, so the viewer is never passed on.
+    expect(searchProjects).toHaveBeenCalledWith(null, '');
+    for (const call of listProjectTaskPage.mock.calls) expect(call[1]).toBeNull();
   });
 });

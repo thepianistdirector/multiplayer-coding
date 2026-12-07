@@ -102,6 +102,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
           allowedPaths: row.allowedPaths as string[],
           prohibitedPaths: row.prohibitedPaths as string[],
           published: state === 'PUBLISHED' || state === 'LEGACY_UNREVIEWED',
+          projectPublic: row.projectVisibility === 'PUBLIC',
           open: isQuestOpen({ status: String(row.status), supersession: row.superseded === true ? {} : null }),
           settings: settingsFrom(row.settings),
           claim: claimUserId

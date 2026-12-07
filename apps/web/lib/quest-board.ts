@@ -75,25 +75,24 @@ export function filterQuests(entries: readonly QuestBoardEntry[], filters: Quest
 }
 
 /**
- * Open quests across every public project the viewer can read. There is no
- * cross-project task query in the contract yet, so this reads each public
- * project's open task page through the same scoped call the project page uses;
- * visibility and publication rules stay the server's.
+ * Open quests across every public project, as an anonymous reader sees them, so a signed-in
+ * maintainer's drafts never reach this public board. There is no cross-project task query in the
+ * contract yet, so this reads each public project's open task pages through the same scoped call
+ * the project page uses, following the cursor; visibility and publication rules stay the server's.
  */
-export async function loadQuestBoard(
-  app: AppContract,
-  viewerId: string | null,
-  filters: QuestBoardFilters,
-): Promise<QuestBoard> {
-  const projects = (await app.searchProjects(viewerId, '')).filter(isPublicProject);
+export async function loadQuestBoard(app: AppContract, filters: QuestBoardFilters): Promise<QuestBoard> {
+  const projects = (await app.searchProjects(null, '')).filter(isPublicProject);
   const pages = await Promise.all(
     projects.map(async (project) => {
+      const entries: QuestBoardEntry[] = [];
       try {
-        const page = await app.listProjectTaskPage(project.slug, viewerId, { view: 'open', pageSize: 100 });
-        return page.tasks.map((task) => ({
-          project: { slug: project.slug, name: project.name, category: project.category },
-          task,
-        }));
+        let cursor: string | undefined;
+        do {
+          const page = await app.listProjectTaskPage(project.slug, null, { view: 'open', pageSize: 100, cursor });
+          for (const task of page.tasks) entries.push({ project: { slug: project.slug, name: project.name, category: project.category }, task });
+          cursor = page.page.nextCursor ?? undefined;
+        } while (cursor);
+        return entries;
       } catch (error) {
         // A project that became unreadable between the two reads is skipped; anything else is a real failure.
         const code = (error as { code?: string } | null)?.code;

@@ -191,11 +191,13 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
         files: files.map((file) => ({ path: file.filename, previousPath: file.previousFilename, additions: file.additions, deletions: file.deletions })),
         filesTruncated: truncated,
         ownCheckRunId: latestOwnRun(runs, ownCheckName, ownAppId, gateCheckExternalId(repository.providerRepositoryId, pull.number)),
+        // Only this App's own runs are left out of CI. Another App's run, or a commit status, that borrows the
+        // Gauntlet's name still counts, so a failing impostor cannot be dropped. The Gauntlet never writes statuses.
         checks: [
-          ...runs.filter((run) => run.name !== ownCheckName).map((run) => ({ name: run.name, status: run.status, conclusion: run.conclusion })),
-          ...combined.statuses
-            .filter((status) => status.context !== ownCheckName)
-            .map((status) => ({
+          ...runs
+            .filter((run) => !(run.name === ownCheckName && (ownAppId === null || run.appId === ownAppId)))
+            .map((run) => ({ name: run.name, status: run.status, conclusion: run.conclusion })),
+          ...combined.statuses.map((status) => ({
               name: status.context,
               status: status.state === 'pending' ? 'pending' : 'completed',
               conclusion: status.state === 'pending' ? null : status.state === 'error' ? 'failure' : status.state,

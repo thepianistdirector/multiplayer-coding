@@ -119,7 +119,7 @@ describe('live pull request gate', () => {
       token,
       { status: 200, body: [{ filename: 'src/a.ts', previous_filename: 'src/old.ts', status: 'renamed', additions: 3, deletions: 1 }] },
       token,
-      { status: 200, body: { check_runs: [checkRun(1, 'test'), checkRun(2, OWN, 'completed', 'failure'), checkRun(3, 'lint', 'in_progress', null)] } },
+      { status: 200, body: { check_runs: [checkRun(1, 'test'), checkRun(2, OWN, 'completed', 'failure', OWN_APP, gateCheckExternalId('42', 4)), checkRun(3, 'lint', 'in_progress', null)] } },
       token,
       { status: 200, body: { state: 'failure', sha: HEAD, total_count: 1, statuses: [{ id: 5, node_id: 'S_5', state: 'error', context: 'ci/legacy', description: null, target_url: null }] } },
     );
@@ -134,7 +134,7 @@ describe('live pull request gate', () => {
       author: { providerUserId: '7', login: 'octo' },
       files: [{ path: 'src/a.ts', previousPath: 'src/old.ts', additions: 3, deletions: 1 }],
       filesTruncated: false,
-      // Run 2 carries no app, so it cannot be proven ours and is never adopted.
+      // Run 2 is ours but written for another pull request on this commit: left out of CI, never adopted.
       ownCheckRunId: null,
     });
     expect(facts.checks).toEqual([
@@ -179,6 +179,25 @@ describe('live pull request gate', () => {
     // Without the App id nothing is adopted, so a same-named run of another App is never written to.
     expect((await read(runs, null)).ownCheckRunId).toBeNull();
     expect((await read([checkRun(13, OWN, 'completed', 'success', OWN_APP, gateCheckExternalId('42', 4)), checkRun(14, OWN, 'completed', 'success', 999, mine)], OWN_APP)).ownCheckRunId).toBeNull();
+  });
+
+  it('counts a failing check of another App and any commit status that share the Gauntlet name as CI', async () => {
+    const fake = queued(
+      token,
+      { status: 200, body: pull },
+      token,
+      { status: 200, body: [] },
+      token,
+      { status: 200, body: { check_runs: [checkRun(20, OWN, 'completed', 'success', OWN_APP, gateCheckExternalId('42', 3)), checkRun(21, OWN, 'completed', 'failure', 999)] } },
+      token,
+      { status: 200, body: { state: 'failure', sha: HEAD, total_count: 1, statuses: [{ id: 6, node_id: 'S_6', state: 'failure', context: OWN, description: null, target_url: null }] } },
+    );
+    const facts = await createGitHubPullRequestGate(fake.client, OWN_APP).readPullRequest(repo, 3, OWN);
+    expect(facts.ownCheckRunId).toBe('20');
+    expect(facts.checks).toEqual([
+      { name: OWN, status: 'completed', conclusion: 'failure' },
+      { name: OWN, status: 'completed', conclusion: 'failure' },
+    ]);
   });
 
   it('creates a check run once, then updates the same run for that commit', async () => {

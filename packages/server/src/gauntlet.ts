@@ -133,6 +133,8 @@ export interface GauntletQuestContext {
   allowedPaths: readonly string[];
   prohibitedPaths: readonly string[];
   published: boolean;
+  /** The quest's project is PUBLIC; GitHub readers never learn about private projects' quests. */
+  projectPublic: boolean;
   open: boolean;
   settings: GauntletSettings | null;
   claim: { userId: string; holderName: string; holderProviderUserId: string | null } | null;
@@ -359,8 +361,10 @@ export async function evaluateGauntletPull(
   const link = parseQuestLink({ branch: facts.headRef, body: facts.body });
   const linkedTaskIds = link.kind === 'linked' ? [link.taskId] : link.kind === 'conflict' ? link.taskIds : [];
   const resolved = link.kind === 'linked' ? await store.quest(link.taskId) : null;
-  // A quest from a project this repository is not connected to is reported as unknown, never confirmed to exist.
-  const known = resolved && connections.some((item) => item.projectId === resolved.projectId) ? resolved : null;
+  // GitHub readers are anyone who can see the repository, so only a published quest of a public project connected to
+  // this repository is ever confirmed; any other quest is reported as unknown, with no details link or budget.
+  const known =
+    resolved && resolved.published && resolved.projectPublic && connections.some((item) => item.projectId === resolved.projectId) ? resolved : null;
   // A quest of the connected project whose plan names another repository, or none, is not this repository's quest.
   const quest = known && connections.some((item) => item.id === known.repositoryId && item.projectId === known.projectId) ? known : null;
   const owner = quest ? (connections.find((item) => item.id === quest.repositoryId) ?? connection) : connection;

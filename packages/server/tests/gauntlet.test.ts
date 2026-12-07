@@ -411,6 +411,42 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(gate.published).toHaveLength(1);
   });
 
+  async function connectionId(): Promise<string> {
+    if (app instanceof MultiplayerApp) return app.db.repositories[0]!.id;
+    return String((await ownerTestPool()!.query('SELECT id FROM repositories ORDER BY created_at, id LIMIT 1')).rows[0].id);
+  }
+
+  async function setProjectVisibility(visibility: 'PUBLIC' | 'PRIVATE') {
+    if (app instanceof MultiplayerApp) app.db.projects.find((item) => item.id === projectId)!.visibility = visibility;
+    else await ownerTestPool()!.query('UPDATE projects SET visibility = $1 WHERE id = $2', [visibility, projectId]);
+  }
+
+  it('never shows GitHub readers a quest that is not published yet, even in the connected repository', async () => {
+    const draft = await app.createTask('owner', projectId, { ...fields, repositoryId: await connectionId() });
+    await app.setQuestGauntletSettings('owner', SLUG, draft.id, { sizeClass: 'S', maxChangedLines: 7 });
+    const facts = pull({ headRef: `quest/${draft.id}` });
+    gate.putPullRequest(facts);
+    const result = await deliver('pull_request', pullEvent(facts));
+    expect(result.gauntlet[0]).toMatchObject({ status: 'BOUNCED' });
+    expect(gate.published[0]!.summary).toContain('does not exist or is not public');
+    expect(gate.published[0]!.summary).not.toContain('not published');
+    expect(gate.published[0]!.summary).not.toContain('budget is 7');
+    expect(gate.published[0]!.detailsUrl).toBeNull();
+  });
+
+  it('never shows GitHub readers the quests of a private project, its claimant or its fence', async () => {
+    await setProjectVisibility('PRIVATE');
+    const facts = pull({ files: [{ path: 'docs/notes.md', previousPath: null, additions: 1, deletions: 0 }] });
+    gate.putPullRequest(facts);
+    const result = await deliver('pull_request', pullEvent(facts));
+    expect(result.gauntlet[0]).toMatchObject({ status: 'BOUNCED' });
+    const summary = gate.published[0]!.summary;
+    expect(summary).toContain('does not exist or is not public');
+    expect(summary).not.toContain('Mia Member');
+    expect(summary).not.toContain('docs/notes.md');
+    expect(gate.published[0]!.detailsUrl).toBeNull();
+  });
+
   it('bounces a quest of the connected project whose plan names no repository, with that reason', async () => {
     const unplanned = await app.createTask('owner', projectId, fields);
     await markPublished(unplanned.id);

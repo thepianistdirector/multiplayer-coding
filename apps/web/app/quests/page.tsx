@@ -18,7 +18,7 @@ export default async function QuestsPage({
   const filters = readQuestFilters(await searchParams);
   const user = await currentActor();
   const app = await getApp();
-  const board = await loadQuestBoard(app, user?.id ?? null, filters);
+  const board = await loadQuestBoard(app, filters);
   const viewer: Viewer = user ? { displayName: user.displayName, username: user.username } : null;
   return <QuestBoard viewer={viewer} board={board} filters={filters} />;
 }

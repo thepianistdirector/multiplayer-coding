@@ -96,6 +96,7 @@ AS $$
     'taskId', t.id,
     'projectId', t.project_id,
     'projectSlug', p.slug,
+    'projectVisibility', p.visibility,
     'repositoryId', t.fields->>'repositoryId',
     'allowedPaths', COALESCE(t.fields->'allowedPaths', '[]'::jsonb),
     'prohibitedPaths', COALESCE(t.fields->'prohibitedPaths', '[]'::jsonb),

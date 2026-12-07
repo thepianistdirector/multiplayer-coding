@@ -59,6 +59,7 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
         allowedPaths: [...task.fields.allowedPaths],
         prohibitedPaths: [...task.fields.prohibitedPaths],
         published: state === 'PUBLISHED' || state === 'LEGACY_UNREVIEWED',
+        projectPublic: project.visibility === 'PUBLIC',
         open: isQuestOpen(task),
         settings: db.questGauntletSettings.find((item) => item.taskId === task.id)?.settings ?? null,
         claim: claim ? { userId: claim.userId, holderName: holder?.displayName ?? 'Another contributor', holderProviderUserId: identity?.providerUserId ?? null } : null,

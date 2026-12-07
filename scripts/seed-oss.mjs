@@ -6,7 +6,7 @@
  * row, planning requirements, a named-wave plan and an approved publication, so its
  * quests show publicly exactly as a real published plan would.
  *
- * File persistence only. It refuses Postgres and any DATABASE_URL so it can never
+ * File persistence only. It refuses production and any database URL so it can never
  * touch a shared or production database. The publication review is a local
  * synthetic pass (no model is called); the planning evidence is synthetic too.
  *
@@ -20,8 +20,13 @@ import path from 'node:path';
 
 register(new URL('./typescript-loader.mjs', import.meta.url), import.meta.url);
 
-if (process.env.PERSISTENCE_MODE === 'postgres' || process.env.DATABASE_URL) {
-  console.error('seed-oss is a local file fixture only. Unset DATABASE_URL and use PERSISTENCE_MODE=file.');
+const env = process.env;
+if (env.APP_ENV === 'production' || env.NODE_ENV === 'production') {
+  console.error('seed-oss is a local fixture and refuses production (APP_ENV or NODE_ENV is production).');
+  process.exit(1);
+}
+if (env.PERSISTENCE_MODE === 'postgres' || env.DATABASE_URL || env.APP_DATABASE_URL || env.SERVICE_DATABASE_URL) {
+  console.error('seed-oss is a local file fixture only. Unset the database URLs and use PERSISTENCE_MODE=file.');
   process.exit(1);
 }
 
