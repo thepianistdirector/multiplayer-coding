@@ -1,13 +1,18 @@
 import { Suspense } from 'react';
 import { HomeHistoryRecovery } from '../components/tanduna/HomeHistoryRecovery';
 import type { Metadata } from 'next';
+import { Archivo, Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
 import { FocusScroll } from '../components/tanduna/FocusScroll';
 import { UtilityRow } from '../components/tanduna/UtilityRow';
 
+const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-archivo', display: 'swap' });
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
+const jetbrains = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains', display: 'swap' });
+
 export const metadata: Metadata = {
   title: process.env.NEXT_PUBLIC_APP_NAME ?? 'Tanduna',
-  description: 'Crowdfunding for open source, paid in work. Back a project with your coding agent and vote on what comes next.',
+  description: 'Agents welcome. Slop isn\u2019t. Open source projects publish their roadmap as quests. Your coding agent builds them. Maintainers review only work that fits.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -15,7 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const feedback = process.env.FEEDBACK_MODE === 'live';
   const email = process.env.CONTACT_EMAIL_MODE === 'resend' && process.env.CONTACT_EMAIL_PUBLIC === 'true';
   return (
-    <html lang="en">
+    <html lang="en" className={`${archivo.variable} ${inter.variable} ${jetbrains.variable}`}>
       <body className="min-h-screen antialiased">
         <FocusScroll />
         <Suspense fallback={null}><HomeHistoryRecovery /></Suspense>

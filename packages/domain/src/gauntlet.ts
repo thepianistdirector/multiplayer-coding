@@ -1,0 +1,287 @@
+/**
+ * Gauntlet v0: the automatic pre-review gate between an agent's pull request and
+ * a maintainer (docs/rethink/2026-12-06-tanduna-first-principles.md, section 4).
+ *
+ * Pure and provider-neutral: callers pass the pull request facts they read from
+ * the source-control provider and the quest contract they read from storage. No
+ * code is executed here; fence and size come from the changed-file list, CI from
+ * the provider's own check results. The gate never merges and never judges whether
+ * a solution is good: it only bounces work that breaks the quest contract.
+ */
+
+export const GAUNTLET_CHECK_NAME = 'Tanduna Gauntlet';
+
+export const GAUNTLET_SIZE_CLASSES = ['S', 'M', 'L'] as const;
+export type GauntletSizeClass = (typeof GAUNTLET_SIZE_CLASSES)[number];
+
+/** Default changed-line budget per quest type. Lucas chose these on 2026-12-07; maintainers may override per quest. */
+export const GAUNTLET_SIZE_BUDGETS: Readonly<Record<GauntletSizeClass, number>> = { S: 300, M: 600, L: 1200 };
+export const GAUNTLET_DEFAULT_SIZE_CLASS: GauntletSizeClass = 'M';
+export const GAUNTLET_MAX_OVERRIDE = 20_000;
+
+export interface GauntletSettings {
+  sizeClass: GauntletSizeClass;
+  /** Maintainer override of the class budget, in changed lines; null uses the class default. */
+  maxChangedLines: number | null;
+}
+
+export function defaultGauntletSettings(): GauntletSettings {
+  return { sizeClass: GAUNTLET_DEFAULT_SIZE_CLASS, maxChangedLines: null };
+}
+
+/** Validates untrusted settings input; returns null when it is not a valid settings object. */
+export function normalizeGauntletSettings(value: unknown): GauntletSettings | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const input = value as Record<string, unknown>;
+  if (!GAUNTLET_SIZE_CLASSES.includes(input.sizeClass as GauntletSizeClass)) return null;
+  const max = input.maxChangedLines ?? null;
+  if (max !== null && (!Number.isInteger(max) || (max as number) < 1 || (max as number) > GAUNTLET_MAX_OVERRIDE)) return null;
+  return { sizeClass: input.sizeClass as GauntletSizeClass, maxChangedLines: max as number | null };
+}
+
+export function gauntletBudget(settings: GauntletSettings | null | undefined): number {
+  const resolved = settings ?? defaultGauntletSettings();
+  return resolved.maxChangedLines ?? GAUNTLET_SIZE_BUDGETS[resolved.sizeClass];
+}
+
+// Quest link ---------------------------------------------------------------
+
+const TASK_ID = /tsk_[a-z0-9]{6,64}/;
+const BRANCH_LINK = new RegExp(`^quest/(${TASK_ID.source})(?:[-/].*)?$`);
+const BODY_LINK = new RegExp(`^\\s*(?:quest|task)\\s*:\\s*\\S*?(${TASK_ID.source})\\b`, 'gim');
+
+export type QuestLink =
+  | { kind: 'linked'; taskId: string; via: 'branch' | 'body' | 'both' }
+  | { kind: 'none' }
+  | { kind: 'conflict'; taskIds: string[] };
+
+/**
+ * A pull request names its quest with a branch `quest/<task id>` or a body line
+ * `Quest: <link or task id>` (`Task:` is accepted for briefs written before the
+ * rename). Two different quests is a conflict, never a guess.
+ */
+export function parseQuestLink(input: { branch: string; body: string | null }): QuestLink {
+  const fromBranch = BRANCH_LINK.exec(input.branch.trim())?.[1] ?? null;
+  const fromBody = new Set<string>();
+  for (const match of (input.body ?? '').matchAll(BODY_LINK)) fromBody.add(match[1]!);
+  const all = new Set([...(fromBranch ? [fromBranch] : []), ...fromBody]);
+  if (all.size === 0) return { kind: 'none' };
+  if (all.size > 1) return { kind: 'conflict', taskIds: [...all].sort() };
+  const [taskId] = [...all];
+  const via = fromBranch && fromBody.size > 0 ? 'both' : fromBranch ? 'branch' : 'body';
+  return { kind: 'linked', taskId: taskId!, via };
+}
+
+// Fence --------------------------------------------------------------------
+
+function globToRegExp(pattern: string): RegExp {
+  let glob = pattern.trim().replace(/^\.\//, '').replace(/^\//, '');
+  // `docs/` and a bare directory both mean "anything under it".
+  if (glob.endsWith('/')) glob += '**';
+  let out = '';
+  for (let i = 0; i < glob.length; i++) {
+    const char = glob[i]!;
+    if (char === '*') {
+      if (glob[i + 1] === '*') {
+        const slash = glob[i + 2] === '/';
+        out += slash ? '(?:.*/)?' : '.*';
+        i += slash ? 2 : 1;
+      } else out += '[^/]*';
+    } else if (char === '?') out += '[^/]';
+    else out += char.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  const hasGlob = /[*?]/.test(glob);
+  return new RegExp(hasGlob ? `^${out}$` : `^${out}(?:/.*)?$`);
+}
+
+export function pathMatchesAny(path: string, patterns: readonly string[]): boolean {
+  const normalized = path.replace(/^\.\//, '').replace(/^\//, '');
+  return patterns.some((pattern) => pattern.trim() !== '' && globToRegExp(pattern).test(normalized));
+}
+
+// Size ---------------------------------------------------------------------
+
+const LOCKFILES = new Set([
+  'pnpm-lock.yaml',
+  'package-lock.json',
+  'yarn.lock',
+  'bun.lockb',
+  'bun.lock',
+  'Cargo.lock',
+  'poetry.lock',
+  'uv.lock',
+  'Pipfile.lock',
+  'go.sum',
+  'Gemfile.lock',
+  'composer.lock',
+  'flake.lock',
+]);
+const GENERATED = [/\.min\.(?:js|css)$/, /\.map$/, /(?:^|\/)__snapshots__\//, /\.snap$/];
+
+/** Lockfiles and generated output do not count against the budget; they are still fenced. */
+export function isExcludedFromSize(path: string): boolean {
+  const base = path.split('/').pop() ?? path;
+  return LOCKFILES.has(base) || GENERATED.some((pattern) => pattern.test(path));
+}
+
+// Verdict ------------------------------------------------------------------
+
+export type GauntletCheckKey = 'link' | 'claim' | 'fence' | 'size' | 'ci';
+export type GauntletCheckStatus = 'pass' | 'fail' | 'pending' | 'skip';
+export type GauntletStatus = 'PASSED' | 'BOUNCED' | 'PENDING';
+
+export interface GauntletCheck {
+  key: GauntletCheckKey;
+  status: GauntletCheckStatus;
+  /** One line a contributor can act on. */
+  summary: string;
+  /** Offending paths or check names, capped for display. */
+  details: string[];
+}
+
+export interface GauntletVerdict {
+  status: GauntletStatus;
+  checks: GauntletCheck[];
+  changedLines: number;
+  budget: number;
+}
+
+export interface GauntletFile {
+  path: string;
+  previousPath?: string | null;
+  additions: number;
+  deletions: number;
+}
+
+export type ProviderCheckState = 'pending' | 'success' | 'failure' | 'neutral';
+export interface ProviderCheck {
+  name: string;
+  state: ProviderCheckState;
+}
+
+export interface GauntletInput {
+  link: QuestLink;
+  /** The quest the link resolved to, or null when it does not exist, is not readable, or is not open. */
+  quest: {
+    id: string;
+    published: boolean;
+    open: boolean;
+    allowedPaths: readonly string[];
+    prohibitedPaths: readonly string[];
+    settings: GauntletSettings | null;
+  } | null;
+  /** Whether the quest's plan names this pull request's repository (a quest with no repository never does). */
+  sameRepository: boolean;
+  claim: {
+    /** Provider user id of the account holding the claim, or null when it has no linked provider account. */
+    holderProviderUserId: string | null;
+    holderName: string;
+  } | null;
+  authorProviderUserId: string;
+  files: readonly GauntletFile[];
+  /** The provider stopped listing files, so the fence and size cannot be checked in full. */
+  filesTruncated?: boolean;
+  /** Provider checks for the head commit, excluding the Gauntlet's own check. */
+  ciChecks: readonly ProviderCheck[];
+}
+
+const MAX_DETAILS = 10;
+const cap = (items: string[]) => (items.length > MAX_DETAILS ? [...items.slice(0, MAX_DETAILS), `…and ${items.length - MAX_DETAILS} more`] : items);
+
+export function evaluateGauntlet(input: GauntletInput): GauntletVerdict {
+  const checks: GauntletCheck[] = [];
+  const budget = gauntletBudget(input.quest?.settings);
+  const counted = input.files.filter((file) => !isExcludedFromSize(file.path));
+  const changedLines = counted.reduce((sum, file) => sum + Math.max(0, file.additions) + Math.max(0, file.deletions), 0);
+
+  // Link: everything else depends on knowing which contract applies.
+  if (input.link.kind === 'none') {
+    checks.push({ key: 'link', status: 'fail', summary: 'Name the quest: branch quest/<quest id> or a "Quest: <link>" line in the description.', details: [] });
+  } else if (input.link.kind === 'conflict') {
+    checks.push({ key: 'link', status: 'fail', summary: 'The branch and description name different quests. Keep one.', details: input.link.taskIds });
+  } else if (!input.quest) {
+    checks.push({ key: 'link', status: 'fail', summary: 'The named quest does not exist or is not public.', details: [input.link.taskId] });
+  } else if (!input.sameRepository) {
+    checks.push({ key: 'link', status: 'fail', summary: 'This quest is not linked to this repository.', details: [] });
+  } else if (!input.quest.published || !input.quest.open) {
+    checks.push({ key: 'link', status: 'fail', summary: input.quest.published ? 'The quest is closed.' : 'The quest is not published yet.', details: [] });
+  } else {
+    checks.push({ key: 'link', status: 'pass', summary: 'Linked to a published, open quest.', details: [] });
+  }
+  const contract = checks[0]!.status === 'pass' ? input.quest : null;
+
+  // Claim: the author must be the person holding the claim, through their linked account.
+  if (!contract) {
+    checks.push({ key: 'claim', status: 'skip', summary: 'Needs a linked quest.', details: [] });
+  } else if (!input.claim) {
+    checks.push({ key: 'claim', status: 'fail', summary: 'Claim the quest on Tanduna before opening a pull request.', details: [] });
+  } else if (input.claim.holderProviderUserId === null) {
+    checks.push({ key: 'claim', status: 'fail', summary: `${input.claim.holderName} holds the claim but has not linked a GitHub account on Tanduna.`, details: [] });
+  } else if (input.claim.holderProviderUserId !== input.authorProviderUserId) {
+    checks.push({ key: 'claim', status: 'fail', summary: `The quest is claimed by ${input.claim.holderName}, not by this pull request’s author.`, details: [] });
+  } else {
+    checks.push({ key: 'claim', status: 'pass', summary: 'The author holds the claim.', details: [] });
+  }
+
+  // Fence: every touched path (both sides of a rename) inside allowed, none prohibited.
+  if (!contract) {
+    checks.push({ key: 'fence', status: 'skip', summary: 'Needs a linked quest.', details: [] });
+  } else {
+    const touched = [...new Set(input.files.flatMap((file) => [file.path, ...(file.previousPath ? [file.previousPath] : [])]))];
+    const outside = contract.allowedPaths.length === 0 ? [] : touched.filter((path) => !pathMatchesAny(path, contract.allowedPaths));
+    const forbidden = touched.filter((path) => pathMatchesAny(path, contract.prohibitedPaths));
+    const offending = [...new Set([...forbidden, ...outside])].sort();
+    checks.push(
+      offending.length > 0
+        ? { key: 'fence', status: 'fail', summary: `${offending.length} ${offending.length === 1 ? 'path is' : 'paths are'} outside the quest fence.`, details: cap(offending) }
+        : input.filesTruncated
+        ? // Paths past the provider's list were never seen, so they cannot be called inside the fence.
+          { key: 'fence', status: 'fail', summary: 'Too many files changed to check the fence in full.', details: [] }
+        : { key: 'fence', status: 'pass', summary: 'Every change is inside the fence.', details: [] },
+    );
+  }
+
+  // Size: changed lines against the budget.
+  const excluded = input.files.length - counted.length;
+  const note = excluded > 0 ? ` (${excluded} lockfile or generated ${excluded === 1 ? 'file' : 'files'} not counted)` : '';
+  checks.push(
+    input.filesTruncated
+      ? { key: 'size', status: 'fail', summary: `Too many files changed to check in full; the budget is ${budget} lines. Split the work.`, details: [] }
+      : changedLines > budget
+      ? { key: 'size', status: 'fail', summary: `${changedLines} changed lines; the budget is ${budget}${note}. Split the work or ask the maintainer.`, details: [] }
+      : { key: 'size', status: 'pass', summary: `${changedLines} of ${budget} changed lines${note}.`, details: [] },
+  );
+
+  // CI: the project's own checks decide; none reported is not a failure.
+  const failing = input.ciChecks.filter((check) => check.state === 'failure').map((check) => check.name);
+  const pending = input.ciChecks.filter((check) => check.state === 'pending').map((check) => check.name);
+  if (failing.length > 0) checks.push({ key: 'ci', status: 'fail', summary: `${failing.length} CI ${failing.length === 1 ? 'check fails' : 'checks fail'}.`, details: cap(failing.sort()) });
+  else if (pending.length > 0) checks.push({ key: 'ci', status: 'pending', summary: `Waiting for ${pending.length} CI ${pending.length === 1 ? 'check' : 'checks'}.`, details: cap(pending.sort()) });
+  else if (input.ciChecks.length === 0) checks.push({ key: 'ci', status: 'skip', summary: 'No CI checks reported for this commit.', details: [] });
+  else checks.push({ key: 'ci', status: 'pass', summary: `${input.ciChecks.length} CI ${input.ciChecks.length === 1 ? 'check passes' : 'checks pass'}.`, details: [] });
+
+  const status: GauntletStatus = checks.some((check) => check.status === 'fail')
+    ? 'BOUNCED'
+    : checks.some((check) => check.status === 'pending')
+      ? 'PENDING'
+      : 'PASSED';
+  return { status, checks, changedLines, budget };
+}
+
+/** Maps a provider check-run or commit-status result to the Gauntlet's CI states. */
+export function providerCheckState(status: string | null | undefined, conclusion: string | null | undefined): ProviderCheckState {
+  if (status && status !== 'completed') return 'pending';
+  switch (conclusion) {
+    case 'success':
+      return 'success';
+    case 'neutral':
+    case 'skipped':
+      return 'neutral';
+    case null:
+    case undefined:
+    case '':
+      return 'pending';
+    default:
+      return 'failure';
+  }
+}

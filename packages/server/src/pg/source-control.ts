@@ -126,7 +126,7 @@ function nullableText(value: unknown, field: string): string | null {
   return requiredText(value, field);
 }
 
-function connectionRow(row: Record<string, unknown>): ProjectRepositoryConnection {
+export function connectionRow(row: Record<string, unknown>): ProjectRepositoryConnection {
   if (row.provider !== 'github' || (row.visibility !== 'PUBLIC' && row.visibility !== 'PRIVATE')) {
     throw new DomainError('INVALID_STATE', 'Invalid project repository connection');
   }

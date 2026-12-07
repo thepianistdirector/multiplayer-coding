@@ -1247,8 +1247,100 @@ export const projectNeeds = pgTable(
   ],
 );
 
+/** Gauntlet v0 (0059): per-quest size rules and the verdict for each pull request that names a quest. */
+export const questGauntletSettings = pgTable(
+  'quest_gauntlet_settings',
+  {
+    taskId: text('task_id')
+      .primaryKey()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    sizeClass: text('size_class').notNull(),
+    maxChangedLines: integer('max_changed_lines'),
+    updatedBy: text('updated_by')
+      .notNull()
+      .references(() => users.id),
+    updatedAt: epochMs('updated_at').notNull(),
+  },
+  (table) => [
+    index('quest_gauntlet_settings_project_idx').on(table.projectId),
+    check('quest_gauntlet_settings_size_class_check', sql`${table.sizeClass} IN ('S','M','L')`),
+  ],
+);
+
+export const gauntletPulls = pgTable(
+  'gauntlet_pulls',
+  {
+    id: text('id').primaryKey(),
+    provider: text('provider').notNull(),
+    providerRepositoryId: text('provider_repository_id').notNull(),
+    pullNumber: integer('pull_number').notNull(),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => projects.id, { onDelete: 'cascade' }),
+    connectionId: text('connection_id')
+      .notNull()
+      .references(() => repositories.id, { onDelete: 'cascade' }),
+    taskId: text('task_id').references(() => tasks.id, { onDelete: 'set null' }),
+    linkedTaskIds: text('linked_task_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    title: text('title').notNull(),
+    htmlUrl: text('html_url').notNull(),
+    pullState: text('pull_state').notNull(),
+    draft: boolean('draft').notNull(),
+    headSha: text('head_sha').notNull(),
+    authorLogin: text('author_login'),
+    authorProviderUserId: text('author_provider_user_id'),
+    status: text('status'),
+    checks: jsonb('checks')
+      .notNull()
+      .default(sql`'[]'`),
+    changedLines: integer('changed_lines'),
+    budget: integer('budget'),
+    evaluatedSha: text('evaluated_sha'),
+    requestedAt: epochMs('requested_at').notNull(),
+    evaluatedAt: epochMs('evaluated_at'),
+    evaluationError: text('evaluation_error'),
+    checkRunId: text('check_run_id'),
+    checkRunSha: text('check_run_sha'),
+    publishState: text('publish_state').notNull(),
+    publishError: text('publish_error'),
+    publishedAt: epochMs('published_at'),
+    createdAt: epochMs('created_at').notNull(),
+    updatedAt: epochMs('updated_at').notNull(),
+    leaseHolder: text('lease_holder'),
+    leaseUntil: epochMs('lease_until'),
+    rerunSeq: bigint('rerun_seq', { mode: 'number' }),
+    rerunAttemptSeq: bigint('rerun_attempt_seq', { mode: 'number' }),
+    rerunAttemptBase: text('rerun_attempt_base'),
+    requestSeq: bigint('request_seq', { mode: 'number' }).notNull().default(0),
+    evaluatedSeq: bigint('evaluated_seq', { mode: 'number' }).notNull().default(0),
+  },
+  (table) => [
+    unique('gauntlet_pulls_provider_provider_repository_id_pull_number_key').on(
+      table.provider,
+      table.providerRepositoryId,
+      table.pullNumber,
+    ),
+    index('gauntlet_pulls_project_idx').on(table.projectId),
+    index('gauntlet_pulls_connection_idx').on(table.connectionId),
+    index('gauntlet_pulls_head_idx').on(table.provider, table.providerRepositoryId, table.headSha),
+    check('gauntlet_pulls_status_check', sql`${table.status} IN ('PASSED','BOUNCED','PENDING')`),
+    check(
+      'gauntlet_pulls_publish_state_check',
+      sql`${table.publishState} IN ('NONE','PENDING','PUBLISHED','FAILED')`,
+    ),
+  ],
+);
+
 export const schema = {
   projectNeeds,
+  questGauntletSettings,
+  gauntletPulls,
   taskQuestions,
   taskQuestionDecisions,
   profileDetails,
@@ -1325,6 +1417,8 @@ export const TENANT_TABLES = [
   'projects',
   'project_media',
   'project_needs',
+  'quest_gauntlet_settings',
+  'gauntlet_pulls',
   'project_progress_baselines',
   'project_members',
   'invites',

@@ -1,0 +1,825 @@
+import { createHmac } from 'node:crypto';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GAUNTLET_CHECK_NAME, type TaskRevisionFields } from '@multiplayer/domain';
+import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFacts } from '@multiplayer/github';
+import { defaultAdapters, MultiplayerApp } from '../src/app.js';
+import { fileGauntletStore } from '../src/gauntlet-file.js';
+import { GAUNTLET_LEASE_MS, type GauntletStore } from '../src/gauntlet.js';
+import type { PgContext } from '../src/pg/client.js';
+import { pgGauntletStore } from '../src/pg/gauntlet.js';
+import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
+import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+
+const SECRET = 'whsec';
+const SLUG = 'gauntlet-quests';
+/** GitHub sends numeric repository ids; the fixture connection is pointed at this one. */
+const REPO = '4242';
+const HEAD_A = 'a'.repeat(40);
+const HEAD_B = 'b'.repeat(40);
+
+const fields: TaskRevisionFields = {
+  title: 'Gauntlet quest',
+  goal: 'Ship the parser fix',
+  body: 'Saved fixture instructions',
+  acceptanceCriteria: ['Parser accepts the sample'],
+  repositoryId: null,
+  baseSha: null,
+  allowedPaths: ['src/**'],
+  prohibitedPaths: ['src/secrets/**'],
+  requiredCommands: [],
+  networkPolicy: 'none',
+  secretScope: [],
+  maxExecutionPermissions: [],
+  expectedArtifactType: null,
+};
+
+const sign = (body: string) => `sha256=${createHmac('sha256', SECRET).update(body).digest('hex')}`;
+let deliveries = 0;
+
+describe('Gauntlet v0 across storage backends', () => {
+  let app: TestApp;
+  let gate: MockPullRequestGate;
+  let projectId: string;
+  let taskId: string;
+
+  async function deliver(event: string, payload: Record<string, unknown>, deliveryId = `del_${++deliveries}`) {
+    const body = JSON.stringify({ ...payload, repository: { id: Number(REPO) } });
+    return app.applyGitHubWebhook(sign(body), event, body, deliveryId);
+  }
+
+  type Facts = Omit<PullRequestFacts, 'ownCheckRunId'>;
+  function pull(overrides: Partial<Facts> = {}): Facts {
+    return {
+      providerRepositoryId: REPO,
+      number: 7,
+      title: 'Fix the parser',
+      body: 'Small fix.',
+      htmlUrl: 'https://github.com/fixture/project/pull/7',
+      state: 'open',
+      draft: false,
+      headRef: `quest/${taskId}`,
+      headSha: HEAD_A,
+      author: { providerUserId: '700', login: 'member-gh' },
+      files: [{ path: 'src/parser.ts', previousPath: null, additions: 20, deletions: 4 }],
+      filesTruncated: false,
+      checks: [{ name: 'test', status: 'completed', conclusion: 'success' }],
+      ...overrides,
+    };
+  }
+
+  function pullEvent(facts: Facts, action = 'opened') {
+    return { action, number: facts.number, pull_request: { number: facts.number, body: facts.body, head: { ref: facts.headRef, sha: facts.headSha } } };
+  }
+
+  async function linkIdentity(userId: string, providerUserId: string) {
+    const record = { id: `sci_${userId}`, userId, provider: 'github' as const, providerUserId, providerNodeId: `U_${providerUserId}`, login: `${userId}-gh`, createdAt: 1, refreshedAt: 1 };
+    if (app instanceof MultiplayerApp) app.db.sourceControlIdentities.push(record);
+    else
+      await ownerTestPool()!.query(
+        'INSERT INTO source_control_identities (id, user_id, provider, provider_user_id, provider_node_id, login, created_at, refreshed_at) VALUES ($1,$2,$3,$4,$5,$6,1,1)',
+        [record.id, userId, 'github', providerUserId, record.providerNodeId, record.login],
+      );
+  }
+
+  async function markPublished(id: string) {
+    if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find((entry) => entry.taskId === id)!.state = 'LEGACY_UNREVIEWED';
+    else await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [id]);
+  }
+
+  beforeEach(async () => {
+    gate = createMockPullRequestGate();
+    app = await createTestApp({ adapters: { ...defaultAdapters(), github: createGitHubAdapter({ webhookSecret: SECRET }), pullRequestGate: gate } });
+    await app.createSeedUser({ id: 'owner', email: 'owner@local.test', username: 'owner', displayName: 'Owner', password: 'password123' });
+    await app.createSeedUser({ id: 'member', email: 'member@local.test', username: 'member', displayName: 'Mia Member', password: 'password123' });
+    await app.createSeedUser({ id: 'other', email: 'other@local.test', username: 'other', displayName: 'Other', password: 'password123' });
+    const project = await app.createSeedProject('owner', { name: 'Gauntlet quests', slug: SLUG, tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    projectId = project.id;
+    await app.joinCommunity('member', projectId);
+    await app.joinCommunity('other', projectId);
+    const task = await app.createTask('owner', projectId, fields);
+    await preparePublicationReadFixture(app, { id: projectId }, [task]);
+    taskId = task.id;
+    await markPublished(taskId);
+    await app.claimTask('member', taskId, 'On it');
+    await linkIdentity('member', '700');
+    if (app instanceof MultiplayerApp) {
+      for (const row of app.db.repositories) row.providerRepositoryId = REPO;
+    } else {
+      await ownerTestPool()!.query('UPDATE repositories SET provider_repository_id = $1', [REPO]);
+    }
+  });
+
+  it('passes a linked, claimed, fenced pull request and publishes one success check run', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const result = await deliver('pull_request', { ...pullEvent(facts)});
+    expect(result.gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published).toHaveLength(1);
+    expect(gate.published[0]).toMatchObject({ name: GAUNTLET_CHECK_NAME, headSha: HEAD_A, status: 'completed', conclusion: 'success', existingCheckRunId: null });
+    expect(gate.published[0]!.detailsUrl).toMatch(new RegExp(`/projects/${SLUG}/tasks/${taskId}$`));
+    expect(gate.published[0]!.summary).toContain('**Claim: pass.**');
+
+    const view = await app.getQuestGauntlet(SLUG, taskId, null);
+    expect(view).toMatchObject({ settings: { sizeClass: 'M', maxChangedLines: null }, isDefault: true, budget: 600, canManage: false });
+    expect(view.pulls).toHaveLength(1);
+    expect(view.pulls[0]).toMatchObject({ number: 7, status: 'PASSED', publishState: 'PUBLISHED', changedLines: 24, authorLogin: 'member-gh' });
+    expect(Object.keys(view.pulls[0]!)).not.toContain('publishError');
+  });
+
+  it('ignores pull requests that name no quest and replays of a delivery', async () => {
+    const unlinked = pull({ headRef: 'feature/other', body: 'No quest here' });
+    gate.putPullRequest(unlinked);
+    expect((await deliver('pull_request', { ...pullEvent(unlinked)})).gauntlet).toEqual([]);
+    expect(gate.published).toHaveLength(0);
+
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const first = await deliver('pull_request', { ...pullEvent(facts)}, 'del_same');
+    const replay = await deliver('pull_request', { ...pullEvent(facts)}, 'del_same');
+    expect(first.gauntlet).toHaveLength(1);
+    expect(replay).toMatchObject({ duplicate: true, gauntlet: [] });
+    // A new delivery with the same facts re-evaluates but does not write to GitHub again.
+    const again = await deliver('pull_request', { ...pullEvent(facts, 'edited')});
+    expect(again.gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published).toHaveLength(1);
+  });
+
+  it('bounces fence and claim violations, then passes on a fixed push with a new check run', async () => {
+    await linkIdentity('other', '900');
+    const bad = pull({ author: { providerUserId: '900', login: 'other-gh' }, files: [{ path: 'package.json', previousPath: null, additions: 1, deletions: 0 }] });
+    gate.putPullRequest(bad);
+    const bounced = await deliver('pull_request', { ...pullEvent(bad)});
+    expect(bounced.gauntlet[0]).toMatchObject({ status: 'BOUNCED', publishState: 'PUBLISHED' });
+    expect(gate.published[0]).toMatchObject({ conclusion: 'failure', title: expect.stringMatching(/^Bounced/) });
+    expect(gate.published[0]!.summary).toContain('claimed by Mia Member');
+    expect(gate.published[0]!.summary).toContain('`package.json`');
+
+    const fixed = pull({ headSha: HEAD_B });
+    gate.putPullRequest(fixed);
+    const passed = await deliver('pull_request', { ...pullEvent(fixed, 'synchronize')});
+    expect(passed.gauntlet[0]).toMatchObject({ status: 'PASSED', publishState: 'PUBLISHED' });
+    expect(gate.published[1]).toMatchObject({ headSha: HEAD_B, existingCheckRunId: null, conclusion: 'success' });
+    expect(gate.published[1]!.checkRunId).not.toBe(gate.published[0]!.checkRunId);
+  });
+
+  it('bounces a holder without a linked GitHub account', async () => {
+    await app.releaseTaskClaim('member', taskId);
+    await app.claimTask('other', taskId);
+    const facts = pull({ author: { providerUserId: '900', login: 'other-gh' } });
+    gate.putPullRequest(facts);
+    await deliver('pull_request', { ...pullEvent(facts)});
+    expect(gate.published[0]!.summary).toContain('has not linked a GitHub account');
+  });
+
+  it('waits for CI, then updates the same check run when the suite completes', async () => {
+    const running = pull({ checks: [{ name: 'test', status: 'in_progress', conclusion: null }] });
+    gate.putPullRequest(running);
+    const pending = await deliver('pull_request', { ...pullEvent(running)});
+    expect(pending.gauntlet[0]).toMatchObject({ status: 'PENDING', publishState: 'PUBLISHED' });
+    expect(gate.published[0]).toMatchObject({ status: 'in_progress', conclusion: null });
+
+    gate.putPullRequest(pull());
+    // Our own check run and our own suite completing are echoes of our write; the project's CI run completing is not.
+    expect((await deliver('check_run', { action: 'completed', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] }})).gauntlet).toEqual([]);
+    expect((await deliver('check_suite', { action: 'completed', check_suite: { head_sha: HEAD_A, pull_requests: [{ number: 7 }] }})).gauntlet).toEqual([]);
+    expect(gate.published).toHaveLength(1);
+    // A fork pull request's CI run names no pull request: the stored head commit finds it.
+    const done = await deliver('check_run', { action: 'completed', check_run: { name: 'test', head_sha: HEAD_A, pull_requests: [] }});
+    expect(done.gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published[1]).toMatchObject({ existingCheckRunId: gate.published[0]!.checkRunId, status: 'completed', conclusion: 'success' });
+  });
+
+  it('keeps a verdict pending when GitHub refuses the check run and reconciles it later', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    gate.failNext.publish = new Error('Resource not accessible by integration');
+    const failed = await deliver('pull_request', { ...pullEvent(facts)});
+    expect(failed.gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'FAILED' }]);
+    expect((await app.getQuestGauntlet(SLUG, taskId, null)).pulls[0]).toMatchObject({ status: 'PASSED', publishState: 'FAILED' });
+
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published).toHaveLength(1);
+    expect(await app.reconcileGauntlet()).toEqual([]);
+  });
+
+  it('records a failed provider read and evaluates it on reconcile', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    gate.failNext.read = new Error('GitHub timed out');
+    const result = await deliver('pull_request', { ...pullEvent(facts)});
+    expect(result.gauntlet).toEqual([{ pullNumber: 7, status: null, publishState: 'NONE' }]);
+    expect(gate.published).toHaveLength(0);
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+  });
+
+  it('never confirms a quest from another repository', async () => {
+    const other = await app.createSeedProject('owner', { name: 'Elsewhere', slug: 'elsewhere', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PRIVATE', kind: 'OPEN_SOURCE' });
+    const foreign = await app.createTask('owner', other.id, fields);
+    const facts = pull({ headRef: `quest/${foreign.id}` });
+    gate.putPullRequest(facts);
+    const result = await deliver('pull_request', { ...pullEvent(facts)});
+    expect(result.gauntlet[0]).toMatchObject({ status: 'BOUNCED' });
+    expect(gate.published[0]!.summary).toContain('does not exist or is not public');
+    expect(gate.published[0]!.detailsUrl).toBeNull();
+    expect((await app.getQuestGauntlet(SLUG, taskId, 'owner')).pulls).toEqual([]);
+  });
+
+  it('lets maintainers set the size rule, and only maintainers', async () => {
+    await expect(app.setQuestGauntletSettings('member', SLUG, taskId, { sizeClass: 'L', maxChangedLines: null })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.setQuestGauntletSettings('owner', SLUG, taskId, { sizeClass: 'XL', maxChangedLines: null } as never)).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    const small = await app.setQuestGauntletSettings('owner', SLUG, taskId, { sizeClass: 'S', maxChangedLines: null });
+    expect(small).toMatchObject({ budget: 300, isDefault: false, canManage: true });
+    const custom = await app.setQuestGauntletSettings('owner', SLUG, taskId, { sizeClass: 'S', maxChangedLines: 20 });
+    expect(custom.budget).toBe(20);
+    expect((await app.getQuestGauntlet(SLUG, taskId, null)).budget).toBe(20);
+    expect((await app.getQuestGauntlet(SLUG, taskId, 'owner')).canManage).toBe(true);
+
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const result = await deliver('pull_request', { ...pullEvent(facts)});
+    expect(result.gauntlet[0]).toMatchObject({ status: 'BOUNCED' });
+    expect(gate.published[0]!.summary).toMatch(/24 changed lines; the budget is 20/);
+
+    expect(await app.setQuestGauntletSettings('owner', SLUG, taskId, null)).toMatchObject({ isDefault: true, budget: 600 });
+  });
+
+  it('hides a draft quest and its Gauntlet from readers who cannot see it', async () => {
+    const draft = await app.createTask('owner', projectId, fields);
+    await expect(app.getQuestGauntlet(SLUG, draft.id, null)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(app.getQuestGauntlet(SLUG, draft.id, 'member')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect((await app.getQuestGauntlet(SLUG, draft.id, 'owner')).canManage).toBe(true);
+  });
+
+  function store(): GauntletStore {
+    return app instanceof MultiplayerApp ? fileGauntletStore(app) : pgGauntletStore((app as unknown as { ctx(): PgContext }).ctx());
+  }
+
+  /** Holds every provider read after it fetched its facts, until released: two deliveries can then overlap. */
+  function holdReads() {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let waiting = 0;
+    const read = gate.readPullRequest.bind(gate);
+    gate.readPullRequest = async (...args) => {
+      const facts = await read(...args);
+      waiting += 1;
+      await held;
+      return facts;
+    };
+    return { release, waiting: () => waiting };
+  }
+
+  it('writes one check run when deliveries for the same pull request overlap, and judges the newest facts', async () => {
+    const running = pull({ checks: [{ name: 'test', status: 'in_progress', conclusion: null }] });
+    gate.putPullRequest(running);
+    const hold = holdReads();
+    const first = deliver('pull_request', pullEvent(running));
+    await vi.waitFor(() => expect(hold.waiting()).toBe(1));
+
+    // CI finishes while the first delivery is still reading GitHub.
+    gate.putPullRequest(pull());
+    const second = await deliver('check_run', { action: 'completed', check_run: { name: 'test', head_sha: HEAD_A, pull_requests: [{ number: 7 }] } });
+    expect(second.gauntlet).toEqual([{ pullNumber: 7, status: null, publishState: 'NONE', deferred: true }]);
+    // Reconcile never takes a row another worker holds.
+    expect(await app.reconcileGauntlet()).toEqual([]);
+
+    hold.release();
+    // The holder saw the newer request and ran a second pass on the newer facts.
+    expect((await first).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId, run.status])).toEqual([
+      ['1', null, 'in_progress'],
+      ['1', '1', 'completed'],
+    ]);
+    expect(await app.reconcileGauntlet()).toEqual([]);
+  });
+
+  it('frees the row of a worker that died holding it once the lease expires', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const rows = store();
+    const crashedAt = Date.now() - GAUNTLET_LEASE_MS - 1;
+    expect(await rows.acquirePull(REPO, 7, 'gls_crashed', crashedAt, GAUNTLET_LEASE_MS)).not.toBeNull();
+    expect(await rows.acquirePull(REPO, 7, 'gls_other', crashedAt + 1, GAUNTLET_LEASE_MS)).toBeNull();
+
+    gate.putPullRequest(pull({ checks: [{ name: 'test', status: 'completed', conclusion: 'failure' }] }));
+    const result = await deliver('pull_request', pullEvent(facts, 'edited'));
+    expect(result.gauntlet).toEqual([{ pullNumber: 7, status: 'BOUNCED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.at(-1)).toMatchObject({ existingCheckRunId: '1', conclusion: 'failure' });
+  });
+
+  it('does not spend the reconcile limit on rows a live lease holds', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const rows = store();
+    // Later than the evaluation above, so the row is unfinished again.
+    const at = Date.now() + 1_000;
+    await rows.requestPull((await rows.findPull(REPO, 7))!, at, false);
+    expect((await rows.unfinishedPulls(5, at)).map((row) => row.pullNumber)).toEqual([7]);
+    await rows.acquirePull(REPO, 7, 'gls_busy', at, GAUNTLET_LEASE_MS);
+    expect(await rows.unfinishedPulls(5, at + 1)).toEqual([]);
+    // Once the lease has run out the row is someone else's to finish.
+    expect((await rows.unfinishedPulls(5, at + GAUNTLET_LEASE_MS)).map((row) => row.pullNumber)).toEqual([7]);
+  });
+
+  it('keeps a request recorded during a pass when the pass saves its result', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const rows = store();
+    const stale = (await rows.findPull(REPO, 7))!;
+    const later = stale.requestedAt + 5_000;
+    await rows.requestPull(stale, later, true);
+    expect(await rows.savePull({ ...stale, title: 'Saved by a slower pass', rerunSeq: null })).toBe(true);
+    const row = (await rows.findPull(REPO, 7))!;
+    const rerunSeq = stale.requestSeq + 1;
+    expect(row).toMatchObject({ title: 'Saved by a slower pass', requestedAt: later, requestSeq: rerunSeq, rerunSeq });
+    // Only the write whose pass started after the re-run request clears it; a newer request survives.
+    await rows.savePull(row, { clearRerunUpTo: rerunSeq - 1 });
+    expect((await rows.findPull(REPO, 7))!.rerunSeq).toBe(rerunSeq);
+    await rows.savePull(row, { clearRerunUpTo: rerunSeq });
+    expect((await rows.findPull(REPO, 7))!.rerunSeq).toBeNull();
+    // A worker that no longer holds the row writes nothing.
+    const at = Date.now();
+    await rows.acquirePull(REPO, 7, 'gls_owner', at, GAUNTLET_LEASE_MS);
+    expect(await rows.savePull({ ...row, title: 'From a stale worker' }, { holder: 'gls_stale' })).toBe(false);
+    expect(await rows.savePull({ ...row, title: 'From the owner' }, { holder: 'gls_owner' })).toBe(true);
+    expect((await rows.findPull(REPO, 7))!.title).toBe('From the owner');
+  });
+
+  it('writes a new check run when a maintainer presses Re-run, even with nothing changed', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    expect((await deliver('check_run', rerun)).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId])).toEqual([
+      ['1', null],
+      ['2', null],
+    ]);
+    // The request is spent: the next ordinary delivery writes nothing.
+    await deliver('pull_request', pullEvent(facts, 'edited'));
+    expect(gate.published).toHaveLength(2);
+
+    // A re-run whose write fails is kept and finished by reconcile, still as a new run.
+    gate.failNext.publish = new Error('GitHub is down');
+    expect((await deliver('check_suite', { action: 'rerequested', check_suite: { head_sha: HEAD_A, pull_requests: [{ number: 7 }] } })).gauntlet).toEqual([
+      { pullNumber: 7, status: 'PASSED', publishState: 'FAILED' },
+    ]);
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.at(-1)).toMatchObject({ checkRunId: '3', existingCheckRunId: null });
+    expect(await app.reconcileGauntlet()).toEqual([]);
+  });
+
+  it('updates the run already on GitHub instead of adding one when the stored row is gone', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    if (app instanceof MultiplayerApp) app.db.gauntletPulls.length = 0;
+    else await ownerTestPool()!.query('DELETE FROM gauntlet_pulls');
+
+    gate.putPullRequest(pull({ checks: [{ name: 'test', status: 'completed', conclusion: 'failure' }] }));
+    const result = await deliver('pull_request', pullEvent(facts, 'edited'));
+    expect(result.gauntlet).toEqual([{ pullNumber: 7, status: 'BOUNCED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId])).toEqual([
+      ['1', null],
+      ['1', '1'],
+    ]);
+  });
+
+  it('leaves a twice-failed write FAILED until the next verified delivery, like the route does', async () => {
+    // GAUNTLET_FAULT_PUBLISH_FAILURES=2: the delivery's own pass and the route's reconcile both fail.
+    const facts = pull();
+    gate.putPullRequest(facts);
+    let failures = 2;
+    const publish = gate.publishCheck.bind(gate);
+    gate.publishCheck = async (...args) => {
+      if (failures > 0) {
+        failures -= 1;
+        throw new Error('Injected publish failure');
+      }
+      return publish(...args);
+    };
+    expect((await deliver('pull_request', pullEvent(facts))).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'FAILED' }]);
+    expect(await app.reconcileGauntlet(5)).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'FAILED' }]);
+    expect(gate.published).toHaveLength(0);
+
+    // The next delivery may name nothing the Gauntlet follows (a ping); its reconcile publishes.
+    expect((await deliver('ping', { zen: 'Keep it logically awesome.' })).gauntlet).toEqual([]);
+    expect(await app.reconcileGauntlet(5)).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published).toHaveLength(1);
+  });
+
+  async function connectionId(): Promise<string> {
+    if (app instanceof MultiplayerApp) return app.db.repositories[0]!.id;
+    return String((await ownerTestPool()!.query('SELECT id FROM repositories ORDER BY created_at, id LIMIT 1')).rows[0].id);
+  }
+
+  async function setProjectVisibility(visibility: 'PUBLIC' | 'PRIVATE') {
+    if (app instanceof MultiplayerApp) app.db.projects.find((item) => item.id === projectId)!.visibility = visibility;
+    else await ownerTestPool()!.query('UPDATE projects SET visibility = $1 WHERE id = $2', [visibility, projectId]);
+  }
+
+  it('never shows GitHub readers a quest that is not published yet, even in the connected repository', async () => {
+    const draft = await app.createTask('owner', projectId, { ...fields, repositoryId: await connectionId() });
+    await app.setQuestGauntletSettings('owner', SLUG, draft.id, { sizeClass: 'S', maxChangedLines: 7 });
+    const facts = pull({ headRef: `quest/${draft.id}` });
+    gate.putPullRequest(facts);
+    const result = await deliver('pull_request', pullEvent(facts));
+    expect(result.gauntlet[0]).toMatchObject({ status: 'BOUNCED' });
+    expect(gate.published[0]!.summary).toContain('does not exist or is not public');
+    expect(gate.published[0]!.summary).not.toContain('not published');
+    expect(gate.published[0]!.summary).not.toContain('budget is 7');
+    expect(gate.published[0]!.detailsUrl).toBeNull();
+  });
+
+  it('never shows GitHub readers the quests of a private project, its claimant or its fence', async () => {
+    await setProjectVisibility('PRIVATE');
+    const facts = pull({ files: [{ path: 'docs/notes.md', previousPath: null, additions: 1, deletions: 0 }] });
+    gate.putPullRequest(facts);
+    const result = await deliver('pull_request', pullEvent(facts));
+    expect(result.gauntlet[0]).toMatchObject({ status: 'BOUNCED' });
+    const summary = gate.published[0]!.summary;
+    expect(summary).toContain('does not exist or is not public');
+    expect(summary).not.toContain('Mia Member');
+    expect(summary).not.toContain('docs/notes.md');
+    expect(gate.published[0]!.detailsUrl).toBeNull();
+  });
+
+  it('bounces a quest of the connected project whose plan names no repository, with that reason', async () => {
+    const unplanned = await app.createTask('owner', projectId, fields);
+    await markPublished(unplanned.id);
+    await app.claimTask('member', unplanned.id, 'On it');
+    const facts = pull({ headRef: `quest/${unplanned.id}` });
+    gate.putPullRequest(facts);
+    const result = await deliver('pull_request', pullEvent(facts));
+    expect(result.gauntlet[0]).toMatchObject({ status: 'BOUNCED', publishState: 'PUBLISHED' });
+    expect(gate.published[0]!.summary).toContain('**Quest link: FAIL.** This quest is not linked to this repository.');
+    expect(gate.published[0]!.summary).not.toContain('does not exist');
+    expect(gate.published[0]!.detailsUrl).toBeNull();
+  });
+
+  it('gives every scenario of the live pull request table its expected verdict', async () => {
+    // The live sandbox run (2026-12-07): one quest per rule, the claim held by another linked account,
+    // a 5-line size override, CI failing then fixed, a link conflict, an unlinked branch and a fork.
+    const make = async (claimer: string) => {
+      const task = await app.createTask('owner', projectId, fields);
+      await preparePublicationReadFixture(app, { id: projectId }, [task]);
+      await markPublished(task.id);
+      await app.claimTask(claimer, task.id, 'Live table');
+      return task.id;
+    };
+    await linkIdentity('other', '900');
+    const quests = {
+      pass: await make('member'),
+      claim: await make('other'),
+      fence: await make('member'),
+      size: await make('member'),
+      ci: await make('member'),
+      other: await make('member'),
+      fork: await make('member'),
+    };
+    await app.setQuestGauntletSettings('owner', SLUG, quests.size, { sizeClass: 'S', maxChangedLines: 5 });
+    const parser = (additions: number, deletions = 0) => [{ path: 'src/parser.ts', previousPath: null, additions, deletions }];
+    const failing = [{ name: 'test', status: 'completed', conclusion: 'failure' }];
+    const table: Array<{ number: number; facts: Partial<Facts>; status: string | null; failed: string[] }> = [
+      { number: 2, facts: { headRef: `quest/${quests.pass}`, files: parser(1, 1) }, status: 'PASSED', failed: [] },
+      { number: 3, facts: { headRef: `quest/${quests.claim}`, files: parser(1) }, status: 'BOUNCED', failed: ['claim'] },
+      { number: 4, facts: { headRef: `quest/${quests.fence}`, files: [{ path: 'docs/notes.md', previousPath: null, additions: 1, deletions: 0 }] }, status: 'BOUNCED', failed: ['fence'] },
+      { number: 5, facts: { headRef: `quest/${quests.size}`, files: parser(10) }, status: 'BOUNCED', failed: ['size'] },
+      { number: 6, facts: { headRef: `quest/${quests.ci}`, files: parser(1), checks: failing }, status: 'BOUNCED', failed: ['ci'] },
+      { number: 7, facts: { headRef: `quest/${quests.other}`, body: `Quest: https://tanduna.test/projects/${SLUG}/tasks/${quests.pass}`, files: parser(1) }, status: 'BOUNCED', failed: ['link'] },
+      { number: 8, facts: { headRef: 'feature/no-quest', files: parser(1) }, status: null, failed: [] },
+      { number: 9, facts: { headRef: `quest/${quests.fork}`, headSha: HEAD_B, files: parser(1) }, status: 'PASSED', failed: [] },
+    ];
+    for (const row of table) {
+      const facts = pull({ number: row.number, ...row.facts });
+      gate.putPullRequest(facts);
+      const result = await deliver('pull_request', pullEvent(facts));
+      if (row.status === null) {
+        expect(result.gauntlet, `PR #${row.number}`).toEqual([]);
+        continue;
+      }
+      expect(result.gauntlet, `PR #${row.number}`).toEqual([{ pullNumber: row.number, status: row.status, publishState: 'PUBLISHED' }]);
+      const run = gate.published.at(-1)!;
+      const failedKeys = (run.summary.match(/\*\*([A-Za-z ]+): FAIL\.\*\*/g) ?? []).map((item) => item.replace(/\*\*|: FAIL\./g, ''));
+      expect(failedKeys, `PR #${row.number}`).toEqual(row.failed.map((key) => ({ link: 'Quest link', claim: 'Claim', fence: 'Fence', size: 'Size', ci: 'CI' })[key]));
+    }
+    expect(gate.published.find((run) => run.summary.includes('is claimed by'))!.summary).toContain('claimed by Other, not by this pull request’s author');
+    expect(gate.published.find((run) => run.summary.includes('Size: FAIL'))!.summary).toContain('10 changed lines; the budget is 5');
+
+    // PR #6: the fix is pushed (same quest, CI green) and the same pull request passes on its new head.
+    const fixed = pull({ number: 6, headRef: `quest/${quests.ci}`, headSha: 'c'.repeat(40), files: [] });
+    gate.putPullRequest(fixed);
+    expect((await deliver('pull_request', pullEvent(fixed, 'synchronize'))).gauntlet).toEqual([{ pullNumber: 6, status: 'PASSED', publishState: 'PUBLISHED' }]);
+
+    // PR #9 (fork): its CI run names no pull request; the stored head commit routes it, and nothing changed.
+    const writes = gate.published.length;
+    expect((await deliver('check_run', { action: 'completed', check_run: { name: 'test', head_sha: HEAD_B, pull_requests: [] } })).gauntlet).toEqual([
+      { pullNumber: 9, status: 'PASSED', publishState: 'PUBLISHED' },
+    ]);
+    expect(gate.published).toHaveLength(writes);
+  });
+  /** Blocks each provider read after it fetched its facts until the test releases that read. */
+  function stepReads() {
+    const gates: Array<() => void> = [];
+    const read = gate.readPullRequest.bind(gate);
+    gate.readPullRequest = async (...args) => {
+      const facts = await read(...args);
+      await new Promise<void>((resolve) => gates.push(resolve));
+      return facts;
+    };
+    return { waiting: () => gates.length, release: (index: number) => gates[index]!() };
+  }
+
+  it('writes nothing from a worker whose lease another worker took over', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const reads = stepReads();
+    const stalled = deliver('pull_request', pullEvent(facts));
+    await vi.waitFor(() => expect(reads.waiting()).toBe(1));
+    // The stalled worker outlived its lease and another one took the row.
+    const rows = store();
+    const takeover = Date.now() + GAUNTLET_LEASE_MS + 1;
+    expect(await rows.acquirePull(REPO, 7, 'gls_successor', takeover, GAUNTLET_LEASE_MS)).not.toBeNull();
+    reads.release(0);
+    expect((await stalled).gauntlet).toEqual([{ pullNumber: 7, status: null, publishState: 'NONE', deferred: true }]);
+    expect(gate.published).toEqual([]);
+    expect((await rows.findPull(REPO, 7))!).toMatchObject({ evaluatedAt: null, publishState: 'NONE' });
+  });
+
+  it('never adopts the run of another pull request on the same head commit', async () => {
+    const first = pull();
+    gate.putPullRequest(first);
+    await deliver('pull_request', pullEvent(first));
+    // A second pull request from the same commit into another base branch.
+    const second = pull({ number: 8, htmlUrl: 'https://github.com/fixture/project/pull/8' });
+    gate.putPullRequest(second);
+    await deliver('pull_request', pullEvent(second));
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId, run.externalId])).toEqual([
+      ['1', null, `github:${REPO}#7`],
+      ['2', null, `github:${REPO}#8`],
+    ]);
+  });
+
+  it('adopts a re-run whose write reached GitHub but whose answer was lost, instead of writing it twice', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const publish = gate.publishCheck.bind(gate);
+    let loseAnswer = true;
+    gate.publishCheck = async (...args) => {
+      const result = await publish(...args);
+      if (loseAnswer) {
+        loseAnswer = false;
+        throw new Error('socket hang up');
+      }
+      return result;
+    };
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    expect((await deliver('check_run', rerun)).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'FAILED' }]);
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId])).toEqual([
+      ['1', null],
+      ['2', null],
+      ['2', '2'],
+    ]);
+    expect((await store().findPull(REPO, 7))!).toMatchObject({ checkRunId: '2', rerunSeq: null });
+    expect(await app.reconcileGauntlet()).toEqual([]);
+  });
+
+  it('answers a request recorded mid-pass even when its clock is behind the holder', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const reads = stepReads();
+    const holder = deliver('pull_request', pullEvent(facts));
+    await vi.waitFor(() => expect(reads.waiting()).toBe(1));
+    // Another instance whose clock is behind (or the same millisecond) records a request.
+    const rows = store();
+    await rows.requestPull((await rows.findPull(REPO, 7))!, 1, false);
+    reads.release(0);
+    await vi.waitFor(() => expect(reads.waiting()).toBe(2));
+    reads.release(1);
+    expect((await holder).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    const row = (await rows.findPull(REPO, 7))!;
+    expect(row.evaluatedSeq).toBe(row.requestSeq);
+    expect(await app.reconcileGauntlet()).toEqual([]);
+  });
+
+  it('leaves a request that arrived during the last allowed pass for reconcile', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const reads = stepReads();
+    const holder = deliver('pull_request', pullEvent(facts));
+    // Every pass is overtaken by a newer delivery while it reads, up to the pass cap.
+    for (let pass = 0; pass < 3; pass++) {
+      await vi.waitFor(() => expect(reads.waiting()).toBe(pass + 1));
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      if (pass < 2) expect((await deliver('pull_request', pullEvent(facts, 'edited'))).gauntlet[0]).toMatchObject({ deferred: true });
+      // The last one comes from an instance whose clock is behind: a timestamp would call it answered.
+      else await store().requestPull((await store().findPull(REPO, 7))!, 1, false);
+      reads.release(pass);
+    }
+    await holder;
+    const row = (await store().findPull(REPO, 7))!;
+    expect(row.evaluatedSeq).toBeLessThan(row.requestSeq);
+    const reconciled = app.reconcileGauntlet();
+    await vi.waitFor(() => expect(reads.waiting()).toBe(4));
+    reads.release(3);
+    expect(await reconciled).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+  });
+  /** Blocks each check-run write before it reaches GitHub until the test releases it. */
+  function stepPublishes() {
+    const gates: Array<() => void> = [];
+    const publish = gate.publishCheck.bind(gate);
+    gate.publishCheck = async (...args) => {
+      await new Promise<void>((resolve) => gates.push(resolve));
+      return publish(...args);
+    };
+    return { waiting: () => gates.length, release: (index: number) => gates[index]!() };
+  }
+
+  it('never records the write of a worker that lost its lease while publishing', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    const writes = stepPublishes();
+    const stalled = deliver('pull_request', pullEvent(facts));
+    await vi.waitFor(() => expect(writes.waiting()).toBe(1));
+    const rows = store();
+    expect(await rows.acquirePull(REPO, 7, 'gls_successor', Date.now() + GAUNTLET_LEASE_MS + 1, GAUNTLET_LEASE_MS)).not.toBeNull();
+    writes.release(0);
+    expect((await stalled).gauntlet).toEqual([{ pullNumber: 7, status: null, publishState: 'NONE', deferred: true }]);
+    // The successor's view of the row is untouched: still PENDING, no run id from the stale worker.
+    expect((await rows.findPull(REPO, 7))!).toMatchObject({ publishState: 'PENDING', checkRunId: null });
+  });
+
+  it('answers a second re-run pressed while the first one is being written', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const writes = stepPublishes();
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    const first = deliver('check_run', rerun);
+    await vi.waitFor(() => expect(writes.waiting()).toBe(1));
+    // The second press comes from an instance whose clock is behind.
+    const rows = store();
+    await rows.requestPull((await rows.findPull(REPO, 7))!, 1, true);
+    writes.release(0);
+    await vi.waitFor(() => expect(writes.waiting()).toBe(2));
+    writes.release(1);
+    expect((await first).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId])).toEqual([
+      ['1', null],
+      ['2', null],
+      ['3', null],
+    ]);
+    expect((await rows.findPull(REPO, 7))!.rerunSeq).toBeNull();
+  });
+
+  it('adopts a re-run write whose answer was lost after the pull request moved to a new head', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    // A new commit lands; the re-run pressed on the old head's run is judged on the new head.
+    gate.putPullRequest(pull({ headSha: HEAD_B }));
+    const publish = gate.publishCheck.bind(gate);
+    let loseAnswer = true;
+    gate.publishCheck = async (...args) => {
+      const result = await publish(...args);
+      if (loseAnswer) {
+        loseAnswer = false;
+        throw new Error('socket hang up');
+      }
+      return result;
+    };
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    expect((await deliver('check_run', rerun)).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'FAILED' }]);
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId, run.headSha])).toEqual([
+      ['1', null, HEAD_A],
+      ['2', null, HEAD_B],
+      ['2', '2', HEAD_B],
+    ]);
+  });
+
+  it('answers a reopen recorded while the last pass saw the pull request closed', async () => {
+    const closed = pull({ state: 'closed' });
+    gate.putPullRequest(closed);
+    await deliver('pull_request', pullEvent(pull()));
+    expect((await store().findPull(REPO, 7))!.pullState).toBe('closed');
+    // The reopen delivery found the row busy and only recorded its request.
+    gate.putPullRequest(pull());
+    const rows = store();
+    await rows.requestPull((await rows.findPull(REPO, 7))!, Date.now(), false);
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect((await rows.findPull(REPO, 7))!.pullState).toBe('open');
+  });
+  it('repairs the run GitHub shows when a late write left a newer run than the stored one', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    // A worker that lost its lease mid-write lands a run with an old verdict after the successor finished.
+    await gate.publishCheck(
+      { installationId: 1, fullName: 'fixture/project', providerRepositoryId: REPO },
+      { ...gate.published[0]!, existingCheckRunId: null, conclusion: 'failure', title: 'Stale verdict' },
+    );
+    expect(gate.published.at(-1)!.checkRunId).toBe('2');
+    // Nothing changed in the pull request, yet the run readers see is repaired.
+    expect((await deliver('pull_request', pullEvent(facts, 'edited'))).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.at(-1)).toMatchObject({ checkRunId: '2', existingCheckRunId: '2', conclusion: 'success' });
+    expect((await store().findPull(REPO, 7))!.checkRunId).toBe('2');
+    const writes = gate.published.length;
+    await deliver('pull_request', pullEvent(facts, 'edited'));
+    expect(gate.published).toHaveLength(writes);
+  });
+
+  it('still answers a second re-run when the first one\'s write lost its answer', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const rows = store();
+    const publish = gate.publishCheck.bind(gate);
+    let first = true;
+    gate.publishCheck = async (...args) => {
+      if (!first) return publish(...args);
+      first = false;
+      // While the first re-run's write is out, the maintainer presses Re-run again; then the answer is lost.
+      await rows.requestPull((await rows.findPull(REPO, 7))!, Date.now(), true);
+      await publish(...args);
+      throw new Error('socket hang up');
+    };
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    // The same delivery finishes it: the failed write, the adoption, then the second press's own run.
+    await deliver('check_run', rerun);
+    // Run 2 answered the first press (adopted after the lost answer); run 3 answers the second.
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId])).toEqual([
+      ['1', null],
+      ['2', null],
+      ['2', '2'],
+      ['3', null],
+    ]);
+    expect((await rows.findPull(REPO, 7))!).toMatchObject({ checkRunId: '3', rerunSeq: null, rerunAttemptSeq: null });
+    expect(await app.reconcileGauntlet()).toEqual([]);
+  });
+  it('gives a fresh re-run its own run even when an older late write drifted the latest run', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    await gate.publishCheck(
+      { installationId: 1, fullName: 'fixture/project', providerRepositoryId: REPO },
+      { ...gate.published[0]!, existingCheckRunId: null, conclusion: 'failure', title: 'Stale verdict' },
+    );
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    expect((await deliver('check_run', rerun)).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    // Run 2 predates the press, so it is not the press's answer: run 3 is.
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId])).toEqual([
+      ['1', null],
+      ['2', null],
+      ['3', null],
+    ]);
+    expect((await store().findPull(REPO, 7))!).toMatchObject({ checkRunId: '3', rerunSeq: null });
+  });
+
+  it('reads GitHub once per delivery while reads fail, keeping a pending re-run for later', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const read = gate.readPullRequest.bind(gate);
+    let reads = 0;
+    let down = true;
+    gate.readPullRequest = async (...args) => {
+      reads += 1;
+      if (down) throw new Error('GitHub timed out');
+      return read(...args);
+    };
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    await deliver('check_run', rerun);
+    expect(reads).toBe(1);
+    expect((await store().findPull(REPO, 7))!.rerunSeq).not.toBeNull();
+    down = false;
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published.at(-1)).toMatchObject({ checkRunId: '2', existingCheckRunId: null });
+  });
+  it('still writes the re-run when GitHub refused it while an older drift was showing', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    await gate.publishCheck(
+      { installationId: 1, fullName: 'fixture/project', providerRepositoryId: REPO },
+      { ...gate.published[0]!, existingCheckRunId: null, conclusion: 'failure', title: 'Stale verdict' },
+    );
+    // GitHub refuses the re-run's create before writing anything.
+    gate.failNext.publish = new Error('Validation Failed');
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    expect((await deliver('check_run', rerun)).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'FAILED' }]);
+    expect(await app.reconcileGauntlet()).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    // Run 2 was already there when the re-run was sent, so it is not its answer: run 3 is.
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId])).toEqual([
+      ['1', null],
+      ['2', null],
+      ['3', null],
+    ]);
+    expect((await store().findPull(REPO, 7))!).toMatchObject({ checkRunId: '3', rerunSeq: null, rerunAttemptSeq: null });
+  });
+});

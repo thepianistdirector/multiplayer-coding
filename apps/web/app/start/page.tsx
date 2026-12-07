@@ -4,7 +4,7 @@ import { StartCampaign } from '../../components/tanduna/StartCampaign';
 import { currentActor } from '../../lib/actor';
 
 export const metadata: Metadata = {
-  title: 'Start a campaign · Tanduna',
+  title: 'Publish your roadmap · Tanduna',
   description: 'Publish the plan for your open-source project. People back it with their coding agents and their votes. You keep the merge button.',
 };
 

@@ -16,5 +16,6 @@ export * from './trending.js';
 export * from './reserved-usernames.js';
 export * from './rls.js';
 export * from './governance.js';
+export * from './gauntlet.js';
 
 export { getProjectPricingPhase, type ProjectPricingPhase } from './project-pricing-phase.js';

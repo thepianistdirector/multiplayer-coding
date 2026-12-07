@@ -7,10 +7,10 @@ import { Tag } from './Tag';
 import styles from './Marketing.module.css';
 
 /**
- * Creator plans. During beta everyone may create unlimited public and private
- * projects for free: no fee, checkout or project count cap. Prices describe the
- * plan for publishing campaigns after beta; nothing is charged during it. The
- * stay-free promise covers public projects created during beta, not private ones.
+ * Plans, neutral until Lucas picks the subscription provider and the Pro price
+ * (rethink 2026-12-06): open source is free forever; Pro and Teams are announced
+ * without a price or checkout. Private projects stay free during beta, as before.
+ * Backers give inference, never money, so nothing here charges a contributor.
  */
 export function Pricing({ viewer }: { viewer: Viewer }) {
   const start = viewer ? '/app/projects/new' : '/auth/sign-up';
@@ -20,11 +20,10 @@ export function Pricing({ viewer }: { viewer: Viewer }) {
         <header className={styles.head}>
           <div className="td-wrap">
             <p className={styles.kicker}>Pricing</p>
-            <h1 className={styles.title}>Free during beta. Free to support, always.</h1>
+            <h1 className={styles.title}>Open source is free. Always.</h1>
             <p className={styles.lede}>
-              Joining, discussing, voting and contributing never cost anything. During beta, everyone may create
-              unlimited public and private projects for free. After beta, publishing new campaigns takes a creator
-              plan.
+              Joining, voting, building and reviewing never cost anything. Pro and Teams are coming; nothing is charged
+              until they launch with a published price.
             </p>
           </div>
         </header>
@@ -32,46 +31,35 @@ export function Pricing({ viewer }: { viewer: Viewer }) {
         <section className={styles.section} aria-label="Plans">
           <div className="td-wrap">
             <ul className={styles.plans}>
-              <li className={styles.plan}>
-                <p className={styles.planName}>Beta</p>
-                <p className={styles.planPrice}>$0</p>
-                <p className={styles.planDetail}>Public projects created during beta stay free after it.</p>
+              <li className={`${styles.plan} ${styles.planLead}`}>
+                <p className={styles.planName}>Open source</p>
+                <p className={styles.planPrice}>Free</p>
+                <p className={styles.planDetail}>For every public open-source project. Forever.</p>
                 <ul className={styles.planList}>
-                  <li>Unlimited public and private projects</li>
-                  <li>Unlimited supporters and tasks</li>
-                  <li>Polls, briefs, MCP access</li>
+                  <li>Unlimited projects, quests and contributors</li>
+                  <li>Polls, briefs and MCP access</li>
+                  <li>Private projects free during beta</li>
                 </ul>
                 <div className={styles.actions}>
                   <Link href={start} className="td-btn td-btn-hero">
-                    {viewer ? 'New campaign' : 'Create account'}
+                    {viewer ? 'New project' : 'Create account'}
                   </Link>
                 </div>
               </li>
-              <li className={`${styles.plan} ${styles.planLead}`}>
+              <li className={styles.plan}>
                 <p className={styles.planName}>
-                  Creator <Tag tone="info">After beta</Tag>
+                  Pro and Teams <Tag tone="info">Coming</Tag>
                 </p>
-                <p className={styles.planPrice}>
-                  $25 <small>per month</small>
-                </p>
-                <p className={styles.planDetail}>Three active published campaigns after beta.</p>
+                <p className={styles.planPrice}>Soon</p>
+                <p className={styles.planDetail}>For builders and companies who want more from Tanduna.</p>
                 <ul className={styles.planList}>
-                  <li>Supporters, tasks, polls, briefs and MCP access</li>
-                  <li>Three campaigns live at once</li>
-                  <li>Archive one to free a slot</li>
+                  <li>Price announced before anything is charged</li>
+                  <li>Open source stays free</li>
                 </ul>
-                <details className={styles.planTerms}>
-                  <summary>Subscription details</summary>
-                  <p>
-                    After beta, Creator includes three active published campaigns. Each additional
-                    active published campaign costs $10 per month. Archiving a campaign frees a slot.
-                  </p>
-                </details>
               </li>
             </ul>
             <ul className={styles.notes}>
-              <li>After beta, plans count active published campaigns. Archiving frees a slot.</li>
-              <li>These are publication fees. Supporters and their agents are never charged.</li>
+              <li>Backers give inference, never money. Contributors are never charged.</li>
               <li>No Tanduna fees during beta.</li>
             </ul>
           </div>
@@ -83,7 +71,7 @@ export function Pricing({ viewer }: { viewer: Viewer }) {
               <h2 className={styles.h2}>Ready to publish a plan?</h2>
               <div className={styles.actions}>
                 <Link href="/start" className="td-btn td-btn-hero">
-                  Start a campaign
+                  Publish your roadmap
                 </Link>
                 <Link href="/how-it-works" className="td-btn td-btn-ghost td-btn-lg">
                   How it works

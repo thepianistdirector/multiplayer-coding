@@ -1,0 +1,258 @@
+/* The Gauntlet on a quest page: rules as tickets, verdicts as stamped stubs. */
+.section {
+  margin-top: 8px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+}
+
+.count {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.lede {
+  max-width: 64ch;
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.rules {
+  display: grid;
+  gap: 6px;
+  max-width: 72ch;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.rules li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  padding: 8px 12px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.rules b {
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rules code,
+.details code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--bg-hover);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  max-width: 72ch;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.notice[data-tone='error'] {
+  background: rgba(194, 47, 18, 0.08);
+  color: var(--danger);
+}
+
+.empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.pulls {
+  display: grid;
+  gap: 10px;
+  max-width: 72ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pull {
+  padding: 12px 14px;
+  border: 1.5px solid var(--text-primary);
+  border-radius: 12px;
+  background: var(--bg-surface);
+  box-shadow: var(--ticket-shadow);
+}
+
+.pullHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.stamp {
+  flex: none;
+  padding: 2px 8px;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: rotate(-2deg);
+}
+
+.stamp[data-status='PASSED'] {
+  color: var(--success);
+}
+
+.stamp[data-status='BOUNCED'] {
+  color: var(--stamp-ink);
+}
+
+.stamp[data-status='PENDING'] {
+  color: var(--warning);
+}
+
+.pullTitle {
+  min-width: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+a.pullTitle:hover {
+  color: var(--accent-primary);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.checks {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px dashed var(--border-strong);
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.checks b {
+  margin-right: 4px;
+  color: var(--stamp-ink);
+}
+
+.checks li[data-status='pending'] b {
+  color: var(--warning);
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.form {
+  display: grid;
+  gap: 12px;
+  max-width: 72ch;
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+
+.form h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sizes legend {
+  margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.sizes label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sizes label:has(input:checked) {
+  border-color: var(--text-primary);
+  box-shadow: var(--ticket-shadow);
+}
+
+.override {
+  display: grid;
+  gap: 6px;
+  max-width: 260px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

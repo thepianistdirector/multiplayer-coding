@@ -145,6 +145,10 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
                     ? plural(task.acceptanceCriteria.length, 'criterion', 'criteria')
                     : 'No acceptance criteria'}
                 </span>
+                <span>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual proof'}</span>
+                {task.allowedPaths.some((path) => path !== '**') ? (
+                  <span className="td-row-fence">{task.allowedPaths.filter((path) => path !== '**')[0]}</span>
+                ) : null}
                 <span>rev {task.revision}</span>
               </p>
             </div>

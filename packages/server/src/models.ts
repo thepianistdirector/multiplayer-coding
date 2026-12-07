@@ -690,6 +690,8 @@ export interface AppDatabase extends TaskPublicationStore {
   githubConnectionStates: GitHubConnectionStateRecord[];
   githubRepositoryCandidates: GitHubRepositoryCandidateRecord[];
   repositories: ProjectRepositoryConnection[];
+  gauntletPulls: import('./gauntlet.js').GauntletPullRecord[];
+  questGauntletSettings: import('./gauntlet.js').QuestGauntletSettingsRecord[];
 
   users: StoredUser[];
   sessions: Session[];
@@ -986,6 +988,8 @@ export function emptyDatabase(): AppDatabase {
     githubConnectionStates: [],
     githubRepositoryCandidates: [],
     repositories: [],
+    gauntletPulls: [],
+    questGauntletSettings: [],
     users: [],
     sessions: [],
     refreshTokens: [],
@@ -1111,6 +1115,17 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
       creationInput: candidate.creationInput ?? null,
     })),
     repositories: partial.repositories ?? base.repositories,
+    // Rows written before the re-run request existed (migration 0060 on Postgres) have none.
+    gauntletPulls: (partial.gauntletPulls ?? []).map((row) => ({
+      ...row,
+      rerunSeq: row.rerunSeq ?? null,
+      // Rows from before the request counter: still owed a verdict exactly when the old timestamps said so.
+      requestSeq: row.requestSeq ?? (row.evaluatedAt === null || row.evaluatedAt < row.requestedAt ? 1 : 0),
+      evaluatedSeq: row.evaluatedSeq ?? 0,
+      rerunAttemptSeq: row.rerunAttemptSeq ?? null,
+      rerunAttemptBase: row.rerunAttemptBase ?? null,
+    })),
+    questGauntletSettings: partial.questGauntletSettings ?? [],
     projectMedia: partial.projectMedia ?? [],
     projectProgressBaselines: partial.projectProgressBaselines ?? [],
     taskQuestions: partial.taskQuestions ?? [],

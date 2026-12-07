@@ -1,0 +1,171 @@
+/** File-fixture storage for the Gauntlet. Postgres lives in pg/gauntlet.ts. */
+import type { GauntletSettings } from '@multiplayer/domain';
+import { DomainError } from '@multiplayer/domain';
+import type { MultiplayerApp } from './app.js';
+import {
+  isQuestOpen,
+  isUnfinishedPull,
+  questGauntletView,
+  requireGauntletSettings,
+  type GauntletPullRecord,
+  type GauntletStore,
+  type QuestGauntletView,
+} from './gauntlet.js';
+import { now } from './ids.js';
+import { publicationEntry } from './task-publications.js';
+import { requireNotSuperseded } from './task-supersession.js';
+
+/**
+ * The file fixture runs in one process, so leases live in memory beside the database and are not
+ * persisted: a restart frees them, as an expired lease would.
+ */
+const leases = new WeakMap<object, Map<string, { holder: string; until: number }>>();
+
+function leaseMap(db: object): Map<string, { holder: string; until: number }> {
+  let map = leases.get(db);
+  if (!map) leases.set(db, (map = new Map()));
+  return map;
+}
+
+const pullKey = (providerRepositoryId: string, pullNumber: number) => `github:${providerRepositoryId}#${pullNumber}`;
+
+export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
+  const db = app.db;
+  const held = leaseMap(db);
+  const row = (providerRepositoryId: string, pullNumber: number) =>
+    db.gauntletPulls.find((item) => item.provider === 'github' && item.providerRepositoryId === providerRepositoryId && item.pullNumber === pullNumber);
+  const read = (providerRepositoryId: string, pullNumber: number) => {
+    const found = row(providerRepositoryId, pullNumber);
+    return found ? { ...structuredClone(found), rerunSeq: found.rerunSeq ?? null } : null;
+  };
+  return {
+    async connections(providerRepositoryId) {
+      return db.repositories.filter((item) => item.provider === 'github' && item.providerRepositoryId === providerRepositoryId).map((item) => ({ ...item }));
+    },
+    async quest(taskId) {
+      const task = db.tasks.find((item) => item.id === taskId);
+      if (!task) return null;
+      const project = db.projects.find((item) => item.id === task.projectId);
+      if (!project) return null;
+      const state = publicationEntry(db, task).state;
+      const claim = task.claim ?? null;
+      const identity = claim ? db.sourceControlIdentities.find((item) => item.userId === claim.userId && item.provider === 'github') : undefined;
+      const holder = claim ? db.users.find((item) => item.id === claim.userId) : undefined;
+      return {
+        taskId: task.id,
+        projectId: project.id,
+        projectSlug: project.slug,
+        repositoryId: task.fields.repositoryId,
+        allowedPaths: [...task.fields.allowedPaths],
+        prohibitedPaths: [...task.fields.prohibitedPaths],
+        published: state === 'PUBLISHED' || state === 'LEGACY_UNREVIEWED',
+        projectPublic: project.visibility === 'PUBLIC',
+        open: isQuestOpen(task),
+        settings: db.questGauntletSettings.find((item) => item.taskId === task.id)?.settings ?? null,
+        claim: claim ? { userId: claim.userId, holderName: holder?.displayName ?? 'Another contributor', holderProviderUserId: identity?.providerUserId ?? null } : null,
+      };
+    },
+    async findPull(providerRepositoryId, pullNumber) {
+      return read(providerRepositoryId, pullNumber);
+    },
+    async findPullsByHead(providerRepositoryId, headSha) {
+      return db.gauntletPulls.filter((item) => item.providerRepositoryId === providerRepositoryId && item.headSha === headSha).map((item) => structuredClone(item));
+    },
+    async savePull(record, { holder, clearRerunUpTo = null } = {}) {
+      if (holder !== undefined && held.get(pullKey(record.providerRepositoryId, record.pullNumber))?.holder !== holder) return false;
+      const index = db.gauntletPulls.findIndex((item) => item.provider === record.provider && item.providerRepositoryId === record.providerRepositoryId && item.pullNumber === record.pullNumber);
+      const copy = structuredClone(record);
+      if (index === -1) {
+        db.gauntletPulls.push({ ...copy, rerunSeq: null });
+        return true;
+      }
+      const current = db.gauntletPulls[index]!;
+      db.gauntletPulls[index] = {
+        ...copy,
+        id: current.id,
+        createdAt: current.createdAt,
+        // A request recorded while this result was computed must survive it.
+        requestedAt: Math.max(current.requestedAt, copy.requestedAt),
+        requestSeq: current.requestSeq,
+        evaluatedSeq: Math.max(current.evaluatedSeq, copy.evaluatedSeq),
+        rerunSeq:
+          clearRerunUpTo !== null && current.rerunSeq !== null && current.rerunSeq !== undefined && current.rerunSeq <= clearRerunUpTo
+            ? null
+            : (current.rerunSeq ?? null),
+      };
+      return true;
+    },
+    async requestPull(stub, at, rerun) {
+      const current = row(stub.providerRepositoryId, stub.pullNumber);
+      if (!current) {
+        db.gauntletPulls.push({ ...structuredClone(stub), requestedAt: at, requestSeq: 1, evaluatedSeq: 0, rerunAttemptSeq: null, rerunAttemptBase: null, updatedAt: Math.max(stub.updatedAt, at), rerunSeq: rerun ? 1 : null });
+        return;
+      }
+      current.requestedAt = Math.max(current.requestedAt, at);
+      current.requestSeq += 1;
+      current.updatedAt = Math.max(current.updatedAt, at);
+      if (rerun) current.rerunSeq = current.requestSeq;
+    },
+    async acquirePull(providerRepositoryId, pullNumber, holder, at, leaseMs) {
+      if (!row(providerRepositoryId, pullNumber)) return null;
+      const key = pullKey(providerRepositoryId, pullNumber);
+      const lease = held.get(key);
+      if (lease && lease.until > at) return null;
+      held.set(key, { holder, until: at + leaseMs });
+      return read(providerRepositoryId, pullNumber);
+    },
+    async releasePull(providerRepositoryId, pullNumber, holder) {
+      const key = pullKey(providerRepositoryId, pullNumber);
+      if (held.get(key)?.holder === holder) held.delete(key);
+      return read(providerRepositoryId, pullNumber);
+    },
+    async renewPull(providerRepositoryId, pullNumber, holder, at, leaseMs) {
+      const key = pullKey(providerRepositoryId, pullNumber);
+      if (held.get(key)?.holder !== holder) return false;
+      held.set(key, { holder, until: at + leaseMs });
+      return true;
+    },
+    async unfinishedPulls(limit, at) {
+      return db.gauntletPulls
+        .filter((item) => isUnfinishedPull(item) && !((held.get(pullKey(item.providerRepositoryId, item.pullNumber))?.until ?? 0) > at))
+        .sort((a, b) => a.updatedAt - b.updatedAt)
+        .slice(0, limit)
+        .map((item) => ({ ...structuredClone(item), rerunSeq: item.rerunSeq ?? null }));
+    },
+  };
+}
+
+function pullsForTask(app: MultiplayerApp, taskId: string): GauntletPullRecord[] {
+  return app.db.gauntletPulls.filter((item) => item.taskId === taskId);
+}
+
+export async function getQuestGauntlet(app: MultiplayerApp, projectSlug: string, taskId: string, viewerId: string | null): Promise<QuestGauntletView> {
+  const { project, task } = await app.getScopedTask(projectSlug, taskId, viewerId);
+  const canManage = viewerId !== null && (await app.capabilitiesFor(viewerId, project)).has('task.create');
+  const settings = app.db.questGauntletSettings.find((item) => item.taskId === task.id)?.settings ?? null;
+  return questGauntletView(task.id, settings, canManage, pullsForTask(app, task.id));
+}
+
+export async function setQuestGauntletSettings(
+  app: MultiplayerApp,
+  actorId: string,
+  projectSlug: string,
+  taskId: string,
+  input: GauntletSettings | null,
+): Promise<QuestGauntletView> {
+  const settings = requireGauntletSettings(input);
+  const { project, task } = await app.getScopedTask(projectSlug, taskId, actorId);
+  if (!(await app.capabilitiesFor(actorId, project)).has('task.create')) {
+    throw new DomainError('FORBIDDEN', 'Only maintainers can change the Gauntlet rules for a quest');
+  }
+  requireNotSuperseded(task);
+  const index = app.db.questGauntletSettings.findIndex((item) => item.taskId === task.id);
+  if (settings === null) {
+    if (index !== -1) app.db.questGauntletSettings.splice(index, 1);
+  } else {
+    const record = { taskId: task.id, projectId: project.id, settings, updatedBy: actorId, updatedAt: now() };
+    if (index === -1) app.db.questGauntletSettings.push(record);
+    else app.db.questGauntletSettings[index] = record;
+  }
+  return questGauntletView(task.id, settings, true, pullsForTask(app, task.id));
+}

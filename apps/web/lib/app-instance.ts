@@ -10,12 +10,14 @@ import {
   feedbackAdapterFromEnv,
   type FeedbackAdapter,
   githubConnectionAdapterFromEnv,
+  pullRequestGateFromEnv,
   taskPlanningEvidenceAdapterFromEnv,
+  type ConfiguredPullRequestGate,
   type GitHubConnectionAdapter,
   type TaskPlanningEvidenceAdapter,
   createFileBackedApp,
   createPgRuntime,
-  MultiplayerApp,
+  isFileBackedApp,
   persistDatabase,
   type AnalyticsAdapter,
   type AnalyticsAdapterOptions,
@@ -24,10 +26,19 @@ import {
 
 const DATA_FILE = path.resolve(process.cwd(), process.env.DATA_DIR ?? '../../.data', 'app.json');
 
-const globalForApp = globalThis as unknown as { __mpApp?: Promise<AppContract> };
+const globalForApp = globalThis as unknown as {
+  __mpApp?: Promise<AppContract>;
+  __mpGauntletMode?: ConfiguredPullRequestGate['mode'];
+};
 
 export interface AnalyticsRuntimeApp extends AppContract {
-  adapters: { analytics?: AnalyticsAdapter; githubConnection?: GitHubConnectionAdapter; taskPlanningEvidence?: TaskPlanningEvidenceAdapter; feedback?: FeedbackAdapter | undefined };
+  adapters: {
+    analytics?: AnalyticsAdapter;
+    githubConnection?: GitHubConnectionAdapter;
+    pullRequestGate?: ConfiguredPullRequestGate['port'];
+    taskPlanningEvidence?: TaskPlanningEvidenceAdapter;
+    feedback?: FeedbackAdapter | undefined;
+  };
 }
 
 export interface AppRuntimeFactories {
@@ -64,6 +75,8 @@ export async function createConfiguredAppRuntime(
   const config = loadConfig(env);
   const analytics = factories.createAnalyticsAdapter(analyticsOptions(config));
   const githubConnection = githubConnectionAdapterFromEnv(env);
+  // Resolved before any store opens, so a misconfigured live Gauntlet fails the first request instead of running half-wired.
+  const pullRequestGate = pullRequestGateFromEnv(env, githubConnection);
   let app: AnalyticsRuntimeApp;
 
   if (config.persistenceMode === 'postgres') {
@@ -86,6 +99,7 @@ export async function createConfiguredAppRuntime(
 
   app.adapters.analytics = analytics;
   app.adapters.githubConnection = githubConnection;
+  app.adapters.pullRequestGate = pullRequestGate.port;
   const feedback = feedbackAdapterFromEnv(env);
   if (feedback) app.adapters.feedback = feedback;
   else delete app.adapters.feedback;
@@ -104,12 +118,22 @@ export async function getApp(
   // Environment changes are uncommon in a running host, but returning a configured provider
   // while its current inputs are incomplete would make the cache hide an invalid deployment.
   loadConfig(env);
+  // The same rule for the Gauntlet: a cached runtime must never keep serving the mock gate after
+  // live was asked for, and live prerequisites are checked on every call.
+  const gauntletMode = pullRequestGateFromEnv(env, githubConnectionAdapterFromEnv(env)).mode;
+  if (globalForApp.__mpApp && globalForApp.__mpGauntletMode !== gauntletMode) {
+    throw new Error(
+      `GAUNTLET_MODE changed from ${globalForApp.__mpGauntletMode} to ${gauntletMode}; restart the server`,
+    );
+  }
   if (!globalForApp.__mpApp) {
     const pending = createConfiguredAppRuntime(env, factories, cwd);
     globalForApp.__mpApp = pending;
+    globalForApp.__mpGauntletMode = gauntletMode;
     void pending.catch(() => {
       if (globalForApp.__mpApp === pending) {
         delete globalForApp.__mpApp;
+        delete globalForApp.__mpGauntletMode;
       }
     });
   }
@@ -117,7 +141,8 @@ export async function getApp(
 }
 
 export async function saveApp(app: AppContract): Promise<void> {
-  if (app instanceof MultiplayerApp) {
+  // Not `instanceof`: under `next dev` the cached runtime may come from another route's copy of the class.
+  if (isFileBackedApp(app)) {
     await persistDatabase(app.db, DATA_FILE);
   }
 }

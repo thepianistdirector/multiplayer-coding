@@ -229,7 +229,18 @@ export interface AppContract {
     eventName: string,
     rawBody: string,
     deliveryId: string,
-  ): Promise<NormalizedGitHubEvent & { duplicate: boolean }>;
+  ): Promise<NormalizedGitHubEvent & { duplicate: boolean; gauntlet: import('./gauntlet.js').GauntletOutcome[] }>;
+  /** Service-level: finishes Gauntlet evaluations and check runs a crash or provider outage left behind. */
+  reconcileGauntlet(limit?: number): Promise<import('./gauntlet.js').GauntletOutcome[]>;
+  /** The quest's Gauntlet rules and the pull requests judged against it, for anyone who can read the quest. */
+  getQuestGauntlet(projectSlug: string, taskId: string, viewerId: string | null): Promise<import('./gauntlet.js').QuestGauntletView>;
+  /** Maintainers (task.create) set the quest's size class or line budget; null restores the default. */
+  setQuestGauntletSettings(
+    actorId: string,
+    projectSlug: string,
+    taskId: string,
+    settings: import('@multiplayer/domain').GauntletSettings | null,
+  ): Promise<import('./gauntlet.js').QuestGauntletView>;
   searchProjects(userId: string | null, query?: string): Promise<Project[]>;
   getPublicProject(slug: string, userId: string | null): Promise<Project>;
   getProjectBySlug(slug: string, userId: string | null): Promise<Project>;

@@ -8,7 +8,7 @@ import type { TaskSummary } from '../lib/scoped';
 const draft: TaskWorkPublication = { state: 'DRAFT', publicationId: null, snapshotHash: null, reviewStatus: null, reviewEvidenceKind: null };
 const submitted: TaskWorkPublication = { ...draft, state: 'SUBMITTED', publicationId: 'pub', snapshotHash: 'snapshot', reviewStatus: 'PENDING' };
 const task = (status: TaskSummary['status'], publication?: TaskWorkPublication): TaskSummary => ({
-  id: 'task', title: 'Saved task', status, revision: 1, acceptanceCriteria: [], claim: null,
+  id: 'task', title: 'Saved task', status, revision: 1, acceptanceCriteria: [], goal: '', requiredCommands: [], allowedPaths: [], claim: null,
   ...(publication ? { publication: { ...publication, roadmapPosition: null, dependsOnTaskIds: [] } } : {}),
 } as TaskSummary);
 

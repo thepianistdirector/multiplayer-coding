@@ -5,7 +5,7 @@ import { currentActor } from '../../lib/actor';
 
 export const metadata: Metadata = {
   title: 'How it works · Tanduna',
-  description: 'Crowdfunding for open source where the pledge is work: supporters take tasks with their coding agents and vote on what comes next; maintainers review every pull request.',
+  description: 'How Tanduna works: maintainers publish quests from their roadmap, contributors build them with their own coding agents, members vote on what comes next, and maintainers review every pull request.',
 };
 
 export default async function HowItWorksPage() {

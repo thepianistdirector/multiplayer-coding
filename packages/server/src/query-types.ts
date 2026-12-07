@@ -159,6 +159,10 @@ export interface TaskSummary {
   revisionHash: string;
   projectId: string;
   acceptanceCriteria: readonly string[];
+  /** The quest contract a contributor scans first: what, how it is proven, where it may change. */
+  goal: string;
+  requiredCommands: readonly string[];
+  allowedPaths: readonly string[];
   claim: { userId: string; displayName: string; claimedAt: number; note: string | null } | null;
   modelRequirement: TaskModelRequirement | null;
 }
@@ -424,7 +428,12 @@ export function toTaskSummary(task: {
   revision: number;
   revisionHash: string;
   projectId: string;
-  fields: { acceptanceCriteria: readonly string[] };
+  fields: {
+    acceptanceCriteria: readonly string[];
+    goal?: string;
+    requiredCommands?: readonly string[];
+    allowedPaths?: readonly string[];
+  };
   claim: TaskClaim | null;
   modelRequirement: TaskModelRequirement | null;
 }, claimantDisplayName?: string): TaskSummary {
@@ -436,6 +445,9 @@ export function toTaskSummary(task: {
     revisionHash: task.revisionHash,
     projectId: task.projectId,
     acceptanceCriteria: task.fields.acceptanceCriteria,
+    goal: task.fields.goal ?? '',
+    requiredCommands: task.fields.requiredCommands ?? [],
+    allowedPaths: task.fields.allowedPaths ?? [],
     claim: task.claim ? {
       userId: task.claim.userId,
       displayName: claimantDisplayName ?? task.claim.userId,

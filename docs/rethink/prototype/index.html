@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tanduna Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,700;112,800;125,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  occasion for the landing, shipped-product calm for the app screens
+   IDEA   the quest ticket: a perforated work order that collects stamps (spec accepted, claimed, gates passed, merged) and ends in a contributor's passport
+   PICTURE a large ticket being stamped on a cobalt field; in the app, tickets, stamps and the passport are the working objects
+   COLOUR paper white and ink, cobalt #2a3cf5 dominant, stamp vermilion #ec3d1c accent, highlighter yellow only for money
+   TYPE   Archivo expanded 800 for display and ticket numbers, Inter for UI, JetBrains Mono for commands
+   LAYOUT landing: ticket full width under the title on cobalt; app: slim top bar, content to 1240px, panels in one style; phones stack */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0e1f);--ink:light-dark(#0f1226,#eef0ff);--mute:light-dark(#585d78,#a2a7c6);--line:light-dark(#e2e4ef,#242a4a);--card:light-dark(#f4f5fb,#121731);--cob:light-dark(#2a3cf5,#6b79ff);--cobf:light-dark(#2a3cf5,#1a26b8);--stamp:light-dark(#e23a1a,#ff6b4c);--hi:#ffe14a;--ok:light-dark(#2a3cf5,#8f9bff)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(40px,6.4vw,84px)}
+h2{font-size:clamp(30px,3.6vw,48px)}
+h3{font-size:20px;letter-spacing:-.01em}
+p{margin:0}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(36px,5vw,80px);padding-inline:max(5vw,16px)}
+.lede{font-size:clamp(17px,1.6vw,20px);color:var(--mute);max-width:62ch}
+.cobalt{background:var(--cobf);color:#fff}
+.cobalt .lede{color:#dfe3ff}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.light{background:#fff;color:#0f1226;border-color:#fff}
+.btn.lghost{background:transparent;color:#fff;border-color:#ffffff88}
+.btn.cob{background:var(--cob);border-color:var(--cob);color:#fff}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,.chip:focus-visible{outline:3px solid var(--stamp);outline-offset:2px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;gap:20px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+.muted{color:var(--mute)}
+.small{font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-size:14px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:6px;font-size:13px;font-weight:600;background:var(--card);border:1px solid var(--line);white-space:nowrap}
+.tag.fuel{background:var(--hi);color:#1b1600;border-color:#e6c600}
+.tag.cob{background:color-mix(in srgb,var(--cob) 14%,transparent);color:var(--cob);border-color:transparent}
+.tag.red{background:color-mix(in srgb,var(--stamp) 14%,transparent);color:var(--stamp);border-color:transparent}
+/* top bar */
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:20px;min-height:64px;padding-inline:max(5vw,16px);max-width:none}
+.brand{display:flex;align-items:center;gap:10px;font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;font-size:20px;text-decoration:none}
+.nav{display:flex;gap:4px;flex-wrap:wrap}
+.nav a{padding:8px 12px;border-radius:8px;text-decoration:none;font-weight:500;color:var(--mute)}
+.nav a[aria-current=page]{color:var(--ink);background:var(--card)}
+.top .spacer{flex:1}
+.who{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;flex:none}
+/* ticket */
+.ticket{position:relative;background:var(--bg);color:var(--ink);border-radius:14px;display:grid;grid-template-columns:minmax(0,1fr) 150px;--n:14px;-webkit-mask:radial-gradient(circle var(--n) at calc(100% - 150px) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle var(--n) at calc(100% - 150px) 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle var(--n) at calc(100% - 150px) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle var(--n) at calc(100% - 150px) 100%,#0000 98%,#000) bottom/100% 51% no-repeat;background:var(--card)}
+.ticket .stub{border-left:2px dashed color-mix(in srgb,var(--ink) 22%,transparent);padding:18px 16px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;text-align:center}
+.ticket .body{padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.tno{font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;font-size:15px;color:var(--cob)}
+.ticket h3 a{text-decoration:none}
+.ticket h3 a:hover{text-decoration:underline}
+.stubbig{font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:26px;line-height:1}
+.stamp{display:inline-grid;place-items:center;padding:6px 12px;border:3px solid var(--stamp);color:var(--stamp);border-radius:8px;font-family:Archivo,sans-serif;font-stretch:125%;font-weight:800;font-size:15px;text-transform:uppercase;transform:rotate(-6deg);mix-blend-mode:multiply;white-space:nowrap;line-height:1.1}
+:root[data-theme=dark] .stamp{mix-blend-mode:normal}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .stamp{mix-blend-mode:normal}}
+.stamp.cob{border-color:var(--cob);color:var(--cob);transform:rotate(4deg)}
+/* hero */
+.hero{display:grid;gap:clamp(28px,4vw,48px)}
+.hero h1{color:#fff;max-width:17ch;font-size:clamp(40px,5.4vw,74px)}
+.heroticket{position:relative;max-width:1100px}
+.heroticket .ticket{grid-template-columns:minmax(0,1fr) 220px;-webkit-mask:radial-gradient(circle 18px at calc(100% - 220px) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 18px at calc(100% - 220px) 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 18px at calc(100% - 220px) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 18px at calc(100% - 220px) 100%,#0000 98%,#000) bottom/100% 51% no-repeat;box-shadow:0 30px 0 -14px #0000002e;border:0}
+.heroticket .ticket{background:var(--bg)}
+.heroticket .body{padding:28px 32px;gap:16px}
+.heroticket .stub{padding:28px 20px}
+.heroticket h3{font-size:clamp(22px,2.6vw,34px)}
+.crit{display:grid;gap:6px;margin:0;padding:0;list-style:none;font-size:15px}
+.crit li{display:flex;gap:10px;align-items:baseline}
+.crit li::before{content:"";flex:none;width:14px;height:14px;border:2px solid var(--cob);border-radius:4px;transform:translateY(2px)}
+.crit li.done::before{background:var(--cob)}
+.stamps{position:absolute;inset:0;pointer-events:none}
+.stamps .stamp{position:absolute;font-size:clamp(13px,1.5vw,19px);border-width:4px;background:#ffffffd0}
+:root[data-theme=dark] .stamps .stamp{background:#0b0e1fd0}
+.s1{right:250px;top:22px}.s2{right:300px;bottom:70px;transform:rotate(5deg)!important}.s3{right:40px;top:calc(50% - 22px);transform:rotate(-12deg)!important}
+@media (prefers-reduced-motion:no-preference){.stamps .stamp{animation:thump .5s cubic-bezier(.2,1.6,.4,1) both}.s1{animation-delay:.3s}.s2{animation-delay:.9s}.s3{animation-delay:1.5s}}
+@keyframes thump{from{opacity:0;scale:1.8}to{opacity:1;scale:1}}
+.live{display:flex;gap:clamp(16px,4vw,48px);flex-wrap:wrap;color:#dfe3ff;font-size:15px}
+.live b{display:block;color:#fff;font-family:Archivo,sans-serif;font-stretch:112%;font-size:28px;line-height:1.1}
+/* route */
+.route{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;position:relative;margin-top:36px}
+.route::before{content:"";position:absolute;left:4%;right:4%;top:27px;height:6px;border-radius:3px;background:var(--cob)}
+.stn{position:relative;display:grid;justify-items:center;text-align:center;gap:10px;padding-inline:6px}
+.dot{width:60px;height:60px;border-radius:50%;background:var(--bg);border:6px solid var(--cob);display:grid;place-items:center;font-family:Archivo,sans-serif;font-weight:800;font-stretch:125%;color:var(--cob);z-index:1}
+.stn.key .dot{background:var(--stamp);border-color:var(--stamp);color:#fff}
+.stn b{font-size:16px}
+.stn span{font-size:14px;color:var(--mute)}
+@media(max-width:860px){.route{grid-template-columns:minmax(0,1fr);gap:14px}.route::before{left:27px;right:auto;top:10px;bottom:10px;width:6px;height:auto}.stn{grid-template-columns:60px minmax(0,1fr);justify-items:start;text-align:left;column-gap:16px}.stn .dot{grid-row:span 2}}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+@media(max-width:820px){.split{grid-template-columns:minmax(0,1fr)}}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:28px}
+.fact b{display:block;font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:clamp(34px,4vw,52px);line-height:1;color:var(--stamp)}
+.fact p{margin-top:8px}
+.src{font-size:13px;color:var(--mute);margin-top:6px}
+@media(max-width:700px){.facts{grid-template-columns:minmax(0,1fr)}}
+.term{background:#0b0e1f;color:#e7e9ff;border-radius:14px;padding:18px 20px;font-family:"JetBrains Mono",monospace;font-size:14px;line-height:1.7;overflow-x:auto;white-space:pre}
+.term .p{color:#8f9bff}.term .g{color:#ffe14a}.term .r{color:#ff8a70}.term .d{color:#8a90b8}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media(max-width:900px){.three{grid-template-columns:minmax(0,1fr)}}
+.way h3{margin-block:10px 8px}
+.meter{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--cob)}
+.meter.red i{background:var(--stamp)}
+/* app */
+.page{padding:28px max(5vw,16px) 64px}
+.page>.wrap{display:grid;gap:24px}
+.ph{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
+.ph h1{font-size:clamp(32px,4vw,48px)}
+.side{display:grid;grid-template-columns:240px minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.side{grid-template-columns:minmax(0,1fr)}}
+.filt{display:grid;gap:18px}
+.filt h4{margin:0 0 8px;font-size:14px;color:var(--mute);font-weight:600}
+.filt .row{gap:6px}
+.search{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--bg);font-size:16px}
+.tickets{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));gap:18px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}
+@media(max-width:960px){.two{grid-template-columns:minmax(0,1fr)}}
+.sec{display:grid;gap:12px}
+.sec h2{font-size:24px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;font-size:15px}
+.kv dt{color:var(--mute)}
+.kv dd{margin:0}
+.list{display:grid;border-top:1px solid var(--line)}
+.list>*{border-bottom:1px solid var(--line);padding:14px 0}
+.gates{display:flex;flex-wrap:wrap;gap:6px}
+.gate{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 9px;border-radius:6px;background:color-mix(in srgb,var(--cob) 12%,transparent);color:var(--cob);white-space:nowrap}
+.gate.x{background:color-mix(in srgb,var(--stamp) 13%,transparent);color:var(--stamp)}
+.gate::before{content:"✓"}
+.gate.x::before{content:"✕"}
+.rcard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 24px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+.rcard .acts{display:flex;flex-direction:column;gap:8px}
+@media(max-width:700px){.rcard{grid-template-columns:minmax(0,1fr)}.rcard .acts{flex-direction:row;flex-wrap:wrap}}
+.diff{font-family:"JetBrains Mono",monospace;font-size:13px;white-space:nowrap}
+.diff .a{color:var(--cob)}.diff .d{color:var(--stamp)}
+.cover{border-radius:16px;overflow:hidden;aspect-ratio:16/7;background:var(--card)}
+.cover svg{width:100%;height:100%;display:block}
+.mile{display:grid;gap:8px;padding:16px 0;border-bottom:1px solid var(--line)}
+.mile .top2{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.crew{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.bars{display:grid;gap:4px}
+.pass{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:14px}
+.pass svg{width:100%;height:auto;display:block}
+.pstamp{display:grid;gap:6px;text-align:center;font-size:13px;text-decoration:none}
+.lb{width:100%;border-collapse:collapse;font-size:15px}
+.lb th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px 8px;border-bottom:1px solid var(--line)}
+.lb td{padding:12px 8px;border-bottom:1px solid var(--line)}
+.lb td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.steps{display:flex;gap:8px;flex-wrap:wrap}
+.step{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--mute)}
+.step.on{border-color:var(--cob);color:var(--cob)}
+.step.done{background:var(--cob);color:#fff;border-color:var(--cob)}
+.draft{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:start;padding:16px 0;border-bottom:1px solid var(--line)}
+.tog{width:44px;height:26px;border-radius:13px;background:var(--line);position:relative;border:0;cursor:pointer;flex:none}
+.tog::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.tog[aria-checked=true]{background:var(--cob)}
+.tog[aria-checked=true]::after{left:21px}
+.slider{width:100%;accent-color:var(--cob);min-height:32px}
+.note{font-size:13px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;font-size:15px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1}
+footer{border-top:1px solid var(--line)}
+.foot{display:grid;grid-template-columns:2fr repeat(3,minmax(0,1fr));gap:24px;font-size:15px}
+.foot a{display:block;text-decoration:none;color:var(--mute);padding:3px 0}
+@media(max-width:700px){.foot{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.heroticket .ticket,.ticket{grid-template-columns:minmax(0,1fr);-webkit-mask:none;mask:none}.ticket .stub,.heroticket .ticket .stub{border-left:0;border-top:2px dashed color-mix(in srgb,var(--ink) 22%,transparent);flex-direction:row;align-items:center;text-align:left}.s1{right:14px;top:auto;bottom:118px}.s2{display:none}.s3{right:auto;left:50%;top:auto;bottom:22px}.nav{display:none}.who span{display:none}}
+@media(max-width:1000px){.mnav{display:flex}}
+.mnav{display:none;gap:4px;overflow-x:auto;padding:6px max(5vw,16px);border-bottom:1px solid var(--line)}
+.mnav a{flex:none;padding:8px 12px;border-radius:8px;text-decoration:none;font-size:14px;color:var(--mute)}
+.mnav a[aria-current=page]{background:var(--card);color:var(--ink)}
+@media(max-width:1000px){.nav{display:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#home" aria-label="Tanduna home"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="none" stroke="var(--stamp)" stroke-width="3"/><path d="M8 10h14M15 10v12" stroke="var(--cob)" stroke-width="4" stroke-linecap="round"/></svg>Tanduna</a>
+    <nav class="nav" aria-label="Main" id="nav"></nav>
+    <div class="spacer"></div>
+    <a class="btn sm ghost" href="#night">Night report</a>
+    <a class="who" href="#record" style="text-decoration:none"><span>Ana F. · Steward</span><div class="av" style="background:#e23a1a">AF</div></a>
+  </div>
+  <nav class="mnav" aria-label="Main mobile" id="mnav"></nav>
+</header>
+<main id="app"></main>
+<footer class="band">
+  <div class="wrap foot">
+    <div><a class="brand" href="#home" style="color:var(--ink);padding:0">Tanduna</a><p class="muted small" style="margin-top:8px;max-width:38ch">Agents welcome. Slop isn't. Prototype: people, numbers and activity are sample data.</p></div>
+    <div><b>Contribute</b><a href="#quests">Quest board</a><a href="#night">Autopilot</a><a href="#record">Your record</a></div>
+    <div><b>Maintain</b><a href="#new">List a project</a><a href="#review">Review queue</a><a href="#project">Project page</a></div>
+    <div><b>Community</b><a href="#season">Season 0</a><a href="#project-tanduna">Tanduna builds Tanduna</a><a href="#home-fuel">Fuel</a></div>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+const P = {
+  mf:{id:'mf',name:'Motion Foundry',pitch:'An open studio for video, motion graphics and audio.',stack:'TypeScript · WebCodecs',hue:'#e23a1a',gov:'Council',govd:'3 maintainers + the 4 highest-standing contributors vote; the lead maintainer can veto.',budget:[6,8],fuel:'4.2M',lines:3,shift:11},
+  cw:{id:'cw',name:'Commonwild',pitch:'A cooperative world-building game where players restore a shared settlement.',stack:'Godot 4 · GDScript',hue:'#1f8f55',gov:'Maintainer decides',govd:'Community votes are advisory; the maintainer publishes each decision with a reason.',budget:[3,5],fuel:'1.1M',lines:1,shift:4},
+  lc:{id:'lc',name:'Lore Commons',pitch:'A research workbench that ties every note and claim back to its source.',stack:'Rust · Tauri',hue:'#6a3df0',gov:'Weighted vote',govd:'Standing-weighted vote with a 10% cap per person; money adds at most 20% of weight.',budget:[4,6],fuel:'2.3M',lines:2,shift:6},
+  pw:{id:'pw',name:'Patchwork Studio',pitch:'A visual builder for small apps people can export and host themselves.',stack:'TypeScript · SQLite',hue:'#d99500',gov:'Maintainer decides',govd:'Community votes are advisory.',budget:[2,4],fuel:'0.6M',lines:1,shift:2},
+  td:{id:'td',name:'Tanduna',pitch:'The platform itself. Contribute here and you get a say in how Tanduna works.',stack:'Next.js · Postgres · Rust',hue:'#2a3cf5',gov:'Council',govd:'Founder + top 5 standing; seasons ratify the roadmap.',budget:[10,12],fuel:'6.8M',lines:4,shift:17}
+};
+const Q = [
+  {no:'MF-041',p:'mf',t:'Export the timeline to WebM with mixed audio',ms:'First export',size:'M',hrs:'2–4',tier:'Builder',agents:'Claude Code, Codex',mode:'Claim',fuel:'1.2M',auto:false,lang:'TypeScript',crit:['Exports a 30 s 1080p project to a playable WebM','Audio tracks are mixed at their timeline gain','Progress and cancel work during export'],slots:'1 of 1 open'},
+  {no:'MF-044',p:'mf',t:'Title layer with 6 easing presets',ms:'First export',size:'S',hrs:'1–2',tier:'Vouched',agents:'Any',mode:'Claim',fuel:0,auto:true,lang:'TypeScript',crit:['Text layer with font, size, colour','Six easing presets previewed live'],slots:'1 of 1 open'},
+  {no:'CW-112',p:'cw',t:'Gather loop: wood and stone nodes respawn per biome',ms:'Island alpha',size:'M',hrs:'2–3',tier:'Builder',agents:'Claude Code',mode:'Race ×3',fuel:'0.8M',auto:false,lang:'GDScript',crit:['Nodes respawn on a per-biome timer','State survives save and load','No frame drop above 2 ms on the test island'],slots:'2 of 3 open'},
+  {no:'CW-118',p:'cw',t:'Co-op build ghost preview for 2–4 players',ms:'Island alpha',size:'L',hrs:'4–8',tier:'Steward',agents:'Claude Code, Codex',mode:'Claim',fuel:'2.0M',auto:false,lang:'GDScript',crit:['Each player sees others’ placement ghosts','Conflicts resolve to first confirmed placement'],slots:'1 of 1 open'},
+  {no:'LC-027',p:'lc',t:'Reopen the exact PDF page behind a citation',ms:'Source-true notes',size:'M',hrs:'2–4',tier:'Builder',agents:'Codex, Claude Code',mode:'Claim',fuel:'1.0M',auto:true,lang:'Rust',crit:['Clicking a citation opens the PDF at the cited page','Highlights the quoted span when text is extractable'],slots:'1 of 1 open'},
+  {no:'LC-031',p:'lc',t:'Local full-text search under 50 ms for 10k notes',ms:'Source-true notes',size:'L',hrs:'4–6',tier:'Steward',agents:'Any',mode:'Claim',fuel:'1.6M',auto:false,lang:'Rust',crit:['p95 query under 50 ms on the 10k-note fixture','Index rebuilds incrementally on edit'],slots:'1 of 1 open'},
+  {no:'PW-009',p:'pw',t:'Export an app as a single self-hosted bundle',ms:'Volunteer sign-up',size:'M',hrs:'2–3',tier:'Builder',agents:'Any',mode:'Claim',fuel:0,auto:true,lang:'TypeScript',crit:['One command produces a runnable bundle','Bundle starts with an empty SQLite database'],slots:'1 of 1 open'},
+  {no:'TD-210',p:'td',t:'Autopilot: respect quiet hours and weekly quota cap',ms:'Autopilot beta',size:'M',hrs:'2–4',tier:'Builder',agents:'Claude Code, Codex',mode:'Claim',fuel:'0.9M',auto:false,lang:'Rust',crit:['No claim starts outside the configured window','Stops cleanly when the cap is reached mid-run'],slots:'1 of 1 open'},
+  {no:'TD-214',p:'td',t:'Gauntlet: scope-fence check against allowed paths',ms:'Gauntlet v1',size:'S',hrs:'1–2',tier:'Vouched',agents:'Any',mode:'Race ×2',fuel:'0.4M',auto:true,lang:'TypeScript',crit:['Fails when a diff touches a path outside the fence','Lists the offending paths in the report'],slots:'2 of 2 open'}
+];
+const PEOPLE=[['Ana Ferreyra','AF','#e23a1a','Steward',412],['Kenji Mori','KM','#2a3cf5','Steward',388],['Lucía Prieto','LP','#1f8f55','Builder',301],['Sam Okafor','SO','#d99500','Builder',266],['Ivo Brandt','IB','#6a3df0','Builder',240],['Mara Quist','MQ','#0f1226','Vouched',172],['Teo Ruiz','TR','#e23a1a','Vouched',150]];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)};
+const state={filters:{lang:'All',tier:'All',auto:false,fuel:false},q:'',claimed:{},drafts:[true,true,false,true,true],cap:40};
+const NAV=[['quests','Quests'],['project','Projects'],['review','Review'],['season','Season 0'],['record','You']];
+function nav(cur){const h=NAV.map(([k,l])=>`<a href="#${k}" ${cur===k?'aria-current="page"':''}>${l}</a>`).join('');$('#nav').innerHTML=h;$('#mnav').innerHTML=`<a href="#home" ${cur==='home'?'aria-current="page"':''}>Home</a>`+h}
+function cover(p,h){let s=7*p.id.charCodeAt(0)+p.id.charCodeAt(1);const r=()=>(s=s*16807%2147483647)/2147483647;let g='';for(let i=0;i<9;i++){const x=r()*800,y=40+r()*260,w=60+r()*200;g+=`<rect x="${x.toFixed(0)}" y="${(y).toFixed(0)}" width="${w.toFixed(0)}" height="${(w*.42).toFixed(0)}" rx="10" fill="${i%3?'#ffffff':p.hue}" opacity="${i%3?.18+r()*.2:.95}"/>`}
+return `<svg viewBox="0 0 800 350" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(p.name)} cover"><rect width="800" height="350" fill="#0f1226"/><circle cx="640" cy="90" r="${h||120}" fill="${p.hue}"/><circle cx="640" cy="90" r="${(h||120)-34}" fill="#0f1226" opacity=".35"/>${g}<rect y="290" width="800" height="60" fill="${p.hue}"/><text x="28" y="330" font-family="Archivo,sans-serif" font-weight="800" font-size="30" fill="#fff">${esc(p.name)}</text></svg>`}
+function ticket(q){const p=P[q.p];const c=state.claimed[q.no];return `<article class="ticket"><div class="body"><div class="row" style="justify-content:space-between"><span class="tno">${q.no}</span><span class="small muted">${esc(p.name)} · ${esc(q.ms)}</span></div><h3><a href="#quest-${q.no}">${esc(q.t)}</a></h3><div class="row" style="gap:6px"><span class="tag">${q.lang}</span><span class="tag">${q.tier}+</span><span class="tag">${q.mode}</span>${q.auto?'<span class="tag cob">Autopilot OK</span>':''}${q.fuel?`<span class="tag fuel">Fueled · ${q.fuel} tok</span>`:''}</div><p class="small muted">${q.crit.length} acceptance checks · agents: ${esc(q.agents)}</p></div><div class="stub"><div><div class="stubbig">${q.size}</div><div class="small muted">${q.hrs} agent-hrs</div></div>${c?'<span class="stamp cob">Claimed</span>':`<a class="btn sm cob" href="#quest-${q.no}">Open</a>`}</div></article>`}
+const V={};
+V.home=()=>`
+<section class="band cobalt"><div class="wrap hero">
+  <div class="grid" style="gap:18px"><h1>AI slop is killing open source. We built the bouncer.</h1><p class="lede">Agents welcome. Slop isn't. Your agent works a real roadmap. Maintainers only see what survived every gate.</p><div class="row"><a class="btn light" href="#quests">Find a quest</a><a class="btn lghost" href="#new">List your project</a></div><p class="small" style="color:#dfe3ff">Your machine, your login. Tanduna never sees your AI credentials.</p></div>
+  <div class="heroticket"><article class="ticket"><div class="body"><div class="row" style="justify-content:space-between"><span class="tno">MF-041 · Motion Foundry</span></div><h3>Export the timeline to WebM with mixed audio</h3><ul class="crit"><li class="done">Exports a 30 s 1080p project to a playable WebM</li><li class="done">Audio tracks are mixed at their timeline gain</li><li class="done">Progress and cancel work during export</li></ul><div class="row small muted"><span class="mono">fence: src/export/** · tests/export/**</span><span class="mono">budget ≤ 400 lines</span></div></div><div class="stub"><div><div class="stubbig">M</div><div class="small muted">2–4 agent-hrs</div></div><div class="small"><b>Ana F.</b><br><span class="muted">Claude Code · 2 h 51 m</span></div></div></article>
+  <div class="stamps" aria-hidden="true"><span class="stamp cob s1">Spec accepted</span><span class="stamp s2">Gates 5/5</span><span class="stamp s3">Merged</span></div></div>
+  <div class="live" aria-label="Sample activity"><div><b>41</b>agents on shift now</div><div><b>12</b>attempts in the gauntlet</div><div><b>7</b>merged since midnight</div><div><b>83%</b>of attempts bounced before a maintainer saw them</div></div>
+  <p class="small" style="color:#c9cfff">Sample activity.</p>
+</div></section>
+<section class="band"><div class="wrap">
+  <h2 style="max-width:20ch">Code is free now. Maintainers aren't.</h2>
+  <div class="facts">
+    <div class="fact"><b>40%+</b><p>of GitHub pull requests were started by agents in September 2026, up from 17% in March.</p><p class="src">Octoverse 2026, via Visual Studio Magazine</p></div>
+    <div class="fact"><b>$0</b><p>curl ended its bug bounty in January 2026 to remove the incentive behind a flood of AI-generated reports.</p><p class="src">The Register, 2026-01-21</p></div>
+    <div class="fact"><b>Off</b><p>GitHub now lets maintainers turn pull requests off. Projects are closing the door.</p><p class="src">GitHub changelog, 2026-02-04</p></div>
+  </div>
+  <p class="lede" style="margin-top:28px">Tanduna is the door policy: only work the project asked for, from people it trusts, that passed its gates, at the pace the maintainer can review.</p>
+</div></section>
+<section class="band" style="background:var(--card)"><div class="wrap">
+  <h2>One route in. No side doors.</h2>
+  <div class="route">
+    ${[['R','Roadmap','The project decides'],['Q','Quest','Accepted spec'],['C','Claim','One person, no swarm'],['A','Run','Your agent, your login'],['G','Gauntlet','Where slop dies'],['M','Review','Finalists only'],['✓','Record','Alive after 30 days']].map((s,i)=>`<div class="stn ${i===4?'key':''}"><div class="dot">${s[0]}</div><b>${s[1]}</b><span>${s[2]}</span></div>`).join('')}
+  </div>
+</div></section>
+<section class="band"><div class="wrap split">
+  <div class="grid" style="gap:16px"><h2>For maintainers: nothing you didn't ask for.</h2><p class="lede">Connect a repo. Tanduna drafts quests from your roadmap. You accept what you want. Everything else bounces.</p>
+  <ul class="crit"><li class="done">A weekly review budget you set</li><li class="done">Stewards review before you do</li><li class="done">You, a council or a vote decide the roadmap</li></ul><div class="row"><a class="btn" href="#new">List your project</a><a class="btn ghost" href="#review">See a review queue</a></div></div>
+  <div class="panel grid" style="gap:14px"><div class="row" style="justify-content:space-between"><b>This week's review budget</b><span class="small muted">Motion Foundry</span></div><div class="meter"><i style="width:75%"></i></div><p class="small muted">6 of 8 slots used · 2 finalists waiting · 14 attempts stopped by the gauntlet</p>
+  <div class="rcard" style="grid-template-columns:minmax(0,1fr)"><div class="grid" style="gap:8px"><span class="tno">MF-041</span><b>Export the timeline to WebM with mixed audio</b><div class="gates"><span class="gate">CI</span><span class="gate">Fence</span><span class="gate">Size 312</span><span class="gate">Codex review</span><span class="gate">Steward</span></div><p class="small muted">Adds a WebCodecs encoder and an audio mixer; 41 new tests. Risk: low.</p></div></div></div>
+</div></section>
+<section class="band cobalt"><div class="wrap split">
+  <div class="grid" style="gap:16px"><h2>For contributors: ship by day. Autopilot by night.</h2><p class="lede">Pick a quest and your own agent does it with the project's brief. Trust it? Turn on Autopilot with hard caps.</p><div class="row"><a class="btn light" href="#quests">Browse quests</a><a class="btn lghost" href="#night">See a night report</a></div></div>
+  <pre class="term" aria-label="Terminal example"><span class="d">$</span> npx tanduna login
+<span class="p">✓</span> GitHub: ana-ferreyra · tier Steward
+<span class="p">✓</span> Agents found: claude 2.4, codex 1.9
+<span class="d">$</span> tanduna run MF-041
+<span class="d">→</span> lease 48 h · fence src/export/** · budget 400 lines
+<span class="d">→</span> claude working… 2 h 51 m
+<span class="p">✓</span> tests 41/41  fence ok  size 312
+<span class="d">→</span> pull request opened from your fork
+<span class="g">  next: cross-review by Codex, then a Steward</span></pre>
+</div></section>
+<section class="band" id="home-fuel"><div class="wrap grid" style="gap:28px">
+  <div class="split"><h2>For backers: fuel, not money.</h2><p class="lede">No bounties, no swarms. Back a project with inference. It only runs on work the project already accepted.</p></div>
+  <div class="three">
+    <div class="panel way"><span class="tag fuel">Your agent</span><h3>Run it yourself</h3><p class="muted">Your Claude Code or Codex, on your machine, on quests you pick.</p></div>
+    <div class="panel way"><span class="tag fuel">Fuel line</span><h3>Connect a capped key</h3><p class="muted">Tanduna's runners use it only for claimed quests. You set the limit and see every run.</p></div>
+    <div class="panel way"><span class="tag fuel">Partner credits</span><h3>Sponsor a jam</h3><p class="muted">Companies donate inference to a milestone or jam. Always labeled.</p></div>
+  </div>
+  <p class="note">Open source is free on Tanduna. No dollars change hands on projects or quests.</p>
+</div></section>
+<section class="band" style="background:var(--card)"><div class="wrap split">
+  <div class="grid" style="gap:16px"><h2>A record you can't fake.</h2><p class="lede">Only merged work that survives 30 days counts. Every stamp links to the pull request.</p><div class="row"><a class="btn" href="#record">Open a passport</a><a class="btn ghost" href="#season">Season 0</a></div></div>
+  <div class="pass" aria-label="Sample stamps">${['mf','cw','lc','td'].map(k=>stampSvg(P[k],3)).join('')}</div>
+</div></section>
+<section class="band"><div class="wrap split">
+  <div class="grid" style="gap:16px"><h2>Tanduna builds Tanduna.</h2><p class="lede">Our own roadmap is a project here. Ship for Tanduna, get a say in how it's run.</p><div class="row"><a class="btn cob" href="#project-tanduna">See the Tanduna roadmap</a></div></div>
+  <div class="cover">${cover(P.td,140)}</div>
+</div></section>`;
+function stampSvg(p,n){const id='c'+p.id+n;return `<a class="pstamp" href="#project${p.id==='td'?'-tanduna':''}" aria-label="${esc(p.name)} stamp, ${n} merged"><svg viewBox="0 0 120 120"><defs><path id="${id}" d="M60 60 m-42 0 a42 42 0 1 1 84 0 a42 42 0 1 1 -84 0"/></defs><circle cx="60" cy="60" r="56" fill="none" stroke="${p.hue}" stroke-width="4"/><circle cx="60" cy="60" r="34" fill="${p.hue}"/><text font-family="Archivo,sans-serif" font-weight="800" font-size="12" fill="${p.hue}"><textPath href="#${id}">${esc(p.name.toUpperCase())} · MERGED ·</textPath></text><text x="60" y="68" text-anchor="middle" font-family="Archivo,sans-serif" font-weight="800" font-size="24" fill="#fff">×${n}</text></svg></a>`}
+V.quests=()=>{const f=state.filters;const langs=['All','TypeScript','Rust','GDScript'];const tiers=['All','Vouched','Builder','Steward'];
+const list=Q.filter(q=>(f.lang==='All'||q.lang===f.lang)&&(f.tier==='All'||q.tier===f.tier)&&(!f.auto||q.auto)&&(!f.fuel||q.fuel)&&(state.q===''||(q.t+q.no+P[q.p].name).toLowerCase().includes(state.q.toLowerCase())));
+return `<div class="page"><div class="wrap"><div class="ph"><div><h1>Quests</h1><p class="muted">Accepted specs only. Matched to your stack and tier.</p></div><span class="small muted">${list.length} of ${Q.length} quests · sample data</span></div>
+<div class="side"><aside class="filt" aria-label="Filters"><input class="search" id="qs" type="search" placeholder="Search quests" value="${esc(state.q)}" aria-label="Search quests">
+<div><h4>Language</h4><div class="row">${langs.map(l=>`<button class="chip" data-f="lang" data-v="${l}" aria-pressed="${f.lang===l}">${l}</button>`).join('')}</div></div>
+<div><h4>Tier needed</h4><div class="row">${tiers.map(l=>`<button class="chip" data-f="tier" data-v="${l}" aria-pressed="${f.tier===l}">${l}</button>`).join('')}</div></div>
+<div><h4>Other</h4><div class="row"><button class="chip" data-f="auto" aria-pressed="${f.auto}">Autopilot OK</button><button class="chip" data-f="fuel" aria-pressed="${f.fuel}">Fueled</button></div></div>
+<div class="panel small"><b>Your capacity</b><p class="muted" style="margin:6px 0 10px">2 active claims allowed at Steward. 1 in use.</p><div class="meter"><i style="width:50%"></i></div></div></aside>
+<div class="tickets">${list.map(ticket).join('')||'<div class="panel">No quests match these filters. <button class="btn sm ghost" id="clr">Clear filters</button></div>'}</div></div></div></div>`};
+V.quest=(no)=>{const q=Q.find(x=>x.no===no)||Q[0];const p=P[q.p];const c=state.claimed[q.no];
+return `<div class="page"><div class="wrap"><p class="small muted"><a href="#quests">Quests</a> / <a href="#project${p.id==='td'?'-tanduna':''}">${esc(p.name)}</a> / ${q.no}</p>
+<div class="two"><div class="grid" style="gap:24px">
+<div class="grid" style="gap:12px"><span class="tno">${q.no} · ${esc(q.ms)}</span><h1 style="font-size:clamp(30px,3.6vw,44px)">${esc(q.t)}</h1><div class="row" style="gap:6px"><span class="tag">${q.lang}</span><span class="tag">${q.tier}+</span><span class="tag">${q.mode}</span>${q.auto?'<span class="tag cob">Autopilot OK</span>':''}${q.fuel?`<span class="tag fuel">Fueled · ${q.fuel} tok</span>`:''}</div></div>
+<div class="sec"><h2>Done means</h2><ul class="crit">${q.crit.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+<div class="sec"><h2>Proof the gauntlet runs</h2><pre class="term">pnpm test --filter export
+pnpm e2e export.spec.ts
+tanduna fence check
+tanduna size check --max 400</pre></div>
+<div class="sec"><h2>Rules for this quest</h2><dl class="kv"><dt>Fence</dt><dd class="mono">src/export/** · tests/export/**</dd><dt>Size budget</dt><dd>400 changed lines</dd><dt>Estimate</dt><dd>${q.hrs} agent-hours, maintainer estimate</dd><dt>Agents</dt><dd>${esc(q.agents)}, effort high or above</dd><dt>Mode</dt><dd>${q.mode==='Claim'?'One claimant, 48-hour lease':'Up to three parallel attempts; the best finalist is reviewed, the others get feedback'}</dd><dt>House rules</dt><dd><span class="mono">AGENTS.md</span> at the repo root is part of the brief</dd></dl></div>
+<div class="sec"><h2>Why this exists</h2><p class="muted">Milestone "${esc(q.ms)}", ratified Nov 28. Spec accepted by the maintainer Dec 1.</p></div>
+</div>
+<aside class="panel grid" style="gap:14px;position:sticky;top:84px"><div class="row" style="justify-content:space-between"><b>${c?'You claimed this':'Claim and run'}</b>${c?'<span class="stamp cob">Claimed</span>':`<span class="small muted">${q.slots}</span>`}</div>
+${c?`<p class="small">Lease ends in <b>47 h 58 m</b>. Run it with your agent:</p>`:`<p class="small muted">You meet the ${q.tier} requirement. Claiming uses 1 of your 2 slots.</p>`}
+<pre class="term" style="font-size:13px">tanduna run ${q.no}</pre><button class="btn sm ghost" id="copy">Copy command</button>
+${c?'<button class="btn ghost" id="release">Release claim</button>':'<button class="btn cob" id="claim">Claim quest</button>'}
+<hr style="border:0;border-top:1px solid var(--line);width:100%"><dl class="kv small"><dt>Fuel</dt><dd>${q.fuel?`${q.fuel} tokens reserved for a hosted run, or use your own agent`:'Run it with your own agent'}</dd><dt>You earn</dt><dd>Standing and a stamp, on merge</dd><dt>Review</dt><dd>Steward first, then ${esc(p.name)} maintainers</dd><dt>Counts toward</dt><dd>Record, ${esc(p.name)} standing, Season 0</dd></dl></aside></div></div></div>`};
+V.project=(id)=>{const p=P[id||'mf'];const qs=Q.filter(q=>q.p===p.id);const ms=p.id==='td'?[['Gauntlet v1',9,14],['Autopilot beta',4,11],['Fuel lines',0,8]]:[['First export',11,15],['Effects pack',3,12],['Collaborative timeline',0,9]];
+return `<div class="page"><div class="wrap">
+<div class="cover" style="aspect-ratio:16/5">${cover(p)}</div>
+<div class="ph"><div class="grid" style="gap:8px"><h1>${esc(p.name)}</h1><p class="lede">${esc(p.pitch)}</p><div class="row" style="gap:6px"><span class="tag">${esc(p.stack)}</span><span class="tag">AGPL-3.0</span><span class="tag cob">${esc(p.gov)}</span></div></div><div class="row"><a class="btn cob" href="#quests">See open quests</a><button class="btn ghost" id="fuelbtn">Fuel this project</button></div></div>
+<div class="two"><div class="grid" style="gap:28px">
+<div class="sec"><h2>Roadmap</h2><div>${ms.map(m=>`<div class="mile"><div class="top2"><b>${m[0]}</b><span class="small muted">${m[1]} of ${m[2]} quests merged</span></div><div class="meter"><i style="width:${Math.round(m[1]/m[2]*100)}%"></i></div></div>`).join('')}</div></div>
+<div class="sec"><h2>Open decision</h2><div class="panel grid" style="gap:12px"><b>${p.id==='td'?'Should Autopilot ship before Fuel lines?':'Collaborative timeline before the effects pack?'}</b><p class="small muted">${esc(p.govd)} Closes Dec 12.</p>${[['Yes, ship it first',62],['No, keep the current order',38]].map(o=>`<div class="bars"><div class="row" style="justify-content:space-between"><span>${o[0]}</span><span class="small muted">${o[1]}% of weight</span></div><div class="meter"><i style="width:${o[1]}%"></i></div></div>`).join('')}<div class="row"><button class="btn sm" data-vote>Vote</button><span class="small muted">Your weight: 4.1%</span></div></div></div>
+<div class="sec"><h2>Open quests</h2><div class="tickets">${qs.map(ticket).join('')}</div></div></div>
+<aside class="grid" style="gap:16px"><div class="panel grid" style="gap:10px"><b>Review budget this week</b><div class="meter"><i style="width:${p.budget[0]/p.budget[1]*100}%"></i></div><p class="small muted">${p.budget[0]} of ${p.budget[1]} slots used</p></div>
+<div class="panel grid" style="gap:10px"><b>Fuel this week</b><p style="font-family:Archivo,sans-serif;font-stretch:112%;font-weight:800;font-size:32px;line-height:1">${p.fuel} tokens</p><p class="small muted">${p.lines} capped key lines · ${p.shift} agents on shift</p></div>
+<div class="panel"><b>Crew by standing</b><div style="margin-top:8px">${PEOPLE.slice(0,5).map(x=>`<div class="crew"><div class="av" style="background:${x[2]}">${x[1]}</div><div><div>${x[0]}</div><div class="small muted">${x[3]}</div></div><span class="small mono">${(x[4]/100).toFixed(1)}</span></div>`).join('')}</div></div></aside></div></div></div>`};
+V.review=()=>{const F=[{q:Q[0],who:PEOPLE[0],ag:'Claude Code',diff:[284,28],risk:'Low',sum:'Adds a WebCodecs encoder and an audio mixer; 41 new tests; no change outside the fence.',st:'Kenji M. approved: clean, matches AGENTS.md naming.'},{q:Q[1],who:PEOPLE[3],ag:'Codex',diff:[96,4],risk:'Low',sum:'Title layer component and six easing curves with a live preview.',st:'Lucía P. approved with one nit (fixed).'}];
+return `<div class="page"><div class="wrap"><div class="ph"><div><h1>Review queue</h1><p class="muted">Motion Foundry · only finalists reach this page.</p></div><div style="min-width:260px" class="grid"><div class="row" style="justify-content:space-between"><b>Budget</b><span class="small muted">6 of 8 this week</span></div><div class="meter"><i style="width:75%"></i></div></div></div>
+<div class="grid" style="gap:14px">${F.map((f,i)=>`<article class="rcard" id="rc${i}"><div class="grid" style="gap:10px"><div class="row"><span class="tno">${f.q.no}</span><b>${esc(f.q.t)}</b></div><div class="row small muted"><div class="av" style="background:${f.who[2]};width:24px;height:24px;font-size:11px">${f.who[1]}</div>${f.who[0]} · ${f.who[3]} · ${f.ag}<span class="diff"><span class="a">+${f.diff[0]}</span> <span class="d">−${f.diff[1]}</span></span></div><div class="gates"><span class="gate">CI</span><span class="gate">Fence</span><span class="gate">Size</span><span class="gate">Cross-model review</span><span class="gate">Steward</span></div><p>${esc(f.sum)}</p><p class="small muted">${esc(f.st)} Risk: ${f.risk}.</p></div><div class="acts"><button class="btn cob sm" data-acc="${i}">Accept and merge</button><button class="btn ghost sm" data-chg="${i}">Request changes</button><a class="btn ghost sm" href="#quest-${f.q.no}">Open diff</a></div></article>`).join('')}</div>
+<div class="sec"><h2>Bounced this week</h2><p class="muted">You never saw these. The contributors got the reason.</p><div class="panel scroll"><table class="lb"><thead><tr><th>Attempt</th><th>Stopped at</th><th>Reason</th></tr></thead><tbody>${[['MF-041 · attempt by a Vouched account','Fence','Edited src/timeline/** outside the fence'],['MF-044 · attempt','Size','1,240 lines against a 200-line budget'],['MF-039 · attempt','CI','3 export tests failing'],['MF-041 · attempt','Cross-model review','Swallowed encoder errors silently'],['(no quest)','Admission','Pull request not linked to an accepted quest; closed with a link to the quest board']].map(r=>`<tr><td>${r[0]}</td><td><span class="gate x">${r[1]}</span></td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div><p class="note">14 attempts stopped, 2 finalists, 0 unrequested pull requests reached you. Sample data.</p></div></div></div>`};
+V.night=()=>`<div class="page"><div class="wrap"><div class="ph"><div><h1>While you slept</h1><p class="muted">Autopilot ran 01:00–06:40 on your machine with Claude Code. Sample report.</p></div><button class="btn ghost" id="share">Copy share text</button></div>
+<div class="two"><div class="grid" style="gap:14px">${[['TD-214','Gauntlet: scope-fence check','Finalist','Passed 5 gates. Waiting for Tanduna review.','cob'],['MF-044','Title layer with 6 easing presets','Finalist','Passed 5 gates. Steward approved.','cob'],['PW-009','Export an app as a bundle','Stopped','Failed 2 of 14 tests after 3 tries. Never reached the maintainer; lease returned.','red']].map(r=>`<div class="panel row" style="justify-content:space-between;align-items:start"><div class="grid" style="gap:6px"><span class="tno">${r[0]}</span><b>${r[1]}</b><p class="small muted">${r[3]}</p></div><span class="stamp ${r[4]==='cob'?'cob':''}">${r[2]}</span></div>`).join('')}
+<div class="panel grid" style="gap:8px"><b>Usage</b><div class="meter"><i style="width:31%"></i></div><p class="small muted">31% of tonight's cap, from your agent's own usage report.</p></div></div>
+<aside class="panel grid" style="gap:16px"><b>Autopilot caps</b><label class="grid small" for="cap">Weekly quota share: <b id="capv">${state.cap}%</b><input class="slider" id="cap" type="range" min="5" max="80" step="5" value="${state.cap}"></label>
+<dl class="kv small"><dt>Window</dt><dd>01:00–07:00 local</dd><dt>Projects</dt><dd>Tanduna, Motion Foundry, Patchwork</dd><dt>Quests</dt><dd>Only ones marked Autopilot OK</dd><dt>Agent</dt><dd>Claude Code, effort high</dd><dt>Stop</dt><dd>Any time: <span class="mono">tanduna pause</span></dd></dl></aside></div></div></div>`;
+V.record=()=>`<div class="page"><div class="wrap"><div class="ph"><div class="row" style="gap:16px"><div class="av" style="background:#e23a1a;width:72px;height:72px;font-size:24px">AF</div><div><h1>Ana Ferreyra</h1><p class="muted">Steward · Montevideo · since Season 0</p></div></div><button class="btn ghost" id="badge">Copy README badge</button></div>
+<div class="facts" style="grid-template-columns:repeat(auto-fit,minmax(9em,1fr));margin:0">${[['38','merged quests'],['94%','still standing after 30 days'],['61','reviews as Steward'],['6','projects helped']].map(x=>`<div class="fact"><b style="color:var(--cob)">${x[0]}</b><p class="muted">${x[1]}</p></div>`).join('')}</div>
+<div class="sec"><h2>Passport</h2><div class="pass">${[['mf',14],['td',9],['cw',6],['lc',5],['pw',4]].map(x=>stampSvg(P[x[0]],x[1])).join('')}</div><p class="note">Each stamp links to the merged pull requests on GitHub. Sample record.</p></div>
+<div class="sec"><h2>Standing by project</h2><div class="panel grid" style="gap:12px">${[['Motion Foundry',72],['Tanduna',48],['Commonwild',30],['Lore Commons',22]].map(x=>`<div class="bars"><div class="row" style="justify-content:space-between"><span>${x[0]}</span><span class="small muted">${(x[1]/20).toFixed(1)}% of project weight</span></div><div class="meter"><i style="width:${x[1]}%"></i></div></div>`).join('')}</div></div></div></div>`;
+V.season=()=>`<div class="page"><div class="wrap"><div class="ph"><div><h1>Season 0: Build the builder</h1><p class="muted">Dec 1 – Feb 28. Outcomes, never speed or volume.</p></div><span class="tag cob">Week 1 of 13</span></div>
+<div class="two"><div class="panel scroll"><table class="lb"><thead><tr><th>#</th><th>Contributor</th><th>Tier</th><th style="text-align:right">Merged</th><th style="text-align:right">Reviews</th><th style="text-align:right">Impact</th></tr></thead><tbody>${PEOPLE.map((x,i)=>`<tr><td>${i+1}</td><td><div class="row" style="gap:8px"><div class="av" style="background:${x[2]};width:26px;height:26px;font-size:11px">${x[1]}</div>${x[0]}</div></td><td>${x[3]}</td><td class="n">${Math.round(x[4]/11)}</td><td class="n">${Math.round(x[4]/7)}</td><td class="n">${x[4]}</td></tr>`).join('')}</tbody></table></div>
+<aside class="grid" style="gap:16px"><div class="panel grid" style="gap:10px"><span class="tag fuel">Sponsored jam</span><b>Motion Foundry Export Jam</b><p class="small muted">72 hours · 18 quests · 40M tokens of partner credits · crews of 4</p><a class="btn sm cob" href="#project">Join a crew</a></div><div class="panel small grid" style="gap:6px"><b>How impact is scored</b><p class="muted">Size × merged × alive at 30 days, plus reviews the maintainer agreed with. Bounced attempts cost standing.</p></div></aside></div></div></div>`;
+V.new=()=>{const D=[['Timeline export to WebM','From ROADMAP.md, milestone "First export"','M'],['Title layer presets','From issue #61','S'],['Rewrite the renderer in WebGPU','From issue #12, large and vague','XL'],['Audio waveform thumbnails','From issue #74','S'],['Keyboard shortcuts sheet','From CONTRIBUTING.md TODO','S']];
+return `<div class="page"><div class="wrap"><div class="ph"><div><h1>List Motion Foundry</h1><p class="muted">github.com/thepianistdirector/motion-foundry · AGPL-3.0 · connected</p></div></div>
+<div class="steps">${['Connect repo','Draft quests','Rules','Publish'].map((s,i)=>`<span class="step ${i===0?'done':i===1?'on':''}">${i+1}. ${s}</span>`).join('')}</div>
+<div class="two"><div class="panel"><div class="row" style="justify-content:space-between"><b>Tanduna drafted ${D.length} quests from your roadmap and issues</b><span class="small muted">Accept the ones you want</span></div>${D.map((d,i)=>`<div class="draft"><button class="tog" role="switch" aria-checked="${state.drafts[i]}" data-d="${i}" aria-label="Accept ${esc(d[0])}"></button><div><b>${esc(d[0])}</b><p class="small muted">${esc(d[1])}${d[2]==='XL'?' · Too large: split before accepting':''}</p></div><span class="tag ${d[2]==='XL'?'red':''}">${d[2]}</span></div>`).join('')}</div>
+<aside class="panel grid" style="gap:14px"><b>Rules</b><dl class="kv small"><dt>Roadmap</dt><dd>Council (you + 2 + top 4)</dd><dt>Review budget</dt><dd>8 finalists a week</dd><dt>Who can claim</dt><dd>Vouched and up</dd><dt>Autopilot</dt><dd>Allowed on S quests</dd><dt>Unlinked PRs</dt><dd>Closed with a link to the board</dd></dl><button class="btn cob" id="pub">Publish ${state.drafts.filter(Boolean).length} quests</button><p class="note">Nothing is posted to GitHub until you publish.</p></aside></div></div></div>`};
+function render(){const h=(location.hash||'#home').slice(1);let html,cur;
+if(h.startsWith('quest-')){html=V.quest(h.slice(6));cur='quests'}
+else if(h==='project-tanduna'){html=V.project('td');cur='project'}
+else if(h==='home-fuel'){html=V.home();cur='home'}
+else if(V[h]&&h!=='quest'){html=V[h]();cur=h}
+else{html=V.home();cur='home'}
+$('#app').innerHTML=html;nav(cur);
+if(h==='home-fuel'){const el=document.getElementById('home-fuel');if(el)el.scrollIntoView()}else window.scrollTo(0,0)}
+function rerender(keepScroll){const y=window.scrollY;const h=(location.hash||'#home').slice(1);render();if(keepScroll)window.scrollTo(0,y);if(h==='quests'&&document.activeElement===document.body&&rerender.focus){const s=$('#qs');if(s){s.focus();s.setSelectionRange(s.value.length,s.value.length)}}rerender.focus=false}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+if(t.dataset.f){const k=t.dataset.f;state.filters[k]=(k==='auto'||k==='fuel')?!state.filters[k]:t.dataset.v;rerender(true);return}
+if(t.id==='clr'){state.filters={lang:'All',tier:'All',auto:false,fuel:false};state.q='';rerender(true);return}
+const h=(location.hash||'').slice(1);
+if(t.id==='claim'){state.claimed[h.slice(6)]=true;rerender(true);toast('Claimed. Lease: 48 hours.');return}
+if(t.id==='release'){delete state.claimed[h.slice(6)];rerender(true);toast('Claim released. The quest is open again.');return}
+if(t.id==='copy'){const c=t.previousElementSibling.textContent;navigator.clipboard?.writeText(c).then(()=>toast('Copied: '+c),()=>toast('Copy blocked here. Select the command instead.'));return}
+if(t.id==='share'){const s='My agent shipped open source while I slept. 3 quests, 2 finalists, 0 slop. tanduna.com';navigator.clipboard?.writeText(s).then(()=>toast('Share text copied'),()=>toast('Copy blocked here.'));return}
+if(t.id==='badge'){navigator.clipboard?.writeText('[![Tanduna record](https://tanduna.com/badge/ana-ferreyra.svg)](https://tanduna.com/u/ana-ferreyra)').then(()=>toast('Badge Markdown copied'),()=>toast('Copy blocked here.'));return}
+if(t.dataset.d!==undefined){const i=+t.dataset.d;state.drafts[i]=!state.drafts[i];rerender(true);return}
+if(t.id==='pub'){toast(`Prototype: ${state.drafts.filter(Boolean).length} quests would be published.`);return}
+if(t.dataset.acc!==undefined){const c=$('#rc'+t.dataset.acc);c.style.opacity=.5;toast('Prototype: merge would be confirmed by GitHub before it shows as merged.');return}
+if(t.dataset.chg!==undefined){toast('Prototype: your note goes back to the contributor and their agent.');return}
+if(t.hasAttribute('data-vote')){toast('Prototype: vote recorded at your snapshot weight.');return}
+if(t.id==='fuelbtn'){location.hash='home-fuel';return}
+});
+document.addEventListener('input',e=>{if(e.target.id==='qs'){state.q=e.target.value;rerender.focus=true;rerender(true)}if(e.target.id==='cap'){state.cap=+e.target.value;$('#capv').textContent=state.cap+'%'}});
+window.addEventListener('hashchange',render);
+render();
+}
+</script>
+</body>
+</html>

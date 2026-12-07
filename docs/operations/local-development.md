@@ -36,6 +36,8 @@ corepack pnpm --filter @multiplayer/web dev --hostname 127.0.0.1
 
 Open <http://localhost:3000>. `seed` writes `.data/app.json` beneath this checkout; it is an intentional local fixture replacement, so preserve an existing fixture first if it contains work you need. The absolute `DATA_DIR` is important: the root seed command and the web process have different working directories.
 
+To browse the 20 Season 0 open-source projects and their 128 published quests (extracted from the public `thepianistdirector` repositories into `docs/rethink/seed/seed-projects.json`), run `corepack pnpm seed:oss` instead of `seed`. It writes the same demo fixture plus those projects, owned by `bob@local.test`. It refuses Postgres and any `DATABASE_URL`; its publication review and repository observations are synthetic local fixtures, and no model is called.
+
 Local seeded identities use password `password123`:
 
 | Email                  | Fixture role                           |

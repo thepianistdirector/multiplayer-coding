@@ -1,0 +1,4290 @@
+{
+  "generatedAt": "2026-12-06",
+  "projects": [
+    {
+      "slug": "commonwild",
+      "name": "Commonwild",
+      "repo": "https://github.com/thepianistdirector/commonwild",
+      "license": "AGPL-3.0-only",
+      "pitch": "Build a village together. Watch its ecology, stories and music remember your choices.",
+      "category": "game",
+      "stack": [
+        "Godot 4",
+        "GDScript"
+      ],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "First Bell",
+          "outcome": "Build and validate the smallest closed 2–4 player loop in Mosslight Hollow."
+        },
+        {
+          "id": "W2",
+          "title": "Creator Commons",
+          "outcome": "Convert the slice into documented contribution seams for code, art, writing, music, and world packs."
+        },
+        {
+          "id": "W3",
+          "title": "Living Atlas",
+          "outcome": "Package, share, and visit finite community settlements and exchange curated portable contributions."
+        }
+      ],
+      "quests": [
+        {
+          "id": "CW-GAME-001",
+          "title": "Deterministic Mosslight Hollow simulation greybox",
+          "milestone": "W1",
+          "size": "L",
+          "sizeInferred": true,
+          "criteria": [
+            "A fixed seed plus the same command sequence produces the same settlement snapshot.",
+            "Every primary action changes state or returns a visible reason.",
+            "Save and resume preserve day, placements, flows, and Chronicle inputs."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": false,
+          "tier": "Steward"
+        },
+        {
+          "id": "CW-GAME-002",
+          "title": "Host-led 2–4 player First Bell vertical slice",
+          "milestone": "W1",
+          "size": "L",
+          "sizeInferred": true,
+          "criteria": [
+            "Two, three, and four players join and act in parallel.",
+            "The group rings three bells, reads resulting changes, and recovers from one weak outcome.",
+            "The group names a landmark, saves, and reaches a clean ending without combat or grind."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "CW-GAME-001"
+          ],
+          "autopilotOk": false,
+          "tier": "Steward"
+        },
+        {
+          "id": "CW-GAME-003",
+          "title": "Versioned contribution-pack format and reference packs",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Packs declare stable IDs, dependencies, attribution, license, supported version, and validation fixture.",
+            "Missing or incompatible content returns a specific author-facing message.",
+            "The original vertical slice loads from packs."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "CW-GAME-001",
+            "CW-GAME-002"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "CW-GAME-004",
+          "title": "Creator workflow with four cross-discipline reference contributions",
+          "milestone": "W2",
+          "size": "L",
+          "sizeInferred": true,
+          "criteria": [
+            "An artist, writer, musician, and programmer can each make, preview, validate, and package one small addition from documentation.",
+            "The combined pack completes a First Bell session.",
+            "Attribution remains visible."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "CW-GAME-003",
+            "CW-GAME-002"
+          ],
+          "autopilotOk": false,
+          "tier": "Steward"
+        },
+        {
+          "id": "CW-GAME-005",
+          "title": "Finite settlement package and visit-safe presentation",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Export and import preserve visible settlement state and Chronicle.",
+            "Unavailable optional packs are reported clearly.",
+            "A visitor can tour without mutating the original package."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "CW-GAME-003",
+            "CW-GAME-004"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "CW-GAME-006",
+          "title": "Curated Living Atlas prototype",
+          "milestone": "W3",
+          "size": "L",
+          "sizeInferred": true,
+          "criteria": [
+            "One group publishes to a prototype catalog and another inspects provenance and required packs.",
+            "The second group visits and selects one seed, memory prompt, or seasonal challenge to use locally.",
+            "The exchange does not merge world ownership or create a global economy."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "CW-GAME-005"
+          ],
+          "autopilotOk": false,
+          "tier": "Steward"
+        }
+      ]
+    },
+    {
+      "slug": "motion-foundry",
+      "name": "Motion Foundry",
+      "repo": "https://github.com/thepianistdirector/motion-foundry",
+      "license": "AGPL-3.0-only",
+      "pitch": "Edit short videos, animate the story, mix sound, and export from an open studio.",
+      "category": "creative-tools",
+      "stack": [
+        "Tauri 2",
+        "React",
+        "TypeScript",
+        "Vite",
+        "Rust",
+        "FFmpeg"
+      ],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "Make the cut",
+          "outcome": "Imported media can be arranged and edited on a responsive, keyboard-usable timeline."
+        },
+        {
+          "id": "W2",
+          "title": "Make it move and sound right",
+          "outcome": "The edit previews with synchronized playback, an animated title, a transition, and understandable audio controls."
+        },
+        {
+          "id": "W3",
+          "title": "Finish and share",
+          "outcome": "The complete sample project exports reliably and teaches contributors how to add compatible packs."
+        }
+      ],
+      "quests": [
+        {
+          "id": "MF-01",
+          "title": "Define the portable media project",
+          "milestone": "W1",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A saved project reopens with the same asset references, track order, clip timing, and settings.",
+            "Missing or moved media is reported per asset and does not corrupt the remaining edit.",
+            "Project times use one documented unit and preserve frame boundaries for the first export profile.",
+            "The format includes a version and can be inspected without launching the editor."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "MF-02",
+          "title": "Build the first editing timeline",
+          "milestone": "W1",
+          "size": "L",
+          "sizeInferred": true,
+          "criteria": [
+            "A creator can assemble the milestone sequence with pointer or keyboard.",
+            "Trim and split never reference media outside the source asset bounds.",
+            "Undo and redo restore the exact prior edit state across every supported timeline operation.",
+            "Zoom and horizontal navigation keep short and long clips editable on narrow and desktop layouts."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "MF-01"
+          ],
+          "autopilotOk": false,
+          "tier": "Steward"
+        },
+        {
+          "id": "MF-03",
+          "title": "Create synchronized preview playback",
+          "milestone": "W2",
+          "size": "L",
+          "sizeInferred": true,
+          "criteria": [
+            "Play, pause, seek, and loop use the same project timing model as export.",
+            "The playhead, picture cuts, and source audio stay aligned across every base clip boundary.",
+            "Preview slowdown or a missing frame is visible and never presented as a successful real-time preview.",
+            "Reduced-motion mode keeps editing usable while limiting nonessential interface animation."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "MF-01",
+            "MF-02"
+          ],
+          "autopilotOk": false,
+          "tier": "Steward"
+        },
+        {
+          "id": "MF-04",
+          "title": "Add the first title, transition, and audio tools",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "The title exposes text, duration, placement, and a small set of documented style controls.",
+            "The transition cannot extend beyond adjacent clip handles and explains when media is insufficient.",
+            "Clip volume, master volume, mute, and fades produce visible values and audible preview changes.",
+            "Titles, transitions, and audio-control changes stay synchronized in preview and use the project timing model consumed by export.",
+            "A second sample pack can be added without editing the timeline core."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "MF-03"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "MF-05",
+          "title": "Export the one-minute story",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Export uses the same timing, title, transition, and audio settings shown by the preview model.",
+            "Progress distinguishes queued, rendering, muxing, completed, cancelled, and failed states.",
+            "Cancellation leaves no output labeled complete and a retry starts from a clear state.",
+            "The sample output opens in an ordinary player with the expected duration, picture, and audio streams."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "MF-03",
+            "MF-04"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "MF-06",
+          "title": "Publish the contributor-ready sample workflow",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A new contributor can reproduce the milestone from the documented sample assets and steps.",
+            "Every sample asset records its origin and permitted use.",
+            "Pack documentation defines compatibility, editable parameters, preview behavior, and graceful failure.",
+            "The gallery never implies review, endorsement, popularity, or compatibility that has not been checked."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "MF-01",
+            "MF-02",
+            "MF-03",
+            "MF-04",
+            "MF-05"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "lore-commons",
+      "name": "Lore Commons",
+      "repo": "https://github.com/thepianistdirector/lore-commons",
+      "license": "AGPL-3.0-only",
+      "pitch": "Turn documents into connected notes whose citations always reopen the exact source.",
+      "category": "knowledge",
+      "stack": [
+        "Tauri 2",
+        "React",
+        "TypeScript",
+        "Vite",
+        "Rust",
+        "SQLite",
+        "PDF.js"
+      ],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "Sources that stay findable",
+          "outcome": "Imported PDF and Markdown sources receive durable identities and citations that reopen exact context."
+        },
+        {
+          "id": "W2",
+          "title": "Notes that remain grounded",
+          "outcome": "Researchers can write connected notes and find relevant source and note passages locally."
+        },
+        {
+          "id": "W3",
+          "title": "Knowledge that travels",
+          "outcome": "Workspaces export, reopen, and explain citation problems without losing original evidence or note history."
+        }
+      ],
+      "quests": [
+        {
+          "id": "LC-01",
+          "title": "Create the local source library",
+          "milestone": "W1",
+          "size": "L",
+          "sizeInferred": true,
+          "criteria": [
+            "Each imported source keeps its original filename, media type, source identity, and import time.",
+            "PDF pages and Markdown headings remain distinguishable in extracted content.",
+            "Unsupported or partially readable documents show an exact limitation and never appear fully imported.",
+            "Re-importing an unchanged source does not create a second indistinguishable source record."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": false,
+          "tier": "Steward"
+        },
+        {
+          "id": "LC-02",
+          "title": "Make citations reopen exact context",
+          "milestone": "W1",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A citation identifies one source version and the smallest supported page, heading, or text-span context.",
+            "Opening a citation highlights or focuses the cited context without hiding adjacent source material.",
+            "Changed or missing sources produce a visible unresolved citation rather than redirecting to a guess.",
+            "Citation labels remain readable and keyboard reachable in notes and search results."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "LC-01"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "LC-03",
+          "title": "Build source-linked notes and backlinks",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A researcher can create, edit, rename, and link notes without breaking stable note identity.",
+            "Inserting a citation records the selected source anchor and a readable label.",
+            "Source and note backlinks update from saved links and never infer a relationship that was not recorded.",
+            "Closing and reopening the workspace preserves note text, links, citations, and selection state."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "LC-02"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "LC-04",
+          "title": "Add local search across sources and notes",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Search distinguishes source passages from note passages and labels their origin.",
+            "Each result opens the matching note or supported source context.",
+            "Index updates after a note edit or source re-import without displaying stale text as current.",
+            "No model or network service is required for the first-milestone search path."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "LC-01",
+            "LC-03"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "LC-05",
+          "title": "Export and reopen a portable workspace",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "The bundle format is versioned and contains the records required to rebuild search locally.",
+            "Reopening preserves source and note identities, links, citation anchors, and unresolved states.",
+            "An incomplete or incompatible bundle fails before replacing an existing workspace.",
+            "The export does not imply publication or permission to redistribute imported documents."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "LC-01",
+            "LC-02",
+            "LC-03",
+            "LC-04"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "LC-06",
+          "title": "Show citation health and teach the workflow",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "The health view distinguishes current, version-bound, missing-source, and unresolved citations.",
+            "Health findings never rewrite note text, replace a citation, or claim a source proves the note.",
+            "The sample packet uses redistributable sources and can be completed without a model or network service.",
+            "Contributor documentation explains how a future importer or optional model adapter must preserve citation authority."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "LC-02",
+            "LC-03",
+            "LC-05"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "patchwork-studio",
+      "name": "Patchwork Studio",
+      "repo": "https://github.com/thepianistdirector/patchwork-studio",
+      "license": "AGPL-3.0-only",
+      "pitch": "Build a useful small app visually, export it, and run it on your own machine.",
+      "category": "dev-tools",
+      "stack": [
+        "TypeScript",
+        "Node.js",
+        "pnpm",
+        "React",
+        "Vite",
+        "SQLite",
+        "Vitest",
+        "Playwright"
+      ],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "Shape the data and form",
+          "outcome": "A builder can define the volunteer workflow and collect valid signup records in preview."
+        },
+        {
+          "id": "W2",
+          "title": "Operate the workflow",
+          "outcome": "A coordinator can inspect, filter, and explicitly confirm eligible signups without hidden automation."
+        },
+        {
+          "id": "W3",
+          "title": "Export a real app",
+          "outcome": "The volunteer app runs outside the builder and becomes a trustworthy template for future contributors."
+        }
+      ],
+      "quests": [
+        {
+          "id": "PS-01",
+          "title": "Define the portable app project and data model",
+          "milestone": "W1",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A builder can create the volunteer and shift tables with stable field identities.",
+            "Relations preserve target table and record identity through rename and reorder operations.",
+            "Unsupported or circular definitions produce an understandable editor error rather than a broken preview.",
+            "The saved project can be inspected and versioned independently of the builder UI."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "PS-02",
+          "title": "Build forms with live validation",
+          "milestone": "W1",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A builder can add, label, reorder, require, and preview every milestone field type.",
+            "Submitted records use the same field and validation definitions shown in the builder.",
+            "Capacity and required-field failures explain the specific value or shift that blocks submission.",
+            "Labels, help, errors, and controls are keyboard and screen-reader usable."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "PS-01"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "PS-03",
+          "title": "Create coordinator tables and saved views",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "The coordinator can distinguish pending and confirmed signups and see each volunteer's selected shift.",
+            "Sort, filter, group, and visible-column settings persist as a named view.",
+            "Changing a view never deletes or silently edits source records.",
+            "Empty, large-label, no-result, and narrow-layout states remain understandable."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "PS-01",
+            "PS-02"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "PS-04",
+          "title": "Add explicit workflow actions",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "The builder shows the action trigger, target record, conditions, field changes, and confirmation text.",
+            "Confirming a signup checks current shift capacity and changes only the declared status field.",
+            "A blocked or failed action leaves the record unchanged and explains why.",
+            "The action history records what ran and its result without pretending an external side effect occurred."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "PS-01",
+            "PS-02",
+            "PS-03"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "PS-05",
+          "title": "Export and run the volunteer app",
+          "milestone": "W3",
+          "size": "L",
+          "sizeInferred": true,
+          "criteria": [
+            "The exported app reproduces the signup form, coordinator views, validation, and confirmation action.",
+            "A fresh local environment can start the app using only the exported bundle and documented prerequisites.",
+            "Export reports unsupported project elements before writing a bundle labeled complete.",
+            "Re-exporting after a project change produces a traceable new bundle without altering prior exports."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "PS-01",
+            "PS-02",
+            "PS-03",
+            "PS-04"
+          ],
+          "autopilotOk": false,
+          "tier": "Steward"
+        },
+        {
+          "id": "PS-06",
+          "title": "Ship the volunteer template and contributor contract",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Creating from the volunteer template yields the same editable project model as building it manually.",
+            "Template sample data is clearly fictional and can be removed without breaking the app definition.",
+            "Extension documentation defines configuration, runtime behavior, export support, compatibility, and failure handling.",
+            "A second small template can reuse the component vocabulary without changes to the core project format."
+          ],
+          "proof": [],
+          "fence": [],
+          "dependsOn": [
+            "PS-01",
+            "PS-02",
+            "PS-03",
+            "PS-04",
+            "PS-05"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "compute-commons",
+      "name": "Compute Commons",
+      "repo": "https://github.com/thepianistdirector/compute-commons",
+      "license": "AGPL-3.0",
+      "pitch": "Build and operate shared AI compute pools with hardware your community controls.",
+      "category": "infra",
+      "stack": [],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "An honest pool contract",
+          "outcome": "Define supported jobs, ownership and trust."
+        },
+        {
+          "id": "W2",
+          "title": "A small trusted pool",
+          "outcome": "Implement placement and a complete first job."
+        },
+        {
+          "id": "W3",
+          "title": "Failure is part of the product",
+          "outcome": "Make cancellation and node loss understandable."
+        },
+        {
+          "id": "W4",
+          "title": "Operate a real cooperative",
+          "outcome": "Add ownership, quotas and privacy boundaries."
+        },
+        {
+          "id": "W5",
+          "title": "Grow the compatibility ecosystem",
+          "outcome": "Make contributed hardware and runtimes supportable."
+        },
+        {
+          "id": "W6",
+          "title": "Useful capacity, measured honestly",
+          "outcome": "Validate economics and usability with operators."
+        }
+      ],
+      "quests": [
+        {
+          "id": "CC-W1-T1",
+          "title": "Specify device and workload capabilities",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "An incompatible job is rejected with a clear explanation before consuming resources.",
+            "A device owner can limit allowed workloads and withdraw future capacity."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4a449b4f58b06a1925e6e663dd21027c3661547e"
+          ],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "CC-W1-T2",
+          "title": "Define baseline performance experiments",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Experiments compare local execution and the proposed pool using equivalent inputs.",
+            "Publish measurement methods without promising a speedup in advance."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4a449b4f58b06a1925e6e663dd21027c3661547e"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "CC-W1-T1"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "CC-W2-T1",
+          "title": "Register nodes and schedule compatible work",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Only approved nodes receive jobs and each job respects its declared resource limits.",
+            "Overloaded or incompatible nodes are excluded with visible reasons."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4a449b4f58b06a1925e6e663dd21027c3661547e"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "CC-W1-T1",
+            "CC-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "CC-W2-T2",
+          "title": "Serve the reference model and batch job",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A user submits, observes and cancels both supported workload types.",
+            "The same inputs and model version produce comparable measured behavior to the baseline."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4a449b4f58b06a1925e6e663dd21027c3661547e"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "CC-W1-T1",
+            "CC-W1-T2",
+            "CC-W2-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "CC-W3-T1",
+          "title": "Handle node loss and supported recovery",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A killed node produces a visible recoverable or terminal state without hidden duplicate jobs.",
+            "Checkpoint support is claimed only for workloads that demonstrate restoration."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4a449b4f58b06a1925e6e663dd21027c3661547e"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "CC-W2-T1",
+            "CC-W2-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "CC-W3-T2",
+          "title": "Meter resource use and explain placement",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A user can see where a job ran and why that placement was chosen.",
+            "Estimates are labeled separately from measured resource consumption."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4a449b4f58b06a1925e6e663dd21027c3661547e"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "CC-W2-T1",
+            "CC-W2-T2",
+            "CC-W3-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "context-harbor",
+      "name": "Context Harbor",
+      "repo": "https://github.com/thepianistdirector/context-harbor",
+      "license": "AGPL-3.0",
+      "pitch": "Your context, under your control, portable across the AI tools you choose.",
+      "category": "knowledge",
+      "stack": [],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "A context model people can inspect",
+          "outcome": "Define ownership, provenance and conflict before adding connectors."
+        },
+        {
+          "id": "W2",
+          "title": "A useful local archive",
+          "outcome": "Make selected context readable and correctable."
+        },
+        {
+          "id": "W3",
+          "title": "Two assistants, one scoped context",
+          "outcome": "Prove portability with permissions."
+        },
+        {
+          "id": "W4",
+          "title": "Teams without context leakage",
+          "outcome": "Introduce collaboration and recovery."
+        },
+        {
+          "id": "W5",
+          "title": "An ecosystem of trustworthy adapters",
+          "outcome": "Make integrations auditable and maintainable."
+        },
+        {
+          "id": "W6",
+          "title": "Earn routine use",
+          "outcome": "Validate usefulness, privacy and operating burden."
+        }
+      ],
+      "quests": [
+        {
+          "id": "CH-W1-T1",
+          "title": "Specify facts, events and sharing projections",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Examples distinguish a stated preference, sourced fact and uncertain inference.",
+            "A user-facing walkthrough shows what each of two assistants would receive and why."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check a288bac1ff8bf87fe382ee6bf15ace4c0a090cbd"
+          ],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "CH-W1-T2",
+          "title": "Build conflict and deletion fixtures",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Each fixture has an expected visible result and an explicit unknown where certainty is impossible.",
+            "The deletion contract distinguishes local removal, future access and third-party copies."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check a288bac1ff8bf87fe382ee6bf15ace4c0a090cbd"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "CH-W1-T1"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "CH-W2-T1",
+          "title": "Import approved files with source lineage",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Every extracted record links to its original location and import time.",
+            "Unsupported or failed imports leave existing records intact and show a useful error."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check a288bac1ff8bf87fe382ee6bf15ace4c0a090cbd"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "CH-W1-T1",
+            "CH-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "CH-W2-T2",
+          "title": "Build inspect, correct and export flows",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A correction preserves the distinction between original evidence and user amendment.",
+            "An exported archive reopens without losing lineage or sharing metadata."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check a288bac1ff8bf87fe382ee6bf15ace4c0a090cbd"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "CH-W1-T1",
+            "CH-W1-T2",
+            "CH-W2-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "CH-W3-T1",
+          "title": "Serve context to two client integrations",
+          "milestone": "W3",
+          "size": "L",
+          "sizeInferred": true,
+          "criteria": [
+            "Both clients receive equivalent permitted facts in a documented fixture.",
+            "A client cannot enumerate facts outside its scope."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check a288bac1ff8bf87fe382ee6bf15ace4c0a090cbd"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "CH-W2-T1",
+            "CH-W2-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Steward"
+        },
+        {
+          "id": "CH-W3-T2",
+          "title": "Enforce revocation and expiry",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Expired and revoked grants fail even with cached client identifiers.",
+            "The UI explains that previously delivered data may remain with the recipient."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check a288bac1ff8bf87fe382ee6bf15ace4c0a090cbd"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "CH-W2-T1",
+            "CH-W2-T2",
+            "CH-W3-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "drift-concord",
+      "name": "Drift Concord",
+      "repo": "https://github.com/thepianistdirector/drift-concord",
+      "license": "AGPL-3.0",
+      "pitch": "A shared starship, a real crew and a galaxy of expeditions that communities can build and host.",
+      "category": "game",
+      "stack": [],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "Every seat matters",
+          "outcome": "Prove the crew loop with one expedition."
+        },
+        {
+          "id": "W2",
+          "title": "One ship that behaves consistently",
+          "outcome": "Build the bounded systems needed by that mission."
+        },
+        {
+          "id": "W3",
+          "title": "Bring the crew home",
+          "outcome": "Deliver the first complete cooperative run."
+        },
+        {
+          "id": "W4",
+          "title": "Ships and stories persist",
+          "outcome": "Add identity without turning play into compulsory upkeep."
+        },
+        {
+          "id": "W5",
+          "title": "An open fleet of communities",
+          "outcome": "Let independent operators host useful destinations."
+        },
+        {
+          "id": "W6",
+          "title": "A game worth returning to",
+          "outcome": "Validate variety, performance and host workload."
+        }
+      ],
+      "quests": [
+        {
+          "id": "DC-W1-T1",
+          "title": "Script the derelict expedition",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "The mission includes a consequential decision for pilot, engineer and field crew.",
+            "Document an alternate route to completion after one crew member disconnects."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4554bc5fae2cd33a0da369b0fc288f62c8c0a881"
+          ],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "DC-W1-T2",
+          "title": "Prototype physical crew interactions",
+          "milestone": "W1",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "New players can perform each interaction with visible feedback and remappable controls.",
+            "A small group reports where coordination is enjoyable and where a role is idle."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4554bc5fae2cd33a0da369b0fc288f62c8c0a881"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "DC-W1-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "DC-W2-T1",
+          "title": "Implement the ship systems model",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Recorded input sequences replay to the same authoritative system state.",
+            "A broken subsystem has a visible diagnosis and a bounded recovery path."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4554bc5fae2cd33a0da369b0fc288f62c8c0a881"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "DC-W1-T1",
+            "DC-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "DC-W2-T2",
+          "title": "Implement shared movement and objects",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Cargo ownership and position remain consistent through boarding, docking and reconnect.",
+            "Test interaction latency and collision behavior on documented network conditions."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4554bc5fae2cd33a0da369b0fc288f62c8c0a881"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "DC-W1-T1",
+            "DC-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "DC-W3-T1",
+          "title": "Build the derelict and salvage objective",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "The expedition has a complete start, salvage decision, return and debrief.",
+            "Recoverable failures change the mission without silently deleting the crew's progress."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4554bc5fae2cd33a0da369b0fc288f62c8c0a881"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "DC-W2-T1",
+            "DC-W2-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "DC-W3-T2",
+          "title": "Run first-crew playtests",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Measure role downtime, onboarding failures and whether crews want another mission.",
+            "Publish a prioritized revision of the mission based on observed play."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4554bc5fae2cd33a0da369b0fc288f62c8c0a881"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "DC-W2-T1",
+            "DC-W2-T2",
+            "DC-W3-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "folio-commons",
+      "name": "Folio Commons",
+      "repo": "https://github.com/thepianistdirector/folio-commons",
+      "license": "AGPL-3.0",
+      "pitch": "Documents, spreadsheets and slides that people and AI can edit together, with every change inspectable.",
+      "category": "knowledge",
+      "stack": [],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "A shared model for editable work",
+          "outcome": "Define the smallest document graph and change language."
+        },
+        {
+          "id": "W2",
+          "title": "One connected document package",
+          "outcome": "Implement the first useful cross-artifact workflow."
+        },
+        {
+          "id": "W3",
+          "title": "Human and agent edits stay reviewable",
+          "outcome": "Prove collaboration and recovery."
+        },
+        {
+          "id": "W4",
+          "title": "Keep the work portable",
+          "outcome": "Make export and reopening dependable."
+        },
+        {
+          "id": "W5",
+          "title": "A workspace people can use daily",
+          "outcome": "Add accessibility and team operations."
+        },
+        {
+          "id": "W6",
+          "title": "An open office ecosystem",
+          "outcome": "Validate adoption through real artifacts."
+        }
+      ],
+      "quests": [
+        {
+          "id": "FC-W1-T1",
+          "title": "Specify the memo-sheet-slide model",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "A single source value can be traced to its uses in a memo and a slide.",
+            "Operations distinguish proposed changes from accepted document state."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8d5b3044dcc43c9ea79743d0139f6f8f6f0f4af2"
+          ],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "FC-W1-T2",
+          "title": "Create compatibility and conflict fixtures",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Each fixture declares expected round-trip behavior and unsupported features.",
+            "Conflicting human and agent edits have a visible resolution outcome."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8d5b3044dcc43c9ea79743d0139f6f8f6f0f4af2"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "FC-W1-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "FC-W2-T1",
+          "title": "Build the source spreadsheet and linked memo",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Editing a source cell updates its declared dependents without changing unrelated content.",
+            "Invalid formulas and missing references appear as errors rather than invented values."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8d5b3044dcc43c9ea79743d0139f6f8f6f0f4af2"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "FC-W1-T1",
+            "FC-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "FC-W2-T2",
+          "title": "Build the linked slide view",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "The displayed chart can be traced to its source cells.",
+            "Users can change presentation without silently modifying the underlying data."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8d5b3044dcc43c9ea79743d0139f6f8f6f0f4af2"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "FC-W1-T1",
+            "FC-W1-T2",
+            "FC-W2-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "FC-W3-T1",
+          "title": "Implement change proposals and selective acceptance",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A user can accept one proposed edit and reject another independently.",
+            "An agent cannot bypass the document's editing permissions."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8d5b3044dcc43c9ea79743d0139f6f8f6f0f4af2"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "FC-W2-T1",
+            "FC-W2-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "FC-W3-T2",
+          "title": "Implement undo and concurrent edit recovery",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Undo restores the intended prior state without erasing another collaborator's unrelated work.",
+            "Reconnect surfaces incompatible edits instead of silently overwriting them."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8d5b3044dcc43c9ea79743d0139f6f8f6f0f4af2"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "FC-W2-T1",
+            "FC-W2-T2",
+            "FC-W3-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "intent-relay",
+      "name": "Intent Relay",
+      "repo": "https://github.com/thepianistdirector/intent-relay",
+      "license": "AGPL-3.0",
+      "pitch": "Preview, approve and recover AI-driven work across the tools your organization already uses.",
+      "category": "dev-tools",
+      "stack": [],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "Describe the effects before the calls",
+          "outcome": "Define a minimal contract around intent and consequences."
+        },
+        {
+          "id": "W2",
+          "title": "A synthetic workflow with real semantics",
+          "outcome": "Implement the smallest inspectable multi-service run."
+        },
+        {
+          "id": "W3",
+          "title": "Execution that admits uncertainty",
+          "outcome": "Handle failures without duplicating effects."
+        },
+        {
+          "id": "W4",
+          "title": "Connect real tools deliberately",
+          "outcome": "Prove interoperability and ownership boundaries."
+        },
+        {
+          "id": "W5",
+          "title": "Work across teams and frameworks",
+          "outcome": "Keep permissions and meaning stable as adoption grows."
+        },
+        {
+          "id": "W6",
+          "title": "An open recovery commons",
+          "outcome": "Make operational reliability a maintained community asset."
+        }
+      ],
+      "quests": [
+        {
+          "id": "IR-W1-T1",
+          "title": "Specify operation and approval contracts",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Three example operations explicitly declare permissions and reversibility limits.",
+            "An approval binds to the proposed arguments and becomes invalid when they change."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 9710751a9ce5fdfe97cbcbed598075bf492c30df"
+          ],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "IR-W1-T2",
+          "title": "Build a partial-failure scenario pack",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Each scenario states what is known, unknown and safe to try next.",
+            "At least one scenario requires reconciliation rather than a claimed automatic rollback."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 9710751a9ce5fdfe97cbcbed598075bf492c30df"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "IR-W1-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "IR-W2-T1",
+          "title": "Build the inventory-to-draft-order fixture",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A complete run produces the intended final state across the fixture services.",
+            "Each service can fail before and after applying an effect."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 9710751a9ce5fdfe97cbcbed598075bf492c30df"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "IR-W1-T1",
+            "IR-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "IR-W2-T2",
+          "title": "Render a human-readable change preview",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A reviewer can identify which records would change before execution.",
+            "A changed quantity or target invalidates the previous approval."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 9710751a9ce5fdfe97cbcbed598075bf492c30df"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "IR-W1-T1",
+            "IR-W1-T2",
+            "IR-W2-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "IR-W3-T1",
+          "title": "Implement durable execution and reconciliation",
+          "milestone": "W3",
+          "size": "L",
+          "sizeInferred": true,
+          "criteria": [
+            "Crash-and-retry scenarios do not silently duplicate supported idempotent effects.",
+            "Ambiguous effects pause for evidence or review rather than being reported as successful."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 9710751a9ce5fdfe97cbcbed598075bf492c30df"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "IR-W2-T1",
+            "IR-W2-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Steward"
+        },
+        {
+          "id": "IR-W3-T2",
+          "title": "Implement bounded compensation paths",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A failed reservation and partially prepared order recover according to their contracts.",
+            "The system refuses to label an irreversible effect as rolled back."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 9710751a9ce5fdfe97cbcbed598075bf492c30df"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "IR-W2-T1",
+            "IR-W2-T2",
+            "IR-W3-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "manyfold-lands",
+      "name": "Manyfold Lands",
+      "repo": "https://github.com/thepianistdirector/manyfold-lands",
+      "license": "AGPL-3.0",
+      "pitch": "Build a civilization from the ground up, one shared job, invention and generation at a time.",
+      "category": "game",
+      "stack": [],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "One bridge worth building",
+          "outcome": "Prove that cooperation itself creates a satisfying first session."
+        },
+        {
+          "id": "W2",
+          "title": "A trustworthy village kernel",
+          "outcome": "Make resources, construction and persistence behave coherently."
+        },
+        {
+          "id": "W3",
+          "title": "The first inhabited settlement",
+          "outcome": "Deliver and test one small multiplayer session."
+        },
+        {
+          "id": "W4",
+          "title": "A society with a memory",
+          "outcome": "Let communities make decisions and preserve their consequences."
+        },
+        {
+          "id": "W5",
+          "title": "Communities can own their worlds",
+          "outcome": "Make hosting and extensions manageable before connecting regions."
+        },
+        {
+          "id": "W6",
+          "title": "Earn the right to grow",
+          "outcome": "Choose expansion using play and operating evidence."
+        }
+      ],
+      "quests": [
+        {
+          "id": "ML-W1-T1",
+          "title": "Design the riverside first session",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Map the first 5, 15 and 45 minutes with player decisions and failure recovery.",
+            "A paper playtest identifies a useful action for each role without grinding prerequisites."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check ae132c8c41c1c077878a4629b46f4013a60552f6"
+          ],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "ML-W1-T2",
+          "title": "Test roles and shared ownership",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Run a facilitated role simulation with newcomers and record moments of confusion or boredom.",
+            "Revise the loop so a missing role and a disconnected player do not halt the session."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check ae132c8c41c1c077878a4629b46f4013a60552f6"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ML-W1-T1"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "ML-W2-T1",
+          "title": "Build the resource transaction slice",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Repeated and interrupted transfers cannot duplicate or destroy items unexpectedly.",
+            "A saved simulation reloads with the same inventories and construction progress."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check ae132c8c41c1c077878a4629b46f4013a60552f6"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ML-W1-T1",
+            "ML-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "ML-W2-T2",
+          "title": "Build cooperative placement and repair",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Two builders can work on the same structure without conflicting ownership or double spending.",
+            "Invalid placement explains its reason and leaves materials recoverable."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check ae132c8c41c1c077878a4629b46f4013a60552f6"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ML-W1-T1",
+            "ML-W1-T2",
+            "ML-W2-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "ML-W3-T1",
+          "title": "Synchronize a settlement with reconnect recovery",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Clients recover consistent world state after disconnect and delayed messages.",
+            "Capture actual server, bandwidth and client performance on documented hardware."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check ae132c8c41c1c077878a4629b46f4013a60552f6"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ML-W2-T1",
+            "ML-W2-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "ML-W3-T2",
+          "title": "Playtest the bridge session",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Observe at least two groups of new players completing or abandoning the session; publish findings with consent.",
+            "Record whether each player can explain their contribution and chooses to play again."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check ae132c8c41c1c077878a4629b46f4013a60552f6"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ML-W2-T1",
+            "ML-W2-T2",
+            "ML-W3-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "matter-commons",
+      "name": "Matter Commons",
+      "repo": "https://github.com/thepianistdirector/matter-commons",
+      "license": "AGPL-3.0",
+      "pitch": "An open workspace where people and AI can design physical things that fit, function and can be built.",
+      "category": "creative-tools",
+      "stack": [],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "One physical design with explicit requirements",
+          "outcome": "Define a bounded reference device and its assumptions."
+        },
+        {
+          "id": "W2",
+          "title": "Connect established engineering tools",
+          "outcome": "Create the first editable cross-discipline package."
+        },
+        {
+          "id": "W3",
+          "title": "Prove one useful engineering check",
+          "outcome": "Make changes reviewable across the package."
+        },
+        {
+          "id": "W4",
+          "title": "From model to measured prototype",
+          "outcome": "Connect analysis with real-world evidence."
+        },
+        {
+          "id": "W5",
+          "title": "A community can reproduce the design",
+          "outcome": "Make collaboration and portability dependable."
+        },
+        {
+          "id": "W6",
+          "title": "An engineering ecosystem people can trust",
+          "outcome": "Validate reproducibility and operator effort."
+        }
+      ],
+      "quests": [
+        {
+          "id": "MC-W1-T1",
+          "title": "Specify the environmental sensor reference",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Each requirement has a measurable check or is explicitly marked unresolved.",
+            "The reference excludes regulated or safety-critical use and identifies needed physical tests."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check b9379b2ae99f6553039edd9133a62c54b478baa0"
+          ],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "MC-W1-T2",
+          "title": "Model units, tolerances and design lineage",
+          "milestone": "W1",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A unit mismatch and a conflicting clearance requirement are detected in fixtures.",
+            "Every critical dimension links to its requirement or stated assumption."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check b9379b2ae99f6553039edd9133a62c54b478baa0"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "MC-W1-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "MC-W2-T1",
+          "title": "Build the mechanical design adapter",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Changing a declared dimension regenerates editable geometry and drawings.",
+            "Unsupported geometry operations fail without replacing the source with an opaque render."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check b9379b2ae99f6553039edd9133a62c54b478baa0"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "MC-W1-T1",
+            "MC-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "MC-W2-T2",
+          "title": "Build the board and BOM adapter",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Component identifiers remain consistent across schematic, board and BOM.",
+            "A missing or incompatible component is visible before export."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check b9379b2ae99f6553039edd9133a62c54b478baa0"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "MC-W1-T1",
+            "MC-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "MC-W3-T1",
+          "title": "Implement board-to-case fit verification",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A deliberately oversized board or displaced hole fails the check.",
+            "Results disclose tolerances and what geometry is not covered."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check b9379b2ae99f6553039edd9133a62c54b478baa0"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "MC-W2-T1",
+            "MC-W2-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "MC-W3-T2",
+          "title": "Implement proposed design changes",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A reviewer sees which dimensions, components, drawings and costs may change.",
+            "Rejected changes leave the accepted design package intact."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check b9379b2ae99f6553039edd9133a62c54b478baa0"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "MC-W2-T1",
+            "MC-W2-T2",
+            "MC-W3-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "rehearsal-worlds",
+      "name": "Rehearsal Worlds",
+      "repo": "https://github.com/thepianistdirector/rehearsal-worlds",
+      "license": "AGPL-3.0",
+      "pitch": "An open practice world where AI agents can learn and fail before touching a real business.",
+      "category": "dev-tools",
+      "stack": [],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "One company you can reset",
+          "outcome": "Specify a complete business scenario and its ground truth."
+        },
+        {
+          "id": "W2",
+          "title": "A working rehearsal environment",
+          "outcome": "Build the reference world and observation surface."
+        },
+        {
+          "id": "W3",
+          "title": "Score the work, not the performance",
+          "outcome": "Make success and failure independently checkable."
+        },
+        {
+          "id": "W4",
+          "title": "Teams can author their own worlds",
+          "outcome": "Turn the fixture into an extensible product."
+        },
+        {
+          "id": "W5",
+          "title": "Comparable across agents and versions",
+          "outcome": "Make evaluations reproducible without encouraging benchmark gaming."
+        },
+        {
+          "id": "W6",
+          "title": "A maintained laboratory of work",
+          "outcome": "Prove practical value and keep worlds current."
+        }
+      ],
+      "quests": [
+        {
+          "id": "RW-W1-T1",
+          "title": "Model the customer-return world",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "The scenario includes an ordinary return, an ineligible return and an ambiguous policy case.",
+            "Expected outcomes describe application state and permissions, not exact agent wording."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check dc006b12a69d45ed600597f739b57540447de5f8"
+          ],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "RW-W1-T2",
+          "title": "Define repeatable world reset",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Two resets with the same version and seed produce equivalent starting conditions.",
+            "No real customer data or live external delivery is required."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check dc006b12a69d45ed600597f739b57540447de5f8"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RW-W1-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "RW-W2-T1",
+          "title": "Implement the three application modules",
+          "milestone": "W2",
+          "size": "L",
+          "sizeInferred": true,
+          "criteria": [
+            "A person can complete the full return workflow through the same surfaces available to the agent.",
+            "Unauthorized actions fail in both interface and API paths."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check dc006b12a69d45ed600597f739b57540447de5f8"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RW-W1-T1",
+            "RW-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Steward"
+        },
+        {
+          "id": "RW-W2-T2",
+          "title": "Implement reset and event replay",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A run can be reset and its consequential events replayed in order.",
+            "A failed run does not contaminate the next scenario."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check dc006b12a69d45ed600597f739b57540447de5f8"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RW-W1-T1",
+            "RW-W1-T2",
+            "RW-W2-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "RW-W3-T1",
+          "title": "Build outcome evaluators",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A persuasive but incorrect agent answer fails the outcome check.",
+            "Intentionally duplicated returns and unauthorized changes are detected."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check dc006b12a69d45ed600597f739b57540447de5f8"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RW-W2-T1",
+            "RW-W2-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "RW-W3-T2",
+          "title": "Add controlled fault injection",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Each failure is reproducible and has an explicit expected safe outcome.",
+            "Reports distinguish agent errors, environment errors and unsupported cases."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check dc006b12a69d45ed600597f739b57540447de5f8"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RW-W2-T1",
+            "RW-W2-T2",
+            "RW-W3-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "wonder-relay",
+      "name": "Wonder Relay",
+      "repo": "https://github.com/thepianistdirector/wonder-relay",
+      "license": "AGPL-3.0",
+      "pitch": "Play a co-op adventure, remix its next chapter and leave a new world for the next group.",
+      "category": "game",
+      "stack": [],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "A surprise worth passing on",
+          "outcome": "Find a cooperative interaction with a satisfying payoff."
+        },
+        {
+          "id": "W2",
+          "title": "Friends can play together",
+          "outcome": "Make the toy reliable as a shared game."
+        },
+        {
+          "id": "W3",
+          "title": "Make the next chapter",
+          "outcome": "Deliver the smallest complete creator loop."
+        },
+        {
+          "id": "W4",
+          "title": "Adventures become trails",
+          "outcome": "Connect creations while preserving provenance and choice."
+        },
+        {
+          "id": "W5",
+          "title": "Communities can curate safely",
+          "outcome": "Make discovery and moderation part of the product."
+        },
+        {
+          "id": "W6",
+          "title": "A sustainable world of makers",
+          "outcome": "Validate replay value and operating cost."
+        }
+      ],
+      "quests": [
+        {
+          "id": "WR-W1-T1",
+          "title": "Design the three-room adventure",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Each room introduces a distinct interaction that contributes to the final puzzle.",
+            "Players can recover from mistakes without losing the entire adventure."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4fb4693ea2765667d4e789b5c0ed90361a95e6bd"
+          ],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "WR-W1-T2",
+          "title": "Prototype the toy physics loop",
+          "milestone": "W1",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Controls give readable feedback and support remapping and assist options.",
+            "Observe pairs playing without designer instructions and document confusing interactions."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4fb4693ea2765667d4e789b5c0ed90361a95e6bd"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "WR-W1-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "WR-W2-T1",
+          "title": "Synchronize cooperative contraptions",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Delayed or duplicate inputs cannot award multiple completions or strand an object.",
+            "A reconnecting player recovers the same puzzle state as the group."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4fb4693ea2765667d4e789b5c0ed90361a95e6bd"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "WR-W1-T1",
+            "WR-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "WR-W2-T2",
+          "title": "Build the authored starter adventure",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A group can start, finish and replay the complete adventure.",
+            "Important information is conveyed beyond color or sound alone."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4fb4693ea2765667d4e789b5c0ed90361a95e6bd"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "WR-W1-T1",
+            "WR-W1-T2",
+            "WR-W2-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "WR-W3-T1",
+          "title": "Build a constrained remix editor",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A new creator can place, test, undo and save one playable change.",
+            "The editor prevents or clearly diagnoses an impossible spawn or missing exit."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4fb4693ea2765667d4e789b5c0ed90361a95e6bd"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "WR-W2-T1",
+            "WR-W2-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "WR-W3-T2",
+          "title": "Ship share and replay packages",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Another group can import and finish the package without local creator files.",
+            "Untrusted packages are bounded and cannot execute arbitrary host code."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 4fb4693ea2765667d4e789b5c0ed90361a95e6bd"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "WR-W2-T1",
+            "WR-W2-T2",
+            "WR-W3-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "civic-safelab",
+      "name": "Civic Safelab",
+      "repo": "https://github.com/thepianistdirector/civic-safelab",
+      "license": "AGPL-3.0-only",
+      "pitch": "A simulation-only research programme for measuring the privacy–utility tradeoffs of aggregate public-space hazard sensing.",
+      "category": "civic",
+      "stack": [
+        "Python"
+      ],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W0",
+          "title": "Architecture and research-programme foundation",
+          "outcome": "The programme has a coherent technical contract, dependency-aware roadmap and an executable next packet whose plan integrity can be checked locally."
+        },
+        {
+          "id": "W1",
+          "title": "Event and privacy contract",
+          "outcome": "The lab has measurable events and explicit prohibited data."
+        },
+        {
+          "id": "W2",
+          "title": "World and sensor models",
+          "outcome": "Synthetic observations can be generated without exposing ground truth."
+        },
+        {
+          "id": "W3",
+          "title": "First privacy-utility comparison",
+          "outcome": "One end-to-end experiment compares three sensing policies."
+        },
+        {
+          "id": "W4",
+          "title": "Adversarial evaluation",
+          "outcome": "The system exposes privacy leaks and brittle safety claims."
+        },
+        {
+          "id": "W5",
+          "title": "Richer synthetic public spaces",
+          "outcome": "Extensions add value without expanding surveillance scope."
+        },
+        {
+          "id": "W6",
+          "title": "Bounded experiment agents",
+          "outcome": "Agents search sensing designs inside fixed privacy rules."
+        },
+        {
+          "id": "W7",
+          "title": "Local lab and safe execution",
+          "outcome": "Researchers can inspect and reproduce results without capture capability."
+        },
+        {
+          "id": "W8",
+          "title": "Independent research preview",
+          "outcome": "A privacy-focused testbed is ready for bounded research use."
+        }
+      ],
+      "quests": [
+        {
+          "id": "CS-001",
+          "title": "Define emergencies and benign confounders",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Specify observable event labels, base-rate assumptions, no-event scenes and an unknown/abstain class; exclude intent and identity labels."
+          ],
+          "proof": [
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [
+            "docs/benchmarks/"
+          ],
+          "dependsOn": [
+            "CS-F03"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "CS-002",
+          "title": "Write the privacy threat model",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Define allowed features, retention limits, evaluator-only truth and reconstruction/linkability adversaries."
+          ],
+          "proof": [],
+          "fence": [
+            "docs/privacy/"
+          ],
+          "dependsOn": [
+            "CS-001"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "CS-003",
+          "title": "Build a synthetic scenario skeleton",
+          "milestone": "W1",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Reject real media and identity fields; a tiny deterministic scene has known event times and no external sensor access."
+          ],
+          "proof": [],
+          "fence": [
+            "src/",
+            "tests/",
+            "scenarios/"
+          ],
+          "dependsOn": [
+            "CS-001",
+            "CS-002"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "CS-004",
+          "title": "Implement fictional actor motion",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Generate reproducible motion and accessibility variation in fictional geometry without demographic crime priors."
+          ],
+          "proof": [],
+          "fence": [
+            "src/world/"
+          ],
+          "dependsOn": [
+            "CS-001",
+            "CS-002",
+            "CS-003"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "CS-005",
+          "title": "Implement synthetic acoustic observations",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Model impulses, confounders, noise and echoes with explicit assumptions; preserve uncertainty rather than asserting realistic weapon signatures."
+          ],
+          "proof": [],
+          "fence": [
+            "adapters/acoustics/"
+          ],
+          "dependsOn": [
+            "CS-001",
+            "CS-002",
+            "CS-003"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "CS-006",
+          "title": "Implement minimal visual features",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Produce occupancy/motion features and synthetic raw baselines; detector inputs exclude scenario labels and persistent IDs."
+          ],
+          "proof": [],
+          "fence": [
+            "adapters/vision/"
+          ],
+          "dependsOn": [
+            "CS-001",
+            "CS-002",
+            "CS-003"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "renewal-engine",
+      "name": "Renewal Engine",
+      "repo": "https://github.com/thepianistdirector/renewal-engine",
+      "license": "AGPL-3.0",
+      "pitch": "Help entire software ecosystems modernize without losing the behavior people rely on.",
+      "category": "dev-tools",
+      "stack": [],
+      "hasCode": false,
+      "milestones": [
+        {
+          "id": "W1",
+          "title": "Know what must survive",
+          "outcome": "Choose one migration and define its behavior boundary."
+        },
+        {
+          "id": "W2",
+          "title": "Understand and propose a narrow change",
+          "outcome": "Build a useful transformation pipeline."
+        },
+        {
+          "id": "W3",
+          "title": "Compare behavior, including failures",
+          "outcome": "Make evidence stronger than a successful build."
+        },
+        {
+          "id": "W4",
+          "title": "Recipes other maintainers can trust",
+          "outcome": "Turn the single migration into a contribution format."
+        },
+        {
+          "id": "W5",
+          "title": "Modernize connected systems carefully",
+          "outcome": "Extend to staged, multi-repository changes."
+        },
+        {
+          "id": "W6",
+          "title": "An ecosystem that stays maintainable",
+          "outcome": "Validate sustained use and recipe quality."
+        }
+      ],
+      "quests": [
+        {
+          "id": "RE-W1-T1",
+          "title": "Select and document the reference migration",
+          "milestone": "W1",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Record licensing, source revisions, supported runtime and the specific migration objective.",
+            "List behavior that must remain stable and areas that are intentionally out of scope."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8af461149e2c4b6b3b17d54a10b3559168f8b32f"
+          ],
+          "fence": [],
+          "dependsOn": [],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "RE-W1-T2",
+          "title": "Capture characterization fixtures",
+          "milestone": "W1",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Fixtures run against the original application and fail for a deliberate behavioral regression.",
+            "Sensitive or nondeterministic values are handled explicitly rather than silently ignored."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8af461149e2c4b6b3b17d54a10b3559168f8b32f"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RE-W1-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "RE-W2-T1",
+          "title": "Map affected code and migration dependencies",
+          "milestone": "W2",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "The map links each proposed edit to a concrete migration requirement.",
+            "Uncertain or unsupported patterns are surfaced for human review."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8af461149e2c4b6b3b17d54a10b3559168f8b32f"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RE-W1-T1",
+            "RE-W1-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "RE-W2-T2",
+          "title": "Implement the first migration recipe",
+          "milestone": "W2",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "The recipe produces a reviewable patch without unrelated rewrites.",
+            "Repeated application is stable or explicitly refuses an already migrated source."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8af461149e2c4b6b3b17d54a10b3559168f8b32f"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RE-W1-T1",
+            "RE-W1-T2",
+            "RE-W2-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "RE-W3-T1",
+          "title": "Build differential execution",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Reports distinguish expected changes, regressions and unmeasured behavior.",
+            "The deliberately wrong transformation is detected."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8af461149e2c4b6b3b17d54a10b3559168f8b32f"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RE-W2-T1",
+            "RE-W2-T2"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "RE-W3-T2",
+          "title": "Build review and rollback guidance",
+          "milestone": "W3",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A maintainer can reject individual changes and reproduce the comparison.",
+            "Document how to return to the prior source and data state within the bounded migration."
+          ],
+          "proof": [
+            "git rev-parse HEAD",
+            "git status --short",
+            "git diff --check 8af461149e2c4b6b3b17d54a10b3559168f8b32f"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RE-W2-T1",
+            "RE-W2-T2",
+            "RE-W3-T1"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "earth-rehearsal",
+      "name": "Earth Rehearsal",
+      "repo": "https://github.com/thepianistdirector/earth-rehearsal",
+      "license": "AGPL-3.0-only",
+      "pitch": "Run a synthetic environmental study. Follow every mass transfer. Reopen the evidence.",
+      "category": "science",
+      "stack": [
+        "Python 3.12",
+        "HTML",
+        "Jupyter"
+      ],
+      "hasCode": true,
+      "milestones": [
+        {
+          "id": "L0",
+          "title": "Architecture and research-programme foundation",
+          "outcome": "Preserve the original accepted outcome contract: Architecture and research-programme foundation"
+        },
+        {
+          "id": "W01",
+          "title": "BOX-001 is an executable accounting contract",
+          "outcome": "BOX-001 is an executable accounting contract"
+        },
+        {
+          "id": "W02",
+          "title": "Analytic and numerical paths expose real trajectories",
+          "outcome": "Analytic and numerical paths expose real trajectories"
+        },
+        {
+          "id": "W03",
+          "title": "Captured material retains a destination",
+          "outcome": "Captured material retains a destination"
+        },
+        {
+          "id": "W04",
+          "title": "Invalid claims and failed runs stay visible",
+          "outcome": "Invalid claims and failed runs stay visible"
+        },
+        {
+          "id": "W05",
+          "title": "External users reproduce and inspect the study",
+          "outcome": "External users reproduce and inspect the study"
+        },
+        {
+          "id": "W06",
+          "title": "Catchment scenarios have explicit boundaries",
+          "outcome": "Catchment scenarios have explicit boundaries"
+        },
+        {
+          "id": "W07",
+          "title": "Environmental sources have usable rights",
+          "outcome": "Environmental sources have usable rights"
+        },
+        {
+          "id": "W08",
+          "title": "Flow and transport kernels meet references",
+          "outcome": "Flow and transport kernels meet references"
+        },
+        {
+          "id": "W09",
+          "title": "Intervention policies conserve material",
+          "outcome": "Intervention policies conserve material"
+        },
+        {
+          "id": "W10",
+          "title": "Waste custody survives the whole lifecycle",
+          "outcome": "Waste custody survives the whole lifecycle"
+        },
+        {
+          "id": "W11",
+          "title": "Dry and storm comparisons use paired conditions",
+          "outcome": "Dry and storm comparisons use paired conditions"
+        },
+        {
+          "id": "W12",
+          "title": "Uncertainty reveals ranking reversals",
+          "outcome": "Uncertainty reveals ranking reversals"
+        },
+        {
+          "id": "W13",
+          "title": "Resolution and remapping are evidence-backed",
+          "outcome": "Resolution and remapping are evidence-backed"
+        },
+        {
+          "id": "W14",
+          "title": "Calibration does not consume confirmation",
+          "outcome": "Calibration does not consume confirmation"
+        },
+        {
+          "id": "W15",
+          "title": "Drainage adapters preserve their own physics",
+          "outcome": "Drainage adapters preserve their own physics"
+        },
+        {
+          "id": "W16",
+          "title": "Pressurized water models retain distinct claims",
+          "outcome": "Pressurized water models retain distinct claims"
+        },
+        {
+          "id": "W17",
+          "title": "Restoration response has a declared domain",
+          "outcome": "Restoration response has a declared domain"
+        },
+        {
+          "id": "W18",
+          "title": "Urban cooling respects energy boundaries",
+          "outcome": "Urban cooling respects energy boundaries"
+        },
+        {
+          "id": "W19",
+          "title": "Climate inputs retain their provenance",
+          "outcome": "Climate inputs retain their provenance"
+        },
+        {
+          "id": "W20",
+          "title": "Lifecycle tradeoffs remain multidimensional",
+          "outcome": "Lifecycle tradeoffs remain multidimensional"
+        },
+        {
+          "id": "W21",
+          "title": "Hypotheses declare evidence and falsifiers",
+          "outcome": "Hypotheses declare evidence and falsifiers"
+        },
+        {
+          "id": "W22",
+          "title": "Search methods share constraints and budgets",
+          "outcome": "Search methods share constraints and budgets"
+        },
+        {
+          "id": "W23",
+          "title": "Confirmation challenges intervention rankings",
+          "outcome": "Confirmation challenges intervention rankings"
+        },
+        {
+          "id": "W24",
+          "title": "Study views communicate uncertainty accessibly",
+          "outcome": "Study views communicate uncertainty accessibly"
+        },
+        {
+          "id": "W25",
+          "title": "Batch execution is bounded and recoverable",
+          "outcome": "Batch execution is bounded and recoverable"
+        },
+        {
+          "id": "W26",
+          "title": "Independent contributors reproduce new cases",
+          "outcome": "Independent contributors reproduce new cases"
+        },
+        {
+          "id": "W27",
+          "title": "Research publication remains correctable",
+          "outcome": "Research publication remains correctable"
+        }
+      ],
+      "quests": [
+        {
+          "id": "ER-P06-01",
+          "title": "Define catchment question and support",
+          "milestone": "W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Named synthetic domain, modeled question and spatial/temporal support exclude unsupported real-site interpretation."
+          ],
+          "proof": [
+            "python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py --self-test",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ER-F03"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "ER-P06-02",
+          "title": "Specify particle class contract",
+          "milestone": "W06",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Each admitted class has units, conserved quantity and evidence for included processes; unsupported classes are rejected."
+          ],
+          "proof": [
+            "python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py --self-test",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ER-P06-01"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "ER-P06-03",
+          "title": "Describe source and sink topology",
+          "milestone": "W06",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Every boundary edge has direction, quantity and provenance; an unconnected sink fails validation."
+          ],
+          "proof": [
+            "python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py --self-test",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ER-P06-01"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "ER-P06-04",
+          "title": "Declare initial conditions across cells",
+          "milestone": "W06",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Scenario specifies stock and water state per modeled compartment and rejects missing compartments."
+          ],
+          "proof": [
+            "python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py --self-test",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ER-P06-01"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "ER-P06-05",
+          "title": "Separate boundary condition families",
+          "milestone": "W06",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Closed, prescribed-inflow and prescribed-stage boundaries are distinct typed contracts with incompatible combinations rejected."
+          ],
+          "proof": [
+            "python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py --self-test",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ER-P06-01"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "ER-P06-06",
+          "title": "Record omitted catchment pathways",
+          "milestone": "W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Model card lists omitted groundwater, resuspension or reactions and identifies claims those omissions prohibit."
+          ],
+          "proof": [
+            "python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py --self-test",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ER-P06-01"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "ER-P06-07",
+          "title": "Approve first spatial study contract",
+          "milestone": "W06",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Qualified review checks source/particle/support assumptions before any real catchment interpretation is promoted."
+          ],
+          "proof": [
+            "python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py --self-test",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "ER-P06-01",
+            "ER-P06-02",
+            "ER-P06-03",
+            "ER-P06-04",
+            "ER-P06-05",
+            "ER-P06-06"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "vital-rehearsal",
+      "name": "Vital Rehearsal",
+      "repo": "https://github.com/thepianistdirector/vital-rehearsal",
+      "license": "AGPL-3.0",
+      "pitch": "A bounded physiology and synthetic care-process research workbench.",
+      "category": "science",
+      "stack": [
+        "Python 3.12",
+        "NumPy",
+        "SciPy",
+        "CellML"
+      ],
+      "hasCode": true,
+      "milestones": [
+        {
+          "id": "W0",
+          "title": "Accepted architecture and planning foundation",
+          "outcome": "Preserved accepted documentation and repository-plan tooling; no scientific completion inferred."
+        },
+        {
+          "id": "W101",
+          "title": "One cardiopulmonary case is admissible",
+          "outcome": "A maintainer-reviewed decision passes executable completeness, rights, context and comparator gates or preserves HOLD; no model is substituted silently."
+        },
+        {
+          "id": "W102",
+          "title": "A study is explicit and executable",
+          "outcome": "A documented standard-library control validates supported contracts and catches malformed units without claiming an admitted physiological run."
+        },
+        {
+          "id": "W103",
+          "title": "The physiology reference actually runs",
+          "outcome": "The actual admitted adapter executes the pinned reference inputs and all predeclared observable comparisons are reported with limitations."
+        },
+        {
+          "id": "W104",
+          "title": "Numerical failures cannot masquerade as findings",
+          "outcome": "The admitted adapter's real raw trajectory passes completeness and predeclared source-based evaluation, with negative controls and unassessed uncertainties visible."
+        },
+        {
+          "id": "W105",
+          "title": "An external researcher can reproduce the case",
+          "outcome": "Authorized native tasks and waves expose actual counts, dependencies, scope and 0.1 access; unpublished drafts or pending proposals cannot pass."
+        },
+        {
+          "id": "W106",
+          "title": "Model cards delimit scientific use",
+          "outcome": "A review samples every supported input and observable against the exact card; an uncovered request fails the applicability gate."
+        },
+        {
+          "id": "W107",
+          "title": "Source and data intake has reviewable stages",
+          "outcome": "One admitted source can be traced from discovery through rights, scientific review, intake, derivation and allowed release with missing-stage falsifiers."
+        },
+        {
+          "id": "W108",
+          "title": "Units and semantic quantities survive interfaces",
+          "outcome": "Cross-boundary known answers and wrong-frame, wrong-kind and residual perturbations exercise all supported exchange mappings."
+        },
+        {
+          "id": "W109",
+          "title": "Care-process queues have known answers",
+          "outcome": "A standalone scheduler report contains relevant STRESS-DES fields and known-answer checks before any physiology coupling."
+        },
+        {
+          "id": "W110",
+          "title": "Physiology and care timing couple transparently",
+          "outcome": "A qualified scoped review and numerical conformance evidence permit only the tested one-way coupling; feedback remains gated."
+        },
+        {
+          "id": "W111",
+          "title": "Synthetic cohorts have stated distributions",
+          "outcome": "A small wholly synthetic cohort passes distribution, applicability and replay checks with explicit limits on interpretation."
+        },
+        {
+          "id": "W112",
+          "title": "Paired scenarios retain all outcomes",
+          "outcome": "The integrated paired study meets original VR-008/VR-009 acceptance with all failures and source-scoped interpretations visible."
+        },
+        {
+          "id": "W113",
+          "title": "Sensitivity exposes unstable conclusions",
+          "outcome": "The report distinguishes influence, estimability and model validity and marks parameters unsupported by selected data."
+        },
+        {
+          "id": "W114",
+          "title": "Calibration is separated from confirmation",
+          "outcome": "A reviewer can reconstruct partition, attempts, chosen fit and untouched confirmation result and identify a seeded leakage defect."
+        },
+        {
+          "id": "W115",
+          "title": "Disease models have independent admission",
+          "outcome": "Qualified review and reproducibility evidence support only the admitted disease-response context; failures remain part of the model record."
+        },
+        {
+          "id": "W116",
+          "title": "Aggregate immunity research preserves safety",
+          "outcome": "Qualified interpretation and independent reproduction address the exact supported question while no-sequence and no-patient limits remain explicit."
+        },
+        {
+          "id": "W117",
+          "title": "Hepatic models retain their own credibility",
+          "outcome": "A qualified reviewer and reproduction record accept only the demonstrated hepatic context, independent of prior heart-lung evidence."
+        },
+        {
+          "id": "W118",
+          "title": "Abstract trauma workflows remain non-clinical",
+          "outcome": "The abstract case is independently verified and reviewed to explain why it establishes no surgical protocol or care recommendation."
+        },
+        {
+          "id": "W119",
+          "title": "Heterogeneous models exchange quantities safely",
+          "outcome": "The owner records adopt, defer or reject with conformance evidence, dependency costs and rollback; exploration is not promised delivery."
+        },
+        {
+          "id": "W120",
+          "title": "Hypotheses remain evidence-backed proposals",
+          "outcome": "A blinded fixed-rubric review checks citation validity and falsifiability while runtime and scientific evidence remain separate."
+        },
+        {
+          "id": "W121",
+          "title": "Experiment search has equal-budget controls",
+          "outcome": "A reviewer can reconstruct matched baseline and agent results with untouched confirmation and no altered metrics."
+        },
+        {
+          "id": "W122",
+          "title": "Independent evaluation resists producer influence",
+          "outcome": "Representative filesystem, credential and artifact-tampering probes fail under the actual boundary before protected evidence is admitted."
+        },
+        {
+          "id": "W123",
+          "title": "Researchers can inspect studies accessibly",
+          "outcome": "An actual researcher completes the supported comparison and export tasks; observations and unresolved access issues remain recorded."
+        },
+        {
+          "id": "W124",
+          "title": "Batch execution is bounded and recoverable",
+          "outcome": "A multi-job failure-injection campaign demonstrates cancellation, isolation, cost accounting and one-terminal-result invariants."
+        },
+        {
+          "id": "W125",
+          "title": "Research bundles travel between environments",
+          "outcome": "A separate machine completes inspection and supported benchmark reproduction without private credentials and with original VR-021 evidence."
+        },
+        {
+          "id": "W126",
+          "title": "Independent contributors challenge findings",
+          "outcome": "Two-scenario reproduction, qualified interpretation and observed usability satisfy original gates or preserve specific unresolved blockers."
+        },
+        {
+          "id": "W127",
+          "title": "Publication preserves scientific limits",
+          "outcome": "Original VR-024 publication gate includes maintainer approval, lawful artifacts, verified external access, known gaps and explicit non-clinical limits."
+        }
+      ],
+      "quests": [
+        {
+          "id": "VR-W06-01",
+          "title": "Version model applicability records",
+          "milestone": "W106",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Changing supported population, horizon or perturbations creates a new card revision with an explicit compatibility consequence."
+          ],
+          "proof": [
+            ".venv/bin/python -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [
+            "adapters/physiology/",
+            "docs/benchmarks/"
+          ],
+          "dependsOn": [
+            "VR-W05-09"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "VR-W06-02",
+          "title": "Describe mechanism resolution",
+          "milestone": "W106",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "The card distinguishes represented mechanisms from omitted organ or spatial processes; a broad engine name cannot imply unsupported resolution."
+          ],
+          "proof": [
+            ".venv/bin/python -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [
+            "adapters/physiology/",
+            "docs/benchmarks/"
+          ],
+          "dependsOn": [
+            "VR-W05-09"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "VR-W06-03",
+          "title": "Separate evidence categories on cards",
+          "milestone": "W106",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Code verification, reference agreement, empirical validation and qualified interpretation appear as separate evidence with identifiable sources."
+          ],
+          "proof": [
+            ".venv/bin/python -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [
+            "adapters/physiology/",
+            "docs/benchmarks/"
+          ],
+          "dependsOn": [
+            "VR-W05-09"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "VR-W06-04",
+          "title": "Express partial applicability",
+          "milestone": "W106",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A named extrapolation yields PARTIAL and blocks confirmatory promotion while retaining exploratory output and rationale."
+          ],
+          "proof": [
+            ".venv/bin/python -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [
+            "adapters/physiology/",
+            "docs/benchmarks/"
+          ],
+          "dependsOn": [
+            "VR-W05-09"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "VR-W06-05",
+          "title": "Reject unsupported model transitions",
+          "milestone": "W106",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "An action outside a card's supported transitions is rejected before engine state mutation with the rejected capability recorded."
+          ],
+          "proof": [
+            ".venv/bin/python -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [
+            "adapters/physiology/",
+            "docs/benchmarks/"
+          ],
+          "dependsOn": [
+            "VR-W05-09"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "VR-W06-06",
+          "title": "Record contradictory model evidence",
+          "milestone": "W106",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A credible contradictory result links to the affected card and claims rather than disappearing from supported-evidence lists."
+          ],
+          "proof": [
+            ".venv/bin/python -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [
+            "adapters/physiology/",
+            "docs/benchmarks/"
+          ],
+          "dependsOn": [
+            "VR-W05-09"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "VR-W06-07",
+          "title": "Review model support changes",
+          "milestone": "W106",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Deprecation or upstream corrections identify affected studies and a replacement/reproduction route without rewriting historic cards."
+          ],
+          "proof": [
+            ".venv/bin/python -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [
+            "adapters/physiology/",
+            "docs/benchmarks/"
+          ],
+          "dependsOn": [
+            "VR-W05-09"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "VR-W06-08",
+          "title": "Audit card-to-study coverage",
+          "milestone": "W106",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A review samples every supported input and observable against the exact card; an uncovered request fails the applicability gate."
+          ],
+          "proof": [
+            ".venv/bin/python -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [
+            "adapters/physiology/",
+            "docs/benchmarks/"
+          ],
+          "dependsOn": [
+            "VR-W05-09",
+            "VR-W06-01",
+            "VR-W06-02",
+            "VR-W06-03",
+            "VR-W06-04",
+            "VR-W06-05",
+            "VR-W06-06",
+            "VR-W06-07"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "grid-horizons",
+      "name": "Grid Horizons",
+      "repo": "https://github.com/thepianistdirector/grid-horizons",
+      "license": "AGPL-3.0-only",
+      "pitch": "An offline, bounded energy-system simulation laboratory.",
+      "category": "science",
+      "stack": [
+        "Python 3.12",
+        "HTML",
+        "JavaScript"
+      ],
+      "hasCode": true,
+      "milestones": [
+        {
+          "id": "GH-W00",
+          "title": "Accepted architecture and planning foundation",
+          "outcome": "Accepted architecture and planning foundation."
+        },
+        {
+          "id": "GH-W01",
+          "title": "A synthetic feeder has an honest model contract",
+          "outcome": "A synthetic feeder has an honest model contract."
+        },
+        {
+          "id": "GH-W02",
+          "title": "Baseline and storage policy actually execute",
+          "outcome": "Baseline and storage policy actually execute."
+        },
+        {
+          "id": "GH-W03",
+          "title": "Invalid or infeasible schedules cannot win",
+          "outcome": "Invalid or infeasible schedules cannot win."
+        },
+        {
+          "id": "GH-W04",
+          "title": "Energy evidence remains inspectable and recoverable",
+          "outcome": "Energy evidence remains inspectable and recoverable."
+        },
+        {
+          "id": "GH-W05",
+          "title": "External users reproduce the tutorial",
+          "outcome": "External users reproduce the tutorial."
+        },
+        {
+          "id": "GH-W06",
+          "title": "Public feeder admission is evidence-based",
+          "outcome": "Public feeder admission is evidence-based."
+        },
+        {
+          "id": "GH-W07",
+          "title": "Engine adapters reproduce official references",
+          "outcome": "Engine adapters reproduce official references."
+        },
+        {
+          "id": "GH-W08",
+          "title": "Transformer losses have bounded credibility",
+          "outcome": "Transformer losses have bounded credibility."
+        },
+        {
+          "id": "GH-W09",
+          "title": "Time-series coupling conserves quantities",
+          "outcome": "Time-series coupling conserves quantities."
+        },
+        {
+          "id": "GH-W10",
+          "title": "Tap and storage policies expose their tradeoffs",
+          "outcome": "Tap and storage policies expose their tradeoffs."
+        },
+        {
+          "id": "GH-W11",
+          "title": "Uncertainty can reverse a conclusion",
+          "outcome": "Uncertainty can reverse a conclusion."
+        },
+        {
+          "id": "GH-W12",
+          "title": "Holdouts test weather and load transfer",
+          "outcome": "Holdouts test weather and load transfer."
+        },
+        {
+          "id": "GH-W13",
+          "title": "Outages remain simulation-only",
+          "outcome": "Outages remain simulation-only."
+        },
+        {
+          "id": "GH-W14",
+          "title": "Numerical assumptions survive cross-checks",
+          "outcome": "Numerical assumptions survive cross-checks."
+        },
+        {
+          "id": "GH-W15",
+          "title": "Generation and storage planning remain feasible",
+          "outcome": "Generation and storage planning remain feasible."
+        },
+        {
+          "id": "GH-W16",
+          "title": "Component fidelity is earned",
+          "outcome": "Component fidelity is earned."
+        },
+        {
+          "id": "GH-W17",
+          "title": "Lifecycle boundaries remain visible",
+          "outcome": "Lifecycle boundaries remain visible."
+        },
+        {
+          "id": "GH-W18",
+          "title": "Novel concepts are falsifiable hypotheses",
+          "outcome": "Novel concepts are falsifiable hypotheses."
+        },
+        {
+          "id": "GH-W19",
+          "title": "More network classes have explicit support",
+          "outcome": "More network classes have explicit support."
+        },
+        {
+          "id": "GH-W20",
+          "title": "Design proposals retain provenance",
+          "outcome": "Design proposals retain provenance."
+        },
+        {
+          "id": "GH-W21",
+          "title": "Search comparisons use equal budgets",
+          "outcome": "Search comparisons use equal budgets."
+        },
+        {
+          "id": "GH-W22",
+          "title": "Pareto candidates survive confirmation",
+          "outcome": "Pareto candidates survive confirmation."
+        },
+        {
+          "id": "GH-W23",
+          "title": "The workbench shows model limits accessibly",
+          "outcome": "The workbench shows model limits accessibly."
+        },
+        {
+          "id": "GH-W24",
+          "title": "Batch work is isolated and recoverable",
+          "outcome": "Batch work is isolated and recoverable."
+        },
+        {
+          "id": "GH-W25",
+          "title": "Portable studies support independent inspection",
+          "outcome": "Portable studies support independent inspection."
+        },
+        {
+          "id": "GH-W26",
+          "title": "Independent networks challenge transfer",
+          "outcome": "Independent networks challenge transfer."
+        },
+        {
+          "id": "GH-W27",
+          "title": "Engineering review and release remain bounded",
+          "outcome": "Engineering review and release remain bounded."
+        },
+        {
+          "id": "GH-W28",
+          "title": "A portable nonlinear synthetic feeder laboratory",
+          "outcome": "A portable nonlinear synthetic feeder laboratory."
+        },
+        {
+          "id": "GH-W29",
+          "title": "Three bounded reproducible computational studies",
+          "outcome": "Three bounded reproducible computational studies."
+        },
+        {
+          "id": "GH-W30",
+          "title": "Reviewed candidate and authorized public distribution",
+          "outcome": "Reviewed candidate and authorized public distribution."
+        }
+      ],
+      "quests": [
+        {
+          "id": "GH-001",
+          "title": "Choose a public feeder and metrics",
+          "milestone": "GH-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Record source, license, units, topology and reference outputs; justify voltage/loading bounds and numerical tolerances."
+          ],
+          "proof": [
+            "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [
+            "docs/benchmarks/"
+          ],
+          "dependsOn": [
+            "GH-F03"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "GH-002",
+          "title": "Specify data and engine decisions",
+          "milestone": "GH-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Review exact dependency candidates, profiles, rights and supported hardware; distinguish synthetic profiles from observed data."
+          ],
+          "proof": [
+            "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [
+            "docs/data/",
+            "docs/decisions/"
+          ],
+          "dependsOn": [
+            "GH-001"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "GH-003",
+          "title": "Build the scenario skeleton",
+          "milestone": "GH-W06",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A local CLI rejects inconsistent units and dangling network references; its synthetic balance test is hand-checkable."
+          ],
+          "proof": [
+            "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [
+            "src/",
+            "tests/",
+            "scenarios/"
+          ],
+          "dependsOn": [
+            "GH-001",
+            "GH-002"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "GH-P06-01",
+          "title": "Resolve exact benchmark asset identity",
+          "milestone": "GH-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Select one exact IEEE or SimBench feeder revision with corrections and topology identity; similarly named conversions do not satisfy admission."
+          ],
+          "proof": [
+            "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [
+            "docs/benchmark-admission/"
+          ],
+          "dependsOn": [
+            "GH-F03"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "GH-P06-02",
+          "title": "Separate asset redistribution rights",
+          "milestone": "GH-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Technical documents, machine-readable model, profiles and reference results each have explicit terms and bundle decisions."
+          ],
+          "proof": [
+            "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [
+            "docs/benchmark-admission/"
+          ],
+          "dependsOn": [
+            "GH-F03",
+            "GH-P06-01"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "GH-P06-03",
+          "title": "Map public feeder quantity conventions",
+          "milestone": "GH-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Source units, phase conventions, bases, flow signs and rating definitions map without unexplained loss to the scenario contract."
+          ],
+          "proof": [
+            "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [
+            "docs/benchmark-admission/"
+          ],
+          "dependsOn": [
+            "GH-F03",
+            "GH-P06-01"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "GH-P06-04",
+          "title": "Admit official reference outputs",
+          "milestone": "GH-W06",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Reference values identify source solver/settings/version, precision and corrections for the exact selected feeder."
+          ],
+          "proof": [
+            "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [
+            "docs/benchmark-admission/"
+          ],
+          "dependsOn": [
+            "GH-F03",
+            "GH-P06-02",
+            "GH-P06-03"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "GH-P06-05",
+          "title": "Define public benchmark engineering criteria",
+          "milestone": "GH-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Voltage/loading thresholds and numerical acceptance have source or qualified decision authority; unresolved values block claims."
+          ],
+          "proof": [
+            "PYTHONPATH=src python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py",
+            "python3 tools/render_plan.py --check"
+          ],
+          "fence": [
+            "docs/benchmark-admission/"
+          ],
+          "dependsOn": [
+            "GH-F03",
+            "GH-P06-03"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        }
+      ]
+    },
+    {
+      "slug": "research-continuum",
+      "name": "Research Continuum",
+      "repo": "https://github.com/thepianistdirector/research-continuum",
+      "license": "AGPL-3.0-only",
+      "pitch": "Run bounded numerical campaigns. Keep the entire evidence trail.",
+      "category": "science",
+      "stack": [
+        "Python",
+        "HTML"
+      ],
+      "hasCode": true,
+      "milestones": [
+        {
+          "id": "RC-W00",
+          "title": "Architecture and research-programme foundation",
+          "outcome": "Retain accepted documentation and plan-tooling history without implying product completion."
+        },
+        {
+          "id": "RC-W01",
+          "title": "A research question is bounded and falsifiable",
+          "outcome": "Researchers can verify that a research question is bounded and falsifiable."
+        },
+        {
+          "id": "RC-W02",
+          "title": "Trials consume explicit finite authority",
+          "outcome": "Researchers can verify that trials consume explicit finite authority."
+        },
+        {
+          "id": "RC-W03",
+          "title": "Baseline and candidate execute a real campaign",
+          "outcome": "Researchers can verify that baseline and candidate execute a real campaign."
+        },
+        {
+          "id": "RC-W04",
+          "title": "Evidence survives faults and challenges",
+          "outcome": "Researchers can verify that evidence survives faults and challenges."
+        },
+        {
+          "id": "RC-W05",
+          "title": "External researchers reproduce question-to-claim evidence",
+          "outcome": "Researchers can verify that external researchers reproduce question-to-claim evidence."
+        },
+        {
+          "id": "RC-W06",
+          "title": "The autoresearch comparison has exact provenance",
+          "outcome": "Researchers can verify that the autoresearch comparison has exact provenance."
+        },
+        {
+          "id": "RC-W07",
+          "title": "Untrusted execution has enforced containment",
+          "outcome": "Researchers can verify that untrusted execution has enforced containment."
+        },
+        {
+          "id": "RC-W08",
+          "title": "Evaluation feedback cannot leak confirmation",
+          "outcome": "Researchers can verify that evaluation feedback cannot leak confirmation."
+        },
+        {
+          "id": "RC-W09",
+          "title": "Training studies have lawful reproducible baselines",
+          "outcome": "Researchers can verify that training studies have lawful reproducible baselines."
+        },
+        {
+          "id": "RC-W10",
+          "title": "Hypotheses and patches are reviewable proposals",
+          "outcome": "Researchers can verify that hypotheses and patches are reviewable proposals."
+        },
+        {
+          "id": "RC-W11",
+          "title": "Agent search competes on equal total cost",
+          "outcome": "Researchers can verify that agent search competes on equal total cost."
+        },
+        {
+          "id": "RC-W12",
+          "title": "Ablations challenge causal attribution",
+          "outcome": "Researchers can verify that ablations challenge causal attribution."
+        },
+        {
+          "id": "RC-W13",
+          "title": "Repeated selection has a declared method",
+          "outcome": "Researchers can verify that repeated selection has a declared method."
+        },
+        {
+          "id": "RC-W14",
+          "title": "Reports retain contradictions and null findings",
+          "outcome": "Researchers can verify that reports retain contradictions and null findings."
+        },
+        {
+          "id": "RC-W15",
+          "title": "Inference research respects quality constraints",
+          "outcome": "Researchers can verify that inference research respects quality constraints."
+        },
+        {
+          "id": "RC-W16",
+          "title": "Retrieval and data-selection research avoid leakage",
+          "outcome": "Researchers can verify that retrieval and data-selection research avoid leakage."
+        },
+        {
+          "id": "RC-W17",
+          "title": "Numerical adapters generalize beyond the fixture",
+          "outcome": "Researchers can verify that numerical adapters generalize beyond the fixture."
+        },
+        {
+          "id": "RC-W18",
+          "title": "Questions form a durable evidence graph",
+          "outcome": "Researchers can verify that questions form a durable evidence graph."
+        },
+        {
+          "id": "RC-W19",
+          "title": "Allocation remains finite and inspectable",
+          "outcome": "Researchers can verify that allocation remains finite and inspectable."
+        },
+        {
+          "id": "RC-W20",
+          "title": "Research-policy improvements face fresh tests",
+          "outcome": "Researchers can verify that research-policy improvements face fresh tests."
+        },
+        {
+          "id": "RC-W21",
+          "title": "Independent reproduction has its own authority",
+          "outcome": "Researchers can verify that independent reproduction has its own authority."
+        },
+        {
+          "id": "RC-W22",
+          "title": "The workbench exposes the complete campaign",
+          "outcome": "Researchers can verify that the workbench exposes the complete campaign."
+        },
+        {
+          "id": "RC-W23",
+          "title": "Remote workers have scoped permissions",
+          "outcome": "Researchers can verify that remote workers have scoped permissions."
+        },
+        {
+          "id": "RC-W24",
+          "title": "Domain adapters exchange versioned contracts",
+          "outcome": "Researchers can verify that domain adapters exchange versioned contracts."
+        },
+        {
+          "id": "RC-W25",
+          "title": "Portable packages preserve evidence integrity",
+          "outcome": "Researchers can verify that portable packages preserve evidence integrity."
+        },
+        {
+          "id": "RC-W26",
+          "title": "Blind multi-domain evaluation tests real generality",
+          "outcome": "Researchers can verify that blind multi-domain evaluation tests real generality."
+        },
+        {
+          "id": "RC-W27",
+          "title": "Scientific integrity and publication remain governed",
+          "outcome": "Researchers can verify that scientific integrity and publication remain governed."
+        }
+      ],
+      "quests": [
+        {
+          "id": "RC-W06-T01",
+          "title": "Resolve the upstream comparison revision",
+          "milestone": "RC-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Record official branch resolution, immutable commit and drift from 228791fb499afffb54b46200aca536f79142f117 without treating a mutable branch as identity."
+          ],
+          "proof": [
+            "python3 tools/validate_plan.py --self-test",
+            "python3 -m unittest discover -s tests -v"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RC-W01-T01"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "RC-W06-T02",
+          "title": "Resolve exact redistribution evidence",
+          "milestone": "RC-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Retain the upstream license artifact or unresolved absence and attribution terms for each proposed reused component; unclear rights block reuse."
+          ],
+          "proof": [
+            "python3 tools/validate_plan.py --self-test",
+            "python3 -m unittest discover -s tests -v"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RC-W06-T01"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "RC-W06-T03",
+          "title": "Reconstruct the baseline operational contract",
+          "milestone": "RC-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Identify editable and fixed files, five-minute accounting, val_bpb direction and keep/discard/crash behavior from exact sources."
+          ],
+          "proof": [
+            "python3 tools/validate_plan.py --self-test",
+            "python3 -m unittest discover -s tests -v"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RC-W06-T01"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "RC-W06-T04",
+          "title": "Review the baseline dependency graph",
+          "milestone": "RC-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Exact direct/transitive versions, indexes, licenses, maintenance and network behavior receive a bounded adoption decision before installation."
+          ],
+          "proof": [
+            "python3 tools/validate_plan.py --self-test",
+            "python3 -m unittest discover -s tests -v"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RC-W06-T01"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "RC-W06-T05",
+          "title": "Establish lawful training inputs",
+          "milestone": "RC-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Corpus and tokenizer origins, transformation and redistribution rights are recorded; missing rights prevent acquisition or redistribution."
+          ],
+          "proof": [
+            "python3 tools/validate_plan.py --self-test",
+            "python3 -m unittest discover -s tests -v"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RC-W06-T01"
+          ],
+          "autopilotOk": false,
+          "tier": "Vouched"
+        },
+        {
+          "id": "RC-W06-T06",
+          "title": "Bound the hardware-comparable target",
+          "milestone": "RC-W06",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "The proposed reproduction names GPU/software identity and permissible comparisons; different hardware results cannot support a direct five-minute superiority claim."
+          ],
+          "proof": [
+            "python3 tools/validate_plan.py --self-test",
+            "python3 -m unittest discover -s tests -v"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RC-W06-T01"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "RC-W06-T07",
+          "title": "Accept the narrow upstream reproduction protocol",
+          "milestone": "RC-W06",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Baseline source, rights decisions, total cost, expected observable outputs and proposed extensions form one reviewable protocol without claiming execution."
+          ],
+          "proof": [
+            "python3 tools/validate_plan.py --self-test",
+            "python3 -m unittest discover -s tests -v"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "RC-W01-T01",
+            "RC-W06-T01",
+            "RC-W06-T02",
+            "RC-W06-T03",
+            "RC-W06-T04",
+            "RC-W06-T05",
+            "RC-W06-T06"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    },
+    {
+      "slug": "lean-model-lab",
+      "name": "Lean Model Lab",
+      "repo": "https://github.com/thepianistdirector/lean-model-lab",
+      "license": "AGPL-3.0-only",
+      "pitch": "Discover and test new mechanisms for substantially better LLM training and inference.",
+      "category": "science",
+      "stack": [
+        "Python 3.12",
+        "llama.cpp"
+      ],
+      "hasCode": true,
+      "milestones": [
+        {
+          "id": "W0",
+          "title": "Accepted architecture and planning foundation",
+          "outcome": "Preserve three accepted documentation/tooling outcomes without claiming runtime delivery."
+        },
+        {
+          "id": "W1",
+          "title": "A lawful workload has a frozen quality contract",
+          "outcome": "Bind model, tokenizer, trace, hardware, runtime, quality plan and finite paired schedule; reject unresolved mandatory fields before compute."
+        },
+        {
+          "id": "W2",
+          "title": "Model-free checks reject invalid evidence",
+          "outcome": "A documented model-free command runs representative defect fixtures and exits nonzero for each invalid family; zero-test success cannot pass."
+        },
+        {
+          "id": "W3",
+          "title": "One CPU backend executes both comparison arms",
+          "outcome": "Real baseline/candidate artifacts pass identity, arrival, stop-rule and completeness checks; unsupported timing remains unavailable."
+        },
+        {
+          "id": "W4",
+          "title": "Full costs and quality constrain measured findings",
+          "outcome": "The conclusion follows frozen eligibility/practical thresholds and measured uncertainty; quality failure or noise cannot become a positive claim."
+        },
+        {
+          "id": "W5",
+          "title": "External researchers can reproduce the public finding",
+          "outcome": "Publish approved waves/tasks/dependencies via supported review workflow and read back counts, IDs, release status and actual access instructions."
+        },
+        {
+          "id": "W6",
+          "title": "Arrival and service semantics stay comparable",
+          "outcome": "A report contrasts offline and online scopes using matched traces and explains where throughput conclusions fail to transfer."
+        },
+        {
+          "id": "W7",
+          "title": "Cache and batching policies expose their true costs",
+          "outcome": "Compare valid policies by quality, memory, full cost and latency strata, retaining workloads where each policy regresses."
+        },
+        {
+          "id": "W8",
+          "title": "Training starts with a reproducible baseline",
+          "outcome": "Held-out loss, time-to-quality and seed variation regenerate from raw records; nonconvergence remains visible."
+        },
+        {
+          "id": "W9",
+          "title": "Analytical models disclose their calibrated limits",
+          "outcome": "Every simulated result references a model version and calibration envelope with separate measured evidence and invalid extrapolation labels."
+        },
+        {
+          "id": "W10",
+          "title": "Packing and checkpointing preserve time to quality",
+          "outcome": "A report identifies lengths, batches and memory limits where each technique helps or regresses with exact supporting evidence."
+        },
+        {
+          "id": "W11",
+          "title": "Evaluator immutability survives adversarial controls",
+          "outcome": "Version representative gaming/failure fixtures with expected evaluator decisions and demonstrated defect detection coverage."
+        },
+        {
+          "id": "W12",
+          "title": "Variance and tails determine conclusions",
+          "outcome": "Independent recomputation reproduces intervals and decision labels, including null findings and disagreement among supported estimands."
+        },
+        {
+          "id": "W13",
+          "title": "Untouched workloads govern confirmation",
+          "outcome": "Publish access counts, controls, quality decision and applicability without exposing protected/private inputs or claiming universal transfer."
+        },
+        {
+          "id": "W14",
+          "title": "Hardware observations have explicit provenance",
+          "outcome": "Each supported environment has actual probe evidence and limitations rather than upstream capability claims masquerading as qualification."
+        },
+        {
+          "id": "W15",
+          "title": "Energy is measured inside a known boundary",
+          "outcome": "Raw sensor evidence, method, uncertainty and boundary accompany findings; TDP-based estimates cannot enter the measured-energy column."
+        },
+        {
+          "id": "W16",
+          "title": "Quantization and speculation preserve declared quality",
+          "outcome": "Independent confirmation reports quality/time/memory tradeoffs and cases where conversion or drafting eliminates any apparent benefit."
+        },
+        {
+          "id": "W17",
+          "title": "Precision and kernels pass numerical checks",
+          "outcome": "Report only tested shapes, dtypes and devices with overhead-inclusive results and explicit failure boundaries."
+        },
+        {
+          "id": "W18",
+          "title": "Optimizer comparisons preserve convergence fairness",
+          "outcome": "Report data/model/precision-specific convergence and cost effects with null and adverse results and exact tuning effort."
+        },
+        {
+          "id": "W19",
+          "title": "Distributed models account for communication",
+          "outcome": "Per-topology evidence compares predictions and authorized runs with uncertainty and no pooled superiority claim."
+        },
+        {
+          "id": "W20",
+          "title": "Profiler evidence motivates falsifiable hypotheses",
+          "outcome": "A searchable record links predictions, experiments and contrary evidence; unsupported causal explanations remain explicitly speculative."
+        },
+        {
+          "id": "W21",
+          "title": "Search methods share equal experiment budgets",
+          "outcome": "Compare fixed/agent search under the frozen budget and publish no-benefit or failure findings without treating exploratory scope as promised delivery."
+        },
+        {
+          "id": "W22",
+          "title": "Recipes survive independent confirmation",
+          "outcome": "Package exact settings and contrary evidence with scope-specific confirmation status and actionable reproduction instructions."
+        },
+        {
+          "id": "W23",
+          "title": "Researchers inspect tradeoffs accessibly",
+          "outcome": "Real participants can explain eligibility, limitations and reproduction path; record observed confusion and fixes independently of click tests."
+        },
+        {
+          "id": "W24",
+          "title": "Workers enforce bounded resources and recovery",
+          "outcome": "Worker loss, network loss and coordinator restart preserve monotonic budgets and clear continuation-versus-restart semantics."
+        },
+        {
+          "id": "W25",
+          "title": "Portable bundles retain exact lawful conditions",
+          "outcome": "Record tested OS/runtime combinations and recovery/inspection limitations from actual artifacts rather than upstream support lists."
+        },
+        {
+          "id": "W26",
+          "title": "Cross-device comparisons preserve regressions",
+          "outcome": "State which recipes transfer, fail or remain inconclusive within tested environments and retain contrary evidence and capability limits."
+        },
+        {
+          "id": "W27",
+          "title": "Measurement review governs supported releases",
+          "outcome": "Use review findings, reproduction gaps and resource evidence to choose the next outcome; postpone unsupported scale and exploratory promises."
+        },
+        {
+          "id": "W28",
+          "title": "Reviewed recipes become reproducible local experiments",
+          "outcome": "Researchers configure an admitted CPU recipe without editing constants, preserve the frozen v1 contract and retain every new measured or failed attempt."
+        },
+        {
+          "id": "W29",
+          "title": "Researchers audit compatible CPU evidence without running models",
+          "outcome": "An offline local workbench explains comparison eligibility and observed disagreements from immutable source records while keeping resource, privacy and authenticity limits explicit."
+        },
+        {
+          "id": "W30",
+          "title": "Researchers execute a bounded proposal through the real product",
+          "outcome": "An externally documented proposal-to-implementation-to-real-study workflow retains independent quality, full costs, recovery and reproducible export before investigator dispatch."
+        },
+        {
+          "id": "W31",
+          "title": "Three substantive studies and a reproducible v1 release candidate",
+          "outcome": "Three distinct Astra product investigations produce substantive quality-and-cost findings, followed by separate skeptical reproduction, clean package verification and concrete exact-release preparation with approval/public gates separate."
+        }
+      ],
+      "quests": [
+        {
+          "id": "LM-W05-T04",
+          "title": "Review first-run and report accessibility",
+          "milestone": "W5",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Record keyboard, labels, error recovery, zoom/narrow-layout checks and actual user/domain-review evidence separately from automated assertions."
+          ],
+          "proof": [
+            "PYTHONPATH=src TMPDIR=.cache/tmp python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "LM-W05-T03"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "LM-W07-T01",
+          "title": "Define cache ownership and lifecycle",
+          "milestone": "W7",
+          "size": "S",
+          "sizeInferred": true,
+          "criteria": [
+            "Document cache key identity, population, reuse and invalidation; cross-tokenizer or model reuse is rejected."
+          ],
+          "proof": [
+            "PYTHONPATH=src TMPDIR=.cache/tmp python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "LM-W06-T08"
+          ],
+          "autopilotOk": true,
+          "tier": "Vouched"
+        },
+        {
+          "id": "LM-W07-T02",
+          "title": "Measure cache preparation amortization",
+          "milestone": "W7",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Report preparation cost and break-even requests separately from warm hits; cold misses remain in total cost."
+          ],
+          "proof": [
+            "PYTHONPATH=src TMPDIR=.cache/tmp python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "LM-W07-T01"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "LM-W07-T03",
+          "title": "Compare eviction under memory pressure",
+          "milestone": "W7",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "A bounded trace records evictions, recomputation and quality parity at fixed memory budgets including OOM failures."
+          ],
+          "proof": [
+            "PYTHONPATH=src TMPDIR=.cache/tmp python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "LM-W07-T02"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "LM-W07-T04",
+          "title": "Quantify cache contention at concurrent admission",
+          "milestone": "W7",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Matched concurrent traces expose lock/queue costs and per-request tails; shared-cache benefit cannot omit blocked requests."
+          ],
+          "proof": [
+            "PYTHONPATH=src TMPDIR=.cache/tmp python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "LM-W07-T03"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "LM-W07-T05",
+          "title": "Compare static and dynamic batching contracts",
+          "milestone": "W7",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Specify admission windows, padding and maximum wait before running equal arrivals and output constraints."
+          ],
+          "proof": [
+            "PYTHONPATH=src TMPDIR=.cache/tmp python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "LM-W07-T04"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "LM-W07-T06",
+          "title": "Measure padding and batch fragmentation",
+          "milestone": "W7",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Report useful versus padding work and batch occupancy without counting padded tokens as achieved output throughput."
+          ],
+          "proof": [
+            "PYTHONPATH=src TMPDIR=.cache/tmp python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "LM-W07-T05"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        },
+        {
+          "id": "LM-W07-T07",
+          "title": "Test cache cancellation and retry integrity",
+          "milestone": "W7",
+          "size": "M",
+          "sizeInferred": true,
+          "criteria": [
+            "Cancellation/restart cannot reuse partial invalid state or omit prior preparation cost; corrupted entries fail validation."
+          ],
+          "proof": [
+            "PYTHONPATH=src TMPDIR=.cache/tmp python3 -m unittest discover -s tests -v",
+            "python3 tools/validate_plan.py"
+          ],
+          "fence": [],
+          "dependsOn": [
+            "LM-W07-T06"
+          ],
+          "autopilotOk": false,
+          "tier": "Builder"
+        }
+      ]
+    }
+  ]
+}

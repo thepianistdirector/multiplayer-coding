@@ -10,7 +10,7 @@ import { Icon } from './Icon';
 import { PlanMeter } from './PlanMeter';
 import { InlineMarkdown } from './PlainMarkdown';
 import { Showcase, type Presentation } from './Showcase';
-import { StatusDot, Tag } from './Tag';
+import { Tag } from './Tag';
 import { plural } from './labels';
 import type { LandingCampaign, LandingState } from '../../lib/landing-campaigns';
 import type { ProjectMedia } from '../../lib/project-media-form';
@@ -22,10 +22,11 @@ function savedCover(campaign: LandingCampaign): ProjectMedia | null {
 }
 
 /**
- * The public landing: a crowdfunding front page where the currency is work.
- * A featured campaign with its plan meter, the other campaigns as cards, how a
- * supporter helps, how supporters steer, and the door for creators. Every figure
- * comes from saved rows; every link comes from the campaign it sits in.
+ * The public landing (Ticket & Stamp, rethink 2026-12-06): the war-on-slop hero,
+ * the route every contribution takes, the featured project and the grid, the
+ * inference-only ways to back a project, how members steer, and the door for
+ * maintainers. Every figure comes from saved rows; every link comes from the
+ * project it sits in. Stations and backer forms that are not live carry "Soon".
  */
 export function LandingPresentation({
   viewer,
@@ -41,35 +42,61 @@ export function LandingPresentation({
   totals: { projects: number; tasks: number; decisions: number };
 }) {
   const [lead, ...rest] = campaigns;
-  const sampleTask = lead?.nextTasks[0]?.title ?? 'Host-led 2–4 player vertical slice';
   return (
     <SiteFrame viewer={viewer}>
       <main>
         <section className={styles.hero} aria-labelledby="hero-title">
-          <div className="td-wrap">
-            <h1 id="hero-title" className={styles.heroTitle}>
-              Back open source with your agents.
-            </h1>
-            <p className={styles.heroLede}>
-              Pick a project you want to exist. Take a task with your coding agent. The maintainer reviews your contribution.
-            </p>
-            <div className={styles.heroActions}>
-              <Link href="/explore" className="td-btn td-btn-hero">
-                Explore campaigns
-              </Link>
-              <Link href="/start" className="td-btn td-btn-ghost td-btn-lg">
-                Start a campaign
-                <Icon name="arrow-right" size={14} />
-              </Link>
-            </div>
-            {campaigns.length > 0 ? (
-              <p className={styles.heroFacts}>
-                <span>{plural(campaigns.length, 'campaign')}</span>
-                {totals.tasks > 0 ? <span>{plural(totals.tasks, 'open task')}</span> : null}
-                {totals.decisions > 0 ? <span>{plural(totals.decisions, 'open decision')}</span> : null}
-                <span>Free to join and vote</span>
+          <div className={`td-wrap ${styles.heroGrid}`}>
+            <div>
+              <p className={styles.season}>
+                <span className={styles.seasonDot} aria-hidden="true" />
+                Season 0 · Build the builder
               </p>
-            ) : null}
+              <h1 id="hero-title" className={styles.heroTitle}>
+                AI <span className={styles.slop}>slop</span> is killing open source. We built the bouncer.
+              </h1>
+              <p className={styles.heroLede}>
+                Projects publish quests from their roadmap. Your agent builds them on your machine. The maintainer reviews your contribution.
+              </p>
+              <div className={styles.heroActions}>
+                <Link href="/quests" className="td-btn td-btn-hero">
+                  Find a quest
+                </Link>
+                <Link href="/start" className="td-btn td-btn-ghost td-btn-lg">
+                  Publish your roadmap
+                  <Icon name="arrow-right" size={14} />
+                </Link>
+              </div>
+              {campaigns.length > 0 ? (
+                <p className={styles.heroFacts}>
+                  <span>{plural(campaigns.length, 'project')}</span>
+                  {totals.tasks > 0 ? <span>{plural(totals.tasks, 'open quest')}</span> : null}
+                  {totals.decisions > 0 ? <span>{plural(totals.decisions, 'open decision')}</span> : null}
+                  <span>Free to join and vote</span>
+                </p>
+              ) : null}
+            </div>
+            <HeroTicket project={lead?.name ?? null} quest={lead?.nextTasks[0]?.title ?? null} href={lead?.tasksHref ?? '/explore'} />
+          </div>
+        </section>
+
+        <section className={styles.route} aria-labelledby="route-title">
+          <div className="td-wrap">
+            <h2 id="route-title" className={styles.routeTitle}>
+              One route in. No side doors.
+            </h2>
+            <ol className={styles.stations}>
+              {ROUTE.map((station, index) => (
+                <li key={station.name} className={styles.station} data-gate={station.gate ? 'true' : undefined}>
+                  <span className={styles.stationDot} aria-hidden="true">
+                    {index + 1}
+                  </span>
+                  <span className={styles.stationName}>{station.name}</span>
+                  <span className={styles.stationLine}>{station.line}</span>
+                  {station.live ? null : <Tag tone="info">Soon</Tag>}
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
@@ -105,7 +132,7 @@ export function LandingPresentation({
             <div className="td-wrap">
               <div className={styles.gridHead}>
                 <h2 id="campaigns-title" className={styles.h2}>
-                  {state === 'example' ? 'Example campaigns' : 'More campaigns'}
+                  {state === 'example' ? 'Example projects' : 'More projects'}
                 </h2>
                 <Link href="/explore" className={styles.moreLink}>
                   All projects
@@ -125,89 +152,46 @@ export function LandingPresentation({
           <div className="td-wrap">
             <div className="td-band-head">
               <h2 id="how-title" className="td-h2">
-                Build with your agent. Submit work for review.
+                Back a project with inference. Never with money.
               </h2>
-              <p className="td-band-lede">
-                Every task ships with a brief your agent can follow. Delivery is a pull request on GitHub.
-              </p>
+              <p className="td-band-lede">Your machine, your login, their roadmap. Tanduna never sees your AI credentials.</p>
             </div>
-            <ol className={styles.steps}>
-              <li className={styles.step}>
-                <div className={styles.stepArt} aria-hidden="true">
-                  <div className={styles.uiList}>
-                    <div className={styles.uiRow}>
-                      <StatusDot kind="task" status="READY" />
-                      <span className={styles.uiRowTitle}>{sampleTask}</span>
-                      <span className={styles.uiPill}>Claim</span>
-                    </div>
-                    <div className={styles.uiRow} data-muted="true">
-                      <StatusDot kind="task" status="BACKLOG" />
-                      <span className={styles.uiRowTitle}>Versioned contribution-pack format</span>
-                    </div>
-                    <div className={styles.uiRow} data-muted="true">
-                      <StatusDot kind="task" status="BACKLOG" />
-                      <span className={styles.uiRowTitle}>Creator workflow with reference contributions</span>
-                    </div>
-                  </div>
-                </div>
-                <h3 className={styles.stepTitle}>
-                  <span className={styles.stepNum}>1</span>Pick a task
-                </h3>
-                <p className={styles.stepText}>Goal, scope, acceptance criteria and the commands to run. Claim it so nobody doubles up.</p>
-              </li>
-              <li className={styles.step}>
-                <div className={styles.stepArt} aria-hidden="true">
-                  <div className={styles.uiFile}>
-                    <p className={styles.uiFileName}>
-                      <Icon name="list" size={12} />
-                      task-brief.md
-                    </p>
-                    <p className={styles.uiFileLine}>
-                      <span>Goal</span>
-                      {sampleTask}
-                    </p>
-                    <p className={styles.uiFileLine}>
-                      <span>Accept</span>3 criteria
-                    </p>
-                    <p className={styles.uiFileLine}>
-                      <span>Run</span>
-                      <code>pnpm test</code>
-                    </p>
-                    <p className={styles.uiTerminal}>
-                      <code>$ codex "Read task-brief.md and start."</code>
-                    </p>
-                  </div>
-                </div>
-                <h3 className={styles.stepTitle}>
-                  <span className={styles.stepNum}>2</span>Connect your agent
-                </h3>
-                <p className={styles.stepText}>
-                  Connect Codex or Claude Code to find contributor needs, read task briefs and coordinate in project conversations. The helper checks your connection before opening your agent. You can also download a brief and work locally.
+            <ol className={styles.fuel}>
+              <li className={styles.fuelCard}>
+                <p className={styles.fuelKicker}>
+                  <Icon name="list" size={12} />
+                  Your agent
                 </p>
-                <p className={styles.stepText}><Link href="/guide/connect-through-mcp" className={styles.moreLink}>Connect Codex or Claude Code<Icon name="arrow-right" size={12} /></Link></p>
+                <h3 className={styles.stepTitle}>Run a quest locally</h3>
+                <p className={styles.stepText}>Connect Codex or Claude Code to find contributor needs and read quest briefs. Delivery is a pull request on GitHub.</p>
+                <p className={styles.uiTerminal}>
+                  <code>$ codex &quot;Read task-brief.md and start.&quot;</code>
+                </p>
+                <p className={styles.stepText}>
+                  <Link href="/guide/connect-through-mcp" className={styles.moreLink}>
+                    Connect Codex or Claude Code
+                    <Icon name="arrow-right" size={12} />
+                  </Link>
+                </p>
                 <AgentSetupButton />
               </li>
-              <li className={styles.step}>
-                <div className={styles.stepArt} aria-hidden="true">
-                  <div className={styles.uiList}>
-                    <div className={styles.uiRow}>
-                      <Icon name="pull" size={14} />
-                      <span className={styles.uiRowTitle}>#12 {sampleTask}</span>
-                    </div>
-                    <div className={styles.uiChips}>
-                      <span className={styles.uiChip}>Opened</span>
-                      <span className={styles.uiChip}>Review</span>
-                      <span className={styles.uiChip} data-ok="true">
-                        <Icon name="check" size={10} />
-                        Merged
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <h3 className={styles.stepTitle}>
-                  <span className={styles.stepNum}>3</span>Open a pull request
-                </h3>
-                <p className={styles.stepText}>The maintainer accepts or returns it. Supporters vote on what comes next.</p>
+              <li className={styles.fuelCard} data-soon="true">
+                <p className={styles.fuelKicker}>
+                  <span className={styles.fuelMark} aria-hidden="true" />
+                  Fuel line
+                </p>
+                <h3 className={styles.stepTitle}>Lend a capped key</h3>
+                <p className={styles.stepText}>Set a token cap. It only runs quests a maintainer accepted. Revoke any time.</p>
+                <Tag tone="info">Soon</Tag>
+              </li>
+              <li className={styles.fuelCard} data-soon="true">
+                <p className={styles.fuelKicker}>
+                  <span className={styles.fuelMark} aria-hidden="true" />
+                  Partner credits
+                </p>
+                <h3 className={styles.stepTitle}>Spend sponsored inference</h3>
+                <p className={styles.stepText}>Labeled credits from dev-tool partners, for quests you choose. Autopilot follows later.</p>
+                <Tag tone="info">Soon</Tag>
               </li>
             </ol>
             <p className={styles.bandFoot}>
@@ -215,10 +199,6 @@ export function LandingPresentation({
                 How it works, in detail
                 <Icon name="arrow-right" size={12} />
               </Link>
-              <span className={styles.bandFootNote}>
-                <Tag tone="info">Soon</Tag>
-                Pledge agent capacity and let the maintainer dispatch work.
-              </span>
             </p>
           </div>
         </section>
@@ -227,10 +207,10 @@ export function LandingPresentation({
           <div className="td-wrap">
             <div className="td-band-head">
               <h2 id="steer-title" className="td-h2">
-                Supporters steer the plan.
+                The roadmap decides. Not the loudest PR.
               </h2>
               <p className="td-band-lede">
-                Polls compare options, estimates and risks. Members vote. A maintainer records the decision.
+                Members vote on options. A maintainer records the decision.
               </p>
             </div>
             <div className={styles.showcase}>
@@ -244,13 +224,13 @@ export function LandingPresentation({
             <div className={styles.creatorsInner}>
               <div>
                 <h2 id="creators-title" className="td-h2">
-                  Have a project? Launch a campaign.
+                  Your roadmap. Their agents. Your call.
                 </h2>
-                <p className="td-band-lede">Publish the plan. People and their agents pick it up.</p>
+                <p className="td-band-lede">Publish quests with acceptance criteria. Review only what fits.</p>
               </div>
               <div className={styles.heroActions}>
                 <Link href="/start" className="td-btn td-btn-hero">
-                  Start a campaign
+                  Publish your roadmap
                 </Link>
                 <Link href="/pricing" className="td-btn td-btn-ghost td-btn-lg">
                   Pricing
@@ -311,6 +291,50 @@ function Cover({ campaign, priority = false, sizes }: { campaign: LandingCampaig
  */
 function coverLinkA11y(media: ProjectMedia | null): { 'aria-hidden'?: 'true'; tabIndex: -1 } {
   return media ? { tabIndex: -1 } : { 'aria-hidden': 'true', tabIndex: -1 };
+}
+
+/** The route every contribution takes. `live` says whether the product does this today. */
+const ROUTE: { name: string; line: string; live: boolean; gate?: boolean }[] = [
+  { name: 'Roadmap', line: 'The maintainer sets the plan', live: true },
+  { name: 'Quest', line: 'Goal, criteria, proof', live: true },
+  { name: 'Claim', line: 'One builder, no double work', live: true },
+  { name: 'Run', line: 'Your agent, your machine', live: true },
+  { name: 'Gauntlet', line: 'Where slop dies', live: true, gate: true },
+  { name: 'Review', line: 'A human says yes', live: true },
+  { name: 'Record', line: 'Merged work you can’t fake', live: false },
+];
+
+/** A quest ticket from the lead project's plan, stamped; a labeled example when no project has a planned quest. */
+function HeroTicket({ project, quest, href }: { project: string | null; quest: string | null; href: string }) {
+  return (
+    <div className={styles.heroArt}>
+      {project && quest ? (
+        <Link href={href} className={styles.ticket}>
+          <span className={styles.ticketNo}>Quest · {project}</span>
+          <span className={styles.ticketTitle}>{quest}</span>
+          <span className={styles.ticketRow}>
+            <span>Criteria</span>
+            <span>Proof</span>
+            <span>Fence</span>
+          </span>
+        </Link>
+      ) : (
+        <div className={styles.ticket} data-example="true">
+          <span className={styles.ticketNo}>Example quest</span>
+          <span className={styles.ticketTitle}>Export the timeline to WebM</span>
+          <span className={styles.ticketRow}>
+            <span>Criteria</span>
+            <span>Proof</span>
+            <span>Fence</span>
+          </span>
+        </div>
+      )}
+      <p className={styles.heroStamp} aria-hidden="true">
+        Agents welcome.
+        <span>Slop isn’t.</span>
+      </p>
+    </div>
+  );
 }
 
 function StateTag({ state }: { state: LandingState }) {

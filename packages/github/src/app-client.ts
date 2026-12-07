@@ -3,7 +3,7 @@ import { createSign } from 'node:crypto';
 export const DEFAULT_GITHUB_API_VERSION = '2026-03-10';
 
 export interface GitHubHttpRequest {
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'PATCH';
   url: string;
   headers: Record<string, string>;
   body?: string;
@@ -114,6 +114,10 @@ export interface GitHubCheckRun {
   htmlUrl: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  /** The GitHub App that owns the run, when GitHub reports it. */
+  appId: number | null;
+  /** The id the writing App attached to the run. */
+  externalId: string | null;
 }
 
 export interface GitHubCommitStatus {
@@ -131,6 +135,34 @@ export interface GitHubCombinedStatus {
   sha: string;
   totalCount: number;
   statuses: GitHubCommitStatus[];
+}
+
+export interface GitHubPullRequestFile {
+  filename: string;
+  previousFilename: string | null;
+  status: string;
+  additions: number;
+  deletions: number;
+}
+
+export type GitHubCheckRunConclusion = 'success' | 'failure' | 'neutral' | 'action_required';
+
+export interface GitHubCheckRunOutput {
+  title: string;
+  summary: string;
+  text?: string;
+}
+
+export interface WriteGitHubCheckRunInput {
+  installationId: number;
+  owner: string;
+  repository: string;
+  name: string;
+  status: 'in_progress' | 'completed';
+  conclusion: GitHubCheckRunConclusion | null;
+  detailsUrl: string | null;
+  externalId: string | null;
+  output: GitHubCheckRunOutput;
 }
 
 export interface CreateGitHubDraftPullRequestInput {
@@ -163,6 +195,16 @@ export interface GitHubAppClient {
   listCheckRuns(installationId: number, owner: string, repository: string, ref: string): Promise<GitHubCheckRun[]>;
   getCombinedStatus(installationId: number, owner: string, repository: string, ref: string): Promise<GitHubCombinedStatus>;
   createDraftPullRequest(input: CreateGitHubDraftPullRequestInput): Promise<GitHubPullRequest>;
+  getPullRequest(installationId: number, owner: string, repository: string, pullNumber: number): Promise<GitHubPullRequest>;
+  /** GitHub lists at most 3000 files for one pull request; `truncated` says when that cap was reached. */
+  listPullRequestFiles(
+    installationId: number,
+    owner: string,
+    repository: string,
+    pullNumber: number,
+  ): Promise<{ files: GitHubPullRequestFile[]; truncated: boolean }>;
+  createCheckRun(input: WriteGitHubCheckRunInput & { headSha: string }): Promise<GitHubCheckRun>;
+  updateCheckRun(input: WriteGitHubCheckRunInput & { checkRunId: number }): Promise<GitHubCheckRun>;
 }
 
 export class GitHubApiError extends Error {
@@ -314,6 +356,38 @@ function pullRequest(value: unknown): GitHubPullRequest {
   };
 }
 
+function pullRequestFile(value: unknown): GitHubPullRequestFile {
+  const item = record(value, 'pull request file');
+  return {
+    filename: text(item.filename, 'pull request file name'),
+    previousFilename: item.previous_filename === undefined || item.previous_filename === null ? null : text(item.previous_filename, 'pull request previous file name'),
+    status: text(item.status, 'pull request file status'),
+    additions: integer(item.additions, 'pull request file additions'),
+    deletions: integer(item.deletions, 'pull request file deletions'),
+  };
+}
+
+const CHECK_RUN_TEXT_LIMIT = 65_535;
+
+function checkRunBody(input: WriteGitHubCheckRunInput): Record<string, unknown> {
+  if (input.name.trim() === '') throw new Error('GitHub check run name is required');
+  if (input.status === 'completed' && input.conclusion === null) throw new Error('A completed GitHub check run needs a conclusion');
+  if (input.status !== 'completed' && input.conclusion !== null) throw new Error('Only a completed GitHub check run has a conclusion');
+  const clip = (value: string) => (value.length > CHECK_RUN_TEXT_LIMIT ? `${value.slice(0, CHECK_RUN_TEXT_LIMIT - 1)}…` : value);
+  return {
+    name: input.name,
+    status: input.status,
+    ...(input.conclusion === null ? {} : { conclusion: input.conclusion }),
+    ...(input.detailsUrl === null ? {} : { details_url: input.detailsUrl }),
+    ...(input.externalId === null ? {} : { external_id: input.externalId }),
+    output: {
+      title: input.output.title.slice(0, 255),
+      summary: clip(input.output.summary),
+      ...(input.output.text === undefined ? {} : { text: clip(input.output.text) }),
+    },
+  };
+}
+
 function review(value: unknown): GitHubPullRequestReview {
   const item = record(value, 'pull request review');
   return {
@@ -350,7 +424,15 @@ function checkRun(value: unknown): GitHubCheckRun {
     htmlUrl: nullableText(item.html_url, 'check run html url'),
     startedAt: nullableText(item.started_at, 'check run started at'),
     completedAt: nullableText(item.completed_at, 'check run completed at'),
+    appId: checkRunAppId(item.app),
+    externalId: typeof item.external_id === 'string' && item.external_id !== '' ? item.external_id : null,
   };
+}
+
+function checkRunAppId(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const id = record(value, 'check run app').id;
+  return Number.isSafeInteger(id) && (id as number) > 0 ? (id as number) : null;
 }
 
 function commitStatus(value: unknown): GitHubCommitStatus {
@@ -425,7 +507,7 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
 
   async function installationRequest(
     installationId: number,
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PATCH',
     url: string,
     body?: unknown,
   ): Promise<GitHubHttpResponse> {
@@ -595,6 +677,49 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
         { title: input.title, body: input.body, head: input.head, base: input.base, draft: true },
       );
       return pullRequest(response.body);
+    },
+
+    async getPullRequest(installationId, owner, repositoryName, pullNumber) {
+      positiveInteger(pullNumber, 'GitHub pull number');
+      const response = await installationRequest(
+        installationId,
+        'GET',
+        `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}/pulls/${pullNumber}`,
+      );
+      return pullRequest(response.body);
+    },
+
+    async listPullRequestFiles(installationId, owner, repositoryName, pullNumber) {
+      positiveInteger(pullNumber, 'GitHub pull number');
+      const values = await installationPages(
+        installationId,
+        `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}/pulls/${pullNumber}/files?per_page=100`,
+      );
+      return { files: values.map(pullRequestFile), truncated: values.length >= 3000 };
+    },
+
+    async createCheckRun(input) {
+      positiveInteger(input.installationId, 'GitHub installation id');
+      if (!/^[0-9a-f]{40}$/.test(input.headSha)) throw new Error('GitHub check run head sha must be a full commit id');
+      const response = await installationRequest(
+        input.installationId,
+        'POST',
+        `${apiBaseUrl}/repos/${segment(input.owner, 'GitHub owner')}/${segment(input.repository, 'GitHub repository')}/check-runs`,
+        { ...checkRunBody(input), head_sha: input.headSha },
+      );
+      return checkRun(response.body);
+    },
+
+    async updateCheckRun(input) {
+      positiveInteger(input.installationId, 'GitHub installation id');
+      positiveInteger(input.checkRunId, 'GitHub check run id');
+      const response = await installationRequest(
+        input.installationId,
+        'PATCH',
+        `${apiBaseUrl}/repos/${segment(input.owner, 'GitHub owner')}/${segment(input.repository, 'GitHub repository')}/check-runs/${input.checkRunId}`,
+        checkRunBody(input),
+      );
+      return checkRun(response.body);
     },
   };
 

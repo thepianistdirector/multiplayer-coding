@@ -14,8 +14,12 @@ export async function POST(request: Request) {
   const app = await getApp();
   try {
     const event = await app.applyGitHubWebhook(signature, eventName, raw, deliveryId);
+    // Each verified delivery also finishes a few Gauntlet runs a crash or outage left behind (the scheduled
+    // /api/v1/gauntlet/reconcile covers quiet repositories).
+    // They are returned too, so GitHub's delivery log shows which delivery published a verdict that had failed.
+    const reconciled = await app.reconcileGauntlet(5);
     await saveApp(app);
-    return Response.json({ ok: true, event });
+    return Response.json({ ok: true, event, reconciled });
   } catch (error) {
     const collapsed = collapseAuthErrorToResponse(error);
     if (collapsed) return collapsed;

@@ -13,7 +13,7 @@ export type { TaskReviewMessage, TaskReviewMessageQuery, TaskReviewMessagePage }
 export { PROJECT_CAMPAIGN_CONTENT_LIMITS, parseProjectCampaignContentSnapshot, parseExpectedProjectCampaignContentSnapshot, parseUpdateProjectCampaignContentInput } from './project-campaign-write.js';
 export type { ProjectCampaignContentSnapshot, UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 export type { TaskPageRequest, ProjectTaskPage, TaskPageFilters, TaskViewCounts } from './task-list-page.js';
-export { MultiplayerApp, defaultAdapters, hashPassword, verifyPassword } from './app.js';
+export { MultiplayerApp, defaultAdapters, hashPassword, isFileBackedApp, verifyPassword } from './app.js';
 export type { AppAdapters } from './app.js';
 export { createPollAnalysisAdapter } from './poll-analysis.js';
 export type {
@@ -141,6 +141,7 @@ export * from './task-publication-types.js';
 export * from './task-publication-review.js';
 
 export { createDisabledGitHubConnectionAdapter, createLiveGitHubConnectionAdapter, githubConnectionAdapterFromEnv } from './source-control.js';
+export { pullRequestGateFromEnv, type ConfiguredPullRequestGate, type GauntletMode } from './gauntlet-mode.js';
 export type { GitHubConnectionAdapter, GitHubConnectionCompletion, GitHubConnectionPurpose, LiveGitHubConnectionOptions } from './source-control.js';
 export type { SourceControlIdentityRecord, GitHubConnectionStateRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
 export type { CreateProjectFields } from './project-create.js';
@@ -180,3 +181,12 @@ export type { ProjectNeedKind, ProjectNeedStatus, ProjectNeedDestination, Projec
 export type { PublicProjectNeedSummary, PublicProjectNeedSummariesQuery } from './project-needs.js';
 
 export { needId, needObject, needText, parseProjectNeedsQuery, parsePublishProjectNeed, parseUpdateProjectNeed, parseSetProjectNeedStatus } from './project-needs.js';
+export {
+  gauntletCheckOutput,
+  toGauntletPullView,
+  type GauntletOutcome,
+  type GauntletPublishState,
+  type GauntletPullRecord,
+  type GauntletPullView,
+  type QuestGauntletView,
+} from './gauntlet.js';

@@ -28,6 +28,10 @@ function fakeClient(createDraftPullRequest = vi.fn(async () => confirmedPull)): 
     listCheckRuns: vi.fn(),
     getCombinedStatus: vi.fn(),
     createDraftPullRequest,
+    getPullRequest: vi.fn(),
+    listPullRequestFiles: vi.fn(),
+    createCheckRun: vi.fn(),
+    updateCheckRun: vi.fn(),
   };
 }
 

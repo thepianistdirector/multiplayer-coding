@@ -1,3 +1,5 @@
+import { runGauntletForWebhook } from './gauntlet.js';
+import type { GauntletOutcome } from '../gauntlet.js';
 import {
   entitlementsFromBillingEvent,
   billingGrantPrefix,
@@ -116,7 +118,7 @@ export async function applyGitHubWebhook(
   eventName: string,
   rawBody: string,
   deliveryId: string,
-): Promise<NormalizedGitHubEvent & { duplicate: boolean }> {
+): Promise<NormalizedGitHubEvent & { duplicate: boolean; gauntlet: GauntletOutcome[] }> {
   if (!ctx.adapters.github.verifyWebhook(signature, rawBody)) {
     throw new DomainError('UNAUTHORIZED', 'forged github webhook');
   }
@@ -125,7 +127,7 @@ export async function applyGitHubWebhook(
   }
   const payload = JSON.parse(rawBody) as Record<string, unknown>;
   const event = ctx.adapters.github.normalizeWebhook(eventName, payload, deliveryId);
-  return withService(ctx.servicePool, null, async (tx) => {
+  const duplicate = await withService(ctx.servicePool, null, async (tx) => {
     const inserted = await tx.query(
       `INSERT INTO webhook_deliveries (id, source, received_at)
        VALUES ($1, 'github', $2)
@@ -133,8 +135,11 @@ export async function applyGitHubWebhook(
        RETURNING id`,
       [event.deliveryId, now()],
     );
-    return { ...event, duplicate: (inserted.rowCount ?? 0) === 0 };
+    return (inserted.rowCount ?? 0) === 0;
   });
+  // The delivery is committed first; the Gauntlet records its own request before any provider call.
+  const gauntlet = duplicate ? [] : await runGauntletForWebhook(ctx, eventName, payload);
+  return { ...event, duplicate, gauntlet };
 }
 
 export async function applyPlan(

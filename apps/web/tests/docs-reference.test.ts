@@ -132,8 +132,12 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('Copy setup for my agent');
     expect(html).toContain('find contributor needs');
     expect(html).toContain('The maintainer reviews your contribution.');
+    // Backer forms and stations that do not run yet are marked, never promised as live.
     expect(html).toContain('Soon');
-    expect(html).toContain('Pledge agent capacity');
+    expect(html).toContain('Lend a capped key');
+    expect(html).toContain('Autopilot follows later');
+    expect(html).toContain('Tanduna never sees your AI credentials.');
+    expect(html).not.toMatch(/dispatch/i);
   });
 
   it('keeps search in the rendered form and offers a real clear path for empty results', () => {

@@ -84,6 +84,14 @@ describe('saved task work brief', () => {
     expect(first.markdown).not.toContain('workspace-write-private-marker');
   });
 
+  it('tells the agent how the Gauntlet links and judges the pull request', () => {
+    const brief = createTaskWorkBrief(project, task);
+    expect(brief.markdown).toContain('## Opening the pull request');
+    expect(brief.markdown).toContain(`\`quest/${task.id}\``);
+    expect(brief.markdown).toContain(`\`Quest: ${task.id}\``);
+    expect(brief.markdown).toContain('never merges and never runs code');
+  });
+
   it('labels absent schema and optional values without inventing assignments', () => {
     const brief = createTaskWorkBrief(project, {
       ...task,
