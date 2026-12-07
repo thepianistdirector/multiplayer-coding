@@ -24,27 +24,31 @@ export function pullRequestGateFromEnv(
   connection: GitHubConnectionAdapter,
 ): ConfiguredPullRequestGate {
   const gate = selectGate(env, connection);
-  const fault = env.GAUNTLET_FAULT_PUBLISH_ONCE?.trim();
-  if (!fault) return gate;
-  if (fault !== '1') throw new Error('GAUNTLET_FAULT_PUBLISH_ONCE must be 1 when set');
-  if (env.APP_ENV === 'production') {
-    throw new Error('GAUNTLET_FAULT_PUBLISH_ONCE is not allowed in production');
+  const fault = env.GAUNTLET_FAULT_PUBLISH_FAILURES;
+  if (fault === undefined || fault === '') return gate;
+  if (!/^[1-9]$/.test(fault)) {
+    throw new Error('GAUNTLET_FAULT_PUBLISH_FAILURES must be a number from 1 to 9 when set');
   }
-  return { mode: gate.mode, port: failFirstPublish(gate.port) };
+  if (env.APP_ENV === 'production') {
+    throw new Error('GAUNTLET_FAULT_PUBLISH_FAILURES is not allowed in production');
+  }
+  return { mode: gate.mode, port: failFirstPublishes(gate.port, Number(fault)) };
 }
 
 /**
- * Development-only fault for the live recovery check: the first check-run write of this process
- * fails before reaching GitHub, so the stored verdict is left FAILED for reconcileGauntlet.
+ * Development-only fault for the live recovery check: the first `count` check-run writes of this
+ * process fail before reaching GitHub, leaving the stored verdict FAILED. The webhook route runs
+ * reconcileGauntlet right after each delivery, so 1 is recovered within the same delivery and 2
+ * (with a single pull request) leaves the row FAILED until the next verified delivery.
  */
-function failFirstPublish(port: PullRequestGatePort): PullRequestGatePort {
-  let armed = true;
+function failFirstPublishes(port: PullRequestGatePort, count: number): PullRequestGatePort {
+  let failed = 0;
   return {
     readPullRequest: (repository, number, ownCheckName) => port.readPullRequest(repository, number, ownCheckName),
     async publishCheck(repository, publication) {
-      if (armed) {
-        armed = false;
-        throw new Error('Injected publish failure (GAUNTLET_FAULT_PUBLISH_ONCE)');
+      if (failed < count) {
+        failed += 1;
+        throw new Error(`Injected publish failure ${failed}/${count} (GAUNTLET_FAULT_PUBLISH_FAILURES)`);
       }
       return port.publishCheck(repository, publication);
     },

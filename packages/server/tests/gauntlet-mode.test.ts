@@ -57,8 +57,8 @@ describe('Gauntlet mode from the environment', () => {
     expect(appClient.getPullRequest).toHaveBeenCalledWith(42, 'octo', 'throwaway', 7);
   });
 
-  it('fails exactly one check-run write when the dev-only fault is set, then publishes normally', async () => {
-    const gate = pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_ONCE: '1' }, { mode: 'disabled' });
+  it('fails the first N check-run writes when the dev-only fault is set, then publishes normally', async () => {
+    const gate = pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_FAILURES: '2' }, { mode: 'disabled' });
     const publication = {
       name: 'Tanduna Gauntlet',
       headSha: 'a'.repeat(40),
@@ -71,19 +71,23 @@ describe('Gauntlet mode from the environment', () => {
       text: 'ok',
       existingCheckRunId: null,
     } as const;
-    await expect(gate.port.publishCheck(repository, publication)).rejects.toThrow(
-      'Injected publish failure (GAUNTLET_FAULT_PUBLISH_ONCE)',
-    );
+    for (const attempt of [1, 2]) {
+      await expect(gate.port.publishCheck(repository, publication)).rejects.toThrow(
+        `Injected publish failure ${attempt}/2 (GAUNTLET_FAULT_PUBLISH_FAILURES)`,
+      );
+    }
     await expect(gate.port.publishCheck(repository, publication)).resolves.toEqual({ checkRunId: '1' });
   });
 
-  it('refuses the publish fault in production and rejects unknown fault values', () => {
+  it('refuses the publish fault in production and rejects any value but a single digit 1-9', () => {
     expect(() =>
-      pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_ONCE: '1', APP_ENV: 'production' }, { mode: 'disabled' }),
-    ).toThrow('GAUNTLET_FAULT_PUBLISH_ONCE is not allowed in production');
-    expect(() => pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_ONCE: 'yes' }, { mode: 'disabled' })).toThrow(
-      'GAUNTLET_FAULT_PUBLISH_ONCE must be 1 when set',
-    );
-    expect(pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_ONCE: '' }, { mode: 'disabled' }).mode).toBe('mock');
+      pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_FAILURES: '1', APP_ENV: 'production' }, { mode: 'disabled' }),
+    ).toThrow('GAUNTLET_FAULT_PUBLISH_FAILURES is not allowed in production');
+    for (const value of ['yes', '0', '10', ' 1 ', '   ', '-1']) {
+      expect(() => pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_FAILURES: value }, { mode: 'disabled' })).toThrow(
+        'GAUNTLET_FAULT_PUBLISH_FAILURES must be a number from 1 to 9 when set',
+      );
+    }
+    expect(pullRequestGateFromEnv({ GAUNTLET_FAULT_PUBLISH_FAILURES: '' }, { mode: 'disabled' }).mode).toBe('mock');
   });
 });
