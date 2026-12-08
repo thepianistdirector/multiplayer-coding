@@ -175,6 +175,30 @@ describe('named wave preparation UI', () => {
     expect(fresh).toContain('Replace my local edits with the saved plan when I reload.');
     expect(fresh).toContain('Local draft · Not saved');
   });
+  it('shows only the notice once voting has opened with no saved plan, and keeps a saved plan visible read-only', () => {
+    const render = (initialDraft: TaskPublicationDraft | null) =>
+      renderToStaticMarkup(
+        createElement(TaskWaveEditor, {
+          proposalId: 'poll',
+          pollStatus: 'VOTING',
+          options: [{ key: 'build', label: 'Build' }],
+          tasks: ['a', 'b', 'c', 'd'].map((id) => ({ id: `task-${id}`, title: `Task ${id}` })),
+          initialDraft,
+          reviewMode: 'disabled',
+          actions,
+        }),
+      );
+    const empty = render(null);
+    expect(empty).toContain('Voting has opened, so this plan is read-only.');
+    expect(empty).toContain('No plan was saved before voting opened.');
+    for (const control of ['Local draft', 'Draft task to add', 'Add named wave', 'Save draft plan', 'Submit saved plan for review', 'Reload saved plan'])
+      expect(empty).not.toContain(control);
+    const saved = render(draft);
+    expect(saved).toContain('Voting has opened, so this plan is read-only.');
+    expect(saved).toContain('Saved revision 3');
+    expect(saved).toContain('Foundation');
+    expect(saved).not.toContain('No plan was saved before voting opened.');
+  });
   it('renders wave names only from the frozen versioned plan and leaves historical V1 unassigned', () => {
     const html = renderToStaticMarkup(
       createElement(TaskPublicationPlan, { publication, optionLabel: 'Build' }),
