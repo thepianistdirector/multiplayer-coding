@@ -254,6 +254,9 @@ const taskFieldsSchema = objectSchema(
   ],
 );
 
+// 3 MiB of image bytes, base64-encoded (4 characters per 3 bytes), the same per-image limit as the web upload.
+const PROJECT_IMAGE_BASE64_LIMIT = Math.ceil((3 * 1024 * 1024) / 3) * 4;
+
 const tools: RegisteredTool[] = [
   {
     definition: {
@@ -1348,9 +1351,6 @@ tools.push(...projectNeedsMcpTools);
 const byName = new Map(tools.map((tool) => [tool.definition.name, tool]));
 
 export const TANDUNA_MCP_TOOLS: readonly McpToolDefinition[] = tools.map((tool) => tool.definition);
-
-// 3 MiB of image bytes, base64-encoded (4 characters per 3 bytes), the same per-image limit as the web upload.
-const PROJECT_IMAGE_BASE64_LIMIT = Math.ceil((3 * 1024 * 1024) / 3) * 4;
 
 function decodeImageBase64(value: unknown): Uint8Array {
   if (typeof value !== 'string' || value.length === 0) throw new ToolInputError('imageBase64 must be a nonempty base64 string');
