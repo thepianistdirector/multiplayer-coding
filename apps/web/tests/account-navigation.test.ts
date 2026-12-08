@@ -31,6 +31,17 @@ describe('ordinary account navigation', () => {
     expect(managed).not.toContain('class="td-footer"');
   });
 
+  it('shows the signed-in username in the site header, its menu and the workspace sidebar', () => {
+    const site = renderToStaticMarkup(createElement(SiteFrame, { viewer, children: 'Page' }));
+    const header = site.split('</header>')[0]!;
+    expect(header).toMatch(/<a[^>]*href="\/u\/local-person"[^>]*class="td-sitenav-user"[^>]*>@<!-- -->local-person<\/a>/);
+    expect(header).toContain('Signed in as @<!-- -->local-person');
+    const sidebar = renderToStaticMarkup(createElement(SidebarHeader, { viewer }));
+    expect(sidebar).toMatch(/href="\/u\/local-person"[\s\S]*Local Person[\s\S]*@<!-- -->local-person/);
+    const signedOut = renderToStaticMarkup(createElement(SiteFrame, { viewer: null, children: 'Page' }));
+    expect(signedOut).not.toContain('td-sitenav-user');
+  });
+
   it('requests sign-out with POST and accepts only the confirmed response', async () => {
     const request = vi
       .fn<typeof fetch>()

@@ -239,6 +239,53 @@ h3 {
    * the buttons stay hidden below 768px and the header never widens past the
    * viewport; the menu button carries sign-in and account creation there.
    */
+  /* Signed-in handle beside the workspace button; the menu carries it on small screens. */
+  .td-sitenav-user {
+    display: none;
+    max-width: 18ch;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .td-sitenav-user:hover {
+    color: var(--text-primary);
+    text-decoration: underline;
+  }
+  @media (min-width: 1024px) {
+    .td-sitenav-user {
+      display: inline-block;
+    }
+  }
+  .td-sidebar-user {
+    display: grid;
+    min-width: 0;
+    line-height: 1.25;
+    text-decoration: none;
+  }
+  .td-sidebar-user-name,
+  .td-sidebar-user-handle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .td-sidebar-user-name {
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .td-sidebar-user-handle {
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+  }
+  .td-sidebar-user:hover .td-sidebar-user-name {
+    text-decoration: underline;
+  }
   .td-btn.td-sitenav-btn {
     display: none;
     min-height: 32px;
