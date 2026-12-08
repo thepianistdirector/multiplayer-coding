@@ -2039,11 +2039,17 @@ h3 {
     /* The three ways on share one row when they fit and stack when they do not, never two and one. */
     .td-notfound-actions {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       width: 100%;
     }
     .td-notfound-stub {
       display: none;
+    }
+  }
+  /* Below 576px the ticket body is under about 445px wide: too narrow for three equal buttons. */
+  @media (max-width: 575px) {
+    .td-notfound-actions {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   /* One-line contextual help with its link, placed where a person decides what to do next. */
