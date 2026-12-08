@@ -1533,7 +1533,7 @@ h3 {
       box-shadow 0.12s ease,
       background-color 0.12s ease;
   }
-  .td-btn:hover {
+  .td-btn:not(:disabled):not([aria-disabled='true']):hover {
     background: var(--bg-hover);
     border-color: var(--text-primary);
   }
@@ -1548,7 +1548,7 @@ h3 {
     color: var(--accent-ink);
     box-shadow: 0 2px 0 var(--text-primary);
   }
-  .td-btn-primary:hover {
+  .td-btn-primary:not(:disabled):not([aria-disabled='true']):hover {
     background: var(--accent-primary-hover);
     border-color: var(--text-primary);
     transform: translateY(-1px);
@@ -1564,13 +1564,13 @@ h3 {
     font-size: 15px;
     box-shadow: 0 3px 0 var(--accent-primary);
   }
-  .td-btn-hero:hover {
+  .td-btn-hero:not(:disabled):not([aria-disabled='true']):hover {
     background: #262b4a;
     transform: translateY(-1px);
     box-shadow: 0 4px 0 var(--accent-primary);
   }
-  .td-btn-primary:active,
-  .td-btn-hero:active {
+  .td-btn-primary:not(:disabled):not([aria-disabled='true']):active,
+  .td-btn-hero:not(:disabled):not([aria-disabled='true']):active {
     transform: translateY(2px);
     box-shadow: none;
   }

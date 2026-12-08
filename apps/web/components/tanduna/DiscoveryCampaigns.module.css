@@ -44,7 +44,6 @@
   color: var(--text-primary);
   font-size: clamp(30px, 3.6vw, 48px);
   font-weight: 800;
-  line-height: 1.02;
   letter-spacing: -0.03em;
   line-height: 1.08;
   text-wrap: balance;

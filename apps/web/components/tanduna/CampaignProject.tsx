@@ -305,12 +305,11 @@ export function CampaignProject({
                 <span>{sectionNumber('needs')}</span>
                 <div>
                   <h2 id="needs-title">Open needs</h2>
-                  <p>What the maintainers asked for beyond the task list.</p>
                 </div>
               </div>
               <div className={styles.needsBody}>
                 {needs.items.length ? (
-                  <DiscoveryNeeds needs={needs.items} slug={project.slug} more={needs.nextCursor !== null} />
+                  <DiscoveryNeeds needs={needs.items} slug={project.slug} />
                 ) : (
                   <p className={styles.needsEmpty}>No open needs right now.</p>
                 )}

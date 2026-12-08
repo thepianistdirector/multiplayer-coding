@@ -46,7 +46,7 @@ export default async function OrgNewProject({
   const action = createOrganizationProjectAction.bind(null, org.slug);
 
   return (
-    <SiteFrame viewer={viewer}>
+    <SiteFrame viewer={viewer} footer={false}>
       <main className="td-page">
         <nav aria-label="Breadcrumb">
           {/* A long organization name wraps onto further lines instead of overflowing or being cut. */}

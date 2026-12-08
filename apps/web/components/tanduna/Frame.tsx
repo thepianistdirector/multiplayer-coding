@@ -126,7 +126,19 @@ export function SidebarHeader({
  * (or the workspace) right.
  * Below 1024px discovery links move into the menu; the account action stays visible.
  */
-export function SiteFrame({ viewer, children }: { viewer: Viewer; children: ReactNode }) {
+/**
+ * `footer={false}` keeps signed-in management pages (organization settings, project
+ * creation, onboarding) free of the marketing footer.
+ */
+export function SiteFrame({
+  viewer,
+  children,
+  footer = true,
+}: {
+  viewer: Viewer;
+  children: ReactNode;
+  footer?: boolean;
+}) {
   return (
     <>
       <a className="td-skip" href="#content">
@@ -181,7 +193,7 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
       <div id="content" tabIndex={-1} className="min-w-0 outline-none">
         {children}
       </div>
-      <SiteFooter viewer={viewer} />
+      {footer ? <SiteFooter viewer={viewer} /> : null}
     </>
   );
 }
