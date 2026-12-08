@@ -166,7 +166,8 @@ export function ProjectScene({ scene, variant }: { scene: SceneName; variant: Sc
 /*
  * Rendered widths of a reference cover in each Explore frame, derived from
  * DiscoveryCampaigns.module.css so the browser fetches the smallest sufficient
- * candidate. Page content = min(1280px, 100vw) − 40px (−28px at ≤680px). Every
+ * candidate. Page content (the header's edges) = 1280px from 1344px, 100vw − 64px from
+ * 768px, 100vw − 40px below. Every
  * frame has a 1px border each side (stage and cards), so the picture is 2px
  * narrower than its box; the stage cover also loses its 1px right border above
  * 820px. Constants round so a width is never understated.
@@ -176,11 +177,11 @@ export function ProjectScene({ scene, variant }: { scene: SceneName; variant: Sc
  * Other spaces: same columns with 12px gaps.
  */
 const STAGE_COVER_SIZES =
-  '(min-width: 1280px) 641.81px, (min-width: 821px) calc(51.924vw - 22.8px), (min-width: 681px) calc(100vw - 42px), calc(100vw - 30px)';
+  '(min-width: 1344px) 662.58px, (min-width: 821px) calc(51.924vw - 35.26px), (min-width: 768px) calc(100vw - 66px), calc(100vw - 42px)';
 const CARD_COVER_SIZES =
-  '(min-width: 1280px) 400.67px, (min-width: 1025px) calc(33.334vw - 26px), (min-width: 681px) calc(50vw - 30px), calc(100vw - 30px)';
+  '(min-width: 1344px) 414px, (min-width: 1025px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), (min-width: 681px) calc(50vw - 30px), calc(100vw - 42px)';
 const OTHER_COVER_SIZES =
-  '(min-width: 1280px) 403.34px, (min-width: 1025px) calc(33.334vw - 23.33px), (min-width: 681px) calc(50vw - 28px), calc(100vw - 30px)';
+  '(min-width: 1344px) 416.67px, (min-width: 1025px) calc(33.334vw - 31.33px), (min-width: 768px) calc(50vw - 40px), (min-width: 681px) calc(50vw - 28px), calc(100vw - 42px)';
 
 /**
  * One project's cover: the saved image when the maintainers chose one, else the
