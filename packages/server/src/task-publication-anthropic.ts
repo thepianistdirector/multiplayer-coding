@@ -19,7 +19,7 @@ export interface AnthropicTaskReviewEvidence {
   readonly source: 'anthropic_messages';
   readonly responseId: string;
   readonly requestedModel: string;
-  /** The model that served the response; a server-side refusal fallback can differ from the requested one. */
+  /** The model the response reports. */
   readonly model: string;
   readonly requestedEffort: AnthropicReviewEffort;
   readonly startedAt: number;
@@ -44,11 +44,16 @@ export interface AnthropicReviewPricing {
   readonly cacheWritePerMTok: number;
 }
 
+/**
+ * A monthly budget held as reservations. A call starts only after its worst case is reserved
+ * atomically; the reservation is then settled to the estimated actual cost. A reservation that
+ * is never settled (crash, lost response, failed write) keeps counting at its worst case.
+ */
 export interface AnthropicReviewBudget {
-  /** Micro-USD still available this month. A review starts only when its worst case fits. */
-  remainingMicroUsd(now: number): Promise<number>;
-  /** Records an estimated spend. Called once per provider call that may have been billed. */
-  record(spend: { occurredAt: number; microUsd: number; reference: string | null }): Promise<void>;
+  /** Reserves `microUsd` in the UTC month of `now`. Returns the reservation id, or null when it does not fit. */
+  reserve(now: number, microUsd: number): Promise<string | null>;
+  /** Replaces a reservation's amount with the estimated actual cost. */
+  settle(reservationId: string, microUsd: number, reference: string | null): Promise<void>;
 }
 
 export interface AnthropicTaskReviewOptions {
@@ -59,13 +64,17 @@ export interface AnthropicTaskReviewOptions {
   maxOutputTokens: number;
   pricing: AnthropicReviewPricing;
   budget: AnthropicReviewBudget;
+  /** Whole review deadline, counted from the start of review(). */
   timeoutMs?: number;
   /** Test-only transport. Its results are always labelled fixture, never provider evidence. */
   fetch?: typeof globalThis.fetch;
   now?: () => number;
 }
 
-const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+/** Pinned so an ANTHROPIC_BASE_URL in the environment can never redirect the key or the verdict. */
+export const ANTHROPIC_API_ORIGIN = 'https://api.anthropic.com';
+/** Room for message framing and provider-side formatting tokens around the request body. */
+const INPUT_OVERHEAD_TOKENS = 4_096;
 
 function micro(tokens: number, perMTok: number): number {
   return Math.ceil(tokens * perMTok);
@@ -83,14 +92,17 @@ export function estimateAnthropicReviewCostMicroUsd(
   );
 }
 
-/** Worst case before the call: every output token used, input counted generously (one token per 2 characters). */
+/**
+ * Worst case before the call: every output token used, and one input token per UTF-8 byte of the
+ * whole request body (a token always covers at least one byte) plus framing overhead.
+ */
 export function worstCaseAnthropicReviewCostMicroUsd(
-  inputCharacters: number,
+  requestBodyBytes: number,
   maxOutputTokens: number,
   pricing: AnthropicReviewPricing,
 ): number {
   return (
-    micro(Math.ceil(inputCharacters / 2), Math.max(pricing.inputPerMTok, pricing.cacheWritePerMTok)) +
+    micro(requestBodyBytes + INPUT_OVERHEAD_TOKENS, Math.max(pricing.inputPerMTok, pricing.cacheWritePerMTok)) +
     micro(maxOutputTokens, pricing.outputPerMTok)
   );
 }
@@ -118,8 +130,8 @@ function validOptions(config: AnthropicTaskReviewOptions, timeoutMs: number): bo
     price(config.pricing.outputPerMTok) &&
     price(config.pricing.cacheReadPerMTok) &&
     price(config.pricing.cacheWritePerMTok) &&
-    typeof config.budget?.remainingMicroUsd === 'function' &&
-    typeof config.budget?.record === 'function' &&
+    typeof config.budget?.reserve === 'function' &&
+    typeof config.budget?.settle === 'function' &&
     (config.fetch === undefined || typeof config.fetch === 'function')
   );
 }
@@ -132,6 +144,7 @@ export function createAnthropicTaskReviewAdapter(
   return {
     mode: 'anthropic',
     async review(original, options = {}) {
+      const enteredAt = Date.now();
       const binding = {
         requestId: typeof original?.requestId === 'string' ? original.requestId : '',
         snapshotHash: typeof original?.snapshotHash === 'string' ? original.snapshotHash : '',
@@ -147,32 +160,61 @@ export function createAnthropicTaskReviewAdapter(
       } catch {
         return fail('input');
       }
-      const timeoutMs = config.timeoutMs ?? 120_000;
+      const timeoutMs = config.timeoutMs ?? 110_000;
       if (!validOptions(config, timeoutMs)) return fail('configuration');
       const now = config.now ?? Date.now;
       const startedAt = now();
       if (!Number.isSafeInteger(startedAt) || startedAt < 0) return fail('configuration');
       if (options.signal?.aborted) return fail('cancelled');
 
-      const userContent = canonicalize(request);
+      const params = {
+        model: config.model,
+        max_tokens: config.maxOutputTokens,
+        thinking: { type: 'adaptive' },
+        output_config: {
+          effort: config.effort,
+          format: { type: 'json_schema', schema: taskPublicationReviewSchema(request) },
+        },
+        system: TASK_PUBLICATION_REVIEW_INSTRUCTIONS,
+        messages: [{ role: 'user', content: canonicalize(request) }],
+      };
       const worstCase = worstCaseAnthropicReviewCostMicroUsd(
-        TASK_PUBLICATION_REVIEW_INSTRUCTIONS.length + userContent.length,
+        new TextEncoder().encode(JSON.stringify(params)).length,
         config.maxOutputTokens,
         config.pricing,
       );
+      let reservation: string | null;
       try {
-        const remaining = await config.budget.remainingMicroUsd(startedAt);
-        if (!(remaining >= worstCase)) return fail('monthly_budget');
+        reservation = await config.budget.reserve(startedAt, worstCase);
       } catch {
         return fail('lifecycle');
       }
+      if (reservation === null) return fail('monthly_budget');
+      const reservationId = reservation;
+      // Settling only lowers a reservation to what was spent; if it fails, the worst case stays counted.
+      const settle = async (microUsd: number, reference: string | null) => {
+        try {
+          await config.budget.settle(reservationId, microUsd, reference);
+        } catch {
+          /* the reservation keeps its worst case */
+        }
+      };
 
       try {
         await options.onRunning?.(Object.freeze({ ...binding, status: 'RUNNING' as const, startedAt }));
       } catch {
+        await settle(0, null);
         return fail('lifecycle');
       }
-      if (options.signal?.aborted) return fail('cancelled');
+      if (options.signal?.aborted) {
+        await settle(0, null);
+        return fail('cancelled');
+      }
+      const remainingMs = timeoutMs - (Date.now() - enteredAt);
+      if (remainingMs <= 0) {
+        await settle(0, null);
+        return fail('timeout');
+      }
 
       const controller = new AbortController();
       const onAbort = () => controller.abort();
@@ -181,46 +223,28 @@ export function createAnthropicTaskReviewAdapter(
       const timer = setTimeout(() => {
         timedOut = true;
         controller.abort();
-      }, timeoutMs);
+      }, remainingMs);
       const client = new Anthropic({
         apiKey: config.apiKey,
-        maxRetries: 1,
-        timeout: timeoutMs,
+        baseURL: ANTHROPIC_API_ORIGIN,
+        // One dispatch per reservation: a retry after a lost response could be billed twice.
+        maxRetries: 0,
+        timeout: remainingMs,
         ...(config.fetch ? { fetch: config.fetch } : {}),
       });
-      // Spend is recorded best effort: the provider's own spend limit is the hard cap.
-      const record = async (microUsd: number, reference: string | null) => {
-        try {
-          await config.budget.record({ occurredAt: now(), microUsd, reference });
-        } catch {
-          /* the review outcome stands; the monthly check reads what was recorded */
-        }
-      };
       try {
         let message;
         try {
-          message = await client.beta.messages.create(
-            {
-              model: config.model,
-              max_tokens: config.maxOutputTokens,
-              betas: [FALLBACK_BETA],
-              // On a policy decline the API reruns the same request on a fallback model it picks.
-              fallbacks: 'default',
-              thinking: { type: 'adaptive' },
-              output_config: {
-                effort: config.effort,
-                format: { type: 'json_schema', schema: taskPublicationReviewSchema(request) },
-              },
-              system: TASK_PUBLICATION_REVIEW_INSTRUCTIONS,
-              messages: [{ role: 'user', content: userContent }],
-            } as unknown as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming,
+          message = await client.messages.create(
+            params as unknown as Anthropic.Messages.MessageCreateParamsNonStreaming,
             { signal: controller.signal },
           );
         } catch (error) {
-          // An error response is not billed; a request cut off in flight may have been, so count its worst case.
-          if (!timedOut && !options.signal?.aborted && error instanceof Anthropic.APIError && typeof error.status === 'number')
+          // An error response is not billed. A request cut off in flight may have been, so it keeps its worst case.
+          if (!timedOut && !options.signal?.aborted && error instanceof Anthropic.APIError && typeof error.status === 'number') {
+            await settle(0, null);
             return fail('provider', error.status);
-          await record(worstCase, null);
+          }
           if (timedOut || error instanceof Anthropic.APIConnectionTimeoutError) return fail('timeout');
           if (options.signal?.aborted || error instanceof Anthropic.APIUserAbortError) return fail('cancelled');
           return fail('network');
@@ -244,7 +268,7 @@ export function createAnthropicTaskReviewAdapter(
                 cacheCreationInputTokens: count(response.usage?.cache_creation_input_tokens) ?? 0,
               };
         const cost = usage ? estimateAnthropicReviewCostMicroUsd(usage, config.pricing) : worstCase;
-        await record(cost, typeof response.id === 'string' ? response.id.slice(0, 200) : null);
+        await settle(cost, typeof response.id === 'string' ? response.id.slice(0, 200) : null);
         if (timedOut) return fail('timeout');
         if (options.signal?.aborted) return fail('cancelled');
         if (response.stop_reason === 'refusal') return fail('declined');

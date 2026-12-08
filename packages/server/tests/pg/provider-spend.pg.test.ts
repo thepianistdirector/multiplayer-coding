@@ -15,18 +15,31 @@ describe.skipIf(!PG_ENABLED)('provider spend (Postgres)', () => {
     await resetHarness(h);
   });
 
-  it('subtracts this UTC month of recorded spend from the cap and ignores earlier months', async () => {
-    const budget = createPgPublicationReviewBudget(h.app.servicePool, 50_000_000);
+  it('admits exactly one of two concurrent reservations when the month has room for one', async () => {
+    const budget = createPgPublicationReviewBudget(h.app.servicePool, 1_000_000);
     const now = Date.UTC(2026, 11, 8, 14);
-    await budget.record({ occurredAt: Date.UTC(2026, 10, 30, 23), microUsd: 40_000_000, reference: 'november' });
-    await budget.record({ occurredAt: Date.UTC(2026, 11, 1), microUsd: 1_250_000, reference: 'msg_1' });
-    await budget.record({ occurredAt: now, microUsd: 750_000, reference: null });
-    expect(await budget.remainingMicroUsd(now)).toBe(48_000_000);
+    const results = await Promise.all([budget.reserve(now, 600_000), budget.reserve(now, 600_000)]);
+    expect(results.filter((id) => id !== null)).toHaveLength(1);
+  });
+
+  it('counts this UTC month only, settles a reservation down to its cost, and keeps unsettled ones at their worst case', async () => {
+    const budget = createPgPublicationReviewBudget(h.app.servicePool, 2_000_000);
+    const november = createPgPublicationReviewBudget(h.app.servicePool, 50_000_000);
+    expect(await november.reserve(Date.UTC(2026, 10, 30, 23), 40_000_000)).not.toBeNull();
+    const now = Date.UTC(2026, 11, 8, 14);
+    const settled = await budget.reserve(now, 900_000);
+    const unsettled = await budget.reserve(now, 900_000);
+    expect(settled && unsettled).toBeTruthy();
+    expect(await budget.reserve(now, 900_000)).toBeNull();
+    await budget.settle(settled!, 100_000, 'msg_1');
+    expect(await budget.reserve(now, 900_000)).not.toBeNull();
+    const rows = await h.owner.query('SELECT micro_usd::int, reference FROM provider_spend WHERE id = $1', [settled]);
+    expect(rows.rows).toEqual([{ micro_usd: 100_000, reference: 'msg_1' }]);
   });
 
   it('is invisible and unwritable to the application role', async () => {
     const budget = createPgPublicationReviewBudget(h.app.servicePool, 50_000_000);
-    await budget.record({ occurredAt: 1, microUsd: 1, reference: null });
+    expect(await budget.reserve(1, 1)).not.toBeNull();
     const flags = await h.owner.query(
       "SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = 'provider_spend'",
     );
@@ -36,6 +49,7 @@ describe.skipIf(!PG_ENABLED)('provider spend (Postgres)', () => {
     await expect(
       h.app.pool.query("INSERT INTO provider_spend (id, source, occurred_at, micro_usd) VALUES ('x', 'anthropic_publication_review', 1, 0)"),
     ).rejects.toThrow(/permission denied/);
+    await expect(h.app.pool.query('UPDATE provider_spend SET micro_usd = 0')).rejects.toThrow(/permission denied/);
   });
 
   it('refuses negative spend and unknown sources', async () => {

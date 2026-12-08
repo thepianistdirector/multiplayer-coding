@@ -46,12 +46,13 @@ function message(body: Record<string, unknown>) {
   };
 }
 
-function setup(respond: (request: TaskPublicationReviewRequest) => Response, remaining = 50_000_000) {
+function setup(respond: (request: TaskPublicationReviewRequest) => Response | Promise<Response>, room = true) {
   const calls: { url: string; init: RequestInit }[] = [];
-  const recorded: { occurredAt: number; microUsd: number; reference: string | null }[] = [];
+  const reserved: number[] = [];
+  const settled: { id: string; microUsd: number; reference: string | null }[] = [];
   const budget: AnthropicReviewBudget = {
-    remainingMicroUsd: vi.fn(async () => remaining),
-    record: vi.fn(async (spend) => { recorded.push(spend); }),
+    reserve: vi.fn(async (_now: number, microUsd: number) => { reserved.push(microUsd); return room ? 'spend_1' : null; }),
+    settle: vi.fn(async (id: string, microUsd: number, reference: string | null) => { settled.push({ id, microUsd, reference }); }),
   };
   let request!: TaskPublicationReviewRequest;
   const fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
@@ -63,7 +64,7 @@ function setup(respond: (request: TaskPublicationReviewRequest) => Response, rem
     pricing, budget, fetch, now: () => 1_000, timeoutMs: 5_000,
   });
   return {
-    calls, recorded, budget,
+    calls, reserved, settled, budget,
     async run(onRunning = vi.fn(async () => {})) {
       request = await createTaskPublicationReviewRequest('review-1', snapshot());
       return { result: await adapter.review(request, { onRunning }), onRunning, request };
@@ -87,7 +88,9 @@ describe('Anthropic publication review adapter', () => {
       kind: 'fixture', source: 'anthropic_messages', responseId: 'msg_01', requestedModel: 'claude-opus-5-5',
       model: 'claude-opus-5-5', requestedEffort: 'medium', estimatedCostMicroUsd: cost,
     });
-    expect(test.recorded).toEqual([{ occurredAt: 1_000, microUsd: cost, reference: 'msg_01' }]);
+    expect(test.reserved).toHaveLength(1);
+    expect(test.reserved[0]).toBeGreaterThan(cost);
+    expect(test.settled).toEqual([{ id: 'spend_1', microUsd: cost, reference: 'msg_01' }]);
   });
 
   it('sends the instructions, the schema and the snapshot, with the key only in its header', async () => {
@@ -95,35 +98,67 @@ describe('Anthropic publication review adapter', () => {
     const { request } = await test.run();
     expect(test.calls).toHaveLength(1);
     const { url, init } = test.calls[0]!;
-    expect(url).toContain('/v1/messages');
+    expect(url.startsWith('https://api.anthropic.com/v1/messages')).toBe(true);
     const headers = new Headers(init.headers);
     // The SDK sends the key in its auth header (x-api-key or authorization, by SDK version), never in the body.
     expect(`${headers.get('x-api-key') ?? ''} ${headers.get('authorization') ?? ''}`).toContain('test-key');
-    expect(headers.get('anthropic-beta')).toContain('server-side-fallback-2026-07-01');
+    expect(headers.get('anthropic-beta')).toBeNull();
     const body = JSON.parse(String(init.body));
     expect(body).toMatchObject({
-      model: 'claude-opus-5-5', max_tokens: 16_000, fallbacks: 'default', thinking: { type: 'adaptive' },
+      model: 'claude-opus-5-5', max_tokens: 16_000, thinking: { type: 'adaptive' },
       system: TASK_PUBLICATION_REVIEW_INSTRUCTIONS,
       output_config: { effort: 'medium', format: { type: 'json_schema' } },
     });
     expect(body.output_config.format.schema.properties.snapshotHash.enum).toEqual([request.snapshotHash]);
     expect(JSON.stringify(body)).not.toContain('test-key');
+    expect('fallbacks' in body).toBe(false);
+    // The reservation covers the whole body (schema included) byte for byte, plus every output token.
+    expect(test.reserved[0]).toBeGreaterThanOrEqual(Math.ceil((new TextEncoder().encode(String(init.body)).length + 4_096) * 5) + 16_000 * 20);
+  });
+
+  it('ignores ANTHROPIC_BASE_URL: the key and the verdict only travel to the first-party API', async () => {
+    const previous = process.env.ANTHROPIC_BASE_URL;
+    process.env.ANTHROPIC_BASE_URL = 'https://proxy.invalid';
+    try {
+      const test = setup((request) => json(200, message({ content: [{ type: 'text', text: verdict(request) }] })));
+      await test.run();
+      expect(test.calls[0]!.url.startsWith('https://api.anthropic.com/')).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env.ANTHROPIC_BASE_URL;
+      else process.env.ANTHROPIC_BASE_URL = previous;
+    }
+  });
+
+  it('dispatches once on a lost connection and keeps the worst case reserved', async () => {
+    const test = setup(() => { throw new TypeError('socket hang up'); });
+    const { result } = await test.run();
+    expect(result).toMatchObject({ status: 'FAILED', reason: 'network' });
+    expect(test.calls).toHaveLength(1);
+    expect(test.settled).toEqual([]);
+  });
+
+  it('dispatches once on a server error and releases the reservation, since error responses are not billed', async () => {
+    const test = setup(() => json(529, { type: 'error', error: { type: 'overloaded_error', message: 'busy' } }));
+    const { result } = await test.run();
+    expect(result).toMatchObject({ status: 'FAILED', reason: 'provider', httpStatus: 529 });
+    expect(test.calls).toHaveLength(1);
+    expect(test.settled).toEqual([{ id: 'spend_1', microUsd: 0, reference: null }]);
   });
 
   it('makes no provider call when the monthly budget cannot cover the worst case', async () => {
-    const test = setup((request) => json(200, message({ content: [{ type: 'text', text: verdict(request) }] })), 100_000);
+    const test = setup((request) => json(200, message({ content: [{ type: 'text', text: verdict(request) }] })), false);
     const { result, onRunning } = await test.run();
     expect(result).toMatchObject({ status: 'FAILED', reason: 'monthly_budget' });
     expect(test.calls).toHaveLength(0);
     expect(onRunning).not.toHaveBeenCalled();
-    expect(test.recorded).toEqual([]);
+    expect(test.settled).toEqual([]);
   });
 
-  it('reports a refusal as declined and still records the spend', async () => {
+  it('reports a refusal as declined and settles what it cost', async () => {
     const test = setup(() => json(200, message({ stop_reason: 'refusal', content: [] })));
     const { result } = await test.run();
     expect(result).toMatchObject({ status: 'FAILED', reason: 'declined' });
-    expect(test.recorded).toHaveLength(1);
+    expect(test.settled).toEqual([{ id: 'spend_1', microUsd: 14_000, reference: 'msg_01' }]);
   });
 
   it('reports a cut-off answer as incomplete', async () => {
@@ -136,18 +171,17 @@ describe('Anthropic publication review adapter', () => {
     expect((await test.run()).result).toMatchObject({ status: 'FAILED', reason: 'invalid_output' });
   });
 
-  it('reports a provider error status without recording spend', async () => {
-    const test = setup(() => json(400, { type: 'error', error: { type: 'invalid_request_error', message: 'bad' } }));
-    const { result } = await test.run();
-    expect(result).toMatchObject({ status: 'FAILED', reason: 'provider', httpStatus: 400 });
-    expect(test.recorded).toEqual([]);
-  });
 });
 
 describe('publication review configuration', () => {
   const pool = {} as never;
   it('stays off unless the provider is asked for', () => {
     expect(anthropicPublicationReviewFromEnv({}, pool)).toBeNull();
+  });
+  it('refuses a cap above USD 50 and a model priced only through the prototype', () => {
+    const base = { TANDUNA_PUBLICATION_REVIEW_PROVIDER: 'anthropic', ANTHROPIC_REVIEW_API_KEY: 'k' };
+    expect(() => anthropicPublicationReviewFromEnv({ ...base, TANDUNA_PUBLICATION_REVIEW_MONTHLY_CAP_USD: '51' }, pool)).toThrow(/at most 50/);
+    expect(() => anthropicPublicationReviewFromEnv({ ...base, TANDUNA_PUBLICATION_REVIEW_MODEL: 'toString' }, pool)).toThrow(/No price/);
   });
   it('refuses to start without a key or with an unpriced model', () => {
     expect(() => anthropicPublicationReviewFromEnv({ TANDUNA_PUBLICATION_REVIEW_PROVIDER: 'anthropic' }, pool)).toThrow(/ANTHROPIC_REVIEW_API_KEY/);

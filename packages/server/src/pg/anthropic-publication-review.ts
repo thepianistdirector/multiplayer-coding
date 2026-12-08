@@ -14,7 +14,10 @@ export const ANTHROPIC_REVIEW_PRICING: Readonly<Record<string, AnthropicReviewPr
   'claude-sonnet-5-5': { inputPerMTok: 2, outputPerMTok: 10, cacheReadPerMTok: 0.1, cacheWritePerMTok: 2.5 },
 });
 
-const REVIEW_TIMEOUT_MS = 120_000;
+/** The adapter's whole deadline; the recovery window below is longer, so a live call is never replaced. */
+const REVIEW_TIMEOUT_MS = 110_000;
+/** Lucas's ceiling for paid publication review (2026-12-08). A configured cap can only be lower. */
+export const PUBLICATION_REVIEW_MAX_MONTHLY_CAP_USD = 50;
 const MAX_OUTPUT_TOKENS = 16_000;
 
 /**
@@ -29,13 +32,13 @@ export function anthropicPublicationReviewFromEnv(
   const apiKey = env.ANTHROPIC_REVIEW_API_KEY?.trim();
   if (!apiKey) throw new Error('ANTHROPIC_REVIEW_API_KEY is required when TANDUNA_PUBLICATION_REVIEW_PROVIDER=anthropic');
   const model = env.TANDUNA_PUBLICATION_REVIEW_MODEL?.trim() || 'claude-opus-5-5';
-  const pricing = ANTHROPIC_REVIEW_PRICING[model];
+  const pricing = Object.hasOwn(ANTHROPIC_REVIEW_PRICING, model) ? ANTHROPIC_REVIEW_PRICING[model] : undefined;
   if (!pricing) throw new Error(`No price is configured for publication review model ${model}`);
   const effort = (env.TANDUNA_PUBLICATION_REVIEW_EFFORT?.trim() || 'medium') as AnthropicReviewEffort;
   if (!['low', 'medium', 'high'].includes(effort)) throw new Error('TANDUNA_PUBLICATION_REVIEW_EFFORT must be low, medium or high');
   const capUsd = Number(env.TANDUNA_PUBLICATION_REVIEW_MONTHLY_CAP_USD ?? '50');
-  if (!Number.isFinite(capUsd) || capUsd <= 0 || capUsd > 1000) {
-    throw new Error('TANDUNA_PUBLICATION_REVIEW_MONTHLY_CAP_USD must be a number above 0 and at most 1000');
+  if (!Number.isFinite(capUsd) || capUsd <= 0 || capUsd > PUBLICATION_REVIEW_MAX_MONTHLY_CAP_USD) {
+    throw new Error(`TANDUNA_PUBLICATION_REVIEW_MONTHLY_CAP_USD must be a number above 0 and at most ${PUBLICATION_REVIEW_MAX_MONTHLY_CAP_USD}`);
   }
   return {
     adapter: createAnthropicTaskReviewAdapter({
@@ -48,6 +51,6 @@ export function anthropicPublicationReviewFromEnv(
       timeoutMs: REVIEW_TIMEOUT_MS,
     }),
     // A retry is refused until the running attempt has certainly ended.
-    recovery: { timeoutMs: REVIEW_TIMEOUT_MS, graceMs: 10_000 },
+    recovery: { timeoutMs: 120_000, graceMs: 10_000 },
   };
 }
