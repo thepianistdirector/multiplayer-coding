@@ -70,6 +70,8 @@ The current inventory contains 47 tools. The rendered/Markdown reference derives
 | `tanduna.repositories.candidates` | Read unexpired repository choices authorized through the browser flow. |
 | `tanduna.projects.create` | Create a project atomically with an authorized repository candidate; it does not create or publish a repository. |
 | `tanduna.projects.update_story` | Replace a public campaign description, ordered story sections and related links against its exact previously read content. Requires project.configure. |
+| `tanduna.projects.add_image` | Add one PNG, JPEG or WebP image (at most 3 MiB, base64) with alt text to a project; `cover: true` makes it the first image, which discovery shows as the cover. At most 6 images. Requires project.configure. |
+| `tanduna.projects.remove_image` | Remove one project image by the id `tanduna.projects.get` lists. Requires project.configure. |
 | `tanduna.projects.join` | Join a visible project under existing membership rules. |
 | `tanduna.channels.read` | Read bounded root-message history and revisit saved checkpoints; each message ID is a thread root. |
 | `tanduna.channels.post_message` | Post to a scoped channel with a required client nonce for retry safety. |
