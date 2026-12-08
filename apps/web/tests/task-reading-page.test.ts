@@ -79,6 +79,9 @@ async function fixture() {
   }
   const published = await app.createTask('owner', project.id, fields);
   const editable = await app.createTask('owner', project.id, { ...fields, title: 'Editable task' });
+  // A task that predates publication review: live without a plan, so the planning hint does not apply.
+  const legacy = await app.createTask('owner', project.id, { ...fields, title: 'Legacy task' });
+  app.db.taskPublicationEntries.find((entry) => entry.taskId === legacy.id)!.state = 'LEGACY_UNREVIEWED';
   await preparePublicationReadFixture(app, project, [published]);
   // The native submit/review/publish rules run against synthetic observations.
   // This adapter result is local fixture data, never evidence of a real provider.
@@ -137,7 +140,7 @@ async function fixture() {
       nonce: `reading-${task.id}`,
     });
   }
-  return { app, actors, project, published, editable };
+  return { app, actors, project, published, editable, legacy };
 }
 
 describe('task reading preserves facts while scoping editing guidance', () => {
@@ -213,6 +216,19 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html).not.toContain(`/p/${data.project.slug}/tasks/${data.published.id}/edit`);
     expect(html).not.toContain('Edit instructions');
     expect(data.app.db).toEqual(before);
+  });
+
+  it('a legacy task does not tell maintainers to save planning requirements', async () => {
+    const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
+    mock.actor.mockResolvedValue(data.actors.get('owner')!);
+    const html = renderToStaticMarkup(
+      await Page({
+        params: Promise.resolve({ projectSlug: data.project.slug, taskId: data.legacy.id }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(html).toContain('Legacy task');
+    expect(html).not.toContain('tanduna.tasks.set_requirements');
   });
 
   it.each(roles)('editable task retains existing controls for %s', async (role) => {

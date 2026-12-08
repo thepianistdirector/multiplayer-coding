@@ -373,7 +373,7 @@ export default async function TaskPage({
               </dl>
             </Group>
 
-            {task.planningRequirements ? <Group id="planning-title" title="Planning requirements"><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></Group> : canMaintain && !frozen && !task.supersession ? (
+            {task.planningRequirements ? <Group id="planning-title" title="Planning requirements"><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></Group> : canMaintain && taskSummary.publication?.state === 'DRAFT' && !task.supersession && !claim && (task.status === 'BACKLOG' || task.status === 'READY') ? (
               <Group id="planning-title" title="Planning requirements">
                 <p className="td-more !mt-0">Not set. The publication review sends a plan back until each task has them.</p>
                 <p className="td-more">Your agent saves them with the MCP tool <code className={briefStyles.mono}>tanduna.tasks.set_requirements</code>.</p>
