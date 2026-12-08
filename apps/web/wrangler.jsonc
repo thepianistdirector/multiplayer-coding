@@ -32,18 +32,19 @@
     },
   ],
   "env": {
-    // tanduna.com (issue #44, P4). Deploy with `--env production`. Secrets (wrangler secret put --env production):
+    // tanduna.com (issue #44, P4). Build with `pnpm cf:build:production` (CSP and public vars are baked at build
+    // time), then deploy with `wrangler deploy --env production`. Secrets (wrangler secret put --env production):
     // APP_ENCRYPTION_KEY, AUDIT_HASH_KEY, INTERNAL_API_SECRET, LOCAL_SESSION_SECRET, GAUNTLET_RECONCILE_SECRET,
     // CLERK_SECRET_KEY, CLERK_WEBHOOK_SIGNING_SECRET, GITHUB_APP_PRIVATE_KEY, GITHUB_APP_CLIENT_SECRET,
-    // GITHUB_WEBHOOK_SECRET. vars, hyperdrive, services and triggers are not inherited, so they are repeated.
+    // GITHUB_WEBHOOK_SECRET. vars, hyperdrive, services, images and triggers are not inherited, so they are repeated.
+    // www.tanduna.com is not routed here: a Cloudflare redirect rule sends it to the apex, the only origin Clerk
+    // and the GitHub callback accept.
     "production": {
       "name": "tanduna",
       "workers_dev": false,
-      "routes": [
-        { "pattern": "tanduna.com", "custom_domain": true },
-        { "pattern": "www.tanduna.com", "custom_domain": true },
-      ],
+      "routes": [{ "pattern": "tanduna.com", "custom_domain": true }],
       "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "tanduna" }],
+      "images": { "binding": "IMAGES" },
       "triggers": { "crons": ["*/5 * * * *"] },
       "vars": {
         "APP_ENV": "production",

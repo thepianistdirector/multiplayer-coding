@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 interface WorkerEnvConfig {
   name: string;
   routes: Array<{ pattern: string; custom_domain?: boolean }>;
+  images: { binding: string };
   vars: Record<string, string>;
   hyperdrive: Array<{ binding: string; id: string }>;
   services: Array<{ binding: string; service: string }>;
@@ -54,16 +55,30 @@ describe('production Worker configuration (wrangler.jsonc env.production)', () =
     expect(() => assertProductionConfig(app, env)).not.toThrow();
   });
 
-  it('opens the live GitHub connection and can switch the Gauntlet to live', () => {
+  it('opens the live GitHub connection with the Gauntlet still on mock', () => {
     const env = productionEnv();
     const connection = githubConnectionAdapterFromEnv(env);
-    expect(pullRequestGateFromEnv(env, connection).mode).toBe(production.vars.GAUNTLET_MODE);
-    expect(pullRequestGateFromEnv({ ...env, GAUNTLET_MODE: 'live' }, connection).mode).toBe('live');
+    expect(connection.mode).toBe('live');
+    expect(pullRequestGateFromEnv(env, connection).mode).toBe('mock');
+  });
+
+  it('builds with the same public vars and Clerk mode, so the baked CSP admits Clerk', () => {
+    const scripts = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { scripts: Record<string, string> })
+      .scripts;
+    const buildEnv = Object.fromEntries(
+      [...(scripts['cf:build:production'] ?? '').matchAll(/\b([A-Z_]+)=(\S+)/g)].map((match) => [match[1], match[2]]),
+    );
+    expect(buildEnv).toEqual({
+      AUTH_MODE: production.vars.AUTH_MODE,
+      NEXT_PUBLIC_APP_URL: production.vars.NEXT_PUBLIC_APP_URL,
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: production.vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+    });
   });
 
   it('serves tanduna.com from its own Worker and database', () => {
     expect(production.name).toBe('tanduna');
-    expect(production.routes.map((route) => route.pattern)).toEqual(['tanduna.com', 'www.tanduna.com']);
+    expect(production.routes).toEqual([{ pattern: 'tanduna.com', custom_domain: true }]);
+    expect(production.images).toEqual({ binding: 'IMAGES' });
     expect(production.services).toEqual([{ binding: 'WORKER_SELF_REFERENCE', service: 'tanduna' }]);
     expect(production.triggers.crons).toHaveLength(1);
     expect(production.hyperdrive.map((h) => h.binding).sort()).toEqual(['HYPERDRIVE_APP', 'HYPERDRIVE_SERVICE']);
