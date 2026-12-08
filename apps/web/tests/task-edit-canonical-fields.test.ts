@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { initialTaskEditValues, readTaskEditValues, validateTaskEditValues } from '../lib/task-edit-form';
+
+// Packet C step 1 (issue #44, design note revisions 1–5): the web task editor sets the
+// canonical fields publication review compares with the planning requirements.
+const fields = {
+  title: 'Task', goal: 'Goal', body: 'Body', acceptanceCriteria: ['Works'],
+  allowedPaths: ['src/**'], prohibitedPaths: [], requiredCommands: ['pnpm test'],
+  repositoryId: null, baseSha: null, expectedArtifactType: null,
+} as unknown as Parameters<typeof initialTaskEditValues>[1];
+
+function form(values: Record<string, string | string[]>) {
+  const data = new FormData();
+  for (const [key, value] of Object.entries(values)) for (const item of [value].flat()) data.append(key, item);
+  return data;
+}
+const base = { expectedRevision: '1', title: 'Task', goal: 'Goal', body: 'Body', acceptanceCriteria: 'Works', allowedPaths: 'src/**' };
+
+describe('task editor canonical fields', () => {
+  it('starts from the saved canonical fields', () => {
+    const values = initialTaskEditValues(1, { ...fields, baseSha: 'a'.repeat(40), expectedArtifactType: 'pull_request' } as typeof fields);
+    expect(values).toMatchObject({ baseSha: 'a'.repeat(40), expectedArtifactType: 'pull_request', repositoryId: '' });
+  });
+
+  it('accepts a blank, 40-hex or 64-hex base commit and rejects anything else', () => {
+    for (const baseSha of ['', 'a'.repeat(40), 'b'.repeat(64)]) {
+      const result = validateTaskEditValues(readTaskEditValues(form({ ...base, baseSha })));
+      expect(result.ok).toBe(true);
+    }
+    for (const baseSha of ['abc', 'g'.repeat(40), 'a'.repeat(41)]) {
+      const result = validateTaskEditValues(readTaskEditValues(form({ ...base, baseSha })));
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.errors.map((error) => error.field)).toContain('baseSha');
+    }
+  });
+
+  it('maps blank canonical inputs to null, never to empty strings', () => {
+    const result = validateTaskEditValues(readTaskEditValues(form({ ...base, baseSha: '', repositoryId: '', expectedArtifactType: '' })));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.fields).toMatchObject({ baseSha: null, repositoryId: null, expectedArtifactType: null });
+  });
+});
