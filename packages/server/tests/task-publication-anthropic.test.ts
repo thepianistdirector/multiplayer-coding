@@ -180,13 +180,12 @@ describe('Anthropic publication review adapter', () => {
       }),
       settle: vi.fn(async (id: string, microUsd: number) => { settled.push({ id, microUsd }); }),
     };
-    let request!: TaskPublicationReviewRequest;
+    const request = await createTaskPublicationReviewRequest('review-1', snapshot());
     const fetch = vi.fn(async () => json(200, message({ content: [{ type: 'text', text: verdict(request) }] }))) as unknown as typeof globalThis.fetch;
     const adapter = createAnthropicTaskReviewAdapter({
       apiKey: 'test-key', model: 'claude-opus-5-5', effort: 'medium', maxOutputTokens: 16_000,
       pricing, budget, fetch, now: () => clock, timeoutMs: 5_000,
     });
-    request = await createTaskPublicationReviewRequest('review-1', snapshot());
     const result = await adapter.review(request, { onRunning: async () => {} });
     expect(result).toMatchObject({ status: 'PASSED' });
     expect(reserved).toEqual([Date.UTC(2026, 11, 31, 23, 59, 59, 900), Date.UTC(2027, 0, 1, 0, 0, 0, 100)]);
