@@ -602,6 +602,13 @@
 .steer {
   background: var(--bg-rail);
 }
+.stack {
+  display: grid;
+  gap: clamp(28px, 4vw, 48px);
+}
+.stack .splitCopy {
+  max-width: 760px;
+}
 .split {
   display: grid;
   gap: clamp(32px, 5vw, 72px);
@@ -664,12 +671,6 @@
   font-size: 13px;
   font-weight: 600;
 }
-.gateList li:nth-child(n + 2)::before {
-  content: '→';
-  margin-right: 8px;
-  margin-left: -4px;
-  color: var(--text-muted);
-}
 .verdicts {
   position: relative;
   display: grid;
@@ -693,10 +694,10 @@
   background: repeating-linear-gradient(-45deg, #fff, #fff 10px, #fbf7f3 10px, #fbf7f3 20px);
 }
 .verdict:nth-child(1) {
-  transform: rotate(-0.6deg);
+  transform: rotate(-0.4deg);
 }
 .verdict:nth-child(2) {
-  transform: rotate(0.5deg);
+  transform: rotate(0.3deg);
 }
 .verdictHead {
   display: flex;
@@ -886,7 +887,7 @@
     padding-bottom: 0;
   }
   .stations:has(details[open]) {
-    padding-bottom: 150px;
+    padding-bottom: 140px;
   }
   .stations::before {
     content: '';
@@ -905,8 +906,21 @@
     padding: 0 6px 6px;
     text-align: center;
   }
+  .stationSummary {
+    position: relative;
+    grid-template-rows: 60px auto 2.7em auto;
+  }
   .stationDot {
     margin-bottom: 6px;
+  }
+  .stationLine {
+    align-self: start;
+  }
+  .stationSummary > :global(.td-tag) {
+    position: absolute;
+    top: -10px;
+    left: calc(50% + 20px);
+    z-index: 2;
   }
   .stationToggle {
     margin-top: 4px;
@@ -915,7 +929,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: calc(100% - 128px);
+    top: calc(100% - 118px);
     min-height: 104px;
     padding: 22px 28px;
     border: 2px solid var(--ink);
@@ -1100,6 +1114,14 @@
   overflow-x: auto;
   white-space: pre;
   box-shadow: 0 6px 0 var(--cobalt);
+}
+@media (max-width: 640px) {
+  .term {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    padding: 16px;
+  }
 }
 .termDim {
   color: #8a90b8;

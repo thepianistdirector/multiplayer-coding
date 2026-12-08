@@ -144,15 +144,14 @@ export function LandingPresentation({
 
         <AudienceSwitch />
 
-        <section className={styles.projects} aria-labelledby={lead ? 'featured-title' : 'projects-title'}>
+        <section className={styles.projects} aria-labelledby="projects-title">
           <div className="td-wrap">
             <div className={styles.sectionHead}>
-              <p className={styles.eyebrow}>{state === 'example' && lead ? 'Example projects' : 'Projects'}</p>
-              {lead ? null : (
-                <h2 id="projects-title" className={styles.h2}>
-                  The first roadmaps are on their way
-                </h2>
-              )}
+              <p className={styles.eyebrow}>Projects</p>
+              <h2 id="projects-title" className={styles.h2}>
+                {!lead ? 'The first roadmaps are on their way' : state === 'example' ? 'What a project looks like' : 'Roadmaps getting ready'}
+              </h2>
+              {lead && state === 'example' ? <p className={styles.sectionLede}>Example projects, so you can see the shape of a campaign before real ones open.</p> : null}
             </div>
             {lead ? <FeaturedCampaign campaign={lead} /> : <EmptyProjects signedIn={viewer !== null} />}
             {rest.length > 0 ? (
@@ -177,7 +176,7 @@ export function LandingPresentation({
         </section>
 
         <section className={styles.steer} aria-labelledby="steer-title">
-          <div className={`td-wrap ${styles.split}`}>
+          <div className={`td-wrap ${presentation ? styles.stack : styles.split}`}>
             <div className={styles.splitCopy}>
               <p className={styles.eyebrow}>Steering</p>
               <h2 id="steer-title" className={styles.h2}>
@@ -266,9 +265,9 @@ export function LandingPresentation({
               <p className={styles.sectionLede}>Merged work stays on your public profile, checked against GitHub. Every stamp links to the pull request behind it.</p>
             </div>
             <div className={styles.passport} aria-hidden="true">
-              <PassportStamp label="MERGED · QUEST ·" mark="×1" tone="cobalt" />
-              <PassportStamp label="GAUNTLET · PASSED ·" mark="5/5" tone="stamp" />
-              <PassportStamp label="REVIEWED · ACCEPTED ·" mark="✓" tone="ink" />
+              <PassportStamp label="MERGED · QUEST · MERGED · QUEST ·" mark="×1" tone="cobalt" />
+              <PassportStamp label="GAUNTLET · PASSED · GAUNTLET · PASSED ·" mark="5/5" tone="stamp" />
+              <PassportStamp label="REVIEWED · ACCEPTED · REVIEWED ·" mark="✓" tone="ink" />
             </div>
           </div>
         </section>
@@ -459,8 +458,10 @@ function PassportStamp({ label, mark, tone }: { label: string; mark: string; ton
       </defs>
       <circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" strokeWidth="4" />
       <circle cx="60" cy="60" r="31" fill="currentColor" />
-      <text fontSize="11.5" fontWeight="800" fill="currentColor" letterSpacing="1">
-        <textPath href={`#${id}`}>{`${label} ${label}`}</textPath>
+      <text fontSize="11" fontWeight="800" fill="currentColor">
+        <textPath href={`#${id}`} textLength="259" lengthAdjust="spacing">
+          {label}
+        </textPath>
       </text>
       <text x="60" y="68" textAnchor="middle" fontSize="22" fontWeight="800" fill="#fff">
         {mark}
