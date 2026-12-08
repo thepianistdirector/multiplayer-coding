@@ -761,7 +761,12 @@ async function resolveSupabaseIdentity(
       if (identity.provider === 'clerk') {
         // Held to commit: a Clerk deletion either committed first (refused here) or waits for this
         // account and then ends its sessions. Covers sessionless (MCP) resolution too.
-        await tx.query('SELECT claim_external_user($1, $2)', ['clerk', identity.subject]);
+        await tx.query('SELECT claim_external_user($1, $2)', ['clerk', identity.subject]).catch((error: unknown) => {
+          if ((error as { code?: unknown })?.code === '28000') {
+            throw new DomainError('UNAUTHORIZED', 'The Clerk user has ended');
+          }
+          throw error;
+        });
       }
       let user = await lookupAuthUserById(tx, userId);
       const emailOwner = await lookupAuthUserByEmailCi(tx, email);
@@ -785,12 +790,7 @@ async function resolveSupabaseIdentity(
 
       return { user, isNewUser, decidedAt };
     }),
-  ).catch((error: unknown) => {
-    if ((error as { code?: unknown })?.code === '28000') {
-      throw new DomainError('UNAUTHORIZED', 'The Clerk user has ended');
-    }
-    throw error;
-  });
+  );
   try {
     await grantPersonalFree(ctx, completed.user.id);
   } catch {
