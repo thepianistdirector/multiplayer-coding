@@ -70,7 +70,7 @@ The current inventory contains 47 tools. The rendered/Markdown reference derives
 | `tanduna.repositories.candidates` | Read unexpired repository choices authorized through the browser flow. |
 | `tanduna.projects.create` | Create a project atomically with an authorized repository candidate; it does not create or publish a repository. |
 | `tanduna.projects.update_story` | Replace a public campaign description, ordered story sections and related links against its exact previously read content. Requires project.configure. |
-| `tanduna.projects.add_image` | Add one PNG, JPEG or WebP image (at most 3 MiB, base64) with alt text to a project; `cover: true` makes it the first image, which discovery shows as the cover. At most 6 images. Requires project.configure. |
+| `tanduna.projects.add_image` | Add one PNG, JPEG or WebP image (at most 3 MiB) with alt text, from `imageUrl` (a file in the project's connected public GitHub repository, downloaded by Tanduna) or `imageBase64`, to a project; `cover: true` makes it the first image, which discovery shows as the cover. At most 6 images. Requires project.configure. |
 | `tanduna.projects.update_roadmap` | Save the project's long-term roadmap for people: vision, horizons and quarters. Pass `roadmap.updatedAt` from `tanduna.projects.get` as `expectedUpdatedAt`. Requires project.configure. |
 | `tanduna.projects.remove_image` | Remove one project image by the id `tanduna.projects.get` lists. Requires project.configure. |
 | `tanduna.projects.join` | Join a visible project under existing membership rules. |

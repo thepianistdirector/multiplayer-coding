@@ -791,27 +791,34 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.add_image',
       title: 'Add an image to a project',
-      description: 'Maintainers add one image to a project they can configure: a PNG, JPEG or WebP of at most 3 MiB, sent as base64, with alt text that describes it. cover true puts it first (position 0, the cover shown in Explore and on the landing); otherwise it goes last. A project holds at most 6 images (8 MiB in total). Use illustrative images only: no real people, logos or text baked in. Read tanduna.projects.get afterwards to see the saved order.',
+      description: 'Maintainers add one image to a project they can configure: a PNG, JPEG or WebP of at most 3 MiB, with alt text that describes it. Send exactly one of imageUrl (preferred: a file in this project\'s connected public GitHub repository, as https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path> or https://github.com/<owner>/<repo>/blob/<ref>/<path>; Tanduna downloads it) or imageBase64 (the bytes, base64-encoded). cover true puts it first (position 0, the cover shown in Explore and on the landing); otherwise it goes last. A project holds at most 6 images (8 MiB in total). Use illustrative images only: no real people, logos or text baked in. Read tanduna.projects.get afterwards to see the saved order.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
-        imageBase64: { type: 'string', description: 'The image bytes, base64-encoded (no data: prefix).', maxLength: PROJECT_IMAGE_BASE64_LIMIT },
+        imageUrl: { type: 'string', description: 'A file in the project\'s connected GitHub repository (raw.githubusercontent.com or github.com blob/raw URL).', maxLength: 2000 },
+        imageBase64: { type: 'string', description: 'The image bytes, base64-encoded (no data: prefix). Use imageUrl instead when the image is in the repository.', maxLength: PROJECT_IMAGE_BASE64_LIMIT },
         contentType: { type: 'string', enum: ['image/png', 'image/jpeg', 'image/webp'] },
         altText: { type: 'string', description: 'What the image shows, for people who cannot see it.', minLength: 1, maxLength: 300 },
         caption: { type: 'string', description: 'Optional caption shown with the image.', maxLength: 500 },
         cover: { type: 'boolean', description: 'true makes this the cover (first image).' },
-      }, ['projectSlug', 'imageBase64', 'contentType', 'altText']),
+      }, ['projectSlug', 'contentType', 'altText']),
       annotations: writeAnnotations(),
     },
     mutates: true,
     async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'imageBase64', 'contentType', 'altText', 'caption', 'cover']);
+      const input = record(value); exactKeys(input, ['projectSlug', 'imageUrl', 'imageBase64', 'contentType', 'altText', 'caption', 'cover']);
       const slug = text(input.projectSlug, 'projectSlug', 200);
       const contentType = enumValue(input.contentType, 'contentType', ['image/png', 'image/jpeg', 'image/webp'] as const);
       // Length and character limits (in code points) are the media service's; the tool only requires real alt text.
       if (typeof input.altText !== 'string' || input.altText.trim().length === 0) throw new ToolInputError('altText must describe the image');
       if (input.caption !== undefined && typeof input.caption !== 'string') throw new ToolInputError('caption must be a string');
       if (input.cover !== undefined && typeof input.cover !== 'boolean') throw new ToolInputError('cover must be a boolean');
-      const bytes = decodeImageBase64(input.imageBase64);
+      if ((input.imageUrl === undefined) === (input.imageBase64 === undefined)) throw new ToolInputError('Send exactly one of imageUrl or imageBase64');
+      let bytes: Uint8Array;
+      if (input.imageUrl !== undefined) {
+        // Only the project's own public repository is fetched, so a refused caller learns nothing new.
+        const connection = await app.getProjectRepositoryConnection(slug, actorId);
+        bytes = await fetchRepositoryImage(input.imageUrl, connection?.fullName ?? null);
+      } else bytes = decodeImageBase64(input.imageBase64);
       const current = await app.listProjectMedia(slug, actorId);
       const staged = await app.createStagedProjectMedia(actorId, { uploadKey: crypto.randomUUID(), bytes, contentType, altText: input.altText, caption: input.caption ?? '', isReference: false });
       const added = selection(staged);
@@ -1401,6 +1408,57 @@ tools.push(...projectNeedsMcpTools);
 const byName = new Map(tools.map((tool) => [tool.definition.name, tool]));
 
 export const TANDUNA_MCP_TOOLS: readonly McpToolDefinition[] = tools.map((tool) => tool.definition);
+
+const PROJECT_IMAGE_BYTE_LIMIT = 3 * 1024 * 1024;
+
+/**
+ * Download one image from the project's own connected GitHub repository. Only raw.githubusercontent.com
+ * (or a github.com blob/raw link rewritten to it) under that owner/repo is fetched: no other host, no
+ * credentials, query, port or redirect, at most 3 MiB, 15 s. The media service then checks the bytes.
+ */
+export async function fetchRepositoryImage(value: unknown, repositoryFullName: string | null): Promise<Uint8Array> {
+  if (typeof value !== 'string' || value.length === 0 || value.length > 2000) throw new ToolInputError('imageUrl must be a GitHub file URL');
+  if (!repositoryFullName) throw new ToolInputError('imageUrl needs a connected GitHub repository; use imageBase64 instead');
+  let url: URL;
+  try { url = new URL(value); } catch { throw new ToolInputError('imageUrl is not a valid URL'); }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) throw new ToolInputError('imageUrl must be a plain https GitHub file URL');
+  const parts = url.pathname.split('/').filter((part) => part.length > 0);
+  let owner: string | undefined, repo: string | undefined, rest: string[];
+  if (url.hostname === 'raw.githubusercontent.com') [owner, repo, ...rest] = parts;
+  else if (url.hostname === 'github.com' && (parts[2] === 'blob' || parts[2] === 'raw')) { [owner, repo] = parts; rest = parts.slice(3); }
+  else throw new ToolInputError('imageUrl must be on raw.githubusercontent.com or a github.com blob/raw link');
+  if (!owner || !repo || rest.length < 2 || rest.some((part) => part === '.' || part === '..' || decodeURIComponent(part).includes('/')))
+    throw new ToolInputError('imageUrl must name a file: <owner>/<repo>/<ref>/<path>');
+  if (`${owner}/${repo}`.toLowerCase() !== repositoryFullName.toLowerCase())
+    throw new ToolInputError(`imageUrl must be in this project's repository (${repositoryFullName})`);
+  const target = `https://raw.githubusercontent.com/${owner}/${repo}/${rest.join('/')}`;
+  let response: Response;
+  try {
+    response = await fetch(target, { redirect: 'error', signal: AbortSignal.timeout(15_000), headers: { accept: 'image/*' } });
+  } catch {
+    throw new ToolInputError('Could not download imageUrl (the repository must be public and the file must exist)');
+  }
+  if (response.status !== 200 || !response.body) throw new ToolInputError(`Could not download imageUrl (HTTP ${response.status}); the repository must be public and the file must exist`);
+  const declared = Number(response.headers.get('content-length') ?? '0');
+  if (declared > PROJECT_IMAGE_BYTE_LIMIT) throw new ToolInputError('The image is larger than 3 MiB. Compress or resize it.');
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value: chunk } = await reader.read();
+    if (done) break;
+    size += chunk.byteLength;
+    if (size > PROJECT_IMAGE_BYTE_LIMIT) {
+      await reader.cancel().catch(() => undefined);
+      throw new ToolInputError('The image is larger than 3 MiB. Compress or resize it.');
+    }
+    chunks.push(chunk);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes;
+}
 
 function decodeImageBase64(value: unknown): Uint8Array {
   if (typeof value !== 'string' || value.length === 0) throw new ToolInputError('imageBase64 must be a nonempty base64 string');
