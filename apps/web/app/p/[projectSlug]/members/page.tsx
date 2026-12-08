@@ -16,7 +16,8 @@ function MemberRows({ members, viewerId }: { members: MemberSummary[]; viewerId:
       {members.map((member) => (
         <li key={member.userId} className="td-row">
           <Avatar name={member.displayName} />
-          <div className="td-row-main">
+          {/* One name and a short tag: keep the tag beside the name on small screens. */}
+          <div className="td-row-main basis-0">
             <p className="td-row-title m-0">
               {member.displayName}
               {member.userId === viewerId ? <span className="ml-2 text-[12px] font-normal text-[var(--text-muted)]">you</span> : null}
