@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { AgentSetupButton } from './AgentSetupButton';
 import { ProjectScene, projectArt } from './DiscoveryCampaigns';
 import { DiscoveryProjectCover } from './DiscoveryProjectCover';
@@ -23,7 +24,8 @@ function savedCover(campaign: LandingCampaign): ProjectMedia | null {
 
 /**
  * The public landing (Ticket & Stamp, rethink 2026-12-06): the war-on-slop hero,
- * the route every contribution takes, the featured project and the grid, the
+ * what Tanduna gives contributors and maintainers, the route every contribution
+ * takes (each station opens to a short explanation), the featured project and the grid, the
  * inference-only ways to back a project, how members steer, and the door for
  * maintainers. Every figure comes from saved rows; every link comes from the
  * project it sits in. Stations and backer forms that are not live carry "Soon".
@@ -80,20 +82,27 @@ export function LandingPresentation({
           </div>
         </section>
 
+        <AudienceSwitch />
+
         <section className={styles.route} aria-labelledby="route-title">
           <div className="td-wrap">
             <h2 id="route-title" className={styles.routeTitle}>
-              One route in. No side doors.
+              From roadmap to merged work
             </h2>
             <ol className={styles.stations}>
               {ROUTE.map((station, index) => (
                 <li key={station.name} className={styles.station} data-gate={station.gate ? 'true' : undefined}>
-                  <span className={styles.stationDot} aria-hidden="true">
-                    {index + 1}
-                  </span>
-                  <span className={styles.stationName}>{station.name}</span>
-                  <span className={styles.stationLine}>{station.line}</span>
-                  {station.live ? null : <Tag tone="info">Soon</Tag>}
+                  <details className={styles.stationDetails}>
+                    <summary className={styles.stationSummary}>
+                      <span className={styles.stationDot} aria-hidden="true">
+                        {index + 1}
+                      </span>
+                      <span className={styles.stationName}>{station.name}</span>
+                      <span className={styles.stationLine}>{station.line}</span>
+                      {station.live ? null : <Tag tone="info">Soon</Tag>}
+                    </summary>
+                    <p className={styles.stationMore}>{station.more}</p>
+                  </details>
                 </li>
               ))}
             </ol>
@@ -152,7 +161,7 @@ export function LandingPresentation({
           <div className="td-wrap">
             <div className="td-band-head">
               <h2 id="how-title" className="td-h2">
-                Back a project with inference. Never with money.
+                Back a project with inference.
               </h2>
               <p className="td-band-lede">Your machine, your login, their roadmap. Tanduna never sees your AI credentials.</p>
             </div>
@@ -293,16 +302,142 @@ function coverLinkA11y(media: ProjectMedia | null): { 'aria-hidden'?: 'true'; ta
   return media ? { tabIndex: -1 } : { 'aria-hidden': 'true', tabIndex: -1 };
 }
 
-/** The route every contribution takes. `live` says whether the product does this today. */
-const ROUTE: { name: string; line: string; live: boolean; gate?: boolean }[] = [
-  { name: 'Roadmap', line: 'The maintainer sets the plan', live: true },
-  { name: 'Quest', line: 'Goal, criteria, proof', live: true },
-  { name: 'Claim', line: 'One builder, no double work', live: true },
-  { name: 'Run', line: 'Your agent, your machine', live: true },
-  { name: 'Gauntlet', line: 'Where slop dies', live: true, gate: true },
-  { name: 'Review', line: 'A human says yes', live: true },
-  { name: 'Record', line: 'Merged work you can’t fake', live: false },
+/**
+ * The route every contribution takes. `live` says whether the product does this today;
+ * `more` is what the station opens to (three sentences at most).
+ */
+const ROUTE: { name: string; line: string; more: string; live: boolean; gate?: boolean }[] = [
+  {
+    name: 'Roadmap',
+    line: 'The maintainer sets the plan',
+    more: 'Maintainers publish what they want built, in their order. Members vote on open options and the maintainer records the decision.',
+    live: true,
+  },
+  {
+    name: 'Quest',
+    line: 'Goal, criteria, proof',
+    more: 'Each quest states the goal, the acceptance criteria and how to prove it works. It also sets the fence: the files a change may touch.',
+    live: true,
+  },
+  {
+    name: 'Claim',
+    line: 'One builder, no double work',
+    more: 'You claim a quest before you build it. Everyone else sees it is taken, so two people never build the same thing.',
+    live: true,
+  },
+  {
+    name: 'Run',
+    line: 'Your agent, your machine',
+    more: 'Codex or Claude Code builds it on your computer with your own login. Your agent reads the quest through Tanduna, which never sees your AI credentials.',
+    live: true,
+  },
+  {
+    name: 'Gauntlet',
+    line: 'Where slop dies',
+    more: 'Every pull request is checked automatically: linked to a quest, opened by whoever claimed it, inside the fence, under the size limit, with CI green. The verdict and its reason show on GitHub and on Tanduna before a maintainer spends time on it.',
+    live: true,
+    gate: true,
+  },
+  {
+    name: 'Review',
+    line: 'A human says yes',
+    more: 'A maintainer reads the change and decides on GitHub. Tanduna never merges anything.',
+    live: true,
+  },
+  {
+    name: 'Record',
+    line: 'Merged work you can’t fake',
+    more: 'Merged work stays on your public profile, checked against GitHub.',
+    live: false,
+  },
 ];
+
+/** Who Tanduna is for. Contributors first; every line describes something the product does today. */
+const AUDIENCES = [
+  {
+    id: 'contributors',
+    tab: 'I want to contribute',
+    title: 'Help open source with work that gets merged.',
+    points: [
+      'Pick real work: quests come from the project’s own roadmap, with clear acceptance criteria.',
+      'Build with the agent you already use, on your machine, with your own login.',
+      'Claim first, so nobody else is building the same thing.',
+      'The Gauntlet tells you what to fix before a maintainer looks.',
+      'Joining, following and voting are free.',
+    ],
+    cta: { href: '/quests', label: 'Find a quest' },
+  },
+  {
+    id: 'maintainers',
+    tab: 'I maintain a project',
+    title: 'Get help on your roadmap, not random pull requests.',
+    points: [
+      'Turn your roadmap into quests with criteria and a fence.',
+      'The Gauntlet checks every pull request first and posts the reason when one does not fit.',
+      'Members vote on open options; you record the decision.',
+      'Contributors bring their own agents and inference.',
+    ],
+    cta: { href: '/start', label: 'Publish your roadmap' },
+  },
+] as const;
+
+/** Two tabs that show what Tanduna gives contributors and maintainers. */
+function AudienceSwitch() {
+  const [active, setActive] = useState<(typeof AUDIENCES)[number]['id']>('contributors');
+  return (
+    <section className={styles.audience} aria-labelledby="audience-title">
+      <div className="td-wrap">
+        <h2 id="audience-title" className={styles.routeTitle}>
+          What you get on Tanduna
+        </h2>
+        <div role="tablist" aria-labelledby="audience-title" className={styles.audienceTabs}>
+          {AUDIENCES.map((audience) => (
+            <button
+              key={audience.id}
+              type="button"
+              role="tab"
+              id={`audience-tab-${audience.id}`}
+              aria-selected={active === audience.id}
+              aria-controls={`audience-panel-${audience.id}`}
+              tabIndex={active === audience.id ? 0 : -1}
+              className={styles.audienceTab}
+              onClick={() => setActive(audience.id)}
+              onKeyDown={(event) => {
+                if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                const next = AUDIENCES.find((other) => other.id !== audience.id);
+                if (!next) return;
+                setActive(next.id);
+                document.getElementById(`audience-tab-${next.id}`)?.focus();
+              }}
+            >
+              {audience.tab}
+            </button>
+          ))}
+        </div>
+        {AUDIENCES.map((audience) => (
+          <div
+            key={audience.id}
+            role="tabpanel"
+            id={`audience-panel-${audience.id}`}
+            aria-labelledby={`audience-tab-${audience.id}`}
+            hidden={active !== audience.id}
+            className={styles.audiencePanel}
+          >
+            <h3 className={styles.audienceTitle}>{audience.title}</h3>
+            <ul className={styles.audiencePoints}>
+              {audience.points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+            <Link href={audience.cta.href} className="td-btn td-btn-lg">
+              {audience.cta.label}
+            </Link>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /** A quest ticket from the lead project's plan, stamped; a labeled example when no project has a planned quest. */
 function HeroTicket({ project, quest, href }: { project: string | null; quest: string | null; href: string }) {
