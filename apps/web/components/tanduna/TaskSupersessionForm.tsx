@@ -179,6 +179,9 @@ export function TaskSupersessionForm({
               </div>
             </details>
           ) : null}
+          {/* Hidden, not removed, while the task is ineligible: the browser keeps the chosen plan and the
+              typed reason, and they return as they were if a reload finds the task eligible again. */}
+          <div hidden={!task.eligible}>
           <form
             ref={form}
             action={formAction}
@@ -318,6 +321,7 @@ export function TaskSupersessionForm({
               </div>
             </fieldset>
           </form>
+          </div>
           <div className="mt-6 border-t border-[var(--border-subtle)] pt-4">
             <button
               type="button"

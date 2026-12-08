@@ -245,6 +245,23 @@ describe('ordinary planning task supersession form', () => {
     expect(html).not.toContain('checked=""');
     expect(html).toContain('name="expected"');
   });
+  it('hides the form of an ineligible task without removing it, and keeps reload in view', () => {
+    const render = (eligible: boolean) =>
+      renderToStaticMarkup(
+        React.createElement(TaskSupersessionForm, {
+          slug: 'fixture',
+          initialTask: { ...supersessionTaskView(task, publication), eligible },
+          initialPlans: { plans: [], nextCursor: null, reset: false },
+          actions: { submit: vi.fn(), list: vi.fn(), reload: vi.fn() },
+        }),
+      );
+    const ineligible = render(false);
+    expect(ineligible).toContain('This saved task is no longer eligible.');
+    expect(ineligible).toMatch(/<div hidden="">\s*<form/);
+    expect(ineligible).toContain('name="reason"');
+    expect(ineligible.split('</form>')[1]).toContain('Reload saved task');
+    expect(render(true)).not.toContain('hidden=""');
+  });
   it('shows recorded replacement reason actor UTC and preserved unreviewed instructions', () => {
     const html = renderToStaticMarkup(
       React.createElement(TaskSupersessionNotice, { slug: 'fixture', supersession: sup }),
