@@ -1,4 +1,5 @@
 import { TaskPlanningRequirementsView } from '../../../../../components/tanduna/TaskPlanningRequirementsView';
+import { RepositoryName } from '../../../../../components/tanduna/RepositoryName';
 import { taskWorkStatus } from '../../../../../lib/task-work-status';
 import { legacyTaskCanBeSuperseded } from '../../../../../lib/task-supersession-form';
 import { TaskSupersessionNotice } from '../../../../../components/tanduna/TaskSupersessionNotice';
@@ -153,7 +154,10 @@ export default async function TaskPage({
     const prerequisites = await loadTaskPrerequisites(app, project.slug, taskSummary.publication?.dependsOnTaskIds ?? [], viewerId);
     return { taskSummary, prerequisites };
   })();
-  const [questionSection, { taskSummary, prerequisites }] = await Promise.all([questionSectionRead, summaryRead]);
+  // Names the task's repository; an unreadable connection only falls back to the saved ID.
+  const connectionRead = app.getProjectRepositoryConnection(projectSlug, viewerId).catch(() => null);
+  const [questionSection, { taskSummary, prerequisites }, connection] = await Promise.all([questionSectionRead, summaryRead, connectionRead]);
+  const repositoryLink = connection && task.fields.repositoryId === connection.id ? { id: connection.id, fullName: connection.fullName, htmlUrl: connection.htmlUrl } : null;
   const frozen = taskPublicationFrozen(taskSummary.publication);
   // Frozen editing notice only: effective task.create through the native capability
   // union (project role plus organization OWNER/ADMIN), so an org admin who is not an
@@ -349,7 +353,11 @@ export default async function TaskPage({
             <Group id="repository-title" title="Repository">
               <dl className="td-rules">
                 <Fact label="Repository" empty={fields.repositoryId === null}>
-                  {fields.repositoryId === null ? NOT_CONFIGURED : <code className={briefStyles.mono}>{fields.repositoryId}</code>}
+                  {fields.repositoryId === null ? NOT_CONFIGURED : repositoryLink ? (
+                    <a href={repositoryLink.htmlUrl} className="td-link break-words" title={repositoryLink.id}>
+                      <RepositoryName fullName={repositoryLink.fullName} />
+                    </a>
+                  ) : <code className={briefStyles.mono}>{fields.repositoryId}</code>}
                 </Fact>
                 <Fact label="Base commit" empty={fields.baseSha === null}>
                   {fields.baseSha === null ? NOT_CONFIGURED : <code className={briefStyles.mono}>{fields.baseSha}</code>}
@@ -373,7 +381,7 @@ export default async function TaskPage({
               </dl>
             </Group>
 
-            {task.planningRequirements ? <Group id="planning-title" title="Planning requirements"><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></Group> : canMaintain && taskSummary.publication?.state === 'DRAFT' && !task.supersession && !claim && (task.status === 'BACKLOG' || task.status === 'READY') ? (
+            {task.planningRequirements ? <Group id="planning-title" title="Planning requirements"><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} connection={repositoryLink} /></Group> : canMaintain && taskSummary.publication?.state === 'DRAFT' && !task.supersession && !claim && (task.status === 'BACKLOG' || task.status === 'READY') ? (
               <Group id="planning-title" title="Planning requirements">
                 <p className="td-more !mt-0">Not set. The publication review sends a plan back until each task has them.</p>
                 <p className="td-more">Your agent saves them with the MCP tool <code className={briefStyles.mono}>tanduna.tasks.set_requirements</code>.</p>
