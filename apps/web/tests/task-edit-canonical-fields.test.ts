@@ -19,7 +19,8 @@ const base = { expectedRevision: '1', title: 'Task', goal: 'Goal', body: 'Body',
 describe('task editor canonical fields', () => {
   it('starts from the saved canonical fields', () => {
     const values = initialTaskEditValues(1, { ...fields, baseSha: 'a'.repeat(40), expectedArtifactType: 'pull_request' } as typeof fields);
-    expect(values).toMatchObject({ baseSha: 'a'.repeat(40), expectedArtifactType: 'pull_request', repositoryId: '' });
+    expect(values).toMatchObject({ baseSha: 'a'.repeat(40), expectedArtifactType: 'pull_request' });
+    expect('repositoryId' in values).toBe(false);
   });
 
   it('accepts a blank, 40-hex or 64-hex base commit and rejects anything else', () => {
@@ -35,13 +36,25 @@ describe('task editor canonical fields', () => {
   });
 
   it('maps blank canonical inputs to null, never to empty strings', () => {
-    const result = validateTaskEditValues(readTaskEditValues(form({ ...base, baseSha: '', repositoryId: '', expectedArtifactType: '' })));
+    const result = validateTaskEditValues(readTaskEditValues(form({ ...base, baseSha: '', expectedArtifactType: '' })));
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.fields).toMatchObject({ baseSha: null, repositoryId: null, expectedArtifactType: null });
+    if (result.ok) expect(result.fields).toMatchObject({ baseSha: null, expectedArtifactType: null });
   });
   it('keeps the saved canonical fields when the form does not submit them', () => {
     const result = validateTaskEditValues(readTaskEditValues(form(base)));
     expect(result.ok).toBe(true);
     if (result.ok) for (const key of ['repositoryId', 'baseSha', 'expectedArtifactType']) expect(key in result.fields).toBe(false);
+  });
+
+  it('never takes the repository from the form, even when a request sends one', () => {
+    const result = validateTaskEditValues(readTaskEditValues(form({ ...base, repositoryId: 'repo-of-another-project' })));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect('repositoryId' in result.fields).toBe(false);
+  });
+
+  it('limits the deliverable kind to what planning requirements accept', () => {
+    const result = validateTaskEditValues(readTaskEditValues(form({ ...base, expectedArtifactType: 'x'.repeat(161) })));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.map((error) => error.field)).toContain('expectedArtifactType');
   });
 });
