@@ -44,6 +44,7 @@ export interface FrozenReviewDisplay {
   summary: string;
   findings: TaskPlanDisplayFinding[];
   limitations: string[];
+  selfReviewModel?: string | null;
 }
 
 /*
@@ -57,6 +58,7 @@ export interface FrozenReviewDisplay {
 /** Review summary, findings labelled with frozen task titles, and limitations. */
 export function FrozenReviewText({ review, titleOf }: { review: FrozenReviewDisplay | null; titleOf: (taskId: string) => string }) {
   return <>
+    {review?.selfReviewModel ? <p className="text-sm">Self-review: the maintainer who submitted this plan ran this review with their own agent ({review.selfReviewModel}, as reported). Tanduna did not run or observe it.</p> : null}
     {review?.summary ? <p className="text-sm">Review summary: {review?.summary}</p> : null}
     {review?.findings?.length ? <div className="text-sm"><h3 className="font-medium">Review findings</h3><Values values={review?.findings.map((finding) => `${finding.severity === 'blocking' ? 'Required change' : 'Suggestion'}${finding.taskId ? ` · ${titleOf(finding.taskId)}` : ''}: ${finding.detail}`)} /></div> : null}
     {review?.limitations?.length ? <div className="text-sm"><h3 className="font-medium">Review limitations</h3><Values values={review?.limitations} /></div> : null}

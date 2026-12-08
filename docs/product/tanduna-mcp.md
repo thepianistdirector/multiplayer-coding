@@ -96,7 +96,9 @@ The current inventory contains 47 tools. The rendered/Markdown reference derives
 | `tanduna.task_plans.submit_draft` | Freeze the exact saved revision with the person's agreement and queue textual review. Submission does not publish the tasks. |
 | `tanduna.task_plans.list_published` | Read a bounded page of published plans with their frozen waves and tasks. |
 | `tanduna.task_publications.get` | Read a submitted plan's saved review status, findings and publication state. |
-| `tanduna.task_publications.review` | Start the textual review of a submitted plan, with the person's agreement; it does not vote, approve or publish. |
+| `tanduna.task_publications.review` | Start Tanduna's own paid review where the operator has turned it on; otherwise it reports that review is not activated. |
+| `tanduna.task_publications.review_brief` | For the maintainer who submitted a plan: the fixed review instructions, the frozen plan and the output schema, for their own agent to run. |
+| `tanduna.task_publications.submit_review` | Record the verdict the submitting maintainer's agent produced, once; the plan is shown as self-reviewed with the reported model. |
 | `tanduna.proposals.decide` | Record the maintainer's approval of one poll option, or a decline, with the person's agreement; approving a plan's linked option publishes it once its review passed. |
 | `tanduna.tasks.get_gauntlet` | Read a quest's Gauntlet rules and recent pull request verdicts. |
 | `tanduna.tasks.set_gauntlet` | Set or reset a quest's Gauntlet size class and changed-line budget. |

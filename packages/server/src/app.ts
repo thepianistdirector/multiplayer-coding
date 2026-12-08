@@ -48,6 +48,7 @@ import {
   prepareFileProjectCreation,
   type CreateProjectFields,
 } from './project-create.js';
+import * as maintainerReview from './task-publication-maintainer-review.js';
 import * as taskPublications from './task-publications.js';
 import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublicationReviewRecovery } from './task-publication-types.js';
 import type { TaskPublicationReviewAdapter } from './task-publication-review.js';
@@ -1266,6 +1267,14 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED') {
     return taskPublications.reviewTaskPublication(this, userId, publicationId, undefined, expectedReviewStatus);
+  }
+
+  getMaintainerReviewBrief(actorId: string, projectSlug: string, publicationId: string) {
+    return maintainerReview.getMaintainerReviewBrief(this, actorId, projectSlug, publicationId);
+  }
+
+  submitMaintainerReview(actorId: string, projectSlug: string, publicationId: string, input: maintainerReview.SubmitMaintainerReviewInput) {
+    return maintainerReview.submitMaintainerReview(this, actorId, projectSlug, publicationId, input);
   }
 
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null) {

@@ -49,7 +49,7 @@ describe('ordinary published task plan listing', () => {
       for (const item of app.db.taskPublications) if (expected.includes(item.id)) item.publishedAt = 1000;
       const row = app.db.taskPublications.find((item) => item.id === fake.publication.id)!;
       row.status = 'PUBLISHED'; row.publishedAt = 1001;
-      if (row.review.status !== 'PASSED') throw new Error('Expected fixture pass'); row.review = { ...row.review, evidence: { ...row.review.evidence, kind: 'fixture' } };
+      if (row.review.status !== 'PASSED') throw new Error('Expected fixture pass'); row.review = { ...row.review, evidence: { ...row.review.evidence, kind: 'fixture' } as typeof row.review.evidence };
     } else {
       await ownerTestPool()!.query('UPDATE task_publications SET published_at = 1000 WHERE id = ANY($1::text[])', [expected]);
       await ownerTestPool()!.query("UPDATE task_publications SET status = 'PUBLISHED', published_at = 1001, review = jsonb_set(review, '{evidence,kind}', '\"fixture\"'::jsonb) WHERE id = $1", [fake.publication.id]);

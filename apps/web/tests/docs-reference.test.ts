@@ -19,7 +19,7 @@ describe('ordinary public documentation', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('serves public Markdown with the fifty exact tools and usable schemas', async () => {
+  it('serves public Markdown with the fifty-two exact tools and usable schemas', async () => {
     const index = getIndex();
     const full = getFull();
     expect(index.status).toBe(200);
@@ -43,13 +43,13 @@ describe('ordinary public documentation', () => {
       'tanduna.task_plans.save_draft',
       'tanduna.task_plans.submit_draft',
       'tanduna.task_plans.list_published',
-      'tanduna.task_publications.get', 'tanduna.task_publications.review', 'tanduna.proposals.decide',
+      'tanduna.task_publications.get', 'tanduna.task_publications.review', 'tanduna.task_publications.review_brief', 'tanduna.task_publications.submit_review', 'tanduna.proposals.decide',
       'tanduna.tasks.get_gauntlet', 'tanduna.tasks.set_gauntlet',
       'tanduna.needs.list_public', 'tanduna.needs.list', 'tanduna.needs.get',
       'tanduna.needs.find_created', 'tanduna.needs.publish', 'tanduna.needs.update', 'tanduna.needs.set_status',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(50);
+    expect(schemas).toHaveLength(52);
     const schemaByName = new Map(names.map((name, index) => [name, schemas[index]]));
     expect(TANDUNA_MCP_TOOLS.map(tool => tool.name)).toEqual(names);
     for (const tool of TANDUNA_MCP_TOOLS) expect(schemaByName.get(tool.name), tool.name).toEqual(tool.inputSchema);
@@ -107,7 +107,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(50);
+    expect(html.match(/<details>/g)).toHaveLength(52);
     expect(html).toContain('Input schema');
   });
 

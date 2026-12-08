@@ -69,7 +69,7 @@ test('projection is closed and discriminated by version, and drops every unrende
   for (const page of [page1, page2, page3]) {
     assert.deepEqual(Object.keys(page).sort(), ['currentTasks', 'optionKey', 'page', 'progress', 'references', 'review', 'snapshot', 'snapshotHash', 'taskCount', 'unassignedProgress', 'waveProgress']);
     assert.deepEqual(Object.keys(page.page).sort(), ['first', 'last', 'nextCursor', 'reset']);
-    assert.deepEqual(Object.keys(page.review).sort(), ['findings', 'limitations', 'summary']);
+    assert.deepEqual(Object.keys(page.review).sort(), ['findings', 'limitations', 'selfReviewModel', 'summary']);
     for (const finding of page.review.findings) assert.deepEqual(Object.keys(finding).sort(), ['detail', 'severity', 'taskId']);
     for (const reference of page.references) assert.deepEqual(Object.keys(reference).sort(), ['position', 'taskId', 'title']);
     for (const item of page.snapshot.tasks) assert.deepEqual(Object.keys(item).sort(), ['position', 'task']);
@@ -99,6 +99,7 @@ test('projection is closed and discriminated by version, and drops every unrende
       { taskId: null, severity: 'advisory', detail: 'Consider naming the release branch.' },
     ],
     limitations: ['Textual screening only.'],
+    selfReviewModel: null,
   });
 });
 

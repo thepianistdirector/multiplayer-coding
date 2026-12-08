@@ -144,6 +144,7 @@ export { persistDatabase, loadDatabase, createFileBackedApp, migrateLegacyPasswo
 
 export * from './task-publication-types.js';
 export * from './task-publication-review.js';
+export type { MaintainerAgentReviewEvidence, MaintainerReviewBrief, SubmitMaintainerReviewInput } from './task-publication-maintainer-review.js';
 
 export { createDisabledGitHubConnectionAdapter, createLiveGitHubConnectionAdapter, githubConnectionAdapterFromEnv } from './source-control.js';
 export { pullRequestGateFromEnv, type ConfiguredPullRequestGate, type GauntletMode } from './gauntlet-mode.js';

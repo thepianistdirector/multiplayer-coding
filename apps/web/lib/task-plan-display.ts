@@ -112,6 +112,8 @@ export type TaskPlanDisplayReview =
       summary: string;
       findings: TaskPlanDisplayFinding[];
       limitations: string[];
+      /** The model a self-reviewing maintainer's agent reported; null for Tanduna's own reviewer. */
+      selfReviewModel: string | null;
     };
 
 export interface TaskPlanDisplay {
@@ -316,6 +318,7 @@ export function taskPlanDisplayReview(review: BackendReview): TaskPlanDisplayRev
         summary: review.summary,
         findings: review.findings.map(displayFinding),
         limitations: [...review.limitations],
+        selfReviewModel: review.evidence.kind === 'maintainer_agent' ? review.evidence.model : null,
       };
     default:
       return unreachable(review, 'review status');

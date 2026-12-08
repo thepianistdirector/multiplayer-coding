@@ -36,6 +36,8 @@ import type { SupersedeLegacyTaskInput } from '../task-supersession.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from '../task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
 import * as sourceControl from './source-control.js';
+import * as maintainerReview from './task-publication-maintainer-review.js';
+import type { SubmitMaintainerReviewInput } from '../task-publication-maintainer-review.js';
 import * as taskPublications from './task-publications.js';
 import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput } from '../task-publication-types.js';
 import type {
@@ -407,6 +409,12 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED') {
     return taskPublications.reviewTaskPublication(this.ctx(), userId, publicationId, expectedReviewStatus);
+  }
+  getMaintainerReviewBrief(actorId: string, projectSlug: string, publicationId: string) {
+    return maintainerReview.getMaintainerReviewBrief(this.ctx(), actorId, projectSlug, publicationId);
+  }
+  submitMaintainerReview(actorId: string, projectSlug: string, publicationId: string, input: SubmitMaintainerReviewInput) {
+    return maintainerReview.submitMaintainerReview(this.ctx(), actorId, projectSlug, publicationId, input);
   }
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null) {
     return taskPublications.getTaskPublication(this.ctx(), projectSlug, publicationId, viewerId);

@@ -65,7 +65,8 @@ export interface TaskPublicationReviewFinding {
 export type TaskPublicationReviewEvidence =
   | TaskPublicationResponsesEvidence
   | import('./task-publication-codex.js').CodexTaskReviewEvidence
-  | import('./task-publication-anthropic.js').AnthropicTaskReviewEvidence;
+  | import('./task-publication-anthropic.js').AnthropicTaskReviewEvidence
+  | import('./task-publication-maintainer-review.js').MaintainerAgentReviewEvidence;
 
 export interface TaskPublicationResponsesEvidence {
   /** An injected transport always produces fixture evidence, even if it returns a passing verdict. */
@@ -332,7 +333,11 @@ export async function createTaskPublicationReviewRequest(
   return freeze({ requestId, snapshotHash, snapshot: copy });
 }
 
-/** Additional publication rules and comparison with the current saved snapshot belong to the caller. */
+/**
+ * A passed review the product accepts: a provider call Tanduna made, or a verdict the submitting maintainer's agent
+ * reported (owner decision 2026-12-08). Fixture evidence never passes. Additional publication rules and comparison
+ * with the current saved snapshot belong to the caller.
+ */
 export function hasProviderPassedTaskPublicationReview(
   request: TaskPublicationReviewRequest,
   result: TaskPublicationReviewResult,
@@ -340,7 +345,7 @@ export function hasProviderPassedTaskPublicationReview(
   return (
     result.status === 'PASSED' &&
     planningPublicationFindings(request).length === 0 &&
-    result.evidence.kind === 'provider' &&
+    (result.evidence.kind === 'provider' || result.evidence.kind === 'maintainer_agent') &&
     result.scope === TASK_PUBLICATION_REVIEW_SCOPE &&
     result.requestId === request.requestId &&
     result.snapshotHash === request.snapshotHash

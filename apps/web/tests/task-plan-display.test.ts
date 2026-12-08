@@ -394,7 +394,7 @@ test('projection is closed: exactly the displayed keys per version and review ou
   for (const wave of plan3.request.snapshot.waves) assert.deepEqual(Object.keys(wave).sort(), ['id', 'name']);
   // Both review outcomes keep status plus the three displayed text fields, and findings lose their unused category.
   for (const plan of [plan1, plan2, plan3]) {
-    assert.deepEqual(Object.keys(plan.review).sort(), ['findings', 'limitations', 'status', 'summary']);
+    assert.deepEqual(Object.keys(plan.review).sort(), ['findings', 'limitations', 'selfReviewModel', 'status', 'summary']);
     assert.ok(plan.review.status === 'PASSED' || plan.review.status === 'CHANGES_REQUESTED');
     for (const finding of plan.review.findings) assert.deepEqual(Object.keys(finding).sort(), ['detail', 'severity', 'taskId']);
   }

@@ -35,7 +35,7 @@ export interface PublicationView {
       category: string;
       detail: string;
     }[];
-    evidence?: { kind: 'provider' | 'fixture'; source?: 'codex_cli' | 'anthropic_messages'; model?: string; responseId?: string; requestedModel?: string; requestedEffort?: string; requestedServiceTier?: string; observedModel?: string | null; runId?: string; cliVersion?: string };
+    evidence?: { kind: 'provider' | 'maintainer_agent' | 'fixture'; source?: 'codex_cli' | 'anthropic_messages'; model?: string; responseId?: string; requestedModel?: string; requestedEffort?: string; requestedServiceTier?: string; observedModel?: string | null; runId?: string; cliVersion?: string };
   };
 }
 export interface PublicationSubmitInput {
@@ -60,10 +60,12 @@ export function publicationReviewLabel(publication: PublicationView): string {
   const { review, request } = publication;
   if (review.evidence?.kind === 'fixture') return 'Fixture review only · Not approved';
   if (review.status === 'PASSED') {
-    return review.evidence?.kind === 'provider' &&
+    const bound =
       review.requestId === request.requestId &&
       review.snapshotHash === request.snapshotHash &&
-      review.scope === 'TEXTUAL_PREPUBLICATION_REVIEW'
+      review.scope === 'TEXTUAL_PREPUBLICATION_REVIEW';
+    if (bound && review.evidence?.kind === 'maintainer_agent') return "Passed by the maintainer's agent (self-review)";
+    return review.evidence?.kind === 'provider' && bound
       ? review.evidence.source === 'codex_cli' ? 'Codex review passed' : 'Provider review passed'
       : 'Review evidence not confirmed';
   }
@@ -321,7 +323,7 @@ export function TaskPublicationPanel({
               <code className="block break-all text-xs">{publication.request.snapshotHash}</code>
               {publication.review.evidence ? (
                 <p className="break-all">
-                  {publication.review.evidence.source === 'codex_cli' ? <>Review source: Codex CLI · Requested model: {publication.review.evidence.requestedModel ?? 'Not recorded'} · Requested effort: {publication.review.evidence.requestedEffort ?? 'Not recorded'} · Requested service tier: {publication.review.evidence.requestedServiceTier ?? 'Not recorded'} · Observed model: {publication.review.evidence.observedModel ?? 'Not reported by the CLI'} · Run: {publication.review.evidence.runId} · CLI version: {publication.review.evidence.cliVersion}</> : publication.review.evidence.source === 'anthropic_messages' ? <>Review source: Claude API · Requested model: {publication.review.evidence.requestedModel} · Served by: {publication.review.evidence.model} · Requested effort: {publication.review.evidence.requestedEffort} · Response: {publication.review.evidence.responseId}</> : <>Evidence: {publication.review.evidence.kind} · Model: {publication.review.evidence.model} · Response: {publication.review.evidence.responseId}</>}
+                  {publication.review.evidence.kind === 'maintainer_agent' ? <>Review source: the submitting maintainer&apos;s own agent, not observed or verified by Tanduna · Model, as reported: {publication.review.evidence.model}</> : publication.review.evidence.source === 'codex_cli' ? <>Review source: Codex CLI · Requested model: {publication.review.evidence.requestedModel ?? 'Not recorded'} · Requested effort: {publication.review.evidence.requestedEffort ?? 'Not recorded'} · Requested service tier: {publication.review.evidence.requestedServiceTier ?? 'Not recorded'} · Observed model: {publication.review.evidence.observedModel ?? 'Not reported by the CLI'} · Run: {publication.review.evidence.runId} · CLI version: {publication.review.evidence.cliVersion}</> : publication.review.evidence.source === 'anthropic_messages' ? <>Review source: Claude API · Requested model: {publication.review.evidence.requestedModel} · Served by: {publication.review.evidence.model} · Requested effort: {publication.review.evidence.requestedEffort} · Response: {publication.review.evidence.responseId}</> : <>Evidence: {publication.review.evidence.kind} · Model: {publication.review.evidence.model} · Response: {publication.review.evidence.responseId}</>}
                 </p>
               ) : null}
             </div>

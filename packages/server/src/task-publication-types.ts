@@ -65,7 +65,7 @@ export interface TaskPublicationSummary {
   state: TaskPublicationEntryState;
   publicationId: string | null;
   reviewStatus: TaskPublicationReviewState['status'] | null;
-  reviewEvidenceKind: 'provider' | 'fixture' | null;
+  reviewEvidenceKind: 'provider' | 'maintainer_agent' | 'fixture' | null;
   snapshotHash: string | null;
   /** Null for legacy tasks and unsubmitted drafts. */
   roadmapPosition: number | null;

@@ -132,6 +132,8 @@ export interface PublishedPlanReadDisplay {
     summary: string;
     limitations: string[];
     findings: { taskId: string | null; severity: 'blocking' | 'advisory'; detail: string }[];
+    /** The model the submitting maintainer's agent reported for a self-review; null for Tanduna's own reviewer. */
+    selfReviewModel: string | null;
   };
 }
 export interface FrozenTaskReference {
@@ -285,6 +287,7 @@ function publicationDisplay(publication: TaskPublication): PublishedPlanReadDisp
         severity,
         detail,
       })),
+      selfReviewModel: review.evidence.kind === 'maintainer_agent' ? review.evidence.model : null,
     },
   };
 }

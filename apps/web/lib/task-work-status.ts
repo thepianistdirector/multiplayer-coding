@@ -4,7 +4,7 @@ export interface TaskWorkPublication {
   publicationId: string | null;
   snapshotHash: string | null;
   reviewStatus: 'PENDING' | 'RUNNING' | 'PASSED' | 'CHANGES_REQUESTED' | 'FAILED' | null;
-  reviewEvidenceKind: 'provider' | 'fixture' | null;
+  reviewEvidenceKind: 'provider' | 'maintainer_agent' | 'fixture' | null;
 }
 
 /** Publication state takes precedence over an open task's saved work status. */
@@ -17,7 +17,7 @@ export function taskWorkStatus(status: string, publication?: TaskWorkPublication
   if (publication.reviewStatus === 'FAILED') return 'REVIEW_FAILED';
   if (
     publication.reviewStatus === 'PASSED' &&
-    publication.reviewEvidenceKind === 'provider' &&
+    (publication.reviewEvidenceKind === 'provider' || publication.reviewEvidenceKind === 'maintainer_agent') &&
     publication.publicationId &&
     publication.snapshotHash
   ) return 'AWAITING_APPROVAL';
