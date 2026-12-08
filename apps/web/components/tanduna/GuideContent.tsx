@@ -336,7 +336,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       {
         title: 'Add Tanduna to your client and sign in',
         body: 'Run your client’s commands from MCP connection setup below. Your browser opens Tanduna’s sign-in; approve access and return to the client. Then ask it to run tanduna.projects.search to confirm the connection.',
-        secondaryActions: [{ label: 'Setup commands', href: '#mcp-setup-title' }],
+        secondaryActions: [{ label: 'Setup commands', href: '/guide/connect-through-mcp#mcp-setup-title' }],
         beta: true,
       },
       {

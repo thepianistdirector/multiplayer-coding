@@ -222,5 +222,7 @@ describe('ordinary public documentation', () => {
       expect(text).not.toContain('--check');
       expect(text).toContain('codex mcp get tanduna');
     }
+    // The guide step's link to the setup commands resolves outside the guide page too.
+    expect(await getFull().text()).toContain('(https://tanduna.com/guide/connect-through-mcp#mcp-setup-title)');
   });
 });
