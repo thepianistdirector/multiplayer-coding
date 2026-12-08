@@ -164,7 +164,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
       </ul>
 
       <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
-      <div className="mb-6"><TaskPublicationStatus publication={publication ?? null} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>
+      <div className="mb-6"><TaskPublicationStatus publication={publication ?? null} draftLabel={false} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>
       <div className={styles.layout}>
         <div className={styles.main}>
           <section aria-labelledby="instructions-title">
