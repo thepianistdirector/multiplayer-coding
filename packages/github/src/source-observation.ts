@@ -1,5 +1,8 @@
 import { DEFAULT_GITHUB_API_VERSION, type GitHubAppClient } from './app-client.js';
 
+/** GitHub's API refuses requests without a User-Agent (403); the Workers runtime's fetch sends none. */
+export const GITHUB_SOURCE_OBSERVER_USER_AGENT = 'Tanduna-Source-Observer';
+
 export interface GitHubObservedSource {
   repositoryUrl: string;
   baseBranch: string;

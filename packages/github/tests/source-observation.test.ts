@@ -3,6 +3,7 @@ import {
   canonicalPinnedGitHubSkill,
   createGitHubSourceObserver,
   createPublicGitHubSourceObserver,
+  GITHUB_SOURCE_OBSERVER_USER_AGENT,
   type GitHubSourceIdentity,
 } from '../src/source-observation.js';
 
@@ -117,6 +118,9 @@ describe.each(['installation', 'public'] as const)(
         expect(new Headers(request?.headers).get('authorization')).toBe(
           mode === 'public' ? null : 'Bearer installation-only',
         );
+        // The GitHub API answers 403 to a request without a User-Agent, and the Workers
+        // runtime's fetch sends none (Node's adds one, so only production failed).
+        expect(new Headers(request?.headers).get('user-agent')).toBe(GITHUB_SOURCE_OBSERVER_USER_AGENT);
       }
     });
     it('accepts a base ancestor only with the exact comparison merge base', async () => {
