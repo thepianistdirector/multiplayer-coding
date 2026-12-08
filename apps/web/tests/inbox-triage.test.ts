@@ -16,6 +16,7 @@ import {
   describeEmptyView,
   describeReadOutcome,
   firstPageHref,
+  viewLabel,
   formatInboxMoment,
   invalidIntentRejection,
   nextPageHref,
@@ -421,5 +422,13 @@ describe('empty views', () => {
     expect(readOut.title).toBe('Nothing left on this page.');
     expect(readOut.body).toContain('marked read');
     expect(readOut.links.map((link) => link.href)).toEqual(['/app/inbox?state=read', '/app/inbox']);
+  });
+});
+
+describe('inbox location bar label', () => {
+  it('names only a filtered view', () => {
+    expect(viewLabel({ state: 'ALL', category: null, cursor: null })).toBeNull();
+    expect(viewLabel({ state: 'UNREAD', category: null, cursor: null })).toBe('Unread');
+    expect(viewLabel({ state: 'ALL', category: 'REVIEW', cursor: null })).toBe('All · Review');
   });
 });
