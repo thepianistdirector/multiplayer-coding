@@ -20,7 +20,7 @@ claude mcp add --transport http tanduna https://tanduna.com/api/mcp
 
 The browser opens Tanduna's sign-in; approve access and return to the client. Then ask the client to run `tanduna.projects.search`: a saved server entry alone is not a successful connection. The client stores and refreshes its own access. Signing out of the website does not disconnect the agent; disconnect with `codex mcp logout tanduna` or by clearing authentication in Claude Code's `/mcp`.
 
-How it works: an unauthenticated request gets `401` with `WWW-Authenticate: Bearer resource_metadata="https://tanduna.com/.well-known/oauth-protected-resource/api/mcp"`. That RFC 9728 document names the authorization server; the client registers dynamically (RFC 7591) and runs the authorization-code flow with PKCE (S256), sending the endpoint as its RFC 8707 `resource`. Each MCP request carries the access token; Tanduna verifies it with Clerk, requires the `email` scope and, when the token names an audience, that it is this endpoint. The account is the Clerk user's Tanduna account (`usr_clerk_<id>`, verified primary email required); no web session is created.
+How it works: an unauthenticated request gets `401` with `WWW-Authenticate: Bearer resource_metadata="https://tanduna.com/.well-known/oauth-protected-resource/api/mcp"`. (the challenge also carries `realm="Tanduna MCP"` and `scope="openid profile email"`). That RFC 9728 document names the authorization server; the client registers dynamically (RFC 7591) and runs the authorization-code flow with PKCE (S256), sending the endpoint as its RFC 8707 `resource`. Each MCP request carries the access token; Tanduna verifies it with Clerk, requires the `email` scope and, when the token names an audience, that it is this endpoint. The account is the Clerk user's Tanduna account (`usr_clerk_<id>`, verified primary email required); no web session is created.
 
 ## Current limits and recovery
 
@@ -51,7 +51,7 @@ Public and private projects are free during beta; public projects created during
 
 `POST /api/mcp` is a stateless Streamable HTTP MCP endpoint. It implements JSON-RPC `initialize`, `ping`, `tools/list`, and `tools/call`, accepts the `notifications/initialized` notification, and returns JSON tool results as both text and `structuredContent`. `GET` and `DELETE` return `405` because this bounded server does not open server-sent event streams or allocate MCP sessions.
 
-Every JSON-RPC `POST` requires a verified Supabase bearer actor. The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
+Every JSON-RPC `POST` requires a bearer actor verified from a Clerk OAuth access token (see Setup). The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
 
 The current inventory contains 42 tools. The rendered/Markdown reference derives their exact input schemas from the endpoint registry; the table below summarizes their roles:
 
@@ -182,7 +182,8 @@ Accessed 2026-09-05:
 - [MCP lifecycle and version negotiation](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
 - [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 - [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
-- [Supabase OAuth 2.1 Server](https://supabase.com/docs/guides/auth/oauth-server)
-- [Supabase MCP authentication](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication)
+- [RFC 9728 OAuth protected resource metadata](https://www.rfc-editor.org/rfc/rfc9728)
+- [RFC 7591 dynamic client registration](https://www.rfc-editor.org/rfc/rfc7591) and [RFC 8707 resource indicators](https://www.rfc-editor.org/rfc/rfc8707)
+- [Clerk as an OAuth identity provider](https://clerk.com/docs/guides/configure/auth-strategies/oauth/overview)
 
-Login/client references checked 2026-09-09: [Codex MCP](https://developers.openai.com/codex/mcp), [Claude Code MCP](https://code.claude.com/docs/en/mcp), [Supabase sessions](https://supabase.com/docs/guides/auth/sessions), [Supabase error codes](https://supabase.com/docs/guides/auth/debugging/error-codes).
+Login/client references checked 2026-09-09: [Codex MCP](https://developers.openai.com/codex/mcp), [Claude Code MCP](https://code.claude.com/docs/en/mcp). Commands rechecked 2026-12-08 against codex-cli 0.172.0 and Claude Code 2.1.336.

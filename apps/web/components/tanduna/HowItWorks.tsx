@@ -355,7 +355,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                 <Tag tone="info">Beta</Tag>
               </div>
               <AgentSetupButton />
-              <p className={styles.trackText}>Use --check to verify login and a read without launching an agent. Writes use your current project permissions; GitHub remains the place for code and pull requests.</p>
+              <p className={styles.trackText}>Add it to Codex or Claude Code; the client signs you in through your browser. Writes use your current project permissions; GitHub remains the place for code and pull requests.</p>
               <p className={styles.trackText}>
                 <Link href="/guide/connect-through-mcp">Setup guide and connection check</Link>
               </p>

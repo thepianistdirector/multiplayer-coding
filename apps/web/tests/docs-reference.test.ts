@@ -219,6 +219,8 @@ describe('ordinary public documentation', () => {
       expect(text).toContain('codex mcp add tanduna --url https://tanduna.com/api/mcp');
       expect(text).toContain('claude mcp add --transport http tanduna https://tanduna.com/api/mcp');
       expect(text).not.toContain('tanduna-mcp-codex-login');
+      expect(text).not.toContain('--check');
+      expect(text).toContain('codex mcp get tanduna');
     }
   });
 });

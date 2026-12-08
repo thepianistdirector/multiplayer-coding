@@ -1,6 +1,6 @@
 /** Shared user guidance for the rendered guide and generated agent documentation. */
 export const MCP_CONNECT_COMMANDS = [
-  '# Codex',
+  '# Codex (codex mcp add replaces an existing entry named tanduna; check first with codex mcp get tanduna)',
   'codex mcp add tanduna --url https://tanduna.com/api/mcp',
   'codex mcp login tanduna',
   '# Claude Code (then run /mcp, pick tanduna and choose Authenticate)',

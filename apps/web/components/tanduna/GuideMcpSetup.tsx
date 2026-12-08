@@ -58,8 +58,8 @@ export function GuideMcpSetup() {
           <dd>
             <span className={styles.setupValue}>codex mcp add, then codex mcp login</span>
             <span className={styles.setupDetail}>
-              Adds a server named tanduna and signs it in through your browser. An existing entry with that name is
-              not overwritten; remove or rename it first.
+              Adds a server named tanduna and signs it in through your browser. codex mcp add replaces an existing entry
+              with that name, so check it first with codex mcp get tanduna and pick another name if you want to keep it.
             </span>
           </dd>
         </div>
@@ -82,6 +82,7 @@ export function GuideMcpSetup() {
       <ul className={styles.plainList}>
         <li>Run the login on the computer where your browser is; the browser returns to your client on that computer.</li>
         <li>Your client keeps and refreshes the access itself. You never paste a password or token into the terminal.</li>
+        <li>Beta: browser sign-in from each client has not yet been confirmed end to end on tanduna.com. If it fails, tell us on the project channel.</li>
       </ul>
 
       <h3 className={styles.subTitle}>Check the connection</h3>
