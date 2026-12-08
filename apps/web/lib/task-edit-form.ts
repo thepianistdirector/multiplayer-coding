@@ -60,9 +60,11 @@ export function validateTaskEditValues(values: TaskEditValues, saved?: Pick<Task
   for (const field of TASK_EDIT_SCOPE_FIELDS) {
     if (values[field].join('\n').length > TASK_EDIT_LIMITS[field]) errors.push({ field, message: 'Keep this field to 10000 characters in total.' });
   }
-  const baseSha = values.baseSha?.trim() ?? null;
-  // An unchanged saved value is kept as is: older tasks may hold a value saved before this check.
-  if (baseSha && baseSha !== saved?.baseSha && !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(baseSha)) {
+  // A resubmitted saved value is left out of the update, so the saved one stays byte for byte:
+  // older tasks may hold a value saved before this check (through MCP, with any spacing).
+  const unchanged = saved !== undefined && values.baseSha === (saved.baseSha ?? '');
+  const baseSha = unchanged ? null : (values.baseSha?.trim() ?? null);
+  if (baseSha && !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(baseSha)) {
     errors.push({ field: 'baseSha', message: 'Enter the full base commit SHA (40 or 64 hex characters), or leave it empty.' });
   }
   if ((values.expectedArtifactType?.trim().length ?? 0) > TASK_EDIT_LIMITS.expectedArtifactType) {

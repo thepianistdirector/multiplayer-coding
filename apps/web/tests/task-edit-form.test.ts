@@ -90,6 +90,12 @@ describe('ordinary task revision form', () => {
     await expect(updateTaskAction(idle, data)).rejects.toThrow('/p/project/tasks/task');
     expect(mocks.updateTask.mock.calls[0]![2]).toMatchObject({ title: 'Edited title', baseSha: 'saved-base' });
   });
+  it('keeps a saved base commit with surrounding spaces exactly when a title edit resubmits it', async () => {
+    mocks.getScopedTask.mockResolvedValue({ project: { slug: 'project' }, task: { id: 'task', fields: { ...fields, baseSha: 'main-sha ' } } });
+    const data = form(); data.set('baseSha', 'main-sha ');
+    await expect(updateTaskAction(idle, data)).rejects.toThrow('/p/project/tasks/task');
+    expect(mocks.updateTask.mock.calls[0]![2]).toMatchObject({ title: 'Edited title', baseSha: 'main-sha ' });
+  });
   it('rejects oversized scope text while retaining all entered items', async () => {
     const data = form(); data.append('allowedPaths', 'x'.repeat(10001));
     const result = await updateTaskAction(idle, data);
