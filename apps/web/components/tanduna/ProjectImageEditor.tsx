@@ -672,7 +672,7 @@ export function ProjectImageEditor({
         <p id="media-reload-hint" className="td-hint !mt-0">
           {unconfirmedCount > 0
             ? `${unconfirmedCount === 1 ? 'One upload was' : `${unconfirmedCount} uploads were`} not confirmed. Reload uploaded images to see whether the server stored ${unconfirmedCount === 1 ? 'it' : 'them'} before retrying; a stored one is matched to its row by upload key.`
-            : 'Reload uploaded images lists what you already uploaded and have not attached, for example after the page was reloaded or an upload answer was lost.'}
+            : 'Finds uploads that are not attached yet, for example after a reload.'}
         </p>
       </div>
 
