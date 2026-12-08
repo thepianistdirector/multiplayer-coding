@@ -59,7 +59,8 @@ export function OrganizationMemberList({
         return (
           <li key={member.userId} className="td-row">
             <Avatar name={member.displayName} />
-            <div className="td-row-main">
+            {/* One name and a short tag: a 112px start keeps one tag beside the name on phones; two tags still wrap. */}
+            <div className="td-row-main basis-28">
               {href ? (
                 <Link href={href} className="td-row-title">
                   {member.displayName}
