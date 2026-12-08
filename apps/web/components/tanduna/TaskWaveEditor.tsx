@@ -374,6 +374,11 @@ export function TaskWaveEditor({
             </button>
           ) : null}
         </>
+      ) : pollStatus !== 'DISCUSSION' && !saved && !needsReload ? (
+        // Voting opened before any plan was saved: there is nothing to show or edit.
+        <p className="td-notice">
+          Voting has opened, so this plan is read-only. No plan was saved before voting opened.
+        </p>
       ) : (
         <>
           <p role="status" className="text-sm">

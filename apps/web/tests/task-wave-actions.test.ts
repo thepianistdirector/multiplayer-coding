@@ -52,6 +52,12 @@ describe('named wave server actions', () => {
     fake.app.submitTaskPublicationDraft.mockResolvedValue(publication);
     fake.persist.mockResolvedValue(undefined);
   });
+  it('reads the poll status before the draft, so a draft saved before voting opened is never missed', async () => {
+    await expect(getTaskPlanAction('project', 'poll')).resolves.toMatchObject({ ok: true });
+    expect(fake.app.getScopedProposalView.mock.invocationCallOrder[0]).toBeLessThan(
+      fake.app.getTaskPublicationDraft.mock.invocationCallOrder[0]!,
+    );
+  });
   it('persists the expected draft revision before returning confirmation and revalidating', async () => {
     const input = { proposalId: 'poll', expectedRevision: 3, plan: draft.plan };
     await expect(saveTaskPlanAction('project', input)).resolves.toEqual({ ok: true, value: draft });

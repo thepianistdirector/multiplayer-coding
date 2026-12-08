@@ -28,8 +28,10 @@ export async function getTaskPlanAction(
   const actor = await requireActor(),
     app = await getApp();
   try {
-    const draft = await app.getTaskPublicationDraft(slug, proposalId, actor.id);
+    // Status first, like the page loader: once it reads past discussion, the draft read
+    // includes any plan saved before voting opened, so "no plan was saved" is true.
     const view = await app.getScopedProposalView(slug, proposalId, actor.id);
+    const draft = await app.getTaskPublicationDraft(slug, proposalId, actor.id);
     const publication = view.publicationId
       ? await app.getTaskPublication(slug, view.publicationId, actor.id)
       : null;
