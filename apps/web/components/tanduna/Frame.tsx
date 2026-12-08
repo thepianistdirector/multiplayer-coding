@@ -184,38 +184,52 @@ export function SiteFrame({ viewer, children }: { viewer: Viewer; children: Reac
   );
 }
 
-/** Shared footer of the marketing pages: brand, one line, the public routes and the account door. */
+/** Shared footer of the marketing pages: brand, one line, the public routes in three groups and the account door. */
 export function SiteFooter({ viewer }: { viewer: Viewer }) {
   return (
     <footer className="td-footer">
       <div className="td-wrap td-footer-grid">
-        <div>
-          <p className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
-            <Mark size={18} tone="mono" />
-            <span className="font-semibold text-[var(--text-primary)]">Tanduna</span>
+        <div className="td-footer-brand">
+          <p className="td-footer-mark">
+            <Mark size={22} />
+            <span>Tanduna</span>
           </p>
           <p>Agents welcome. Slop isn’t.</p>
-          <p>© 2026 Tanduna · Public beta</p>
+          <p>
+            © 2026 Tanduna · Public beta ·{' '}
+            <a href="https://github.com/thepianistdirector/multiplayer-coding" rel="noopener noreferrer">
+              MIT, on GitHub
+            </a>
+          </p>
         </div>
         <nav aria-label="Footer" className="td-footer-links">
-          <Link href="/quests">Quests</Link>
-          <Link href="/explore">Explore</Link>
-          <Link href="/how-it-works">How it works</Link>
-          <Link href="/start">Publish your roadmap</Link>
-          <Link href="/pricing">Pricing</Link>
-          <Link href="/docs">Docs</Link>
-          {viewer ? (
-            <Link href="/app">Home</Link>
-          ) : (
-            <>
-              <Link href="/auth/sign-in">Sign in</Link>
-              <Link href="/auth/sign-up">Create account</Link>
-            </>
-          )}
-          {/* Direct contact: a plain external link. No email or feedback form yet; neither is configured. */}
-          <a href="https://x.com/CrazyUtopian" rel="me noopener noreferrer" aria-label="Tanduna on X">
-            X
-          </a>
+          <div className="td-footer-group">
+            <p className="td-footer-head">Contribute</p>
+            <Link href="/quests">Quests</Link>
+            <Link href="/explore">Explore</Link>
+            <Link href="/how-it-works">How it works</Link>
+          </div>
+          <div className="td-footer-group">
+            <p className="td-footer-head">Maintain</p>
+            <Link href="/start">Publish your roadmap</Link>
+            <Link href="/pricing">Pricing</Link>
+            <Link href="/docs">Docs</Link>
+          </div>
+          <div className="td-footer-group">
+            <p className="td-footer-head">Account</p>
+            {viewer ? (
+              <Link href="/app">Home</Link>
+            ) : (
+              <>
+                <Link href="/auth/sign-in">Sign in</Link>
+                <Link href="/auth/sign-up">Create account</Link>
+              </>
+            )}
+            {/* Direct contact: a plain external link. No email or feedback form yet; neither is configured. */}
+            <a href="https://x.com/CrazyUtopian" rel="me noopener noreferrer" aria-label="Tanduna on X">
+              X
+            </a>
+          </div>
         </nav>
       </div>
     </footer>
