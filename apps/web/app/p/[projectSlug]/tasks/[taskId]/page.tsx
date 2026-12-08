@@ -236,14 +236,14 @@ export default async function TaskPage({
         />
 
         <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
-        <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} prerequisites={prerequisites} taskHrefBase={`/p/${project.slug}/tasks`} /></div>
+        <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} prerequisites={prerequisites} taskHrefBase={`/p/${project.slug}/tasks`} draftLabel={false} /></div>
         {frozen && canEditFrozen ? <p className="td-notice mt-4">Submitted content is frozen. Create a new version to change it.</p> : null}
         <div className="td-split mt-6">
           <div>
             {canMaintain && !task.supersession ? <Group id="publication-title" title="Task publication" flush>
               <TaskPublicationWorkspace key={`${task.id}:${publication?.id ?? 'draft'}`} initialTaskId={task.id} tasks={[]} prepareBase={`/p/${projectSlug}/proposals`} initialTaskEligible={taskSummary.publication?.state === 'DRAFT' && taskSummary.claim === null} polls={publicationPolls} initialPublication={publication} reviewAvailable={reviewMode === 'manual'} reviewMode={reviewMode} actions={{ submit: submitTaskPublicationAction.bind(null, projectSlug), review: reviewTaskPublicationAction.bind(null, projectSlug), get: getTaskPublicationAction.bind(null, projectSlug) }} />
             </Group> : null}
-            <Group id="objective-title" title="Objective" flush>
+            <Group id="objective-title" title="Objective" flush={!(canMaintain && !task.supersession)}>
               {goal ? (
                 <div className="max-w-[72ch]">
                   <PlainMarkdown source={goal} />
