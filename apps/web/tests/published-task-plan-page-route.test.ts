@@ -207,7 +207,7 @@ test('the route reads headers once and one bounded page per listed plan, with th
   assert.ok(links.filter((link) => link.href.includes('#')).every((link) => link.text === 'Next' || link.text === 'First'), 'only task-page links carry a fragment');
   assert.ok(!html.includes('1–3 / 3'), 'a plan of at most one page prints no range');
   assert.deepEqual(byText('Older plans').map((link) => link.href), [`${BASE}?cursor=H2`]);
-  assert.deepEqual(byText('Latest plans').map((link) => link.href), [BASE]);
+  assert.deepEqual(byText('Latest plans').map((link) => link.href), [`${BASE}?plans=1`]);
   assert.deepEqual(
     links.filter((link) => link.href.startsWith('/p/demo/proposals/')).map((link) => [link.href, link.text]),
     [
