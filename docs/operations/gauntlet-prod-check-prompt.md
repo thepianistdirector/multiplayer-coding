@@ -14,8 +14,8 @@ You are driving my Chrome, where I am already signed in to GitHub (account thepi
 
 2. Create the project on Tanduna with the repository connected.
    - Open https://tanduna.com/app/projects/new.
-   - In the repository step first: authorize GitHub if asked, then choose thepianistdirector/tanduna-gauntlet-prod-check and wait until it is verified. The details below stay disabled until this is done.
-   - Name: Gauntlet prod check. Address: gauntlet-prod-check. Tagline: Test project for the Tanduna Gauntlet GitHub check. Visibility: Public.
+   - In the repository step first: keep "Who can see it" on Public, authorize GitHub if asked, then choose thepianistdirector/tanduna-gauntlet-prod-check and wait until it is verified. The details below stay disabled until this is done.
+   - Name: Gauntlet prod check. Address: gauntlet-prod-check. Tagline: Test project for the Tanduna Gauntlet GitHub check.
    - Create the project and write down its URL.
 
 3. Check that Tanduna knows my GitHub account.
@@ -33,10 +33,11 @@ You are driving my Chrome, where I am already signed in to GitHub (account thepi
    - From the task's header, open "Preview page". In the "Size rule" form choose S and press "Save rule".
 
 5. Publish the quest. A new task is a draft and cannot be claimed until it is published.
-   - On the task page, follow "Create a poll" to create a poll in discussion with one option, for example "Publish the parser quest".
-   - Use "Prepare task plan" for that poll, bind this task to the option, tick the confirmation, and press "Submit frozen task set".
-   - On the publication panel, press "Request Tanduna review". If that button is disabled or the review fails, stop here and report the exact text: publication is blocked in production.
-   - When the review passes, open the poll, press "Open voting", choose the option and press "Cast ballot", then under "Record the decision" choose that option and press "Approve".
+   - Go back to the task's workspace page (not the preview) and follow "Create a poll". Title: Publish the parser quest? Keep the default "Yes or no" kind and create it.
+   - Back on the task page, follow "Prepare task plan: Publish the parser quest?". Under "Exact poll option implemented by this plan" choose Yes. The task should already be in the plan; if not, pick it under "Draft task to add" and press "Add task to plan".
+   - Press "Save draft plan", tick the confirmation, then press "Submit saved plan for review".
+   - Open the poll. The review may start by itself ("Queued for remote review"): then wait a few minutes and press "Reload saved status". If a "Request Tanduna review" button is offered instead, press it. If the review is unavailable or fails, stop here and report the exact text and any saved reason.
+   - When the review passes, press "Open voting", choose Yes and press "Cast ballot", then under "Record the decision" choose Yes and press "Approve".
    - Reload the task: it must show as Published. Then press "Claim task".
 
 6. Open a pull request that should pass.

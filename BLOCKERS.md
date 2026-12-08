@@ -8,7 +8,8 @@ Last updated: 2026-12-08.
 
 ### 1. No quest can be published in production (blocks the Gauntlet and the quest board)
 
-- **Blocked:** publishing any task. Publication requires a passed task-publication review, and production configures none: `TANDUNA_TASK_REVIEW_MODE` is unset and no review provider is wired, so the review mode resolves to `disabled` (`apps/web/lib/task-publication-web.ts`). Without publication nobody can claim a quest, the Gauntlet's Link and Claim checks cannot pass, and /quests stays empty. Found by code reading on 2026-12-08; not yet seen on a real account.
+- **Likely blocked:** publishing any task. Publication requires a passed task-publication review. The production Worker sets no `TANDUNA_TASK_REVIEW_MODE` and holds no review-provider key (checked by variable and secret names on 2026-12-08), so its web review mode resolves to `disabled` (`apps/web/lib/task-publication-web.ts`). Not verified: whether a separate review worker serves the new production database. Without publication nobody can claim a quest, the Gauntlet's Link and Claim checks cannot pass, and the quest board shows nothing.
+- **First step:** the browser prompt in item 2 stops at step 5 and reports exactly what the review does; that settles it.
 - **Why the owner:** every option is a spend or a governance decision.
 - **Action (choose one):** (a) enable the model review: approve a provider key and a monthly budget, and an agent wires it through a reviewed PR; (b) approve a maintainer-attested publication path for the beta (a governance change, reviewed as one); or (c) keep publication closed for now. Analysis: issue #44, comment of 2026-12-08.
 
