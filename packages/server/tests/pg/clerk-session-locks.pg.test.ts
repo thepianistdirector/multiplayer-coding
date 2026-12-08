@@ -24,12 +24,17 @@ describe.skipIf(!PG_ENABLED)('Clerk session claim and revocation serialize (0061
     await service.end();
   });
 
-  async function revocationWaits(sql: string, params: unknown[]): Promise<boolean> {
+  async function revocationWaits(
+    sql: string,
+    params: unknown[],
+    claimSql = 'SELECT claim_external_session($1, $2, $3)',
+    claimParams: unknown[] = ['clerk', 'sess_a', 'user_first'],
+  ): Promise<boolean> {
     const claim = await service.connect();
     const revoke = await service.connect();
     try {
       await claim.query('BEGIN');
-      await claim.query('SELECT claim_external_session($1, $2, $3)', ['clerk', 'sess_a', 'user_first']);
+      await claim.query(claimSql, claimParams);
       await revoke.query('BEGIN');
       await revoke.query("SET LOCAL lock_timeout = '300ms'");
       const waited = await revoke.query(sql, params).then(
@@ -55,6 +60,28 @@ describe.skipIf(!PG_ENABLED)('Clerk session claim and revocation serialize (0061
     await expect(revocationWaits('SELECT revoke_external_sessions($1, $2, NULL, NULL)', ['clerk', 'sess_a'])).resolves.toBe(
       true,
     );
+  });
+
+  it('a deletion waits for an account being created for that user (0062)', async () => {
+    await expect(
+      revocationWaits(
+        'SELECT revoke_external_sessions($1, NULL, $2, $3)',
+        ['clerk', 'usr_clerk_user_first', 'user_first'],
+        'SELECT claim_external_user($1, $2)',
+        ['clerk', 'user_first'],
+      ),
+    ).resolves.toBe(true);
+  });
+
+  it('an account claim after a recorded deletion is refused, and only app_service may claim (0062)', async () => {
+    await service.query('SELECT revoke_external_sessions($1, NULL, $2, $3)', ['clerk', 'usr_clerk_user_gone', 'user_gone']);
+    await expect(service.query('SELECT claim_external_user($1, $2)', ['clerk', 'user_gone'])).rejects.toMatchObject({
+      code: '28000',
+    });
+    await expect(service.query('SELECT claim_external_user($1, $2)', ['clerk', 'user_live'])).resolves.toBeDefined();
+    await expect(h.owner.query('SELECT claim_external_user($1, $2)', ['clerk', 'user_live'])).rejects.toMatchObject({
+      code: '42501',
+    });
   });
 
   it('a claim after a recorded end is refused', async () => {
