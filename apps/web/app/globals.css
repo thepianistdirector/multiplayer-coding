@@ -231,8 +231,14 @@ h3 {
     color: var(--text-secondary);
     white-space: nowrap;
   }
+  /* 8px from the brand: the header gap is 12px on small screens and 20px from 768px (Frame.tsx). */
   .td-sitenav-inner > .td-beta {
-    margin-left: -12px;
+    margin-left: -4px;
+  }
+  @media (min-width: 768px) {
+    .td-sitenav-inner > .td-beta {
+      margin-left: -12px;
+    }
   }
   /*
    * Compact top-navigation buttons: 32px, 13px, only from 768px up. The compound
@@ -2029,6 +2035,12 @@ h3 {
   @media (max-width: 640px) {
     .td-notfound-ticket {
       grid-template-columns: minmax(0, 1fr);
+    }
+    /* The three ways on share the width, so the last one does not sit alone on its own row. */
+    .td-notfound-actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+      width: 100%;
     }
     .td-notfound-stub {
       display: none;
