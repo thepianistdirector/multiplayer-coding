@@ -47,7 +47,12 @@ it('links the bound task and each run, naming a run without a branch', async () 
   mocks.getScopedBuildSlotView.mockResolvedValue({
     project,
     slot,
-    task: { id: 'tsk_1', title: 'Implement flora tick', status: 'IN_PROGRESS' },
+    task: {
+      id: 'tsk_1',
+      title: 'Implement flora tick',
+      status: 'IN_PROGRESS',
+      publication: { state: 'DRAFT', publicationId: null, snapshotHash: null, reviewStatus: null, reviewEvidenceKind: null },
+    },
     runs: [{ id: 'run_1', status: 'RUNNING', branch: null, projectId: 'prj_1', runnerId: 'r', pullRequestId: null, taskId: 'tsk_1' }],
   });
   const out = await html(SlotPage({ params: slotParams }));
@@ -55,4 +60,6 @@ it('links the bound task and each run, naming a run without a branch', async () 
   expect(out).toContain('href="/p/neon-colony/runs/run_1"');
   expect(out).toContain('No branch yet');
   expect(out).toContain('1 run');
+  // The bound task shows its work status, so an unpublished draft reads Draft, not In progress.
+  expect(out).toContain('>Draft<');
 });
