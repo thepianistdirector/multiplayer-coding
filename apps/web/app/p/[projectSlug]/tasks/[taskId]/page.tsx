@@ -373,7 +373,13 @@ export default async function TaskPage({
               </dl>
             </Group>
 
-            {task.planningRequirements ? <Group id="planning-title" title="Planning requirements"><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></Group> : null}
+            {task.planningRequirements ? <Group id="planning-title" title="Planning requirements"><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></Group> : canMaintain && !frozen && !task.supersession ? (
+              <Group id="planning-title" title="Planning requirements">
+                <p className="td-more !mt-0">Not set. The publication review sends a plan back until each task has them.</p>
+                <p className="td-more">Your agent saves them with the MCP tool <code className={briefStyles.mono}>tanduna.tasks.set_requirements</code>.</p>
+                <p className="td-more"><Link className="td-link" href="/guide/connect-through-mcp">Connect through MCP</Link></p>
+              </Group>
+            ) : null}
 
             <Group id="validation-title" title="Validation">
               <p className="td-more !mt-0 mb-1">Required commands</p>
