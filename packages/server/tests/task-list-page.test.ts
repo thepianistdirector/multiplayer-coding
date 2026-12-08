@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { MultiplayerApp } from '../src/app.js';
 import type { ProjectTaskPage, TaskPageRequest } from '../src/task-list-page.js';
 import { encodeTaskCursor, normalizeTaskPage } from '../src/task-list-page.js';
+import { PUBLIC_QUEST_LIMIT } from '../src/public-quests.js';
 import { taskPageFields, taskPageFixture } from './helpers/task-page-fixture.js';
 
 describe('bounded task pagination', () => {
@@ -23,6 +24,19 @@ describe('bounded task pagination', () => {
     } while (cursor);
     return pages;
   }
+
+  it('lists public quests exactly as the anonymous open pages show them, capped', async () => {
+    // The public board's single read must match what an anonymous visitor pages through:
+    // no drafts, no closed tasks, the same summaries, in the same order, at most the cap.
+    const anonymousOpen = (await traverse({ view: 'open', pageSize: 100 }, null)).flatMap((page) => page.tasks);
+    const quests = await fixture.app.listPublicQuests();
+    expect(anonymousOpen.length).toBeGreaterThan(PUBLIC_QUEST_LIMIT);
+    expect(quests).toHaveLength(PUBLIC_QUEST_LIMIT);
+    expect(quests.map((quest) => quest.task)).toEqual(anonymousOpen.slice(0, PUBLIC_QUEST_LIMIT));
+    for (const quest of quests) {
+      expect(quest.project).toEqual({ slug: fixture.project.slug, name: fixture.project.name, category: fixture.project.category });
+    }
+  });
 
   it('visits all 1,000 tasks exactly once in stable order and returns exact Previous pages', async () => {
     const pages = await traverse({ view: 'all' });

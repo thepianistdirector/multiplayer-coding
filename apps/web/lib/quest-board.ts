@@ -1,5 +1,4 @@
 import type { AppContract, TaskSummary } from '@multiplayer/server';
-import { isPublicProject } from './campaign-discovery';
 
 /** One quest on the board: an open, publicly readable task and the project it belongs to. */
 export type QuestBoardEntry = {
@@ -76,32 +75,11 @@ export function filterQuests(entries: readonly QuestBoardEntry[], filters: Quest
 
 /**
  * Open quests across every public project, as an anonymous reader sees them, so a signed-in
- * maintainer's drafts never reach this public board. There is no cross-project task query in the
- * contract yet, so this reads each public project's open task pages through the same scoped call
- * the project page uses, following the cursor; visibility and publication rules stay the server's.
+ * maintainer's drafts never reach this public board. One server read (`listPublicQuests`) replaces
+ * the former per-project paged reads; visibility and publication rules stay the server's.
  */
 export async function loadQuestBoard(app: AppContract, filters: QuestBoardFilters): Promise<QuestBoard> {
-  const projects = (await app.searchProjects(null, '')).filter(isPublicProject);
-  const pages = await Promise.all(
-    projects.map(async (project) => {
-      const entries: QuestBoardEntry[] = [];
-      try {
-        let cursor: string | undefined;
-        do {
-          const page = await app.listProjectTaskPage(project.slug, null, { view: 'open', pageSize: 100, cursor });
-          for (const task of page.tasks) entries.push({ project: { slug: project.slug, name: project.name, category: project.category }, task });
-          cursor = page.page.nextCursor ?? undefined;
-        } while (cursor);
-        return entries;
-      } catch (error) {
-        // A project that became unreadable between the two reads is skipped; anything else is a real failure.
-        const code = (error as { code?: string } | null)?.code;
-        if (code === 'NOT_FOUND' || code === 'FORBIDDEN') return [];
-        throw error;
-      }
-    }),
-  );
-  const all = pages.flat().filter(({ task }) => !CLOSED.has(task.status));
+  const all = (await app.listPublicQuests()).filter(({ task }) => !CLOSED.has(task.status));
   const categories = [...new Set(all.map(({ project }) => project.category).filter(Boolean))].sort();
   return { quests: filterQuests(all, filters), categories, total: all.length };
 }
