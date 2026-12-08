@@ -1908,9 +1908,9 @@ h3 {
   }
   .td-notfound-ticket {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 160px;
+    grid-template-columns: minmax(0, 1fr) 190px;
     width: 100%;
-    max-width: 680px;
+    max-width: 700px;
     border: 1.5px solid var(--text-primary);
     border-radius: 18px;
     background: var(--bg-surface);
@@ -1969,7 +1969,7 @@ h3 {
   }
   .td-notfound-stub b {
     font-family: var(--font-display);
-    font-size: 48px;
+    font-size: 44px;
     font-stretch: 125%;
     font-weight: 800;
     line-height: 1;
