@@ -92,6 +92,14 @@ export function TaskEditForm({ action, slug, taskId, initialValues }: {
             <button id={`task-edit-${field}-add`} type="button" className="td-btn td-btn-sm justify-self-start" onClick={() => { const index = values[field].length; setValues((current) => ({ ...current, [field]: [...current[field], ''] })); requestAnimationFrame(() => document.getElementById(`task-edit-${field}-${index}`)?.focus()); }}>Add {item.toLowerCase()}</button>
           </fieldset>;
         })}
+        {([
+          { field: 'baseSha', label: 'Base commit', hint: 'Optional. The full commit SHA the work starts from (40 or 64 hex characters). Publication review compares it with the plan.', maxLength: 64, mono: true },
+          { field: 'expectedArtifactType', label: 'Deliverable kind', hint: 'Optional. What the task delivers, for example pull_request. Publication review compares it with the plan.', maxLength: TASK_EDIT_LIMITS.expectedArtifactType, mono: false },
+        ] as const).map(({ field, label, hint, maxLength, mono }) => {
+          const id = `task-edit-${field}`;
+          const error = errors.find((item) => item.field === field)?.message;
+          return <div key={field} className="grid gap-2"><label htmlFor={id} className="td-label">{label}</label><p id={`${id}-hint`} className="td-hint !mt-0">{hint}</p><input id={id} name={field} value={values[field] ?? ''} maxLength={maxLength} autoComplete="off" spellCheck={false} className={`td-input w-full${mono ? ' font-mono' : ''}`} aria-invalid={error ? true : undefined} aria-describedby={`${id}-hint${error ? ` ${id}-error` : ''}`} onChange={(event) => { const value = event.currentTarget.value; setValues((current) => ({ ...current, [field]: value })); }} />{error ? <p id={`${id}-error`} className="td-error">{error}</p> : null}</div>;
+        })}
         <div className="flex flex-wrap items-center gap-3"><SubmitButton pendingLabel="Saving revision…">Save revision</SubmitButton><Link href={taskPath} className="td-btn td-btn-ghost">Cancel</Link></div>
       </fieldset>
     </form>
