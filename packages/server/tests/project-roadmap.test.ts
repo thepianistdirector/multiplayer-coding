@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { MultiplayerApp } from '../src/app.js';
 import type { Project } from '../src/models.js';
 import type { ProjectRoadmap } from '../src/project-roadmap.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
@@ -68,8 +69,18 @@ describe('project roadmap', () => {
     const invite = await app.inviteToProject('owner', hidden.id, 'other@roadmap.invalid', 'MEMBER');
     const before = await app.getProjectRoadmap(hidden.slug, 'other').catch((error: { code?: string }) => error.code);
     expect([{ roadmap: null, updatedAt: null }, 'NOT_FOUND']).toContainEqual(before);
+    await expect(app.updateProjectRoadmap('other', hidden.slug, { expectedUpdatedAt: null, roadmap })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await app.acceptInvite('other', invite.token);
     expect((await app.getProjectRoadmap(hidden.slug, 'other')).roadmap).toEqual(roadmap);
+  });
+
+  it('reads a stored roadmap the parser refuses as none, keeping its token so it can be replaced', async () => {
+    const saved = await app.updateProjectRoadmap('owner', project.slug, { expectedUpdatedAt: null, roadmap });
+    const broken = { vision: 'Only a vision' };
+    if (app instanceof MultiplayerApp) app.db.projectRoadmaps.find((row) => row.projectId === project.id)!.roadmap = broken as never;
+    else await ownerTestPool()!.query('UPDATE project_roadmaps SET roadmap=$2::jsonb WHERE project_id=$1', [project.id, JSON.stringify(broken)]);
+    expect(await app.getProjectRoadmap(project.slug, 'owner')).toEqual({ roadmap: null, updatedAt: saved.updatedAt });
+    expect((await app.updateProjectRoadmap('owner', project.slug, { expectedUpdatedAt: saved.updatedAt, roadmap })).roadmap).toEqual(roadmap);
   });
 
   it('stores the largest roadmap the parser accepts', async () => {

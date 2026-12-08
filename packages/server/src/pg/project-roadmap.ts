@@ -29,6 +29,9 @@ export async function updateProjectRoadmap(
   const { expectedUpdatedAt, roadmap } = parseUpdateProjectRoadmapInput(input);
   return withActor(ctx.pool, actorId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, slug, actorId);
+    // Content visibility first, as the file fixture: a pending invitee sees the row, not the roadmap.
+    const readable = await tx.query<{ ok: boolean }>('SELECT public.can_read_project_content($1) AS ok', [project.id]);
+    if (readable.rows[0]?.ok !== true) throw new DomainError('NOT_FOUND', 'Project not found');
     await requireCapPg(tx, actorId, project.id, 'project.configure');
     try {
       const result = await tx.query(

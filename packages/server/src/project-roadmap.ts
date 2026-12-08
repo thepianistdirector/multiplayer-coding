@@ -154,7 +154,8 @@ export async function getProjectRoadmap(app: MultiplayerApp, slug: string, viewe
   const project = await app.getProjectBySlug(slug, viewerId);
   if (!canReadContent(app, project, viewerId)) return { roadmap: null, updatedAt: null };
   const row = app.db.projectRoadmaps.find((item) => item.projectId === project.id);
-  return row ? { roadmap: structuredClone(row.roadmap), updatedAt: row.updatedAt } : { roadmap: null, updatedAt: null };
+  // A stored value the parser refuses reads as no roadmap but keeps its token, as in Postgres.
+  return row ? { roadmap: storedProjectRoadmap(row.roadmap), updatedAt: row.updatedAt } : { roadmap: null, updatedAt: null };
 }
 
 export async function updateProjectRoadmap(
@@ -165,8 +166,9 @@ export async function updateProjectRoadmap(
 ): Promise<ProjectRoadmapView> {
   const { expectedUpdatedAt, roadmap } = parseUpdateProjectRoadmapInput(input);
   const project = await app.getProjectBySlug(slug, actorId);
-  await app.requireCap(actorId, project, 'project.configure');
+  // Content visibility first: a pending invitee sees the project row but not its roadmap.
   if (!canReadContent(app, project, actorId)) throw new DomainError('NOT_FOUND', 'Project not found');
+  await app.requireCap(actorId, project, 'project.configure');
   const index = app.db.projectRoadmaps.findIndex((item) => item.projectId === project.id);
   const current = index === -1 ? null : app.db.projectRoadmaps[index]!;
   if ((current?.updatedAt ?? null) !== expectedUpdatedAt) {
