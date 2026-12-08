@@ -179,6 +179,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html).toContain('Keep this recorded question.');
     expect(html).not.toContain(`/p/${data.project.slug}/tasks/${data.published.id}/edit`);
     expect(html).not.toContain('Edit instructions');
+    expect(html).not.toContain('tanduna.tasks.set_requirements');
     if (role === 'anonymous') expect(html).toContain('Sign in');
     if (role === 'member' || role === 'owner' || role === 'maintainer')
       expect(html).toContain('Claim task');
@@ -233,6 +234,9 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html).not.toContain(notice);
     expect(html.includes(`/p/${data.project.slug}/tasks/${data.editable.id}/edit`)).toBe(maintain);
     expect(html.includes('Set model instructions')).toBe(maintain);
+    // The web cannot save planning requirements; the maintainer is told which agent tool does.
+    expect(html).toContain('tanduna.tasks.set_requirements');
+    expect(html).toContain('/guide/connect-through-mcp');
     expect(html).toContain(fields.goal);
     expect(html).toContain('Keep this recorded question.');
     expect(data.app.db).toEqual(before);
