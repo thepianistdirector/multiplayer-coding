@@ -169,51 +169,54 @@ export function InboxTriage({
 
   return (
     <div className={styles.triage}>
-      <div className={styles.toolbar}>
-        <label className={styles.selectAll}>
-          <input
-            ref={selectAllRef}
-            type="checkbox"
-            className={styles.checkbox}
-            checked={allVisibleSelected}
-            disabled={rows.length === 0}
-            onChange={toggleAll}
-            aria-label={`Select all ${plural(rows.length, 'notification')} on this page`}
-          />
-          <span>Select all</span>
-        </label>
-        <span className={styles.count}>
-          {visibleSelected.length > 0 ? `${visibleSelected.length} selected` : 'None selected'}
-        </span>
-        <div className={styles.toolbarActions}>
-          <form action={formAction}>
-            <input type="hidden" name="intent" value="archive" />
-            {visibleSelected.map((id) => (
-              <input key={id} type="hidden" name="notificationId" value={id} />
-            ))}
-            <PendingButton
-              className="td-btn td-btn-sm"
+      {/* Nothing to select on an empty page, so the selection controls stay out of the way. */}
+      {rows.length > 0 ? (
+        <div className={styles.toolbar}>
+          <label className={styles.selectAll}>
+            <input
+              ref={selectAllRef}
+              type="checkbox"
+              className={styles.checkbox}
+              checked={allVisibleSelected}
+              disabled={rows.length === 0}
+              onChange={toggleAll}
+              aria-label={`Select all ${plural(rows.length, 'notification')} on this page`}
+            />
+            <span>Select all</span>
+          </label>
+          <span className={styles.count}>
+            {visibleSelected.length > 0 ? `${visibleSelected.length} selected` : 'None selected'}
+          </span>
+          <div className={styles.toolbarActions}>
+            <form action={formAction}>
+              <input type="hidden" name="intent" value="archive" />
+              {visibleSelected.map((id) => (
+                <input key={id} type="hidden" name="notificationId" value={id} />
+              ))}
+              <PendingButton
+                className="td-btn td-btn-sm"
+                disabled={visibleSelected.length === 0}
+                pendingLabel="Archiving…"
+                ariaLabel={
+                  visibleSelected.length > 0
+                    ? `Archive ${plural(visibleSelected.length, 'selected notification')}`
+                    : 'Archive selected notifications'
+                }
+              >
+                Archive{visibleSelected.length > 0 ? ` ${visibleSelected.length}` : ''}
+              </PendingButton>
+            </form>
+            <button
+              type="button"
+              className="td-btn td-btn-ghost td-btn-sm"
+              onClick={clearSelection}
               disabled={visibleSelected.length === 0}
-              pendingLabel="Archiving…"
-              ariaLabel={
-                visibleSelected.length > 0
-                  ? `Archive ${plural(visibleSelected.length, 'selected notification')}`
-                  : 'Archive selected notifications'
-              }
             >
-              Archive{visibleSelected.length > 0 ? ` ${visibleSelected.length}` : ''}
-            </PendingButton>
-          </form>
-          <button
-            type="button"
-            className="td-btn td-btn-ghost td-btn-sm"
-            onClick={clearSelection}
-            disabled={visibleSelected.length === 0}
-          >
-            Clear selection
-          </button>
+              Clear selection
+            </button>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       <div ref={alertRef} role="alert" tabIndex={-1} className={styles.live}>
         {state.status === 'rejected' ? (
