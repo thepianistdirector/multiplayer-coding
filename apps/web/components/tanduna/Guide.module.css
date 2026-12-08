@@ -191,6 +191,8 @@
 
 .sectionTitle {
   margin: 0 0 12px;
+  /* Linked from the steps; clear the 64px sticky site header. */
+  scroll-margin-top: 80px;
   font-size: 22px;
   font-weight: 800;
   font-stretch: 112%;
