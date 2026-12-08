@@ -35,6 +35,17 @@ describe('task editor canonical fields', () => {
     }
   });
 
+  it('accepts the saved base commit unchanged, even when it is not a full SHA', () => {
+    const saved = { baseSha: 'main-sha' };
+    expect(validateTaskEditValues(readTaskEditValues(form({ ...base, baseSha: 'main-sha' })), saved).ok).toBe(true);
+    const changed = validateTaskEditValues(readTaskEditValues(form({ ...base, baseSha: 'other-sha' })), saved);
+    expect(changed.ok).toBe(false);
+  });
+
+  it('accepts an uppercase full SHA, as the server does', () => {
+    expect(validateTaskEditValues(readTaskEditValues(form({ ...base, baseSha: 'A'.repeat(40) }))).ok).toBe(true);
+  });
+
   it('maps blank canonical inputs to null, never to empty strings', () => {
     const result = validateTaskEditValues(readTaskEditValues(form({ ...base, baseSha: '', expectedArtifactType: '' })));
     expect(result.ok).toBe(true);

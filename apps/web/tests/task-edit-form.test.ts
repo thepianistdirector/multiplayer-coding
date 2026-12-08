@@ -85,6 +85,11 @@ describe('ordinary task revision form', () => {
     const reordered = { ...fields, requiredCommands: ['pnpm removed', 'echo first\r\necho next', 'echo first\r\necho next', 'pnpm added'] };
     expect(preserveTaskScopeText(saved, reordered).requiredCommands).toEqual(['pnpm removed', saved.requiredCommands[0], saved.requiredCommands[2], 'pnpm added']);
   });
+  it('saves a title edit when the form resubmits a saved base commit that is not a full SHA', async () => {
+    const data = form(); data.set('baseSha', 'saved-base');
+    await expect(updateTaskAction(idle, data)).rejects.toThrow('/p/project/tasks/task');
+    expect(mocks.updateTask.mock.calls[0]![2]).toMatchObject({ title: 'Edited title', baseSha: 'saved-base' });
+  });
   it('rejects oversized scope text while retaining all entered items', async () => {
     const data = form(); data.append('allowedPaths', 'x'.repeat(10001));
     const result = await updateTaskAction(idle, data);

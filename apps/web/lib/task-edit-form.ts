@@ -43,7 +43,7 @@ export function readTaskEditValues(data: FormData): TaskEditValues {
     expectedArtifactType: data.has('expectedArtifactType') ? text('expectedArtifactType') : null,
   };
 }
-export function validateTaskEditValues(values: TaskEditValues):
+export function validateTaskEditValues(values: TaskEditValues, saved?: Pick<TaskRevisionFields, 'baseSha'>):
   | { ok: true; expectedRevision: number; fields: Pick<TaskRevisionFields, 'title' | 'goal' | 'body' | 'acceptanceCriteria' | TaskEditScopeField> & Partial<Pick<TaskRevisionFields, 'baseSha' | 'expectedArtifactType'>> }
   | { ok: false; errors: { field: TaskEditField; message: string }[] } {
   const errors: { field: TaskEditField; message: string }[] = [];
@@ -61,8 +61,9 @@ export function validateTaskEditValues(values: TaskEditValues):
     if (values[field].join('\n').length > TASK_EDIT_LIMITS[field]) errors.push({ field, message: 'Keep this field to 10000 characters in total.' });
   }
   const baseSha = values.baseSha?.trim() ?? null;
-  if (baseSha && !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(baseSha)) {
-    errors.push({ field: 'baseSha', message: 'Enter the full base commit SHA (40 or 64 lowercase hex characters), or leave it empty.' });
+  // An unchanged saved value is kept as is: older tasks may hold a value saved before this check.
+  if (baseSha && baseSha !== saved?.baseSha && !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(baseSha)) {
+    errors.push({ field: 'baseSha', message: 'Enter the full base commit SHA (40 or 64 hex characters), or leave it empty.' });
   }
   if ((values.expectedArtifactType?.trim().length ?? 0) > TASK_EDIT_LIMITS.expectedArtifactType) {
     errors.push({ field: 'expectedArtifactType', message: `Keep the deliverable kind to ${TASK_EDIT_LIMITS.expectedArtifactType} characters.` });

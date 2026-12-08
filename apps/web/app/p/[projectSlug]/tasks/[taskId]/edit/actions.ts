@@ -14,9 +14,9 @@ export async function updateTaskAction(_previous: TaskEditState, data: FormData)
   const slug = String(data.get('slug'));
   const taskId = String(data.get('taskId'));
   const values = readTaskEditValues(data);
-  const validated = validateTaskEditValues(values);
-  if (!validated.ok) return { status: 'invalid', values, errors: validated.errors };
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(slug, taskId, user.id));
+  const validated = validateTaskEditValues(values, task.fields);
+  if (!validated.ok) return { status: 'invalid', values, errors: validated.errors };
   const updated = await app.updateTask(user.id, task.id, preserveTaskScopeText(task.fields, {
     ...task.fields,
     ...validated.fields,
