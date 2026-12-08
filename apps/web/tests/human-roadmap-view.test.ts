@@ -4,6 +4,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PublishedTaskPlanHeader } from '@multiplayer/server';
 import { HumanRoadmap, questLine } from '../components/tanduna/HumanRoadmap';
 
+const view = (props: Parameters<typeof HumanRoadmap>[0]) => renderToStaticMarkup(React.createElement(HumanRoadmap, props));
+
+vi.mock('next/link', async () => {
+  const { createElement } = await import('react');
+  return { default: ({ href, children }: { href: string; children?: unknown }) => createElement('a', { href }, children as never) };
+});
+
 beforeAll(() => vi.stubGlobal('React', React));
 afterAll(() => vi.unstubAllGlobals());
 
@@ -17,11 +24,10 @@ const header = (waves: { id: string; name: string; total: number; done?: number 
 
 describe('human roadmap', () => {
   it('lists each wave with one line per quest, linked to the quest', () => {
-    const html = renderToStaticMarkup(
-      <HumanRoadmap
-        roadmap={null}
-        projectSlug="demo"
-        plans={[{
+    const html = view({
+        roadmap: null,
+        projectSlug: 'demo',
+        plans: [{
           header: header([{ id: 'w1', name: 'Wave 1 · Dec 8–21: fixtures', total: 2, done: 1 }, { id: 'w2', name: 'Wave 2 · Dec 22–Jan 4', total: 1 }], 1),
           quests: [
             { taskId: 't1', waveId: 'w1', title: 'Formula fixtures', goal: 'Users get correct totals. Details follow here.' },
@@ -30,9 +36,8 @@ describe('human roadmap', () => {
             { taskId: 't4', waveId: null, title: 'Loose quest', goal: '' },
           ],
           more: false,
-        }]}
-      />,
-    );
+        }],
+    });
     expect(html).toContain('This project has not published its long-term roadmap yet.');
     expect(html).toContain('Wave 1 · Dec 8–21: fixtures');
     expect(html).toContain('1 of 2 done');
@@ -45,11 +50,9 @@ describe('human roadmap', () => {
   });
 
   it('says when a wave has more quests than the first page and when nothing is published', () => {
-    const partial = renderToStaticMarkup(
-      <HumanRoadmap roadmap={null} projectSlug="demo" plans={[{ header: header([{ id: 'w6', name: 'Wave 6', total: 3 }]), quests: [{ taskId: 'a', waveId: 'w6', title: 'A', goal: 'A.' }], more: true }]} />,
-    );
+    const partial = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w6', name: 'Wave 6', total: 3 }]), quests: [{ taskId: 'a', waveId: 'w6', title: 'A', goal: 'A.' }], more: true }] });
     expect(partial).toContain('More quests in this wave are listed in the full plan below.');
-    expect(renderToStaticMarkup(<HumanRoadmap roadmap={null} projectSlug="demo" plans={[]} />)).toContain('No quests have been published yet.');
+    expect(view({ roadmap: null, projectSlug: 'demo', plans: [] })).toContain('No quests have been published yet.');
   });
 
   it('keeps a quest line to its first sentence and at most 200 characters', () => {
