@@ -72,6 +72,12 @@ export interface AnthropicTaskReviewOptions {
 }
 
 /** Pinned so an ANTHROPIC_BASE_URL in the environment can never redirect the key or the verdict. */
+/** First millisecond of the UTC calendar month that contains `now`. */
+export function utcMonthStart(now: number): number {
+  const date = new Date(now);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
+}
+
 export const ANTHROPIC_API_ORIGIN = 'https://api.anthropic.com';
 /** Room for message framing and provider-side formatting tokens around the request body. */
 const INPUT_OVERHEAD_TOKENS = 4_096;
@@ -193,15 +199,26 @@ export function createAnthropicTaskReviewAdapter(
 
       // Reserve right before the dispatch, stamped with the dispatch clock, so the month that pays
       // for a call is the month it was sent in.
-      const reservedAt = now();
-      if (!Number.isSafeInteger(reservedAt) || reservedAt < startedAt) return fail('configuration');
-      let reservation: string | null;
-      try {
-        reservation = await config.budget.reserve(reservedAt, worstCase);
-      } catch {
-        return fail('lifecycle');
+      // A reservation that returns in a later UTC month than it was stamped with is released and
+      // made again, so the month whose balance admitted the call is the month it is sent in.
+      let reservation: string | null = null;
+      for (let tries = 0; tries < 2 && reservation === null; tries++) {
+        const reservedAt = now();
+        if (!Number.isSafeInteger(reservedAt) || reservedAt < startedAt) return fail('configuration');
+        let id: string | null;
+        try {
+          id = await config.budget.reserve(reservedAt, worstCase);
+        } catch {
+          return fail('lifecycle');
+        }
+        if (id === null) return fail('monthly_budget');
+        if (utcMonthStart(now()) === utcMonthStart(reservedAt)) {
+          reservation = id;
+        } else {
+          await config.budget.settle(id, 0, null).catch(() => undefined);
+        }
       }
-      if (reservation === null) return fail('monthly_budget');
+      if (reservation === null) return fail('lifecycle');
       const reservationId = reservation;
       // Settling only lowers a reservation to what was spent; if it fails, the worst case stays counted.
       const settle = async (microUsd: number, reference: string | null) => {

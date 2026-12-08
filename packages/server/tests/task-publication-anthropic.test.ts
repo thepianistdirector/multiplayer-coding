@@ -167,6 +167,34 @@ describe('Anthropic publication review adapter', () => {
     expect(failing.calls).toHaveLength(0);
   });
 
+  it('reserves again when the reservation returns in the next UTC month', async () => {
+    const reserved: number[] = [];
+    const settled: { id: string; microUsd: number }[] = [];
+    let clock = Date.UTC(2026, 11, 31, 23, 59, 59, 900);
+    const budget: AnthropicReviewBudget = {
+      reserve: vi.fn(async (at: number) => {
+        reserved.push(at);
+        const id = `spend_${reserved.length}`;
+        clock = Date.UTC(2027, 0, 1, 0, 0, 0, 100); // the lock wait crosses midnight
+        return id;
+      }),
+      settle: vi.fn(async (id: string, microUsd: number) => { settled.push({ id, microUsd }); }),
+    };
+    let request!: TaskPublicationReviewRequest;
+    const fetch = vi.fn(async () => json(200, message({ content: [{ type: 'text', text: verdict(request) }] }))) as unknown as typeof globalThis.fetch;
+    const adapter = createAnthropicTaskReviewAdapter({
+      apiKey: 'test-key', model: 'claude-opus-5-5', effort: 'medium', maxOutputTokens: 16_000,
+      pricing, budget, fetch, now: () => clock, timeoutMs: 5_000,
+    });
+    request = await createTaskPublicationReviewRequest('review-1', snapshot());
+    const result = await adapter.review(request, { onRunning: async () => {} });
+    expect(result).toMatchObject({ status: 'PASSED' });
+    expect(reserved).toEqual([Date.UTC(2026, 11, 31, 23, 59, 59, 900), Date.UTC(2027, 0, 1, 0, 0, 0, 100)]);
+    expect(settled[0]).toEqual({ id: 'spend_1', microUsd: 0 });
+    expect(settled[1]?.id).toBe('spend_2');
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it('reports a refusal as declined and settles what it cost', async () => {
     const test = setup(() => json(200, message({ stop_reason: 'refusal', content: [] })));
     const { result } = await test.run();

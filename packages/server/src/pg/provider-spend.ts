@@ -1,16 +1,12 @@
 import type { Pool } from 'pg';
 import { createId } from '../ids.js';
-import type { AnthropicReviewBudget } from '../task-publication-anthropic.js';
+import { utcMonthStart, type AnthropicReviewBudget } from '../task-publication-anthropic.js';
+
+export { utcMonthStart };
 
 export const PUBLICATION_REVIEW_SPEND_SOURCE = 'anthropic_publication_review' as const;
 /** One lock for every reservation of this source, so two reviews never read the same balance. */
 const RESERVATION_LOCK = 7_402_113_901;
-
-/** First millisecond of the UTC calendar month that contains `now`. */
-export function utcMonthStart(now: number): number {
-  const date = new Date(now);
-  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1);
-}
 
 /**
  * Monthly budget for paid publication reviews, kept in `provider_spend` through the service pool.
