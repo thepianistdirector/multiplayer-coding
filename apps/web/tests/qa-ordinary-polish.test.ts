@@ -147,6 +147,14 @@ describe('ordinary QA product polish', () => {
     expect(html).toContain('Active notice 1');
     expect(html).not.toContain('Active notice 0');
   });
+  it('offers Explore once in the location bar instead of repeating it in every group header', async () => {
+    mocks.projects.mockResolvedValue([project]);
+    const html = renderToStaticMarkup(await AppHome());
+    const explore = [...html.matchAll(/<a[^>]*href="\/explore"[^>]*>/g)];
+    // The bar action and the empty followed-projects action; no group header repeats it.
+    expect(explore).toHaveLength(2);
+    expect(html).not.toMatch(/<div class="td-group-head">(?:(?!<\/div>)[\s\S])*href="\/explore"/);
+  });
   it('renders an empty active inbox when all saved notifications are archived', async () => {
     mocks.inbox.mockResolvedValue([
       {
