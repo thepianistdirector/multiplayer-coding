@@ -1,4 +1,5 @@
-import { isDomainError, TASK_STATUSES, type TaskRevisionFields } from '@multiplayer/domain';
+import { isDomainError, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
+import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import { projectNeedsMcpTools } from './mcp-project-needs';
 import type { AppContract, InboxQuery, MessageThreadQuery, SaveTaskPublicationDraftInput } from '@multiplayer/server';
 import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, PROJECT_CAMPAIGN_CONTENT_LIMITS } from '@multiplayer/server';
@@ -434,7 +435,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.get',
       title: 'Read a Tanduna project',
-      description: 'Read one visible project with its saved campaign story, channels, and members.',
+      description: 'Read one visible project with its saved campaign story, channels, members and connected GitHub repository. repository.connectionId is the value for a task\'s repositoryId (tanduna.tasks.update) and for repository.connectionId in tanduna.tasks.set_requirements; repository is null when no repository is connected.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200) }, ['projectSlug']),
       annotations: readAnnotations,
     },
@@ -443,15 +444,25 @@ const tools: RegisteredTool[] = [
       const input = record(value);
       exactKeys(input, ['projectSlug']);
       const slug = text(input.projectSlug, 'projectSlug', 200);
-      const [campaign, workspace] = await Promise.all([
+      const [campaign, workspace, connection] = await Promise.all([
         app.getProjectCampaignContent(slug, actorId),
         app.loadProjectWorkspace(slug, actorId),
+        app.getProjectRepositoryConnection(slug, actorId),
       ]);
       return {
         project: campaign.project,
         campaign: { cover: campaign.cover, links: campaign.links, storySections: campaign.storySections },
         channels: workspace.channels,
         members: workspace.members,
+        repository: connection
+          ? {
+              connectionId: connection.id,
+              fullName: connection.fullName,
+              htmlUrl: connection.htmlUrl,
+              defaultBranch: connection.defaultBranch,
+              visibility: connection.visibility,
+            }
+          : null,
       };
     },
   },
@@ -1171,6 +1182,111 @@ const tools: RegisteredTool[] = [
       if (limit !== undefined && limit > 25) throw new ToolInputError('limit must be at most 25');
       const cursor = input.cursor === undefined ? undefined : text(input.cursor, 'cursor', 4096);
       return app.listPublishedTaskPlans(slug, actorId, { ...(limit === undefined ? {} : { limit }), ...(cursor === undefined ? {} : { cursor }) });
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.task_publications.get',
+      title: 'Read a submitted task plan',
+      description: 'Read the saved status of one submitted plan: its review (PENDING, RUNNING, PASSED, FAILED with findings) and whether it is published. tanduna.task_plans.submit_draft returns the publication ID. Report the saved status; never infer a pass.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), publicationId: stringSchema('Publication ID returned by submit_draft.', 300) }, ['projectSlug', 'publicationId']),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'publicationId']);
+      return { publication: await app.getTaskPublication(text(input.projectSlug, 'projectSlug', 200), text(input.publicationId, 'publicationId', 300), actorId) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.task_publications.review',
+      title: 'Run the textual review of a submitted plan',
+      description: 'Start the textual review of one submitted plan, the same as the maintainer\'s review button. It may run a paid review within Tanduna\'s monthly cap; obtain explicit user agreement before calling. A failed review returns findings to fix and resubmit. It does not vote, approve or publish: publication still needs this review to pass and the maintainer to approve the exact linked poll option (tanduna.proposals.decide).',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), publicationId: stringSchema('Publication ID returned by submit_draft.', 300) }, ['projectSlug', 'publicationId']),
+      annotations: writeAnnotations({ idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'publicationId']);
+      const slug = text(input.projectSlug, 'projectSlug', 200);
+      const publicationId = text(input.publicationId, 'publicationId', 300);
+      const current = await app.getTaskPublication(slug, publicationId, actorId);
+      const mode = publicationReviewMode(app);
+      if (mode === 'disabled') throw new ToolInputError('Review is not activated yet. This submission remains saved and pending.');
+      if (mode === 'remote_codex') {
+        if (current.review.status !== 'FAILED') throw new ToolInputError('This review is not awaiting a retry; the remote reviewer runs it. Read its saved status with tanduna.task_publications.get.');
+        if (!publicationWebAdapterIsDisabled(app)) throw new ToolInputError('The web review adapter must be disabled before queueing a remote retry. This saved review is unchanged.');
+        return { publication: await app.reviewTaskPublication(actorId, publicationId, 'FAILED') };
+      }
+      return { publication: await app.reviewTaskPublication(actorId, publicationId) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.proposals.decide',
+      title: 'Record the maintainer decision on a proposal',
+      description: 'Record the maintainer\'s decision on one proposal: approved true with the approved poll option key, or approved false to decline. Approving the option linked to a submitted plan publishes that plan once its review has passed. This records a human decision made with the signed-in account; obtain the person\'s explicit agreement for this exact proposal and option before calling.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        proposalId: stringSchema('Proposal ID.', 300),
+        approved: { type: 'boolean', description: 'true approves; false declines.' },
+        approvedOptionKey: stringSchema('Poll option key to approve; required when the proposal has poll options and approved is true.', 64),
+      }, ['projectSlug', 'proposalId', 'approved']),
+      annotations: writeAnnotations({ destructive: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'proposalId', 'approved', 'approvedOptionKey']);
+      if (typeof input.approved !== 'boolean') throw new ToolInputError('approved must be a boolean');
+      const scoped = await app.getScopedProposal(text(input.projectSlug, 'projectSlug', 200), text(input.proposalId, 'proposalId', 300), actorId);
+      const optionKey = input.approvedOptionKey === undefined ? undefined : text(input.approvedOptionKey, 'approvedOptionKey', 64);
+      return { proposal: await app.decideProposal(actorId, scoped.proposal.id, input.approved, optionKey) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.tasks.get_gauntlet',
+      title: 'Read a quest\'s Gauntlet rules',
+      description: 'Read the Gauntlet rules for one quest (size class and changed-line budget) and its recent pull request verdicts.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), taskId: stringSchema('Task ID.', 300) }, ['projectSlug', 'taskId']),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'taskId']);
+      return { gauntlet: await app.getQuestGauntlet(text(input.projectSlug, 'projectSlug', 200), text(input.taskId, 'taskId', 300), actorId) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.tasks.set_gauntlet',
+      title: 'Set a quest\'s Gauntlet rules',
+      description: 'Maintainers set the Gauntlet size class for one quest (S, M or L) and an optional changed-line budget, or pass settings null to reset to the default. The Gauntlet checks every pull request that names the quest against these rules.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        taskId: stringSchema('Task ID.', 300),
+        settings: {
+          anyOf: [
+            { type: 'object', additionalProperties: false, required: ['sizeClass', 'maxChangedLines'], properties: { sizeClass: { type: 'string', enum: ['S', 'M', 'L'] }, maxChangedLines: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'null' }] } } },
+            { type: 'null' },
+          ],
+          description: 'New rules, or null to reset to the default.',
+        },
+      }, ['projectSlug', 'taskId', 'settings']),
+      annotations: writeAnnotations({ idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'settings']);
+      let settings: GauntletSettings | null = null;
+      if (input.settings !== null) {
+        const raw = record(input.settings); exactKeys(raw, ['sizeClass', 'maxChangedLines']);
+        if (raw.sizeClass !== 'S' && raw.sizeClass !== 'M' && raw.sizeClass !== 'L') throw new ToolInputError('settings.sizeClass must be S, M or L');
+        if (raw.maxChangedLines !== null && !(Number.isSafeInteger(raw.maxChangedLines) && (raw.maxChangedLines as number) >= 1)) throw new ToolInputError('settings.maxChangedLines must be a positive integer or null');
+        settings = { sizeClass: raw.sizeClass, maxChangedLines: raw.maxChangedLines as number | null };
+      }
+      return { gauntlet: await app.setQuestGauntletSettings(actorId, text(input.projectSlug, 'projectSlug', 200), text(input.taskId, 'taskId', 300), settings) };
     },
   },
 ];

@@ -1,6 +1,6 @@
 # Tanduna MCP — setup, tools and recovery
 
-Current contract: 42 tools. Clients connect with standard MCP authorization: the endpoint names Tanduna's sign-in service (Clerk) as its authorization server, and Codex or Claude Code register themselves and sign in through the browser with PKCE. MCP does not expose the entire platform.
+Current contract: 47 tools. Clients connect with standard MCP authorization: the endpoint names Tanduna's sign-in service (Clerk) as its authorization server, and Codex or Claude Code register themselves and sign in through the browser with PKCE. MCP does not expose the entire platform.
 
 Use the [public documentation](https://tanduna.com/docs), [MCP setup guide](https://tanduna.com/guide/connect-through-mcp), [agent index](https://tanduna.com/llms.txt), or [full guide and exact input schemas](https://tanduna.com/llms-full.txt). The public tool reference is generated from the same registry as the endpoint. Obtain the connected endpoint’s `tools/list` before relying on a tool name or schema.
 
@@ -53,12 +53,12 @@ Public and private projects are free during beta; public projects created during
 
 Every JSON-RPC `POST` requires a bearer actor verified from a Clerk OAuth access token (see Setup). The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
 
-The current inventory contains 42 tools. The rendered/Markdown reference derives their exact input schemas from the endpoint registry; the table below summarizes their roles:
+The current inventory contains 47 tools. The rendered/Markdown reference derives their exact input schemas from the endpoint registry; the table below summarizes their roles:
 
 | Tool | Behavior |
 | --- | --- |
 | `tanduna.projects.search` | Search projects visible to the actor. Empty query returns the visible discovery set. |
-| `tanduna.projects.get` | Read a visible project's saved campaign story, channels, and members. |
+| `tanduna.projects.get` | Read a visible project's saved campaign story, channels, members and connected repository; `repository.connectionId` is what tasks use as their repository. |
 | `tanduna.tasks.list` | List visible task summaries with optional bounded pages/filters; no-option calls retain the legacy complete list. |
 | `tanduna.tasks.get` | Read a scoped task and its complete current revision fields. |
 | `tanduna.tasks.get_requirements` | Read saved structured planning requirements and completeness. |
@@ -92,6 +92,11 @@ The current inventory contains 42 tools. The rendered/Markdown reference derives
 | `tanduna.task_plans.save_draft` | Save named waves, task assignments and dependencies against the expected draft revision. |
 | `tanduna.task_plans.submit_draft` | Freeze the exact saved revision with the person's agreement and queue textual review. Submission does not publish the tasks. |
 | `tanduna.task_plans.list_published` | Read a bounded page of published plans with their frozen waves and tasks. |
+| `tanduna.task_publications.get` | Read a submitted plan's saved review status, findings and publication state. |
+| `tanduna.task_publications.review` | Start the textual review of a submitted plan, with the person's agreement; it does not vote, approve or publish. |
+| `tanduna.proposals.decide` | Record the maintainer's approval of one poll option, or a decline, with the person's agreement; approving a plan's linked option publishes it once its review passed. |
+| `tanduna.tasks.get_gauntlet` | Read a quest's Gauntlet rules and recent pull request verdicts. |
+| `tanduna.tasks.set_gauntlet` | Set or reset a quest's Gauntlet size class and changed-line budget. |
 | `tanduna.needs.list_public` | Read paged public open needs, filtered by kind and skill. |
 | `tanduna.needs.list` | Read needs in an accessible project; status ALL retains history. |
 | `tanduna.needs.get` | Read an exact saved need and its current revision. |
