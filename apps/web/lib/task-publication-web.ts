@@ -10,7 +10,8 @@ export function publicationReviewMode(app: AppContract, env: NodeJS.Dict<string>
   // This controls delivery UI only; publication still requires persisted actual review evidence.
   if (env.TANDUNA_TASK_REVIEW_MODE === 'remote_codex') return 'remote_codex';
   const configured = app as AppContract & { adapters?: { taskPublicationReview?: { mode: string } } };
-  return configured.adapters?.taskPublicationReview?.mode === 'responses' ? 'manual' : 'disabled';
+  const mode = configured.adapters?.taskPublicationReview?.mode;
+  return mode === 'responses' || mode === 'anthropic' ? 'manual' : 'disabled';
 }
 
 export function publicationWebAdapterIsDisabled(app: AppContract): boolean {
