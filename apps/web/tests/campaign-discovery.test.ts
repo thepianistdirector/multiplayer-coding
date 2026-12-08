@@ -181,6 +181,23 @@ describe('campaign discovery helpers', () => {
       expect(html.slice(0, secondary)).not.toContain('Open source');
       expect(html).toContain('3 results');
     });
+
+    it('sets the empty result apart from the section heading', () => {
+      const html = renderToStaticMarkup(
+        createElement(DiscoveryCampaigns, {
+          publicProjects: [],
+          otherProjects: [],
+          featured: null,
+          kinds: [],
+          categories: [],
+          filters: noFilters,
+          jams: [],
+          viewer: false,
+        }),
+      );
+      // The empty state sits in its own spaced block, not directly under the heading row.
+      expect(html).toMatch(/<div class="[^"]*emptyResults[^"]*"><div class="td-empty"[^>]*><p class="td-empty-title">No public projects yet\.</);
+    });
   });
 
   it('compares a hypothetical capacity directly with the saved range', () => {
