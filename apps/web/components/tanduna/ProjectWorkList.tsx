@@ -132,7 +132,7 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
               <Link href={`/p/${slug}/tasks/${task.id}`} className="td-row-title">
                 {task.title}
               </Link>
-              <TaskPublicationStatus publication={task.publication ?? null} />
+              <TaskPublicationStatus publication={task.publication ?? null} draftLabel={workStatus !== 'DRAFT'} />
               <p className="td-row-facts">
                 {task.claim ? (
                   <span className="td-row-claim">

@@ -466,19 +466,22 @@ export function CampaignProject({
               </div>
               {openTasks.length > 0 ? (
                 <ul className={styles.rows}>
-                  {openTasks.map((task) => (
-                    <li key={task.id}>
-                      <StatusDot kind="task" status={taskWorkStatus(task.status, task.publication)} />
-                      <div>
-                        <Link href={taskHref(task.id)}>{task.title}</Link>
-                        <TaskPublicationStatus publication={task.publication ?? null} />
-                        <p>
-                          {plural(task.acceptanceCriteria.length, 'criterion', 'criteria')} · rev {task.revision}
-                        </p>
-                      </div>
-                      <StatusTag kind="task" status={taskWorkStatus(task.status, task.publication)} />
-                    </li>
-                  ))}
+                  {openTasks.map((task) => {
+                    const workStatus = taskWorkStatus(task.status, task.publication);
+                    return (
+                      <li key={task.id}>
+                        <StatusDot kind="task" status={workStatus} />
+                        <div>
+                          <Link href={taskHref(task.id)}>{task.title}</Link>
+                          <TaskPublicationStatus publication={task.publication ?? null} draftLabel={workStatus !== 'DRAFT'} />
+                          <p>
+                            {plural(task.acceptanceCriteria.length, 'criterion', 'criteria')} · rev {task.revision}
+                          </p>
+                        </div>
+                        <StatusTag kind="task" status={workStatus} />
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className={styles.emptyLine}>
