@@ -218,6 +218,19 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(data.app.db).toEqual(before);
   });
 
+  it('names the connected repository instead of its internal connection ID', async () => {
+    const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
+    mock.actor.mockResolvedValue(data.actors.get('owner')!);
+    // The project's one connected repository, from the publication fixture.
+    const connection = data.app.db.repositories.find((repository) => repository.projectId === data.project.id)!;
+    const [owner, name] = connection.fullName.split('/');
+    const named = await data.app.createTask('owner', data.project.id, { ...fields, title: 'Named repository task', repositoryId: connection.id });
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: data.project.slug, taskId: named.id }), searchParams: Promise.resolve({}) }));
+    expect(html).toContain(`href="${connection.htmlUrl}"`);
+    expect(html).toContain(`${owner}/<wbr/>${name}`);
+    expect(html).not.toContain(`>${connection.id}</code>`);
+  });
+
   it('a legacy task does not tell maintainers to save planning requirements', async () => {
     const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get('owner')!);

@@ -14,6 +14,7 @@
  */
 import type { ReactNode } from 'react';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from '@multiplayer/server';
+import { RepositoryName } from './RepositoryName';
 
 /** Fixed locale and zone, so the server and the browser print the same text. */
 const WHEN = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
@@ -75,9 +76,12 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 export function TaskPlanningRequirementsView({
   requirements,
   evidence,
+  connection = null,
 }: {
   requirements: TaskPlanningRequirements | null;
   evidence: TaskPlanningSourceEvidence | null;
+  /** The project's connected repository, when known, so its name shows instead of the saved connection ID. */
+  connection?: { id: string; fullName: string; htmlUrl: string } | null;
 }) {
   if (!requirements) {
     return <p className="td-muted">No planning requirements saved.</p>;
@@ -109,7 +113,15 @@ export function TaskPlanningRequirementsView({
           <dl className="space-y-1">
             <div>
               <dt className="inline font-medium">Connection: </dt>
-              <dd className="inline break-all font-mono text-[12.5px]">{text(repository.connectionId) ?? 'not set'}</dd>
+              {connection && repository.connectionId === connection.id ? (
+                <dd className="inline">
+                  <a href={connection.htmlUrl} className="td-link break-words" title={connection.id}>
+                    <RepositoryName fullName={connection.fullName} />
+                  </a>
+                </dd>
+              ) : (
+                <dd className="inline break-all font-mono text-[12.5px]">{text(repository.connectionId) ?? 'not set'}</dd>
+              )}
             </div>
             <div>
               <dt className="inline font-medium">Base branch: </dt>
