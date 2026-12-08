@@ -88,9 +88,13 @@ export interface InboxQueryView {
 
 export const DEFAULT_INBOX_QUERY: InboxQueryView = { state: 'ALL', category: null, cursor: null };
 
-/** Short description of the current view for the location bar: "Unread · Review". */
-export function viewLabel(query: InboxQueryView): string {
-  return query.category ? `${stateLabel(query.state)} · ${categoryLabel(query.category)}` : stateLabel(query.state);
+/**
+ * Short description of a filtered view for the location bar: "Unread · Review". The
+ * unfiltered view gets none; a lone "All" there says nothing the filters do not.
+ */
+export function viewLabel(query: InboxQueryView): string | null {
+  if (query.category) return `${stateLabel(query.state)} · ${categoryLabel(query.category)}`;
+  return query.state === 'ALL' ? null : stateLabel(query.state);
 }
 
 export function buildInboxHref(query: Partial<InboxQueryView>): string {
