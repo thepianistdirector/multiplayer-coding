@@ -73,7 +73,7 @@ describe('magic link', () => {
     // returned-object assertion alone would not have seen it.
     const profile = await app.getPublicProfile(completed.user.username);
     expect(profile.displayName).toBe('firsttime');
-    expect(profile.bio).toBe('firsttime on MULTIPLAYER');
+    expect(profile.bio).toBe('firsttime on Tanduna');
     expect(typeof completed.user.emailVerifiedAt).toBe('number');
   });
 

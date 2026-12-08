@@ -54,6 +54,7 @@ import {
 } from './providers.js';
 import { type SupabaseVerifiedIdentity } from './supabase-provider.js';
 import { externalRevocationTarget, identityAppUserId, pendingUsernameSuffix, requireExternalSession } from './clerk-provider.js';
+import { defaultBio } from '../default-bio.js';
 
 let unknownUserPasswordHash: string | undefined;
 
@@ -281,7 +282,7 @@ function createUnclaimedUser(
     username,
     displayName: input.displayName,
     passwordHash: hashPassword(randomToken('pw')),
-    bio: `${input.displayName} on MULTIPLAYER`,
+    bio: defaultBio(input.displayName),
     locale: 'en',
     isPlatformAdmin: false,
     // Present and false, matching newUnclaimedUser on Postgres. Omitted, it read as
@@ -370,7 +371,7 @@ function claimUnverifiedAccount(app: MultiplayerApp, user: StoredUser, at: numbe
   // in the case a reviewer put to me, text chosen to be read by whoever recovered the
   // account. Derived from the handle rather than the address, because the bio is public.
   user.displayName = user.username;
-  user.bio = `${user.username} on MULTIPLAYER`;
+  user.bio = defaultBio(user.username);
   // Provider identities are credentials too, and this is the one place that retires
   // credentials. Leaving them attached meant the party who was just removed could sign
   // straight back in through GitHub, because identity resolution runs before any

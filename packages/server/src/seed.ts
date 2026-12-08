@@ -2,6 +2,7 @@ import { type TaskRevisionFields } from '@multiplayer/domain';
 import { MultiplayerApp } from './app.js';
 import type { AppContract, TrustedSeeding } from './contract.js';
 import { emptyDatabase } from './models.js';
+import { defaultBio } from './default-bio.js';
 
 const PASSWORD = 'password123';
 
@@ -46,7 +47,7 @@ export async function seedApp(app?: AppContract & TrustedSeeding): Promise<AppCo
       username: user.username,
       displayName: user.displayName,
       password: PASSWORD,
-      bio: `${user.displayName} on MULTIPLAYER`,
+      bio: defaultBio(user.displayName),
       isPlatformAdmin: user.isPlatformAdmin,
       isJamHost: user.isJamHost,
     });

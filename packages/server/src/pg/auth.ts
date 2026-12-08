@@ -41,6 +41,7 @@ import { grantPersonalFree } from './personal-plan.js';
 import { issueSessionTx } from './sessions.js';
 import { type SupabaseVerifiedIdentity } from '../auth/supabase-provider.js';
 import { identityAppUserId, pendingUsernameSuffix, requireExternalSession } from '../auth/clerk-provider.js';
+import { defaultBio, isDefaultBio } from '../default-bio.js';
 
 
 type AuthPurpose = 'sign_in' | 'reauth' | 'verify';
@@ -314,7 +315,7 @@ function newUnclaimedUser(input: { email: string; displayName: string; id?: stri
     username: `pending-${pendingUsernameSuffix(id)}`,
     displayName: input.displayName,
     passwordHash: hashPassword(randomToken('pw')),
-    bio: `${input.displayName} on MULTIPLAYER`,
+    bio: defaultBio(input.displayName),
     locale: 'en',
     isPlatformAdmin: false,
     isJamHost: false,
@@ -1109,16 +1110,16 @@ export async function claimUsername(
     }
     const claimedAt = at;
     const parkedProfile =
-      user.displayName === user.username && user.bio === `${user.username} on MULTIPLAYER`;
+      user.displayName === user.username && isDefaultBio(user.bio, user.username);
     try {
       await tx.query(
         `UPDATE users
             SET username = $1,
                 username_claimed_at = $2,
                 display_name = CASE WHEN $4 THEN $1 ELSE display_name END,
-                bio = CASE WHEN $4 THEN $1 || ' on MULTIPLAYER' ELSE bio END
+                bio = CASE WHEN $4 THEN $5 ELSE bio END
           WHERE id = $3`,
-        [normalized, claimedAt, userId, parkedProfile],
+        [normalized, claimedAt, userId, parkedProfile, defaultBio(normalized)],
       );
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -1131,7 +1132,7 @@ export async function claimUsername(
       username: normalized,
       usernameClaimedAt: claimedAt,
       displayName: parkedProfile ? normalized : user.displayName,
-      bio: parkedProfile ? `${normalized} on MULTIPLAYER` : user.bio,
+      bio: parkedProfile ? defaultBio(normalized) : user.bio,
     };
   });
 }

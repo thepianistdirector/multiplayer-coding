@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultAdapters } from '../src/app.js';
+import { defaultAdapters, type MultiplayerApp } from '../src/app.js';
 import type { GitHubOAuthIdentity, OutgoingEmail } from '../src/auth/providers.js';
 import type { AppContract } from '../src/contract.js';
 import { withActor, type Pool } from '../src/pg/client.js';
@@ -981,7 +981,7 @@ describe('auth hardening', () => {
     // built to the spec sends /auth/magic-link/verify to completeMagicLink — which
     // refuses verify tokens. Every verification mail 404'd while the pins passed,
     // because they read the token out of the body and called the method directly.
-    expect(mail?.subject).toBe('Confirm your MULTIPLAYER email address');
+    expect(mail?.subject).toBe('Confirm your Tanduna email address');
     expect(mail?.body).toContain('/auth/email/verify?token=');
     expect(mail?.body).not.toContain('/auth/magic-link/verify');
 
@@ -1089,7 +1089,36 @@ describe('auth hardening', () => {
     expect(profile.displayName).not.toBe('Squatter');
     expect(profile.bio).not.toContain('Squatter');
     expect(profile.displayName).toBe('rightful');
-    expect(profile.bio).toBe('rightful on MULTIPLAYER');
+    expect(profile.bio).toBe('rightful on Tanduna');
+  });
+  it('still retires a parked profile written under the former product name', async () => {
+    // Rows parked before the rename (and the account-transfer SQL functions) carry
+    // "<handle> on MULTIPLAYER"; the claim must still treat that bio as the default.
+    const { adapters, delivered } = capturingAdapters();
+    const app = await createTestApp({ adapters });
+    await app.createLocalUser({
+      email: 'legacy@example.com',
+      username: 'oldhandle',
+      displayName: 'Squatter',
+      password: 'password123',
+    });
+    await app.beginMagicLink({ email: 'legacy@example.com' });
+    const owner = await app.completeMagicLink({ token: tokenFromBody(delivered.at(-1)?.body ?? '') });
+    // Postgres parks through the transfer SQL, which still writes the former name;
+    // the file backend writes the current one, so set the legacy text explicitly.
+    if (process.env.TEST_PG === '1') {
+      await ownerTestPool()!.query("UPDATE users SET bio = 'oldhandle on MULTIPLAYER' WHERE id = $1", [
+        owner.user.id,
+      ]);
+    } else {
+      (app as unknown as MultiplayerApp).db.users.find((user) => user.id === owner.user.id)!.bio =
+        'oldhandle on MULTIPLAYER';
+    }
+    expect((await app.getPublicProfile('oldhandle')).bio).toBe('oldhandle on MULTIPLAYER');
+
+    const claimed = await app.claimUsername(owner.token, 'renamed');
+    expect(claimed.displayName).toBe('renamed');
+    expect(claimed.bio).toBe('renamed on Tanduna');
   });
   it('reports mailbox proof as null on a fresh signup', async () => {
     const app = await createTestApp();
