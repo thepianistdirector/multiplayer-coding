@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { createId } from '@multiplayer/domain';
+import { createId } from '../ids.js';
 import type { AnthropicReviewBudget } from '../task-publication-anthropic.js';
 
 export const PUBLICATION_REVIEW_SPEND_SOURCE = 'anthropic_publication_review' as const;

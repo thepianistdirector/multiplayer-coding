@@ -97,7 +97,8 @@ describe('Anthropic publication review adapter', () => {
     const { url, init } = test.calls[0]!;
     expect(url).toContain('/v1/messages');
     const headers = new Headers(init.headers);
-    expect(headers.get('x-api-key')).toBe('test-key');
+    // The SDK sends the key in its auth header (x-api-key or authorization, by SDK version), never in the body.
+    expect(`${headers.get('x-api-key') ?? ''} ${headers.get('authorization') ?? ''}`).toContain('test-key');
     expect(headers.get('anthropic-beta')).toContain('server-side-fallback-2026-07-01');
     const body = JSON.parse(String(init.body));
     expect(body).toMatchObject({
