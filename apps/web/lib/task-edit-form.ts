@@ -12,9 +12,10 @@ export type TaskEditValues = {
   allowedPaths: string[];
   prohibitedPaths: string[];
   requiredCommands: string[];
-  repositoryId: string;
-  baseSha: string;
-  expectedArtifactType: string;
+  /** null: the form did not submit this field, so the saved value is kept. */
+  repositoryId: string | null;
+  baseSha: string | null;
+  expectedArtifactType: string | null;
 };
 export type TaskEditState =
   | { status: 'idle' }
@@ -39,11 +40,13 @@ export function readTaskEditValues(data: FormData): TaskEditValues {
     allowedPaths: data.getAll('allowedPaths').map((value) => typeof value === 'string' ? value : ''),
     prohibitedPaths: data.getAll('prohibitedPaths').map((value) => typeof value === 'string' ? value : ''),
     requiredCommands: data.getAll('requiredCommands').map((value) => typeof value === 'string' ? value : ''),
-    repositoryId: text('repositoryId'), baseSha: text('baseSha'), expectedArtifactType: text('expectedArtifactType'),
+    repositoryId: data.has('repositoryId') ? text('repositoryId') : null,
+    baseSha: data.has('baseSha') ? text('baseSha') : null,
+    expectedArtifactType: data.has('expectedArtifactType') ? text('expectedArtifactType') : null,
   };
 }
 export function validateTaskEditValues(values: TaskEditValues):
-  | { ok: true; expectedRevision: number; fields: Pick<TaskRevisionFields, 'title' | 'goal' | 'body' | 'acceptanceCriteria' | TaskEditScopeField | 'repositoryId' | 'baseSha' | 'expectedArtifactType'> }
+  | { ok: true; expectedRevision: number; fields: Pick<TaskRevisionFields, 'title' | 'goal' | 'body' | 'acceptanceCriteria' | TaskEditScopeField> & Partial<Pick<TaskRevisionFields, 'repositoryId' | 'baseSha' | 'expectedArtifactType'>> }
   | { ok: false; errors: { field: TaskEditField; message: string }[] } {
   const errors: { field: TaskEditField; message: string }[] = [];
   const labels = { title: 'title', goal: 'goal', body: 'work instructions' };
@@ -59,7 +62,7 @@ export function validateTaskEditValues(values: TaskEditValues):
   for (const field of TASK_EDIT_SCOPE_FIELDS) {
     if (values[field].join('\n').length > TASK_EDIT_LIMITS[field]) errors.push({ field, message: 'Keep this field to 10000 characters in total.' });
   }
-  const baseSha = values.baseSha.trim();
+  const baseSha = values.baseSha?.trim() ?? null;
   if (baseSha && !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(baseSha)) {
     errors.push({ field: 'baseSha', message: 'Enter the full base commit SHA (40 or 64 lowercase hex characters), or leave it empty.' });
   }
@@ -73,9 +76,9 @@ export function validateTaskEditValues(values: TaskEditValues):
       allowedPaths: values.allowedPaths.filter((value) => value.trim()),
       prohibitedPaths: values.prohibitedPaths.filter((value) => value.trim()),
       requiredCommands: values.requiredCommands.filter((value) => value.trim()),
-      repositoryId: values.repositoryId.trim() || null,
-      baseSha: baseSha || null,
-      expectedArtifactType: values.expectedArtifactType.trim() || null,
+      ...(values.repositoryId === null ? {} : { repositoryId: values.repositoryId.trim() || null }),
+      ...(baseSha === null ? {} : { baseSha: baseSha || null }),
+      ...(values.expectedArtifactType === null ? {} : { expectedArtifactType: values.expectedArtifactType.trim() || null }),
     },
   };
 }

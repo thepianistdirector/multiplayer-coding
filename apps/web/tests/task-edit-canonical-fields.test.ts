@@ -39,4 +39,9 @@ describe('task editor canonical fields', () => {
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.fields).toMatchObject({ baseSha: null, repositoryId: null, expectedArtifactType: null });
   });
+  it('keeps the saved canonical fields when the form does not submit them', () => {
+    const result = validateTaskEditValues(readTaskEditValues(form(base)));
+    expect(result.ok).toBe(true);
+    if (result.ok) for (const key of ['repositoryId', 'baseSha', 'expectedArtifactType']) expect(key in result.fields).toBe(false);
+  });
 });
