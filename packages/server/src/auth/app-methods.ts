@@ -537,6 +537,12 @@ export async function resolveSupabaseActor(
   if (!isTransportSafeEmail(email) || !Number.isFinite(identity.verifiedAt)) {
     throw new DomainError('UNAUTHORIZED', 'Email confirmation is required');
   }
+  if (
+    identity.provider === 'clerk' &&
+    app.db.externalSessionEnds.some((end) => end.provider === 'clerk' && end.kind === 'user' && end.externalId === identity.subject)
+  ) {
+    throw new DomainError('UNAUTHORIZED', 'The Clerk user has ended');
+  }
 
   let user = app.db.users.find((item) => item.id === userId);
   const emailOwner = app.db.users.find((item) => emailsEqual(item.email, email));
