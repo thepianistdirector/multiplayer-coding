@@ -9,7 +9,7 @@ import { ProjectListItem } from './ProjectListItem';
 export function FollowedProjects({ projects, publications }: { projects: readonly Project[]; publications?: FollowedPublicationPreview }) {
   return (
     <>
-    <Group id="followed-projects-title" title="Followed projects" count={projects.length} href="/explore" hrefLabel="Explore projects">
+    <Group id="followed-projects-title" title="Followed projects" count={projects.length}>
       {projects.length ? (
         <ul className="td-list">
           {projects.map((project) => <ProjectListItem key={project.id} project={project} href={`/projects/${project.slug}`} />)}

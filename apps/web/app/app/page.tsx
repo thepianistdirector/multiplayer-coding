@@ -85,8 +85,6 @@ export default async function AppHome() {
           id="projects-title"
           title="Your public projects"
           count={publicProjects.length}
-          href="/explore"
-          hrefLabel="Explore projects"
         >
           {publicProjects.length > 0 ? (
             <ul className="td-list">

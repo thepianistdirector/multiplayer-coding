@@ -22,6 +22,8 @@ describe('ordinary followed projects home', () => {
     expect(html).not.toContain('href="/p/saved-public-project"');
     expect(html).not.toContain('updates');
     expect(html).not.toContain('activity');
+    // Explore lives in the Home location bar; the group header does not repeat it.
+    expect(html).not.toContain('href="/explore"');
   });
   it('explains how to populate an empty saved-follow list and links to Explore', () => {
     const html = renderToStaticMarkup(createElement(FollowedProjects, { projects: [] }));
