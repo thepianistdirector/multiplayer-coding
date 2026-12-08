@@ -44,6 +44,7 @@ import {
 } from './labels';
 import { capacitySlider, firstStoryParagraph } from '../../lib/campaign-discovery';
 import styles from './CampaignProject.module.css';
+import { RepositoryName } from './RepositoryName';
 
 /** One saved story section from the campaign content read: a heading and its Markdown body, in stored order. */
 export type StorySection = { heading: string; bodyMarkdown: string };
@@ -544,7 +545,7 @@ export function CampaignProject({
                 <>
                   <div>
                     <dt>Public repository</dt>
-                    <dd>{repository ? <a href={repository.htmlUrl} className="break-all underline underline-offset-4 hover:text-[var(--accent-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{repository.fullName}</a> : REPOSITORY_NOT_RECORDED}</dd>
+                    <dd>{repository ? <a href={repository.htmlUrl} className="break-words underline underline-offset-4 hover:text-[var(--accent-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"><RepositoryName fullName={repository.fullName} /></a> : REPOSITORY_NOT_RECORDED}</dd>
                   </div>
                   {repository ? <div>
                     <dt>Repository license</dt>

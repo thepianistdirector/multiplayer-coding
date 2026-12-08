@@ -14,6 +14,7 @@ import type { ProjectMedia } from '../../lib/project-media-form';
 import { StatusDot, StatusTag, Tag } from './Tag';
 import { REPOSITORY_NOT_RECORDED, kindLabel, licenseLabel, plural, roleLabel, visibilityLabel } from './labels';
 import { taskWorkStatus } from '../../lib/task-work-status';
+import { RepositoryName } from './RepositoryName';
 
 export interface ProjectOverviewPresentationProps {
   project: { slug: string; name: string; tagline: string; visibility: string; kind: string; licenseSpdx: string | null; category: string | null };
@@ -274,7 +275,7 @@ export function ProjectOverviewPresentation({
                 {isPublic ? (
                   <>
                     <dt>Repository</dt>
-                    <dd>{connection ? <a href={connection.htmlUrl} className="td-link break-all">{connection.fullName}</a> : REPOSITORY_NOT_RECORDED}</dd>
+                    <dd>{connection ? <a href={connection.htmlUrl} className="td-link break-words"><RepositoryName fullName={connection.fullName} /></a> : REPOSITORY_NOT_RECORDED}</dd>
                   </>
                 ) : null}
                 {project.category ? (

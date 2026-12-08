@@ -233,9 +233,12 @@ export function ProjectProgress({
               </div>
             ) : null}
             <div className={styles.bar}>
-              <p className={styles.barLabel}>
-                <span>Current scope</span>
-              </p>
+              {/* With one bar its figure above already names it; the label only tells two bars apart. */}
+              {original !== null && originalPercent !== null ? (
+                <p className={styles.barLabel}>
+                  <span>Current scope</span>
+                </p>
+              ) : null}
               <ScopeTrack counts={progress} label="Current scope completion" />
               <ScopeLegend counts={progress} />
             </div>
