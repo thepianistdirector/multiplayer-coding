@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useId } from 'react';
 import { plural } from './labels';
 import styles from './ProjectProgress.module.css';
+import { waveNameIsNumbered } from '../../lib/wave-label';
 
 /*
  * Project progress in the unit Tanduna has: published tasks.
@@ -280,7 +281,7 @@ export function WaveProgress({ name, counts, ordinal, note }: { name: string; co
     <article className={styles.wave} data-state={state.tone}>
       <header className={styles.waveHead}>
         <h3 className={styles.waveName}>
-          {ordinal !== undefined ? <span className={styles.waveOrdinal}>Wave {ordinal}</span> : null}
+          {ordinal !== undefined && !waveNameIsNumbered(name) ? <span className={styles.waveOrdinal}>Wave {ordinal}</span> : null}
           <span>{name}</span>
         </h3>
         <span className={styles.waveState} data-tone={state.tone}>

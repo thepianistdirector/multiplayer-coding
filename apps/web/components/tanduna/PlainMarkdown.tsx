@@ -21,29 +21,90 @@ import { Tag } from './Tag';
  * else always keep their earlier behaviour: they stay as written and no
  * external picture is ever loaded.
  */
-type Block = { kind: 'heading'; text: string } | { kind: 'list'; items: string[] } | { kind: 'paragraph'; text: string };
+type Block =
+  | { kind: 'heading'; text: string }
+  | { kind: 'list'; items: string[]; ordered?: true }
+  | { kind: 'paragraph'; text: string };
 
+const BULLET = /^\s*[-*+]\s+(.*)$/;
+const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
+
+/**
+ * Blocks separated by blank lines. Inside one block, a heading line, a run of
+ * bullet lines (`-`, `*`, `+`) or numbered lines (`1.`), and the plain lines
+ * between them each become their own block, so a heading followed directly by
+ * text, or a sentence introducing a list, render as written. An indented line
+ * after a list item continues that item. A block containing a fence stays one
+ * paragraph, as written.
+ */
 export function parseBlocks(source: string, skipHeading?: string): Block[] {
   const blocks: Block[] = [];
-  const chunks = source
-    .replace(/\r\n/g, '\n')
-    .split(/\n\s*\n/)
-    .map((chunk) => chunk.trim())
-    .filter((chunk) => chunk.length > 0);
+  // Blank lines separate blocks, except inside a fence, which stays one block as written.
+  const chunks: string[] = [];
+  let current: string[] = [];
+  // The opening fence's backtick count; a fence closes only on a backtick-only line at least that long.
+  let fenceLength = 0;
+  const flushChunk = () => {
+    const chunk = current.join('\n').trim();
+    if (chunk.length > 0) chunks.push(chunk);
+    current = [];
+  };
+  for (const line of source.replace(/\r\n/g, '\n').split('\n')) {
+    const opener = /^\s*(`{3,})/.exec(line)?.[1]?.length ?? 0;
+    const closer = /^\s*(`{3,})\s*$/.exec(line)?.[1]?.length ?? 0;
+    if (fenceLength === 0 && opener === 0 && line.trim() === '') {
+      flushChunk();
+      continue;
+    }
+    current.push(line);
+    if (fenceLength === 0) fenceLength = opener;
+    else if (closer >= fenceLength) fenceLength = 0;
+  }
+  flushChunk();
   for (const chunk of chunks) {
-    const heading = /^#{1,6}\s+(.+)$/.exec(chunk);
-    if (heading && !chunk.includes('\n')) {
-      const text = (heading[1] ?? '').trim();
-      if (skipHeading && text.toLowerCase() === skipHeading.toLowerCase()) continue;
-      blocks.push({ kind: 'heading', text });
+    if (chunk.includes('```')) {
+      blocks.push({ kind: 'paragraph', text: chunk });
       continue;
     }
-    const lines = chunk.split('\n');
-    if (lines.every((line) => /^[-*]\s+/.test(line))) {
-      blocks.push({ kind: 'list', items: lines.map((line) => line.replace(/^[-*]\s+/, '')) });
-      continue;
+    let paragraph: string[] = [];
+    let list: { items: string[]; ordered: boolean } | null = null;
+    const flushParagraph = () => {
+      if (paragraph.length) blocks.push({ kind: 'paragraph', text: paragraph.join('\n') });
+      paragraph = [];
+    };
+    const flushList = () => {
+      if (list) blocks.push(list.ordered ? { kind: 'list', items: list.items, ordered: true } : { kind: 'list', items: list.items });
+      list = null;
+    };
+    for (const line of chunk.split('\n')) {
+      const heading = /^#{1,6}\s+(.+)$/.exec(line);
+      if (heading) {
+        flushParagraph();
+        flushList();
+        const text = (heading[1] ?? '').trim();
+        if (!(skipHeading && text.toLowerCase() === skipHeading.toLowerCase())) blocks.push({ kind: 'heading', text });
+        continue;
+      }
+      const numbered = NUMBERED.exec(line);
+      const bullet = numbered ? null : BULLET.exec(line);
+      if (numbered || bullet) {
+        flushParagraph();
+        const ordered = numbered !== null;
+        if (list && list.ordered !== ordered) flushList();
+        list ??= { items: [], ordered };
+        list.items.push(((numbered ?? bullet)?.[1] ?? '').trim());
+        continue;
+      }
+      const current: { items: string[]; ordered: boolean } | null = list;
+      if (current && /^\s+\S/.test(line) && current.items.length) {
+        current.items[current.items.length - 1] += ` ${line.trim()}`;
+        continue;
+      }
+      flushList();
+      paragraph.push(line);
     }
-    blocks.push({ kind: 'paragraph', text: chunk });
+    flushParagraph();
+    flushList();
   }
   return blocks;
 }
@@ -59,12 +120,13 @@ export function markdownBodyText(source: string, skipHeading?: string): string {
 
 /*
  * Inline forms, in the order tried at any one position: `code`, [text](url),
- * <url>, a bare http(s) URL, **strong** or __strong__, then *em* or _em_.
+ * <url>, a bare http(s) URL, **strong** or __strong__, then *em* or _em_, then a
+ * backslash escape such as \\_ or \\[, which shows the character without the backslash.
  * Underscore emphasis needs a non-word character on both sides so identifiers
  * such as snake_case stay intact; none of the forms may span a line break.
  */
 const INLINE =
-  /(`[^`\n]+`)|(\[[^\]\n]+\]\([^)\s]+\))|(<https?:\/\/[^\s>]+>)|(https?:\/\/[^\s<>()[\]]+)|(\*\*[^*\n]+\*\*|(?<![\w_])__[^_\n]+__(?![\w_]))|((?<![\w*])\*[^*\n]+\*(?![\w*])|(?<![\w_])_[^_\n]+_(?![\w_]))/g;
+  /(`[^`\n]+`)|(\[[^\]\n]+\]\([^)\s]+\))|(<https?:\/\/[^\s>]+>)|(https?:\/\/[^\s<>()[\]]+)|(\*\*[^*\n]+\*\*|(?<![\w_])__[^_\n]+__(?![\w_]))|((?<![\w*])\*[^*\n]+\*(?![\w*])|(?<![\w_])_[^_\n]+_(?![\w_]))|(\\[\\`*_{}[\]()#+\-.!|>~])/g;
 
 /** Shared look for a link inside saved prose: readable at the body colour, underlined, and breakable at any width. */
 const LINK_CLASS =
@@ -99,7 +161,8 @@ export function InlineMarkdown({ text }: { text: string }) {
   return <>{renderInline(text)}</>;
 }
 function inlineNode(raw: string, match: RegExpMatchArray, key: number, allowLinks: boolean): ReactNode {
-  const [, code, link, autolink, bare, strong] = match;
+  const [, code, link, autolink, bare, strong, , escaped] = match;
+  if (escaped) return raw.slice(1);
   if (code) {
     return (
       <code key={key} className={CODE_CLASS}>
@@ -240,13 +303,8 @@ export function PlainMarkdown({
   const nodes: ReactNode[] = parseBlocks(source, skipHeading).map((block, index) => {
     if (block.kind === 'heading') return <h3 key={index}>{renderInline(block.text)}</h3>;
     if (block.kind === 'list') {
-      return (
-        <ul key={index}>
-          {block.items.map((item, itemIndex) => (
-            <li key={itemIndex}>{renderInline(item)}</li>
-          ))}
-        </ul>
-      );
+      const items = block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item)}</li>);
+      return block.ordered ? <ol key={index}>{items}</ol> : <ul key={index}>{items}</ul>;
     }
     if (images !== undefined) {
       const markerId = storyImageMarkerId(block.text);

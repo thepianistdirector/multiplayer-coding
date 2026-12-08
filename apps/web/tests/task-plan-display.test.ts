@@ -267,7 +267,8 @@ function publishedLinks(item: TaskPublication, projectSlug: string): string[] {
 /** Text the reader must still see, per fixture: task fields, model text, waves, hash and review text. */
 function displayedValues(item: TaskPublication): string[] {
   const snapshot = item.request.snapshot;
-  const values: string[] = [item.optionKey, item.request.snapshotHash];
+  // The internal poll option key is not reader text; the view names the approved option by its label.
+  const values: string[] = [item.request.snapshotHash];
   for (const task of snapshot.tasks) {
     values.push(
       task.fields.title,
@@ -432,14 +433,14 @@ test('every displayed value survives into client props and SSR HTML while sentin
   // Fields rendered through a transform keep their meaning.
   const html3 = ssrWrapper(v3, 'demo');
   assert.ok(html3.includes('pull request'), 'expected artifact prints with the underscore replaced');
-  assert.ok(html3.includes('Frozen revision 3.'), 'task revision prints');
+  assert.ok(html3.includes('Revision 3.'), 'task revision prints');
   assert.ok(html3.includes('Depends on: Planned first task.'), 'dependencies print by title');
   assert.ok(html3.includes('Planning requirements'), 'version 3 planning section prints');
   assert.ok(html3.includes('This matches the saved baseline.'), 'matching source observation prints');
   const html1 = ssrWrapper(v1, 'demo');
   assert.ok(html1.includes('Required change · Legacy second task: Add a checkable acceptance criterion.'), 'blocking finding prints with its task title');
   assert.ok(html1.includes('Suggestion: Consider naming the release branch.'), 'advisory finding without a task prints');
-  assert.ok(html1.includes('Recorded review: Correct the listed task before resubmitting.'), 'review summary prints');
+  assert.ok(html1.includes('Review summary: Correct the listed task before resubmitting.'), 'review summary prints');
   assert.ok(html1.includes('Not configured'), 'null repository and artifact print their placeholder');
   assert.ok(html1.includes('No model instructions saved.'), 'null model requirement prints its placeholder');
 });
@@ -482,7 +483,7 @@ test('reviews without an outcome carry only their status', () => {
   assert.deepEqual(taskPlanDisplayReview({ ...binding, status: 'FAILED', reason: 'timeout', httpStatus: 504 }), { status: 'FAILED' });
   const failed: TaskPublication = { ...v2, review: { ...binding, status: 'FAILED', reason: 'provider' } };
   const html = ssrWrapper(failed, 'demo');
-  assert.ok(!html.includes('Recorded review:'), 'no review text prints for a failed review');
+  assert.ok(!html.includes('Review summary:'), 'no review text prints for a failed review');
   assert.ok(html.includes('Wave one task'), 'the plan still prints without a review outcome');
   assertNoSentinel(JSON.stringify(wrapperProps(failed, 'demo')), 'failed review client props');
 });

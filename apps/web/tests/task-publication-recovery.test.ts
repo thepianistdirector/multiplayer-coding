@@ -48,7 +48,7 @@ describe('ordinary publication UI recovery',()=>{
  });
  it('renders every immutable task instruction and dependency for voters without edit, claim, or unpublished-task links',()=>{
   const html=renderToStaticMarkup(createElement(TaskPublicationPlan,{publication,optionLabel:'Build this plan'}));
-  for(const text of ['Build this plan','Frozen objective','Second frozen task','The agreed objective','immutable','The exact acceptance criterion','Depends on: Frozen objective','repo-saved','base-commit','src/help','src/billing','pnpm test:help','local-scope-reference','read_workspace','draft pull request','Frozen revision 3','fixture-model','Frozen model note','hash'])expect(html).toContain(text);
+  for(const text of ['Build this plan','Frozen objective','Second frozen task','The agreed objective','immutable','The exact acceptance criterion','Depends on: Frozen objective','repo-saved','base-commit','src/help','src/billing','pnpm test:help','local-scope-reference','read_workspace','draft pull request','Revision 3','fixture-model','Frozen model note','hash'])expect(html).toContain(text);
   expect(html).not.toContain('href=');expect(html).not.toContain('<button');expect(html).not.toContain('<form');expect(html).not.toContain('Reviewed by Tanduna');
  });
 });

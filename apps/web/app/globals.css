@@ -2191,6 +2191,11 @@ h3 {
     margin: 0 0 10px;
     padding-left: 18px;
   }
+  .td-prose ol {
+    margin: 0 0 10px;
+    padding-left: 22px;
+    list-style-type: decimal;
+  }
 
   /* Poll ------------------------------------------------------------------ */
   .td-options {

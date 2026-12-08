@@ -17,8 +17,10 @@ import {
   type RoadmapQuery,
 } from '../../../../lib/published-task-plan-page';
 
-/** Full task records per plan on one response. A plan with at most this many tasks is shown whole. */
+/** Full task records per plan on one page of the technical plan list. */
 const TASK_PAGE_SIZE = 50;
+/** Quests per plan read for the plain-language wave list when the technical list is closed (the backend maximum). */
+const QUEST_LIST_SIZE = 100;
 
 /**
  * Published plans keep their own frozen ordering; separate polls do not form a global wave sequence.
@@ -46,6 +48,11 @@ export default async function PublishedRoadmapPage({
   const viewerId = actor?.id ?? null;
   const project = await loadOrNotFound(() => app.getPublicProject(projectSlug, viewerId));
   const raw = Array.isArray(query.cursor) ? query.cursor[0] : query.cursor;
+  // The technical plan list renders every frozen instruction, so it is only rendered on request
+  // (or when a plan or task page cursor in the query shows the reader is paging through it).
+  const showPlans =
+    Boolean(raw) || query.plans === '1' || Object.keys(query).some((key) => key.startsWith('taskCursor.'));
+  const pageSize = showPlans ? TASK_PAGE_SIZE : QUEST_LIST_SIZE;
   const [result, projectProgress, capabilities, roadmap] = await Promise.all([
     loadOrNotFound(() => app.listPublishedTaskPlanHeaders(projectSlug, viewerId, raw ? { cursor: raw } : {})),
     loadOrNotFound(() => app.getProjectProgress(projectSlug, viewerId)),
@@ -60,7 +67,7 @@ export default async function PublishedRoadmapPage({
           projectSlug,
           plan.id,
           viewerId,
-          request.cursor === null ? { pageSize: TASK_PAGE_SIZE } : { pageSize: TASK_PAGE_SIZE, cursor: request.cursor },
+          request.cursor === null ? { pageSize } : { pageSize, cursor: request.cursor },
         ),
       );
       return { plan, request, page };
@@ -84,6 +91,7 @@ export default async function PublishedRoadmapPage({
     })),
   }));
   const base = `/projects/${projectSlug}/roadmap`;
+  const plansHref = `${base}?${new URLSearchParams([...(headerCursor ? [['cursor', headerCursor]] : []), ['plans', '1']]).toString()}`;
   return (
     <SiteFrame viewer={actor ? { displayName: actor.displayName, username: actor.username } : null}>
       <main className="td-content td-content-wide mx-auto min-w-0 space-y-6">
@@ -93,9 +101,19 @@ export default async function PublishedRoadmapPage({
           </Link>
         </p>
         <h1 className="text-2xl font-medium">{project.name} roadmap</h1>
-        <HumanRoadmap roadmap={roadmap.roadmap} plans={humanPlans} projectSlug={projectSlug} />
-        <details className="space-y-4 border-t border-[var(--border-subtle)] pt-6" open={Boolean(raw) || Object.keys(query).some((key) => key.startsWith('taskCursor.'))}>
-        <summary className="cursor-pointer text-lg font-medium">Published task plans</summary>
+        <HumanRoadmap roadmap={roadmap.roadmap} plans={humanPlans} projectSlug={projectSlug} plansHref={plansHref} />
+        {!showPlans && !result.plans.length ? (
+          <p className="td-notice">No task plan has been published yet.</p>
+        ) : !showPlans ? (
+          <p className="border-t border-[var(--border-subtle)] pt-6">
+            <Link className="td-link" href={`${base}?plans=1#published-plans`} prefetch={false}>
+              Show the published task plans
+            </Link>{' '}
+            <span className="td-muted text-sm">· full quest instructions, review and progress</span>
+          </p>
+        ) : (
+        <section id="published-plans" aria-labelledby="published-plans-title" className="space-y-4 border-t border-[var(--border-subtle)] pt-6">
+        <h2 id="published-plans-title" className="text-lg font-medium">Published task plans</h2>
         <p>Each approved poll has its own frozen waves and task order.</p>
         <ProjectProgress summary={projectProgressDisplay(projectProgress)} />
         <ProjectProgressBaseline
@@ -140,7 +158,7 @@ export default async function PublishedRoadmapPage({
             </p>
             <PublishedTaskPlanPage
               page={page}
-              optionLabel={plan.optionKey}
+              optionLabel=""
               projectSlug={projectSlug}
               navigation={{ base, headerCursor, plans: cursors, reset: request.malformed }}
             />
@@ -149,7 +167,7 @@ export default async function PublishedRoadmapPage({
         {result.nextCursor || raw ? (
           <nav aria-label="Published plan pages" className="flex flex-wrap gap-3">
             {raw ? (
-              <Link className="td-btn td-btn-sm" href={base} prefetch={false}>
+              <Link className="td-btn td-btn-sm" href={`${base}?plans=1`} prefetch={false}>
                 Latest plans
               </Link>
             ) : null}
@@ -164,7 +182,8 @@ export default async function PublishedRoadmapPage({
             ) : null}
           </nav>
         ) : null}
-        </details>
+        </section>
+        )}
       </main>
     </SiteFrame>
   );

@@ -235,7 +235,7 @@ export function SiteFooter({ viewer }: { viewer: Viewer }) {
           <p>
             © 2026 Tanduna · Public beta ·{' '}
             <a href="https://github.com/thepianistdirector/multiplayer-coding" rel="noopener noreferrer">
-              MIT, on GitHub
+              Tanduna code: MIT, on GitHub
             </a>
           </p>
         </div>

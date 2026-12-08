@@ -91,4 +91,31 @@ describe('inline Markdown in saved prose', () => {
     ]);
     expect(renderInline('plain')).toEqual(['plain']);
   });
+
+  it('splits a heading, an introducing sentence and a list written without blank lines between them', () => {
+    expect(parseBlocks('### Scope\nShip the parser.\n- one\n- two\n1. first\n2. second\n   continued\nAfter.')).toEqual([
+      { kind: 'heading', text: 'Scope' },
+      { kind: 'paragraph', text: 'Ship the parser.' },
+      { kind: 'list', items: ['one', 'two'] },
+      { kind: 'list', items: ['first', 'second continued'], ordered: true },
+      { kind: 'paragraph', text: 'After.' },
+    ]);
+    const html = renderToStaticMarkup(createElement(PlainMarkdown, { source: '### Scope\n1. **first** step' }));
+    expect(html).toBe('<div class="td-prose"><h3>Scope</h3><ol><li><strong>first</strong> step</li></ol></div>');
+  });
+
+  it('keeps a fenced block as written and shows backslash-escaped characters without the backslash', () => {
+    expect(parseBlocks('```\n- not a list\n```')).toEqual([{ kind: 'paragraph', text: '```\n- not a list\n```' }]);
+    expect(parseBlocks('Before\n\n```\nstep\n\n1. Install\n\n```\n\nAfter')).toEqual([
+      { kind: 'paragraph', text: 'Before' },
+      { kind: 'paragraph', text: '```\nstep\n\n1. Install\n\n```' },
+      { kind: 'paragraph', text: 'After' },
+    ]);
+    expect(parseBlocks('````md\n```\n\ninner\n````\n\n## Next')).toEqual([
+      { kind: 'paragraph', text: '````md\n```\n\ninner\n````' },
+      { kind: 'heading', text: 'Next' },
+    ]);
+    expect(inline('\\[GH-Q01\\] uses snake\\_case and \\*stars\\*')).toBe('[GH-Q01] uses snake_case and *stars*');
+    expect(inline('`keep \\_ in code`')).toContain('keep \\_ in code');
+  });
 });

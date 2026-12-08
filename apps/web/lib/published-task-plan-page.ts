@@ -1,6 +1,7 @@
 import type { PublishedTaskPlanTaskPage } from '@multiplayer/server';
 import type { ProgressCounts } from '../components/tanduna/ProjectProgress';
 import { progressCountsDisplay } from './project-progress';
+import { waveLabel } from './wave-label';
 import {
   taskPlanDisplayPlannedTask,
   taskPlanDisplayTask,
@@ -203,7 +204,7 @@ export function publishedPlanPageGroups(snapshot: PublishedPlanPageSnapshot): Pu
   return [
     ...snapshot.waves.map((wave, index) => ({
       id: wave.id,
-      label: `Wave ${index + 1}: ${wave.name}`,
+      label: waveLabel(index + 1, wave.name),
       tasks: tasks.filter((item) => item.task.waveId === wave.id),
     })),
     { id: 'unassigned', label: 'Unassigned', tasks: tasks.filter((item) => item.task.waveId === null) },
@@ -258,8 +259,9 @@ export function roadmapHref(base: string, headerCursor: string | null, plans: re
   const params = new URLSearchParams();
   if (headerCursor) params.set(ROADMAP_HEADER_CURSOR_KEY, headerCursor);
   for (const plan of plans) if (plan.cursor) params.set(roadmapTaskCursorKey(plan.publicationId), plan.cursor);
-  const query = params.toString();
-  return query ? `${base}?${query}` : base;
+  // Every one of these links pages the technical plan list, so a link with no cursor left keeps it open.
+  if (!params.size) params.set('plans', '1');
+  return `${base}?${params.toString()}`;
 }
 
 export interface PublishedPlanPageLinks {

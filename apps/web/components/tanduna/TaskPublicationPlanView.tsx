@@ -17,6 +17,7 @@ import { PlainMarkdown } from './PlainMarkdown';
 import { StatusTag, Tag } from './Tag';
 import { ModelRequirementList } from './TaskModel';
 import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
+import { waveLabel } from '../../lib/wave-label';
 
 function Values({ values }: { values: readonly string[] }) {
   return values.length ? <ol className="list-decimal space-y-1 pl-5">{values.map((value, index) => <li key={index} className="break-words">{value}</li>)}</ol> : <p className="td-muted">None saved.</p>;
@@ -26,6 +27,12 @@ type FrozenSnapshot = TaskPlanDisplay['request']['snapshot'];
 /** One task of a frozen version 3 snapshot, with its planning requirements and source evidence. */
 type FrozenV3Task = Extract<FrozenSnapshot, { schemaVersion: 3 }>['tasks'][number];
 type PlanningChoice = NonNullable<TaskPlanningRequirements['models']>['allowed'][number];
+
+/** ", approved as \u201cLabel\u201d" for a named poll option; nothing for a bare yes. */
+export function approvedAs(optionLabel: string): string {
+  const label = optionLabel.trim();
+  return label && label.toLowerCase() !== 'yes' ? `, approved as \u201c${label}\u201d` : '';
+}
 
 export interface FrozenPlanning {
   requirements: TaskPlanningRequirements | null;
@@ -50,7 +57,7 @@ export interface FrozenReviewDisplay {
 /** Review summary, findings labelled with frozen task titles, and limitations. */
 export function FrozenReviewText({ review, titleOf }: { review: FrozenReviewDisplay | null; titleOf: (taskId: string) => string }) {
   return <>
-    {review?.summary ? <p className="text-sm">Recorded review: {review?.summary}</p> : null}
+    {review?.summary ? <p className="text-sm">Review summary: {review?.summary}</p> : null}
     {review?.findings?.length ? <div className="text-sm"><h3 className="font-medium">Review findings</h3><Values values={review?.findings.map((finding) => `${finding.severity === 'blocking' ? 'Required change' : 'Suggestion'}${finding.taskId ? ` · ${titleOf(finding.taskId)}` : ''}: ${finding.detail}`)} /></div> : null}
     {review?.limitations?.length ? <div className="text-sm"><h3 className="font-medium">Review limitations</h3><Values values={review?.limitations} /></div> : null}
   </>;
@@ -73,8 +80,8 @@ export function FrozenTaskDetails({ ordinal, task, dependsOn, briefHref, plannin
         {currentStatus === undefined ? null : <span className="ml-2 inline-flex align-middle"><span className="sr-only">Current status: </span>{currentStatus === null ? <Tag tone="muted" dot={false}>Historical</Tag> : <StatusTag kind="task" status={currentStatus} />}</span>}
       </summary>
       <div className="mt-4 space-y-4 text-sm">
-        {briefHref ? <p><Link className="td-link" href={briefHref}>Open published task brief</Link></p> : null}
-        <p>Frozen revision {task.revision}. Depends on: {dependsOn.length ? dependsOn.join(', ') : 'None'}.</p>
+        {briefHref ? <p><Link className="td-link" href={briefHref}>Open quest brief</Link></p> : null}
+        <p>Revision {task.revision}. Depends on: {dependsOn.length ? dependsOn.join(', ') : 'None'}.</p>
         <div><h3 className="mb-1 font-medium">Objective</h3>{task.fields.goal.trim() ? <PlainMarkdown source={task.fields.goal} /> : <p>None saved.</p>}</div>
         <div><h3 className="mb-1 font-medium">Work instructions</h3>{task.fields.body.trim() ? <PlainMarkdown source={task.fields.body} /> : <p>None saved.</p>}</div>
         <div><h3 className="mb-1 font-medium">Acceptance criteria</h3><Values values={task.fields.acceptanceCriteria} /></div>
@@ -190,14 +197,14 @@ export function TaskPublicationPlanView({ plan, optionLabel, projectSlug }: { pl
   const waved = snapshot.schemaVersion === 2 || snapshot.schemaVersion === 3 ? snapshot : null;
   const planning = snapshot.schemaVersion === 3 ? new Map(snapshot.tasks.map((task) => [task.taskId, frozenPlanning(task)])) : null;
   const groups = waved ? [
-    ...waved.waves.map((wave, index) => ({ id: wave.id, label: `Wave ${index + 1}: ${wave.name}`, tasks: waved.tasks.filter(task => task.waveId === wave.id) })),
+    ...waved.waves.map((wave, index) => ({ id: wave.id, label: waveLabel(index + 1, wave.name), tasks: waved.tasks.filter(task => task.waveId === wave.id) })),
     { id: 'unassigned', label: 'Unassigned', tasks: waved.tasks.filter(task => task.waveId === null) },
   ].filter(group => group.tasks.length > 0) : [{ id: 'legacy', label: 'Unassigned — no wave was recorded.', tasks }];
   const review = plan.review.status === 'PASSED' || plan.review.status === 'CHANGES_REQUESTED' ? plan.review : null;
   const title = (id: string) => tasks.find((task) => task.taskId === id)?.fields.title ?? id;
   return <section className="td-group min-w-0 space-y-4 break-words" aria-labelledby={`${planId}-title`}>
-    <div className="td-group-head"><h2 id={`${planId}-title`}>Frozen task plan</h2><span className="td-group-count">{tasks.length}</span></div>
-    <p className="text-sm">These immutable instructions implement {optionLabel} ({plan.optionKey}), in the roadmap order below.</p>
+    <div className="td-group-head"><h2 id={`${planId}-title`}>Quests in this plan</h2><span className="td-group-count">{tasks.length}</span></div>
+    <p className="text-sm">Quest instructions are kept exactly as reviewed{approvedAs(optionLabel)}, in roadmap order.</p>
     <FrozenReviewText review={review} titleOf={title} />
     {groups.map(group => <section key={group.id} className="min-w-0 space-y-3"><h3 className="font-medium break-words">{group.label}</h3>{group.tasks.map((task) => (
       <FrozenTaskDetails
@@ -209,6 +216,6 @@ export function TaskPublicationPlanView({ plan, optionLabel, projectSlug }: { pl
         planning={planning?.get(task.taskId) ?? null}
       />
     ))}</section>)}
-    <details className="text-sm"><summary className="cursor-pointer">Frozen plan record</summary><p className="mt-2">This snapshot hash identifies the exact task set submitted for review:</p><code className="block break-all text-xs">{plan.request.snapshotHash}</code></details>
+    <details className="text-sm"><summary className="cursor-pointer">Plan record</summary><p className="mt-2">This hash identifies the exact quest set that was reviewed:</p><code className="block break-all text-xs">{plan.request.snapshotHash}</code></details>
   </section>;
 }

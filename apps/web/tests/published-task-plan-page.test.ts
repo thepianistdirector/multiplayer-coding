@@ -146,7 +146,7 @@ test('a plan of at most one page preserves every frozen record and review while 
     assert.deepEqual(current.map(record => record.body), original.map(record => record.body), 'all frozen instructions, criteria, skills and requirements remain byte identical');
     assert.deepEqual(current.map(record => record.summary.split('<span class="ml-2 inline-flex align-middle">')[0]), original.map(record => record.summary), 'exact frozen title and ordinal precede additive status');
     assert.ok(current.every(record => record.summary.includes('Current status: ') && record.summary.includes('>Backlog</span>')));
-    const reviewStart = full.indexOf('<p class="text-sm">Recorded review:');
+    const reviewStart = full.indexOf('<p class="text-sm">Review summary:');
     const reviewEnd = full.indexOf('<section class="min-w-0 space-y-3">', reviewStart);
     assert.ok(reviewStart >= 0 && reviewEnd > reviewStart);
     assert.ok(bounded.includes(full.slice(reviewStart, reviewEnd)), 'all recorded review fields remain byte identical');
@@ -159,7 +159,7 @@ test('a plan of at most one page preserves every frozen record and review while 
   }
   const withoutSlug = view(publishedTaskPlanPageDisplay(pageOf(small, 0, 50)), {}, NO_SLUG);
   assert.ok(!withoutSlug.includes('/projects/'), 'no project slug means no task brief links');
-  assert.ok(!withoutSlug.includes('Open published task brief'), 'no project slug means no brief link text either');
+  assert.ok(!withoutSlug.includes('Open quest brief'), 'no project slug means no brief link text either');
   assert.ok(view(publishedTaskPlanPageDisplay(pageOf(small, 0, 50))).includes('href="/projects/demo/tasks/small-3"'), 'published brief links stay');
 });
 
@@ -280,7 +280,7 @@ test('full saved bodies and a long review summary reach the reader unshortened, 
   const summary = page.review.summary;
   assert.equal(summary, thousand.review.status === 'PASSED' ? thousand.review.summary : '');
   assert.ok(summary.length > 30_000, 'fixture summary exceeds 30 KB');
-  assert.ok(html.includes(`Recorded review: ${summary}</p>`), 'the whole summary prints');
+  assert.ok(html.includes(`Review summary: ${summary}</p>`), 'the whole summary prints');
   assert.ok(html.includes('hash-tpub_1000'), 'the actual snapshot hash prints');
 });
 
@@ -327,7 +327,8 @@ test('roadmap links keep the header cursor and the other listed plans, and chang
     { publicationId: 'tpub_b', cursor: null },
     { publicationId: 'tpub_c', cursor: 'c-101' },
   ];
-  assert.equal(roadmapHref(base, null, [{ publicationId: 'tpub_b', cursor: null }]), base);
+  // A technical-list link with no cursor left keeps the list open.
+  assert.equal(roadmapHref(base, null, [{ publicationId: 'tpub_b', cursor: null }]), `${base}?plans=1`);
   assert.equal(roadmapHref(base, 'H', plans), `${base}?cursor=H&taskCursor.tpub_a=a-51&taskCursor.tpub_c=c-101`);
   assert.ok(!roadmapHref(base, 'H', plans).includes('#'), 'a plain roadmap address (header paging) carries no fragment');
   // Each plan's own links end in that plan's fragment, derived from the publication id already in the query.
@@ -370,7 +371,7 @@ test('the view prints First and Next as plain links only when they apply', () =>
   assert.ok(html.includes('href="/f"') && html.includes('>First<'), 'First link prints');
   assert.ok(html.includes('href="/n"') && html.includes('>Next<'), 'Next link prints');
   assert.ok(html.indexOf('>First<') < html.indexOf('>Next<'), 'First precedes Next');
-  assert.ok(html.indexOf('</nav>') < html.indexOf('Frozen plan record'), 'links precede the frozen record');
+  assert.ok(html.indexOf('</nav>') < html.indexOf('Plan record'), 'links precede the frozen record');
   const nextOnly = view(page, { nextHref: '/n' });
   assert.ok(nextOnly.includes('>Next<') && !nextOnly.includes('>First<'));
   const none = view(page);

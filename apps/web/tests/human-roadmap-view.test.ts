@@ -45,16 +45,16 @@ describe('human roadmap', () => {
     expect(html).not.toContain('Details follow here.');
     expect(html.indexOf('Office matrix')).toBeGreaterThan(html.indexOf('Wave 2'));
     expect(html.indexOf('Loose quest')).toBeGreaterThan(html.indexOf('More quests'));
-    expect(html).not.toContain('listed in the full plan below');
+    expect(html).not.toContain('in the full plan');
     expect(html).toContain('Loose quest');
   });
 
   it('counts quests beyond the first page, keeps an off-page unassigned group, and handles no plans', () => {
     const partial = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w6', name: 'Wave 6', total: 3 }], 2), quests: [{ taskId: 'a', waveId: 'w6', title: 'A', goal: 'A.' }] }] });
-    expect(partial).toContain('4 more quests are listed in the full plan below.');
+    expect(partial).toContain('4 more quests are in the');
     expect(partial).toContain('More quests');
     const paged = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w1', name: 'Wave 1', total: 1 }]), quests: [] }] });
-    expect(paged).toContain('1 more quest is listed in the full plan below.');
+    expect(paged).toContain('1 more quest is in the');
     expect(view({ roadmap: null, projectSlug: 'demo', plans: [] })).toContain('No quests have been published yet.');
   });
 

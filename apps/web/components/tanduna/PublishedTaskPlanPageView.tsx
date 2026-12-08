@@ -27,9 +27,8 @@ import {
   publishedPlanPageTitle,
   type PublishedPlanPageDisplay,
 } from '../../lib/published-task-plan-page';
-import { plural } from './labels';
 import { ProjectProgress, WaveProgress, type ProgressCounts, type ProgressSummary } from './ProjectProgress';
-import { FrozenReviewText, FrozenTaskDetails, type FrozenPlanning } from './TaskPublicationPlanView';
+import { approvedAs, FrozenReviewText, FrozenTaskDetails, type FrozenPlanning } from './TaskPublicationPlanView';
 
 /** Waves with current scope count; a wave is done only with tasks, all of them DONE. */
 function waveTotals(waves: readonly { progress: ProgressCounts }[]): ProgressSummary['waves'] {
@@ -80,8 +79,8 @@ export function PublishedTaskPlanPageView({
   const unassigned = plan.unassignedProgress;
   const showUnassigned = unassigned.total > 0 || unassigned.cancelled > 0;
   return <section className="td-group min-w-0 space-y-4 break-words" aria-labelledby={`${planId}-title`}>
-    <div className="td-group-head"><h2 id={`${planId}-title`}>Frozen task plan</h2><span className="td-group-count">{plan.taskCount}</span></div>
-    <p className="text-sm">These immutable instructions implement {optionLabel} ({plan.optionKey}), in the roadmap order below.</p>
+    <div className="td-group-head"><h2 id={`${planId}-title`}>Quests in this plan</h2><span className="td-group-count">{plan.taskCount}</span></div>
+    <p className="text-sm">Quest instructions are kept exactly as reviewed{approvedAs(optionLabel)}, in roadmap order.</p>
 
     <div className="rounded-lg border border-[var(--border-subtle)] px-4 py-3">
       <ProjectProgress summary={summary} compact heading="Plan progress" />
@@ -90,9 +89,9 @@ export function PublishedTaskPlanPageView({
     {plan.waveProgress.length > 0 || showUnassigned ? (
       <section className="min-w-0 space-y-3" aria-labelledby={`${planId}-waves`}>
         <h3 id={`${planId}-waves`} className="font-medium">
-          Waves <span className="td-group-count">{plural(plan.waveProgress.length, 'saved wave')}</span>
+          Waves <span className="td-group-count">{plan.waveProgress.length}</span>
         </h3>
-        <p className="td-more !mt-0">Every saved wave of this plan, with its current task counts. Cancelled tasks are excluded from each count.</p>
+        <p className="td-more !mt-0">Current quest counts per wave. Cancelled quests are not counted.</p>
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))]">
           {plan.waveProgress.map((wave, index) => (
             <WaveProgress key={wave.id} ordinal={index + 1} name={wave.name} counts={wave.progress} />
@@ -121,6 +120,6 @@ export function PublishedTaskPlanPageView({
         {nextHref ? <Link className="td-btn td-btn-sm" href={nextHref} prefetch={false}>Next</Link> : null}
       </nav>
     ) : null}
-    <details className="text-sm"><summary className="cursor-pointer">Frozen plan record</summary><p className="mt-2">This snapshot hash identifies the exact task set submitted for review:</p><code className="block break-all text-xs">{plan.snapshotHash}</code></details>
+    <details className="text-sm"><summary className="cursor-pointer">Plan record</summary><p className="mt-2">This hash identifies the exact quest set that was reviewed:</p><code className="block break-all text-xs">{plan.snapshotHash}</code></details>
   </section>;
 }
