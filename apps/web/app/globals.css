@@ -2036,10 +2036,10 @@ h3 {
     .td-notfound-ticket {
       grid-template-columns: minmax(0, 1fr);
     }
-    /* The three ways on share the width, so the last one does not sit alone on its own row. */
+    /* The three ways on share one row when they fit and stack when they do not, never two and one. */
     .td-notfound-actions {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
       width: 100%;
     }
     .td-notfound-stub {
