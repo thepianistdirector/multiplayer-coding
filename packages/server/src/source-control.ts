@@ -23,6 +23,12 @@ import {
 } from './task-publication-file-persistence.js';
 
 export const GITHUB_CONNECTION_TTL_MS = 10 * 60 * 1_000;
+/**
+ * How long the repository choices listed after a GitHub sign-in stay offered. The sign-in window above
+ * stays short; a choice can live for a working session because using one rechecks the repository through
+ * the installation-scoped App and the linked identity (verify, connect and create all do).
+ */
+export const GITHUB_REPOSITORY_CANDIDATE_TTL_MS = 24 * 60 * 60 * 1_000;
 
 export type GitHubConnectionPurpose = 'identity' | 'project_creation' | 'project_connection';
 
@@ -404,7 +410,7 @@ export async function completeGitHubRepositoryConnection(
   }
   const identity = linkedIdentity(app, actorId, githubUser, at);
   state.consumedAt = at;
-  const expiresAt = at + GITHUB_CONNECTION_TTL_MS;
+  const expiresAt = at + GITHUB_REPOSITORY_CANDIDATE_TTL_MS;
   state.expiresAt = expiresAt;
   app.db.githubRepositoryCandidates = app.db.githubRepositoryCandidates.filter(
     (candidate) => candidate.connectionId !== state.id,
@@ -441,7 +447,9 @@ export async function completeGitHubRepositoryConnection(
     projectSlug: project?.slug ?? null,
     purpose: state.purpose,
     identity,
-    candidates: candidates.map((candidate) => ({ ...candidate })),
+    candidates: candidates
+      .filter((candidate) => !repositoryBacksAProject(app, candidate))
+      .map((candidate) => ({ ...candidate })),
     expiresAt,
   };
 }
@@ -508,8 +516,17 @@ export async function listGitHubRepositoryCandidates(
         candidate.userId === actorId &&
         candidate.projectId === (project?.id ?? null) &&
         candidate.createdProjectId === null &&
-        candidate.expiresAt > at,
+        candidate.expiresAt > at &&
+        !repositoryBacksAProject(app, candidate),
     )
+  );
+}
+
+/** A repository already connected to a project is not offered again, whichever sign-in listed it. */
+function repositoryBacksAProject(app: MultiplayerApp, candidate: GitHubRepositoryCandidateRecord): boolean {
+  return app.db.repositories.some(
+    (repository) =>
+      repository.provider === 'github' && repository.providerRepositoryId === String(candidate.repositoryId),
   );
 }
 

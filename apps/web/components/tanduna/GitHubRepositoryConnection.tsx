@@ -309,7 +309,7 @@ export function GitHubRepositoryConnection({
                 </p>
               ) : null}
               <p className="text-sm td-muted">
-                Choices expire after 10 minutes.
+                Choices stay available for 24 hours.
               </p>
               <button
                 className="td-btn td-btn-primary td-btn-sm"

@@ -9,6 +9,7 @@ import type {
 } from '../models.js';
 import {
   GITHUB_CONNECTION_TTL_MS,
+  GITHUB_REPOSITORY_CANDIDATE_TTL_MS,
   exchangeGitHubConnection,
   requireLiveGitHubConnectionAdapter,
   isPersonallyOwnedRepository,
@@ -331,7 +332,7 @@ export async function completeGitHubRepositoryConnection(
     input.signal,
   );
   const completedAt = now();
-  const expiresAt = completedAt + GITHUB_CONNECTION_TTL_MS;
+  const expiresAt = completedAt + GITHUB_REPOSITORY_CANDIDATE_TTL_MS;
   const connectionId = requiredText(state.id, 'connection id');
   const identity = await withService(ctx.servicePool, actorId, async (tx) => {
     const consumed = await tx.query(
@@ -493,7 +494,7 @@ export async function listGitHubRepositoryCandidates(
         return selected;
       })
     : null;
-  return withService(ctx.servicePool, actorId, async (tx) => {
+  const candidates = await withService(ctx.servicePool, actorId, async (tx) => {
     const result = await tx.query(
       `SELECT * FROM github_repository_candidates
        WHERE user_id = $1 AND project_id IS NOT DISTINCT FROM $2
@@ -503,6 +504,19 @@ export async function listGitHubRepositoryCandidates(
     );
     return latestGitHubRepositoryCandidates((result.rows as Record<string, unknown>[]).map(candidateRow));
   });
+  if (candidates.length === 0) return candidates;
+  // A repository already connected to a project is not offered again, whichever sign-in listed it.
+  // Candidates are repositories the actor personally owns, and only the owner's linked identity can
+  // connect one, so the actor's own view of connected repositories covers every project using them.
+  const connected = await withActor(ctx.pool, actorId, async (tx) => {
+    const rows = await tx.query<{ provider_repository_id: string }>(
+      `SELECT provider_repository_id FROM repositories
+       WHERE provider = 'github' AND provider_repository_id = ANY($1::text[])`,
+      [candidates.map((candidate) => String(candidate.repositoryId))],
+    );
+    return new Set(rows.rows.map((row) => row.provider_repository_id));
+  });
+  return candidates.filter((candidate) => !connected.has(String(candidate.repositoryId)));
 }
 
 /** Verify through the installation-scoped App before the browser unlocks details. */
