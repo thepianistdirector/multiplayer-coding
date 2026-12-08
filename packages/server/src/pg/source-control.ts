@@ -494,7 +494,7 @@ export async function listGitHubRepositoryCandidates(
         return selected;
       })
     : null;
-  const candidates = await withService(ctx.servicePool, actorId, async (tx) => {
+  return withService(ctx.servicePool, actorId, async (tx) => {
     const result = await tx.query(
       `SELECT * FROM github_repository_candidates
        WHERE user_id = $1 AND project_id IS NOT DISTINCT FROM $2
@@ -502,21 +502,21 @@ export async function listGitHubRepositoryCandidates(
        ORDER BY full_name, installation_id`,
       [actorId, project?.id ?? null, now()],
     );
-    return latestGitHubRepositoryCandidates((result.rows as Record<string, unknown>[]).map(candidateRow));
-  });
-  if (candidates.length === 0) return candidates;
-  // A repository already connected to a project is not offered again, whichever sign-in listed it.
-  // Candidates are repositories the actor personally owns, and only the owner's linked identity can
-  // connect one, so the actor's own view of connected repositories covers every project using them.
-  const connected = await withActor(ctx.pool, actorId, async (tx) => {
-    const rows = await tx.query<{ provider_repository_id: string }>(
-      `SELECT provider_repository_id FROM repositories
-       WHERE provider = 'github' AND provider_repository_id = ANY($1::text[])`,
+    const candidates = latestGitHubRepositoryCandidates((result.rows as Record<string, unknown>[]).map(candidateRow));
+    // A new project is never offered a repository that already backs a project, whichever sign-in listed it.
+    // A project's own picker keeps them, so it can reconnect its repository to refresh saved facts.
+    if (project || candidates.length === 0) return candidates;
+    // Read through the service definer, not the actor's view, so a connection the actor can no longer see
+    // (a project they have left) still counts.
+    const connected = await tx.query<{ provider_repository_id: string }>(
+      `SELECT DISTINCT connection.provider_repository_id
+       FROM unnest($1::text[]) AS candidate(id),
+            LATERAL gauntlet_repository_connections(candidate.id) AS connection`,
       [candidates.map((candidate) => String(candidate.repositoryId))],
     );
-    return new Set(rows.rows.map((row) => row.provider_repository_id));
+    const used = new Set(connected.rows.map((row) => row.provider_repository_id));
+    return candidates.filter((candidate) => !used.has(String(candidate.repositoryId)));
   });
-  return candidates.filter((candidate) => !connected.has(String(candidate.repositoryId)));
 }
 
 /** Verify through the installation-scoped App before the browser unlocks details. */

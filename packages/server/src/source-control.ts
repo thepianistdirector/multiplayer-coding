@@ -448,7 +448,7 @@ export async function completeGitHubRepositoryConnection(
     purpose: state.purpose,
     identity,
     candidates: candidates
-      .filter((candidate) => !repositoryBacksAProject(app, candidate))
+      .filter((candidate) => project !== null || !repositoryBacksAProject(app, candidate))
       .map((candidate) => ({ ...candidate })),
     expiresAt,
   };
@@ -517,12 +517,15 @@ export async function listGitHubRepositoryCandidates(
         candidate.projectId === (project?.id ?? null) &&
         candidate.createdProjectId === null &&
         candidate.expiresAt > at &&
-        !repositoryBacksAProject(app, candidate),
+        (project !== null || !repositoryBacksAProject(app, candidate)),
     )
   );
 }
 
-/** A repository already connected to a project is not offered again, whichever sign-in listed it. */
+/**
+ * A new project is never offered a repository that already backs a project, whichever sign-in listed it.
+ * A project's own picker keeps them, so it can reconnect its repository to refresh saved facts.
+ */
 function repositoryBacksAProject(app: MultiplayerApp, candidate: GitHubRepositoryCandidateRecord): boolean {
   return app.db.repositories.some(
     (repository) =>
