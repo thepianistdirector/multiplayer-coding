@@ -132,7 +132,6 @@ describe('MCP project images from the connected repository', () => {
       'https://raw.githubusercontent.com/octo/images/main/a.png?',
       'https://raw.githubusercontent.com/octo/images/main/a.png#',
       'https://raw.githubusercontent.com/octo/images/main/%E0%A4%A.png',
-      'https://RAW.githubusercontent.com/octo/images/main/a.png',
     ]) {
       const result = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageUrl, contentType: 'image/png', altText: 'Refused' });
       expect(result.isError, imageUrl).toBe(true);
@@ -165,6 +164,7 @@ describe('MCP project images from the connected repository', () => {
     await expect(fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', 'octo/images')).rejects.toThrow('interrupted');
     vi.stubGlobal('fetch', vi.fn(async () => new Response(PNG_BYTES, { status: 200 })));
     expect(await fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', 'octo/images')).toEqual(PNG_BYTES);
+    expect(await fetchRepositoryImage('https://RAW.githubusercontent.com/octo/images/main/a.png', 'octo/images')).toEqual(PNG_BYTES);
   });
 
   it('keeps the guest refusal when the image comes from a URL', async () => {

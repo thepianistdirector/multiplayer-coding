@@ -1422,11 +1422,11 @@ export async function fetchRepositoryImage(value: unknown, repositoryFullName: s
   if (typeof value !== 'string' || value.length === 0 || value.length > 2000) throw new ToolInputError('imageUrl must be a GitHub file URL');
   if (!repositoryFullName) throw new ToolInputError('imageUrl needs a connected GitHub repository; use imageBase64 instead');
   // Check the text as written: URL getters hide an explicit :443 and an empty ? or #.
-  const written = /^https:\/\/(raw\.githubusercontent\.com|github\.com)(\/[^?#\s]*)$/.exec(value);
+  const written = /^https:\/\/(raw\.githubusercontent\.com|github\.com)(\/[^?#\s]*)$/i.exec(value);
   if (!written) throw new ToolInputError('imageUrl must be a plain https GitHub file URL (no port, credentials, query or fragment)');
   let url: URL;
   try { url = new URL(value); } catch { throw new ToolInputError('imageUrl is not a valid URL'); }
-  if (url.hostname !== written[1]) throw new ToolInputError('imageUrl must be a plain https GitHub file URL (no port, credentials, query or fragment)');
+  if (url.hostname !== written[1]?.toLowerCase()) throw new ToolInputError('imageUrl must be a plain https GitHub file URL (no port, credentials, query or fragment)');
   const parts = url.pathname.split('/').filter((part) => part.length > 0);
   let owner: string | undefined, repo: string | undefined, rest: string[];
   if (url.hostname === 'raw.githubusercontent.com') [owner, repo, ...rest] = parts;
