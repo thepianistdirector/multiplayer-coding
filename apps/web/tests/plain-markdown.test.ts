@@ -111,6 +111,10 @@ describe('inline Markdown in saved prose', () => {
       { kind: 'paragraph', text: '```\nstep\n\n1. Install\n\n```' },
       { kind: 'paragraph', text: 'After' },
     ]);
+    expect(parseBlocks('````md\n```\n\ninner\n````\n\n## Next')).toEqual([
+      { kind: 'paragraph', text: '````md\n```\n\ninner\n````' },
+      { kind: 'heading', text: 'Next' },
+    ]);
     expect(inline('\\[GH-Q01\\] uses snake\\_case and \\*stars\\*')).toBe('[GH-Q01] uses snake_case and *stars*');
     expect(inline('`keep \\_ in code`')).toContain('keep \\_ in code');
   });

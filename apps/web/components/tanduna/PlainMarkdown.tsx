@@ -42,20 +42,23 @@ export function parseBlocks(source: string, skipHeading?: string): Block[] {
   // Blank lines separate blocks, except inside a fence, which stays one block as written.
   const chunks: string[] = [];
   let current: string[] = [];
-  let inFence = false;
+  // The opening fence's backtick count; a fence closes only on a backtick-only line at least that long.
+  let fenceLength = 0;
   const flushChunk = () => {
     const chunk = current.join('\n').trim();
     if (chunk.length > 0) chunks.push(chunk);
     current = [];
   };
   for (const line of source.replace(/\r\n/g, '\n').split('\n')) {
-    const fence = /^\s*```/.test(line);
-    if (!inFence && !fence && line.trim() === '') {
+    const opener = /^\s*(`{3,})/.exec(line)?.[1]?.length ?? 0;
+    const closer = /^\s*(`{3,})\s*$/.exec(line)?.[1]?.length ?? 0;
+    if (fenceLength === 0 && opener === 0 && line.trim() === '') {
       flushChunk();
       continue;
     }
     current.push(line);
-    if (fence) inFence = !inFence;
+    if (fenceLength === 0) fenceLength = opener;
+    else if (closer >= fenceLength) fenceLength = 0;
   }
   flushChunk();
   for (const chunk of chunks) {
