@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { authReturnEntry } from '../../lib/auth-return';
-import { SiteFooter, SiteFrame, type Viewer } from './Frame';
+import { SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
 import { StatusDot, Tag } from './Tag';
 import styles from './Marketing.module.css';
@@ -218,7 +218,6 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
           </div>
         </section>
       </main>
-      <SiteFooter viewer={viewer} />
     </SiteFrame>
   );
 }

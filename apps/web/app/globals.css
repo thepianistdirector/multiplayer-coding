@@ -67,9 +67,14 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 800;
+  font-stretch: 112%;
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
+}
+h3 {
+  font-weight: 750;
+  font-stretch: 100%;
 }
 
 :focus-visible {
@@ -257,10 +262,11 @@ h3 {
   }
   .td-hero-title {
     margin: 0;
-    font-size: clamp(36px, 4.25vw, 64px);
-    line-height: 1;
-    font-weight: 510;
-    letter-spacing: -0.022em;
+    font-size: clamp(38px, 5vw, 72px);
+    line-height: 0.98;
+    font-weight: 800;
+    font-stretch: 112%;
+    letter-spacing: -0.03em;
     color: var(--text-primary);
     text-wrap: balance;
   }
@@ -511,8 +517,8 @@ h3 {
   }
   .td-feature h3 {
     margin: 0;
-    font-size: 15px;
-    font-weight: 510;
+    font-size: 16px;
+    font-weight: 750;
   }
   .td-feature p {
     margin: 4px 0 0;
@@ -598,8 +604,9 @@ h3 {
   }
   .td-compare h3 {
     margin: 0;
-    font-size: 20px;
-    font-weight: 510;
+    font-size: 21px;
+    font-weight: 800;
+    font-stretch: 112%;
     letter-spacing: -0.012em;
   }
   .td-compare p {
@@ -1229,10 +1236,12 @@ h3 {
   }
   .td-title {
     margin: 0;
-    font-size: 20px;
-    line-height: 26.6px;
-    font-weight: 510;
-    letter-spacing: -0.012em;
+    font-family: var(--font-display);
+    font-size: 23px;
+    line-height: 1.15;
+    font-weight: 800;
+    font-stretch: 112%;
+    letter-spacing: -0.02em;
   }
   .td-title-row {
     display: flex;
@@ -1508,20 +1517,25 @@ h3 {
     gap: 6px;
     min-height: 32px;
     padding: 0 12px;
-    border-radius: 6px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-elevated);
+    border-radius: 8px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--bg-surface);
     color: var(--text-primary);
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 600;
     line-height: 1.2;
     text-align: center;
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
+    transition:
+      transform 0.12s ease,
+      box-shadow 0.12s ease,
+      background-color 0.12s ease;
   }
-  .td-btn:hover {
+  .td-btn:not(:disabled):not([aria-disabled='true']):hover {
     background: var(--bg-hover);
+    border-color: var(--text-primary);
   }
   .td-btn:disabled,
   .td-btn[aria-disabled='true'] {
@@ -1530,23 +1544,35 @@ h3 {
   }
   .td-btn-primary {
     background: var(--accent-primary);
-    border-color: transparent;
+    border-color: var(--text-primary);
     color: var(--accent-ink);
+    box-shadow: 0 2px 0 var(--text-primary);
   }
-  .td-btn-primary:hover {
+  .td-btn-primary:not(:disabled):not([aria-disabled='true']):hover {
     background: var(--accent-primary-hover);
+    border-color: var(--text-primary);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 0 var(--text-primary);
   }
   .td-btn-hero {
     background: var(--text-primary);
-    border-color: transparent;
+    border-color: var(--text-primary);
     color: var(--bg-canvas);
     min-height: 40px;
     padding: 0 16px;
-    border-radius: 8px;
+    border-radius: 9px;
     font-size: 15px;
+    box-shadow: 0 3px 0 var(--accent-primary);
   }
-  .td-btn-hero:hover {
+  .td-btn-hero:not(:disabled):not([aria-disabled='true']):hover {
     background: #262b4a;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 0 var(--accent-primary);
+  }
+  .td-btn-primary:not(:disabled):not([aria-disabled='true']):active,
+  .td-btn-hero:not(:disabled):not([aria-disabled='true']):active {
+    transform: translateY(2px);
+    box-shadow: none;
   }
   .td-btn-ghost {
     background: transparent;
@@ -1555,6 +1581,7 @@ h3 {
   }
   .td-btn-ghost:hover {
     background: var(--bg-hover);
+    border-color: transparent;
     color: var(--text-primary);
   }
   .td-btn-lg {
@@ -1576,9 +1603,9 @@ h3 {
     width: 100%;
     min-height: 34px;
     padding: 6px 10px;
-    border-radius: 6px;
-    border: 1px solid var(--border-strong);
-    background: var(--bg-elevated);
+    border-radius: 8px;
+    border: 1.5px solid var(--border-strong);
+    background: var(--bg-surface);
     color: var(--text-primary);
     font: inherit;
     font-size: 14px;
@@ -1835,12 +1862,13 @@ h3 {
   .td-empty {
     display: grid;
     justify-items: center;
-    gap: 4px;
-    padding: 32px 16px;
-    border: 1px dashed var(--border-strong);
-    border-radius: 8px;
+    gap: 6px;
+    padding: 36px 20px;
+    border: 2px dashed var(--border-strong);
+    border-radius: 14px;
+    background: var(--bg-surface);
     text-align: center;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--text-secondary);
   }
   .td-empty p {
@@ -1848,8 +1876,11 @@ h3 {
     max-width: 48ch;
   }
   .td-empty-title {
-    font-size: 14px;
-    font-weight: 500;
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 800;
+    font-stretch: 112%;
+    letter-spacing: -0.01em;
     color: var(--text-primary);
   }
   .td-empty-actions {
@@ -1867,6 +1898,90 @@ h3 {
   }
   .td-empty[data-align='start'] .td-empty-actions {
     justify-content: flex-start;
+  }
+  /* 404: one ticket with a stub, the same for missing and private pages. */
+  .td-notfound {
+    display: grid;
+    place-items: center;
+    min-height: min(60vh, 560px);
+    padding-block: 24px;
+  }
+  .td-notfound-ticket {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 190px;
+    width: 100%;
+    max-width: 700px;
+    border: 1.5px solid var(--text-primary);
+    border-radius: 18px;
+    background: var(--bg-surface);
+    box-shadow: var(--ticket-shadow);
+  }
+  .td-notfound-body {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+    padding: clamp(24px, 4vw, 40px);
+    color: var(--text-secondary);
+    font-size: 16px;
+  }
+  .td-notfound-body p {
+    margin: 0;
+  }
+  .td-notfound-body h1 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(30px, 4.4vw, 44px);
+    font-stretch: 112%;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.025em;
+    color: var(--text-primary);
+  }
+  .td-notfound-kicker {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-primary);
+  }
+  .td-notfound-actions {
+    justify-content: flex-start;
+  }
+  .td-notfound-stub {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 6px;
+    border-left: 2px dashed var(--border-strong);
+  }
+  .td-notfound-stub span {
+    padding: 2px 8px;
+    border: 2px solid var(--stamp);
+    border-radius: 6px;
+    color: var(--stamp-ink);
+    font-family: var(--font-display);
+    font-size: 12px;
+    font-stretch: 112%;
+    font-weight: 800;
+    text-transform: uppercase;
+    transform: rotate(-4deg);
+  }
+  .td-notfound-stub b {
+    font-family: var(--font-display);
+    font-size: 44px;
+    font-stretch: 125%;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--text-primary);
+  }
+  @media (max-width: 640px) {
+    .td-notfound-ticket {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .td-notfound-stub {
+      display: none;
+    }
   }
   /* One-line contextual help with its link, placed where a person decides what to do next. */
   .td-help {

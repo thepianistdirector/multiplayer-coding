@@ -61,7 +61,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   const projects = await listActorProjects(app, user.id);
   const viewer = { displayName: user.displayName, username: user.username };
   return (
-    <SiteFrame viewer={viewer}>
+    <SiteFrame viewer={viewer} footer={false}>
       <AuthOnboarding displayName={user.displayName} username={user.username} projectCount={projects.length} />
     </SiteFrame>
   );

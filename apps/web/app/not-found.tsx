@@ -1,12 +1,51 @@
-export default function NotFound() {
+import Link from 'next/link';
+import { SiteFrame, type Viewer } from '../components/tanduna/Frame';
+import { currentActor } from '../lib/actor';
+
+/*
+ * One 404 for missing and private pages alike (lib/not-found collapses both), so
+ * it says nothing about whether something exists. It keeps the site frame so a
+ * visitor can carry on from the header.
+ */
+async function viewerOrNull(): Promise<Viewer> {
+  try {
+    const user = await currentActor();
+    return user ? { displayName: user.displayName, username: user.username } : null;
+  } catch {
+    return null;
+  }
+}
+
+export default async function NotFound() {
+  const viewer = await viewerOrNull();
   return (
-    <main className="mx-auto max-w-lg px-6 py-24">
-      <h1 className="text-2xl font-semibold">Not found</h1>
-      <p className="mt-2 text-[var(--text-secondary)]">This page does not exist.</p>
-      <p className="mt-6 flex flex-wrap gap-3">
-        <a href="/" className="td-btn td-btn-sm">Home</a>
-        <a href="/explore" className="td-btn td-btn-ghost td-btn-sm">Explore</a>
-      </p>
-    </main>
+    <SiteFrame viewer={viewer}>
+      <main className="td-page">
+        <div className="td-wrap td-notfound">
+          <section className="td-notfound-ticket" aria-labelledby="notfound-title">
+            <div className="td-notfound-body">
+              <p className="td-notfound-kicker">Error 404</p>
+              <h1 id="notfound-title">This page bounced.</h1>
+              <p>It does not exist, or it is not public.</p>
+              <p className="td-empty-actions td-notfound-actions">
+                <Link href="/" className="td-btn td-btn-primary">
+                  Home
+                </Link>
+                <Link href="/quests" className="td-btn">
+                  Browse quests
+                </Link>
+                <Link href="/explore" className="td-btn">
+                  Projects
+                </Link>
+              </p>
+            </div>
+            <div className="td-notfound-stub" aria-hidden="true">
+              <span>No entry</span>
+              <b>404</b>
+            </div>
+          </section>
+        </div>
+      </main>
+    </SiteFrame>
   );
 }

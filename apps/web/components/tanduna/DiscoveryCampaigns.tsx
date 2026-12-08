@@ -377,7 +377,12 @@ export function DiscoveryCampaigns({
         <h2 id="browse-title" className="sr-only">
           Filter projects
         </h2>
-        <form key={exploreHref(filters)} action="/explore" method="get" className="mb-5 flex min-w-0 flex-wrap items-end gap-3">
+        <details className={styles.needFilters} open={Boolean(filters.needs || filters.needKind || filters.skill)}>
+          <summary>
+            Filter by open needs
+            {filters.needs || filters.needKind || filters.skill ? <span className={styles.needFiltersOn}>On</span> : null}
+          </summary>
+        <form key={exploreHref(filters)} action="/explore" method="get" className={styles.needForm}>
           {(['q', 'kind', 'category'] as const).map((key) => filters[key] ? <input key={key} type="hidden" name={key} value={filters[key]} /> : null)}
           <label className="flex items-center gap-2 py-2 text-sm"><input type="checkbox" name="needs" value="1" defaultChecked={Boolean(filters.needs || filters.needKind || filters.skill)} />Open needs</label>
           <div className="grid min-w-0 gap-1 text-sm"><label htmlFor="explore-need-kind">Need kind</label><select id="explore-need-kind" name="needKind" defaultValue={filters.needKind ?? ''} className="td-input"><option value="">Any need kind</option>{needKinds.map((kind) => <option key={kind} value={kind}>{needLabel(kind)}</option>)}</select></div>
@@ -387,6 +392,7 @@ export function DiscoveryCampaigns({
           {filters.skill ? <Link className="text-sm underline" href={exploreHref({ ...filters, skill: '' })}>Clear skill</Link> : null}
           {filters.needs || filters.needKind || filters.skill ? <Link className="text-sm underline" href={exploreHref({ ...filters, needs: '', needKind: '', skill: '' })}>Clear need filters</Link> : null}
         </form>
+        </details>
         <div className={styles.filterBar}>
           <nav aria-label="Filter by project kind" className={styles.chips}>
             <Link

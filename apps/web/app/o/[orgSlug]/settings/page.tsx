@@ -32,7 +32,7 @@ export default async function OrgSettingsPage({
   const viewer = { displayName: user.displayName, username: user.username };
 
   return (
-    <SiteFrame viewer={viewer}>
+    <SiteFrame viewer={viewer} footer={false}>
       <main className="td-page">
         <nav aria-label="Breadcrumb">
           {/* The current item keeps its natural width so a long name truncates within what remains, not past the viewport. */}

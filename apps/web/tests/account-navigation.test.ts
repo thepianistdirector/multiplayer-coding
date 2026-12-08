@@ -24,6 +24,13 @@ describe('ordinary account navigation', () => {
     expect(html).toMatch(/href="\/app"[^>]*>[\s\S]*?Home<\/span>/);
   });
 
+  it('closes site pages with the footer and lets signed-in management pages leave it out', () => {
+    const page = renderToStaticMarkup(createElement(SiteFrame, { viewer, children: 'Page' }));
+    expect(page).toContain('class="td-footer"');
+    const managed = renderToStaticMarkup(createElement(SiteFrame, { viewer, footer: false, children: 'Settings' }));
+    expect(managed).not.toContain('class="td-footer"');
+  });
+
   it('requests sign-out with POST and accepts only the confirmed response', async () => {
     const request = vi
       .fn<typeof fetch>()

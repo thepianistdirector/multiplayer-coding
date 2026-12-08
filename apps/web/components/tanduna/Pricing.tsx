@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { SiteFooter, SiteFrame, type Viewer } from './Frame';
+import { SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
 import { Tag } from './Tag';
 import styles from './Marketing.module.css';
@@ -82,7 +82,6 @@ export function Pricing({ viewer }: { viewer: Viewer }) {
           </div>
         </section>
       </main>
-      <SiteFooter viewer={viewer} />
     </SiteFrame>
   );
 }

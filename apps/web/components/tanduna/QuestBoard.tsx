@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { SiteFooter, SiteFrame, type Viewer } from './Frame';
+import { SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
 import { plural } from './labels';
 import { QUEST_PAGE_SIZE, categoryLabel, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
@@ -84,25 +84,35 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
             ) : null}
             {board.quests.length > 0 ? null : (
               <div className={styles.empty}>
-                <p className={styles.emptyTitle}>{board.total > 0 ? 'No quest matches.' : 'No open quests yet.'}</p>
-                <p>{board.total > 0 ? 'Try another word or clear the filters.' : 'Projects publish quests when a maintainer approves their roadmap.'}</p>
-                <div className={styles.emptyActions}>
-                  {board.total > 0 ? (
-                    <Link href="/quests" className="td-btn">
-                      Clear filters
+                <div className={styles.emptyBody}>
+                  <p className={styles.emptyTitle}>{board.total > 0 ? 'No quest matches.' : 'No open quests yet.'}</p>
+                  <p>{board.total > 0 ? 'Try another word or clear the filters.' : 'Projects publish quests when a maintainer approves their roadmap.'}</p>
+                  <div className={styles.emptyActions}>
+                    {board.total > 0 ? (
+                      <Link href="/quests" className="td-btn td-btn-lg">
+                        Clear filters
+                      </Link>
+                    ) : null}
+                    <Link href="/start" className={board.total > 0 ? 'td-btn td-btn-ghost td-btn-lg' : 'td-btn td-btn-hero'}>
+                      Publish your roadmap
+                      <Icon name="arrow-right" size={12} />
                     </Link>
-                  ) : null}
-                  <Link href="/start" className="td-btn td-btn-ghost">
-                    Publish your roadmap
-                    <Icon name="arrow-right" size={12} />
-                  </Link>
+                    {board.total > 0 ? null : (
+                      <Link href="/explore" className="td-btn td-btn-lg">
+                        Explore projects
+                      </Link>
+                    )}
+                  </div>
                 </div>
+                <p className={styles.emptyStub} aria-hidden="true">
+                  <span>Quest</span>
+                  <b>001</b>
+                </p>
               </div>
             )}
           </div>
         </section>
       </main>
-      <SiteFooter viewer={viewer} />
     </SiteFrame>
   );
 }
