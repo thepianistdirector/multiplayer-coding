@@ -15,7 +15,7 @@ const events = [
   { id: 'e1', seq: 1, type: 'checkpoint', body: 'Saved flora state' },
   { id: 'e2', seq: 2, type: 'tests', body: 'pnpm test passed' },
 ];
-const page = async (tab?: string) =>
+const page = async (tab?: string | string[]) =>
   renderToStaticMarkup(
     await RunPage({
       params: Promise.resolve({ projectSlug: 'neon-colony', runId: 'run_1' }),
@@ -38,6 +38,16 @@ it('puts the run under its project and task, with status, branch and cancel', as
   expect(out).toContain('Cancel run');
   expect(out).toContain('Saved flora state');
   expect(out).toContain('pnpm test passed');
+  // Event bodies are logs and test output: shown whole, never clamped to one row line.
+  expect(out).not.toMatch(/td-row-sub[^>]*>pnpm test passed/);
+});
+
+it('falls back to the activity view for a repeated or unknown tab', async () => {
+  for (const tab of [['logs', 'tests'], 'nope']) {
+    const out = await page(tab);
+    expect(out).toContain('Saved flora state');
+    expect(out).toContain('pnpm test passed');
+  }
 });
 
 it('marks the current view and filters events by it', async () => {

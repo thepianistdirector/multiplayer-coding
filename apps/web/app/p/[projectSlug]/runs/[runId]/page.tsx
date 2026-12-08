@@ -1,5 +1,5 @@
 import { Empty } from '../../../../../components/tanduna/Empty';
-import { Bar, ContentTitle, Group, Seg } from '../../../../../components/tanduna/LocationBar';
+import { Bar, ContentTitle, Group, Seg, ViewBar } from '../../../../../components/tanduna/LocationBar';
 import { StatusTag } from '../../../../../components/tanduna/Tag';
 import { humanize } from '../../../../../components/tanduna/labels';
 import { currentActor } from '../../../../../lib/actor';
@@ -15,10 +15,12 @@ export default async function RunPage({
   searchParams,
 }: {
   params: Promise<{ projectSlug: string; runId: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const { projectSlug, runId } = await params;
-  const { tab = 'activity' } = await searchParams;
+  const requested = (await searchParams).tab;
+  // A repeated or unknown ?tab= falls back to the activity view.
+  const tab = TABS.find((item) => item === requested) ?? 'activity';
   const user = await currentActor();
   const app = await getApp();
   const { project, run, events, pull, task, canCancel } = await loadOrNotFound(() =>
@@ -40,6 +42,16 @@ export default async function RunPage({
           { label: 'Build Room' },
         ]}
       />
+      <ViewBar>
+        <Seg
+          label="Run views"
+          items={TABS.map((item) => ({
+            label: humanize(item),
+            href: `${base}/runs/${run.id}?tab=${item}`,
+            current: tab === item,
+          }))}
+        />
+      </ViewBar>
       <main className="td-content td-content-wide min-w-0 break-words">
         <ContentTitle
           title="Build Room"
@@ -55,16 +67,6 @@ export default async function RunPage({
             ) : null
           }
         />
-        <div className="mt-4">
-          <Seg
-            label="Run views"
-            items={TABS.map((item) => ({
-              label: humanize(item),
-              href: `${base}/runs/${run.id}?tab=${item}`,
-              current: tab === item,
-            }))}
-          />
-        </div>
         {tab === 'diff' ? (
           <p className="td-sub mt-6">
             Diff is hosted on GitHub. Branch {run.branch ?? 'is not created yet'}. Auto-merge is disabled.
@@ -80,7 +82,7 @@ export default async function RunPage({
                     <span className="td-group-count shrink-0 font-mono">{event.seq}</span>
                     <div className="td-row-main min-w-0">
                       <p className="td-row-title">{humanize(event.type)}</p>
-                      <p className="td-row-sub min-w-0 whitespace-pre-wrap break-all font-mono">{event.body}</p>
+                      <p className="m-0 min-w-0 whitespace-pre-wrap break-all font-mono text-[12.5px] text-[var(--text-secondary)]">{event.body}</p>
                     </div>
                   </li>
                 ))}
