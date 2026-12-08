@@ -1,0 +1,53 @@
+# Production Gauntlet check: prompt for a browser agent
+
+Run this only after `BLOCKERS.md` item 1 (task publication review in production) is resolved: until then no task can be published, so step 5 stops and nothing can be claimed. Copy everything below the line into a browser agent that runs in the owner's signed-in Chrome.
+
+---
+
+You are driving my Chrome, where I am already signed in to GitHub (account thepianistdirector) and to tanduna.com. Goal: prove that the production "Tanduna Gauntlet" check runs on real pull requests. Do not change any other GitHub setting, do not touch other repositories, and do not enter or reveal any secret. Stop and tell me if a page asks for a password, a 2FA code or a payment. If any step does not match what you see, stop and report the step number, the page URL and the exact text on screen.
+
+1. Give the GitHub App access to the test repository only.
+   - Open https://github.com/apps/tanduna-repositories and choose Install, or Configure if it is already installed on thepianistdirector.
+   - If the installation already has access to "All repositories", change nothing.
+   - If it uses "Only select repositories", add thepianistdirector/tanduna-gauntlet-prod-check to the list and keep every repository already there. Save.
+   - If it is not installed yet, choose "Only select repositories", pick only thepianistdirector/tanduna-gauntlet-prod-check, and install.
+
+2. Create the project on Tanduna with the repository connected.
+   - Open https://tanduna.com/app/projects/new.
+   - In the repository step first: keep "Who can see it" on Public, authorize GitHub if asked, then choose thepianistdirector/tanduna-gauntlet-prod-check and wait until it is verified. The details below stay disabled until this is done.
+   - Name: Gauntlet prod check. Address: gauntlet-prod-check. Tagline: Test project for the Tanduna Gauntlet GitHub check.
+   - Create the project and write down its URL.
+
+3. Check that Tanduna knows my GitHub account.
+   - The repository step in step 2 shows "GitHub account <login>". It must be thepianistdirector. If it shows another account or none, stop and report: the Claim check compares that account with the pull request author.
+
+4. Create the quest.
+   - Open the project, go to Tasks, then New task.
+   - Under the form, the page must say "Pull requests to thepianistdirector/tanduna-gauntlet-prod-check that name this task are checked by the Gauntlet." If it says no repository is connected, stop and report.
+   - Title: Handle empty input in the parser
+   - Goal: parse('') returns an empty list instead of throwing.
+   - Work instructions: Return [] when the input is an empty string.
+   - Acceptance criteria: parse('') returns []
+   - Allowed paths: src/parser.js
+   - Leave the other fields empty and press "Create task". Write down the task id (the last part of the URL).
+   - From the task's header, open "Preview page". In the "Size rule" form choose S and press "Save rule".
+
+5. Publish the quest. A new task is a draft and cannot be claimed until it is published.
+   - Go back to the task's workspace page (not the preview) and follow "Create a poll". Title: Publish the parser quest? Keep the default "Yes or no" kind and create it.
+   - Back on the task page, follow "Prepare task plan: Publish the parser quest?". Under "Exact poll option implemented by this plan" choose Yes. The task should already be in the plan; if not, pick it under "Draft task to add" and press "Add task to plan".
+   - Press "Save draft plan", tick the confirmation, then press "Submit saved plan for review".
+   - Stay on the submitted plan page: the review status and its buttons are shown there. The review may start by itself ("Queued for remote review"): then wait a few minutes and press "Reload saved status". If a "Request Tanduna review" button is offered instead, press it. If the review is unavailable or fails, stop here and report the exact text and any saved reason.
+   - When the review passes, open the poll, press "Open voting", choose Yes and press "Cast ballot", then under "Record the decision" choose Yes and press "Approve".
+   - Reload the task: it must show as Published. Then press "Claim task".
+
+6. Open a pull request that should pass.
+   - On GitHub, open src/parser.js in thepianistdirector/tanduna-gauntlet-prod-check, click the pencil, and add one line at the top: // Handles empty input.
+   - Commit to a new branch named quest/<task id> and open a pull request to main.
+   - In the pull request description add one line: Quest: <full task URL>
+   - Wait up to 3 minutes, then open the pull request's Checks tab. Report the status and text of the check named "Tanduna Gauntlet" (Quest link, Claim, Fence, Size, CI) with a screenshot.
+
+7. Open a second pull request that should bounce.
+   - Edit docs/notes.md instead (outside the allowed path), commit to a new branch named fence-test, and open a pull request whose description has the same Quest: <full task URL> line.
+   - Report the "Tanduna Gauntlet" result and which check failed, with a screenshot. Then close this pull request without merging.
+
+At the end, reply with the project URL, the task URL, both pull request URLs, each Gauntlet result (pass, or which check failed) and the screenshots. If you stopped early, give the step number and the exact text on screen.
