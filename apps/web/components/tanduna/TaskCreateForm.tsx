@@ -21,7 +21,16 @@ const FIELDS: { field: TaskCreateField; label: string; hint?: string; rows?: num
   { field: 'requiredCommands', label: 'Validation commands', hint: 'Optional. One command per line. Commands are saved, not run.', rows: 3, optional: true },
 ];
 
-export function TaskCreateForm({ action, slug }: { action: TaskCreateAction; slug: string }) {
+export function TaskCreateForm({
+  action,
+  slug,
+  repository = null,
+}: {
+  action: TaskCreateAction;
+  slug: string;
+  /** Full name of the project's connected repository, which the new task will target. */
+  repository?: string | null;
+}) {
   const guarded = useMemo(() => guardFormAction(action, (_error, data) => taskCreateUncertain(data)), [action]);
   const recoverable = useMemo(() => async (previous: ResponseState, data: FormData): Promise<ResponseState> => ({
     ...(await guarded(previous, data)), responseNumber: previous.responseNumber + 1,
@@ -66,6 +75,13 @@ export function TaskCreateForm({ action, slug }: { action: TaskCreateAction; slu
             {error ? <p id={`${id}-error`} className="text-sm text-[var(--danger)]">{error}</p> : null}
           </div>;
         })}
+        <p className="td-more !mt-0" data-testid="task-create-repository">
+          {repository ? (
+            <>Pull requests to <span className="font-mono">{repository}</span> that name this task are checked by the Gauntlet.</>
+          ) : (
+            <>No repository is connected, so the Gauntlet cannot check pull requests for this task. Connect one from the project first.</>
+          )}
+        </p>
         <p className="td-more !mt-0">Saved as a draft. Submit it for Tanduna review and poll approval before collaborators can claim it.</p>
         <div className="flex flex-wrap items-center gap-3">
           <SubmitButton pendingLabel="Saving task…">Create task</SubmitButton>

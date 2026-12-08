@@ -31,7 +31,12 @@ function lines(value: string): string[] {
   return value.split(/\r\n?|\n/).map((line) => line.trim()).filter(Boolean);
 }
 
-export function validateTaskCreateValues(values: TaskCreateValues):
+/**
+ * `repositoryId` is the project's connected repository (its Tanduna connection id), read on the
+ * server at submit time. The Gauntlet only treats a pull request as this quest's when the quest
+ * names the repository it was opened in, so a task saved without one could never pass.
+ */
+export function validateTaskCreateValues(values: TaskCreateValues, repositoryId: string | null = null):
   | { ok: true; fields: TaskRevisionFields }
   | { ok: false; errors: TaskCreateError[] } {
   const errors: TaskCreateError[] = [];
@@ -55,7 +60,7 @@ export function validateTaskCreateValues(values: TaskCreateValues):
       goal: values.goal,
       body: values.body,
       acceptanceCriteria: lines(values.acceptanceCriteria),
-      repositoryId: null,
+      repositoryId,
       baseSha: null,
       allowedPaths: lines(values.allowedPaths),
       prohibitedPaths: lines(values.prohibitedPaths),

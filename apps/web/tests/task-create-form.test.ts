@@ -27,6 +27,9 @@ test('task creation saves entered criteria and optional scope without inventing 
     acceptanceCriteria: ['Includes the task title', 'Includes all saved criteria'],
     repositoryId: null, baseSha: null, allowedPaths: [], prohibitedPaths: [], requiredCommands: [],
   });
+  // The project's connected repository, read on the server, is what the Gauntlet matches pull requests against.
+  const linked = validateTaskCreateValues(values, 'repo_conn_1');
+  expect(linked.ok && linked.fields.repositoryId).toBe('repo_conn_1');
   const scoped = validateTaskCreateValues({ ...values, allowedPaths: 'src/**\r\ndocs/**', prohibitedPaths: 'generated/**', requiredCommands: 'pnpm test\n pnpm typecheck ' });
   expect(scoped.ok && scoped.fields.allowedPaths).toEqual(['src/**', 'docs/**']);
   expect(scoped.ok && scoped.fields.prohibitedPaths).toEqual(['generated/**']);
