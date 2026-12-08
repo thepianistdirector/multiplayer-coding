@@ -30,6 +30,7 @@ export default async function PullsPage({ params }: { params: Promise<{ projectS
           <div className="mt-6">
             <Empty
               title="No pull requests yet."
+              body="Draft pull requests that runners open for this project's tasks appear here. Gauntlet checks show on each task's page."
             />
           </div>
         ) : (

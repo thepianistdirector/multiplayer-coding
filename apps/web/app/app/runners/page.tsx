@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { AppNavLinks } from '../../../components/tanduna/AppNav';
 import { AppFrame } from '../../../components/tanduna/Frame';
 import { Bar, ContentTitle } from '../../../components/tanduna/LocationBar';
@@ -41,7 +42,14 @@ export default async function RunnersPage() {
           </ul>
         ) : (
           <div className="mt-6">
-            <Empty title="No runners yet." />
+            <Empty
+              title="No runners yet."
+              actions={
+                <Link href="/guide/work-with-your-agent" className="td-btn td-btn-sm">
+                  Work with your agent
+                </Link>
+              }
+            />
           </div>
         )}
       </main>
