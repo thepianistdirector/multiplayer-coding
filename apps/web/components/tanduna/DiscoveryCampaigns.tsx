@@ -168,14 +168,14 @@ export function ProjectScene({ scene, variant }: { scene: SceneName; variant: Sc
  * DiscoveryCampaigns.module.css so the browser fetches the smallest sufficient
  * candidate. Page content (the header's edges) = 1280px from 1344px, 100vw − 64px from
  * 768px, 100vw − 40px below. The constants take off 1px of frame border each
- * side; the real borders are wider (stage 2px, cards 1.5px), so they overstate
- * by 1–2px and never understate. The stage cover also loses its 1px right
+ * side; the stage (2px) and card (1.5px) borders are wider, so those overstate
+ * by 1–2px; other-space cards have a 1px border and match exactly. The stage cover also loses its 1px right
  * border above 820px. The column breakpoints use `not (max-width: …)` so they
  * flip at exactly the same width as the stylesheet's max-width queries, also
  * at fractional (zoomed) viewport widths.
  *
  * Stage: 1.08 of 2.08 columns of (content − 2px), −1px, above 820px; full width below.
- * Cards: 3 columns with 16px gaps above 1024px, 2 down to 681px, 1 below.
+ * Cards: 3 columns with 16px gaps above 1024px, 2 above 680px, 1 at or below.
  * Other spaces: same columns with 12px gaps.
  */
 const STAGE_COVER_SIZES =
