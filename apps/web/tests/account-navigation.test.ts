@@ -31,6 +31,26 @@ describe('ordinary account navigation', () => {
     expect(managed).not.toContain('class="td-footer"');
   });
 
+  it('shows the signed-in username in the site header, its menu and the workspace sidebar', () => {
+    // React may or may not separate adjacent text with <!-- -->; compare the text alone.
+    const text = (html: string) => html.replace(/<!-- -->/g, '');
+    const site = text(renderToStaticMarkup(createElement(SiteFrame, { viewer, children: 'Page' })));
+    const header = site.split('</header>')[0]!;
+    const handle = header.match(/<a[^>]*class="td-sitenav-user"[^>]*>([\s\S]*?)<\/a>/);
+    expect(handle?.[0]).toContain('href="/u/local-person"');
+    expect(handle?.[1]).toBe('@local-person');
+    expect(header).toContain('Signed in as @local-person');
+    const sidebar = text(renderToStaticMarkup(createElement(SidebarHeader, { viewer })));
+    const profile = sidebar.match(/<a[^>]*class="td-sidebar-user"[^>]*>([\s\S]*?)<\/a>/);
+    expect(profile?.[0]).toContain('href="/u/local-person"');
+    // The visible name and handle are the link's accessible name; no aria-label overrides them.
+    expect(profile?.[0]).not.toContain('aria-label');
+    expect(profile?.[1]).toContain('<span class="td-sidebar-user-name">Local Person</span>');
+    expect(profile?.[1]).toContain('<span class="td-sidebar-user-handle">@local-person</span>');
+    const signedOut = renderToStaticMarkup(createElement(SiteFrame, { viewer: null, children: 'Page' }));
+    expect(signedOut).not.toContain('td-sitenav-user');
+  });
+
   it('requests sign-out with POST and accepts only the confirmed response', async () => {
     const request = vi
       .fn<typeof fetch>()

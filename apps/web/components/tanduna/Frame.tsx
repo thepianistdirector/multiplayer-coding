@@ -112,7 +112,18 @@ export function SidebarHeader({
       ) : null}
     </div>
       <div className="mb-3 flex min-w-0 items-center justify-between gap-2 px-2">
-        {viewer ? <Link href={`/u/${viewer.username}`} className="min-w-0 truncate text-[12px] text-[var(--text-secondary)] hover:underline" aria-label={`Profile: ${viewer.displayName}`} title={`Signed in as ${viewer.displayName}`}>{viewer.displayName}</Link> : <span className="text-[12px] text-[var(--text-secondary)]">Your account</span>}
+        {viewer ? (
+          <Link
+            href={`/u/${viewer.username}`}
+            className="td-sidebar-user"
+            title={`Signed in as ${viewer.displayName}`}
+          >
+            <span className="td-sidebar-user-name">{viewer.displayName}</span>
+            <span className="td-sidebar-user-handle">@{viewer.username}</span>
+          </Link>
+        ) : (
+          <span className="text-[12px] text-[var(--text-secondary)]">Your account</span>
+        )}
         <AccountAction signedIn={viewer !== null} />
       </div>
     </>
@@ -167,9 +178,19 @@ export function SiteFrame({
           </nav>
           <div className="td-sitenav-right">
             {viewer ? (
-              <Link href="/app" className="td-btn td-btn-hero td-sitenav-btn">
-                Open workspace
-              </Link>
+              <>
+                <Link
+                  href={`/u/${viewer.username}`}
+                  className="td-sitenav-user"
+                  title={`Signed in as ${viewer.displayName}`}
+                  aria-label={`Your profile, @${viewer.username}`}
+                >
+                  @{viewer.username}
+                </Link>
+                <Link href="/app" className="td-btn td-btn-hero td-sitenav-btn">
+                  Open workspace
+                </Link>
+              </>
             ) : (
               <>
                 <Link href="/auth/sign-up" className="td-btn td-btn-hero td-sitenav-btn">
@@ -184,7 +205,7 @@ export function SiteFrame({
               className="td-menu lg:hidden"
               summaryClassName="td-iconbtn"
             >
-              {viewer ? <p className="td-nav-empty">Signed in as {viewer.displayName}</p> : null}
+              {viewer ? <p className="td-nav-empty">Signed in as @{viewer.username}</p> : null}
               <GlobalLinks viewer={viewer} />
             </DisclosureMenu>
           </div>
@@ -292,7 +313,7 @@ export function AppFrame({
               className="td-menu ml-auto"
               summaryClassName="td-iconbtn"
             >
-              {viewer ? <p className="td-nav-empty">Signed in as {viewer.displayName}</p> : null}
+              {viewer ? <p className="td-nav-empty">Signed in as @{viewer.username}</p> : null}
               {menu ?? sidebar}
             </DisclosureMenu>
           </div>
