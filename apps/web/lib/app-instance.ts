@@ -111,10 +111,12 @@ export async function createConfiguredAppRuntime(
   if (env.TANDUNA_PUBLICATION_REVIEW_PROVIDER === 'anthropic' && !(app instanceof PgApp)) {
     throw new Error('Paid publication review requires PostgreSQL (its monthly budget is kept there)');
   }
-  const publicationReview = app instanceof PgApp ? anthropicPublicationReviewFromEnv(env, app.servicePool) : null;
-  if (publicationReview) {
-    app.adapters.taskPublicationReview = publicationReview.adapter;
-    app.adapters.taskPublicationReviewRecovery = publicationReview.recovery;
+  if (app instanceof PgApp) {
+    const publicationReview = anthropicPublicationReviewFromEnv(env, app.servicePool);
+    if (publicationReview) {
+      app.adapters.taskPublicationReview = publicationReview.adapter;
+      app.adapters.taskPublicationReviewRecovery = publicationReview.recovery;
+    }
   }
   return app;
 }
