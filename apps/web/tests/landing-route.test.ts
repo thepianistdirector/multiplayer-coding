@@ -69,6 +69,17 @@ describe('landing copy and audiences', () => {
     expect(html).toContain('Back a project with inference.');
   });
 
+  it('labels every illustration as an example and offers the first seat when no project is public', () => {
+    const html = landing();
+    // Hand-made pictures of quests, verdicts and polls never pass for saved data.
+    expect(html).toContain('Example quest');
+    expect(html).toContain('Example verdicts');
+    expect(html).toContain('Example poll');
+    expect(html).toContain('Setup commands are real; the quest is an example.');
+    expect(html).toContain('This spot is for the first public roadmap.');
+    expect(html).not.toMatch(/\d+ projects?</);
+  });
+
   it('lets a visitor pick contributor or maintainer benefits, contributors first', () => {
     const html = landing();
     const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>([^<]+)<\/button>/g)];
