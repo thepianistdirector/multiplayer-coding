@@ -124,6 +124,11 @@ describe('ordinary account navigation', () => {
       expect(sidebar).toContain(action);
       expect(mobileBeforeMenu).toContain(action);
       if (signedIn) expect(sidebar).toContain('Signed in as Local Person');
+      // The brand's margin-right: auto (.td-ws) is the bar's only spring, so the account action
+      // sits beside the menu at the right edge; a second auto margin after it split the
+      // free space and left the action floating mid-bar on phones.
+      const afterBrand = html.split('class="td-mobilebar"')[1]!.split('</a>').slice(1).join('</a>').split('<summary')[0]!;
+      expect(afterBrand).not.toMatch(/class="[^"]*\bm[lrx]-auto\b/);
     });
   }
 });
