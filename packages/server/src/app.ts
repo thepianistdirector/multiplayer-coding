@@ -647,6 +647,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   revokeOtherSessions(sessionToken: string) {
     return wave2.revokeOtherSessions(this, sessionToken);
   }
+
+  revokeExternalSessions(input: { provider: 'clerk'; externalSessionId?: string; userSubject?: string }) {
+    return wave2.revokeExternalSessions(this, input);
+  }
   signOut(sessionToken: string) {
     return wave2.signOut(this, sessionToken);
   }

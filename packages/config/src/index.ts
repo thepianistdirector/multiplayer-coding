@@ -25,7 +25,7 @@ export interface AppConfig {
   appName: string;
   appUrl: string;
   appEnv: string;
-  authMode: 'local' | 'supabase';
+  authMode: 'local' | 'supabase' | 'clerk';
   supabaseUrl: string;
   supabasePublishableKey: string;
   persistenceMode: 'file' | 'memory' | 'postgres';
@@ -117,7 +117,8 @@ export function loadConfig(env: NodeJS.Dict<string> = process.env): AppConfig {
     appName: env.NEXT_PUBLIC_APP_NAME ?? 'MULTIPLAYER',
     appUrl: env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
     appEnv: env.APP_ENV ?? 'development',
-    authMode: env.AUTH_MODE === 'supabase' ? 'supabase' : 'local',
+    authMode:
+      env.AUTH_MODE === 'supabase' ? 'supabase' : env.AUTH_MODE === 'clerk' ? 'clerk' : 'local',
     supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL ?? env.SUPABASE_URL ?? '',
     supabasePublishableKey:
       env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? env.SUPABASE_PUBLISHABLE_KEY ?? '',
@@ -202,6 +203,15 @@ export function assertProductionConfig(config: AppConfig, env: NodeJS.Dict<strin
     ].filter((key): key is string => key != null);
     if (missingSupabase.length > 0) {
       throw new Error(`AUTH_MODE=supabase requires ${missingSupabase.join(' and ')}`);
+    }
+  } else if (config.authMode === 'clerk') {
+    // The keys live outside AppConfig: only the Clerk routes read them, and the secret never reaches a client.
+    for (const key of [
+      'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY',
+      'CLERK_SECRET_KEY',
+      'CLERK_WEBHOOK_SIGNING_SECRET',
+    ]) {
+      if (!env[key]) throw new Error(`AUTH_MODE=clerk requires ${key}`);
     }
   } else if (config.authGitHubMode === 'mock') {
     throw new Error('Production requires AUTH_GITHUB_MODE=live');

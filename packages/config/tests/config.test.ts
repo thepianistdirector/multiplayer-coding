@@ -139,6 +139,31 @@ describe('assertProductionConfig', () => {
     );
   });
 
+  it('runs production on Clerk only with its keys and webhook secret', () => {
+    const env = {
+      ...productionSecrets,
+      AUTH_MODE: 'clerk',
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_live_Y2xlcmsudGFuZHVuYS5jb20k',
+      CLERK_SECRET_KEY: 'sk_live_secret',
+      CLERK_WEBHOOK_SIGNING_SECRET: 'whsec_secret',
+      PERSISTENCE_MODE: 'postgres',
+      DATABASE_HYPERDRIVE: '1',
+    };
+    expect(loadConfig(env).authMode).toBe('clerk');
+    expect(() => assertProductionConfig(loadConfig(env), env)).not.toThrow();
+    for (const key of [
+      'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY',
+      'CLERK_SECRET_KEY',
+      'CLERK_WEBHOOK_SIGNING_SECRET',
+    ] as const) {
+      const partial: Record<string, string> = { ...env };
+      delete partial[key];
+      expect(() => assertProductionConfig(loadConfig(partial), partial)).toThrow(
+        `AUTH_MODE=clerk requires ${key}`,
+      );
+    }
+  });
+
   it('selects postgres when DATABASE_URL is set and PERSISTENCE_MODE is unset', () => {
     expect(
       loadConfig({ DATABASE_URL: 'postgres://postgres:postgres@localhost:54322/multiplayer' })

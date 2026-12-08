@@ -2,11 +2,15 @@ import { DomainError } from '@multiplayer/domain';
 import { isTransportSafeEmail, normalizeEmail } from './constants.js';
 
 export interface SupabaseVerifiedIdentity {
+  /** Omitted means Supabase. Clerk identities also carry the Clerk session they came from. */
+  provider?: 'supabase' | 'clerk';
   subject: string;
   email: string;
   displayName: string;
   source: string;
   verifiedAt: number;
+  /** Clerk only: the Clerk session id; its end (webhook) revokes the app session. */
+  externalSessionId?: string;
 }
 
 export interface SupabaseAuthSession {

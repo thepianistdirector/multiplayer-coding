@@ -273,6 +273,10 @@ export class PgApp implements AppContract, TrustedSeeding {
   revokeOtherSessions(sessionToken: string) {
     return sessions.revokeOtherSessions(this.ctx(), sessionToken);
   }
+
+  revokeExternalSessions(input: { provider: 'clerk'; externalSessionId?: string; userSubject?: string }) {
+    return sessions.revokeExternalSessions(this.ctx(), input);
+  }
   signOut(sessionToken: string) {
     return sessions.signOut(this.ctx(), sessionToken);
   }

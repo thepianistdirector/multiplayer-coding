@@ -6,6 +6,7 @@ import { AuthSignInForm, type DemoAccount } from '../../../components/tanduna/Au
 import { afterAuthDestination, authReturnEntry, authReturnPath } from '../../../lib/auth-return';
 import { cancelConversationReturn } from './actions';
 import { currentActor } from '../../../lib/actor';
+import { ClerkAuthPanel } from '../../../components/tanduna/ClerkAuthPanel';
 
 export const metadata: Metadata = {
   title: 'Sign in · Tanduna',
@@ -57,6 +58,20 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             Explore projects
           </Link>
         </div>
+      </AuthShell>
+    );
+  }
+
+  if (mode === 'clerk') {
+    return (
+      <AuthShell title="Sign in to Tanduna" lede="Welcome back.">
+        {params.notice === 'signed-out' ? <p role="status" className="td-notice mb-5">You’re signed out.</p> : null}
+        <ClerkAuthPanel
+          publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ''}
+          mode="sign-in"
+          next={next}
+          signedOut={params.notice === 'signed-out'}
+        />
       </AuthShell>
     );
   }

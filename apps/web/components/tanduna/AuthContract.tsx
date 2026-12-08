@@ -43,7 +43,7 @@ export const AUTH_ENDPOINTS = {
 /** Where a person lands when the server answers success without naming a path. */
 export const DEFAULT_AFTER_AUTH = '/app';
 
-export type AuthMode = 'local' | 'supabase';
+export type AuthMode = 'local' | 'supabase' | 'clerk';
 
 export type AuthErrorCode =
   | 'invalid_input'
