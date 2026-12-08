@@ -1,6 +1,6 @@
 # Production Gauntlet check: prompt for a browser agent
 
-Steps 1 to 4 are done (2026-12-08: the App is installed on the test repository and the project `gauntlet-prod-check` exists with its quest). Before telling the agent to continue from step 5, have your coding agent complete that quest's plan through MCP (`tanduna.tasks.set_requirements`, then confirm `tanduna.tasks.get_requirements` reports it complete) and publish it (see `BLOCKERS.md` item 1). Copy everything below the line into a browser agent that runs in the owner's signed-in Chrome, and tell it to start at step 5.
+Steps 1 to 4 are done (2026-12-08: the App is installed on the test repository and the project `gauntlet-prod-check` exists with its quest). Before telling the agent to continue, have your coding agent complete that quest's plan and publish it through MCP (the sequence is in `BLOCKERS.md` item 1); step 5 then only claims the published task. Copy everything below the line into a browser agent that runs in the owner's signed-in Chrome, and tell it to start at step 5.
 
 ---
 
@@ -35,6 +35,7 @@ You are driving my Chrome, where I am already signed in to GitHub (account thepi
    - Stop here. Reply with the task URL and wait until I tell you to continue: my coding agent completes the task's plan through Tanduna's MCP before it can pass review.
 
 5. Publish the quest. A new task is a draft and cannot be claimed until it is published.
+   - First open the task page. If it already shows Published (my coding agent may have published it through MCP), only press "Claim task" and go to step 6. Otherwise publish it here:
    - Go back to the task's workspace page (not the preview) and follow "Create a poll". Title: Publish the parser quest? Keep the default "Yes or no" kind and create it.
    - Back on the task page, follow "Prepare task plan: Publish the parser quest?". Under "Exact poll option implemented by this plan" choose Yes. The task should already be in the plan; if not, pick it under "Draft task to add" and press "Add task to plan".
    - Press "Save draft plan", tick the confirmation, then press "Submit saved plan for review".
