@@ -124,9 +124,11 @@
 
 .statusTitle {
   margin: 0 0 20px;
+  font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 510;
-  letter-spacing: -0.012em;
+  font-stretch: 112%;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .statusGrid {

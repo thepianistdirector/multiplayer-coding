@@ -32,12 +32,16 @@ describe('ordinary account navigation', () => {
   });
 
   it('shows the signed-in username in the site header, its menu and the workspace sidebar', () => {
-    const site = renderToStaticMarkup(createElement(SiteFrame, { viewer, children: 'Page' }));
+    // React may or may not separate adjacent text with <!-- -->; compare the text alone.
+    const text = (html: string) => html.replace(/<!-- -->/g, '');
+    const site = text(renderToStaticMarkup(createElement(SiteFrame, { viewer, children: 'Page' })));
     const header = site.split('</header>')[0]!;
-    expect(header).toMatch(/<a[^>]*href="\/u\/local-person"[^>]*class="td-sitenav-user"[^>]*>@<!-- -->local-person<\/a>/);
-    expect(header).toContain('Signed in as @<!-- -->local-person');
-    const sidebar = renderToStaticMarkup(createElement(SidebarHeader, { viewer }));
-    expect(sidebar).toMatch(/href="\/u\/local-person"[\s\S]*Local Person[\s\S]*@<!-- -->local-person/);
+    const handle = header.match(/<a[^>]*class="td-sitenav-user"[^>]*>([\s\S]*?)<\/a>/);
+    expect(handle?.[0]).toContain('href="/u/local-person"');
+    expect(handle?.[1]).toBe('@local-person');
+    expect(header).toContain('Signed in as @local-person');
+    const sidebar = text(renderToStaticMarkup(createElement(SidebarHeader, { viewer })));
+    expect(sidebar).toMatch(/href="\/u\/local-person"[\s\S]*Local Person[\s\S]*@local-person/);
     const signedOut = renderToStaticMarkup(createElement(SiteFrame, { viewer: null, children: 'Page' }));
     expect(signedOut).not.toContain('td-sitenav-user');
   });
