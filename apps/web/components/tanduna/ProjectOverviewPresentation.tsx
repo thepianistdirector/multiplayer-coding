@@ -274,7 +274,7 @@ export function ProjectOverviewPresentation({
                 {isPublic ? (
                   <>
                     <dt>Repository</dt>
-                    <dd>{connection ? <a href={connection.htmlUrl} className="td-link break-all">{connection.fullName}</a> : REPOSITORY_NOT_RECORDED}</dd>
+                    <dd>{connection ? <a href={connection.htmlUrl} className="td-link break-words"><RepositoryName fullName={connection.fullName} /></a> : REPOSITORY_NOT_RECORDED}</dd>
                   </>
                 ) : null}
                 {project.category ? (
@@ -330,6 +330,19 @@ export function ProjectOverviewPresentation({
           </aside>
         </div>
       </main>
+    </>
+  );
+}
+
+/** owner/name may wrap after the slash, never inside either word (unless a single word is wider than the column). */
+function RepositoryName({ fullName }: { fullName: string }) {
+  const slash = fullName.indexOf('/');
+  if (slash < 0) return <>{fullName}</>;
+  return (
+    <>
+      {fullName.slice(0, slash + 1)}
+      <wbr />
+      {fullName.slice(slash + 1)}
     </>
   );
 }
