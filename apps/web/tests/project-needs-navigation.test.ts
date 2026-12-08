@@ -1,4 +1,5 @@
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MultiplayerApp, type AppContract } from '@multiplayer/server';
 import PublicProjectPage from '../app/projects/[projectSlug]/page';
@@ -108,4 +109,17 @@ it('private outsiders fail before navigation reads, while unrelated failures rem
       searchParams: Promise.resolve({}),
     }),
   ).rejects.toBe(failure);
+});
+
+it('marks the chosen need status as the current filter', async () => {
+  await project('PUBLIC');
+  const html = renderToStaticMarkup(
+    await NeedsPage({
+      params: Promise.resolve({ projectSlug: 'demo' }),
+      searchParams: Promise.resolve({ status: 'filled' }),
+    }),
+  );
+  const current = [...html.matchAll(/<a[^>]*aria-current="true"[^>]*>([^<]*)</g)].map((match) => match[1]);
+  expect(current).toEqual(['Filled']);
+  expect(html).toContain('aria-label="Need status" class="td-seg"');
 });
