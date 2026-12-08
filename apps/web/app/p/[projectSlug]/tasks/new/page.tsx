@@ -16,9 +16,11 @@ async function createTaskAction(_previous: TaskCreateState, formData: FormData):
   const app = await getApp();
   const slug = String(formData.get('slug'));
   const values = readTaskCreateValues(formData);
-  const validation = validateTaskCreateValues(values);
-  if (!validation.ok) return { status: 'invalid', values, errors: validation.errors };
   const project = await loadOrNotFound(() => app.getPublicProject(slug, user.id));
+  // New tasks target the project's connected repository, read here rather than from the form.
+  const repository = await app.getProjectRepositoryConnection(project.slug, user.id);
+  const validation = validateTaskCreateValues(values, repository?.id ?? null);
+  if (!validation.ok) return { status: 'invalid', values, errors: validation.errors };
   const created = await loadOrNotFoundAsync(() => app.createTask(user.id, project.id, validation.fields)).then(
     (task) => ({ ok: true as const, task }),
     (error: unknown) => ({ ok: false as const, error }),
@@ -41,11 +43,12 @@ export default async function NewTask({ params }: { params: Promise<{ projectSlu
   const app = await getApp();
   const project = await loadOrNotFound(() => app.getPublicProject(projectSlug, user.id));
   const capabilities = await app.capabilitiesFor(user.id, project);
+  const repository = await app.getProjectRepositoryConnection(project.slug, user.id);
   return <>
     <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Tasks', href: `/p/${project.slug}/tasks` }, { label: 'New task' }]} />
     <main className="td-content td-content-narrow">
       <ContentTitle title="New task" sub="Describe the work and how it will be accepted." />
-      {capabilities.has('task.create') ? <TaskCreateForm action={createTaskAction} slug={project.slug} /> : (
+      {capabilities.has('task.create') ? <TaskCreateForm action={createTaskAction} slug={project.slug} repository={repository?.fullName ?? null} /> : (
         <div className="mt-6"><Empty title="A maintainer can create this task." body="Ask a project maintainer to add the work."
           actions={<Link href={`/p/${project.slug}/tasks`} className="td-btn td-btn-sm">Back to tasks</Link>} /></div>
       )}
