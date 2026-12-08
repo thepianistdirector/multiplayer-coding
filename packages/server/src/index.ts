@@ -7,6 +7,7 @@ export type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, TaskQues
 export { ORGANIZATION_DETAILS_LIMITS, parseOrganizationDetailsPatch } from './organization-details.js';
 export type { OrganizationDetailsPatch } from './organization-details.js';
 export { PROFILE_DETAILS_LIMITS, parseProfileDetailsPatch } from './profile-details.js';
+export { isDefaultBio } from './default-bio.js';
 export type { ProfileDetailsPatch } from './profile-details.js';
 export type { ProfileSkill, ProfileLink } from './models.js';
 export type { TaskReviewMessage, TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';

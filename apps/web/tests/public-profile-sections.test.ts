@@ -34,3 +34,13 @@ it('shows Skills and Links to visitors only when the person filled them in', asy
   expect(filled).toContain('TypeScript');
   expect(filled).toContain('id="links-title"');
 });
+
+it('leaves out the bio the account started with, under either name or the former product name', async () => {
+  mocks.currentActor.mockResolvedValue(null);
+  for (const bio of ['Alice on Tanduna', 'alice on Tanduna', 'Alice on MULTIPLAYER']) {
+    mocks.getPublicProfile.mockResolvedValue({ ...profile, bio });
+    expect(await render()).not.toContain(bio);
+  }
+  mocks.getPublicProfile.mockResolvedValue({ ...profile, bio: 'Builds agents on Tanduna' });
+  expect(await render()).toContain('Builds agents on Tanduna');
+});

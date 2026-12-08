@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { isDefaultBio } from '@multiplayer/server';
 import { Avatar } from '../../../components/tanduna/Avatar';
 import { Empty } from '../../../components/tanduna/Empty';
 import { SiteFrame } from '../../../components/tanduna/Frame';
@@ -28,6 +29,8 @@ export default async function ProfilePage({ params, searchParams }: {
   const profile = await loadOrNotFound(() => getPublicProfile(app, username, expectedUserId));
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   const own = user?.username === profile.username;
+  // The bio an account starts with ("Name on Tanduna") was not written by the person, like empty skills and links.
+  const bio = [profile.displayName, profile.username].some((name) => isDefaultBio(profile.bio, name)) ? '' : profile.bio.trim();
 
   return (
     <SiteFrame viewer={viewer}>
@@ -52,7 +55,7 @@ export default async function ProfilePage({ params, searchParams }: {
               sub={
                 <>
                   <span className="font-mono">@{profile.username}</span>
-                  {profile.bio.trim() ? (
+                  {bio ? (
                     <span className="mt-3 block whitespace-pre-wrap text-[var(--text-secondary)]">{profile.bio}</span>
                   ) : null}
                 </>
