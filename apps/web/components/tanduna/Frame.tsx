@@ -150,8 +150,9 @@ export function SiteFrame({
   children: ReactNode;
   footer?: boolean;
 }) {
+  // A column at least one screen tall, so the footer sits at the bottom of short pages.
   return (
-    <>
+    <div className="flex min-h-dvh flex-col">
       <a className="td-skip" href="#content">
         Skip to content
       </a>
@@ -211,11 +212,11 @@ export function SiteFrame({
           </div>
         </div>
       </header>
-      <div id="content" tabIndex={-1} className="min-w-0 outline-none">
+      <div id="content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
         {children}
       </div>
       {footer ? <SiteFooter viewer={viewer} /> : null}
-    </>
+    </div>
   );
 }
 
