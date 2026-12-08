@@ -335,7 +335,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Add Tanduna to your client and sign in',
-        body: 'For Codex, run codex mcp add tanduna --url https://tanduna.com/api/mcp, then codex mcp login tanduna. For Claude Code, run claude mcp add --transport http tanduna https://tanduna.com/api/mcp, then open /mcp, pick tanduna and choose Authenticate. Your browser opens Tanduna’s sign-in; approve access and return to the client. Then ask it to run tanduna.projects.search to confirm the connection.',
+        body: 'Run your client’s commands from MCP connection setup below. Your browser opens Tanduna’s sign-in; approve access and return to the client. Then ask it to run tanduna.projects.search to confirm the connection.',
+        secondaryActions: [{ label: 'Setup commands', href: '#mcp-setup-title' }],
         beta: true,
       },
       {
