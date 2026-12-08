@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Mark } from '../Mark';
 import type { AuthMode } from './AuthContract';
+import { BetaTag } from './Frame';
 import styles from './AuthShell.module.css';
 
 /**
@@ -40,6 +41,7 @@ export function AuthShell({
         <Link href="/" className="td-brand">
           <Mark size={20} />
           <span>Tanduna</span>
+          <BetaTag />
         </Link>
         <Link href="/explore" className={styles.topLink}>
           Explore projects
