@@ -285,8 +285,8 @@ export async function revokeExternalSessions(
   const target = externalRevocationTarget(input);
   return withService(ctx.servicePool, null, async (tx) => {
     const result = await tx.query<{ revoked: number }>(
-      'SELECT revoke_external_sessions($1, $2, $3) AS revoked',
-      ['clerk', target.externalSessionId, target.userId],
+      'SELECT revoke_external_sessions($1, $2, $3, $4) AS revoked',
+      ['clerk', target.externalSessionId, target.userId, target.externalUserId],
     );
     return Number(result.rows[0]?.revoked ?? 0);
   });

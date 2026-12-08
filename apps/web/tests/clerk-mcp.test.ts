@@ -20,9 +20,13 @@ const env = {
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: `pk_live_${Buffer.from('clerk.tanduna.example$').toString('base64')}`,
 };
 
-function gateway(scopes = ['openid', 'profile', 'email'], overrides: Partial<ClerkOAuthGateway> = {}): ClerkOAuthGateway {
+function gateway(
+  scopes = ['openid', 'profile', 'email'],
+  overrides: Partial<ClerkOAuthGateway> = {},
+  audiences: string[] = [],
+): ClerkOAuthGateway {
   return {
-    verifyAccessToken: vi.fn(async (token: string) => (token === 'oat_good' ? { userId, scopes } : null)),
+    verifyAccessToken: vi.fn(async (token: string) => (token === 'oat_good' ? { userId, scopes, audiences } : null)),
     getUser: vi.fn(async () => clerkUser),
     ...overrides,
   };
@@ -48,9 +52,26 @@ describe('MCP over Clerk OAuth', () => {
     await expect(resolveClerkBearerActor(mcpRequest(), app, gateway())).resolves.toBeNull();
     await expect(resolveClerkBearerActor(mcpRequest('oat_forged'), app, gateway())).resolves.toBeNull();
     await expect(resolveClerkBearerActor(mcpRequest('oat_good'), app, gateway(['openid']))).resolves.toBeNull();
-    const failing = gateway(undefined, { verifyAccessToken: vi.fn(async () => { throw new Error('Clerk said no'); }) });
-    await expect(resolveClerkBearerActor(mcpRequest('oat_good'), app, failing)).resolves.toBeNull();
     expect(app.db.users).toHaveLength(0);
+  });
+
+  it('accepts a token bound to this MCP endpoint and refuses one bound elsewhere', async () => {
+    const app = new MultiplayerApp();
+    const here = `${new URL(mcpRequest().url).origin}/api/mcp`;
+    await expect(resolveClerkBearerActor(mcpRequest('oat_good'), app, gateway(undefined, {}, [here]))).resolves.not.toBeNull();
+    await expect(
+      resolveClerkBearerActor(mcpRequest('oat_good'), app, gateway(undefined, {}, ['https://other.example/api'])),
+    ).resolves.toBeNull();
+  });
+
+  it('reports an unreachable Clerk as a failure, not as a wrong token', async () => {
+    const app = new MultiplayerApp();
+    const failing = gateway(undefined, {
+      verifyAccessToken: vi.fn(async () => {
+        throw new Error('Clerk unreachable');
+      }),
+    });
+    await expect(resolveClerkBearerActor(mcpRequest('oat_good'), app, failing)).rejects.toThrow('Clerk unreachable');
   });
 
   it('refuses a token whose user has no verified primary address', async () => {

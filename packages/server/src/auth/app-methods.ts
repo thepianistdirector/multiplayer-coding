@@ -484,6 +484,16 @@ export async function completeSupabaseSignIn(
   },
 ): Promise<AuthSessionResult> {
   requireExternalSession(input.identity);
+  if (input.identity.provider === 'clerk') {
+    const { externalSessionId, subject } = input.identity;
+    const ended = app.db.externalSessionEnds.some(
+      (end) =>
+        end.provider === 'clerk' &&
+        ((end.kind === 'session' && end.externalId === externalSessionId) ||
+          (end.kind === 'user' && end.externalId === subject)),
+    );
+    if (ended) throw new DomainError('UNAUTHORIZED', 'The Clerk session has ended');
+  }
   const wasPresent = app.db.users.some((item) => item.id === identityAppUserId(input.identity));
   const user = await resolveSupabaseActor(app, input.identity);
   const issued = issueSession(app, user.id, {
@@ -1059,6 +1069,12 @@ export async function revokeExternalSessions(
 ): Promise<number> {
   const target = externalRevocationTarget(input);
   const at = now();
+  // Recorded even when nothing is linked yet, so an exchange still in flight cannot link to it later.
+  const kind = target.userId != null ? 'user' : 'session';
+  const externalId = target.userId != null ? target.externalUserId : target.externalSessionId;
+  if (!app.db.externalSessionEnds.some((end) => end.provider === 'clerk' && end.kind === kind && end.externalId === externalId)) {
+    app.db.externalSessionEnds.push({ provider: 'clerk', kind, externalId, endedAt: at });
+  }
   let revoked = 0;
   for (const session of app.db.sessions) {
     const matches = target.userId != null

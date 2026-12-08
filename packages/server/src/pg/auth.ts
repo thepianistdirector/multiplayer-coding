@@ -811,18 +811,28 @@ export async function completeSupabaseSignIn(
     if (input.passwordRecovery === true) {
       await tx.query('SELECT invalidate_sessions_after_password_recovery($1)', [resolved.user.id]);
     }
+    const clerk = input.identity.provider === 'clerk';
+    // Before issue_session's user lock: same order as revoke_external_sessions (key, then user).
+    if (clerk) await tx.query('SELECT claim_external_session($1, $2)', ['clerk', input.identity.externalSessionId]);
     const session = await issueSessionTx(tx, resolved.user.id, {
       ip: input.ip ?? null,
       userAgent: input.userAgent ?? null,
     }, resolved.decidedAt);
-    if (input.identity.provider === 'clerk') {
-      await tx.query('SELECT link_external_session($1, $2, $3)', [
+    if (clerk) {
+      await tx.query('SELECT link_external_session($1, $2, $3, $4)', [
         session.session.id,
         'clerk',
         input.identity.externalSessionId,
+        input.identity.subject,
       ]);
     }
     return session;
+  }).catch((error: unknown) => {
+    // 28000: the Clerk session or user ended before this session could be linked to it.
+    if ((error as { code?: unknown })?.code === '28000') {
+      throw new DomainError('UNAUTHORIZED', 'The Clerk session has ended');
+    }
+    throw error;
   });
   return {
     token: issued.token,

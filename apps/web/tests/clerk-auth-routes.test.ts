@@ -101,6 +101,15 @@ describe('Clerk webhooks', () => {
     await expect(app.sessionUser(token)).resolves.toBeNull();
   });
 
+  it('persists a redelivered revocation even when nothing new is revoked', async () => {
+    const { app } = await signedInApp();
+    const save = vi.fn(async () => undefined);
+    const event = { type: 'session.ended', data: { id: 'sess_one' } };
+    await handleClerkWebhook(webhook(event), app, save, { secret });
+    await handleClerkWebhook(webhook(event), app, save, { secret });
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
   it('ends every app session of a deleted Clerk user', async () => {
     const { app, token } = await signedInApp();
     const response = await handleClerkWebhook(webhook({ type: 'user.deleted', data: { id: userId } }), app, persist, { secret });

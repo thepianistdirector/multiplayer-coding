@@ -13,13 +13,52 @@ CREATE TABLE public.external_session_links (
 CREATE INDEX external_session_links_external_idx ON public.external_session_links (provider, external_session_id);
 CREATE INDEX external_session_links_user_idx ON public.external_session_links (user_id);
 
--- Only the definers below touch it.
+-- Provider sessions and users that have ended. A revocation that arrives while an exchange is still
+-- issuing its app session must still win, so the end is recorded even when nothing is linked yet,
+-- and linking refuses an ended session or user.
+CREATE TABLE public.external_session_ends (
+  provider text NOT NULL CHECK (provider IN ('clerk')),
+  kind text NOT NULL CHECK (kind IN ('session', 'user')),
+  external_id text NOT NULL CHECK (length(external_id) BETWEEN 1 AND 200),
+  ended_at bigint NOT NULL,
+  PRIMARY KEY (provider, kind, external_id)
+);
+
+-- Only the definers below touch them.
 ALTER TABLE public.external_session_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.external_session_links FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.external_session_links FROM PUBLIC, app_user, app_service;
+ALTER TABLE public.external_session_ends ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.external_session_ends FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON public.external_session_ends FROM PUBLIC, app_user, app_service;
 
--- Called in the transaction that issued the session, with the actor set to its user.
-CREATE FUNCTION public.link_external_session(p_session_id text, p_provider text, p_external_session_id text)
+-- Called first in the issuing transaction, before issue_session takes the user lock: serializes with
+-- revoke_external_sessions on the provider session (same advisory key, same order: key, then user)
+-- and refuses a provider session that has already ended.
+CREATE FUNCTION public.claim_external_session(p_provider text, p_external_session_id text)
+RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  IF session_user <> 'app_service' OR p_provider IS DISTINCT FROM 'clerk'
+     OR p_external_session_id IS NULL OR length(p_external_session_id) NOT BETWEEN 1 AND 200 THEN
+    RAISE EXCEPTION 'external session claim denied' USING ERRCODE = '42501';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_provider || ':session:' || p_external_session_id, 0));
+  IF EXISTS (SELECT 1 FROM public.external_session_ends e
+             WHERE e.provider = p_provider AND e.kind = 'session' AND e.external_id = p_external_session_id) THEN
+    RAISE EXCEPTION 'external session has ended' USING ERRCODE = '28000';
+  END IF;
+END
+$$;
+REVOKE ALL ON FUNCTION public.claim_external_session(text, text) FROM PUBLIC, app_user;
+GRANT EXECUTE ON FUNCTION public.claim_external_session(text, text) TO app_service;
+
+-- Called in the transaction that issued the session, after claim_external_session, with the actor
+-- set to its user. issue_session holds the user lock, so a user-level revocation either committed
+-- before (its end row is visible here) or waits until this transaction commits.
+CREATE FUNCTION public.link_external_session(p_session_id text, p_provider text, p_external_session_id text, p_external_user_id text)
 RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -28,7 +67,8 @@ DECLARE
   v_user_id text;
 BEGIN
   IF session_user <> 'app_service' OR p_provider IS DISTINCT FROM 'clerk'
-     OR p_external_session_id IS NULL OR length(p_external_session_id) NOT BETWEEN 1 AND 200 THEN
+     OR p_external_session_id IS NULL OR length(p_external_session_id) NOT BETWEEN 1 AND 200
+     OR p_external_user_id IS NULL OR length(p_external_user_id) NOT BETWEEN 1 AND 200 THEN
     RAISE EXCEPTION 'external session link denied' USING ERRCODE = '42501';
   END IF;
   SELECT s.user_id INTO v_user_id FROM public.sessions s
@@ -36,17 +76,24 @@ BEGIN
   IF v_user_id IS NULL OR v_user_id IS DISTINCT FROM public.current_app_user() THEN
     RAISE EXCEPTION 'external session link denied' USING ERRCODE = '42501';
   END IF;
+  IF EXISTS (SELECT 1 FROM public.external_session_ends e
+             WHERE e.provider = p_provider
+               AND ((e.kind = 'session' AND e.external_id = p_external_session_id)
+                 OR (e.kind = 'user' AND e.external_id = p_external_user_id))) THEN
+    RAISE EXCEPTION 'external session has ended' USING ERRCODE = '28000';
+  END IF;
   INSERT INTO public.external_session_links(session_id, user_id, provider, external_session_id, created_at)
     VALUES (p_session_id, v_user_id, p_provider, p_external_session_id,
             floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint);
 END
 $$;
-REVOKE ALL ON FUNCTION public.link_external_session(text, text, text) FROM PUBLIC, app_user;
-GRANT EXECUTE ON FUNCTION public.link_external_session(text, text, text) TO app_service;
+REVOKE ALL ON FUNCTION public.link_external_session(text, text, text, text) FROM PUBLIC, app_user;
+GRANT EXECUTE ON FUNCTION public.link_external_session(text, text, text, text) TO app_service;
 
 -- Ends the app sessions backed by one provider session, or (p_external_session_id NULL) every app
--- session of one user. Same lock order as issuance and recovery: users, sessions, refresh tokens.
-CREATE FUNCTION public.revoke_external_sessions(p_provider text, p_external_session_id text, p_user_id text)
+-- session of one user, and records the end so a later or concurrent link is refused. Lock order as
+-- issuance: the provider-session key, then users, sessions, refresh tokens.
+CREATE FUNCTION public.revoke_external_sessions(p_provider text, p_external_session_id text, p_user_id text, p_external_user_id text)
 RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -57,13 +104,23 @@ DECLARE
   v_count integer;
 BEGIN
   IF session_user <> 'app_service' OR p_provider IS DISTINCT FROM 'clerk'
-     OR (p_external_session_id IS NULL) = (p_user_id IS NULL) THEN
+     OR (p_external_session_id IS NULL) = (p_user_id IS NULL)
+     OR (p_user_id IS NULL) <> (p_external_user_id IS NULL)
+     OR length(coalesce(p_external_session_id, p_external_user_id)) NOT BETWEEN 1 AND 200 THEN
     RAISE EXCEPTION 'external session revocation denied' USING ERRCODE = '42501';
   END IF;
   IF p_external_session_id IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(p_provider || ':session:' || p_external_session_id, 0));
+    INSERT INTO public.external_session_ends(provider, kind, external_id, ended_at)
+      VALUES (p_provider, 'session', p_external_session_id, v_now) ON CONFLICT DO NOTHING;
     SELECT array_agg(l.session_id ORDER BY l.session_id) INTO v_sessions FROM public.external_session_links l
       WHERE l.provider = p_provider AND l.external_session_id = p_external_session_id;
   ELSE
+    -- The user lock first: an issuance in flight either committed (its session is selected below)
+    -- or waits and then sees this end row when it links.
+    PERFORM 1 FROM public.users u WHERE u.id = p_user_id FOR NO KEY UPDATE;
+    INSERT INTO public.external_session_ends(provider, kind, external_id, ended_at)
+      VALUES (p_provider, 'user', p_external_user_id, v_now) ON CONFLICT DO NOTHING;
     SELECT array_agg(s.id ORDER BY s.id) INTO v_sessions FROM public.sessions s WHERE s.user_id = p_user_id;
   END IF;
   IF v_sessions IS NULL THEN
@@ -79,5 +136,5 @@ BEGIN
   RETURN v_count;
 END
 $$;
-REVOKE ALL ON FUNCTION public.revoke_external_sessions(text, text, text) FROM PUBLIC, app_user;
-GRANT EXECUTE ON FUNCTION public.revoke_external_sessions(text, text, text) TO app_service;
+REVOKE ALL ON FUNCTION public.revoke_external_sessions(text, text, text, text) FROM PUBLIC, app_user;
+GRANT EXECUTE ON FUNCTION public.revoke_external_sessions(text, text, text, text) TO app_service;

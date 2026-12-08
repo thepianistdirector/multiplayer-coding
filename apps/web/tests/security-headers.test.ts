@@ -56,7 +56,7 @@ test('a Clerk publishable key opens only its own Frontend API, avatars and the b
     expect(clerkFrontendApiHost(bad)).toBeNull();
   }
   const csp = nextSecurityHeaderSources('production', key)[0]!.headers.find((header) => header.key === 'Content-Security-Policy')!.value;
-  expect(csp).toContain("script-src 'self' 'unsafe-inline' https://clerk.tanduna.com https://challenges.cloudflare.com");
+  expect(csp).toContain("script-src 'self' 'unsafe-inline' https://clerk.tanduna.com https://challenges.cloudflare.com https://cdn.protect.clerk.com");
   expect(csp).toContain("connect-src 'self' https://clerk.tanduna.com");
   expect(csp).toContain('frame-src https://challenges.cloudflare.com');
   expect(csp).toContain("frame-ancestors 'none'");

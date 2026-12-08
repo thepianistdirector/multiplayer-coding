@@ -1412,6 +1412,8 @@ export const TENANT_TABLES = [
   'task_question_decisions',
   'sessions',
   'session_recovery_fences',
+  'external_session_links',
+  'external_session_ends',
   'organizations',
   'org_members',
   'projects',

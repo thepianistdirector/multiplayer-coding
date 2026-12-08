@@ -10,8 +10,11 @@ import { clerkFrontendApiHost } from './security-headers';
  */
 
 export interface ClerkOAuthGateway {
-  /** The Clerk user behind a valid, unrevoked, unexpired OAuth access token, or null. */
-  verifyAccessToken(token: string): Promise<{ userId: string; scopes: string[] } | null>;
+  /**
+   * The Clerk user behind a valid, unrevoked, unexpired OAuth access token, or null when Clerk
+   * rejects it. Throws when Clerk cannot be reached, so the caller answers 503, not 401.
+   */
+  verifyAccessToken(token: string): Promise<{ userId: string; scopes: string[]; audiences: string[] } | null>;
   getUser(userId: string): Promise<unknown>;
 }
 
@@ -21,10 +24,19 @@ export function configuredClerkOAuthGateway(env: NodeJS.Dict<string> = process.e
   const client = createClerkClient({ secretKey });
   return {
     async verifyAccessToken(token) {
-      // Clerk's Backend API checks signature, issuer, expiry and revocation; it throws when invalid.
-      const data = await client.idPOAuthAccessToken.verify(token);
+      // Clerk's Backend API checks signature, issuer, expiry and revocation.
+      let data: Awaited<ReturnType<typeof client.idPOAuthAccessToken.verify>>;
+      try {
+        data = await client.idPOAuthAccessToken.verify(token);
+      } catch (error) {
+        const status = (error as { status?: unknown }).status;
+        if ((typeof status === 'number' && status >= 400 && status < 500) || (error as Error).name === 'TokenVerificationError') {
+          return null;
+        }
+        throw error;
+      }
       if (data.revoked || data.expired || !data.subject) return null;
-      return { userId: data.subject, scopes: data.scopes ?? [] };
+      return { userId: data.subject, scopes: data.scopes ?? [], audiences: data.aud ?? [] };
     },
     async getUser(userId) {
       const user = await client.users.getUser(userId);
@@ -43,15 +55,12 @@ export async function resolveClerkBearerActor(
 ): Promise<User | null> {
   const match = /^Bearer ([^\s]+)$/.exec(request.headers.get('authorization') ?? '');
   if (!match) return null;
-  let clerk: ClerkOAuthGateway;
-  let verified: { userId: string; scopes: string[] } | null;
-  try {
-    clerk = gateway ?? configuredClerkOAuthGateway();
-    verified = await clerk.verifyAccessToken(match[1]!);
-  } catch {
-    return null;
-  }
+  const clerk = gateway ?? configuredClerkOAuthGateway();
+  const verified = await clerk.verifyAccessToken(match[1]!);
   if (!verified || !verified.scopes.includes(REQUIRED_SCOPE)) return null;
+  // RFC 8707: a token bound to an audience must be bound to this MCP endpoint. Clients that send no
+  // resource get a token without one; the Clerk instance issues tokens for no other resource.
+  if (verified.audiences.length > 0 && !verified.audiences.includes(mcpResource(request))) return null;
   try {
     const identity = clerkVerifiedIdentity(await clerk.getUser(verified.userId));
     if (identity.subject !== verified.userId) return null;
@@ -70,14 +79,17 @@ function appOrigin(request: Request, env: NodeJS.Dict<string>): string {
   }
 }
 
+function mcpResource(request: Request, env: NodeJS.Dict<string> = process.env): string {
+  return `${appOrigin(request, env)}/api/mcp`;
+}
+
 /** RFC 9728 protected resource metadata for the MCP endpoint. */
 export function protectedResourceMetadata(request: Request, env: NodeJS.Dict<string> = process.env): Response {
   const host = env.AUTH_MODE === 'clerk' ? clerkFrontendApiHost(env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) : null;
   if (!host) return Response.json({ error: 'not_found' }, { status: 404 });
-  const origin = appOrigin(request, env);
   return Response.json(
     {
-      resource: `${origin}/api/mcp`,
+      resource: mcpResource(request, env),
       authorization_servers: [`https://${host}`],
       scopes_supported: ['openid', 'profile', 'email'],
       bearer_methods_supported: ['header'],

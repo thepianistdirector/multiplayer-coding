@@ -75,6 +75,25 @@ describe('Clerk-backed app sessions', () => {
     await expect(app.sessionUser(other.token)).resolves.toMatchObject({ id: other.user.id });
   });
 
+  it('a Clerk session that ended before its exchange finished never becomes an app session', async () => {
+    const app = await createTestApp();
+    await expect(app.revokeExternalSessions({ provider: 'clerk', externalSessionId: 'sess_late' })).resolves.toBe(0);
+    await expect(app.completeSupabaseSignIn({ identity: identity('sess_late') })).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    await expect(app.completeSupabaseSignIn({ identity: identity('sess_fresh') })).resolves.toMatchObject({
+      user: { id: `usr_clerk_${subject}` },
+    });
+  });
+
+  it('a deleted Clerk user cannot be signed in again, even before its first sign-in', async () => {
+    const app = await createTestApp();
+    await expect(app.revokeExternalSessions({ provider: 'clerk', userSubject: subject })).resolves.toBe(0);
+    await expect(app.completeSupabaseSignIn({ identity: identity('sess_one') })).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+  });
+
   it('refuses a revocation that names both or neither target', async () => {
     const app = await createTestApp();
     await expect(app.revokeExternalSessions({ provider: 'clerk' })).rejects.toMatchObject({ code: 'INVALID_INPUT' });

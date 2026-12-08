@@ -33,6 +33,9 @@ export function configuredClerkGateway(env: NodeJS.Dict<string> = process.env): 
       const payload = await verifyToken(token, { secretKey, authorizedParties: [appOrigin(env)] });
       const userId = typeof payload.sub === 'string' ? payload.sub : '';
       const sessionId = typeof payload.sid === 'string' ? payload.sid : '';
+      // The token outlives a sign-out by up to a minute; only a live, finished session may sign in.
+      const session = await client.sessions.getSession(sessionId);
+      if (session.status !== 'active' || session.userId !== userId) throw new Error('Clerk session is not active');
       return { userId, sessionId };
     },
     async getUser(userId) {
@@ -117,8 +120,11 @@ export async function handleClerkWebhook(
       revoked = await app.revokeExternalSessions({ provider: 'clerk', externalSessionId: id });
     } else if (type === 'user.deleted' && id) {
       revoked = await app.revokeExternalSessions({ provider: 'clerk', userSubject: id });
+    } else {
+      return NextResponse.json({ received: true, revoked: 0 });
     }
-    if (revoked > 0) await persist(app);
+    // Always, even when nothing new was revoked: a redelivery must persist an earlier failed write.
+    await persist(app);
   } catch (error) {
     return errorResponse(error);
   }

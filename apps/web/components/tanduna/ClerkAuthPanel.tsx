@@ -1,6 +1,6 @@
 'use client';
 
-import { ClerkProvider, SignIn, SignUp, useAuth, useClerk } from '@clerk/clerk-react';
+import { ClerkProvider, SignIn, SignUp, useAuth, useClerk } from '@clerk/react';
 import { useEffect, useRef, useState } from 'react';
 import { authReturnEntry } from '../../lib/auth-return';
 
@@ -40,6 +40,7 @@ function ClerkExchange({ mode, next, signedOut }: { mode: 'sign-in' | 'sign-up';
     if (endClerkSession.current) {
       endClerkSession.current = false;
       if (isSignedIn) {
+        started.current = true; // no exchange while the Clerk sign-out is in flight
         void clerk.signOut({ redirectUrl: '/auth/sign-in?notice=signed-out' });
         return;
       }

@@ -46,7 +46,9 @@ export function externalRevocationTarget(input: {
   provider: 'clerk';
   externalSessionId?: string;
   userSubject?: string;
-}): { externalSessionId: string; userId: null } | { externalSessionId: null; userId: string } {
+}):
+  | { externalSessionId: string; userId: null; externalUserId: null }
+  | { externalSessionId: null; userId: string; externalUserId: string } {
   const hasSession =
     typeof input.externalSessionId === 'string' && input.externalSessionId.length > 0;
   const hasUser = typeof input.userSubject === 'string' && input.userSubject.length > 0;
@@ -56,9 +58,9 @@ export function externalRevocationTarget(input: {
   if (hasSession) {
     if (input.externalSessionId!.length > 200)
       throw new DomainError('INVALID_INPUT', 'Clerk session id is invalid');
-    return { externalSessionId: input.externalSessionId!, userId: null };
+    return { externalSessionId: input.externalSessionId!, userId: null, externalUserId: null };
   }
-  return { externalSessionId: null, userId: clerkAppUserId(input.userSubject!) };
+  return { externalSessionId: null, userId: clerkAppUserId(input.userSubject!), externalUserId: input.userSubject! };
 }
 
 interface RawClerkEmail {
