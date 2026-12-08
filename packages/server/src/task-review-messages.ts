@@ -37,6 +37,7 @@ const failureCopy: Record<TaskPublicationReviewFailure, string> = {
   incomplete: 'The reviewer did not return a complete result.',
   declined: 'The reviewer declined the request.',
   invalid_output: 'The reviewer returned a result that could not be validated.',
+  monthly_budget: 'This month\'s review budget is used up. Reviews resume next month.',
 };
 
 export function normalizeTaskReviewMessageQuery(query: TaskReviewMessageQuery = {}) {
