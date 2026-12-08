@@ -166,10 +166,10 @@ test('the route reads headers once and one bounded page per listed plan, with th
 
   // The plain-language quest lines above the folded plans are new links that never prefetch,
   // so a wave list of fifty quests does not prefetch fifty task pages; every other link keeps its rule.
-  const fold = html.indexOf('<details');
-  assert.ok(fold > 0, 'the technical plans are folded below the human roadmap');
+  const fold = html.indexOf('id="published-plans"');
+  assert.ok(fold > 0, 'the technical plans follow the human roadmap');
   for (const link of anchors(html.slice(0, fold)))
-    assert.equal(link.prefetch, link.href.startsWith('/p/demo/tasks/') ? 'false' : 'default', `${link.text} (${link.href}) human roadmap prefetch`);
+    assert.equal(link.prefetch, link.href.startsWith('/p/demo/tasks/') || link.href.includes('?plans=1') ? 'false' : 'default', `${link.text} (${link.href}) human roadmap prefetch`);
   assert.ok(!html.slice(0, fold).includes('Frozen title 51'), 'a plan paged in the technical list adds no later quests to the human list');
   const links = anchors(html.slice(fold));
   const byText = (text: string) => links.filter((link) => link.text === text);
@@ -240,6 +240,19 @@ test('a plan of at most one page gets no task navigation, and a reset header cur
   assert.ok(html.includes('<article id="plan-tpub_small" tabindex="-1"'), 'a whole plan is still a focusable target for its neighbours’ context');
   assert.ok(!html.includes('aria-label="Task pages"') || html.indexOf('aria-label="Task pages"') > html.indexOf('hash-small'), 'the small plan has no task-page navigation');
   assert.ok(html.includes('1–50 / 1000') && !html.includes('1–3 / 3'));
+});
+
+test('without a plan or task cursor the page reads the longest quest list and only links to the technical plans', async () => {
+  state.app = backend({}, calls, { plans: [headerOf(small), headerOf(thousand)], nextCursor: null, reset: false });
+  const { html } = await render({});
+  assert.deepEqual(
+    calls.filter((call) => call.method === 'getPublishedTaskPlanTaskPage').map((call) => call.args[3]),
+    [{ pageSize: 100 }, { pageSize: 100 }],
+  );
+  assert.ok(!html.includes('id="published-plans"') && frozenRecords(html).length === 0, 'no frozen instructions render');
+  assert.ok(html.includes(`href="${BASE}?plans=1#published-plans"`), 'the technical plans are one link away');
+  const plans = await render({ plans: '1' });
+  assert.ok(plans.html.includes('id="published-plans"') && frozenRecords(plans.html).length > 0, 'plans=1 renders them');
 });
 
 test('a task cursor the backend rejects resets only that plan and is not repeated in any link', async () => {

@@ -42,10 +42,13 @@ export function HumanRoadmap({
   roadmap,
   plans,
   projectSlug,
+  plansHref = `/projects/${projectSlug}/roadmap?plans=1#published-plans`,
 }: {
   roadmap: ProjectRoadmap | null;
   plans: HumanRoadmapPlan[];
   projectSlug: string;
+  /** Where the full technical plan list opens. */
+  plansHref?: string;
 }) {
   const groups = plans.map(({ header, quests }) => {
     const waves = header.waves.map((wave) => ({
@@ -146,7 +149,11 @@ export function HumanRoadmap({
               ...(group.hidden
                 ? [
                     <li key={`${group.key}:hidden`} className="td-muted text-sm">
-                      {group.hidden} more {group.hidden === 1 ? 'quest is' : 'quests are'} listed in the full plan below.
+                      {group.hidden} more {group.hidden === 1 ? 'quest is' : 'quests are'} in the{' '}
+                      <Link className="td-link" href={plansHref} prefetch={false}>
+                        full plan
+                      </Link>
+                      .
                     </li>,
                   ]
                 : []),

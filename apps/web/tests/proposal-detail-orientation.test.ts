@@ -292,7 +292,7 @@ function assertSkeleton(html: string, why: string) {
 }
 
 /** Markers that exist only inside the frozen plan view, never in the maintainer link list. */
-const PLAN_HEADING = '>Frozen task plan<';
+const PLAN_HEADING = '>Quests in this plan<';
 const PLAN_FIRST_TASK = '1. Frozen first task';
 const MAINTAINER_TASK_LINK = 'href="/p/demo/tasks/task-1"';
 const TASKS_SUMMARY = '<summary>Tasks <span class="td-details-note">';
@@ -313,7 +313,7 @@ test('approved poll with a PUBLISHED plan: truthful next step, roadmap link, fac
   assert.ok(!html.includes(STALE_NEXT), 'stale future task-creation sentence gone');
   assert.ok(!html.includes('Create a draft task'), 'no conversion wording for a published plan');
   assert.ok(!html.includes('publishes the tasks'), 'publication box no longer describes publication as future');
-  assert.ok(html.includes('These immutable instructions implement Yes (yes)'), 'full plan preserves exact reviewed option');
+  assert.ok(html.includes('Quest instructions are kept exactly as reviewed'), 'full plan preserves exact reviewed option');
   // Facts the audit says must stay exactly as they were.
   assert.ok(html.includes('Approved by a maintainer.'), 'decision fact retained');
   assert.ok(html.includes('No ballots were cast.'), 'zero-ballot fact retained');
@@ -352,7 +352,7 @@ test('approved poll with a PUBLISHED plan, viewed by a maintainer: still no conv
   assert.ok(html.includes(MAINTAINER_TASK_LINK) && html.includes('href="/p/demo/tasks/task-2"'), 'maintainer task list retained');
   // A two-task list stays in the maintainer publication box after the ballot; the full plan follows.
   assert.ok(!html.includes(TASKS_SUMMARY), 'short list needs no disclosure');
-  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked task publication', MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, 'Frozen revision 1.'], 'body and ballot precede maintainer links and full plan');
+  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked task publication', MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, 'Revision 1.'], 'body and ballot precede maintainer links and full plan');
 });
 
 test('ordinary approved poll without a publication keeps the maintainer conversion and no anonymous action', async () => {

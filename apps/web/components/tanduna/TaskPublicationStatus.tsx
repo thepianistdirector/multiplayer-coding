@@ -1,6 +1,7 @@
 import type { TaskPrerequisite } from '../../lib/task-prerequisites';
 import { TaskPrerequisites } from './TaskPrerequisites';
 import { plural } from './labels';
+import { waveLabel } from '../../lib/wave-label';
 
 export interface TaskPublicationStatusData {
   wave?: { id: string; name: string; position: number } | null;
@@ -64,7 +65,7 @@ export function TaskPublicationStatus({
   if (!publication) return null;
   const named = publicationLabel(publication);
   const label = !draftLabel && named === 'Draft' ? null : named;
-  const wave = publication.wave && publication.snapshotHash ? `Wave ${publication.wave.position}: ${publication.wave.name}` : null;
+  const wave = publication.wave && publication.snapshotHash ? waveLabel(publication.wave.position, publication.wave.name) : null;
   const deps = publication.dependsOnTaskIds.length;
   const listed = deps > 0 && prerequisites && taskHrefBase;
   if (!label && !wave && deps === 0 && !(publication.snapshotHash && taskHrefBase)) return null;
