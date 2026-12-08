@@ -147,7 +147,9 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
                 </span>
                 <span>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual proof'}</span>
                 {task.allowedPaths.some((path) => path !== '**') ? (
-                  <span className="td-row-fence">{task.allowedPaths.filter((path) => path !== '**')[0]}</span>
+                  <span>
+                    <code className="td-row-fence">{task.allowedPaths.filter((path) => path !== '**')[0]}</code>
+                  </span>
                 ) : null}
                 <span>rev {task.revision}</span>
               </p>
