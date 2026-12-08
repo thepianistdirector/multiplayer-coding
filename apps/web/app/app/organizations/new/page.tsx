@@ -27,7 +27,7 @@ export default async function NewOrganization() {
       <main className="td-content td-content-narrow">
         <ContentTitle
           title="New organization"
-          sub="Create a shared identity for a group of people and its projects. You become the organization owner."
+          sub="Create a shared identity for a group of people and its projects."
         />
         <OrganizationCreateForm action={createOrganizationAction} />
       </main>
