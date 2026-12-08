@@ -83,4 +83,11 @@ describe('ordinary publication-aware task readiness', () => {
     expect(html).toContain('>Ready<');
     expect(html).toContain('Unreviewed');
   });
+
+  it('keeps the fact separator outside the path chip', () => {
+    const fenced = { ...task('READY'), allowedPaths: ['**', 'src/**'] } as TaskSummary;
+    const html = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [fenced] }));
+    // The separator is drawn before each fact span, so the chip must sit inside its span, not be one.
+    expect(html).toContain('<span><code class="td-row-fence">src/**</code></span>');
+  });
 });
