@@ -150,9 +150,10 @@ export function SiteFrame({
   children: ReactNode;
   footer?: boolean;
 }) {
-  // A column at least one screen tall, so the footer sits at the bottom of short pages.
+  // With the footer, a column at least one screen tall, so the footer sits at the bottom of short pages.
+  // Management pages have no footer and stay content-height, so nothing after them is pushed down.
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className={footer ? 'flex min-h-dvh flex-col' : 'flex flex-col'}>
       <a className="td-skip" href="#content">
         Skip to content
       </a>

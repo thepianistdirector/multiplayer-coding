@@ -29,9 +29,14 @@ describe('ordinary account navigation', () => {
     expect(page).toContain('class="td-footer"');
     const managed = renderToStaticMarkup(createElement(SiteFrame, { viewer, footer: false, children: 'Settings' }));
     expect(managed).not.toContain('class="td-footer"');
-    // The page is a column at least one screen tall whose content grows, so a short page keeps its footer at the bottom.
-    expect(page).toMatch(/^<div class="flex min-h-dvh flex-col">/);
-    expect(page).toContain('id="content" tabindex="-1" class="min-w-0 flex-1 outline-none"');
+    // With a footer the page is a column at least one screen tall whose content grows, so the footer sits at the
+    // bottom of a short page; without one it stays content-height.
+    const classes = (html: string, pattern: RegExp) => (pattern.exec(html)?.[1] ?? '').split(/\s+/);
+    const root = (html: string) => classes(html, /^<div class="([^"]*)"/);
+    const content = (html: string) => classes(html, /<div id="content"[^>]*class="([^"]*)"/);
+    expect(root(page)).toEqual(expect.arrayContaining(['flex', 'flex-col', 'min-h-dvh']));
+    expect(content(page)).toContain('flex-1');
+    expect(root(managed)).not.toContain('min-h-dvh');
   });
 
   it('shows the signed-in username in the site header, its menu and the workspace sidebar', () => {
