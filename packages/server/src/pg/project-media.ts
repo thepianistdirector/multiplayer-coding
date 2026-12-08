@@ -25,7 +25,7 @@ function epoch(value: unknown): number | null {
   return parsed;
 }
 
-function mediaRow(row: MediaRow): ProjectMedia {
+export function mediaRow(row: MediaRow): ProjectMedia {
   const contentType = String(row.content_type);
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) {
     throw new Error('Invalid stored project media content type');

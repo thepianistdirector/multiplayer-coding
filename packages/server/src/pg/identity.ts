@@ -8,6 +8,7 @@ import {
   isValidUsername,
   normalizeUsername,
   type Capability,
+  type ProjectAccessInput,
   type EffectiveEntitlements,
 } from '@multiplayer/domain';
 import { hashPassword } from '../app.js';
@@ -290,7 +291,12 @@ export async function searchProjects(
     const matches: Project[] = [];
     for (const raw of result.rows as Record<string, unknown>[]) {
       const project = mapProject(raw);
-      if (!canEnumerateInSearch(await projectAccessFor(tx, project), viewer)) continue;
+      // Public projects are enumerable on visibility and status alone (canEnumerateInSearch), so
+      // skip their member and invite reads: one round trip per project made discovery pages slow.
+      const access: ProjectAccessInput = project.visibility === 'PUBLIC'
+        ? { ...project, memberUserIds: new Set<string>() }
+        : await projectAccessFor(tx, project);
+      if (!canEnumerateInSearch(access, viewer)) continue;
       if (!q) {
         matches.push(project);
         continue;

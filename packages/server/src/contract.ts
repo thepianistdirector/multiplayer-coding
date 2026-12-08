@@ -2,7 +2,7 @@ import type { ProjectNeedsQuery, PublicProjectNeedsQuery, PublishProjectNeedInpu
 import type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
 import type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
 import type { ScopedChannelMetadata, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
-import type { ProjectProgress, ConfirmProjectProgressBaselineResult } from './project-progress.js';
+import type { ProjectProgress, ConfirmProjectProgressBaselineResult, PublicProjectCard } from './project-progress.js';
 import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, TaskQuestionView, TaskQuestionDecisionView, QuestionPage, QuestionPageQuery } from './task-questions.js';
 import type { ContactEmailService } from './contact-email.js';
 import type { FeedbackInput, FeedbackContext, FeedbackResult } from './feedback.js';
@@ -532,6 +532,12 @@ export interface AppContract {
   listProjectHome(projectSlug: string, viewerId: string | null): Promise<ProjectHomeView>;
   confirmProjectProgressBaseline(actorId: string, projectSlug: string): Promise<ConfirmProjectProgressBaselineResult>;
   getProjectProgress(projectSlug: string, viewerId: string | null): Promise<ProjectProgress>;
+  /**
+   * Discovery cards (anonymous progress and cover) for the publicly discoverable projects among
+   * `projectIds`, in input order, read together; other ids are omitted. Equivalent to
+   * getProjectProgress(slug, null) plus the first listProjectMedia(slug, null) image at position 0.
+   */
+  listPublicProjectCards(projectIds: string[]): Promise<PublicProjectCard[]>;
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest): Promise<ProjectTaskPage>;
   /**
    * Open tasks of every public project, read as an anonymous visitor (drafts and private

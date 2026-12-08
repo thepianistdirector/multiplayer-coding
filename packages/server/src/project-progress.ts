@@ -1,4 +1,4 @@
-import { TASK_STATUSES, DomainError, type TaskStatus } from '@multiplayer/domain';
+import { TASK_STATUSES, DomainError, isDiscoverablePublicly, type TaskStatus } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
 import { now } from './ids.js';
 import {
@@ -6,6 +6,7 @@ import {
   withTaskPublicationWrite,
 } from './task-publication-file-persistence.js';
 import type { Project, Task } from './models.js';
+import type { ProjectMedia } from './project-media.js';
 import type { TaskPublication } from './task-publication-types.js';
 import { publicationHasProviderPass, publicationStore } from './task-publications.js';
 
@@ -151,6 +152,30 @@ export function filePublicationProgress(
   }
   return result;
 }
+/** One discovery card: anonymous progress and the cover image of a publicly discoverable project. */
+export interface PublicProjectCard {
+  progress: ProjectProgress;
+  cover: ProjectMedia | null;
+}
+
+/** File fixture: the per-project reads, for publicly discoverable projects only, in input order. */
+export async function listPublicProjectCards(app: MultiplayerApp, projectIds: string[]): Promise<PublicProjectCard[]> {
+  const cards: PublicProjectCard[] = [];
+  for (const id of new Set(projectIds)) {
+    const project = app.db.projects.find((item) => item.id === id);
+    if (!project || !isDiscoverablePublicly(project)) continue;
+    try {
+      const progress = await getProjectProgress(app, project.slug, null);
+      const first = (await app.listProjectMedia(project.slug, null))[0];
+      cards.push({ progress, cover: first?.projectId === project.id && first.position === 0 ? first : null });
+    } catch (error) {
+      // Visibility can change between the reads; omit that card as the Postgres snapshot would.
+      if (!(error instanceof DomainError) || error.code !== 'NOT_FOUND') throw error;
+    }
+  }
+  return cards;
+}
+
 export async function getProjectProgress(
   app: MultiplayerApp,
   slug: string,

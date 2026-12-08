@@ -1,6 +1,6 @@
 import { loadNeedSummaries } from '../../lib/project-needs-form';
 import { isFrameworkControlError } from '../../lib/conversation-form';
-import { loadDiscoveryProgress } from '../../lib/project-progress';
+import { loadDiscoveryProgress, loadPublicDiscoveryCards } from '../../lib/project-progress';
 import type { AppContract, Project, ScopedProposalView } from '@multiplayer/server';
 import { DiscoveryCampaigns, type DiscoveryFeaturedProject } from '../../components/tanduna/DiscoveryCampaigns';
 import { SiteFrame } from '../../components/tanduna/Frame';
@@ -8,7 +8,6 @@ import { isOpenProposal } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
 import { firstParam, isPublicProject } from '../../lib/campaign-discovery';
-import { loadPublicProjectCovers } from '../../lib/discovery-project-covers';
 import { getScopedProposalView, listProjectProposals, listPublicJams } from '../../lib/scoped';
 
 function hasPlanningEstimate(view: ScopedProposalView): boolean {
@@ -80,11 +79,14 @@ export default async function ExplorePage({
   catch (error) { if (isFrameworkControlError(error)) throw error; needsError = true; }
   const publicProjects = needsActive ? (needsError ? [] : candidates.filter((project) => (needsByProject[project.id]?.openNeedCount ?? 0) > 0)) : candidates;
   const otherProjects = needsActive ? [] : results.filter((project) => !isPublicProject(project));
-  const [featured, covers, progressByProject] = await Promise.all([
+  // Public cards come from one batched read; only non-public results need per-viewer reads.
+  const [featured, cards, otherProgress] = await Promise.all([
     loadFeaturedProject(app, publicProjects, viewerId),
-    loadPublicProjectCovers(app, publicProjects),
-    loadDiscoveryProgress(app, [...publicProjects, ...otherProjects], viewerId),
+    loadPublicDiscoveryCards(app, publicProjects),
+    loadDiscoveryProgress(app, otherProjects, viewerId),
   ]);
+  const covers = cards.covers;
+  const progressByProject = { ...cards.progress, ...otherProgress };
   const now = Date.now();
   const openJams = jams.filter((jam) => jam.endsAt > now).slice(0, 3);
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;

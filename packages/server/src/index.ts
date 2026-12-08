@@ -177,7 +177,7 @@ export { anthropicPublicationReviewFromEnv, ANTHROPIC_REVIEW_PRICING } from './p
 export { createPgPublicationReviewBudget, utcMonthStart } from './pg/provider-spend.js';
 export * from './task-publication-anthropic.js';
 
-export type { ProjectProgressBaseline, ConfirmProjectProgressBaselineResult, ProjectProgress, TaskProgressCounts, CurrentPublishedTaskState } from './project-progress.js';
+export type { ProjectProgressBaseline, ConfirmProjectProgressBaselineResult, ProjectProgress, PublicProjectCard, TaskProgressCounts, CurrentPublishedTaskState } from './project-progress.js';
 
 export type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
 

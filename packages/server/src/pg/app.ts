@@ -7,7 +7,7 @@ import * as messageReactions from './message-reactions.js';
 import type { MessageReactionKey } from '../message-reactions.js';
 import * as channelHistory from './channel-history.js';
 import type { ChannelHistoryQuery } from '../channel-history.js';
-import { getProjectProgress, confirmProjectProgressBaseline } from './project-progress.js';
+import { getProjectProgress, confirmProjectProgressBaseline, listPublicProjectCards } from './project-progress.js';
 import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, QuestionPageQuery } from '../task-questions.js';
 import * as taskQuestions from './task-questions.js';
 import * as feedback from '../feedback.js';
@@ -624,6 +624,7 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   confirmProjectProgressBaseline(actorId: string, projectSlug: string) { return confirmProjectProgressBaseline(this.ctx(), actorId, projectSlug); }
   getProjectProgress(projectSlug: string, viewerId: string | null) { return getProjectProgress(this.ctx(), projectSlug, viewerId); }
+  listPublicProjectCards(projectIds: string[]) { return listPublicProjectCards(this.ctx(), projectIds); }
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest) {
     return taskListPage.listProjectTaskPage(this.ctx(), projectSlug, viewerId, input);
   }

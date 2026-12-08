@@ -230,6 +230,34 @@ describe('current published project progress', () => {
     expect(b.waves[0]!.progress).toEqual({ ...empty, total: 2, done: 1 });
     expect(b.unassignedProgress).toEqual({ ...empty, total: 1, done: 1 });
   });
+  it('reads public discovery cards together, equal to the anonymous per-project reads', async () => {
+    await createPlan(['DONE', 'READY', 'CANCELLED'], [{ id: 'wave-a', name: 'A', indexes: [0, 1, 2] }]);
+    const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='), (c) => c.charCodeAt(0));
+    const staged = await app.createStagedProjectMedia('owner', { uploadKey: crypto.randomUUID(), bytes: png, contentType: 'image/png', altText: 'Cover', caption: '', isReference: false });
+    await app.updateProjectMedia('owner', project.slug, { expected: [], images: [{ id: staged.id, altText: 'Cover', caption: '', isReference: false }] });
+    const seed = (slug: string, visibility: 'PUBLIC' | 'PRIVATE' | 'UNLISTED') => app.createSeedProject('owner', {
+      slug, name: slug, tagline: 'Synthetic', descriptionMarkdown: '', visibility, kind: 'OPEN_SOURCE',
+    });
+    const bare = await seed('progress-bare', 'PUBLIC');
+    const hidden = await seed('progress-hidden', 'PRIVATE');
+    const unlisted = await seed('progress-unlisted', 'UNLISTED');
+    const cards = await app.listPublicProjectCards([hidden.id, project.id, unlisted.id, 'missing', bare.id, project.id]);
+    expect(cards.map((card) => card.progress.project.id)).toEqual([project.id, bare.id]);
+    for (const [card, slug] of [[cards[0]!, project.slug], [cards[1]!, bare.slug]] as const) {
+      expect(card.progress).toEqual(await app.getProjectProgress(slug, null));
+      const first = (await app.listProjectMedia(slug, null))[0] ?? null;
+      expect(card.cover).toEqual(first);
+    }
+    expect(cards[0]!.progress.progress).toMatchObject({ total: 2, done: 1, cancelled: 1 });
+    expect(cards[0]!.cover).toMatchObject({ id: staged.id, position: 0 });
+    expect(cards[1]!.cover).toBeNull();
+    await changeVisibility('PUBLIC', true);
+    expect((await app.listPublicProjectCards([project.id, bare.id])).map((card) => card.progress.project.id)).toEqual([bare.id]);
+    await changeVisibility('PRIVATE');
+    expect(await app.listPublicProjectCards([project.id])).toEqual([]);
+    expect(await app.listPublicProjectCards([])).toEqual([]);
+  });
+
   it('keeps empty and all-cancelled scopes at zero task/wave denominators', async () => {
     expect(await app.getProjectProgress(project.slug, null)).toMatchObject({
       progress: empty,
