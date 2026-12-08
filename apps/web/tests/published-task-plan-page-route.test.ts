@@ -218,7 +218,7 @@ test('the route reads headers once and one bounded page per listed plan, with th
   );
   // Paging, header paging and full proposal links never prefetch; the brief links keep their existing behaviour.
   for (const link of links) {
-    const speculative = link.href.startsWith('/p/demo/proposals/') || link.href.includes('taskCursor.') || link.href.includes('?cursor=') || link.href === BASE;
+    const speculative = link.href.startsWith('/p/demo/proposals/') || link.href.includes('taskCursor.') || link.href.includes('?cursor=') || link.href.startsWith(`${BASE}?plans=1`);
     if (speculative) assert.equal(link.prefetch, 'false', `${link.text} (${link.href}) must not prefetch`);
     else assert.equal(link.prefetch, 'default', `${link.text} (${link.href}) keeps its existing prefetch behaviour`);
   }
