@@ -68,6 +68,7 @@ function backend(cursors: Record<string, number>, calls: Call[], headers?: Parti
   return spyApp(
     {
       getPublicProject: async (slug: string) => ({ id: 'project-demo', name: 'Demo project', slug }),
+      getProjectRoadmap: async () => ({ roadmap: null, updatedAt: null }),
       getProjectProgress: async (slug: string) => ({ project: { id: 'project-demo', slug }, progress: { total: 1123, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 10, done: 0 }, originalBaseline: null }),
       listPublishedTaskPlanHeaders: async (): Promise<PublishedTaskPlanHeaderPage> => ({
         plans: [thousand, oneTwenty, small].map(headerOf),
@@ -145,6 +146,7 @@ test('the route reads headers once and one bounded page per listed plan, with th
       ['getPublicProject', 'demo', null],
       ['listPublishedTaskPlanHeaders', 'demo', null, { cursor: 'H' }],
       ['getProjectProgress', 'demo', null],
+      ['getProjectRoadmap', 'demo', null],
       ['getPublishedTaskPlanTaskPage', 'demo', 'tpub_1000', null, { pageSize: 50, cursor: 'K-1000-50' }],
       ['getPublishedTaskPlanTaskPage', 'demo', 'tpub_120', null, { pageSize: 50, cursor: 'K-120-50' }],
       ['getPublishedTaskPlanTaskPage', 'demo', 'tpub_small', null, { pageSize: 50 }],
@@ -162,7 +164,14 @@ test('the route reads headers once and one bounded page per listed plan, with th
   assert.ok(!html.includes(UNUSED) && !html.includes(String(UNUSED_NUMBER)), 'no unrendered backend field reaches the HTML');
   assert.ok(html.includes('Older plans') && !html.includes('That page no longer matches'), 'header pagination stays and no header reset is claimed');
 
-  const links = anchors(html);
+  // The plain-language quest lines above the folded plans are new links that never prefetch,
+  // so a wave list of fifty quests does not prefetch fifty task pages; every other link keeps its rule.
+  const fold = html.indexOf('<details');
+  assert.ok(fold > 0, 'the technical plans are folded below the human roadmap');
+  for (const link of anchors(html.slice(0, fold)))
+    assert.equal(link.prefetch, link.href.startsWith('/p/demo/tasks/') ? 'false' : 'default', `${link.text} (${link.href}) human roadmap prefetch`);
+  assert.ok(!html.slice(0, fold).includes('Frozen title 51'), 'a plan paged in the technical list adds no later quests to the human list');
+  const links = anchors(html.slice(fold));
   const byText = (text: string) => links.filter((link) => link.text === text);
   assert.deepEqual(
     byText('Next').map((link) => link.href),
@@ -219,7 +228,7 @@ test('the route reads headers once and one bounded page per listed plan, with th
 test('a plan of at most one page gets no task navigation, and a reset header cursor is not repeated in links', async () => {
   state.app = backend({}, calls, { plans: [headerOf(small), headerOf(thousand)], nextCursor: null, reset: true });
   const { html } = await render({ cursor: 'stale' });
-  assert.deepEqual(calls.map((call) => call.method), ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getProjectProgress', 'getPublishedTaskPlanTaskPage', 'getPublishedTaskPlanTaskPage']);
+  assert.deepEqual(calls.map((call) => call.method), ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getProjectProgress', 'getProjectRoadmap', 'getPublishedTaskPlanTaskPage', 'getPublishedTaskPlanTaskPage']);
   assert.ok(html.includes('That page no longer matches this roadmap. Showing the latest published plans.'), 'the existing header reset notice stays');
   const links = anchors(html);
   assert.deepEqual(links.filter((link) => link.text === 'First'), [], 'no plan offers First on its first page');
@@ -256,7 +265,7 @@ test('a task cursor the backend rejects resets only that plan and is not repeate
 test('no published plan prints the existing empty message and reads no task page', async () => {
   state.app = backend({}, calls, { plans: [], nextCursor: null });
   const { html } = await render({});
-  assert.deepEqual(calls.map((call) => call.method), ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getProjectProgress']);
+  assert.deepEqual(calls.map((call) => call.method), ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getProjectProgress', 'getProjectRoadmap']);
   assert.ok(html.includes('No task plan has been published yet.'));
   assert.ok(!html.includes('<article'), 'nothing is presented as a plan');
 });
@@ -267,6 +276,7 @@ test('a failed page read fails the route; it is never shown as an empty or finis
     {
       getPublicProject: (...args: never[]) => database.getPublicProject(...(args as [string, null])),
       getProjectProgress: (...args: never[]) => database.getProjectProgress(...(args as [string, null])),
+      getProjectRoadmap: (...args: never[]) => database.getProjectRoadmap(...(args as [string, null])),
       listPublishedTaskPlanHeaders: (...args: never[]) => database.listPublishedTaskPlanHeaders(...(args as [string, null])),
       getPublishedTaskPlanTaskPage: async (_slug: string, publicationId: string) => {
         if (publicationId === 'tpub_120') throw new Error('database unavailable');
@@ -282,6 +292,7 @@ test('a failed page read fails the route; it is never shown as an empty or finis
     {
       getPublicProject: (...args: never[]) => database.getPublicProject(...(args as [string, null])),
       getProjectProgress: (...args: never[]) => database.getProjectProgress(...(args as [string, null])),
+      getProjectRoadmap: (...args: never[]) => database.getProjectRoadmap(...(args as [string, null])),
       listPublishedTaskPlanHeaders: (...args: never[]) => database.listPublishedTaskPlanHeaders(...(args as [string, null])),
       getPublishedTaskPlanTaskPage: async () => {
         throw new DomainError('FORBIDDEN', 'Task publication not found');
@@ -303,6 +314,6 @@ test('a full-getter fallback is impossible: the spy rejects the full list and ge
   assert.throws(() => app.getTaskPublication('demo', 'tpub_1000', null), /full publication getter/);
   calls.length = 0;
   await render({});
-  assert.equal(calls.length, 6, 'project, headers, progress and one page per listed plan');
-  assert.ok(calls.every((call) => ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getProjectProgress', 'getPublishedTaskPlanTaskPage'].includes(call.method)));
+  assert.equal(calls.length, 7, 'project, headers, progress, roadmap and one page per listed plan');
+  assert.ok(calls.every((call) => ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getProjectProgress', 'getProjectRoadmap', 'getPublishedTaskPlanTaskPage'].includes(call.method)));
 });

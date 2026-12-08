@@ -2,6 +2,7 @@ import type { ProjectNeedRecord } from './project-needs.js';
 import type { SavedMessageReaction, SavedMessageReactionVersion } from './message-reactions.js';
 import { hydrateChannelHistory, type ProjectMessageCounter, type MessageArrivalPosition, type ProjectMemberReadBaseline, type SavedChannelReadState } from './channel-history-file-state.js';
 import type { ProjectProgressBaselineRecord } from './project-progress.js';
+import type { ProjectRoadmapRecord } from './project-roadmap.js';
 import type { TaskQuestion, TaskQuestionDecision } from './task-questions.js';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from './task-planning-requirements.js';
 import type { ProjectMediaRecord } from './project-media.js';
@@ -688,6 +689,7 @@ export interface AppDatabase extends TaskPublicationStore {
   profileDetails: UserProfileDetails[];
   projectMedia: ProjectMediaRecord[];
   projectProgressBaselines: ProjectProgressBaselineRecord[];
+  projectRoadmaps: ProjectRoadmapRecord[];
   sourceControlIdentities: SourceControlIdentityRecord[];
   githubConnectionStates: GitHubConnectionStateRecord[];
   githubRepositoryCandidates: GitHubRepositoryCandidateRecord[];
@@ -988,6 +990,7 @@ export function emptyDatabase(): AppDatabase {
     profileDetails: [],
     projectMedia: [],
     projectProgressBaselines: [],
+    projectRoadmaps: [],
     sourceControlIdentities: [],
     githubConnectionStates: [],
     githubRepositoryCandidates: [],
@@ -1134,6 +1137,7 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     externalSessionEnds: partial.externalSessionEnds ?? [],
     projectMedia: partial.projectMedia ?? [],
     projectProgressBaselines: partial.projectProgressBaselines ?? [],
+    projectRoadmaps: partial.projectRoadmaps ?? [],
     taskQuestions: partial.taskQuestions ?? [],
     taskQuestionDecisions: partial.taskQuestionDecisions ?? [],
     profileDetails: partial.profileDetails ?? [],

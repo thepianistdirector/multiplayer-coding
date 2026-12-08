@@ -14,6 +14,8 @@ import * as channelHistory from './channel-history-file.js';
 import type { ChannelHistoryQuery } from './channel-history.js';
 import { appendChannelMessage, insertChannelHistoryMember } from './channel-history-file-state.js';
 import { getProjectProgress, confirmProjectProgressBaseline, listPublicProjectCards } from './project-progress.js';
+import * as projectRoadmap from './project-roadmap.js';
+import type { UpdateProjectRoadmapInput } from './project-roadmap.js';
 import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, QuestionPageQuery } from './task-questions.js';
 import * as taskQuestions from './task-questions.js';
 import * as feedback from './feedback.js';
@@ -2081,6 +2083,8 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   confirmProjectProgressBaseline(actorId: string, projectSlug: string) { return confirmProjectProgressBaseline(this, actorId, projectSlug); }
   getProjectProgress(projectSlug: string, viewerId: string | null) { return getProjectProgress(this, projectSlug, viewerId); }
   listPublicProjectCards(projectIds: string[]) { return listPublicProjectCards(this, projectIds); }
+  getProjectRoadmap(projectSlug: string, viewerId: string | null) { return projectRoadmap.getProjectRoadmap(this, projectSlug, viewerId); }
+  updateProjectRoadmap(actorId: string, projectSlug: string, input: UpdateProjectRoadmapInput) { return projectRoadmap.updateProjectRoadmap(this, actorId, projectSlug, input); }
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: taskListPage.TaskPageRequest) {
     return taskListPage.listProjectTaskPage(this, projectSlug, viewerId, input);
   }

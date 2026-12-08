@@ -1,0 +1,66 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { PublishedTaskPlanHeader } from '@multiplayer/server';
+import { HumanRoadmap, questLine } from '../components/tanduna/HumanRoadmap';
+
+const view = (props: Parameters<typeof HumanRoadmap>[0]) => renderToStaticMarkup(React.createElement(HumanRoadmap, props));
+
+vi.mock('next/link', async () => {
+  const { createElement } = await import('react');
+  return { default: ({ href, children }: { href: string; children?: unknown }) => createElement('a', { href }, children as never) };
+});
+
+beforeAll(() => vi.stubGlobal('React', React));
+afterAll(() => vi.unstubAllGlobals());
+
+const counts = (total: number, done = 0) => ({ total, done, active: 0, blocked: 0, cancelled: 0 });
+const header = (waves: { id: string; name: string; total: number; done?: number }[], loose = 0): PublishedTaskPlanHeader => ({
+  id: 'tpub_1', projectId: 'p', proposalId: 'prop', optionKey: 'yes', publishedAt: 1, title: 'Quarter plan', schemaVersion: 3,
+  taskCount: waves.reduce((sum, wave) => sum + wave.total, loose),
+  progress: counts(waves.reduce((sum, wave) => sum + wave.total, loose)), unassignedProgress: counts(loose),
+  waves: waves.map((wave) => ({ id: wave.id, name: wave.name, progress: counts(wave.total, wave.done) })),
+});
+
+describe('human roadmap', () => {
+  it('lists each wave with one line per quest, linked to the quest', () => {
+    const html = view({
+        roadmap: null,
+        projectSlug: 'demo',
+        plans: [{
+          header: header([{ id: 'w1', name: 'Wave 1 · Dec 8–21: fixtures', total: 2, done: 1 }, { id: 'w2', name: 'Wave 2 · Dec 22–Jan 4', total: 1 }], 1),
+          quests: [
+            { taskId: 't1', waveId: 'w1', title: 'Formula fixtures', goal: 'Users get correct totals. Details follow here.' },
+            { taskId: 't2', waveId: 'w1', title: 'Conflict fixtures', goal: 'Two editors never lose work' },
+            { taskId: 't3', waveId: 'w2', title: 'Office matrix', goal: 'Files open in Office.' },
+            { taskId: 't4', waveId: null, title: 'Loose quest', goal: '' },
+          ],
+        }],
+    });
+    expect(html).toContain('This project has not published its long-term roadmap yet.');
+    expect(html).toContain('Wave 1 · Dec 8–21: fixtures');
+    expect(html).toContain('1 of 2 done');
+    expect(html).toContain('<a href="/p/demo/tasks/t1"');
+    expect(html).toContain('Formula fixtures</a><span class="td-muted"> — Users get correct totals.</span>');
+    expect(html).not.toContain('Details follow here.');
+    expect(html.indexOf('Office matrix')).toBeGreaterThan(html.indexOf('Wave 2'));
+    expect(html.indexOf('Loose quest')).toBeGreaterThan(html.indexOf('More quests'));
+    expect(html).not.toContain('listed in the full plan below');
+    expect(html).toContain('Loose quest');
+  });
+
+  it('counts quests beyond the first page, keeps an off-page unassigned group, and handles no plans', () => {
+    const partial = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w6', name: 'Wave 6', total: 3 }], 2), quests: [{ taskId: 'a', waveId: 'w6', title: 'A', goal: 'A.' }] }] });
+    expect(partial).toContain('4 more quests are listed in the full plan below.');
+    expect(partial).toContain('More quests');
+    const paged = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w1', name: 'Wave 1', total: 1 }]), quests: [] }] });
+    expect(paged).toContain('1 more quest is listed in the full plan below.');
+    expect(view({ roadmap: null, projectSlug: 'demo', plans: [] })).toContain('No quests have been published yet.');
+  });
+
+  it('keeps a quest line to its first sentence and at most 200 characters', () => {
+    expect(questLine('  Ship it.  Then more.')).toBe('Ship it.');
+    expect([...questLine('x'.repeat(300))].length).toBe(200);
+    expect(questLine('No period here')).toBe('No period here');
+  });
+});

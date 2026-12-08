@@ -2,7 +2,7 @@ import { GAUNTLET_MAX_OVERRIDE, isDomainError, normalizeGauntletSettings, TASK_S
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import { projectNeedsMcpTools } from './mcp-project-needs';
 import type { AppContract, InboxQuery, MessageThreadQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput } from '@multiplayer/server';
-import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, PROJECT_CAMPAIGN_CONTENT_LIMITS } from '@multiplayer/server';
+import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS } from '@multiplayer/server';
 import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
 
 type JsonObject = Record<string, unknown>;
@@ -438,7 +438,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.get',
       title: 'Read a Tanduna project',
-      description: 'Read one visible project with its saved campaign story, channels, members, connected GitHub repository and images (position 0 is the cover shown in discovery). repository.connectionId is the value for a task\'s repositoryId (tanduna.tasks.update) and for repository.connectionId in tanduna.tasks.set_requirements; repository is null when no repository is connected.',
+      description: 'Read one visible project with its saved campaign story, channels, members, connected GitHub repository, images (position 0 is the cover shown in discovery) and long-term roadmap (roadmap.updatedAt is the expectedUpdatedAt for tanduna.projects.update_roadmap). repository.connectionId is the value for a task\'s repositoryId (tanduna.tasks.update) and for repository.connectionId in tanduna.tasks.set_requirements; repository is null when no repository is connected.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200) }, ['projectSlug']),
       annotations: readAnnotations,
     },
@@ -447,11 +447,12 @@ const tools: RegisteredTool[] = [
       const input = record(value);
       exactKeys(input, ['projectSlug']);
       const slug = text(input.projectSlug, 'projectSlug', 200);
-      const [campaign, workspace, connection, media] = await Promise.all([
+      const [campaign, workspace, connection, media, roadmap] = await Promise.all([
         app.getProjectCampaignContent(slug, actorId),
         app.loadProjectWorkspace(slug, actorId),
         app.getProjectRepositoryConnection(slug, actorId),
         app.listProjectMedia(slug, actorId),
+        app.getProjectRoadmap(slug, actorId),
       ]);
       return {
         project: campaign.project,
@@ -468,6 +469,7 @@ const tools: RegisteredTool[] = [
             }
           : null,
         images: media.map(imageView),
+        roadmap,
       };
     },
   },
@@ -743,6 +745,46 @@ const tools: RegisteredTool[] = [
       exactKeys(input, ['projectSlug', 'expected', 'content']);
       const parsed = parseUpdateProjectCampaignContentInput({ expected: input.expected, content: input.content });
       return { campaign: await app.updateProjectCampaignContent(actorId, text(input.projectSlug, 'projectSlug', 200), parsed) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.projects.update_roadmap',
+      title: 'Save a project roadmap',
+      description: 'Maintainers save the long-term roadmap people read first on the project Roadmap page: a plain-language vision, horizons (for example 5 years, 3 years, 12 months) and quarters with a status (done, now, next, later). The next waves and quests come from published task plans, not from this tool. Read tanduna.projects.get first and pass roadmap.updatedAt as expectedUpdatedAt (null when no roadmap is saved); a stale value is rejected. roadmap replaces the whole roadmap; null removes it. Limits: vision 1200 characters, 4 horizons, 8 quarters, labels 60, themes 120, summaries 800, 8 goals of 240 each.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        expectedUpdatedAt: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'null' }], description: 'roadmap.updatedAt from the latest tanduna.projects.get, or null when none is saved.' },
+        roadmap: {
+          anyOf: [
+            objectSchema({
+              vision: stringSchema('Where the project is going and what changes for its users, in plain words.', 1200),
+              horizons: { type: 'array', maxItems: 4, items: objectSchema({
+                label: stringSchema('Horizon, for example "5 years".', 60),
+                summary: stringSchema('What the project looks like at that horizon.', 800),
+                goals: { type: 'array', maxItems: 8, items: stringSchema('One concrete goal.', 240) },
+              }, ['label', 'summary', 'goals']) },
+              quarters: { type: 'array', maxItems: 8, items: objectSchema({
+                label: stringSchema('Quarter, for example "Q1 · Dec 2026 – Feb 2027".', 60),
+                status: { type: 'string', enum: ['done', 'now', 'next', 'later'] },
+                theme: stringSchema('The quarter in a few words.', 120),
+                summary: { type: 'string', maxLength: 800, description: 'What the quarter delivers for users. May be empty.' },
+                goals: { type: 'array', maxItems: 8, items: stringSchema('One concrete goal.', 240) },
+              }, ['label', 'status', 'theme', 'summary', 'goals']) },
+            }, ['vision', 'horizons', 'quarters']),
+            { type: 'null' },
+          ],
+          description: 'The complete roadmap, or null to remove it.',
+        },
+      }, ['projectSlug', 'expectedUpdatedAt', 'roadmap']),
+      annotations: writeAnnotations({ destructive: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['projectSlug', 'expectedUpdatedAt', 'roadmap']);
+      const parsed = parseUpdateProjectRoadmapInput({ expectedUpdatedAt: input.expectedUpdatedAt, roadmap: input.roadmap });
+      return { roadmap: await app.updateProjectRoadmap(actorId, text(input.projectSlug, 'projectSlug', 200), parsed) };
     },
   },
   {

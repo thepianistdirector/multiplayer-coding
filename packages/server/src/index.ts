@@ -178,6 +178,8 @@ export { createPgPublicationReviewBudget, utcMonthStart } from './pg/provider-sp
 export * from './task-publication-anthropic.js';
 
 export type { ProjectProgressBaseline, ConfirmProjectProgressBaselineResult, ProjectProgress, PublicProjectCard, TaskProgressCounts, CurrentPublishedTaskState } from './project-progress.js';
+export type { ProjectRoadmap, ProjectRoadmapHorizon, ProjectRoadmapQuarter, ProjectRoadmapQuarterStatus, ProjectRoadmapView, UpdateProjectRoadmapInput } from './project-roadmap.js';
+export { PROJECT_ROADMAP_LIMITS, PROJECT_ROADMAP_QUARTER_STATUSES, parseUpdateProjectRoadmapInput } from './project-roadmap.js';
 
 export type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
 

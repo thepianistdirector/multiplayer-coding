@@ -138,6 +138,15 @@ export const projects = pgTable(
   (table) => [uniqueIndex('projects_slug_idx').on(table.slug)],
 );
 
+export const projectRoadmaps = pgTable('project_roadmaps', {
+  projectId: text('project_id')
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  roadmap: jsonb('roadmap').notNull(),
+  updatedBy: text('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updatedAt: epochMs('updated_at').notNull(),
+});
+
 export const projectProgressBaselines = pgTable('project_progress_baselines', {
   projectId: text('project_id')
     .primaryKey()
@@ -1351,6 +1360,7 @@ export const schema = {
   projects,
   projectMedia,
   projectProgressBaselines,
+  projectRoadmaps,
   projectMembers,
   invites,
   follows,
@@ -1423,6 +1433,7 @@ export const TENANT_TABLES = [
   'quest_gauntlet_settings',
   'gauntlet_pulls',
   'project_progress_baselines',
+  'project_roadmaps',
   'project_members',
   'invites',
   'follows',
