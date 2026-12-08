@@ -2,6 +2,9 @@
   "name": "@multiplayer/edge",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
