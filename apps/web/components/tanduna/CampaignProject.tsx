@@ -55,9 +55,11 @@ export type StorySection = { heading: string; bodyMarkdown: string };
  * column gap is clamp(28px, 5vw, 64px): 0.425 × (content − 5vw), capped at
  * 0.425 × 1132px at 1280px and up. The cover box has a 1px border each side, so
  * the picture is 2px narrower. Below 900px it spans the full content width.
+ * The breakpoints use `not (max-width: …)` so they flip at exactly the same
+ * width as the stylesheet's max-width queries, also at fractional (zoomed) widths.
  */
 const HERO_COVER_SIZES =
-  '(min-width: 1280px) 479.1px, (min-width: 901px) calc(40.375vw - 37.7px), (min-width: 651px) calc(100vw - 50px), calc(100vw - 34px)';
+  '(min-width: 1280px) 479.1px, not (max-width: 900px) calc(40.375vw - 37.7px), not (max-width: 650px) calc(100vw - 50px), calc(100vw - 34px)';
 
 /**
  * Public presentation of one project. Every public project uses this story-first
