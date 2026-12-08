@@ -10,24 +10,23 @@ interface WorkerEnv {
 
 const worker = {
   fetch: handler.fetch,
+  // Throws on a missing secret or a failed reconcile, so the Cron run is recorded as failed, not succeeded.
   async scheduled(
     _controller: unknown,
     env: WorkerEnv,
     ctx: { waitUntil(promise: Promise<unknown>): void },
   ) {
-    if (!env.GAUNTLET_RECONCILE_SECRET) return;
+    if (!env.GAUNTLET_RECONCILE_SECRET)
+      throw new Error('gauntlet reconcile: GAUNTLET_RECONCILE_SECRET is not set');
     const origin = (env.NEXT_PUBLIC_APP_URL ?? 'https://tanduna.com').replace(/\/$/, '');
     const request = new Request(`${origin}/api/v1/gauntlet/reconcile`, {
       method: 'POST',
       headers: { authorization: `Bearer ${env.GAUNTLET_RECONCILE_SECRET}` },
     });
-    ctx.waitUntil(
-      Promise.resolve(handler.fetch(request, env, ctx)).then(async (response: Response) => {
-        const body = await response.text();
-        if (response.ok) console.log(`gauntlet reconcile: ${body}`);
-        else console.error(`gauntlet reconcile failed: ${response.status} ${body}`);
-      }),
-    );
+    const response: Response = await handler.fetch(request, env, ctx);
+    const body = await response.text();
+    if (!response.ok) throw new Error(`gauntlet reconcile failed: ${response.status} ${body}`);
+    console.log(`gauntlet reconcile: ${body}`);
   },
 };
 

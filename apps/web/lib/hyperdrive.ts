@@ -4,7 +4,8 @@
  * one binding per database role, so row-level security still sees app_user and app_service apart.
  */
 export async function applyHyperdriveBindings(env: NodeJS.Dict<string>): Promise<void> {
-  if (env.DATABASE_HYPERDRIVE !== '1' || (env.APP_DATABASE_URL && env.SERVICE_DATABASE_URL)) return;
+  // Always from the bindings: a leftover APP_DATABASE_URL must never point a Hyperdrive deployment elsewhere.
+  if (env.DATABASE_HYPERDRIVE !== '1') return;
   const { getCloudflareContext } = await import('@opennextjs/cloudflare');
   const bindings = getCloudflareContext().env as unknown as Record<string, { connectionString?: string } | undefined>;
   const app = bindings.HYPERDRIVE_APP?.connectionString;
@@ -13,7 +14,7 @@ export async function applyHyperdriveBindings(env: NodeJS.Dict<string>): Promise
   env.APP_DATABASE_URL = app;
   env.SERVICE_DATABASE_URL = service;
   // Only a presence check reads it once migrations are external; the owner role never reaches a Worker.
-  env.DATABASE_URL ??= app;
+  env.DATABASE_URL = app;
 }
 
 /**

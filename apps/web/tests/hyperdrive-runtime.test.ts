@@ -34,7 +34,15 @@ describe('Hyperdrive bindings on Cloudflare Workers', () => {
       HYPERDRIVE_APP: { connectionString: 'postgres://app_user:a@hd.local:5432/tanduna' },
       HYPERDRIVE_SERVICE: { connectionString: 'postgres://app_service:s@hd.local:5432/tanduna' },
     };
-    const env: NodeJS.Dict<string> = { PERSISTENCE_MODE: 'postgres', DATABASE_HYPERDRIVE: '1', DATABASE_MIGRATIONS_MODE: 'external' };
+    // Leftover database variables never win over the bindings.
+    const env: NodeJS.Dict<string> = {
+      PERSISTENCE_MODE: 'postgres',
+      DATABASE_HYPERDRIVE: '1',
+      DATABASE_MIGRATIONS_MODE: 'external',
+      DATABASE_URL: 'postgres://old@old.example/old',
+      APP_DATABASE_URL: 'postgres://old_app@old.example/old',
+      SERVICE_DATABASE_URL: 'postgres://old_service@old.example/old',
+    };
     const f = factories();
     await getApp(env, f);
     expect(env.APP_DATABASE_URL).toBe('postgres://app_user:a@hd.local:5432/tanduna');

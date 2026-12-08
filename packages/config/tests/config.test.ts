@@ -134,7 +134,9 @@ describe('assertProductionConfig', () => {
     delete (env as { DATABASE_URL?: string }).DATABASE_URL;
     expect(() => assertProductionConfig(loadConfig(env), env)).not.toThrow();
     const files = { ...env, PERSISTENCE_MODE: 'file' };
-    expect(() => assertProductionConfig(loadConfig(files), files)).toThrow(/Production requires PERSISTENCE_MODE=postgres/);
+    expect(() => assertProductionConfig(loadConfig(files), files)).toThrow(
+      /Production requires PERSISTENCE_MODE=postgres/,
+    );
   });
 
   it('selects postgres when DATABASE_URL is set and PERSISTENCE_MODE is unset', () => {

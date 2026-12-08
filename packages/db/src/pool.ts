@@ -24,7 +24,12 @@ function edgeProfile(): boolean {
 
 export function createPool(url: string, limits: PoolLimits = {}): pg.Pool {
   if (edgeProfile()) {
-    return new pg.Pool({ connectionString: url, max: Math.min(limits.max ?? 2, 2), maxUses: 1, connectionTimeoutMillis: 10_000 });
+    return new pg.Pool({
+      connectionString: url,
+      max: Math.min(limits.max ?? 2, 2),
+      maxUses: 1,
+      connectionTimeoutMillis: 10_000,
+    });
   }
   const ca = process.env.DATABASE_SSL_CA;
   const connectionUrl = new URL(url);
