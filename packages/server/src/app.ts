@@ -2087,7 +2087,9 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   async listPublicQuests(): Promise<PublicQuest[]> {
     const projects = (await this.searchProjects(null, '')).filter((project) => project.visibility === 'PUBLIC');
     const quests: PublicQuest[] = [];
-    for (const project of [...projects].sort((a, b) => a.name.localeCompare(b.name))) {
+    // Byte order of name, then id: the same order as Postgres `COLLATE "C"`.
+    const bytes = (a: string, b: string) => Buffer.compare(Buffer.from(a), Buffer.from(b));
+    for (const project of [...projects].sort((a, b) => bytes(a.name, b.name) || bytes(a.id, b.id))) {
       let cursor: string | undefined;
       do {
         const page = await this.listProjectTaskPage(project.slug, null, { view: 'open', pageSize: 100, cursor });

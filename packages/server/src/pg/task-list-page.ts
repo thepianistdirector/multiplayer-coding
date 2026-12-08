@@ -2,7 +2,7 @@ import type { ProjectTaskPage, TaskPageRequest } from '../task-list-page.js';
 import { decodeTaskCursor, normalizeTaskPage, taskPageNavigation } from '../task-list-page.js';
 import { toTaskSummary } from '../query-types.js';
 import type { TaskPublicationSummary } from '../task-publication-types.js';
-import { loadPublicProfiles, loadVisibleProjectBySlug, mapProject } from './authz.js';
+import { loadPublicProfiles, loadVisibleProjectBySlug } from './authz.js';
 import { PUBLIC_QUEST_LIMIT, type PublicQuest } from '../public-quests.js';
 import { type PgContext, type PoolClient, withActor } from './client.js';
 import { mapTask } from './governance.js';
@@ -10,7 +10,7 @@ import { mapTask } from './governance.js';
 /** Load publication metadata only for returned tasks; never transfer every frozen task plan. */
 async function pagePublications(
   tx: PoolClient,
-  projectId: string,
+  projectId: string | null,
   ids: string[],
 ): Promise<Map<string, TaskPublicationSummary>> {
   if (!ids.length) return new Map();
@@ -34,7 +34,7 @@ async function pagePublications(
       ) WITH ORDINALITY AS w(item, ordinality)
       WHERE item->>'id' = detail.item->>'waveId' LIMIT 1
     ) wave ON true
-    WHERE e.project_id = $1 AND e.task_id = ANY($2::text[])`,
+    WHERE ($1::text IS NULL OR e.project_id = $1) AND e.task_id = ANY($2::text[])`,
     [projectId, ids],
   );
   return new Map(
@@ -159,38 +159,27 @@ export function listProjectTaskPage(
  */
 export function listPublicQuests(ctx: PgContext): Promise<PublicQuest[]> {
   return withActor(ctx.pool, null, async (tx) => {
-    const projects = await tx.query(
-      `SELECT * FROM projects WHERE visibility = 'PUBLIC' ORDER BY name COLLATE "C", id COLLATE "C"`,
-    );
-    const byId = new Map(projects.rows.map((row) => {
-      const project = mapProject(row as Record<string, unknown>);
-      return [project.id, project] as const;
-    }));
-    if (!byId.size) return [];
     const result = await tx.query(
-      `SELECT t.* FROM tasks t
-       WHERE t.project_id = ANY($1::text[]) AND t.status NOT IN ('DONE', 'CANCELLED')
-       ORDER BY t.project_id, t.created_at ASC, t.id COLLATE "C" ASC`,
-      [[...byId.keys()]],
+      `SELECT t.*, p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category
+       FROM tasks t JOIN projects p ON p.id = t.project_id
+       WHERE p.visibility = 'PUBLIC' AND t.status NOT IN ('DONE', 'CANCELLED')
+       ORDER BY p.name COLLATE "C", p.id COLLATE "C", t.created_at ASC, t.id COLLATE "C" ASC
+       LIMIT $1`,
+      [PUBLIC_QUEST_LIMIT],
     );
-    const tasks = result.rows.map(mapTask);
-    const names = await loadPublicProfiles(tx, tasks.flatMap((task) => (task.claim ? [task.claim.userId] : [])));
-    const quests: PublicQuest[] = [];
-    for (const project of byId.values()) {
-      const own = tasks.filter((task) => task.projectId === project.id);
-      if (!own.length) continue;
-      const publications = await pagePublications(tx, project.id, own.map((task) => task.id));
-      for (const task of own) {
-        quests.push({
-          project: { slug: project.slug, name: project.name, category: project.category },
-          task: {
-            ...toTaskSummary(task, names.get(task.claim?.userId ?? '')),
-            ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
-          },
-        });
-        if (quests.length >= PUBLIC_QUEST_LIMIT) return quests;
-      }
-    }
-    return quests;
+    const rows = result.rows.map((row) => ({ row, task: mapTask(row) }));
+    const names = await loadPublicProfiles(tx, rows.flatMap(({ task }) => (task.claim ? [task.claim.userId] : [])));
+    const publications = await pagePublications(tx, null, rows.map(({ task }) => task.id));
+    return rows.map(({ row, task }) => ({
+      project: {
+        slug: String(row.quest_project_slug),
+        name: String(row.quest_project_name),
+        category: String(row.quest_project_category),
+      },
+      task: {
+        ...toTaskSummary(task, names.get(task.claim?.userId ?? '')),
+        ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
+      },
+    }));
   });
 }
