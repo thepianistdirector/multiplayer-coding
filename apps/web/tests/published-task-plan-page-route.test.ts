@@ -164,7 +164,13 @@ test('the route reads headers once and one bounded page per listed plan, with th
   assert.ok(!html.includes(UNUSED) && !html.includes(String(UNUSED_NUMBER)), 'no unrendered backend field reaches the HTML');
   assert.ok(html.includes('Older plans') && !html.includes('That page no longer matches'), 'header pagination stays and no header reset is claimed');
 
-  const links = anchors(html);
+  // The plain-language quest lines above the folded plans are new links that never prefetch,
+  // so a wave list of fifty quests does not prefetch fifty task pages; every other link keeps its rule.
+  const fold = html.indexOf('<details');
+  assert.ok(fold > 0, 'the technical plans are folded below the human roadmap');
+  for (const link of anchors(html.slice(0, fold)))
+    assert.equal(link.prefetch, link.href.startsWith('/p/demo/tasks/') ? 'false' : 'default', `${link.text} (${link.href}) human roadmap prefetch`);
+  const links = anchors(html.slice(fold));
   const byText = (text: string) => links.filter((link) => link.text === text);
   assert.deepEqual(
     byText('Next').map((link) => link.href),
