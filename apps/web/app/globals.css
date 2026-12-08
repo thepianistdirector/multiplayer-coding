@@ -183,6 +183,7 @@ h3 {
     }
   }
   .td-sitenav-right {
+    min-width: 0;
     margin-left: auto;
     display: flex;
     align-items: center;
@@ -287,6 +288,7 @@ h3 {
     text-decoration: underline;
   }
   .td-btn.td-sitenav-btn {
+    flex-shrink: 0;
     display: none;
     min-height: 32px;
     padding: 0 12px;

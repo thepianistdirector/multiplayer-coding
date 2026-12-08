@@ -116,7 +116,6 @@ export function SidebarHeader({
           <Link
             href={`/u/${viewer.username}`}
             className="td-sidebar-user"
-            aria-label={`Your profile, @${viewer.username}`}
             title={`Signed in as ${viewer.displayName}`}
           >
             <span className="td-sidebar-user-name">{viewer.displayName}</span>

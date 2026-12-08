@@ -41,7 +41,12 @@ describe('ordinary account navigation', () => {
     expect(handle?.[1]).toBe('@local-person');
     expect(header).toContain('Signed in as @local-person');
     const sidebar = text(renderToStaticMarkup(createElement(SidebarHeader, { viewer })));
-    expect(sidebar).toMatch(/href="\/u\/local-person"[\s\S]*Local Person[\s\S]*@local-person/);
+    const profile = sidebar.match(/<a[^>]*class="td-sidebar-user"[^>]*>([\s\S]*?)<\/a>/);
+    expect(profile?.[0]).toContain('href="/u/local-person"');
+    // The visible name and handle are the link's accessible name; no aria-label overrides them.
+    expect(profile?.[0]).not.toContain('aria-label');
+    expect(profile?.[1]).toContain('<span class="td-sidebar-user-name">Local Person</span>');
+    expect(profile?.[1]).toContain('<span class="td-sidebar-user-handle">@local-person</span>');
     const signedOut = renderToStaticMarkup(createElement(SiteFrame, { viewer: null, children: 'Page' }));
     expect(signedOut).not.toContain('td-sitenav-user');
   });
