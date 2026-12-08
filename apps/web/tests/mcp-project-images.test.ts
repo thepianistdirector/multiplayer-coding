@@ -1,43 +1,11 @@
-import { deflateSync } from 'node:zlib';
 import { MultiplayerApp, type User } from '@multiplayer/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
 import { docsFullMarkdown } from '../lib/docs-reference';
 
-function crc32(bytes: Uint8Array): number {
-  let crc = ~0;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
-  }
-  return ~crc >>> 0;
-}
-
-function chunk(type: string, data: Uint8Array): Buffer {
-  const head = Buffer.alloc(8);
-  head.writeUInt32BE(data.length, 0);
-  head.write(type, 4, 'ascii');
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
-  return Buffer.concat([head, data, crc]);
-}
-
-/** A real 2×2 RGB PNG, so the server's container checks run on it. */
-function png(shade: number): string {
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(2, 0);
-  header.writeUInt32BE(2, 4);
-  header[8] = 8;
-  header[9] = 2;
-  const rows = Buffer.from([0, shade, 0, 0, shade, 0, 0, 0, 0, shade, 0, shade, 0, 0, shade]);
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(rows)),
-    chunk('IEND', new Uint8Array()),
-  ]).toString('base64');
-}
+// The 1×1 PNG fixture the media service tests use; images are told apart by id and alt text.
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
 
 async function fixture(actor = 'image_owner') {
   const app = new MultiplayerApp();
@@ -65,10 +33,13 @@ describe('MCP project images', () => {
 
   it('adds images in order, puts a cover first, lists them in projects.get and removes one', async () => {
     const { app, project, call, persist } = await fixture();
-    const first = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageBase64: png(40), contentType: 'image/png', altText: 'A board of open quests' });
+    const first = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageBase64: PNG, contentType: 'image/png', altText: 'A board of open quests' });
     expect(first.isError).toBe(false);
-    const cover = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageBase64: png(200), contentType: 'image/png', altText: 'Wide cover scene', caption: 'Cover', cover: true });
+    const cover = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageBase64: PNG, contentType: 'image/png', altText: 'Wide cover scene', caption: 'Cover', cover: true });
     expect(cover.isError).toBe(false);
+    const emptyCaption = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageBase64: PNG, contentType: 'image/png', altText: 'Diagram 🧭', caption: '' });
+    expect(emptyCaption.structuredContent.image).toMatchObject({ caption: '', position: 2 });
+    await call('tanduna.projects.remove_image', { projectSlug: project.slug, imageId: emptyCaption.structuredContent.image.id });
     expect(cover.structuredContent.images.map((image: { altText: string }) => image.altText)).toEqual(['Wide cover scene', 'A board of open quests']);
     expect(cover.structuredContent.image).toMatchObject({ position: 0, caption: 'Cover', contentType: 'image/png', url: `/api/v1/project-media/${cover.structuredContent.image.id}` });
 
@@ -79,23 +50,24 @@ describe('MCP project images', () => {
     const removed = await call('tanduna.projects.remove_image', { projectSlug: project.slug, imageId: cover.structuredContent.image.id });
     expect(removed.isError).toBe(false);
     expect(removed.structuredContent.images).toMatchObject([{ altText: 'A board of open quests', position: 0 }]);
-    expect(persist).toHaveBeenCalledTimes(3);
+    expect(persist).toHaveBeenCalledTimes(5);
   });
 
   it('rejects bad input and people who cannot configure the project, without saving', async () => {
     const owner = await fixture();
     const fake = await owner.call('tanduna.projects.add_image', { projectSlug: owner.project.slug, imageBase64: Buffer.from('not a picture at all, just text bytes here').toString('base64'), contentType: 'image/png', altText: 'Fake' });
     expect(fake.isError).toBe(true);
-    const prefixed = await owner.call('tanduna.projects.add_image', { projectSlug: owner.project.slug, imageBase64: `data:image/png;base64,${png(1)}`, contentType: 'image/png', altText: 'Prefixed' });
+    const prefixed = await owner.call('tanduna.projects.add_image', { projectSlug: owner.project.slug, imageBase64: `data:image/png;base64,${PNG}`, contentType: 'image/png', altText: 'Prefixed' });
     expect(prefixed.isError).toBe(true);
     const missing = await owner.call('tanduna.projects.remove_image', { projectSlug: owner.project.slug, imageId: 'no_such_image' });
     expect(missing.isError).toBe(true);
     expect(owner.persist).not.toHaveBeenCalled();
 
     const guest = await fixture('image_guest');
-    const denied = await guest.call('tanduna.projects.add_image', { projectSlug: guest.project.slug, imageBase64: png(9), contentType: 'image/png', altText: 'Not mine' });
+    const denied = await guest.call('tanduna.projects.add_image', { projectSlug: guest.project.slug, imageBase64: PNG, contentType: 'image/png', altText: 'Not mine' });
     expect(denied.isError).toBe(true);
     expect(await guest.app.listProjectMedia(guest.project.slug, null)).toEqual([]);
+    expect(await guest.app.listStagedProjectMedia('image_guest')).toEqual([]);
     expect(guest.persist).not.toHaveBeenCalled();
   });
 });

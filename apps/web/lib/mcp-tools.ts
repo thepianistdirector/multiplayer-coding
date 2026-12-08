@@ -754,8 +754,8 @@ const tools: RegisteredTool[] = [
         projectSlug: stringSchema('Project slug.', 200),
         imageBase64: { type: 'string', description: 'The image bytes, base64-encoded (no data: prefix).', maxLength: PROJECT_IMAGE_BASE64_LIMIT },
         contentType: { type: 'string', enum: ['image/png', 'image/jpeg', 'image/webp'] },
-        altText: stringSchema('What the image shows, for people who cannot see it.', 300),
-        caption: stringSchema('Optional caption shown with the image.', 500),
+        altText: { type: 'string', description: 'What the image shows, for people who cannot see it.', minLength: 1, maxLength: 300 },
+        caption: { type: 'string', description: 'Optional caption shown with the image.', maxLength: 500 },
         cover: { type: 'boolean', description: 'true makes this the cover (first image).' },
       }, ['projectSlug', 'imageBase64', 'contentType', 'altText']),
       annotations: writeAnnotations(),
@@ -765,15 +765,23 @@ const tools: RegisteredTool[] = [
       const input = record(value); exactKeys(input, ['projectSlug', 'imageBase64', 'contentType', 'altText', 'caption', 'cover']);
       const slug = text(input.projectSlug, 'projectSlug', 200);
       const contentType = enumValue(input.contentType, 'contentType', ['image/png', 'image/jpeg', 'image/webp'] as const);
-      const altText = text(input.altText, 'altText', 300);
-      const caption = input.caption === undefined ? '' : nonNulText(input.caption, 'caption', 500);
+      // Length and character limits (in code points) are the media service's; the tool only requires real alt text.
+      if (typeof input.altText !== 'string' || input.altText.trim().length === 0) throw new ToolInputError('altText must describe the image');
+      if (input.caption !== undefined && typeof input.caption !== 'string') throw new ToolInputError('caption must be a string');
       if (input.cover !== undefined && typeof input.cover !== 'boolean') throw new ToolInputError('cover must be a boolean');
       const bytes = decodeImageBase64(input.imageBase64);
       const current = await app.listProjectMedia(slug, actorId);
-      const staged = await app.createStagedProjectMedia(actorId, { uploadKey: crypto.randomUUID(), bytes, contentType, altText, caption, isReference: false });
-      const added = { id: staged.id, altText, caption, isReference: false };
+      const staged = await app.createStagedProjectMedia(actorId, { uploadKey: crypto.randomUUID(), bytes, contentType, altText: input.altText, caption: input.caption ?? '', isReference: false });
+      const added = selection(staged);
       const kept = current.map(selection);
-      const images = await app.updateProjectMedia(actorId, slug, { expected: kept, images: input.cover === true ? [added, ...kept] : [...kept, added] });
+      let images: ProjectMedia[];
+      try {
+        images = await app.updateProjectMedia(actorId, slug, { expected: kept, images: input.cover === true ? [added, ...kept] : [...kept, added] });
+      } catch (error) {
+        // Do not leave the bytes in the actor's staging quota when the project refuses them.
+        await app.deleteStagedProjectMedia(actorId, staged.id).catch(() => undefined);
+        throw error;
+      }
       return { image: imageView(images.find((image) => image.id === staged.id)!), images: images.map(imageView) };
     },
   },
