@@ -88,20 +88,20 @@ describe('quest board markup', () => {
 });
 
 describe('quest board loader', () => {
-  it('reads every page of every public project as an anonymous reader, whoever is signed in', async () => {
-    const project = { slug: 'motion-foundry', name: 'Motion Foundry', category: 'creative-tools', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' };
-    const pages: Record<string, { tasks: TaskSummary[]; page: { nextCursor: string | null } }> = {
-      first: { tasks: [task({ id: 't1', title: 'One' })], page: { nextCursor: 'c2' } },
-      c2: { tasks: [task({ id: 't2', title: 'Two' })], page: { nextCursor: null } },
-    };
-    const searchProjects = vi.fn(async () => [project]);
-    const listProjectTaskPage = vi.fn(async (_slug: string, _viewer: string | null, input?: { cursor?: string }) => pages[input?.cursor ?? 'first']!);
-    const app = { searchProjects, listProjectTaskPage } as never;
+  it('builds the board from the one anonymous server read and drops closed tasks', async () => {
+    const project = { slug: 'motion-foundry', name: 'Motion Foundry', category: 'creative-tools' };
+    const listPublicQuests = vi.fn(async () => [
+      { project, task: task({ id: 't1', title: 'One' }) },
+      { project, task: task({ id: 't2', title: 'Two' }) },
+      { project, task: task({ id: 't3', title: 'Shipped', status: 'DONE' }) },
+    ]);
+    // The read takes no viewer: a signed-in maintainer's drafts can never reach the public board.
+    const app = { listPublicQuests } as never;
     const board = await loadQuestBoard(app, { q: '', category: '', unclaimed: false, all: true });
+    expect(listPublicQuests).toHaveBeenCalledTimes(1);
+    expect(listPublicQuests).toHaveBeenCalledWith();
     expect(board.quests.map((entry) => entry.task.id).sort()).toEqual(['t1', 't2']);
     expect(board.total).toBe(2);
-    // A maintainer's own drafts must never reach the public board, so the viewer is never passed on.
-    expect(searchProjects).toHaveBeenCalledWith(null, '');
-    for (const call of listProjectTaskPage.mock.calls) expect(call[1]).toBeNull();
+    expect(board.categories).toEqual(['creative-tools']);
   });
 });

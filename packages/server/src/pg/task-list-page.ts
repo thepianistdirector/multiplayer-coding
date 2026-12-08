@@ -2,7 +2,8 @@ import type { ProjectTaskPage, TaskPageRequest } from '../task-list-page.js';
 import { decodeTaskCursor, normalizeTaskPage, taskPageNavigation } from '../task-list-page.js';
 import { toTaskSummary } from '../query-types.js';
 import type { TaskPublicationSummary } from '../task-publication-types.js';
-import { loadPublicProfiles, loadVisibleProjectBySlug } from './authz.js';
+import { loadPublicProfiles, loadVisibleProjectBySlug, mapProject } from './authz.js';
+import { PUBLIC_QUEST_LIMIT, type PublicQuest } from '../public-quests.js';
 import { type PgContext, type PoolClient, withActor } from './client.js';
 import { mapTask } from './governance.js';
 
@@ -148,5 +149,48 @@ export function listProjectTaskPage(
       })),
       page: taskPageNavigation(project.id, filters, rows, total, previous, next, reset),
     };
+  });
+}
+
+/**
+ * Open tasks across every public project in one anonymous transaction: the projects and tasks
+ * SELECT policies decide what an anonymous reader may see (no drafts, no private projects), the
+ * same scope listProjectTaskPage uses with a null viewer. Replaces one paged read per project.
+ */
+export function listPublicQuests(ctx: PgContext): Promise<PublicQuest[]> {
+  return withActor(ctx.pool, null, async (tx) => {
+    const projects = await tx.query(
+      `SELECT * FROM projects WHERE visibility = 'PUBLIC' ORDER BY name COLLATE "C", id COLLATE "C"`,
+    );
+    const byId = new Map(projects.rows.map((row) => {
+      const project = mapProject(row as Record<string, unknown>);
+      return [project.id, project] as const;
+    }));
+    if (!byId.size) return [];
+    const result = await tx.query(
+      `SELECT t.* FROM tasks t
+       WHERE t.project_id = ANY($1::text[]) AND t.status NOT IN ('DONE', 'CANCELLED')
+       ORDER BY t.project_id, t.created_at ASC, t.id COLLATE "C" ASC`,
+      [[...byId.keys()]],
+    );
+    const tasks = result.rows.map(mapTask);
+    const names = await loadPublicProfiles(tx, tasks.flatMap((task) => (task.claim ? [task.claim.userId] : [])));
+    const quests: PublicQuest[] = [];
+    for (const project of byId.values()) {
+      const own = tasks.filter((task) => task.projectId === project.id);
+      if (!own.length) continue;
+      const publications = await pagePublications(tx, project.id, own.map((task) => task.id));
+      for (const task of own) {
+        quests.push({
+          project: { slug: project.slug, name: project.name, category: project.category },
+          task: {
+            ...toTaskSummary(task, names.get(task.claim?.userId ?? '')),
+            ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
+          },
+        });
+        if (quests.length >= PUBLIC_QUEST_LIMIT) return quests;
+      }
+    }
+    return quests;
   });
 }

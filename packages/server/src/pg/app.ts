@@ -627,6 +627,9 @@ export class PgApp implements AppContract, TrustedSeeding {
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest) {
     return taskListPage.listProjectTaskPage(this.ctx(), projectSlug, viewerId, input);
   }
+  listPublicQuests() {
+    return taskListPage.listPublicQuests(this.ctx());
+  }
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return governance.listProjectTasks(this.ctx(), projectSlug, viewerId);
   }

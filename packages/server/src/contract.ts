@@ -15,6 +15,7 @@ import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionRes
 import type { TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
+import type { PublicQuest } from './public-quests.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
 import type { SupersedeLegacyTaskInput } from './task-supersession.js';
@@ -532,6 +533,11 @@ export interface AppContract {
   confirmProjectProgressBaseline(actorId: string, projectSlug: string): Promise<ConfirmProjectProgressBaselineResult>;
   getProjectProgress(projectSlug: string, viewerId: string | null): Promise<ProjectProgress>;
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest): Promise<ProjectTaskPage>;
+  /**
+   * Open tasks of every public project, read as an anonymous visitor (drafts and private
+   * projects never appear), at most PUBLIC_QUEST_LIMIT, ordered by project name then creation.
+   */
+  listPublicQuests(): Promise<PublicQuest[]>;
   listProjectTasks(projectSlug: string, viewerId: string | null): Promise<ProjectTaskListView>;
   getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null): Promise<ScopedChannelMetadata>;
   setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean): Promise<MessageReactionState>;

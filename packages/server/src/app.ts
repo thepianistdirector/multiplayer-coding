@@ -157,6 +157,7 @@ import {
 } from './models.js';
 import { requireClaimablePublicationState, applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
 import { defaultBio, isDefaultBio } from './default-bio.js';
+import { CLOSED_TASK_STATUSES, PUBLIC_QUEST_LIMIT, type PublicQuest } from './public-quests.js';
 
 export interface AppAdapters {
   feedback?: feedback.FeedbackAdapter | undefined;
@@ -2081,6 +2082,24 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   getProjectProgress(projectSlug: string, viewerId: string | null) { return getProjectProgress(this, projectSlug, viewerId); }
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: taskListPage.TaskPageRequest) {
     return taskListPage.listProjectTaskPage(this, projectSlug, viewerId, input);
+  }
+  /** File fixture: the same anonymous scoped reads the Postgres query replaces, page by page. */
+  async listPublicQuests(): Promise<PublicQuest[]> {
+    const projects = (await this.searchProjects(null, '')).filter((project) => project.visibility === 'PUBLIC');
+    const quests: PublicQuest[] = [];
+    for (const project of [...projects].sort((a, b) => a.name.localeCompare(b.name))) {
+      let cursor: string | undefined;
+      do {
+        const page = await this.listProjectTaskPage(project.slug, null, { view: 'open', pageSize: 100, cursor });
+        for (const task of page.tasks) {
+          if (CLOSED_TASK_STATUSES.has(task.status)) continue;
+          quests.push({ project: { slug: project.slug, name: project.name, category: project.category }, task });
+          if (quests.length >= PUBLIC_QUEST_LIMIT) return quests;
+        }
+        cursor = page.page.nextCursor ?? undefined;
+      } while (cursor);
+    }
+    return quests;
   }
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return queries.listProjectTasks(this, projectSlug, viewerId);
