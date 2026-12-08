@@ -2,7 +2,7 @@ import type { TaskRevisionFields } from '@multiplayer/domain';
 
 export const TASK_EDIT_SCOPE_FIELDS = ['allowedPaths', 'prohibitedPaths', 'requiredCommands'] as const;
 export type TaskEditScopeField = (typeof TASK_EDIT_SCOPE_FIELDS)[number];
-export type TaskEditField = 'title' | 'goal' | 'body' | 'acceptanceCriteria' | TaskEditScopeField;
+export type TaskEditField = 'title' | 'goal' | 'body' | 'acceptanceCriteria' | TaskEditScopeField | 'baseSha';
 export type TaskEditValues = {
   expectedRevision: string;
   title: string;
@@ -12,6 +12,9 @@ export type TaskEditValues = {
   allowedPaths: string[];
   prohibitedPaths: string[];
   requiredCommands: string[];
+  repositoryId: string;
+  baseSha: string;
+  expectedArtifactType: string;
 };
 export type TaskEditState =
   | { status: 'idle' }
@@ -25,6 +28,7 @@ export function initialTaskEditValues(revision: number, fields: TaskRevisionFiel
     expectedRevision: String(revision), title: fields.title, goal: fields.goal, body: fields.body,
     acceptanceCriteria: fields.acceptanceCriteria.length ? [...fields.acceptanceCriteria] : [''],
     allowedPaths: [...fields.allowedPaths], prohibitedPaths: [...fields.prohibitedPaths], requiredCommands: [...fields.requiredCommands],
+    repositoryId: fields.repositoryId ?? '', baseSha: fields.baseSha ?? '', expectedArtifactType: fields.expectedArtifactType ?? '',
   };
 }
 export function readTaskEditValues(data: FormData): TaskEditValues {
@@ -35,10 +39,11 @@ export function readTaskEditValues(data: FormData): TaskEditValues {
     allowedPaths: data.getAll('allowedPaths').map((value) => typeof value === 'string' ? value : ''),
     prohibitedPaths: data.getAll('prohibitedPaths').map((value) => typeof value === 'string' ? value : ''),
     requiredCommands: data.getAll('requiredCommands').map((value) => typeof value === 'string' ? value : ''),
+    repositoryId: text('repositoryId'), baseSha: text('baseSha'), expectedArtifactType: text('expectedArtifactType'),
   };
 }
 export function validateTaskEditValues(values: TaskEditValues):
-  | { ok: true; expectedRevision: number; fields: Pick<TaskRevisionFields, 'title' | 'goal' | 'body' | 'acceptanceCriteria' | TaskEditScopeField> }
+  | { ok: true; expectedRevision: number; fields: Pick<TaskRevisionFields, 'title' | 'goal' | 'body' | 'acceptanceCriteria' | TaskEditScopeField | 'repositoryId' | 'baseSha' | 'expectedArtifactType'> }
   | { ok: false; errors: { field: TaskEditField; message: string }[] } {
   const errors: { field: TaskEditField; message: string }[] = [];
   const labels = { title: 'title', goal: 'goal', body: 'work instructions' };
@@ -54,6 +59,10 @@ export function validateTaskEditValues(values: TaskEditValues):
   for (const field of TASK_EDIT_SCOPE_FIELDS) {
     if (values[field].join('\n').length > TASK_EDIT_LIMITS[field]) errors.push({ field, message: 'Keep this field to 10000 characters in total.' });
   }
+  const baseSha = values.baseSha.trim();
+  if (baseSha && !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(baseSha)) {
+    errors.push({ field: 'baseSha', message: 'Enter the full base commit SHA (40 or 64 lowercase hex characters), or leave it empty.' });
+  }
   const expectedRevision = /^\d+$/.test(values.expectedRevision) ? Number(values.expectedRevision) : Number.NaN;
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision <= 0) {
     errors.push({ field: 'title', message: 'The saved revision could not be read. Reload the task editor before saving.' });
@@ -64,6 +73,9 @@ export function validateTaskEditValues(values: TaskEditValues):
       allowedPaths: values.allowedPaths.filter((value) => value.trim()),
       prohibitedPaths: values.prohibitedPaths.filter((value) => value.trim()),
       requiredCommands: values.requiredCommands.filter((value) => value.trim()),
+      repositoryId: values.repositoryId.trim() || null,
+      baseSha: baseSha || null,
+      expectedArtifactType: values.expectedArtifactType.trim() || null,
     },
   };
 }
