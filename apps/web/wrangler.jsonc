@@ -63,7 +63,6 @@
         "GITHUB_APP_CLIENT_ID": "Iv23liHOWp7uD84uShKn",
         "GITHUB_APP_USER_AUTH_REDIRECT_URI": "https://tanduna.com/api/v1/github/connections/callback",
         "GITHUB_APP_USER_AGENT": "Tanduna",
-        // Live since P4c (2026-12-08), after the cutover smoke passed on tanduna.com.
         "GAUNTLET_MODE": "live",
       },
       "hyperdrive": [
