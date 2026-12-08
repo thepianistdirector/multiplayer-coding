@@ -63,8 +63,7 @@
         "GITHUB_APP_CLIENT_ID": "Iv23liHOWp7uD84uShKn",
         "GITHUB_APP_USER_AUTH_REDIRECT_URI": "https://tanduna.com/api/v1/github/connections/callback",
         "GITHUB_APP_USER_AGENT": "Tanduna",
-        // P4c turns this to live once the cutover smoke passes.
-        "GAUNTLET_MODE": "mock",
+        "GAUNTLET_MODE": "live",
       },
       "hyperdrive": [
         { "binding": "HYPERDRIVE_APP", "id": "65f5169575a2473faa435a786cd88e51" },

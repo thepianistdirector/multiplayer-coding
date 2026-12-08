@@ -55,11 +55,11 @@ describe('production Worker configuration (wrangler.jsonc env.production)', () =
     expect(() => assertProductionConfig(app, env)).not.toThrow();
   });
 
-  it('opens the live GitHub connection with the Gauntlet still on mock', () => {
+  it('opens the live GitHub connection with the Gauntlet live', () => {
     const env = productionEnv();
     const connection = githubConnectionAdapterFromEnv(env);
     expect(connection.mode).toBe('live');
-    expect(pullRequestGateFromEnv(env, connection).mode).toBe('mock');
+    expect(pullRequestGateFromEnv(env, connection).mode).toBe('live');
   });
 
   it('builds with the same public vars and Clerk mode, so the baked CSP admits Clerk', () => {
