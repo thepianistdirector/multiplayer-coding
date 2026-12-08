@@ -105,6 +105,12 @@ describe('public task brief roadmap navigation',()=>{
     }
   });
 
+  it('says Draft once on an unpublished quest: the header tag, not the status line again',()=>{
+    const html=render(backlog,{...bound,state:'DRAFT',reviewStatus:null,reviewEvidenceKind:null});
+    expect(html).toContain('Claims open after publication.');
+    expect(html).not.toContain('<p class="td-row-facts"><span>Draft</span>');
+  });
+
   it('omits the Roadmap link for a PUBLISHED row whose review evidence, binding ID, hash, or review status is not genuine',()=>{
     const unbound:Array<[string,TaskPublicationStatusData]>=[
       ['fixture evidence',{...bound,reviewEvidenceKind:'fixture'}],
