@@ -1,6 +1,7 @@
 import { isDomainError } from '@multiplayer/domain';
 import type { AppContract, User } from '@multiplayer/server';
 import { callTandunaMcpTool, TANDUNA_MCP_TOOLS } from './mcp-tools';
+import { mcpAuthChallenge } from './clerk-mcp';
 
 export const TANDUNA_MCP_PROTOCOL_VERSION = '2025-11-25';
 export const TANDUNA_MCP_SUPPORTED_VERSIONS = [
@@ -36,12 +37,12 @@ function unavailableMethod(request: Request): Response {
   return new Response(null, { status: 405, headers: { Allow: 'POST' } });
 }
 
-function unauthorized(): Response {
+function unauthorized(request: Request): Response {
   return new Response(null, {
     status: 401,
     headers: {
       'Cache-Control': 'private, no-store',
-      'WWW-Authenticate': 'Bearer realm="Tanduna MCP"',
+      'WWW-Authenticate': mcpAuthChallenge(request),
     },
   });
 }
@@ -80,7 +81,7 @@ export function createTandunaMcpHandlers(dependencies: TandunaMcpDependencies) {
       if (isDomainError(cause) && cause.code === 'CONFLICT') return error(null, -32001, 'This Tanduna account needs attention. Sign in on the Tanduna website to resolve the account link, then reconnect MCP.', 409);
       return error(null, -32603, 'Tanduna MCP is temporarily unavailable. Retry after the service recovers.', 503);
     }
-    if (!actor) return unauthorized();
+    if (!actor) return unauthorized(request);
 
     let payload: unknown;
     try {

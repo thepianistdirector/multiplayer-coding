@@ -53,7 +53,7 @@ import {
   type GitHubOAuthIdentity,
 } from './providers.js';
 import { type SupabaseVerifiedIdentity } from './supabase-provider.js';
-import { externalRevocationTarget, identityAppUserId, pendingUsernameSuffix } from './clerk-provider.js';
+import { externalRevocationTarget, identityAppUserId, pendingUsernameSuffix, requireExternalSession } from './clerk-provider.js';
 
 let unknownUserPasswordHash: string | undefined;
 
@@ -483,6 +483,7 @@ export async function completeSupabaseSignIn(
     passwordRecovery?: true;
   },
 ): Promise<AuthSessionResult> {
+  requireExternalSession(input.identity);
   const wasPresent = app.db.users.some((item) => item.id === identityAppUserId(input.identity));
   const user = await resolveSupabaseActor(app, input.identity);
   const issued = issueSession(app, user.id, {

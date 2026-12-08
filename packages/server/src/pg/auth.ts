@@ -40,7 +40,7 @@ import { withActor, withService } from './client.js';
 import { grantPersonalFree } from './personal-plan.js';
 import { issueSessionTx } from './sessions.js';
 import { type SupabaseVerifiedIdentity } from '../auth/supabase-provider.js';
-import { identityAppUserId, pendingUsernameSuffix } from '../auth/clerk-provider.js';
+import { identityAppUserId, pendingUsernameSuffix, requireExternalSession } from '../auth/clerk-provider.js';
 
 
 type AuthPurpose = 'sign_in' | 'reauth' | 'verify';
@@ -805,6 +805,7 @@ export async function completeSupabaseSignIn(
     passwordRecovery?: true;
   },
 ): Promise<AuthSessionResult> {
+  requireExternalSession(input.identity);
   const resolved = await resolveSupabaseIdentity(ctx, input.identity);
   const issued = await withService(ctx.servicePool, resolved.user.id, async (tx) => {
     if (input.passwordRecovery === true) {
