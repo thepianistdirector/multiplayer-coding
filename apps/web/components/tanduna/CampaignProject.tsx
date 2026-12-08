@@ -163,10 +163,11 @@ export function CampaignProject({
     isPublic ? `/projects/${project.slug}/tasks/${taskId}` : `/p/${project.slug}/tasks/${taskId}`;
   const proposalsHref = `/p/${project.slug}/proposals`;
   // Section numbers follow what is actually rendered: a gallery beyond the cover adds
-  // one section after the story; public projects add help and capacity.
+  // one section after the story, saved needs one more; public projects add help and capacity.
   const sectionOrder = [
     'story',
     ...(moreImages ? ['images'] : []),
+    ...(needs ? ['needs'] : []),
     ...(isPublic ? ['help', 'capacity'] : []),
     'activity',
   ];
@@ -298,7 +299,28 @@ export function CampaignProject({
             </section>
           ) : null}
 
-          {needs ? <div>{needs.items.length ? <DiscoveryNeeds needs={needs.items} slug={project.slug} more={needs.nextCursor !== null} /> : <p className="text-sm text-[var(--text-muted)]">No open needs.</p>}<Link className="mt-3 inline-block text-sm underline" href={`/p/${project.slug}/needs`}>Project needs</Link></div> : null}
+          {needs ? (
+            <section aria-labelledby="needs-title">
+              <div className={styles.sectionHeading}>
+                <span>{sectionNumber('needs')}</span>
+                <div>
+                  <h2 id="needs-title">Open needs</h2>
+                  <p>What the maintainers asked for beyond the task list.</p>
+                </div>
+              </div>
+              <div className={styles.needsBody}>
+                {needs.items.length ? (
+                  <DiscoveryNeeds needs={needs.items} slug={project.slug} more={needs.nextCursor !== null} />
+                ) : (
+                  <p className={styles.needsEmpty}>No open needs right now.</p>
+                )}
+                <Link className={styles.pathLink} href={`/p/${project.slug}/needs`}>
+                  All project needs
+                  <Icon name="arrow-right" size={14} />
+                </Link>
+              </div>
+            </section>
+          ) : null}
           {isPublic ? (
             <section className={styles.help} aria-labelledby="help-title">
               <div className={styles.sectionHeading}>
