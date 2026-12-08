@@ -11,6 +11,12 @@ vi.mock('../lib/app-instance', () => ({ getApp: async () => state.app, saveApp: 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect: (path: string) => { throw Object.assign(new Error(path), { digest: 'NEXT_REDIRECT' }); } }));
 
+function hasBrowseJamsAction(node: React.ReactNode): boolean {
+  if (!React.isValidElement<{ children?: React.ReactNode; href?: string }>(node)) return false;
+  if (node.props.href === '/jams' && node.props.children === 'Browse build jams') return true;
+  return React.Children.toArray(node.props.children).some(hasBrowseJamsAction);
+}
+
 function containsCreateForm(node: React.ReactNode): boolean {
   if (!React.isValidElement<{ children?: React.ReactNode }>(node)) return false;
   return node.type === JamCreateForm || React.Children.toArray(node.props.children).some(containsCreateForm);
@@ -26,7 +32,10 @@ describe('Build Jam creation authority and recovery', () => {
     { isJamHost: false, isPlatformAdmin: false, allowed: false },
   ])('matches backend host authority for $isJamHost/$isPlatformAdmin', async ({ isJamHost, isPlatformAdmin, allowed }) => {
     state.actor = await app.createSeedUser({ id: 'actor', username: 'jam_actor', displayName: 'Actor', email: 'actor@local.test', password: 'password123', isJamHost, isPlatformAdmin });
-    expect(containsCreateForm(await NewJam())).toBe(allowed);
+    const page = await NewJam();
+    expect(containsCreateForm(page)).toBe(allowed);
+    // Someone who cannot create a jam gets the way to the existing ones, not a dead end.
+    expect(hasBrowseJamsAction(page)).toBe(!allowed);
   });
 
   it('keeps a draft when host permission is removed before submitting instead of converting denial to 404', async () => {

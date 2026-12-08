@@ -60,8 +60,8 @@ export function ProjectImagesPresentation({
   );
   return (
     <>
-      <Bar crumbs={[{ label: project.name }, { label: 'Images' }]} actions={back} />
-      <main className="td-content">
+      <Bar crumbs={[{ label: project.name, href: projectHref }, { label: 'Images' }]} actions={back} />
+      <main className="td-content td-content-wide">
         <ContentTitle
           title="Images"
           sub={

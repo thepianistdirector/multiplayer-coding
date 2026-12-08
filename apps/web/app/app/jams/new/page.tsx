@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { AppNavLinks } from '../../../../components/tanduna/AppNav';
 import { AppFrame } from '../../../../components/tanduna/Frame';
 import { JamCreateForm } from '../../../../components/tanduna/JamCreateForm';
@@ -29,7 +30,14 @@ export default async function NewJam() {
           title="New build jam"
           sub="Create a public event for teams to register projects and share submissions."
         />
-        {user.isJamHost || user.isPlatformAdmin ? <JamCreateForm action={createJamAction} /> : <p className="td-notice mt-6">Build jam creation is available to designated hosts. You can browse and join existing jams.</p>}
+        {user.isJamHost || user.isPlatformAdmin ? <JamCreateForm action={createJamAction} /> : <div className="td-notice mt-6">
+            <p>Build jam creation is available to designated hosts. You can browse and join existing jams.</p>
+            <p className="mt-3">
+              <Link href="/jams" className="td-btn td-btn-sm">
+                Browse build jams
+              </Link>
+            </p>
+          </div>}
       </main>
     </AppFrame>
   );
