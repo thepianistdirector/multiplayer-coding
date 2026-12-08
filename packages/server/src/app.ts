@@ -156,6 +156,7 @@ import {
   type User,
 } from './models.js';
 import { requireClaimablePublicationState, applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
+import { defaultBio, isDefaultBio } from './default-bio.js';
 
 export interface AppAdapters {
   feedback?: feedback.FeedbackAdapter | undefined;
@@ -628,14 +629,14 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       user != null &&
       user.usernameClaimedAt == null &&
       user.displayName === user.username &&
-      user.bio === `${user.username} on MULTIPLAYER`;
+      isDefaultBio(user.bio, user.username);
     const claimed = await wave2.claimUsername(this, sessionToken, username);
     if (!parkedProfile || !user) return claimed;
     // Account transfer intentionally parks the old handle so nobody else can
     // steal it. Once the recovered owner chooses a new handle, retire the last
     // public copies of that parked value without touching ordinary custom text.
     user.displayName = claimed.username;
-    user.bio = `${claimed.username} on MULTIPLAYER`;
+    user.bio = defaultBio(claimed.username);
     return { ...claimed, displayName: user.displayName, bio: user.bio };
   }
   listSessions(sessionToken: string) {

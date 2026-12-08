@@ -15,7 +15,7 @@ describe('onboarding username claim', () => {
     expect(claimed.usernameClaimedAt).toEqual(expect.any(Number));
     // Ordinary OAuth profile text is not a transfer marker and must remain custom.
     expect(claimed.displayName).toBe('onboarder');
-    expect(claimed.bio).toBe('onboarder on MULTIPLAYER');
+    expect(claimed.bio).toBe('onboarder on Tanduna');
   });
 
   it('rejects reserved, invalid, and case-insensitive collisions with the documented errors', async () => {

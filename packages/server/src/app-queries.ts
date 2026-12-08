@@ -60,6 +60,7 @@ import {
   toSlotSummary,
   toTaskSummary,
 } from './query-types.js';
+import { defaultBio } from './default-bio.js';
 export async function createSeedUser(app: MultiplayerApp, input: SeedUserInput): Promise<User> {
   const user = await createLocalUser(app, input);
   // Applied after creation rather than through createLocalUser, which no longer
@@ -104,7 +105,7 @@ export async function createLocalUser(
     username,
     displayName: input.displayName,
     passwordHash: hashPassword(input.password),
-    bio: input.bio ?? `${input.displayName} on MULTIPLAYER`,
+    bio: input.bio ?? defaultBio(input.displayName),
     locale: 'en',
     isPlatformAdmin: false,
     isJamHost: false,

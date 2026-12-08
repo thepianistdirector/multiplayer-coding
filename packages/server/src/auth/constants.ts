@@ -82,7 +82,7 @@ export function renderAuthMail(
 ): { subject: string; body: string } {
   if (kind === 'verify') {
     return {
-      subject: 'Confirm your MULTIPLAYER email address',
+      subject: 'Confirm your Tanduna email address',
       // Distinct path: this token is redeemed by completeEmailVerification, which
       // also requires a live session for the same account. Sending it to the sign-in
       // route would refuse it.
@@ -90,7 +90,7 @@ export function renderAuthMail(
     };
   }
   return {
-    subject: 'Sign in to MULTIPLAYER',
+    subject: 'Sign in to Tanduna',
     body: `Sign in: ${appUrl}/auth/magic-link/verify?token=${rawToken}`,
   };
 }

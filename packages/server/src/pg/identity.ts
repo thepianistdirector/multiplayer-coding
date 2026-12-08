@@ -47,6 +47,7 @@ import {
 import type { PgContext, PoolClient } from './client.js';
 import { withActor, withService } from './client.js';
 import { grantPersonalFree } from './personal-plan.js';
+import { defaultBio } from '../default-bio.js';
 
 function ownedProjectQuota(error: unknown): { used: number; max: number } | null {
   if (!error || typeof error !== 'object' || (error as { code?: unknown }).code !== 'P0001') {
@@ -324,7 +325,7 @@ export async function createLocalUser(ctx: PgContext, input: CreateLocalUserInpu
     username: normalizeUsername(input.username),
     displayName: input.displayName,
     passwordHash: hashPassword(input.password),
-    bio: input.bio ?? `${input.displayName} on MULTIPLAYER`,
+    bio: input.bio ?? defaultBio(input.displayName),
     locale: 'en',
     // Never from the caller. 0019 forces both to false for app_user writes, so
     // asking would silently not work anyway; createSeedUser sets them through a
