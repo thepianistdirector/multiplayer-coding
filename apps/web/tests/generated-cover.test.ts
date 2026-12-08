@@ -275,7 +275,7 @@ describe('generated cover call sites', () => {
     const [hero] = bySlug(images(html), 'patchwork-studio');
     expect(hero?.attrs.fetchpriority).toBe('high');
     expect(hero?.attrs.sizes).toBe(
-      '(min-width: 1280px) 479.1px, (min-width: 901px) calc(40.375vw - 37.7px), (min-width: 651px) calc(100vw - 50px), calc(100vw - 34px)',
+      '(min-width: 1280px) 479.1px, not (max-width: 900px) calc(40.375vw - 37.7px), not (max-width: 650px) calc(100vw - 50px), calc(100vw - 34px)',
     );
     expect(hero?.attrs.alt).toBe(GENERATED_COVERS['patchwork-studio']!.alt);
     expect(html).toContain(GENERATED_COVER_CAPTION);
