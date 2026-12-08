@@ -221,18 +221,14 @@ describe('task reading preserves facts while scoping editing guidance', () => {
   it('names the connected repository instead of its internal connection ID', async () => {
     const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get('owner')!);
-    data.app.db.repositories.push({
-      id: 'repo_reading_fixture', projectId: data.project.id, provider: 'github', installationId: 1, providerRepositoryId: '7',
-      repositoryNodeId: 'R_7', ownerProviderId: '9', ownerNodeId: 'U_9', ownerLogin: 'octo', name: 'reading-repo',
-      fullName: 'octo/reading-repo', htmlUrl: 'https://github.com/octo/reading-repo', defaultBranch: 'main', visibility: 'PUBLIC',
-      licenseKey: 'mit', licenseName: 'MIT', licenseSpdx: 'MIT', licenseHtmlUrl: null, licensePath: 'LICENSE',
-      connectedByUserId: 'owner', createdAt: 1, refreshedAt: 1,
-    });
-    const named = await data.app.createTask('owner', data.project.id, { ...fields, title: 'Named repository task', repositoryId: 'repo_reading_fixture' });
+    // The project's one connected repository, from the publication fixture.
+    const connection = data.app.db.repositories.find((repository) => repository.projectId === data.project.id)!;
+    const [owner, name] = connection.fullName.split('/');
+    const named = await data.app.createTask('owner', data.project.id, { ...fields, title: 'Named repository task', repositoryId: connection.id });
     const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: data.project.slug, taskId: named.id }), searchParams: Promise.resolve({}) }));
-    expect(html).toContain('href="https://github.com/octo/reading-repo"');
-    expect(html).toContain('octo/<wbr/>reading-repo');
-    expect(html).not.toMatch(/<code[^>]*>repo_reading_fixture<\/code>/);
+    expect(html).toContain(`href="${connection.htmlUrl}"`);
+    expect(html).toContain(`${owner}/<wbr/>${name}`);
+    expect(html).not.toContain(`>${connection.id}</code>`);
   });
 
   it('a legacy task does not tell maintainers to save planning requirements', async () => {
