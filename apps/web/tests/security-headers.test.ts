@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import {
   CONTENT_SECURITY_POLICY,
+  clerkFrontendApiHost,
   SECURITY_HEADERS,
   nextSecurityHeaderSources,
 } from '../lib/security-headers';
@@ -29,7 +30,7 @@ test('security header set includes CSP and browser hardening', () => {
 });
 
 test('only explicit development permits eval without changing the production policy', () => {
-  for (const route of nextSecurityHeaderSources('development')) {
+  for (const route of nextSecurityHeaderSources('development', undefined)) {
     const csp = route.headers.find((header) => header.key === 'Content-Security-Policy')!.value;
     expect(csp.replace(" 'unsafe-eval'", '')).toBe(CONTENT_SECURITY_POLICY);
     expect(csp).toContain("'unsafe-eval'");
@@ -38,7 +39,7 @@ test('only explicit development permits eval without changing the production pol
     );
   }
   for (const environment of ['production', 'test', '', 'preview']) {
-    for (const route of nextSecurityHeaderSources(environment)) {
+    for (const route of nextSecurityHeaderSources(environment, undefined)) {
       expect(route.headers).toEqual(SECURITY_HEADERS);
       expect(
         route.headers.find((header) => header.key === 'Content-Security-Policy')!.value,
@@ -46,4 +47,19 @@ test('only explicit development permits eval without changing the production pol
     }
   }
   expect(CONTENT_SECURITY_POLICY).not.toContain("'unsafe-eval'");
+});
+
+test('a Clerk publishable key opens only its own Frontend API, avatars and the bot check', () => {
+  const key = `pk_live_${Buffer.from('clerk.tanduna.com$').toString('base64')}`;
+  expect(clerkFrontendApiHost(key)).toBe('clerk.tanduna.com');
+  for (const bad of [undefined, '', 'pk_live_', `pk_live_${Buffer.from('evil.example').toString('base64')}`, `pk_live_${Buffer.from("x.com; script-src *$").toString('base64')}`]) {
+    expect(clerkFrontendApiHost(bad)).toBeNull();
+  }
+  const csp = nextSecurityHeaderSources('production', key)[0]!.headers.find((header) => header.key === 'Content-Security-Policy')!.value;
+  expect(csp).toContain("script-src 'self' 'unsafe-inline' https://clerk.tanduna.com https://challenges.cloudflare.com");
+  expect(csp).toContain("connect-src 'self' https://clerk.tanduna.com");
+  expect(csp).toContain('frame-src https://challenges.cloudflare.com');
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).not.toContain("'unsafe-eval'");
+  expect(csp).not.toMatch(/\*/);
 });

@@ -10,7 +10,7 @@ import styles from './AuthShell.module.css';
  * Read on the server only; the value is passed to client forms as a prop.
  */
 export function readAuthMode(env: NodeJS.ProcessEnv = process.env): AuthMode {
-  return env.AUTH_MODE === 'supabase' ? 'supabase' : 'local';
+  return env.AUTH_MODE === 'supabase' ? 'supabase' : env.AUTH_MODE === 'clerk' ? 'clerk' : 'local';
 }
 
 /**

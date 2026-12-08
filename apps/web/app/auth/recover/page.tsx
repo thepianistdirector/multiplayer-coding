@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { AuthRecoverForm } from '../../../components/tanduna/AuthRecoverForm';
 import { AuthShell, readAuthMode } from '../../../components/tanduna/AuthShell';
 
@@ -17,6 +18,8 @@ export const dynamic = 'force-dynamic';
 
 export default function RecoverPage() {
   const mode = readAuthMode();
+  // Clerk's sign-in carries its own password reset.
+  if (mode === 'clerk') redirect('/auth/sign-in');
 
   if (mode === 'local') {
     return (

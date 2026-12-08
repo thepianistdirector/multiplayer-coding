@@ -5,6 +5,7 @@ import { AuthSignUpForm } from '../../../components/tanduna/AuthSignUpForm';
 import { afterAuthDestination, authReturnEntry, authReturnPath } from '../../../lib/auth-return';
 import { cancelConversationReturn } from '../sign-in/actions';
 import { currentActor } from '../../../lib/actor';
+import { ClerkAuthPanel } from '../../../components/tanduna/ClerkAuthPanel';
 
 export const metadata: Metadata = {
   title: 'Create an account · Tanduna',
@@ -42,6 +43,19 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
             </>
           )}
         </div>
+      </AuthShell>
+    );
+  }
+
+  if (mode === 'clerk') {
+    return (
+      <AuthShell title="Create your Tanduna account" lede="Join projects, vote and take tasks with your own coding agent.">
+        <ClerkAuthPanel
+          publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ''}
+          mode="sign-up"
+          next={next}
+          signedOut={false}
+        />
       </AuthShell>
     );
   }

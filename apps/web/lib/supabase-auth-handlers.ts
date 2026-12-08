@@ -12,7 +12,7 @@ interface HandlerOptions {
   env?: NodeJS.Dict<string>;
 }
 
-function errorResponse(error: unknown): Response {
+export function errorResponse(error: unknown): Response {
   if (isDomainError(error)) {
     const status =
       error.code === 'UNAUTHORIZED'
@@ -27,7 +27,7 @@ function errorResponse(error: unknown): Response {
   throw error;
 }
 
-function assertRequestOrigin(request: Request): Response | null {
+export function assertRequestOrigin(request: Request): Response | null {
   try {
     assertSameOrigin(request, { required: true });
     return null;
@@ -48,7 +48,7 @@ async function fields(request: Request): Promise<Record<string, string>> {
   return Object.fromEntries([...form.entries()].map(([key, value]) => [key, String(value)]));
 }
 
-function sessionResponse(request: Request, result: AuthSessionResult, next?: unknown): NextResponse {
+export function sessionResponse(request: Request, result: AuthSessionResult, next?: unknown): NextResponse {
   const redirectTo = afterAuthDestination(result.user, next, result.redirectTo);
   const wantsJson = (request.headers.get('content-type') ?? '').includes('application/json');
   const response = wantsJson
