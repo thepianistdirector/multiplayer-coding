@@ -233,7 +233,7 @@ describe('current published project progress', () => {
   it('reads public discovery cards together, equal to the anonymous per-project reads', async () => {
     await createPlan(['DONE', 'READY', 'CANCELLED'], [{ id: 'wave-a', name: 'A', indexes: [0, 1, 2] }]);
     const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='), (c) => c.charCodeAt(0));
-    const staged = await app.createStagedProjectMedia('owner', { uploadKey: 'cover-1', bytes: png, contentType: 'image/png', altText: 'Cover', caption: '', isReference: false });
+    const staged = await app.createStagedProjectMedia('owner', { uploadKey: crypto.randomUUID(), bytes: png, contentType: 'image/png', altText: 'Cover', caption: '', isReference: false });
     await app.updateProjectMedia('owner', project.slug, { expected: [], images: [{ id: staged.id, altText: 'Cover', caption: '', isReference: false }] });
     const seed = (slug: string, visibility: 'PUBLIC' | 'PRIVATE' | 'UNLISTED') => app.createSeedProject('owner', {
       slug, name: slug, tagline: 'Synthetic', descriptionMarkdown: '', visibility, kind: 'OPEN_SOURCE',
