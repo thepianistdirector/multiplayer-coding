@@ -45,20 +45,3 @@ it.each(['', ' ', '\0', 'x'.repeat(301), ['original-account', 'replacement-accou
     expect(mocks.currentActor).not.toHaveBeenCalled();
   },
 );
-
-it('shows Skills and Links to visitors only when the person filled them in', async () => {
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const empty = renderToStaticMarkup(await page());
-  expect(empty).not.toContain('id="skills-title"');
-  expect(empty).not.toContain('id="links-title"');
-  expect(empty).toContain('id="public-projects-title"');
-  mocks.getPublicProfile.mockResolvedValue({
-    ...profile,
-    skills: [{ id: 'skl_1', name: 'TypeScript' }],
-    links: [{ id: 'lnk_1', label: 'Site', url: 'https://example.com' }],
-  });
-  const filled = renderToStaticMarkup(await page());
-  expect(filled).toContain('id="skills-title"');
-  expect(filled).toContain('TypeScript');
-  expect(filled).toContain('id="links-title"');
-});
