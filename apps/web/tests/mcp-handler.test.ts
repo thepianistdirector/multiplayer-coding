@@ -153,6 +153,11 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.task_plans.save_draft',
       'tanduna.task_plans.submit_draft',
       'tanduna.task_plans.list_published',
+      'tanduna.task_publications.get',
+      'tanduna.task_publications.review',
+      'tanduna.proposals.decide',
+      'tanduna.tasks.get_gauntlet',
+      'tanduna.tasks.set_gauntlet',
       ...['list_public', 'list', 'get', 'find_created', 'publish', 'update', 'set_status'].map(name => `tanduna.needs.${name}`),
     ]);
     for (const name of ['get', 'list', 'history'])
