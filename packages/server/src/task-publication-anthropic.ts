@@ -183,9 +183,21 @@ export function createAnthropicTaskReviewAdapter(
         config.maxOutputTokens,
         config.pricing,
       );
+      try {
+        await options.onRunning?.(Object.freeze({ ...binding, status: 'RUNNING' as const, startedAt }));
+      } catch {
+        return fail('lifecycle');
+      }
+      if (options.signal?.aborted) return fail('cancelled');
+      if (timeoutMs - (Date.now() - enteredAt) <= 0) return fail('timeout');
+
+      // Reserve right before the dispatch, stamped with the dispatch clock, so the month that pays
+      // for a call is the month it was sent in.
+      const reservedAt = now();
+      if (!Number.isSafeInteger(reservedAt) || reservedAt < startedAt) return fail('configuration');
       let reservation: string | null;
       try {
-        reservation = await config.budget.reserve(startedAt, worstCase);
+        reservation = await config.budget.reserve(reservedAt, worstCase);
       } catch {
         return fail('lifecycle');
       }
@@ -199,13 +211,6 @@ export function createAnthropicTaskReviewAdapter(
           /* the reservation keeps its worst case */
         }
       };
-
-      try {
-        await options.onRunning?.(Object.freeze({ ...binding, status: 'RUNNING' as const, startedAt }));
-      } catch {
-        await settle(0, null);
-        return fail('lifecycle');
-      }
       if (options.signal?.aborted) {
         await settle(0, null);
         return fail('cancelled');

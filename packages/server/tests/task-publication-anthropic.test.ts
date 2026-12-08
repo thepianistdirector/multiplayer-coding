@@ -147,11 +147,24 @@ describe('Anthropic publication review adapter', () => {
 
   it('makes no provider call when the monthly budget cannot cover the worst case', async () => {
     const test = setup((request) => json(200, message({ content: [{ type: 'text', text: verdict(request) }] })), false);
-    const { result, onRunning } = await test.run();
+    const { result } = await test.run();
     expect(result).toMatchObject({ status: 'FAILED', reason: 'monthly_budget' });
     expect(test.calls).toHaveLength(0);
-    expect(onRunning).not.toHaveBeenCalled();
     expect(test.settled).toEqual([]);
+  });
+
+  it('reserves after the attempt is recorded as running, so nothing is reserved for an attempt that never starts', async () => {
+    const test = setup((request) => json(200, message({ content: [{ type: 'text', text: verdict(request) }] })));
+    const order: string[] = [];
+    vi.mocked(test.budget.reserve).mockImplementationOnce(async () => { order.push('reserve'); return 'spend_1'; });
+    await test.run(vi.fn(async () => { order.push('running'); }));
+    expect(order).toEqual(['running', 'reserve']);
+
+    const failing = setup((request) => json(200, message({ content: [{ type: 'text', text: verdict(request) }] })));
+    const { result } = await failing.run(vi.fn(async () => { throw new Error('store down'); }));
+    expect(result).toMatchObject({ status: 'FAILED', reason: 'lifecycle' });
+    expect(failing.reserved).toEqual([]);
+    expect(failing.calls).toHaveLength(0);
   });
 
   it('reports a refusal as declined and settles what it cost', async () => {
@@ -190,7 +203,7 @@ describe('publication review configuration', () => {
   it('builds the adapter with the default model and a recovery window longer than its timeout', () => {
     const configured = anthropicPublicationReviewFromEnv({ TANDUNA_PUBLICATION_REVIEW_PROVIDER: 'anthropic', ANTHROPIC_REVIEW_API_KEY: 'k' }, pool);
     expect(configured?.adapter.mode).toBe('anthropic');
-    expect(configured?.recovery).toEqual({ timeoutMs: 120_000, graceMs: 10_000 });
+    expect(configured?.recovery).toEqual({ timeoutMs: 180_000, graceMs: 10_000 });
   });
   it('counts spend from the first instant of the UTC month', () => {
     expect(utcMonthStart(Date.UTC(2026, 11, 8, 14, 30))).toBe(Date.UTC(2026, 11, 1));

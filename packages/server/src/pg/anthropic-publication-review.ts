@@ -50,7 +50,8 @@ export function anthropicPublicationReviewFromEnv(
       budget: createPgPublicationReviewBudget(servicePool, Math.round(capUsd * 1_000_000)),
       timeoutMs: REVIEW_TIMEOUT_MS,
     }),
-    // A retry is refused until the running attempt has certainly ended.
-    recovery: { timeoutMs: 120_000, graceMs: 10_000 },
+    // A retry is refused until the running attempt has certainly ended: the adapter gives up 110 s
+    // after it is entered, and the extra 70 s cover persisting RUNNING before it and the verdict after it.
+    recovery: { timeoutMs: 180_000, graceMs: 10_000 },
   };
 }
