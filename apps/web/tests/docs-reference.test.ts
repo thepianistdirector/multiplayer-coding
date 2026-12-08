@@ -1,4 +1,4 @@
-import { MCP_HELPER_COMMANDS, MCP_CHECK_COMMAND, MCP_RECOVERY } from '../lib/mcp-guide-content';
+import { MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_RECOVERY } from '../lib/mcp-guide-content';
 import { LandingPresentation } from '../components/tanduna/LandingPresentation';
 import { readFileSync } from 'node:fs';
 import React, { createElement } from 'react';
@@ -55,12 +55,12 @@ describe('ordinary public documentation', () => {
     expect(schemaByName.get('tanduna.tasks.update').required).toEqual(['projectSlug', 'taskId', 'fields']);
     expect(schemaByName.get('tanduna.repositories.candidates').additionalProperties).toBe(false);
     expect(schemaByName.get('tanduna.channels.read').properties.since.type).toBe('integer');
-    expect(markdown).toContain('Connect Codex or Claude Code through the local login helper');
-    expect(markdown).toContain('--client claude --github');
-    expect(markdown).toContain('A downloaded helper or saved configuration alone is not a successful connection');
+    expect(markdown).toContain('signing in through Tanduna’s page in your browser');
+    expect(markdown).toContain('claude mcp add --transport http tanduna https://tanduna.com/api/mcp');
+    expect(markdown).toContain('A saved server entry alone is not a successful connection');
     expect(markdown).toContain('Public projects created during beta stay free after it');
-    expect(markdown).toContain('curl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs');
-    expect(markdown).toContain('node tanduna-mcp-codex-login.mjs');
+    expect(markdown).toContain('codex mcp login tanduna');
+    expect(markdown).not.toContain('tanduna-mcp-codex-login.mjs');
   });
 
   it('documents the actual durable-question surface without granting execution or hosted acceptance', async () => {
@@ -109,10 +109,10 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('Input schema');
   });
 
-  it('keeps checked-login commands and recovery aligned across HTML and agent Markdown', async () => {
+  it('keeps the connect commands and recovery aligned across HTML and agent Markdown', async () => {
     const markdown = await getFull().text();
     const html = renderToStaticMarkup(createElement(GuideMcpSetup));
-    for (const command of [...MCP_HELPER_COMMANDS, MCP_CHECK_COMMAND]) {
+    for (const command of [...MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND]) {
       expect(markdown).toContain(command);
       expect(html).toContain(command);
     }
@@ -120,7 +120,7 @@ describe('ordinary public documentation', () => {
       expect(markdown).toContain(entry.problem);
       expect(html).toContain(entry.problem);
     }
-    expect(searchDocumentation('--check').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
+    expect(searchDocumentation('codex mcp login').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
     expect(searchDocumentation('account link').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
     expect(html).toContain('Task questions');
     expect(html).not.toContain('Task_questions');
@@ -214,10 +214,11 @@ describe('ordinary public documentation', () => {
     expect(full).toContain('does not claim completed software or capacity execution');
   });
 
-  it('explains Claude session configuration and recovery before helper launch', async () => {
+  it('teaches the client’s own browser sign-in everywhere, never the retired login helper', async () => {
     for (const text of [renderToStaticMarkup(createElement(GuideMcpSetup)), AGENT_SETUP_BRIEF, await getFull().text()]) {
-      expect(text).toContain('Other MCP servers are not loaded in that session');
-      expect(text).toMatch(/(?:exit|Exit)(?: it)? and start Claude Code normally/);
+      expect(text).toContain('codex mcp add tanduna --url https://tanduna.com/api/mcp');
+      expect(text).toContain('claude mcp add --transport http tanduna https://tanduna.com/api/mcp');
+      expect(text).not.toContain('tanduna-mcp-codex-login');
     }
   });
 });

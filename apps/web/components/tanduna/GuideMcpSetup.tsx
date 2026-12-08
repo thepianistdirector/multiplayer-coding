@@ -1,4 +1,4 @@
-import { MCP_HELPER_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_NEEDS_GUIDANCE, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
+import { MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_NEEDS_GUIDANCE, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
 import { AgentSetupButton } from './AgentSetupButton';
 import { TANDUNA_MCP_TOOLS } from '../../lib/mcp-tools';
 import { Icon } from './Icon';
@@ -7,8 +7,6 @@ import styles from './Guide.module.css';
 
 /** Setup copy shared with the generated agent reference; tools use the endpoint registry. */
 export const MCP_ENDPOINT = 'https://tanduna.com/api/mcp';
-export const MCP_HELPER_URL = 'https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs';
-export const MCP_HELPER_FILE = 'tanduna-mcp-codex-login.mjs';
 
 
 
@@ -41,66 +39,54 @@ export function GuideMcpSetup() {
           <dd>
             <code className={styles.code}>{MCP_ENDPOINT}</code>
             <span className={styles.setupDetail}>
-              The authenticated Tanduna MCP endpoint. The helper reads its public configuration from the endpoint’s
-              config path, so you do not type this anywhere.
+              The authenticated Tanduna MCP endpoint. Add it to your client once; the commands below do that.
             </span>
           </dd>
         </div>
         <div className={styles.setupRow}>
           <dt>Sign-in</dt>
           <dd>
-            <span className={styles.setupValue}>GitHub in your browser, or confirmed Tanduna email/password in your terminal</span>
+            <span className={styles.setupValue}>In your browser, with your Tanduna account</span>
             <span className={styles.setupDetail}>
-              Use --github for browser sign-in. Omit it for email/password. Register, confirm your email if needed, and finish username setup on the web first.
-            </span>
-          </dd>
-        </div>
-        <div className={styles.setupRow}>
-          <dt>Helper</dt>
-          <dd>
-            <a href={MCP_HELPER_URL} className={styles.code}>
-              {MCP_HELPER_URL}
-            </a>
-            <span className={styles.setupDetail}>
-              A single Node script. Read it before running it if you like; it is the same file the commands below
-              download.
+              Your client opens Tanduna’s sign-in page. Use GitHub or email as on the website and approve access. Create
+              your account and choose your username on the website first.
             </span>
           </dd>
         </div>
         <div className={styles.setupRow}>
           <dt>Codex</dt>
           <dd>
-            <span className={styles.setupValue}>Configured by the helper</span>
+            <span className={styles.setupValue}>codex mcp add, then codex mcp login</span>
             <span className={styles.setupDetail}>
-              The helper adds a named Tanduna MCP server to Codex when none exists and leaves an existing entry with
-              different settings untouched. There is no configuration to copy by hand.
+              Adds a server named tanduna and signs it in through your browser. An existing entry with that name is
+              not overwritten; remove or rename it first.
             </span>
           </dd>
         </div>
         <div className={styles.setupRow}>
           <dt>Claude Code</dt>
           <dd>
-            <span className={styles.setupValue}>Use --client claude</span>
-            <span className={styles.setupDetail}>The helper starts a session with only Tanduna’s MCP configuration. Other MCP servers are not loaded in that session. Exit it and start Claude Code normally to use your usual servers. Your permanent configuration stays unchanged.</span>
+            <span className={styles.setupValue}>claude mcp add, then Authenticate in /mcp</span>
+            <span className={styles.setupDetail}>
+              Adds Tanduna next to your other MCP servers. Open /mcp inside Claude Code, pick tanduna and choose
+              Authenticate to sign in through your browser.
+            </span>
           </dd>
         </div>
       </dl>
 
       <h3 className={styles.subTitle}>Choose your client</h3>
       <pre className={styles.commands} tabIndex={0}>
-        <code>{MCP_HELPER_COMMANDS.join('\n')}</code>
+        <code>{MCP_CONNECT_COMMANDS.join('\n')}</code>
       </pre>
       <ul className={styles.plainList}>
-        <li>Requires Node.js (22 recommended) and an interactive terminal. A normal launch also needs your chosen client installed; --check does not. Run the helper on the same computer as your browser.</li>
-        <li>With --github, finish consent in your browser while the terminal stays open. Otherwise, enter your Tanduna email and password directly in the terminal. The helper starts your chosen client with a short-lived session.</li>
-        <li>It does not print or save your password or the token. When the session expires, close that client process and run the helper again.</li>
-        <li>A conflicting Codex entry is preserved. Review or rename it before trying again; the helper explains the conflict.</li>
+        <li>Run the login on the computer where your browser is; the browser returns to your client on that computer.</li>
+        <li>Your client keeps and refreshes the access itself. You never paste a password or token into the terminal.</li>
       </ul>
 
       <h3 className={styles.subTitle}>Check the connection</h3>
       <p className={styles.sectionLede}>{MCP_CONNECTION_CHECK}</p>
       <pre className={styles.commands} tabIndex={0}><code>{MCP_CHECK_COMMAND}</code></pre>
-      <p className={styles.sectionLede}>Omit --github to check with email/password. In Claude Code, inspect Tanduna in /mcp after a normal launch. The standalone claude mcp list command does not establish that the helper’s session configuration loaded.</p>
       <h3 className={styles.subTitle}>Your client configuration</h3>
       <p className={styles.sectionLede}>{MCP_CLIENT_SESSIONS}</p>
       <h3 className={styles.subTitle}>If sign-in or connection fails</h3>
@@ -137,7 +123,7 @@ export function GuideMcpSetup() {
         <Icon name="info" size={14} />
         <p>
           Tanduna will never ask you to paste browser cookies, session tokens copied from another site, or your
-          provider’s API keys. Complete GitHub consent in your browser or enter Tanduna email/password locally. Your agent never needs your provider account credentials.
+          provider’s API keys. You sign in on Tanduna’s own page in your browser. Your agent never needs your provider account credentials.
         </p>
       </div>
     </section>

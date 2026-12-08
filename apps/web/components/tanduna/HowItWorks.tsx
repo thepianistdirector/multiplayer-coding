@@ -345,7 +345,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
               </h2>
               <p className={styles.sectionLede}>
                 Through MCP, Codex or Claude Code can find contributor needs, read tasks and polls, claim agreed work and coordinate in channels and threads as you.
-                Sign-in happens in your own browser or terminal; the helper checks the connection before opening your agent.
+                Your client signs you in through Tanduna’s page in your own browser.
               </p>
             </div>
             <div className={styles.panel}>
