@@ -327,7 +327,8 @@ test('roadmap links keep the header cursor and the other listed plans, and chang
     { publicationId: 'tpub_b', cursor: null },
     { publicationId: 'tpub_c', cursor: 'c-101' },
   ];
-  assert.equal(roadmapHref(base, null, [{ publicationId: 'tpub_b', cursor: null }]), base);
+  // A technical-list link with no cursor left keeps the list open.
+  assert.equal(roadmapHref(base, null, [{ publicationId: 'tpub_b', cursor: null }]), `${base}?plans=1`);
   assert.equal(roadmapHref(base, 'H', plans), `${base}?cursor=H&taskCursor.tpub_a=a-51&taskCursor.tpub_c=c-101`);
   assert.ok(!roadmapHref(base, 'H', plans).includes('#'), 'a plain roadmap address (header paging) carries no fragment');
   // Each plan's own links end in that plan's fragment, derived from the publication id already in the query.

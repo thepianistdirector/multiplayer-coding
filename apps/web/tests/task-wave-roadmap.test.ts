@@ -11,7 +11,7 @@ describe('published wave roadmap recovery',()=>{
  beforeEach(()=>{vi.stubGlobal('React',React);fake.list.mockResolvedValue({plans:[],nextCursor:null,reset:false});});afterEach(()=>vi.unstubAllGlobals());
  it('distinguishes an empty continuation from a project without plans and always offers latest',async()=>{
   const html=renderToStaticMarkup(await PublishedRoadmapPage({params:Promise.resolve({projectSlug:'project'}),searchParams:Promise.resolve({cursor:'saved-coordinate'})}));
-  expect(html).toContain('No published plans are on this page.');expect(html).not.toContain('No task plan has been published yet.');expect(html).toContain('href="/projects/project/roadmap">Latest plans');
+  expect(html).toContain('No published plans are on this page.');expect(html).not.toContain('No task plan has been published yet.');expect(html).toContain('href="/projects/project/roadmap?plans=1">Latest plans');
   expect(fake.list).toHaveBeenCalledWith('project',null,{cursor:'saved-coordinate'});expect(fake.page).not.toHaveBeenCalled();
  });
  it('puts the saved human roadmap first and folds the technical plans below',async()=>{
