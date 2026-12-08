@@ -20,7 +20,7 @@
     "@multiplayer/eslint-config": "workspace:*",
     "@types/node": "24.3.0",
     "@types/pg": "8.21.0",
-    "drizzle-kit": "0.31.10",
+    "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "typescript": "5.9.2"
   }
