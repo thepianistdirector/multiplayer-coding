@@ -31,4 +31,45 @@
       "localConnectionString": "postgres://app_service:app_service@127.0.0.1:55432/tanduna_cf_local",
     },
   ],
+  "env": {
+    // tanduna.com (issue #44, P4). Build with `pnpm cf:build:production` (CSP and public vars are baked at build
+    // time), then deploy with `wrangler deploy --env production`. Secrets (wrangler secret put --env production):
+    // APP_ENCRYPTION_KEY, AUDIT_HASH_KEY, INTERNAL_API_SECRET, LOCAL_SESSION_SECRET, GAUNTLET_RECONCILE_SECRET,
+    // CLERK_SECRET_KEY, CLERK_WEBHOOK_SIGNING_SECRET, GITHUB_APP_PRIVATE_KEY, GITHUB_APP_CLIENT_SECRET,
+    // GITHUB_WEBHOOK_SECRET. vars, hyperdrive, services, images and triggers are not inherited, so they are repeated.
+    // www.tanduna.com is not routed here: a Cloudflare redirect rule sends it to the apex, the only origin Clerk
+    // and the GitHub callback accept.
+    "production": {
+      "name": "tanduna",
+      "workers_dev": false,
+      "routes": [{ "pattern": "tanduna.com", "custom_domain": true }],
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "tanduna" }],
+      "images": { "binding": "IMAGES" },
+      "triggers": { "crons": ["*/5 * * * *"] },
+      "vars": {
+        "APP_ENV": "production",
+        "NEXT_PUBLIC_APP_URL": "https://tanduna.com",
+        "PERSISTENCE_MODE": "postgres",
+        "DATABASE_HYPERDRIVE": "1",
+        "DATABASE_POOL_PROFILE": "edge",
+        "DATABASE_MIGRATIONS_MODE": "external",
+        "TRUSTED_PROXY": "cloudflare",
+        "AUTH_MODE": "clerk",
+        // Public by design: the browser reads it. The instance is bound to clerk.tanduna.com.
+        "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsudGFuZHVuYS5jb20k",
+        "GITHUB_CONNECTION_MODE": "live",
+        "GITHUB_APP_ID": "4843932",
+        "GITHUB_APP_SLUG": "tanduna-repositories",
+        "GITHUB_APP_CLIENT_ID": "Iv23liHOWp7uD84uShKn",
+        "GITHUB_APP_USER_AUTH_REDIRECT_URI": "https://tanduna.com/api/v1/github/connections/callback",
+        "GITHUB_APP_USER_AGENT": "Tanduna",
+        // P4c turns this to live once the cutover smoke passes.
+        "GAUNTLET_MODE": "mock",
+      },
+      "hyperdrive": [
+        { "binding": "HYPERDRIVE_APP", "id": "65f5169575a2473faa435a786cd88e51" },
+        { "binding": "HYPERDRIVE_SERVICE", "id": "b5ee3351763e413da6d65138fd234305" },
+      ],
+    },
+  },
 }

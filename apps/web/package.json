@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "cf:build": "opennextjs-cloudflare build",
+    "cf:build:production": "AUTH_MODE=clerk NEXT_PUBLIC_APP_URL=https://tanduna.com NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_live_Y2xlcmsudGFuZHVuYS5jb20k opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && wrangler dev"
   },
   "dependencies": {
