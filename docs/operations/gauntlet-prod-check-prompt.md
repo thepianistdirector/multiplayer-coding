@@ -36,8 +36,8 @@ You are driving my Chrome, where I am already signed in to GitHub (account thepi
    - Go back to the task's workspace page (not the preview) and follow "Create a poll". Title: Publish the parser quest? Keep the default "Yes or no" kind and create it.
    - Back on the task page, follow "Prepare task plan: Publish the parser quest?". Under "Exact poll option implemented by this plan" choose Yes. The task should already be in the plan; if not, pick it under "Draft task to add" and press "Add task to plan".
    - Press "Save draft plan", tick the confirmation, then press "Submit saved plan for review".
-   - Open the poll. The review may start by itself ("Queued for remote review"): then wait a few minutes and press "Reload saved status". If a "Request Tanduna review" button is offered instead, press it. If the review is unavailable or fails, stop here and report the exact text and any saved reason.
-   - When the review passes, press "Open voting", choose Yes and press "Cast ballot", then under "Record the decision" choose Yes and press "Approve".
+   - Stay on the submitted plan page: the review status and its buttons are shown there. The review may start by itself ("Queued for remote review"): then wait a few minutes and press "Reload saved status". If a "Request Tanduna review" button is offered instead, press it. If the review is unavailable or fails, stop here and report the exact text and any saved reason.
+   - When the review passes, open the poll, press "Open voting", choose Yes and press "Cast ballot", then under "Record the decision" choose Yes and press "Approve".
    - Reload the task: it must show as Published. Then press "Claim task".
 
 6. Open a pull request that should pass.
