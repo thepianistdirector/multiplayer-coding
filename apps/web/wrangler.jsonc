@@ -22,12 +22,12 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE_APP",
-      "id": "REPLACE_WITH_STAGING_APP_HYPERDRIVE_ID",
+      "id": "48c8e792bcf1447097207bb6157490c9",
       "localConnectionString": "postgres://app_user:app_user@127.0.0.1:55432/tanduna_cf_local",
     },
     {
       "binding": "HYPERDRIVE_SERVICE",
-      "id": "REPLACE_WITH_STAGING_SERVICE_HYPERDRIVE_ID",
+      "id": "5bde9c1e632748019ad5a8ffbd53cc0b",
       "localConnectionString": "postgres://app_service:app_service@127.0.0.1:55432/tanduna_cf_local",
     },
   ],
