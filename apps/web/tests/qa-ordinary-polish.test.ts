@@ -150,10 +150,12 @@ describe('ordinary QA product polish', () => {
   it('offers Explore once in the location bar instead of repeating it in every group header', async () => {
     mocks.projects.mockResolvedValue([project]);
     const html = renderToStaticMarkup(await AppHome());
-    const explore = [...html.matchAll(/<a[^>]*href="\/explore"[^>]*>/g)];
-    // The bar action and the empty followed-projects action; no group header repeats it.
-    expect(explore).toHaveLength(2);
-    expect(html).not.toMatch(/<div class="td-group-head">(?:(?!<\/div>)[\s\S])*href="\/explore"/);
+    const explore = (part: string) => part.match(/<a[^>]*href="\/explore"/g)?.length ?? 0;
+    const [beforeMain, main = ''] = html.split('<main');
+    // The location bar offers it once; inside the page only the empty followed-projects state does.
+    expect(explore(beforeMain!.slice(beforeMain!.lastIndexOf('class="td-bar"')))).toBe(1);
+    expect(explore(main)).toBe(1);
+    expect(main).not.toMatch(/<div class="td-group-head">(?:(?!<\/div>)[\s\S])*href="\/explore"/);
   });
   it('renders an empty active inbox when all saved notifications are archived', async () => {
     mocks.inbox.mockResolvedValue([
