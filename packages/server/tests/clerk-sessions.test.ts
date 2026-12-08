@@ -98,6 +98,16 @@ describe('Clerk-backed app sessions', () => {
     ).resolves.toMatchObject({ user: { email: 'clerk-member@example.com' } });
   });
 
+  it('a deleted Clerk user resolved without a session (MCP) gets no account and keeps no email', async () => {
+    const app = await createTestApp();
+    await app.revokeExternalSessions({ provider: 'clerk', userSubject: subject });
+    const { externalSessionId: _none, ...sessionless } = identity('unused');
+    await expect(app.resolveSupabaseActor(sessionless)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(
+      app.resolveSupabaseActor({ ...sessionless, subject: 'user_2Successor00000000000000' }),
+    ).resolves.toMatchObject({ email: 'clerk-member@example.com' });
+  });
+
   it('refuses a revocation that names both or neither target', async () => {
     const app = await createTestApp();
     await expect(app.revokeExternalSessions({ provider: 'clerk' })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
