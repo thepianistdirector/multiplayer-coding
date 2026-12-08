@@ -53,14 +53,17 @@ export function publicationLabel(publication?: TaskPublicationStatusData | null)
  * their links and the frozen snapshot is available behind a disclosure.
  */
 export function TaskPublicationStatus({
-  publication, prerequisites, taskHrefBase,
+  publication, prerequisites, taskHrefBase, draftLabel = true,
 }: {
   publication?: TaskPublicationStatusData | null;
   prerequisites?: readonly TaskPrerequisite[];
   taskHrefBase?: string;
+  /** False where the page already says the task is a draft (the task header). */
+  draftLabel?: boolean;
 }) {
   if (!publication) return null;
-  const label = publicationLabel(publication);
+  const named = publicationLabel(publication);
+  const label = !draftLabel && named === 'Draft' ? null : named;
   const wave = publication.wave && publication.snapshotHash ? `Wave ${publication.wave.position}: ${publication.wave.name}` : null;
   const deps = publication.dependsOnTaskIds.length;
   const listed = deps > 0 && prerequisites && taskHrefBase;
