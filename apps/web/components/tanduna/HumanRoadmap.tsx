@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { roadmapPlanFragment } from '../../lib/published-task-plan-page';
 import type { ProjectRoadmap, ProjectRoadmapQuarterStatus, PublishedTaskPlanHeader } from '@multiplayer/server';
 
 /** One published plan's quests, as plain lines grouped by wave. */
@@ -42,12 +43,12 @@ export function HumanRoadmap({
   roadmap,
   plans,
   projectSlug,
-  plansHref = `/projects/${projectSlug}/roadmap?plans=1#published-plans`,
+  plansHref = `/projects/${projectSlug}/roadmap?plans=1`,
 }: {
   roadmap: ProjectRoadmap | null;
   plans: HumanRoadmapPlan[];
   projectSlug: string;
-  /** Where the full technical plan list opens. */
+  /** Where the full technical plan list opens, without a fragment; each plan's link adds its own. */
   plansHref?: string;
 }) {
   const groups = plans.map(({ header, quests }) => {
@@ -150,7 +151,7 @@ export function HumanRoadmap({
                 ? [
                     <li key={`${group.key}:hidden`} className="td-muted text-sm">
                       {group.hidden} more {group.hidden === 1 ? 'quest is' : 'quests are'} in the{' '}
-                      <Link className="td-link" href={plansHref} prefetch={false}>
+                      <Link className="td-link" href={`${plansHref}#${roadmapPlanFragment(group.key)}`} prefetch={false}>
                         full plan
                       </Link>
                       .

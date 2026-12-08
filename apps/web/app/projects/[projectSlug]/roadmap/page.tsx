@@ -91,6 +91,7 @@ export default async function PublishedRoadmapPage({
     })),
   }));
   const base = `/projects/${projectSlug}/roadmap`;
+  const plansHref = `${base}?${new URLSearchParams([...(headerCursor ? [['cursor', headerCursor]] : []), ['plans', '1']]).toString()}`;
   return (
     <SiteFrame viewer={actor ? { displayName: actor.displayName, username: actor.username } : null}>
       <main className="td-content td-content-wide mx-auto min-w-0 space-y-6">
@@ -100,7 +101,7 @@ export default async function PublishedRoadmapPage({
           </Link>
         </p>
         <h1 className="text-2xl font-medium">{project.name} roadmap</h1>
-        <HumanRoadmap roadmap={roadmap.roadmap} plans={humanPlans} projectSlug={projectSlug} plansHref={`${base}?plans=1#published-plans`} />
+        <HumanRoadmap roadmap={roadmap.roadmap} plans={humanPlans} projectSlug={projectSlug} plansHref={plansHref} />
         {!showPlans && !result.plans.length ? (
           <p className="td-notice">No task plan has been published yet.</p>
         ) : !showPlans ? (
@@ -157,7 +158,7 @@ export default async function PublishedRoadmapPage({
             </p>
             <PublishedTaskPlanPage
               page={page}
-              optionLabel={plan.optionKey}
+              optionLabel=""
               projectSlug={projectSlug}
               navigation={{ base, headerCursor, plans: cursors, reset: request.malformed }}
             />
@@ -166,7 +167,7 @@ export default async function PublishedRoadmapPage({
         {result.nextCursor || raw ? (
           <nav aria-label="Published plan pages" className="flex flex-wrap gap-3">
             {raw ? (
-              <Link className="td-btn td-btn-sm" href={base} prefetch={false}>
+              <Link className="td-btn td-btn-sm" href={`${base}?plans=1`} prefetch={false}>
                 Latest plans
               </Link>
             ) : null}

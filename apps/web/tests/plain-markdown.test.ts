@@ -106,6 +106,11 @@ describe('inline Markdown in saved prose', () => {
 
   it('keeps a fenced block as written and shows backslash-escaped characters without the backslash', () => {
     expect(parseBlocks('```\n- not a list\n```')).toEqual([{ kind: 'paragraph', text: '```\n- not a list\n```' }]);
+    expect(parseBlocks('Before\n\n```\nstep\n\n1. Install\n\n```\n\nAfter')).toEqual([
+      { kind: 'paragraph', text: 'Before' },
+      { kind: 'paragraph', text: '```\nstep\n\n1. Install\n\n```' },
+      { kind: 'paragraph', text: 'After' },
+    ]);
     expect(inline('\\[GH-Q01\\] uses snake\\_case and \\*stars\\*')).toBe('[GH-Q01] uses snake_case and *stars*');
     expect(inline('`keep \\_ in code`')).toContain('keep \\_ in code');
   });

@@ -259,8 +259,9 @@ export function roadmapHref(base: string, headerCursor: string | null, plans: re
   const params = new URLSearchParams();
   if (headerCursor) params.set(ROADMAP_HEADER_CURSOR_KEY, headerCursor);
   for (const plan of plans) if (plan.cursor) params.set(roadmapTaskCursorKey(plan.publicationId), plan.cursor);
-  const query = params.toString();
-  return query ? `${base}?${query}` : base;
+  // Every one of these links pages the technical plan list, so a link with no cursor left keeps it open.
+  if (!params.size) params.set('plans', '1');
+  return `${base}?${params.toString()}`;
 }
 
 export interface PublishedPlanPageLinks {
