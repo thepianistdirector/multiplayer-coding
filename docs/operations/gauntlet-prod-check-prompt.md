@@ -1,6 +1,6 @@
 # Production Gauntlet check: prompt for a browser agent
 
-Run this only after `BLOCKERS.md` item 1 (task publication review in production) is resolved: until then no task can be published, so step 5 stops and nothing can be claimed. The agent pauses after step 4; before telling it to continue, have your coding agent complete that task's plan through MCP (`BLOCKERS.md` item 1) and confirm `tanduna.tasks.get_requirements` reports it complete. Copy everything below the line into a browser agent that runs in the owner's signed-in Chrome.
+It can run before `BLOCKERS.md` item 1 (task publication review in production) is resolved: it then serves as the diagnostic, and if the review is unavailable it stops at step 5 and reports the saved reason. Once publication works, the same run continues to the pull requests. The agent pauses after step 4; before telling it to continue, have your coding agent complete that task's plan through MCP (`BLOCKERS.md` item 1) and confirm `tanduna.tasks.get_requirements` reports it complete. Copy everything below the line into a browser agent that runs in the owner's signed-in Chrome.
 
 ---
 
