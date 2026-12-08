@@ -322,7 +322,7 @@ const ROUTE: { name: string; line: string; more: string; live: boolean; gate?: b
   {
     name: 'Claim',
     line: 'One builder, no double work',
-    more: 'You claim a quest before you build it. Everyone else sees it is taken, so two people never build the same thing.',
+    more: 'You claim a quest before you build it. Only one person can hold the claim, and everyone can see who is working on it.',
     live: true,
   },
   {
@@ -334,7 +334,7 @@ const ROUTE: { name: string; line: string; more: string; live: boolean; gate?: b
   {
     name: 'Gauntlet',
     line: 'Where slop dies',
-    more: 'Every pull request is checked automatically: linked to a quest, opened by whoever claimed it, inside the fence, under the size limit, with CI green. The verdict and its reason show on GitHub and on Tanduna before a maintainer spends time on it.',
+    more: 'Every pull request that names a quest is checked automatically: opened by whoever claimed it, inside the fence, under the size limit, and passing the CI checks the repository reports. The verdict and its reason show on GitHub and on Tanduna before a maintainer spends time on it.',
     live: true,
     gate: true,
   },
@@ -361,8 +361,8 @@ const AUDIENCES = [
     points: [
       'Pick real work: quests come from the project’s own roadmap, with clear acceptance criteria.',
       'Build with the agent you already use, on your machine, with your own login.',
-      'Claim first, so nobody else is building the same thing.',
-      'The Gauntlet tells you what to fix before a maintainer looks.',
+      'Claim a quest so other contributors can see you’re working on it.',
+      'The Gauntlet tells you what to fix on your quest pull request before a maintainer looks.',
       'Joining, following and voting are free.',
     ],
     cta: { href: '/quests', label: 'Find a quest' },
@@ -373,7 +373,7 @@ const AUDIENCES = [
     title: 'Get help on your roadmap, not random pull requests.',
     points: [
       'Turn your roadmap into quests with criteria and a fence.',
-      'The Gauntlet checks every pull request first and posts the reason when one does not fit.',
+      'The Gauntlet checks every pull request that names a quest and posts the reason when one breaks the quest’s rules.',
       'Members vote on open options; you record the decision.',
       'Contributors bring their own agents and inference.',
     ],
@@ -404,6 +404,7 @@ function AudienceSwitch() {
               onClick={() => setActive(audience.id)}
               onKeyDown={(event) => {
                 if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+                event.preventDefault();
                 const next = AUDIENCES.find((other) => other.id !== audience.id);
                 if (!next) return;
                 setActive(next.id);
