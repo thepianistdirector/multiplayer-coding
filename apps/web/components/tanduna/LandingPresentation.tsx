@@ -79,7 +79,7 @@ export function LandingPresentation({
             <HeroTicket />
             {lead && liveQuest ? (
               <p className={styles.liveQuest}>
-                <span className={styles.liveLabel}>Open now</span>
+                <span className={styles.liveLabel}>{state === 'example' ? 'Example quest' : 'Featured quest'}</span>
                 <Link href={liveQuest.href} className={styles.liveLink}>
                   {liveQuest.title}
                 </Link>
@@ -149,17 +149,17 @@ export function LandingPresentation({
             <div className={styles.sectionHead}>
               <p className={styles.eyebrow}>Projects</p>
               <h2 id="projects-title" className={styles.h2}>
-                {!lead ? 'The first roadmaps are on their way' : state === 'example' ? 'What a project looks like' : 'Roadmaps getting ready'}
+                {lead ? (state === 'example' ? 'What a project looks like' : 'Roadmaps getting ready') : totals.projects > 0 ? 'Roadmaps on Tanduna' : 'The first roadmaps are on their way'}
               </h2>
               {lead && state === 'example' ? <p className={styles.sectionLede}>Example projects, so you can see the shape of a campaign before real ones open.</p> : null}
             </div>
-            {lead ? <FeaturedCampaign campaign={lead} /> : <EmptyProjects signedIn={viewer !== null} />}
+            {lead ? <FeaturedCampaign campaign={lead} /> : <EmptyProjects signedIn={viewer !== null} first={totals.projects === 0} />}
             {rest.length > 0 ? (
               <>
                 <div className={styles.gridHead}>
-                  <h2 id="campaigns-title" className={styles.h3}>
+                  <h3 id="campaigns-title" className={styles.h3}>
                     {state === 'example' ? 'More examples' : 'More projects'}
-                  </h2>
+                  </h3>
                   <Link href="/explore" className={styles.textLink}>
                     All projects
                     <Icon name="arrow-right" size={12} />
@@ -264,11 +264,14 @@ export function LandingPresentation({
               </h2>
               <p className={styles.sectionLede}>Merged work stays on your public profile, checked against GitHub. Every stamp links to the pull request behind it.</p>
             </div>
-            <div className={styles.passport} aria-hidden="true">
-              <PassportStamp label="MERGED · QUEST · MERGED · QUEST ·" mark="×1" tone="cobalt" />
-              <PassportStamp label="GAUNTLET · PASSED · GAUNTLET · PASSED ·" mark="5/5" tone="stamp" />
-              <PassportStamp label="REVIEWED · ACCEPTED · REVIEWED ·" mark="✓" tone="ink" />
-            </div>
+            <figure className={styles.passportFigure}>
+              <div className={styles.passport} aria-hidden="true">
+                <PassportStamp label="MERGED · QUEST · MERGED · QUEST ·" mark="×1" tone="cobalt" />
+                <PassportStamp label="GAUNTLET · PASSED · GAUNTLET · PASSED ·" mark="5/5" tone="stamp" />
+                <PassportStamp label="REVIEWED · ACCEPTED · REVIEWED ·" mark="✓" tone="ink" />
+              </div>
+              <figcaption className={styles.exampleNote}>Example passport</figcaption>
+            </figure>
           </div>
         </section>
 
@@ -470,15 +473,15 @@ function PassportStamp({ label, mark, tone }: { label: string; mark: string; ton
   );
 }
 
-/** The projects section while no public project is featured: an empty ticket that invites the first roadmap. */
-function EmptyProjects({ signedIn }: { signedIn: boolean }) {
+/** The projects section while no public project is featured: an empty ticket that invites the first (or next) roadmap. */
+function EmptyProjects({ signedIn, first }: { signedIn: boolean; first: boolean }) {
   return (
     <div className={styles.emptyTicket}>
       <div className={styles.emptyBody}>
         <p className={styles.ticketNo}>
-          <span>Seat 001</span>
+          <span>{first ? 'Seat 001' : 'Open seat'}</span>
         </p>
-        <p className={styles.emptyTitle}>This spot is for the first public roadmap.</p>
+        <p className={styles.emptyTitle}>{first ? 'This spot is for the first public roadmap.' : 'Your roadmap could be next.'}</p>
         <p className={styles.cardText}>Connect a public GitHub repository you own, write a few quests, and contributors’ agents can start on them.</p>
         <div className={styles.actions}>
           <Link href={signedIn ? '/app/projects/new' : '/start'} className={`${styles.btn} ${styles.btnInk}`}>
@@ -755,9 +758,9 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
           <StateTag state={campaign.state} />
           {campaign.owner ? <span>by {campaign.owner}</span> : null}
         </p>
-        <h2 id="featured-title" className={styles.leadName}>
+        <h3 id="featured-title" className={styles.leadName}>
           <Link href={campaign.href}>{campaign.name}</Link>
-        </h2>
+        </h3>
         <p className={styles.leadTagline}>{campaign.tagline}</p>
         {campaign.excerpt ? (
           <p className={styles.leadExcerpt}>
@@ -814,9 +817,9 @@ function CampaignCard({ campaign }: { campaign: LandingCampaign }) {
         <Cover campaign={campaign} sizes={CARD_COVER_SIZES} />
       </Link>
       <div className={styles.cardBody}>
-        <h3 className={styles.cardName}>
+        <h4 className={styles.cardName}>
           <Link href={campaign.href}>{campaign.name}</Link>
-        </h3>
+        </h4>
         <p className={styles.cardTagline}>{campaign.tagline}</p>
         <PlanMeter plan={campaign.plan} size="sm" originalTotal={campaign.originalTaskCount ?? null} />
         <p className={styles.cardFacts}>

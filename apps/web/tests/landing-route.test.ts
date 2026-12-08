@@ -78,6 +78,55 @@ describe('landing copy and audiences', () => {
     expect(html).toContain('Setup commands are real; the quest is an example.');
     expect(html).toContain('This spot is for the first public roadmap.');
     expect(html).not.toMatch(/\d+ projects?</);
+    expect(html).toContain('Example passport');
+  });
+
+  it('does not call the site empty when public projects exist outside the featured list', () => {
+    const html = renderToStaticMarkup(
+      createElement(LandingPresentation, {
+        viewer: null,
+        campaigns: [],
+        state: 'preparing',
+        presentation: null,
+        totals: { projects: 3, tasks: 0, decisions: 0 },
+      }),
+    );
+    expect(html).not.toContain('first public roadmap');
+    expect(html).toContain('Your roadmap could be next.');
+  });
+
+  it('names the featured project’s quest by the project’s state, never as open', () => {
+    const render = (state: 'example' | 'preparing') =>
+      renderToStaticMarkup(
+        createElement(LandingPresentation, {
+          viewer: null,
+          campaigns: [
+            {
+              slug: 'demo',
+              name: 'Demo',
+              tagline: 'A demo',
+              owner: null,
+              state,
+              category: 'tools',
+              href: '/projects/demo',
+              tasksHref: '/p/demo/tasks',
+              excerpt: '',
+              plan: { done: 0, active: 1, open: 0, total: 1 },
+              members: 1,
+              releases: 0,
+              openDecisions: 0,
+              nextDecision: null,
+              nextTasks: [{ id: 't1', title: 'Claimed quest', status: 'CLAIMED', href: '/p/demo/tasks/t1' }],
+            },
+          ],
+          state,
+          presentation: null,
+          totals: { projects: 1, tasks: 1, decisions: 0 },
+        }),
+      );
+    for (const state of ['example', 'preparing'] as const) expect(render(state)).not.toContain('Open now');
+    expect(render('example')).toMatch(/Example quest<\/span><a[^>]*href="\/p\/demo\/tasks\/t1"/);
+    expect(render('preparing')).toMatch(/Featured quest<\/span><a[^>]*href="\/p\/demo\/tasks\/t1"/);
   });
 
   it('lets a visitor pick contributor or maintainer benefits, contributors first', () => {

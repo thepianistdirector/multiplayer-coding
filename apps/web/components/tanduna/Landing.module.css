@@ -8,7 +8,6 @@
 .page {
   --ink: var(--text-primary);
   --cobalt: var(--accent-primary);
-  --cobalt-deep: #1b28c4;
   --paper: var(--bg-canvas);
   --ticket: var(--bg-surface);
   --hard: 0 4px 0 var(--ink);
@@ -130,6 +129,13 @@
     background-color 0.12s ease;
 }
 .btn:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 3px;
+}
+/* On cobalt and ink bands the ring is highlighter yellow, which stays visible there. */
+.btnLight:focus-visible,
+.btnOutlineLight:focus-visible,
+.liveLink:focus-visible {
   outline: 3px solid var(--highlight);
   outline-offset: 3px;
 }
@@ -916,15 +922,13 @@
     background: var(--cobalt);
   }
   .stationSummary {
+    position: relative;
     display: grid;
+    grid-template-rows: 60px auto 2.7em auto;
     justify-items: center;
     gap: 8px;
     padding: 0 6px 6px;
     text-align: center;
-  }
-  .stationSummary {
-    position: relative;
-    grid-template-rows: 60px auto 2.7em auto;
   }
   .stationDot {
     margin-bottom: 6px;
@@ -1680,6 +1684,12 @@
 }
 
 /* Record ------------------------------------------------------------------ */
+.passportFigure {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  justify-items: center;
+}
 .passport {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
