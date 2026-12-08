@@ -1,8 +1,14 @@
+import { Empty } from '../../../../../components/tanduna/Empty';
+import { Bar, ContentTitle, Group, Seg } from '../../../../../components/tanduna/LocationBar';
+import { StatusTag } from '../../../../../components/tanduna/Tag';
+import { humanize } from '../../../../../components/tanduna/labels';
 import { currentActor } from '../../../../../lib/actor';
 import { getApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../lib/not-found';
 import { getScopedRunView } from '../../../../../lib/scoped';
 import { cancelRun } from './actions';
+
+const TABS = ['activity', 'diff', 'preview', 'tests', 'logs', 'checkpoints'] as const;
 
 export default async function RunPage({
   params,
@@ -15,72 +21,84 @@ export default async function RunPage({
   const { tab = 'activity' } = await searchParams;
   const user = await currentActor();
   const app = await getApp();
-  const { run, events, pull, task, canCancel } = await loadOrNotFound(() =>
+  const { project, run, events, pull, task, canCancel } = await loadOrNotFound(() =>
     getScopedRunView(app, projectSlug, runId, user?.id ?? null),
   );
-  const tabs = ['activity', 'diff', 'preview', 'tests', 'logs', 'checkpoints'] as const;
   const visible =
     tab === 'checkpoints'
       ? events.filter((event) => event.type === 'checkpoint')
       : tab === 'tests'
         ? events.filter((event) => event.type === 'tests')
         : events;
+  const base = `/p/${project.slug}`;
   return (
-    <main className="min-w-0 break-words p-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Build Room</h1>
-          <p className="text-sm text-[var(--text-muted)]">
-            {run.status} · {run.branch ?? 'no branch yet'} · {task?.title ?? 'task'}
+    <>
+      <Bar
+        crumbs={[
+          { label: project.name, href: base },
+          ...(task ? [{ label: task.title, href: `${base}/tasks/${task.id}` }] : []),
+          { label: 'Build Room' },
+        ]}
+      />
+      <main className="td-content td-content-wide min-w-0 break-words">
+        <ContentTitle
+          title="Build Room"
+          tags={<StatusTag kind="run" status={run.status} />}
+          sub={<span className="font-mono">{run.branch ?? 'No branch yet'}</span>}
+          actions={
+            canCancel && run.status !== 'COMPLETED' && run.status !== 'CANCELLED' ? (
+              <form action={cancelRun}>
+                <input type="hidden" name="runId" value={run.id} />
+                <input type="hidden" name="slug" value={projectSlug} />
+                <button className="td-btn td-btn-sm td-btn-danger">Cancel run</button>
+              </form>
+            ) : null
+          }
+        />
+        <div className="mt-4">
+          <Seg
+            label="Run views"
+            items={TABS.map((item) => ({
+              label: humanize(item),
+              href: `${base}/runs/${run.id}?tab=${item}`,
+              current: tab === item,
+            }))}
+          />
+        </div>
+        {tab === 'diff' ? (
+          <p className="td-sub mt-6">
+            Diff is hosted on GitHub. Branch {run.branch ?? 'is not created yet'}. Auto-merge is disabled.
           </p>
-        </div>
-        <div className="flex gap-2">
-          {canCancel && run.status !== 'COMPLETED' && run.status !== 'CANCELLED' ? (
-            <form action={cancelRun}>
-              <input type="hidden" name="runId" value={run.id} />
-              <input type="hidden" name="slug" value={projectSlug} />
-              <button className="rounded-control border border-[var(--danger)] px-3 py-2 text-[var(--danger)]">
-                Cancel
-              </button>
-            </form>
-          ) : null}
-        </div>
-      </header>
-      <nav className="mt-4 flex flex-wrap gap-3 text-sm">
-        {tabs.map((item) => (
-          <a
-            key={item}
-            href={`/p/${projectSlug}/runs/${run.id}?tab=${item}`}
-            className={tab === item ? 'text-[var(--accent-secondary)]' : 'text-[var(--text-muted)]'}
-          >
-            {item}
-          </a>
-        ))}
-      </nav>
-      {tab === 'diff' ? (
-        <p className="mt-4 text-[var(--text-secondary)]">
-          Diff is hosted on GitHub. Branch {run.branch ?? 'is not created yet'}. Auto-merge is disabled.
-        </p>
-      ) : tab === 'preview' ? (
-        <p className="mt-4 text-[var(--text-secondary)]">Preview URLs attach when the runner publishes an artifact.</p>
-      ) : (
-        <ol className="mt-4 space-y-2">
-          {visible.map((event) => (
-            <li key={event.id} className="min-w-0 whitespace-pre-wrap break-all rounded-panel bg-[var(--bg-surface)] px-3 py-2 font-mono text-sm">
-              {event.seq}. {event.type} — {event.body}
-            </li>
-          ))}
-          {visible.length === 0 ? <li className="text-[var(--text-muted)]">No {tab} events yet.</li> : null}
-        </ol>
-      )}
-      {pull ? (
-        <p className="mt-4">
-          <a href={`/p/${projectSlug}/pulls/${run.projectId}/${pull.number}`} className="td-link">
-            Draft PR #{pull.number}
-          </a>{' '}
-          opened. Auto-merge is disabled.
-        </p>
-      ) : null}
-    </main>
+        ) : tab === 'preview' ? (
+          <p className="td-sub mt-6">Preview URLs attach when the runner publishes an artifact.</p>
+        ) : (
+          <Group id="run-events-title" title={humanize(tab)} count={visible.length}>
+            {visible.length > 0 ? (
+              <ol className="td-list">
+                {visible.map((event) => (
+                  <li key={event.id} className="td-row items-start">
+                    <span className="td-group-count shrink-0 font-mono">{event.seq}</span>
+                    <div className="td-row-main min-w-0">
+                      <p className="td-row-title">{humanize(event.type)}</p>
+                      <p className="td-row-sub min-w-0 whitespace-pre-wrap break-all font-mono">{event.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <Empty align="start" title={`No ${tab} events yet.`} />
+            )}
+          </Group>
+        )}
+        {pull ? (
+          <p className="td-sub mt-6">
+            <a href={`${base}/pulls/${run.projectId}/${pull.number}`} className="td-link">
+              Draft PR #{pull.number}
+            </a>{' '}
+            opened. Auto-merge is disabled.
+          </p>
+        ) : null}
+      </main>
+    </>
   );
 }
