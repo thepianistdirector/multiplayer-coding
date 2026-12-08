@@ -10,9 +10,9 @@
   "images": { "binding": "IMAGES" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "tanduna-staging" }],
   "observability": { "enabled": true },
-  // Run next to the database (Neon, aws-us-east-1) rather than at the visitor's edge: a page fans out into
-  // dozens of sequential queries, and each one crossed the continent from the edge (tanduna.com /explore
-  // took over 16 s from Buenos Aires). Repeated in env.production, which deploys tanduna.com.
+  // Run next to the database (Neon, aws-us-east-1) rather than at the visitor's edge: rendering a page such
+  // as /explore takes many database round trips, and from the edge each one crossed the continent
+  // (/explore took over 16 s from Buenos Aires). Repeated in env.production, which deploys tanduna.com.
   "placement": { "mode": "targeted", "region": "aws:us-east-1" },
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
