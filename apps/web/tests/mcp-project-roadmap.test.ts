@@ -32,7 +32,8 @@ describe('MCP project roadmap', () => {
     expect(tool.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
     expect(docsFullMarkdown()).toContain('### tanduna.projects.update_roadmap');
     // An empty quarter summary is valid input; the advertised schema must not reject it.
-    const quarter = (tool.inputSchema.properties as any).roadmap.anyOf[0].properties.quarters.items.properties.summary;
+    type Node = { properties: Record<string, Node>; anyOf: Node[]; items: Node };
+    const quarter = (tool.inputSchema as unknown as Node).properties.roadmap.anyOf[0]!.properties.quarters.items.properties.summary;
     expect(quarter).toEqual(expect.not.objectContaining({ minLength: expect.anything() }));
   });
 
