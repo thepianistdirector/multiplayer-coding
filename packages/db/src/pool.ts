@@ -14,8 +14,11 @@ export interface PoolLimits {
 
 /**
  * `DATABASE_POOL_PROFILE=edge` is for Cloudflare Workers behind Hyperdrive. A Worker may not reuse a
- * socket opened by another request, so every connection serves one checkout and closes (Hyperdrive
- * keeps the real pool at the edge); at most two per pool leaves outbound headroom under the
+ * socket opened by another request, so the web app builds one pool per request (apps/web getApp) and
+ * that pool reuses its connections for the rest of the request; Hyperdrive keeps the real pool at the
+ * edge. Every RLS setting is transaction-local (set_config(..., true)), so a reused connection carries
+ * nothing between checkouts. One connection per query made a page that fans out into dozens of queries
+ * queue past the connection timeout. At most two per pool leaves outbound headroom under the
  * per-request connection limit. TLS and the session timeouts come from Hyperdrive and the role defaults.
  */
 function edgeProfile(): boolean {
@@ -27,7 +30,6 @@ export function createPool(url: string, limits: PoolLimits = {}): pg.Pool {
     return new pg.Pool({
       connectionString: url,
       max: Math.min(limits.max ?? 2, 2),
-      maxUses: 1,
       connectionTimeoutMillis: 10_000,
     });
   }
