@@ -16,6 +16,7 @@ import {
   type NeedResult,
 } from '../../lib/project-needs-form';
 import { makeNonce } from '../../lib/conversation-form';
+import { Seg } from './LocationBar';
 
 function SavedNeed({ need }: { need: ProjectNeedView }) {
   return (
@@ -521,18 +522,16 @@ export function ProjectNeeds({
         </Link>
       </div>
       {canEdit ? (
-        <nav aria-label="Need status" className="mb-5 flex flex-wrap gap-2">
-          {(['OPEN', 'FILLED', 'CLOSED', 'ALL'] as const).map((item) => (
-            <Link
-              key={item}
-              href={`${route}?status=${item.toLowerCase()}`}
-              className="td-btn td-btn-sm"
-              aria-current={status === item ? 'page' : undefined}
-            >
-              {needLabel(item)}
-            </Link>
-          ))}
-        </nav>
+        <div className="mb-5">
+          <Seg
+            label="Need status"
+            items={(['OPEN', 'FILLED', 'CLOSED', 'ALL'] as const).map((item) => ({
+              label: needLabel(item),
+              href: `${route}?status=${item.toLowerCase()}`,
+              current: status === item,
+            }))}
+          />
+        </div>
       ) : null}
       {page.items.length ? (
         <ul className="grid min-w-0 gap-4">
