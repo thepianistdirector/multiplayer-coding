@@ -1,8 +1,13 @@
 import Link from 'next/link';
+import { Empty } from '../../../../../components/tanduna/Empty';
+import { Bar, ContentTitle, Group } from '../../../../../components/tanduna/LocationBar';
+import { StatusTag } from '../../../../../components/tanduna/Tag';
+import { plural } from '../../../../../components/tanduna/labels';
 import { currentActor } from '../../../../../lib/actor';
 import { getApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../lib/not-found';
 import { getScopedBuildSlotView } from '../../../../../lib/scoped';
+import { taskWorkStatus } from '../../../../../lib/task-work-status';
 
 export default async function SlotPage({
   params,
@@ -12,33 +17,59 @@ export default async function SlotPage({
   const { projectSlug, buildSlotId } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { slot, task, runs } = await loadOrNotFound(() =>
+  const { project, slot, task, runs } = await loadOrNotFound(() =>
     getScopedBuildSlotView(app, projectSlug, buildSlotId, user?.id ?? null),
   );
   return (
-    <main className="p-6">
-      <h1 className="text-xl font-semibold">{slot.title}</h1>
-      <p className="mt-1 text-[var(--text-secondary)]">{slot.status}</p>
-      {task ? (
-        <p className="mt-4">
-          Linked task:{' '}
-          <Link href={`/p/${projectSlug}/tasks/${task.id}`} className="text-[var(--accent-secondary)]">
-            {task.title}
-          </Link>
-        </p>
-      ) : (
-        <p className="mt-4 text-[var(--text-muted)]">No task bound yet.</p>
-      )}
-      <h2 className="mt-6 font-medium">Runs in this workstream</h2>
-      <ul className="mt-2 space-y-2">
-        {runs.map((run) => (
-          <li key={run.id} className="rounded-panel bg-[var(--bg-surface)] px-3 py-2">
-            <Link href={`/p/${projectSlug}/runs/${run.id}`}>
-              {run.status} · {run.branch ?? 'no branch'}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </main>
+    <>
+      <Bar
+        crumbs={[
+          { label: project.name, href: `/p/${project.slug}` },
+          { label: 'Build Slots', href: `/p/${project.slug}/builds` },
+          { label: slot.title },
+        ]}
+      />
+      <main className="td-content td-content-wide">
+        <ContentTitle title={slot.title} tags={<StatusTag kind="slot" status={slot.status} />} />
+        <Group id="slot-task-title" title="Task">
+          {task ? (
+            <ul className="td-list">
+              <li className="td-row">
+                <div className="td-row-main">
+                  <Link href={`/p/${project.slug}/tasks/${task.id}`} className="td-row-title">
+                    {task.title}
+                  </Link>
+                </div>
+                <div className="td-row-meta">
+                  <StatusTag kind="task" status={taskWorkStatus(task.status, task.publication)} />
+                </div>
+              </li>
+            </ul>
+          ) : (
+            <Empty align="start" title="No task bound yet." />
+          )}
+        </Group>
+        <Group id="slot-runs-title" title="Runs" {...(runs.length > 0 ? { count: plural(runs.length, 'run') } : {})}>
+          {runs.length > 0 ? (
+            <ul className="td-list">
+              {runs.map((run) => (
+                <li key={run.id} className="td-row">
+                  <div className="td-row-main">
+                    <Link href={`/p/${project.slug}/runs/${run.id}`} className="td-row-title font-mono">
+                      {run.branch ?? 'No branch yet'}
+                    </Link>
+                  </div>
+                  <div className="td-row-meta">
+                    <StatusTag kind="run" status={run.status} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Empty align="start" title="No runs yet." />
+          )}
+        </Group>
+      </main>
+    </>
   );
 }
