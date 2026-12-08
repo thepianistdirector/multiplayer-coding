@@ -69,8 +69,9 @@ export default async function ProfilePage({ params, searchParams }: {
           </div>
         </header>
 
+        {/* Skills and links are optional; a visitor sees the sections only when the person filled them in. */}
+        {profile.skills.length > 0 ? (
         <Group id="skills-title" title="Skills" count={profile.skills.length}>
-          {profile.skills.length > 0 ? (
             <ul className="td-tags m-0 list-none p-0 pt-1">
               {profile.skills.map((skill) => (
                 <li
@@ -82,13 +83,11 @@ export default async function ProfilePage({ params, searchParams }: {
                 </li>
               ))}
             </ul>
-          ) : (
-            <Empty title="No skills listed." align="start" />
-          )}
         </Group>
+        ) : null}
 
+        {profile.links.length > 0 ? (
         <Group id="links-title" title="Links" count={profile.links.length}>
-          {profile.links.length > 0 ? (
             <ul className="td-list">
               {profile.links.map((link) => {
                 const href = safeLinkHref(link.url);
@@ -110,10 +109,8 @@ export default async function ProfilePage({ params, searchParams }: {
                 );
               })}
             </ul>
-          ) : (
-            <Empty title="No links listed." align="start" />
-          )}
         </Group>
+        ) : null}
 
         <Group id="public-projects-title" title="Public projects" count={profile.projects.length}>
           {profile.projects.length > 0 ? (
