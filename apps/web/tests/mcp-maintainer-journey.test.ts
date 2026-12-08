@@ -54,7 +54,7 @@ describe('MCP covers the maintainer journey to published quests', () => {
     });
   });
 
-  it('reads a submitted plan, reports a disabled reviewer without inventing a pass, and records the option decision', async () => {
+  it('reads a submitted plan and reports a disabled reviewer without inventing a pass', async () => {
     const { app, project, task, call } = await fixture();
     const poll = await app.createProposal('owner', project.id, 'Publish wave one', 'Saved poll content');
     const scoped = { projectSlug: 'journey', proposalId: poll.id };
@@ -70,13 +70,24 @@ describe('MCP covers the maintainer journey to published quests', () => {
     expect(review.content[0].text).toContain('Review is not activated yet');
     expect(app.db.taskPublications[0]!.review.status).toBe('PENDING');
 
+    // Without a passing review neither the vote nor the decision can publish the plan.
+    const vote = await call('tanduna.proposals.open_vote', scoped);
+    expect(vote.isError).toBe(true);
+    expect(vote.content[0].text).toContain('needs an actual passed review');
+    const early = await call('tanduna.proposals.decide', { ...scoped, approved: true, approvedOptionKey: 'yes' });
+    expect(early.isError).toBe(true);
+    expect(app.db.taskPublications[0]!.status).not.toBe('PUBLISHED');
+  });
+
+  it('records a maintainer decision on a voting poll and rejects a non-boolean approval', async () => {
+    const { app, project, call } = await fixture();
+    const poll = await app.createProposal('owner', project.id, 'Adopt the roadmap', 'Saved poll content');
+    const scoped = { projectSlug: 'journey', proposalId: poll.id };
     expect((await call('tanduna.proposals.open_vote', scoped)).isError).toBe(false);
     const notBoolean = await call('tanduna.proposals.decide', { ...scoped, approved: 'yes', approvedOptionKey: 'yes' });
     expect(notBoolean.isError).toBe(true);
     const decided = await call('tanduna.proposals.decide', { ...scoped, approved: true, approvedOptionKey: 'yes' });
-    expect(decided).toMatchObject({ isError: false, structuredContent: { proposal: { id: poll.id, approvedOptionKey: 'yes' } } });
-    // An approval without a passing review does not publish anything.
-    expect(app.db.taskPublications[0]!.status).not.toBe('PUBLISHED');
+    expect(decided).toMatchObject({ isError: false, structuredContent: { proposal: { id: poll.id, status: 'DECIDED_APPROVED', approvedOptionKey: 'yes' } } });
   });
 
   it('reads, sets and resets a quest\'s Gauntlet rules', async () => {

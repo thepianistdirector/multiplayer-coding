@@ -976,7 +976,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.proposals.open_vote',
       title: 'Open proposal voting',
-      description: 'Move one scoped discussion proposal into voting using the existing maintainer rules.',
+      description: 'Move one scoped discussion proposal into voting using the existing maintainer rules. A poll linked to a submitted task plan opens only after that plan\'s review has passed (tanduna.task_publications.get).',
       inputSchema: objectSchema(
         { projectSlug: stringSchema('Project slug.', 200), proposalId: stringSchema('Proposal ID.', 300) },
         ['projectSlug', 'proposalId'],
