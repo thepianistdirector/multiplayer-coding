@@ -79,6 +79,11 @@ describe('ordinary publication-aware task readiness', () => {
       expect(html).toContain('/p/project/tasks/task/brief');
       expect(html).toContain('rev 1');
     }
+    // A draft row says "Draft" once, in its status tag, not again in the facts line.
+    const draftRow = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [task('READY', draft)] }));
+    expect(draftRow.match(/>Draft</g)).toHaveLength(1);
+    const doneDraft = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [task('DONE', draft)] }));
+    expect(doneDraft).toContain('>Draft</span>');
     const html = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [task('READY', { ...draft, state: 'LEGACY_UNREVIEWED' })] }));
     expect(html).toContain('>Ready<');
     expect(html).toContain('Unreviewed');
