@@ -106,9 +106,17 @@ describe('public task brief roadmap navigation',()=>{
   });
 
   it('says Draft once on an unpublished quest: the header tag, not the status line again',()=>{
-    const html=render(backlog,{...bound,state:'DRAFT',reviewStatus:null,reviewEvidenceKind:null});
+    const draft={...bound,state:'DRAFT' as const,reviewStatus:null,reviewEvidenceKind:null};
+    const html=render(backlog,draft);
     expect(html).toContain('Claims open after publication.');
     expect(html).not.toContain('<p class="td-row-facts"><span>Draft</span>');
+    expect(html.match(/>Draft</g)).toHaveLength(1);
+    // A closed draft's header shows the closed state, so the status line keeps the only Draft.
+    for(const status of ['DONE','CANCELLED'] as const){
+      const closed=render({...backlog,status},draft);
+      expect(closed.match(/>Draft</g),status).toHaveLength(1);
+      expect(closed,status).toContain('<p class="td-row-facts"><span>Draft</span>');
+    }
   });
 
   it('omits the Roadmap link for a PUBLISHED row whose review evidence, binding ID, hash, or review status is not genuine',()=>{

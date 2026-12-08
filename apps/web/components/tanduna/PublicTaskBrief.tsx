@@ -78,6 +78,8 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const body = fields.body.trim();
   const criteria = fields.acceptanceCriteria;
   const projectHref = `/projects/${project.slug}`;
+  // The header tag says Draft for an open draft; a closed one shows its closed state, so the status line keeps Draft.
+  const headerStatus = taskWorkStatus(task.status, publication);
   const briefHref = `/p/${project.slug}/tasks/${task.id}/brief`;
   const membersHref = `/p/${project.slug}/members`;
   const roadmapHref = `/projects/${project.slug}/roadmap`;
@@ -111,7 +113,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
 
       <header className={styles.head}>
         <div className={styles.tags}>
-          <StatusTag kind="task" status={taskWorkStatus(task.status, publication)} />
+          <StatusTag kind="task" status={headerStatus} />
           <Tag dot={false}>Revision {task.revision}</Tag>
         </div>
         <p className={styles.kicker}>
@@ -164,7 +166,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
       </ul>
 
       <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
-      <div className="mb-6"><TaskPublicationStatus publication={publication ?? null} draftLabel={false} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>
+      <div className="mb-6"><TaskPublicationStatus publication={publication ?? null} draftLabel={headerStatus !== 'DRAFT'} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>
       <div className={styles.layout}>
         <div className={styles.main}>
           <section aria-labelledby="instructions-title">
