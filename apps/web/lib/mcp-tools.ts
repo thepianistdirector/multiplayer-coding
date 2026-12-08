@@ -1,4 +1,4 @@
-import { GAUNTLET_MAX_OVERRIDE, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
+import { DomainError, GAUNTLET_MAX_OVERRIDE, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import { projectNeedsMcpTools } from './mcp-project-needs';
 import type { AppContract, InboxQuery, MessageThreadQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput } from '@multiplayer/server';
@@ -792,7 +792,7 @@ const tools: RegisteredTool[] = [
       name: 'tanduna.projects.add_image',
       title: 'Add an image to a project',
       description: 'Maintainers add one image to a project they can configure: a PNG, JPEG or WebP of at most 3 MiB, with alt text that describes it. Send exactly one of imageUrl (preferred: a file in this project\'s connected public GitHub repository, as https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path> or https://github.com/<owner>/<repo>/blob/<ref>/<path>; Tanduna downloads it) or imageBase64 (the bytes, base64-encoded). cover true puts it first (position 0, the cover shown in Explore and on the landing); otherwise it goes last. A project holds at most 6 images (8 MiB in total). Use illustrative images only: no real people, logos or text baked in. Read tanduna.projects.get afterwards to see the saved order.',
-      inputSchema: objectSchema({
+      inputSchema: { ...objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         imageUrl: { type: 'string', description: 'A file in the project\'s connected GitHub repository (raw.githubusercontent.com or github.com blob/raw URL).', maxLength: 2000 },
         imageBase64: { type: 'string', description: 'The image bytes, base64-encoded (no data: prefix). Use imageUrl instead when the image is in the repository.', maxLength: PROJECT_IMAGE_BASE64_LIMIT },
@@ -800,7 +800,7 @@ const tools: RegisteredTool[] = [
         altText: { type: 'string', description: 'What the image shows, for people who cannot see it.', minLength: 1, maxLength: 300 },
         caption: { type: 'string', description: 'Optional caption shown with the image.', maxLength: 500 },
         cover: { type: 'boolean', description: 'true makes this the cover (first image).' },
-      }, ['projectSlug', 'contentType', 'altText']),
+      }, ['projectSlug', 'contentType', 'altText']), oneOf: [{ required: ['imageUrl'], not: { required: ['imageBase64'] } }, { required: ['imageBase64'], not: { required: ['imageUrl'] } }] },
       annotations: writeAnnotations(),
     },
     mutates: true,
@@ -815,7 +815,9 @@ const tools: RegisteredTool[] = [
       if ((input.imageUrl === undefined) === (input.imageBase64 === undefined)) throw new ToolInputError('Send exactly one of imageUrl or imageBase64');
       let bytes: Uint8Array;
       if (input.imageUrl !== undefined) {
-        // Only the project's own public repository is fetched, so a refused caller learns nothing new.
+        // Only someone who can configure the project makes the server download anything for it.
+        const project = await app.getPublicProject(slug, actorId);
+        if (!(await app.capabilitiesFor(actorId, project)).has('project.configure')) throw new DomainError('FORBIDDEN', 'Missing project.configure capability');
         const connection = await app.getProjectRepositoryConnection(slug, actorId);
         bytes = await fetchRepositoryImage(input.imageUrl, connection?.fullName ?? null);
       } else bytes = decodeImageBase64(input.imageBase64);
@@ -1419,15 +1421,19 @@ const PROJECT_IMAGE_BYTE_LIMIT = 3 * 1024 * 1024;
 export async function fetchRepositoryImage(value: unknown, repositoryFullName: string | null): Promise<Uint8Array> {
   if (typeof value !== 'string' || value.length === 0 || value.length > 2000) throw new ToolInputError('imageUrl must be a GitHub file URL');
   if (!repositoryFullName) throw new ToolInputError('imageUrl needs a connected GitHub repository; use imageBase64 instead');
+  // Check the text as written: URL getters hide an explicit :443 and an empty ? or #.
+  const written = /^https:\/\/(raw\.githubusercontent\.com|github\.com)(\/[^?#\s]*)$/.exec(value);
+  if (!written) throw new ToolInputError('imageUrl must be a plain https GitHub file URL (no port, credentials, query or fragment)');
   let url: URL;
   try { url = new URL(value); } catch { throw new ToolInputError('imageUrl is not a valid URL'); }
-  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.search || url.hash) throw new ToolInputError('imageUrl must be a plain https GitHub file URL');
+  if (url.hostname !== written[1]) throw new ToolInputError('imageUrl must be a plain https GitHub file URL (no port, credentials, query or fragment)');
   const parts = url.pathname.split('/').filter((part) => part.length > 0);
   let owner: string | undefined, repo: string | undefined, rest: string[];
   if (url.hostname === 'raw.githubusercontent.com') [owner, repo, ...rest] = parts;
   else if (url.hostname === 'github.com' && (parts[2] === 'blob' || parts[2] === 'raw')) { [owner, repo] = parts; rest = parts.slice(3); }
   else throw new ToolInputError('imageUrl must be on raw.githubusercontent.com or a github.com blob/raw link');
-  if (!owner || !repo || rest.length < 2 || rest.some((part) => part === '.' || part === '..' || decodeURIComponent(part).includes('/')))
+  const decodes = (part: string) => { try { return decodeURIComponent(part); } catch { return null; } };
+  if (!owner || !repo || rest.length < 2 || rest.some((part) => { const plain = decodes(part); return plain === null || plain === '.' || plain === '..' || plain.includes('/'); }))
     throw new ToolInputError('imageUrl must name a file: <owner>/<repo>/<ref>/<path>');
   if (`${owner}/${repo}`.toLowerCase() !== repositoryFullName.toLowerCase())
     throw new ToolInputError(`imageUrl must be in this project's repository (${repositoryFullName})`);
@@ -1438,14 +1444,27 @@ export async function fetchRepositoryImage(value: unknown, repositoryFullName: s
   } catch {
     throw new ToolInputError('Could not download imageUrl (the repository must be public and the file must exist)');
   }
-  if (response.status !== 200 || !response.body) throw new ToolInputError(`Could not download imageUrl (HTTP ${response.status}); the repository must be public and the file must exist`);
+  if (response.status !== 200 || !response.body) {
+    await response.body?.cancel().catch(() => undefined);
+    throw new ToolInputError(`Could not download imageUrl (HTTP ${response.status}); the repository must be public and the file must exist`);
+  }
   const declared = Number(response.headers.get('content-length') ?? '0');
-  if (declared > PROJECT_IMAGE_BYTE_LIMIT) throw new ToolInputError('The image is larger than 3 MiB. Compress or resize it.');
+  if (declared > PROJECT_IMAGE_BYTE_LIMIT) {
+    await response.body.cancel().catch(() => undefined);
+    throw new ToolInputError('The image is larger than 3 MiB. Compress or resize it.');
+  }
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
   for (;;) {
-    const { done, value: chunk } = await reader.read();
+    let read: ReadableStreamReadResult<Uint8Array>;
+    try {
+      read = await reader.read();
+    } catch {
+      // A timeout or disconnect mid-body: nothing was staged, so say so instead of an unknown outcome.
+      throw new ToolInputError('Could not download imageUrl (the download was interrupted)');
+    }
+    const { done, value: chunk } = read;
     if (done) break;
     size += chunk.byteLength;
     if (size > PROJECT_IMAGE_BYTE_LIMIT) {

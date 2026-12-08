@@ -27,6 +27,10 @@ describe('MCP project images', () => {
     const add = TANDUNA_MCP_TOOLS.find((tool) => tool.name === 'tanduna.projects.add_image')!;
     expect(add.inputSchema.required).toEqual(['projectSlug', 'contentType', 'altText']);
     expect(Object.keys(add.inputSchema.properties as object)).toEqual(expect.arrayContaining(['imageUrl', 'imageBase64']));
+    expect((add.inputSchema as { oneOf?: unknown }).oneOf).toEqual([
+      { required: ['imageUrl'], not: { required: ['imageBase64'] } },
+      { required: ['imageBase64'], not: { required: ['imageUrl'] } },
+    ]);
     expect(add.annotations).toMatchObject({ readOnlyHint: false });
     expect(TANDUNA_MCP_TOOLS.find((tool) => tool.name === 'tanduna.projects.remove_image')?.annotations).toMatchObject({ destructiveHint: true });
     expect(docsFullMarkdown()).toContain('### tanduna.projects.add_image');
@@ -124,6 +128,11 @@ describe('MCP project images from the connected repository', () => {
       'https://raw.githubusercontent.com/octo/images/main',
       'https://raw.githubusercontent.com/octo/images/main/%2e%2e/a.png',
       'https://github.com/octo/images/tree/main/a.png',
+      'https://raw.githubusercontent.com:443/octo/images/main/a.png',
+      'https://raw.githubusercontent.com/octo/images/main/a.png?',
+      'https://raw.githubusercontent.com/octo/images/main/a.png#',
+      'https://raw.githubusercontent.com/octo/images/main/%E0%A4%A.png',
+      'https://RAW.githubusercontent.com/octo/images/main/a.png',
     ]) {
       const result = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageUrl, contentType: 'image/png', altText: 'Refused' });
       expect(result.isError, imageUrl).toBe(true);
@@ -144,6 +153,16 @@ describe('MCP project images from the connected repository', () => {
     await expect(fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', 'octo/images')).rejects.toThrow('Could not download');
     vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(3 * 1024 * 1024 + 1), { status: 200 })));
     await expect(fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', 'octo/images')).rejects.toThrow('larger than 3 MiB');
+    const cancelled: string[] = [];
+    const watched = (label: string) => new ReadableStream<Uint8Array>({ pull: () => undefined, cancel: () => { cancelled.push(label); } });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(watched('declared'), { status: 200, headers: { 'content-length': String(4 * 1024 * 1024) } })));
+    await expect(fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', 'octo/images')).rejects.toThrow('larger than 3 MiB');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(watched('missing'), { status: 404 })));
+    await expect(fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', 'octo/images')).rejects.toThrow('HTTP 404');
+    expect(cancelled).toEqual(['declared', 'missing']);
+    const broken = new ReadableStream<Uint8Array>({ start: (controller) => controller.error(new Error('socket closed')) });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(broken, { status: 200 })));
+    await expect(fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', 'octo/images')).rejects.toThrow('interrupted');
     vi.stubGlobal('fetch', vi.fn(async () => new Response(PNG_BYTES, { status: 200 })));
     expect(await fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', 'octo/images')).toEqual(PNG_BYTES);
   });
@@ -151,9 +170,11 @@ describe('MCP project images from the connected repository', () => {
   it('keeps the guest refusal when the image comes from a URL', async () => {
     const { app, project, call, persist } = await fixture('image_guest');
     connect(app, project.id);
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(PNG_BYTES, { status: 200 })));
+    const fetchSpy = vi.fn(async () => new Response(PNG_BYTES, { status: 200 }));
+    vi.stubGlobal('fetch', fetchSpy);
     const result = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageUrl: 'https://raw.githubusercontent.com/octo/images/main/a.png', contentType: 'image/png', altText: 'Guest' });
     expect(result.isError).toBe(true);
+    expect(fetchSpy).not.toHaveBeenCalled();
     expect(await app.listProjectMedia(project.slug, 'image_owner')).toEqual([]);
     expect(await app.listStagedProjectMedia('image_guest')).toEqual([]);
     expect(persist).not.toHaveBeenCalled();
