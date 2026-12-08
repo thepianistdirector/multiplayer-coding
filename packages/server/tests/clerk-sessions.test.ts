@@ -92,6 +92,10 @@ describe('Clerk-backed app sessions', () => {
     await expect(app.completeSupabaseSignIn({ identity: identity('sess_one') })).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
+    // The refused sign-in created no account: a new Clerk user with that email signs in without CONFLICT.
+    await expect(
+      app.completeSupabaseSignIn({ identity: identity('sess_two', { subject: 'user_2Successor00000000000000' }) }),
+    ).resolves.toMatchObject({ user: { email: 'clerk-member@example.com' } });
   });
 
   it('refuses a revocation that names both or neither target', async () => {

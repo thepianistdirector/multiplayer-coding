@@ -473,6 +473,17 @@ export async function sessionUser(app: MultiplayerApp, token: string | null): Pr
   return row ? publicUser(row) : null;
 }
 
+function assertExternalSessionLive(app: MultiplayerApp, identity: SupabaseVerifiedIdentity): void {
+  if (identity.provider !== 'clerk') return;
+  const ended = app.db.externalSessionEnds.some(
+    (end) =>
+      end.provider === 'clerk' &&
+      ((end.kind === 'session' && end.externalId === identity.externalSessionId) ||
+        (end.kind === 'user' && end.externalId === identity.subject)),
+  );
+  if (ended) throw new DomainError('UNAUTHORIZED', 'The Clerk session has ended');
+}
+
 export async function completeSupabaseSignIn(
   app: MultiplayerApp,
   input: {
@@ -484,19 +495,12 @@ export async function completeSupabaseSignIn(
   },
 ): Promise<AuthSessionResult> {
   requireExternalSession(input.identity);
+  // Before anything is created (an ended Clerk user must not reserve an account or its email), and
+  // again after the last await, right before the synchronous issuance.
+  assertExternalSessionLive(app, input.identity);
   const wasPresent = app.db.users.some((item) => item.id === identityAppUserId(input.identity));
   const user = await resolveSupabaseActor(app, input.identity);
-  // After the last await: nothing can record an end between this check and the issuance below.
-  if (input.identity.provider === 'clerk') {
-    const { externalSessionId, subject } = input.identity;
-    const ended = app.db.externalSessionEnds.some(
-      (end) =>
-        end.provider === 'clerk' &&
-        ((end.kind === 'session' && end.externalId === externalSessionId) ||
-          (end.kind === 'user' && end.externalId === subject)),
-    );
-    if (ended) throw new DomainError('UNAUTHORIZED', 'The Clerk session has ended');
-  }
+  assertExternalSessionLive(app, input.identity);
   const issued = issueSession(app, user.id, {
     ip: input.ip ?? null,
     userAgent: input.userAgent ?? null,

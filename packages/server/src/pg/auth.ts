@@ -806,6 +806,19 @@ export async function completeSupabaseSignIn(
   },
 ): Promise<AuthSessionResult> {
   requireExternalSession(input.identity);
+  if (input.identity.provider === 'clerk') {
+    // Refuse an ended Clerk session or user before the account is created, so it reserves nothing.
+    // The claim inside the issuing transaction below is what serializes with revocation.
+    const { externalSessionId, subject } = input.identity;
+    await withService(ctx.servicePool, null, (tx) =>
+      tx.query('SELECT claim_external_session($1, $2, $3)', ['clerk', externalSessionId, subject]),
+    ).catch((error: unknown) => {
+      if ((error as { code?: unknown })?.code === '28000') {
+        throw new DomainError('UNAUTHORIZED', 'The Clerk session has ended');
+      }
+      throw error;
+    });
+  }
   const resolved = await resolveSupabaseIdentity(ctx, input.identity);
   const issued = await withService(ctx.servicePool, resolved.user.id, async (tx) => {
     if (input.passwordRecovery === true) {
