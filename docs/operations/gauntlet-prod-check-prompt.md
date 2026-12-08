@@ -1,6 +1,6 @@
 # Production Gauntlet check: prompt for a browser agent
 
-Run this only after `BLOCKERS.md` item 1 (task publication review in production) is resolved: until then no task can be published, so step 5 stops and nothing can be claimed. Copy everything below the line into a browser agent that runs in the owner's signed-in Chrome.
+It can run before `BLOCKERS.md` item 1 (task publication review in production) is resolved: it then serves as the diagnostic, and if the review is unavailable it stops at step 5 and reports the saved reason. Once publication works, the same run continues to the pull requests. The agent pauses after step 4; before telling it to continue, have your coding agent complete that task's plan through MCP (`BLOCKERS.md` item 1) and confirm `tanduna.tasks.get_requirements` reports it complete. Copy everything below the line into a browser agent that runs in the owner's signed-in Chrome.
 
 ---
 
@@ -31,6 +31,8 @@ You are driving my Chrome, where I am already signed in to GitHub (account thepi
    - Allowed paths: src/parser.js
    - Leave the other fields empty and press "Create task". Write down the task id (the last part of the URL).
    - From the task's header, open "Preview page". In the "Size rule" form choose S and press "Save rule".
+
+   - Stop here. Reply with the task URL and wait until I tell you to continue: my coding agent completes the task's plan through Tanduna's MCP before it can pass review.
 
 5. Publish the quest. A new task is a draft and cannot be claimed until it is published.
    - Go back to the task's workspace page (not the preview) and follow "Create a poll". Title: Publish the parser quest? Keep the default "Yes or no" kind and create it.
