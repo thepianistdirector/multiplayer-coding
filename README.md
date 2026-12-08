@@ -16,7 +16,7 @@ The public product is [tanduna.com](https://tanduna.com). The source repository 
 
 ## Connect your coding agent
 
-The beta MCP exposes 42 scoped tools for projects, tasks, plans, proposals, contributor needs, channels, threads, Inbox reads and durable task questions. Use the [MCP setup guide](https://tanduna.com/guide/connect-through-mcp) to connect Codex or Claude Code through the local login helper. It verifies the endpoint before opening the client; `--check` runs login and a read without launching an agent or changing its configuration.
+The beta MCP exposes 42 scoped tools for projects, tasks, plans, proposals, contributor needs, channels, threads, Inbox reads and durable task questions. Use the [MCP setup guide](https://tanduna.com/guide/connect-through-mcp) to add the endpoint to Codex or Claude Code; the client signs you in through your browser (beta: not yet confirmed end to end for each client on the public site).
 
 The [maintained MCP contract](docs/product/tanduna-mcp.md) covers both sign-in methods, permissions, pagination and recovery. The [public tool reference](https://tanduna.com/llms-full.txt) contains the exact generated input schemas. Your normal project permissions apply; a connection does not execute code, dispatch capacity or write to GitHub.
 

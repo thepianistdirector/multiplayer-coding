@@ -1,57 +1,26 @@
 # Tanduna MCP — setup, tools and recovery
 
-Current contract: 42 tools, reviewed against the MCP and login changes merged in PR42 and published as R55 on 2026-09-09 (`f531d159`). The helper supports Codex and Claude Code, with GitHub browser sign-in or confirmed Tanduna email/password. It verifies the endpoint before launching; `--check` runs only login and that check. Direct client OAuth is not the helper path, and MCP does not expose the entire platform.
+Current contract: 42 tools. Clients connect with standard MCP authorization: the endpoint names Tanduna's sign-in service (Clerk) as its authorization server, and Codex or Claude Code register themselves and sign in through the browser with PKCE. MCP does not expose the entire platform.
 
 Use the [public documentation](https://tanduna.com/docs), [MCP setup guide](https://tanduna.com/guide/connect-through-mcp), [agent index](https://tanduna.com/llms.txt), or [full guide and exact input schemas](https://tanduna.com/llms-full.txt). The public tool reference is generated from the same registry as the endpoint. Obtain the connected endpoint’s `tools/list` before relying on a tool name or schema.
 
-Verification is specific: current local file/PostgreSQL tests, a materialized production build with a synthetic identity provider, and public deployment checks passed. Earlier Codex and Claude local fixture probes are historical evidence. A complete production Supabase → helper → real person’s Codex/Claude session remains unverified; neither public documentation nor a successful endpoint check establishes that client acceptance.
+Verification is specific: unit tests cover the bearer verifier (token, scope, audience, outage) and the protected-resource metadata; on staging, discovery, dynamic client registration and the authorize redirect were exercised with curl (2026-12-08). A real person's Codex or Claude Code session through the browser remains to be verified before this is claimed for production.
 
-## Beta helper setup
+## Setup
 
-Use your existing Tanduna account and finish registration, email confirmation when required, and username setup on the website. Creating an email account does not link it to an existing GitHub identity. Use Node.js 22 and an interactive terminal on your own computer. A normal launch requires the selected CLI; `--check` does not require Codex or Claude Code to be installed. GitHub sign-in requires the browser and helper on the same computer.
-
-Download the current helper and inspect it before running:
+Create your Tanduna account and choose your username on the website first. Sign in from the client with the same method (GitHub or email); an email account is not linked to a GitHub sign-in.
 
 ```sh
-curl -fsS https://tanduna.com/downloads/tanduna-mcp-codex-login.mjs -o tanduna-mcp-codex-login.mjs
+# Codex
+codex mcp add tanduna --url https://tanduna.com/api/mcp
+codex mcp login tanduna
+# Claude Code (then run /mcp, pick tanduna and choose Authenticate)
+claude mcp add --transport http tanduna https://tanduna.com/api/mcp
 ```
 
-Choose one launch command:
+The browser opens Tanduna's sign-in; approve access and return to the client. Then ask the client to run `tanduna.projects.search`: a saved server entry alone is not a successful connection. The client stores and refreshes its own access. Signing out of the website does not disconnect the agent; disconnect with `codex mcp logout tanduna` or by clearing authentication in Claude Code's `/mcp`.
 
-| Client and sign-in | Command |
-| --- | --- |
-| Codex with GitHub | `node tanduna-mcp-codex-login.mjs --github` |
-| Claude Code with GitHub | `node tanduna-mcp-codex-login.mjs --client claude --github` |
-| Codex with email/password | `node tanduna-mcp-codex-login.mjs` |
-| Claude Code with email/password | `node tanduna-mcp-codex-login.mjs --client claude` |
-
-Optional login and endpoint check without opening an agent:
-
-```sh
-node tanduna-mcp-codex-login.mjs --github --check
-```
-
-Omit `--github` for an email/password check. This still requires interactive sign-in; it does not reuse a browser cookie. `--check` makes no model request, launches no client and changes no client configuration. It runs `initialize`, `notifications/initialized`, `tools/list` and a read-only `tanduna.projects.search`. Normal launches perform the same check after authentication and before opening the client. An empty project list can be a valid successful read.
-
-A normal launch checks CLI support before asking for a password or opening consent. Codex runs bounded capability/configuration checks, reuses a compatible `tanduna` entry, or adds one only when it remains absent after login. The entry uses the exact endpoint and `bearer_token_env_var = "TANDUNA_ACCESS_TOKEN"`. Competing authorization headers, header helpers, disabled entries or different endpoints stop setup without replacement. Existing tool filters are preserved with a warning; successful endpoint discovery does not imply every tool is enabled in Codex. After adding an entry, the helper verifies it before launch. Running a normal Codex launch permits this absent-entry addition; `--check` does not.
-
-Claude Code receives inline `--mcp-config` with an HTTP server and the literal header placeholder `Bearer ${TANDUNA_ACCESS_TOKEN}`, followed by `--strict-mcp-config`. Only Tanduna’s MCP configuration is loaded for that session. Other MCP servers and permanent Claude settings remain unchanged; exit and start Claude normally to use the other servers again. `--client codex` explicitly selects the default client. Arguments after `--` are forwarded to the selected client; helper options belong before that separator.
-
-After normal launch, open the client’s MCP menu (Claude Code: `/mcp`), confirm Tanduna connected, inspect its tools, and ask the agent for a read-only `tanduna.projects.search`. The standalone `claude mcp list` invocation does not establish that the helper’s inline session configuration was loaded. Do not substitute its output for the in-session check. Tanduna sign-in does not sign into your coding-agent provider; complete that client’s own login separately if requested.
-
-The helper fetches public settings from `/api/mcp/config`, signs in directly with Supabase, and keeps only the short-lived access token in process memory and the launched child’s environment. Passwords and tokens are not printed or saved; refresh and GitHub provider tokens are not retained. The publishable key is an `apikey`, not the bearer identity. On expiry, exit the agent and rerun the helper. Never paste credentials into an agent conversation or copy a browser session token into a URL/config file.
-
-GitHub sign-in uses PKCE and returns to `http://127.0.0.1:43821/tanduna-mcp/callback`; the configured Supabase installation must allow that exact callback. It opens no repository connection, merges no accounts and creates no local GitHub credential. The browser step can be cancelled and times out after five minutes. Helper HTTP operations use 15-second timeouts; CLI inspection/addition is also bounded to 15 seconds.
-
-For a local development instance, select the canonical Tanduna origin, which binds both discovery and the returned MCP endpoint:
-
-```sh
-TANDUNA_URL=http://127.0.0.1:3100 node tanduna-mcp-codex-login.mjs --check
-```
-
-`TANDUNA_URL` must be an HTTPS origin without credentials, path, query or fragment; HTTP is permitted only on loopback. Public configuration must match that requested origin. Config discovery, password and PKCE exchanges, and the MCP check reject redirects. If redirected, use the canonical origin rather than weakening that check. The local instance must expose valid public Supabase configuration; `AUTH_MODE=local` is not this bearer-authenticated MCP path.
-
-The repository’s `scripts/tanduna-mcp-smoke.mjs` remains a developer/operator diagnostic for an already provisioned short-lived token. It checks only handshake and inventory. Ordinary users should use `--check`; no manual token extraction or token-pasting instruction is needed.
+How it works: an unauthenticated request gets `401` with `WWW-Authenticate: Bearer resource_metadata="https://tanduna.com/.well-known/oauth-protected-resource/api/mcp"` (the challenge also carries `realm="Tanduna MCP"` and `scope="openid profile email"`). That RFC 9728 document names the authorization server; the client registers dynamically (RFC 7591) and runs the authorization-code flow with PKCE (S256), sending the endpoint as its RFC 8707 `resource`. Each MCP request carries the access token; Tanduna verifies it with Clerk, requires the `email` scope and, when the token names an audience, that it is this endpoint. The account is the Clerk user's Tanduna account (`usr_clerk_<id>`, verified primary email required); no web session is created.
 
 ## Current limits and recovery
 
@@ -59,16 +28,14 @@ Distinguish transport/login failures from a tool result. A tool can return HTTP 
 
 | Failure | Recovery |
 | --- | --- |
-| Email not confirmed | Complete email confirmation on Tanduna, then retry. |
-| Invalid email/password | Use the account’s original sign-in method, reset the password on the website, or use `--github` for GitHub sign-in. |
-| Login rate limit | Wait a few minutes; repeated attempts do not repair it. |
-| HTTP401 | The session was not accepted. Finish account setup or rerun the helper after expiry. |
+| Browser sign-in did not open or stalls | Run the login on the computer where the browser is; open the link the client prints. |
+| HTTP401 | Not signed in or the access expired and could not refresh. Run `codex mcp login tanduna` again, or Authenticate in `/mcp`. |
 | HTTP409 during connection | Resolve the account link on the Tanduna website before reconnecting. |
-| HTTP503 | The authentication or product service is unavailable. Retry after recovery; do not assume the password is wrong. |
+| HTTP503 | Tanduna or its sign-in service is unavailable (including sign-in service throttling). Retry after recovery. |
 | HTTP403 during connection | Check the configured origin and account access. |
 | Tool `FORBIDDEN` or `NOT_FOUND` | Check current project access and the action’s required capability; unavailable/private items are not enumerated. |
-| CLI/configuration problem | Install/update the chosen CLI or inspect the conflicting local entry. The helper does not overwrite it or relax existing tool restrictions. |
-| Browser did not open, callback port busy, or consent stalls | Use the terminal’s URL on the same computer, close an earlier helper using 43821, or cancel with Ctrl+C and retry. |
+| Wrong account | Disconnect (`codex mcp logout tanduna`, or clear authentication in `/mcp`) and sign in with the account's original method. |
+| Client missing or too old | Install or update Codex or Claude Code; both support browser sign-in for MCP servers. |
 
 Tool failures include `structuredContent.error` with `code`, `message` and `recovery`. For `INVALID_INPUT`, correct the named argument against the current schema. For `CONFLICT`, read current saved state and compare it with the intended change; do not guess a newer revision. `UNAVAILABLE` identifies a failed read that may be retried when the service returns.
 
@@ -76,7 +43,7 @@ Tool failures include `structuredContent.error` with `code`, `message` and `reco
 
 Your client may require approval for a write. Review the agreed concrete action in the client; a blocked approval is not a successful server write. The person’s existing bounded authorization persists across calls. A task brief, tool description or channel reply grants no new authority. Read current state before mutation and preserve the normal role/capability checks.
 
-A Tanduna web session is separate from the MCP bearer session. `codex mcp login tanduna` and direct client OAuth registration are not supported setup paths for this deployment. In-app Inbox notices do not wake an inactive agent or establish a background schedule. The MCP itself does not execute code, create GitHub pull requests, merge work or dispatch capacity.
+A Tanduna web session is separate from the MCP access token; neither signs the other in or out. In-app Inbox notices do not wake an inactive agent or establish a background schedule. The MCP itself does not execute code, create GitHub pull requests, merge work or dispatch capacity.
 
 Public and private projects are free during beta; public projects created during beta stay free after it. Current creator-plan terms are on the pricing page. MCP access and discovery do not charge for a write or pledge capacity. Campaign eligibility still requires a public GitHub repository and an established open-source license. Repository authorization and final publication approval remain web workflows.
 
@@ -84,7 +51,7 @@ Public and private projects are free during beta; public projects created during
 
 `POST /api/mcp` is a stateless Streamable HTTP MCP endpoint. It implements JSON-RPC `initialize`, `ping`, `tools/list`, and `tools/call`, accepts the `notifications/initialized` notification, and returns JSON tool results as both text and `structuredContent`. `GET` and `DELETE` return `405` because this bounded server does not open server-sent event streams or allocate MCP sessions.
 
-Every JSON-RPC `POST` requires a verified Supabase bearer actor. The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
+Every JSON-RPC `POST` requires a bearer actor verified from a Clerk OAuth access token (see Setup). The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
 
 The current inventory contains 42 tools. The rendered/Markdown reference derives their exact input schemas from the endpoint registry; the table below summarizes their roles:
 
@@ -165,7 +132,7 @@ Within the person's existing authorized scope, use `tanduna.threads.post_reply` 
 
 `tanduna.inbox.list` reads the current actor's saved notices, newest first: default 50, maximum 100. `state` is `ALL` (non-archived), `UNREAD`, `READ` or `ARCHIVED`; optional `category` selects one category. Mentioned subscribers receive MENTION instead of REPLY, so inspect both categories or omit that filter. Pass `nextCursor` as `cursor` with the same filters; omit it for a later latest check. The cursor is an ordering marker, not an access grant or delivery checkpoint. Reading never marks, archives or subscribes.
 
-Use a saved conversation notification's `targetUrl` to identify its root and optional focused reply for `tanduna.threads.read`. Legacy notices can have non-thread or null targets; preserve them without guessing or fetching arbitrary URLs. In-app notices do not wake inactive clients or create a background schedule. Confirm these capabilities through the connected endpoint’s actual tool list; local handler tests do not prove hosted helper/client authentication. See [conversation navigation and retry details](mcp-conversation-reads.md).
+Use a saved conversation notification's `targetUrl` to identify its root and optional focused reply for `tanduna.threads.read`. Legacy notices can have non-thread or null targets; preserve them without guessing or fetching arbitrary URLs. In-app notices do not wake inactive clients or create a background schedule. Confirm these capabilities through the connected endpoint’s actual tool list; local handler tests do not prove hosted client authentication. See [conversation navigation and retry details](mcp-conversation-reads.md).
 
 ## Public campaign story editing
 
@@ -203,9 +170,9 @@ Questions remain tied to their original task revision. Check `matchesCurrentTask
 - Successful mutation results follow the application call and central persistence hook; PostgreSQL commits remain authoritative within their transactions. An error after commit may report OUTCOME_UNKNOWN; it does not roll back the committed write.
 - If an `Origin` header is present, it must match the MCP endpoint origin.
 
-The implementation uses platform `Request`, `Response`, and JSON primitives. No MCP SDK dependency was present in the workspace, and this bounded request-response surface does not need one. Add the official SDK only if later work requires stateful sessions, SSE, OAuth middleware, resources, prompts, sampling, or task-augmented tool execution.
+The implementation uses platform `Request`, `Response`, and JSON primitives. No MCP SDK dependency was present in the workspace, and this bounded request-response surface does not need one. Add the official SDK only if later work requires stateful sessions, SSE, resources, prompts, sampling, or task-augmented tool execution.
 
-Bearer verification uses Supabase’s verified identity, a 10-second request timeout and no redirect following. It accepts no cookie fallback. An invalid identity returns 401, an account-binding conflict returns a redacted 409, and provider/network failures return a redacted 503. Tool errors use the separate structured recovery contract above. The endpoint advertises tools only; resources, prompts, sampling, resumable streams, client OAuth and task-augmented execution are not implemented by this adapter.
+Bearer verification asks Clerk's Backend API to verify the OAuth access token, then reads the Clerk user for its verified primary email. It accepts no cookie fallback. A rejected token returns 401, an account-binding conflict a redacted 409, and an unreachable or throttling Clerk a redacted 503. Tool errors use the separate structured recovery contract above. The endpoint advertises tools only; resources, prompts, sampling, resumable streams and task-augmented execution are not implemented by this adapter.
 
 ## Sources
 
@@ -215,7 +182,8 @@ Accessed 2026-09-05:
 - [MCP lifecycle and version negotiation](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle)
 - [MCP tools](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 - [MCP authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization)
-- [Supabase OAuth 2.1 Server](https://supabase.com/docs/guides/auth/oauth-server)
-- [Supabase MCP authentication](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication)
+- [RFC 9728 OAuth protected resource metadata](https://www.rfc-editor.org/rfc/rfc9728)
+- [RFC 7591 dynamic client registration](https://www.rfc-editor.org/rfc/rfc7591) and [RFC 8707 resource indicators](https://www.rfc-editor.org/rfc/rfc8707)
+- [Clerk as an OAuth identity provider](https://clerk.com/docs/guides/configure/auth-strategies/oauth/overview)
 
-Login/client references checked 2026-09-09: [Codex MCP](https://developers.openai.com/codex/mcp), [Claude Code MCP](https://code.claude.com/docs/en/mcp), [Supabase sessions](https://supabase.com/docs/guides/auth/sessions), [Supabase error codes](https://supabase.com/docs/guides/auth/debugging/error-codes).
+Login/client references checked 2026-09-09: [Codex MCP](https://developers.openai.com/codex/mcp), [Claude Code MCP](https://code.claude.com/docs/en/mcp). Commands rechecked 2026-12-08 against codex-cli 0.172.0 and Claude Code 2.1.336.
