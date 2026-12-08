@@ -111,6 +111,13 @@ describe('ordinary project overview presentation boundary', () => {
     expect(html).toContain('Pick a Ready task'); expect(html).not.toContain('href="/p/fixture/proposals/new"'); expect(element.props).not.toHaveProperty('canPropose'); expect(html).not.toContain('not-presentation@example.test');
   });
 
+  it('breaks a long repository name after the owner, never inside a word', async () => {
+    fixture.app.getProjectRepositoryConnection.mockResolvedValue({ id: 'repo', fullName: 'thepianistdirector/manyfold-lands', htmlUrl: 'https://github.com/thepianistdirector/manyfold-lands', defaultBranch: 'main', visibility: 'PUBLIC', licenseSpdx: null });
+    const html = renderToStaticMarkup(await page());
+    expect(html).toContain('thepianistdirector/<wbr/>manyfold-lands');
+    expect(html).not.toMatch(/class="[^"]*break-all[^"]*"[^>]*>thepianistdirector/);
+  });
+
   it('leaves the directory off overview while preserving presorted and ordinary People consumers', async () => {
     const members = [{ userId: 'zed', displayName: 'Zed', role: 'CONTRIBUTOR', sponsored: false }, { userId: 'asa', displayName: 'Åsa', role: 'CONTRIBUTOR', sponsored: false }];
     fixture.app.loadProjectWorkspace.mockResolvedValue({ members, channels: [] });

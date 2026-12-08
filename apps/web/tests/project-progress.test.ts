@@ -35,6 +35,14 @@ describe('published project progress presentation', () => {
     expect(html).toContain('line marks 100% of the original plan');
   });
 
+  it('names the current scope once when it is the only measure, and labels both bars when an original plan exists', () => {
+    const only = renderToStaticMarkup(createElement(ProjectProgress, { summary: { progress: { ...empty, total: 2 }, waves: { total: 1, done: 0 }, originalTaskCount: null } }));
+    expect(only.split('Current scope<').length - 1).toBe(1);
+    const both = renderToStaticMarkup(createElement(ProjectProgress, { summary: expanded }));
+    expect(both).toContain('<span>Original plan</span>');
+    expect(both).toContain('<span>Current scope</span>');
+  });
+
   it('never rounds unfinished current scope up to complete and never invents an empty denominator', () => {
     expect(progressPercent(9999, 10000)).toBe(99.9);
     expect(progressPercent(10000, 10000)).toBe(100);
