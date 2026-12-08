@@ -40,8 +40,8 @@ export default async function TreasuryPage({ params }: { params: Promise<{ proje
           }
         />
 
-        <Group id="treasury-balance-title" title="Balance" flush>
-          <div className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-y border-[var(--border-subtle)] py-5">
+        <Group id="treasury-balance-title" title="Balance">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-[var(--border-subtle)] py-5">
             <Icon name="coins" size={18} className="shrink-0 self-center text-[var(--text-muted)]" />
             <span className="text-[clamp(28px,5vw,40px)] font-medium leading-none tracking-[-0.025em] text-[var(--text-primary)]">
               {toCredits(balanceMicro)}
