@@ -253,6 +253,10 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     // The web cannot save planning requirements; the maintainer is told which agent tool does.
     expect(html).toContain('tanduna.tasks.set_requirements');
     expect(html).toContain('/guide/connect-through-mcp');
+    // The header already says Draft; the status line does not repeat it, and only the first
+    // section (Task publication) sits flush, so Objective keeps its spacing below it.
+    expect(html).not.toContain('<p class="td-row-facts"><span>Draft</span>');
+    expect(html.match(/class="td-group !mt-0"/g)?.length).toBe(1);
     expect(html).toContain(fields.goal);
     expect(html).toContain('Keep this recorded question.');
     expect(data.app.db).toEqual(before);
