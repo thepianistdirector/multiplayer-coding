@@ -137,7 +137,8 @@ export function TaskSupersessionForm({
           </p>
         ) : null}
         {message ? <p className="td-notice">{message}</p> : null}
-        {planError ? (
+        {/* The list error points at the plan list, which is hidden while the task is ineligible. */}
+        {planError && task.eligible ? (
           <p className="td-notice" role="alert">
             {planError}
           </p>

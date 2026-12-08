@@ -252,6 +252,7 @@ describe('ordinary planning task supersession form', () => {
           slug: 'fixture',
           initialTask: { ...supersessionTaskView(task, publication), eligible },
           initialPlans: { plans: [], nextCursor: null, reset: false },
+          initialPlanError: 'Published plans could not be loaded. Retry the list below.',
           actions: { submit: vi.fn(), list: vi.fn(), reload: vi.fn() },
         }),
       );
@@ -260,7 +261,11 @@ describe('ordinary planning task supersession form', () => {
     expect(ineligible).toMatch(/<div hidden="">\s*<form/);
     expect(ineligible).toContain('name="reason"');
     expect(ineligible.split('</form>')[1]).toContain('Reload saved task');
-    expect(render(true)).not.toContain('hidden=""');
+    // The list error names a control inside the hidden form, so it hides with it.
+    expect(ineligible).not.toContain('Retry the list below.');
+    const eligible = render(true);
+    expect(eligible).not.toContain('hidden=""');
+    expect(eligible).toContain('Retry the list below.');
   });
   it('shows recorded replacement reason actor UTC and preserved unreviewed instructions', () => {
     const html = renderToStaticMarkup(
