@@ -172,7 +172,7 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
   );
 }
 
-function pullStateTone(state: string): 'success' | 'danger' | 'muted' | 'info' {
+export function pullStateTone(state: string): 'success' | 'danger' | 'muted' | 'info' {
   switch (state.toUpperCase()) {
     case 'MERGED':
       return 'success';
