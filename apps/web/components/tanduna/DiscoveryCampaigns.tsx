@@ -167,21 +167,23 @@ export function ProjectScene({ scene, variant }: { scene: SceneName; variant: Sc
  * Rendered widths of a reference cover in each Explore frame, derived from
  * DiscoveryCampaigns.module.css so the browser fetches the smallest sufficient
  * candidate. Page content (the header's edges) = 1280px from 1344px, 100vw − 64px from
- * 768px, 100vw − 40px below. Every
- * frame has a 1px border each side (stage and cards), so the picture is 2px
- * narrower than its box; the stage cover also loses its 1px right border above
- * 820px. Constants round so a width is never understated.
+ * 768px, 100vw − 40px below. The constants take off 1px of frame border each
+ * side; the stage (2px) and card (1.5px) borders are wider, so those overstate
+ * by 1–2px; other-space cards have a 1px border and match exactly. The stage cover also loses its 1px right
+ * border above 820px. The column breakpoints use `not (max-width: …)` so they
+ * flip at exactly the same width as the stylesheet's max-width queries, also
+ * at fractional (zoomed) viewport widths.
  *
  * Stage: 1.08 of 2.08 columns of (content − 2px), −1px, above 820px; full width below.
- * Cards: 3 columns with 16px gaps above 1024px, 2 down to 681px, 1 below.
+ * Cards: 3 columns with 16px gaps above 1024px, 2 above 680px, 1 at or below.
  * Other spaces: same columns with 12px gaps.
  */
 const STAGE_COVER_SIZES =
-  '(min-width: 1344px) 662.58px, (min-width: 821px) calc(51.924vw - 35.26px), (min-width: 768px) calc(100vw - 66px), calc(100vw - 42px)';
+  '(min-width: 1344px) 662.58px, not (max-width: 820px) calc(51.924vw - 35.26px), (min-width: 768px) calc(100vw - 66px), calc(100vw - 42px)';
 const CARD_COVER_SIZES =
-  '(min-width: 1344px) 414px, (min-width: 1025px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), (min-width: 681px) calc(50vw - 30px), calc(100vw - 42px)';
+  '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), calc(100vw - 42px)';
 const OTHER_COVER_SIZES =
-  '(min-width: 1344px) 416.67px, (min-width: 1025px) calc(33.334vw - 31.33px), (min-width: 768px) calc(50vw - 40px), (min-width: 681px) calc(50vw - 28px), calc(100vw - 42px)';
+  '(min-width: 1344px) 416.67px, not (max-width: 1024px) calc(33.334vw - 31.33px), (min-width: 768px) calc(50vw - 40px), not (max-width: 680px) calc(50vw - 28px), calc(100vw - 42px)';
 
 /**
  * One project's cover: the saved image when the maintainers chose one, else the

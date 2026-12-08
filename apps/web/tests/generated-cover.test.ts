@@ -125,7 +125,7 @@ describe('generated cover rendering', () => {
 
   it('serves the same PNG through the image optimizer with responsive width candidates and the given sizes', () => {
     const sizes =
-      '(min-width: 1344px) 414px, (min-width: 1025px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), (min-width: 681px) calc(50vw - 30px), calc(100vw - 42px)';
+      '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), calc(100vw - 42px)';
     const html = renderToStaticMarkup(createElement(GeneratedCover, { cover: commonwild, sizes }));
     const [img] = images(html);
     expect(img).toBeDefined();
@@ -235,16 +235,16 @@ describe('generated cover call sites', () => {
     expect(stage?.attrs.fetchpriority).toBe('high');
     expect(stage?.attrs.loading).toBeUndefined();
     expect(stage?.attrs.sizes).toBe(
-      '(min-width: 1344px) 662.58px, (min-width: 821px) calc(51.924vw - 35.26px), (min-width: 768px) calc(100vw - 66px), calc(100vw - 42px)',
+      '(min-width: 1344px) 662.58px, not (max-width: 820px) calc(51.924vw - 35.26px), (min-width: 768px) calc(100vw - 66px), calc(100vw - 42px)',
     );
     expect(card?.attrs.loading).toBe('lazy');
     expect(card?.attrs.sizes).toBe(
-      '(min-width: 1344px) 414px, (min-width: 1025px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), (min-width: 681px) calc(50vw - 30px), calc(100vw - 42px)',
+      '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), calc(100vw - 42px)',
     );
     expect(other?.attrs.loading).toBe('lazy');
     // The other-spaces grid has 12px gaps where the main grid has 16px, so its columns are a little wider.
     expect(other?.attrs.sizes).toBe(
-      '(min-width: 1344px) 416.67px, (min-width: 1025px) calc(33.334vw - 31.33px), (min-width: 768px) calc(50vw - 40px), (min-width: 681px) calc(50vw - 28px), calc(100vw - 42px)',
+      '(min-width: 1344px) 416.67px, not (max-width: 1024px) calc(33.334vw - 31.33px), (min-width: 768px) calc(50vw - 40px), not (max-width: 680px) calc(50vw - 28px), calc(100vw - 42px)',
     );
     // A project without a reference image gets no optimizer request at all.
     expect(imgs.filter((img) => img.file?.includes('summer-jam'))).toEqual([]);
