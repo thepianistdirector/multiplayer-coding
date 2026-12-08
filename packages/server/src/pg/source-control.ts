@@ -9,6 +9,7 @@ import type {
 } from '../models.js';
 import {
   GITHUB_CONNECTION_TTL_MS,
+  GITHUB_REPOSITORY_CANDIDATE_TTL_MS,
   exchangeGitHubConnection,
   requireLiveGitHubConnectionAdapter,
   isPersonallyOwnedRepository,
@@ -331,7 +332,7 @@ export async function completeGitHubRepositoryConnection(
     input.signal,
   );
   const completedAt = now();
-  const expiresAt = completedAt + GITHUB_CONNECTION_TTL_MS;
+  const expiresAt = completedAt + GITHUB_REPOSITORY_CANDIDATE_TTL_MS;
   const connectionId = requiredText(state.id, 'connection id');
   const identity = await withService(ctx.servicePool, actorId, async (tx) => {
     const consumed = await tx.query(
@@ -501,7 +502,20 @@ export async function listGitHubRepositoryCandidates(
        ORDER BY full_name, installation_id`,
       [actorId, project?.id ?? null, now()],
     );
-    return latestGitHubRepositoryCandidates((result.rows as Record<string, unknown>[]).map(candidateRow));
+    const candidates = latestGitHubRepositoryCandidates((result.rows as Record<string, unknown>[]).map(candidateRow));
+    // A new project is never offered a repository that already backs a project, whichever sign-in listed it.
+    // A project's own picker keeps them, so it can reconnect its repository to refresh saved facts.
+    if (project || candidates.length === 0) return candidates;
+    // Read through the service definer, not the actor's view, so a connection the actor can no longer see
+    // (a project they have left) still counts.
+    const connected = await tx.query<{ provider_repository_id: string }>(
+      `SELECT DISTINCT connection.provider_repository_id
+       FROM unnest($1::text[]) AS candidate(id),
+            LATERAL gauntlet_repository_connections(candidate.id) AS connection`,
+      [candidates.map((candidate) => String(candidate.repositoryId))],
+    );
+    const used = new Set(connected.rows.map((row) => row.provider_repository_id));
+    return candidates.filter((candidate) => !used.has(String(candidate.repositoryId)));
   });
 }
 

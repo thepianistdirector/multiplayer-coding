@@ -6,7 +6,7 @@ import {
   githubConnectionAdapterFromEnv,
   type GitHubConnectionAdapter,
 } from '../src/source-control.js';
-import { createSeededTestApp } from './helpers/test-app.js';
+import { createSeededTestApp, ownerTestPool } from './helpers/test-app.js';
 
 import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
 
@@ -134,6 +134,42 @@ describe('repository-first project creation across storage backends', () => {
     expect(await app.listGitHubRepositoryCandidates('usr_bob')).toEqual([]);
     const created = await app.createProjectWithRepository('usr_alice', input);
     expect(await app.createProjectWithRepository('usr_alice', input)).toEqual(created);
+  });
+  it('keeps repository choices for a working session, well past the ten-minute sign-in window', async () => {
+    const { app, candidate } = await creationFixture();
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * 60 * 60 * 1_000);
+    expect((await app.listGitHubRepositoryCandidates('usr_alice')).map((item) => item.id)).toContain(candidate.id);
+  });
+  it('never offers a repository that already backs a project, even after reauthorization', async () => {
+    const { app, input } = await creationFixture();
+    await app.createProjectWithRepository('usr_alice', input);
+    expect((await app.listGitHubRepositoryCandidates('usr_alice')).map((item) => item.repositoryId)).toEqual([43]);
+    const begun = await app.beginGitHubRepositoryConnection('usr_alice', null, 'project_creation');
+    const completed = await app.completeGitHubRepositoryConnection('usr_alice', {
+      state: stateFrom(begun.authorizationUrl), code: 'after-creation-code',
+    });
+    expect(completed.candidates.map((item) => item.repositoryId)).toEqual([43]);
+    expect((await app.listGitHubRepositoryCandidates('usr_alice')).map((item) => item.repositoryId)).toEqual([43]);
+  });
+  it('still offers a project its own connected repository, so it can reconnect it', async () => {
+    const { app, input } = await creationFixture();
+    const created = await app.createProjectWithRepository('usr_alice', input);
+    const begun = await app.beginGitHubRepositoryConnection('usr_alice', created.project.slug, 'project_connection');
+    const completed = await app.completeGitHubRepositoryConnection('usr_alice', {
+      state: stateFrom(begun.authorizationUrl), code: 'reconnect-code',
+    });
+    expect(completed.candidates.map((item) => item.repositoryId)).toEqual([42]);
+    expect((await app.listGitHubRepositoryCandidates('usr_alice', created.project.slug)).map((item) => item.repositoryId)).toEqual([42]);
+  });
+  it.skipIf(process.env.TEST_PG !== '1')('keeps hiding a used repository after the owner can no longer see its project', async () => {
+    const { app, input } = await creationFixture();
+    const created = await app.createProjectWithRepository('usr_alice', input);
+    const owner = ownerTestPool()!;
+    await owner.query("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [created.project.id]);
+    await owner.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [created.project.id, 'usr_alice']);
+    const begun = await app.beginGitHubRepositoryConnection('usr_alice', null, 'project_creation');
+    await app.completeGitHubRepositoryConnection('usr_alice', { state: stateFrom(begun.authorizationUrl), code: 'after-leaving-code' });
+    expect((await app.listGitHubRepositoryCandidates('usr_alice')).map((item) => item.repositoryId)).toEqual([43]);
   });
   it('replays the same completed input after expiry without a second provider call or project', async () => {
     const { app, fake, candidate, input } = await creationFixture();
