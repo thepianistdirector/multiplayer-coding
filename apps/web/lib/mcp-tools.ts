@@ -1,7 +1,7 @@
 import { GAUNTLET_MAX_OVERRIDE, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import { projectNeedsMcpTools } from './mcp-project-needs';
-import type { AppContract, InboxQuery, MessageThreadQuery, SaveTaskPublicationDraftInput } from '@multiplayer/server';
+import type { AppContract, InboxQuery, MessageThreadQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput } from '@multiplayer/server';
 import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, PROJECT_CAMPAIGN_CONTENT_LIMITS } from '@multiplayer/server';
 import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
 
@@ -254,6 +254,9 @@ const taskFieldsSchema = objectSchema(
   ],
 );
 
+// 3 MiB of image bytes, base64-encoded (4 characters per 3 bytes), the same per-image limit as the web upload.
+const PROJECT_IMAGE_BASE64_LIMIT = Math.ceil((3 * 1024 * 1024) / 3) * 4;
+
 const tools: RegisteredTool[] = [
   {
     definition: {
@@ -435,7 +438,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.get',
       title: 'Read a Tanduna project',
-      description: 'Read one visible project with its saved campaign story, channels, members and connected GitHub repository. repository.connectionId is the value for a task\'s repositoryId (tanduna.tasks.update) and for repository.connectionId in tanduna.tasks.set_requirements; repository is null when no repository is connected.',
+      description: 'Read one visible project with its saved campaign story, channels, members, connected GitHub repository and images (position 0 is the cover shown in discovery). repository.connectionId is the value for a task\'s repositoryId (tanduna.tasks.update) and for repository.connectionId in tanduna.tasks.set_requirements; repository is null when no repository is connected.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200) }, ['projectSlug']),
       annotations: readAnnotations,
     },
@@ -444,10 +447,11 @@ const tools: RegisteredTool[] = [
       const input = record(value);
       exactKeys(input, ['projectSlug']);
       const slug = text(input.projectSlug, 'projectSlug', 200);
-      const [campaign, workspace, connection] = await Promise.all([
+      const [campaign, workspace, connection, media] = await Promise.all([
         app.getProjectCampaignContent(slug, actorId),
         app.loadProjectWorkspace(slug, actorId),
         app.getProjectRepositoryConnection(slug, actorId),
+        app.listProjectMedia(slug, actorId),
       ]);
       return {
         project: campaign.project,
@@ -463,6 +467,7 @@ const tools: RegisteredTool[] = [
               visibility: connection.visibility,
             }
           : null,
+        images: media.map(imageView),
       };
     },
   },
@@ -738,6 +743,65 @@ const tools: RegisteredTool[] = [
       exactKeys(input, ['projectSlug', 'expected', 'content']);
       const parsed = parseUpdateProjectCampaignContentInput({ expected: input.expected, content: input.content });
       return { campaign: await app.updateProjectCampaignContent(actorId, text(input.projectSlug, 'projectSlug', 200), parsed) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.projects.add_image',
+      title: 'Add an image to a project',
+      description: 'Maintainers add one image to a project they can configure: a PNG, JPEG or WebP of at most 3 MiB, sent as base64, with alt text that describes it. cover true puts it first (position 0, the cover shown in Explore and on the landing); otherwise it goes last. A project holds at most 6 images (8 MiB in total). Use illustrative images only: no real people, logos or text baked in. Read tanduna.projects.get afterwards to see the saved order.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        imageBase64: { type: 'string', description: 'The image bytes, base64-encoded (no data: prefix).', maxLength: PROJECT_IMAGE_BASE64_LIMIT },
+        contentType: { type: 'string', enum: ['image/png', 'image/jpeg', 'image/webp'] },
+        altText: { type: 'string', description: 'What the image shows, for people who cannot see it.', minLength: 1, maxLength: 300 },
+        caption: { type: 'string', description: 'Optional caption shown with the image.', maxLength: 500 },
+        cover: { type: 'boolean', description: 'true makes this the cover (first image).' },
+      }, ['projectSlug', 'imageBase64', 'contentType', 'altText']),
+      annotations: writeAnnotations(),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'imageBase64', 'contentType', 'altText', 'caption', 'cover']);
+      const slug = text(input.projectSlug, 'projectSlug', 200);
+      const contentType = enumValue(input.contentType, 'contentType', ['image/png', 'image/jpeg', 'image/webp'] as const);
+      // Length and character limits (in code points) are the media service's; the tool only requires real alt text.
+      if (typeof input.altText !== 'string' || input.altText.trim().length === 0) throw new ToolInputError('altText must describe the image');
+      if (input.caption !== undefined && typeof input.caption !== 'string') throw new ToolInputError('caption must be a string');
+      if (input.cover !== undefined && typeof input.cover !== 'boolean') throw new ToolInputError('cover must be a boolean');
+      const bytes = decodeImageBase64(input.imageBase64);
+      const current = await app.listProjectMedia(slug, actorId);
+      const staged = await app.createStagedProjectMedia(actorId, { uploadKey: crypto.randomUUID(), bytes, contentType, altText: input.altText, caption: input.caption ?? '', isReference: false });
+      const added = selection(staged);
+      const kept = current.map(selection);
+      let images: ProjectMedia[];
+      try {
+        images = await app.updateProjectMedia(actorId, slug, { expected: kept, images: input.cover === true ? [added, ...kept] : [...kept, added] });
+      } catch (error) {
+        // Do not leave the bytes in the actor's staging quota when the project refuses them.
+        await app.deleteStagedProjectMedia(actorId, staged.id).catch(() => undefined);
+        throw error;
+      }
+      return { image: imageView(images.find((image) => image.id === staged.id)!), images: images.map(imageView) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.projects.remove_image',
+      title: 'Remove an image from a project',
+      description: 'Maintainers remove one image from a project they can configure, by the id that tanduna.projects.get lists. The remaining images keep their order; the next one becomes the cover when the first is removed.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), imageId: stringSchema('Image id from tanduna.projects.get.', 300) }, ['projectSlug', 'imageId']),
+      annotations: writeAnnotations({ destructive: true, idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'imageId']);
+      const slug = text(input.projectSlug, 'projectSlug', 200);
+      const imageId = text(input.imageId, 'imageId', 300);
+      const current = (await app.listProjectMedia(slug, actorId)).map(selection);
+      if (!current.some((image) => image.id === imageId)) throw new ToolInputError('No image with that id on this project. Read tanduna.projects.get for the current ids.');
+      const images = await app.updateProjectMedia(actorId, slug, { expected: current, images: current.filter((image) => image.id !== imageId) });
+      return { images: images.map(imageView) };
     },
   },
   {
@@ -1295,6 +1359,24 @@ tools.push(...projectNeedsMcpTools);
 const byName = new Map(tools.map((tool) => [tool.definition.name, tool]));
 
 export const TANDUNA_MCP_TOOLS: readonly McpToolDefinition[] = tools.map((tool) => tool.definition);
+
+function decodeImageBase64(value: unknown): Uint8Array {
+  if (typeof value !== 'string' || value.length === 0) throw new ToolInputError('imageBase64 must be a nonempty base64 string');
+  if (value.length > PROJECT_IMAGE_BASE64_LIMIT) throw new ToolInputError('The image is larger than 3 MiB. Compress or resize it.');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value) || value.length % 4 !== 0) throw new ToolInputError('imageBase64 is not valid base64 (send the bytes only, without a data: prefix)');
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+function selection(image: ProjectMedia): ProjectMediaSelection {
+  return { id: image.id, altText: image.altText, caption: image.caption, isReference: image.isReference };
+}
+
+function imageView(image: ProjectMedia) {
+  return { id: image.id, position: image.position, altText: image.altText, caption: image.caption, contentType: image.contentType, url: `/api/v1/project-media/${encodeURIComponent(image.id)}` };
+}
 
 function success(value: object): McpToolResult {
   return {

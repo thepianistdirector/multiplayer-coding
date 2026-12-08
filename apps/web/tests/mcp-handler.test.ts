@@ -136,6 +136,8 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.repositories.candidates',
       'tanduna.projects.create',
       'tanduna.projects.update_story',
+      'tanduna.projects.add_image',
+      'tanduna.projects.remove_image',
       'tanduna.projects.join',
       'tanduna.channels.read',
       'tanduna.channels.post_message',
