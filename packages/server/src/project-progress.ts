@@ -164,9 +164,14 @@ export async function listPublicProjectCards(app: MultiplayerApp, projectIds: st
   for (const id of new Set(projectIds)) {
     const project = app.db.projects.find((item) => item.id === id);
     if (!project || !isDiscoverablePublicly(project)) continue;
-    const progress = await getProjectProgress(app, project.slug, null);
-    const first = (await app.listProjectMedia(project.slug, null))[0];
-    cards.push({ progress, cover: first?.projectId === project.id && first.position === 0 ? first : null });
+    try {
+      const progress = await getProjectProgress(app, project.slug, null);
+      const first = (await app.listProjectMedia(project.slug, null))[0];
+      cards.push({ progress, cover: first?.projectId === project.id && first.position === 0 ? first : null });
+    } catch (error) {
+      // Visibility can change between the reads; omit that card as the Postgres snapshot would.
+      if (!(error instanceof DomainError) || error.code !== 'NOT_FOUND') throw error;
+    }
   }
   return cards;
 }
