@@ -1,13 +1,15 @@
-import { DomainError } from '@multiplayer/domain';
+import { DomainError, isDiscoverablePublicly } from '@multiplayer/domain';
 import type {
   ProjectProgressBaseline,
   ConfirmProjectProgressBaselineResult,
   ProjectProgress,
   TaskProgressCounts,
   PublicationProgress,
+  PublicProjectCard,
 } from '../project-progress.js';
 import { addTaskProgress, emptyPublicationProgress } from '../project-progress.js';
-import { loadVisibleProjectBySlug } from './authz.js';
+import { loadVisibleProjectBySlug, mapProject } from './authz.js';
+import { mediaRow } from './project-media.js';
 import { withActor, type PgContext, type PoolClient, type Pool } from './client.js';
 
 /** One coherent snapshot for counts and separately bounded current task metadata. */
@@ -52,7 +54,7 @@ const currentTasks = `selected_publications AS MATERIALIZED (
   FROM selected_publications p
   CROSS JOIN LATERAL jsonb_array_elements(p.request->'snapshot'->'tasks') WITH ORDINALITY d(item,ordinality)
 ), current_tasks AS (
-  SELECT DISTINCT ON(t.id) t.id,f.publication_id,f.wave_id,t.status,t.supersession
+  SELECT DISTINCT ON(t.id) t.id,f.project_id,f.publication_id,f.wave_id,t.status,t.supersession
   FROM frozen f JOIN task_publication_entries e ON e.task_id=f.task_id AND e.project_id=f.project_id
     AND e.publication_id=f.publication_id AND e.state='PUBLISHED'
   JOIN tasks t ON t.id=e.task_id AND t.project_id=e.project_id
@@ -125,6 +127,64 @@ export function getProjectProgress(
       waves: { total: Number(row.wave_total), done: Number(row.wave_done) },
       originalBaseline: baseline.rows[0] ? mapBaseline(baseline.rows[0]) : null,
     };
+  });
+}
+
+/**
+ * Discovery cards for many projects in one anonymous snapshot: four queries in total instead of
+ * a transaction per project for progress and another for its gallery. Visibility is the anonymous
+ * rule (isDiscoverablePublicly), the same one getProjectProgress(slug, null) applies.
+ */
+export async function listPublicProjectCards(ctx: PgContext, projectIds: string[]): Promise<PublicProjectCard[]> {
+  const requested = [...new Set(projectIds)];
+  if (!requested.length) return [];
+  return withProgressSnapshot(ctx.pool, null, async (tx) => {
+    const loaded = await tx.query(
+      `SELECT * FROM projects WHERE id=ANY($1::text[]) AND visibility='PUBLIC' AND status<>'DRAFT'`,
+      [requested],
+    );
+    const projects = (loaded.rows as Record<string, unknown>[]).map(mapProject).filter(isDiscoverablePublicly);
+    if (!projects.length) return [];
+    const ids = projects.map((project) => project.id);
+    const grouped = await tx.query(
+      `WITH ${currentTasks.replace('p.project_id=$1', 'p.project_id=ANY($1::text[])')}, groups AS (
+      SELECT project_id,publication_id,wave_id,${counts} FROM current_tasks GROUP BY project_id,publication_id,wave_id
+    ) SELECT project_id,COALESCE(sum(total),0) AS total,COALESCE(sum(done),0) AS done,
+      COALESCE(sum(active),0) AS active,COALESCE(sum(blocked),0) AS blocked,COALESCE(sum(cancelled),0) AS cancelled,
+      count(*) FILTER(WHERE wave_id IS NOT NULL AND total>0) AS wave_total,
+      count(*) FILTER(WHERE wave_id IS NOT NULL AND total>0 AND done=total) AS wave_done FROM groups GROUP BY project_id`,
+      [ids, null],
+    );
+    const baselines = await tx.query(
+      'SELECT project_id,task_count,wave_count,confirmed_at FROM project_progress_baselines WHERE project_id=ANY($1::text[])',
+      [ids],
+    );
+    const covers = await tx.query(
+      `SELECT id, project_id, content_type, byte_size, alt_text, caption, is_reference, position, created_at, expires_at
+       FROM project_media WHERE project_id=ANY($1::text[]) AND position=0`,
+      [ids],
+    );
+    const progressBy = new Map((grouped.rows as Record<string, unknown>[]).map((row) => [String(row.project_id), row]));
+    const baselineBy = new Map((baselines.rows as Record<string, unknown>[]).map((row) => [String(row.project_id), row]));
+    const coverBy = new Map((covers.rows as Record<string, unknown>[]).map((row) => [String(row.project_id), row]));
+    const empty = { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0, wave_total: 0, wave_done: 0 };
+    const byId = new Map(projects.map((project) => [project.id, project]));
+    return requested.flatMap((id) => {
+      const project = byId.get(id);
+      if (!project) return [];
+      const row = progressBy.get(id) ?? empty;
+      const baseline = baselineBy.get(id);
+      const cover = coverBy.get(id);
+      return [{
+        progress: {
+          project,
+          progress: mapCounts(row),
+          waves: { total: Number(row.wave_total), done: Number(row.wave_done) },
+          originalBaseline: baseline ? mapBaseline(baseline) : null,
+        },
+        cover: cover ? mediaRow(cover) : null,
+      }];
+    });
   });
 }
 

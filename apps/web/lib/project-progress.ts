@@ -1,5 +1,5 @@
 import { DomainError } from '@multiplayer/domain';
-import type { AppContract, Project, ProjectProgress, TaskProgressCounts } from '@multiplayer/server';
+import type { AppContract, Project, ProjectMedia, ProjectProgress, TaskProgressCounts } from '@multiplayer/server';
 import type { ProgressCounts, ProgressSummary } from '../components/tanduna/ProjectProgress';
 
 /** Explicit display projection: saved provenance and backend project records stay on the server. */
@@ -13,6 +13,31 @@ export function projectProgressDisplay(value: ProjectProgress): ProgressSummary 
     waves: { total: value.waves.total, done: value.waves.done },
     originalTaskCount: value.originalBaseline?.taskCount ?? null,
   };
+}
+
+/**
+ * Public discovery cards in one backend read: anonymous progress and cover for each public
+ * project. A project that stopped being discoverable after the search gets null for both,
+ * as the per-project NOT_FOUND path did.
+ */
+export async function loadPublicDiscoveryCards(
+  app: Pick<AppContract, 'listPublicProjectCards'>,
+  projects: Pick<Project, 'id'>[],
+): Promise<{ covers: Record<string, ProjectMedia | null>; progress: Record<string, ProgressSummary | null> }> {
+  const covers: Record<string, ProjectMedia | null> = {};
+  const progress: Record<string, ProgressSummary | null> = {};
+  for (const project of projects) {
+    covers[project.id] = null;
+    progress[project.id] = null;
+  }
+  if (!projects.length) return { covers, progress };
+  for (const card of await app.listPublicProjectCards(projects.map((project) => project.id))) {
+    const id = card.progress.project.id;
+    if (!(id in progress)) throw new Error('Discovery card identity mismatch');
+    covers[id] = card.cover?.projectId === id && card.cover.position === 0 ? card.cover : null;
+    progress[id] = projectProgressDisplay(card.progress);
+  }
+  return { covers, progress };
 }
 
 /** Discovery reads every visible result with at most four scoped reads in flight. */
