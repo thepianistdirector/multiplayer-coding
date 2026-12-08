@@ -312,7 +312,7 @@ export function AppFrame({
             <DisclosureMenu
               label={<Icon name="menu" />}
               summaryAriaLabel="Menu"
-              className="td-menu ml-auto"
+              className="td-menu"
               summaryClassName="td-iconbtn"
             >
               {viewer ? <p className="td-nav-empty">Signed in as @{viewer.username}</p> : null}
