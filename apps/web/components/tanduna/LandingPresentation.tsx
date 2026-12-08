@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { AgentSetupButton } from './AgentSetupButton';
 import { ProjectScene, projectArt } from './DiscoveryCampaigns';
 import { DiscoveryProjectCover } from './DiscoveryProjectCover';
-import { SiteFrame, SiteFooter, type Viewer } from './Frame';
+import { SiteFrame, type Viewer } from './Frame';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { PlanMeter } from './PlanMeter';
@@ -300,7 +300,6 @@ export function LandingPresentation({
           </div>
         </section>
       </main>
-      <SiteFooter viewer={viewer} />
     </SiteFrame>
   );
 }

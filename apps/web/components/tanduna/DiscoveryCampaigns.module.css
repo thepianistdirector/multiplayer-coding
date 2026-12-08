@@ -42,9 +42,10 @@
 .masthead h1 {
   margin: 0;
   color: var(--text-primary);
-  font-size: clamp(22px, 2.4vw, 30px);
-  font-weight: 560;
-  letter-spacing: -0.032em;
+  font-size: clamp(30px, 3.6vw, 48px);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
   line-height: 1.08;
   text-wrap: balance;
 }
@@ -139,9 +140,10 @@
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   margin-top: 16px;
   overflow: hidden;
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
+  border: 2px solid var(--text-primary);
+  border-radius: 18px;
   background: var(--bg-surface);
+  box-shadow: 0 6px 0 var(--text-primary);
 }
 
 .stageCover {
@@ -236,9 +238,9 @@
 
 .stageBody h2 {
   margin: 0;
-  font-size: clamp(28px, 3.2vw, 40px);
-  font-weight: 600;
-  letter-spacing: -0.04em;
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
   line-height: 1.02;
 }
 
@@ -373,9 +375,9 @@
 .sectionHead h2 {
   margin: 0;
   color: var(--text-primary);
-  font-size: clamp(19px, 2vw, 24px);
-  font-weight: 560;
-  letter-spacing: -0.028em;
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1.1;
 }
 
@@ -410,14 +412,18 @@
   grid-template-rows: auto 1fr;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--text-primary);
   border-radius: 14px;
   background: var(--bg-surface);
-  transition: border-color 160ms ease;
+  box-shadow: 0 4px 0 var(--text-primary);
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .card:hover {
-  border-color: var(--text-muted);
+  transform: translateY(-3px);
+  box-shadow: 0 7px 0 var(--text-primary);
 }
 
 .cardCover {
@@ -449,9 +455,10 @@
 
 .cardBody h3 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 580;
-  letter-spacing: -0.02em;
+  font-size: 18px;
+  font-weight: 800;
+  font-stretch: 112%;
+  letter-spacing: -0.012em;
   line-height: 1.2;
 }
 
@@ -537,7 +544,7 @@
 
 .otherBody h3 {
   font-size: 15px;
-  font-weight: 560;
+  font-weight: 750;
 }
 
 .otherBody h3 a {

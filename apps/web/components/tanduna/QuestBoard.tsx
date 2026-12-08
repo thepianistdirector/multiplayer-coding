@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { SiteFooter, SiteFrame, type Viewer } from './Frame';
+import { SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
 import { plural } from './labels';
 import { QUEST_PAGE_SIZE, categoryLabel, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
@@ -102,7 +102,6 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
           </div>
         </section>
       </main>
-      <SiteFooter viewer={viewer} />
     </SiteFrame>
   );
 }
