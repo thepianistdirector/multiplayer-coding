@@ -33,13 +33,14 @@ export function contentSecurityPolicy(clerkHost: string | null = null): string {
   if (!clerkHost) return CONTENT_SECURITY_POLICY;
   const frontendApi = `https://${clerkHost}`;
   const turnstile = 'https://challenges.cloudflare.com';
-  const protect = 'https://cdn.protect.clerk.com'; // Clerk's bot protection loader
+  // Clerk's bot protection: its loader and scripts, and probes to per-instance hosts on several ports.
+  const protect = 'https://*.protect.clerk.com';
   return [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline' ${frontendApi} ${turnstile} ${protect}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://img.clerk.com",
-    `connect-src 'self' ${frontendApi}`,
+    `connect-src 'self' ${frontendApi} ${protect}:*`,
     "font-src 'self'",
     `frame-src ${turnstile}`,
     "worker-src 'self' blob:",

@@ -484,6 +484,9 @@ export async function completeSupabaseSignIn(
   },
 ): Promise<AuthSessionResult> {
   requireExternalSession(input.identity);
+  const wasPresent = app.db.users.some((item) => item.id === identityAppUserId(input.identity));
+  const user = await resolveSupabaseActor(app, input.identity);
+  // After the last await: nothing can record an end between this check and the issuance below.
   if (input.identity.provider === 'clerk') {
     const { externalSessionId, subject } = input.identity;
     const ended = app.db.externalSessionEnds.some(
@@ -494,8 +497,6 @@ export async function completeSupabaseSignIn(
     );
     if (ended) throw new DomainError('UNAUTHORIZED', 'The Clerk session has ended');
   }
-  const wasPresent = app.db.users.some((item) => item.id === identityAppUserId(input.identity));
-  const user = await resolveSupabaseActor(app, input.identity);
   const issued = issueSession(app, user.id, {
     ip: input.ip ?? null,
     userAgent: input.userAgent ?? null,

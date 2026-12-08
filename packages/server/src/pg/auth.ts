@@ -813,7 +813,13 @@ export async function completeSupabaseSignIn(
     }
     const clerk = input.identity.provider === 'clerk';
     // Before issue_session's user lock: same order as revoke_external_sessions (key, then user).
-    if (clerk) await tx.query('SELECT claim_external_session($1, $2)', ['clerk', input.identity.externalSessionId]);
+    if (clerk) {
+      await tx.query('SELECT claim_external_session($1, $2, $3)', [
+        'clerk',
+        input.identity.externalSessionId,
+        input.identity.subject,
+      ]);
+    }
     const session = await issueSessionTx(tx, resolved.user.id, {
       ip: input.ip ?? null,
       userAgent: input.userAgent ?? null,

@@ -30,7 +30,8 @@ export function configuredClerkOAuthGateway(env: NodeJS.Dict<string> = process.e
         data = await client.idPOAuthAccessToken.verify(token);
       } catch (error) {
         const status = (error as { status?: unknown }).status;
-        if ((typeof status === 'number' && status >= 400 && status < 500) || (error as Error).name === 'TokenVerificationError') {
+        // 429 is Clerk throttling us, not a bad token: let it surface as 503.
+        if ((typeof status === 'number' && status >= 400 && status < 500 && status !== 429) || (error as Error).name === 'TokenVerificationError') {
           return null;
         }
         throw error;
