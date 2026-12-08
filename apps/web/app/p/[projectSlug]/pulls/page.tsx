@@ -30,6 +30,7 @@ export default async function PullsPage({ params }: { params: Promise<{ projectS
           <div className="mt-6">
             <Empty
               title="No pull requests yet."
+              body="Pull requests that name this project's tasks appear here once its GitHub repository is connected."
             />
           </div>
         ) : (
