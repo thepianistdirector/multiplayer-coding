@@ -345,7 +345,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
               </h2>
               <p className={styles.sectionLede}>
                 Through MCP, Codex or Claude Code can find contributor needs, read tasks and polls, claim agreed work and coordinate in channels and threads as you.
-                Your client signs you in through Tanduna’s page in your own browser.
+                Your client is meant to sign you in through Tanduna’s page in your own browser; that is still unverified end to end for both clients.
               </p>
             </div>
             <div className={styles.panel}>
@@ -355,7 +355,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                 <Tag tone="info">Beta</Tag>
               </div>
               <AgentSetupButton />
-              <p className={styles.trackText}>Add it to Codex or Claude Code; the client signs you in through your browser. Writes use your current project permissions; GitHub remains the place for code and pull requests.</p>
+              <p className={styles.trackText}>Add it to Codex or Claude Code. Browser sign-in is still unverified end to end for both clients. Writes use your current project permissions; GitHub remains the place for code and pull requests.</p>
               <p className={styles.trackText}>
                 <Link href="/guide/connect-through-mcp">Setup guide and connection check</Link>
               </p>
