@@ -104,6 +104,8 @@
 .ticket {
   position: relative;
   display: grid;
+  /* One column no wider than the ticket: an implicit auto column grows to the longest unbroken fence path. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto 1fr auto auto;
   gap: 8px;
   min-width: 0;
