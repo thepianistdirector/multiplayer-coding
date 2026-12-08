@@ -3,6 +3,7 @@ import type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from
 import type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
 import type { ScopedChannelMetadata, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
 import type { ProjectProgress, ConfirmProjectProgressBaselineResult, PublicProjectCard } from './project-progress.js';
+import type { ProjectRoadmapView, UpdateProjectRoadmapInput } from './project-roadmap.js';
 import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, TaskQuestionView, TaskQuestionDecisionView, QuestionPage, QuestionPageQuery } from './task-questions.js';
 import type { ContactEmailService } from './contact-email.js';
 import type { FeedbackInput, FeedbackContext, FeedbackResult } from './feedback.js';
@@ -538,6 +539,10 @@ export interface AppContract {
    * getProjectProgress(slug, null) plus the first listProjectMedia(slug, null) image at position 0.
    */
   listPublicProjectCards(projectIds: string[]): Promise<PublicProjectCard[]>;
+  /** The project's long-term roadmap for people, readable by anyone who can view the project. */
+  getProjectRoadmap(projectSlug: string, viewerId: string | null): Promise<ProjectRoadmapView>;
+  /** Replace (or with roadmap null, remove) the roadmap. Requires project.configure; a stale expectedUpdatedAt is a CONFLICT. */
+  updateProjectRoadmap(actorId: string, projectSlug: string, input: UpdateProjectRoadmapInput): Promise<ProjectRoadmapView>;
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest): Promise<ProjectTaskPage>;
   /**
    * Open tasks of every public project, read as an anonymous visitor (drafts and private

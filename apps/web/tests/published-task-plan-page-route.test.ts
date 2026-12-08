@@ -68,6 +68,7 @@ function backend(cursors: Record<string, number>, calls: Call[], headers?: Parti
   return spyApp(
     {
       getPublicProject: async (slug: string) => ({ id: 'project-demo', name: 'Demo project', slug }),
+      getProjectRoadmap: async () => ({ roadmap: null, updatedAt: null }),
       getProjectProgress: async (slug: string) => ({ project: { id: 'project-demo', slug }, progress: { total: 1123, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 10, done: 0 }, originalBaseline: null }),
       listPublishedTaskPlanHeaders: async (): Promise<PublishedTaskPlanHeaderPage> => ({
         plans: [thousand, oneTwenty, small].map(headerOf),

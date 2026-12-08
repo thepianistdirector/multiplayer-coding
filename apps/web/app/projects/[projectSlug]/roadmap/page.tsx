@@ -6,6 +6,7 @@ import { progressBaselineDisplay } from '../../../../lib/project-progress-baseli
 import { confirmOriginalPlan } from './actions';
 import { SiteFrame } from '../../../../components/tanduna/Frame';
 import { PublishedTaskPlanPage } from '../../../../components/tanduna/PublishedTaskPlanPage';
+import { HumanRoadmap, type HumanRoadmapPlan } from '../../../../components/tanduna/HumanRoadmap';
 import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
@@ -45,10 +46,11 @@ export default async function PublishedRoadmapPage({
   const viewerId = actor?.id ?? null;
   const project = await loadOrNotFound(() => app.getPublicProject(projectSlug, viewerId));
   const raw = Array.isArray(query.cursor) ? query.cursor[0] : query.cursor;
-  const [result, projectProgress, capabilities] = await Promise.all([
+  const [result, projectProgress, capabilities, roadmap] = await Promise.all([
     loadOrNotFound(() => app.listPublishedTaskPlanHeaders(projectSlug, viewerId, raw ? { cursor: raw } : {})),
     loadOrNotFound(() => app.getProjectProgress(projectSlug, viewerId)),
     actor ? app.capabilitiesFor(actor.id, project) : Promise.resolve(null),
+    loadOrNotFound(() => app.getProjectRoadmap(projectSlug, viewerId)),
   ]);
   const listed = await Promise.all(
     result.plans.map(async (plan) => {
@@ -70,6 +72,17 @@ export default async function PublishedRoadmapPage({
     cursor: request.cursor !== null && !page.page.reset ? request.cursor : null,
   }));
   const headerCursor = raw && !result.reset ? raw : null;
+  // The plain-language wave list reads the same first task page each plan already loaded.
+  const humanPlans: HumanRoadmapPlan[] = listed.map(({ plan, page }) => ({
+    header: plan,
+    quests: page.tasks.map(({ task }) => ({
+      taskId: task.taskId,
+      waveId: 'waveId' in task ? task.waveId : null,
+      title: task.fields.title,
+      goal: task.fields.goal,
+    })),
+    more: page.page.nextCursor !== null || page.tasks.length < plan.taskCount,
+  }));
   const base = `/projects/${projectSlug}/roadmap`;
   return (
     <SiteFrame viewer={actor ? { displayName: actor.displayName, username: actor.username } : null}>
@@ -79,7 +92,10 @@ export default async function PublishedRoadmapPage({
             {project.name}
           </Link>
         </p>
-        <h1 className="text-2xl font-medium">Published task plans</h1>
+        <h1 className="text-2xl font-medium">{project.name} roadmap</h1>
+        <HumanRoadmap roadmap={roadmap.roadmap} plans={humanPlans} projectSlug={projectSlug} />
+        <details className="space-y-4 border-t border-[var(--border-subtle)] pt-6" open={Boolean(raw) || Object.keys(query).some((key) => key.startsWith('taskCursor.'))}>
+        <summary className="cursor-pointer text-lg font-medium">Published task plans</summary>
         <p>Each approved poll has its own frozen waves and task order.</p>
         <ProjectProgress summary={projectProgressDisplay(projectProgress)} />
         <ProjectProgressBaseline
@@ -148,6 +164,7 @@ export default async function PublishedRoadmapPage({
             ) : null}
           </nav>
         ) : null}
+        </details>
       </main>
     </SiteFrame>
   );

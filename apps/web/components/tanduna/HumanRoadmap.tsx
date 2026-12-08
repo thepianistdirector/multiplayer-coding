@@ -1,0 +1,157 @@
+import Link from 'next/link';
+import type { ProjectRoadmap, ProjectRoadmapQuarterStatus, PublishedTaskPlanHeader } from '@multiplayer/server';
+
+/** One published plan's quests, as plain lines grouped by wave. */
+export interface HumanRoadmapPlan {
+  header: PublishedTaskPlanHeader;
+  quests: { taskId: string; waveId: string | null; title: string; goal: string }[];
+  /** More quests exist than the first page shows. */
+  more: boolean;
+}
+
+const STATUS_LABEL: Record<ProjectRoadmapQuarterStatus, string> = {
+  done: 'Done',
+  now: 'Now',
+  next: 'Next',
+  later: 'Later',
+};
+
+/** The first sentence of a goal, kept to one readable line. */
+export function questLine(goal: string): string {
+  const flat = goal.replace(/\s+/g, ' ').trim();
+  const sentence = /^(.+?[.!?])(\s|$)/u.exec(flat)?.[1] ?? flat;
+  const chars = [...sentence];
+  return chars.length > 200 ? `${chars.slice(0, 199).join('').trimEnd()}…` : sentence;
+}
+
+function Goals({ goals }: { goals: string[] }) {
+  if (!goals.length) return null;
+  return (
+    <ul className="list-disc space-y-1 pl-5">
+      {goals.map((goal, index) => (
+        <li key={index}>{goal}</li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The roadmap a person reads first: vision, long-term horizons, quarters, then the published
+ * waves with one line per quest. Everything here is saved project content; nothing is inferred.
+ */
+export function HumanRoadmap({
+  roadmap,
+  plans,
+  projectSlug,
+}: {
+  roadmap: ProjectRoadmap | null;
+  plans: HumanRoadmapPlan[];
+  projectSlug: string;
+}) {
+  const waves = plans.flatMap(({ header, quests, more }) => {
+    const groups = header.waves.map((wave) => ({
+      key: `${header.id}:${wave.id}`,
+      name: wave.name,
+      done: wave.progress.done,
+      total: wave.progress.total,
+      quests: quests.filter((quest) => quest.waveId === wave.id),
+      more,
+    }));
+    const loose = quests.filter((quest) => quest.waveId === null || !header.waves.some((wave) => wave.id === quest.waveId));
+    if (loose.length)
+      groups.push({
+        key: `${header.id}:unassigned`,
+        name: header.waves.length ? 'More quests' : header.title,
+        done: header.unassignedProgress.done,
+        total: header.unassignedProgress.total,
+        quests: loose,
+        more,
+      });
+    return groups;
+  });
+  return (
+    <div className="space-y-8">
+      {roadmap ? (
+        <>
+          <section aria-labelledby="roadmap-vision" className="space-y-2">
+            <h2 id="roadmap-vision" className="text-lg font-medium">
+              Vision
+            </h2>
+            <p className="max-w-prose whitespace-pre-line">{roadmap.vision}</p>
+          </section>
+          {roadmap.horizons.length ? (
+            <section aria-labelledby="roadmap-horizons" className="space-y-3">
+              <h2 id="roadmap-horizons" className="text-lg font-medium">
+                Long-term goals
+              </h2>
+              <ol className="grid gap-4 sm:grid-cols-2">
+                {roadmap.horizons.map((horizon, index) => (
+                  <li key={index} className="min-w-0 space-y-2 rounded border border-[var(--border-subtle)] p-4">
+                    <h3 className="font-medium">{horizon.label}</h3>
+                    <p>{horizon.summary}</p>
+                    <Goals goals={horizon.goals} />
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+          {roadmap.quarters.length ? (
+            <section aria-labelledby="roadmap-quarters" className="space-y-3">
+              <h2 id="roadmap-quarters" className="text-lg font-medium">
+                Quarter by quarter
+              </h2>
+              <ol className="space-y-4">
+                {roadmap.quarters.map((quarter, index) => (
+                  <li key={index} className="min-w-0 space-y-1 border-l-2 border-[var(--border-subtle)] pl-4">
+                    <h3 className="font-medium">
+                      {quarter.label} <span className="td-muted text-sm">· {STATUS_LABEL[quarter.status]}</span>
+                    </h3>
+                    <p className="font-medium">{quarter.theme}</p>
+                    {quarter.summary ? <p>{quarter.summary}</p> : null}
+                    <Goals goals={quarter.goals} />
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+        </>
+      ) : (
+        <p className="td-notice">This project has not published its long-term roadmap yet.</p>
+      )}
+      <section aria-labelledby="roadmap-waves" className="space-y-3">
+        <h2 id="roadmap-waves" className="text-lg font-medium">
+          Next waves
+        </h2>
+        {waves.length ? (
+          <ol className="space-y-5">
+            {waves.map((wave) => (
+              <li key={wave.key} className="min-w-0 space-y-2">
+                <h3 className="font-medium break-words">
+                  {wave.name}{' '}
+                  <span className="td-muted text-sm">
+                    · {wave.done} of {wave.total} done
+                  </span>
+                </h3>
+                <ul className="space-y-1">
+                  {wave.quests.map((quest) => (
+                    <li key={quest.taskId} className="min-w-0 break-words">
+                      <Link className="td-link" href={`/p/${projectSlug}/tasks/${quest.taskId}`} prefetch={false}>
+                        {quest.title}
+                      </Link>
+                      {quest.goal ? <span className="td-muted"> — {questLine(quest.goal)}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+                {wave.more && wave.quests.length < wave.total ? (
+                  <p className="td-muted text-sm">More quests in this wave are listed in the full plan below.</p>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="td-notice">No quests have been published yet.</p>
+        )}
+      </section>
+    </div>
+  );
+}
