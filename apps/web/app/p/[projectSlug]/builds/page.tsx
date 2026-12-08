@@ -1,4 +1,8 @@
 import Link from 'next/link';
+import { Empty } from '../../../../components/tanduna/Empty';
+import { Bar, ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
+import { StatusTag } from '../../../../components/tanduna/Tag';
+import { plural } from '../../../../components/tanduna/labels';
 import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
@@ -8,23 +12,37 @@ export default async function BuildsPage({ params }: { params: Promise<{ project
   const { projectSlug } = await params;
   const user = await currentActor();
   const app = await getApp();
-  const { slots, activeCount, max } = await loadOrNotFound(() =>
+  const { project, slots, activeCount, max } = await loadOrNotFound(() =>
     listProjectBuildSlots(app, projectSlug, user?.id ?? null),
   );
   return (
-    <main className="p-6">
-      <h1 className="text-xl font-semibold">Build Slots</h1>
-      <p className="text-[var(--text-secondary)]">
-        {activeCount} of {max} active Build Slots.
-      </p>
-      <ul className="mt-4 divide-y divide-[var(--border-subtle)] rounded-panel border border-[var(--border-subtle)]">
-        {slots.map((slot) => (
-          <li key={slot.id} className="flex items-center justify-between px-4 py-3">
-            <Link href={`/p/${projectSlug}/builds/${slot.id}`}>{slot.title}</Link>
-            <span className="text-xs text-[var(--text-muted)]">{slot.status}</span>
-          </li>
-        ))}
-      </ul>
-    </main>
+    <>
+      <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Build Slots' }]} />
+      <main className="td-content td-content-wide">
+        <ContentTitle title="Build Slots" sub={`${activeCount} of ${max} active`} />
+        {slots.length > 0 ? (
+          <Group id="build-slots-title" title="Slots" count={plural(slots.length, 'slot')}>
+            <ul className="td-list">
+              {slots.map((slot) => (
+                <li key={slot.id} className="td-row">
+                  <div className="td-row-main">
+                    <Link href={`/p/${project.slug}/builds/${slot.id}`} className="td-row-title">
+                      {slot.title}
+                    </Link>
+                  </div>
+                  <div className="td-row-meta">
+                    <StatusTag kind="slot" status={slot.status} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Group>
+        ) : (
+          <div className="mt-6">
+            <Empty title="No Build Slots yet." />
+          </div>
+        )}
+      </main>
+    </>
   );
 }
