@@ -106,6 +106,8 @@ export interface Session {
   reauthenticatedAt: number | null;
   ip: string | null;
   userAgent: string | null;
+  /** File backend only: the provider session this one came from (Postgres: external_session_links). */
+  externalSession?: { provider: 'clerk'; id: string };
 }
 
 export interface RefreshTokenRecord {

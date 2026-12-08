@@ -29,3 +29,4 @@ export {
   type SupabaseSignUpResult,
   type SupabaseVerifiedIdentity,
 } from './supabase-provider.js';
+export { clerkAppUserId, clerkVerifiedIdentity, isClerkSessionId } from './clerk-provider.js';

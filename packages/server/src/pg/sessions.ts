@@ -4,6 +4,7 @@ import {
   REFRESH_TTL_MS,
   SESSION_TTL_MS,
 } from '../auth/constants.js';
+import { externalRevocationTarget } from '../auth/clerk-provider.js';
 import { reauthRequiredError } from '../auth/errors.js';
 import { hashToken, randomToken } from '../auth/tokens.js';
 import { createId, now } from '../ids.js';
@@ -274,6 +275,20 @@ export async function revokeSession(
       if (isRecentReauthDenied(error)) throw reauthRequiredError();
       throw error;
     }
+  });
+}
+
+export async function revokeExternalSessions(
+  ctx: PgContext,
+  input: { provider: 'clerk'; externalSessionId?: string; userSubject?: string },
+): Promise<number> {
+  const target = externalRevocationTarget(input);
+  return withService(ctx.servicePool, null, async (tx) => {
+    const result = await tx.query<{ revoked: number }>(
+      'SELECT revoke_external_sessions($1, $2, $3) AS revoked',
+      ['clerk', target.externalSessionId, target.userId],
+    );
+    return Number(result.rows[0]?.revoked ?? 0);
   });
 }
 

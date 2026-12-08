@@ -14,6 +14,8 @@
     "cf:preview": "opennextjs-cloudflare build && wrangler dev"
   },
   "dependencies": {
+    "@clerk/backend": "3.31.4",
+    "@clerk/clerk-react": "5.61.12",
     "@multiplayer/config": "workspace:*",
     "@multiplayer/domain": "workspace:*",
     "@multiplayer/i18n": "workspace:*",
@@ -23,7 +25,8 @@
     "next": "15.5.29",
     "pg": "8.23.0",
     "react": "19.1.1",
-    "react-dom": "19.1.1"
+    "react-dom": "19.1.1",
+    "svix": "2.11.0"
   },
   "devDependencies": {
     "@multiplayer/eslint-config": "workspace:*",

@@ -52,7 +52,8 @@ import {
   normalizeGitHubOAuthIdentity,
   type GitHubOAuthIdentity,
 } from './providers.js';
-import { supabaseAppUserId, type SupabaseVerifiedIdentity } from './supabase-provider.js';
+import { type SupabaseVerifiedIdentity } from './supabase-provider.js';
+import { externalRevocationTarget, identityAppUserId, pendingUsernameSuffix } from './clerk-provider.js';
 
 let unknownUserPasswordHash: string | undefined;
 
@@ -272,8 +273,7 @@ function createUnclaimedUser(
   input: { email: string; displayName: string; id?: string; emailVerifiedAt?: number | null },
 ): StoredUser {
   const id = input.id ?? createId('usr');
-  const suffix = id.replace(/^usr_/, '').slice(-12);
-  const username = `pending-${suffix}`;
+  const username = `pending-${pendingUsernameSuffix(id)}`;
   const createdAt = now();
   const user: StoredUser = {
     id,
@@ -483,12 +483,15 @@ export async function completeSupabaseSignIn(
     passwordRecovery?: true;
   },
 ): Promise<AuthSessionResult> {
-  const wasPresent = app.db.users.some((item) => item.id === supabaseAppUserId(input.identity.subject));
+  const wasPresent = app.db.users.some((item) => item.id === identityAppUserId(input.identity));
   const user = await resolveSupabaseActor(app, input.identity);
   const issued = issueSession(app, user.id, {
     ip: input.ip ?? null,
     userAgent: input.userAgent ?? null,
   });
+  if (input.identity.provider === 'clerk') {
+    issued.session.externalSession = { provider: 'clerk', id: input.identity.externalSessionId! };
+  }
   if (input.passwordRecovery === true) {
     // No await between creating the replacement and retiring every previous family.
     // Invalid identities fail before this point and leave existing sessions intact.
@@ -512,7 +515,7 @@ export async function resolveSupabaseActor(
   app: MultiplayerApp,
   identity: SupabaseVerifiedIdentity,
 ): Promise<User> {
-  const userId = supabaseAppUserId(identity.subject);
+  const userId = identityAppUserId(identity);
   const email = normalizeEmail(identity.email);
   if (!isTransportSafeEmail(email) || !Number.isFinite(identity.verifiedAt)) {
     throw new DomainError('UNAUTHORIZED', 'Email confirmation is required');
@@ -1047,6 +1050,24 @@ export async function revokeSession(
     await requireRecentReauth(app, sessionToken);
   }
   revokeSessionFamily(app, target);
+}
+
+export async function revokeExternalSessions(
+  app: MultiplayerApp,
+  input: { provider: 'clerk'; externalSessionId?: string; userSubject?: string },
+): Promise<number> {
+  const target = externalRevocationTarget(input);
+  const at = now();
+  let revoked = 0;
+  for (const session of app.db.sessions) {
+    const matches = target.userId != null
+      ? session.userId === target.userId
+      : session.externalSession?.provider === 'clerk' && session.externalSession.id === target.externalSessionId;
+    if (!matches) continue;
+    if (session.revokedAt == null) revoked += 1;
+    revokeSessionFamily(app, session, session.revokedAt ?? at);
+  }
+  return revoked;
 }
 
 export async function revokeOtherSessions(

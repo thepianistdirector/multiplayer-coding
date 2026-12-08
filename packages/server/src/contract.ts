@@ -309,6 +309,11 @@ export interface AppContract {
   listSessions(sessionToken: string): Promise<SessionSummary[]>;
   revokeSession(sessionToken: string, sessionId: string): Promise<void>;
   revokeOtherSessions(sessionToken: string): Promise<{ revoked: number }>;
+  /**
+   * Trusted caller only (a verified provider webhook): ends the app sessions backed by one Clerk
+   * session, or every app session of one Clerk user. Exactly one target. Returns how many it ended.
+   */
+  revokeExternalSessions(input: { provider: 'clerk'; externalSessionId?: string; userSubject?: string }): Promise<number>;
   signOut(sessionToken: string): Promise<void>;
   refreshSession(refreshToken: string): Promise<{ token: string; refreshToken: string; user: User }>;
   reauthenticate(sessionToken: string, password: string): Promise<void>;

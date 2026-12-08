@@ -39,7 +39,8 @@ import type { PgContext, PoolClient } from './client.js';
 import { withActor, withService } from './client.js';
 import { grantPersonalFree } from './personal-plan.js';
 import { issueSessionTx } from './sessions.js';
-import { supabaseAppUserId, type SupabaseVerifiedIdentity } from '../auth/supabase-provider.js';
+import { type SupabaseVerifiedIdentity } from '../auth/supabase-provider.js';
+import { identityAppUserId, pendingUsernameSuffix } from '../auth/clerk-provider.js';
 
 
 type AuthPurpose = 'sign_in' | 'reauth' | 'verify';
@@ -306,12 +307,11 @@ async function linkOAuthIdentityTx(
 
 function newUnclaimedUser(input: { email: string; displayName: string; id?: string }): StoredUser {
   const id = input.id ?? createId('usr');
-  const suffix = id.replace(/^usr_/, '').slice(-12);
   const createdAt = now();
   return {
     id,
     email: input.email,
-    username: `pending-${suffix}`,
+    username: `pending-${pendingUsernameSuffix(id)}`,
     displayName: input.displayName,
     passwordHash: hashPassword(randomToken('pw')),
     bio: `${input.displayName} on MULTIPLAYER`,
@@ -743,7 +743,7 @@ async function resolveSupabaseIdentity(
   ctx: PgContext,
   identity: SupabaseVerifiedIdentity,
 ): Promise<{ user: User; isNewUser: boolean; decidedAt: number }> {
-  const userId = supabaseAppUserId(identity.subject);
+  const userId = identityAppUserId(identity);
   const email = normalizeEmail(identity.email);
   if (!isTransportSafeEmail(email) || !Number.isFinite(identity.verifiedAt)) {
     throw new DomainError('UNAUTHORIZED', 'Email confirmation is required');
@@ -810,10 +810,18 @@ export async function completeSupabaseSignIn(
     if (input.passwordRecovery === true) {
       await tx.query('SELECT invalidate_sessions_after_password_recovery($1)', [resolved.user.id]);
     }
-    return issueSessionTx(tx, resolved.user.id, {
+    const session = await issueSessionTx(tx, resolved.user.id, {
       ip: input.ip ?? null,
       userAgent: input.userAgent ?? null,
     }, resolved.decidedAt);
+    if (input.identity.provider === 'clerk') {
+      await tx.query('SELECT link_external_session($1, $2, $3)', [
+        session.session.id,
+        'clerk',
+        input.identity.externalSessionId,
+      ]);
+    }
+    return session;
   });
   return {
     token: issued.token,
