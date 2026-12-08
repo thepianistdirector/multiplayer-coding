@@ -44,6 +44,7 @@ export default tseslint.config(
       '**/playwright-report/**',
       '**/.turbo/**',
       '**/.wrangler/**',
+      '**/.open-next/**',
       '**/*.tsbuildinfo',
       'pnpm-lock.yaml',
       '**/next-env.d.ts',

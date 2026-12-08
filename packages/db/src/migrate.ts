@@ -3,10 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Pool } from 'pg';
 
-const MIGRATIONS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../migrations');
-
+// Resolved on first use, not at import: bundles that never migrate (Cloudflare Workers) may have no file URL.
 export function migrationsDir(): string {
-  return MIGRATIONS_DIR;
+  return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../migrations');
 }
 
 export async function migrate(pool: Pool): Promise<void> {
@@ -17,7 +16,7 @@ export async function migrate(pool: Pool): Promise<void> {
     )
   `);
 
-  const files = (await readdir(MIGRATIONS_DIR))
+  const files = (await readdir(migrationsDir()))
     .filter((name) => name.endsWith('.sql'))
     .sort((a, b) => a.localeCompare(b));
 
@@ -25,7 +24,7 @@ export async function migrate(pool: Pool): Promise<void> {
     const applied = await pool.query('SELECT 1 FROM _migrations WHERE id = $1', [file]);
     if ((applied.rowCount ?? 0) > 0) continue;
 
-    const sql = await readFile(path.join(MIGRATIONS_DIR, file), 'utf8');
+    const sql = await readFile(path.join(migrationsDir(), file), 'utf8');
     const client = await pool.connect();
     try {
       await client.query('BEGIN');

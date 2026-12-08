@@ -122,6 +122,23 @@ describe('assertProductionConfig', () => {
     );
   });
 
+  it('accepts Cloudflare Hyperdrive bindings in place of DATABASE_URL in production', () => {
+    const env = {
+      ...productionSecrets,
+      AUTH_MODE: 'supabase',
+      NEXT_PUBLIC_SUPABASE_URL: 'https://auth.example',
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'publishable',
+      PERSISTENCE_MODE: 'postgres',
+      DATABASE_HYPERDRIVE: '1',
+    };
+    delete (env as { DATABASE_URL?: string }).DATABASE_URL;
+    expect(() => assertProductionConfig(loadConfig(env), env)).not.toThrow();
+    const files = { ...env, PERSISTENCE_MODE: 'file' };
+    expect(() => assertProductionConfig(loadConfig(files), files)).toThrow(
+      /Production requires PERSISTENCE_MODE=postgres/,
+    );
+  });
+
   it('selects postgres when DATABASE_URL is set and PERSISTENCE_MODE is unset', () => {
     expect(
       loadConfig({ DATABASE_URL: 'postgres://postgres:postgres@localhost:54322/multiplayer' })

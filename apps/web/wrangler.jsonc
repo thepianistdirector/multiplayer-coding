@@ -1,0 +1,34 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Tanduna on Cloudflare Workers through OpenNext (issue #44). Secrets are set with `wrangler secret put`,
+  // never here. Hyperdrive ids come from `wrangler hyperdrive create`; one config per database role.
+  "name": "tanduna-staging",
+  "main": "worker.ts",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "images": { "binding": "IMAGES" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "tanduna-staging" }],
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "APP_ENV": "staging",
+    "PERSISTENCE_MODE": "postgres",
+    "DATABASE_HYPERDRIVE": "1",
+    "DATABASE_POOL_PROFILE": "edge",
+    "DATABASE_MIGRATIONS_MODE": "external",
+    "TRUSTED_PROXY": "cloudflare",
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE_APP",
+      "id": "48c8e792bcf1447097207bb6157490c9",
+      "localConnectionString": "postgres://app_user:app_user@127.0.0.1:55432/tanduna_cf_local",
+    },
+    {
+      "binding": "HYPERDRIVE_SERVICE",
+      "id": "5bde9c1e632748019ad5a8ffbd53cc0b",
+      "localConnectionString": "postgres://app_service:app_service@127.0.0.1:55432/tanduna_cf_local",
+    },
+  ],
+}

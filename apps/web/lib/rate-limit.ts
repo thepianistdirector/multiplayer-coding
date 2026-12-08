@@ -40,6 +40,9 @@ export function resetRateLimitForTests(): void {
  * additionally keeps a per-email bucket that is independent of the IP.
  */
 export function clientIp(request: Request): string {
+  // Cloudflare's edge sets cf-connecting-ip itself and overwrites any client-sent value,
+  // while it appends to a client-sent X-Forwarded-For, so only that header is trusted there.
+  if (process.env.TRUSTED_PROXY === 'cloudflare') return request.headers.get('cf-connecting-ip')?.trim() || 'direct';
   if (trustedProxy()) {
     const forwarded = request.headers.get('x-forwarded-for');
     if (forwarded) {

@@ -8,6 +8,9 @@ const nextConfig: NextConfig = {
     };
     return config;
   },
+  // pg picks its socket by export condition (pg-cloudflare's `workerd` build on Cloudflare Workers);
+  // left to Node resolution, so the Workers bundler resolves it, not webpack's Node build.
+  serverExternalPackages: ['pg', 'pg-cloudflare'],
   transpilePackages: [
     '@multiplayer/server',
     '@multiplayer/domain',

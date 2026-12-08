@@ -209,7 +209,11 @@ export function assertProductionConfig(config: AppConfig, env: NodeJS.Dict<strin
   if (config.localSessionSecret.startsWith('dev-')) {
     throw new Error('LOCAL_SESSION_SECRET must be rotated for production');
   }
-  if (config.persistenceMode !== 'postgres' || !env.DATABASE_URL) {
+  // On Cloudflare Workers the connection strings come from Hyperdrive bindings at request time.
+  if (
+    config.persistenceMode !== 'postgres' ||
+    (!env.DATABASE_URL && env.DATABASE_HYPERDRIVE !== '1')
+  ) {
     throw new Error('Production requires PERSISTENCE_MODE=postgres and DATABASE_URL');
   }
   // A no-op transport cannot be treated as successful in production. Until a

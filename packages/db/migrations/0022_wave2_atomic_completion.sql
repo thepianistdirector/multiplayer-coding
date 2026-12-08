@@ -148,4 +148,6 @@ CREATE TRIGGER users_guard_trusted_columns_trg
 -- public. Every table since has needed an explicit REVOKE to be safe, and a reviewer
 -- pointed out this is how the refresh_tokens hole was born: the table arrived with UPDATE
 -- nobody chose to give it. Removing the default does not change any existing grant.
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES FROM app_user;
+-- CURRENT_USER is the role that ran 0002 (named postgres locally, not on managed hosts such as Neon);
+-- databases that already applied this file are unaffected by the wording change.
+ALTER DEFAULT PRIVILEGES FOR ROLE CURRENT_USER IN SCHEMA public REVOKE ALL ON TABLES FROM app_user;

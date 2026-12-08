@@ -197,3 +197,10 @@ test('sign-in keeps the browser origin when the framework normalizes the request
   expect(new URL(response.headers.get('location')!, browserOrigin).origin).toBe(browserOrigin);
   expect(response.headers.get('set-cookie')).toContain(`${SESSION_COOKIE}=`);
 });
+
+test('behind Cloudflare the client IP is the edge-set cf-connecting-ip, never a client-sent X-Forwarded-For', () => {
+  process.env.TRUSTED_PROXY = 'cloudflare';
+  const request = (headers: Record<string, string>) => new Request('http://localhost:3000/api', { headers });
+  expect(clientIp(request({ 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '10.0.0.1' }))).toBe('203.0.113.7');
+  expect(clientIp(request({ 'x-forwarded-for': '10.0.0.1', 'x-real-ip': '10.0.0.2' }))).toBe('direct');
+});
