@@ -1,5 +1,6 @@
 import { DomainError } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
+import type { Project } from './models.js';
 import { now } from './ids.js';
 
 /**
@@ -72,9 +73,13 @@ function object(value: unknown, name: string, keys: readonly string[]): Record<s
   return record;
 }
 
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 /** Text with visible content and at most `max` characters, counted in code points. */
 function text(value: unknown, name: string, max: number, required = true): string {
   if (typeof value !== 'string') invalid(`${name} must be a string`);
+  // PostgreSQL jsonb cannot store NUL or an unpaired surrogate; refuse them on both backends.
+  if (value.includes('\u0000') || LONE_SURROGATE.test(value)) invalid(`${name} contains characters that cannot be stored`);
   if (required && !/\S/u.test(value)) invalid(`${name} must not be blank`);
   if ([...value].length > max) invalid(`${name} must be at most ${max} characters`);
   return value;
@@ -137,8 +142,17 @@ export function storedProjectRoadmap(value: unknown): ProjectRoadmap | null {
   }
 }
 
+/** Match project_roadmaps SELECT (can_read_project_content), narrower than project-row visibility. */
+function canReadContent(app: MultiplayerApp, project: Project, viewerId: string | null): boolean {
+  return (
+    (project.visibility === 'PUBLIC' && project.status !== 'DRAFT') ||
+    app.db.projectMembers.some((member) => member.projectId === project.id && member.userId === viewerId)
+  );
+}
+
 export async function getProjectRoadmap(app: MultiplayerApp, slug: string, viewerId: string | null): Promise<ProjectRoadmapView> {
   const project = await app.getProjectBySlug(slug, viewerId);
+  if (!canReadContent(app, project, viewerId)) return { roadmap: null, updatedAt: null };
   const row = app.db.projectRoadmaps.find((item) => item.projectId === project.id);
   return row ? { roadmap: structuredClone(row.roadmap), updatedAt: row.updatedAt } : { roadmap: null, updatedAt: null };
 }
@@ -152,6 +166,7 @@ export async function updateProjectRoadmap(
   const { expectedUpdatedAt, roadmap } = parseUpdateProjectRoadmapInput(input);
   const project = await app.getProjectBySlug(slug, actorId);
   await app.requireCap(actorId, project, 'project.configure');
+  if (!canReadContent(app, project, actorId)) throw new DomainError('NOT_FOUND', 'Project not found');
   const index = app.db.projectRoadmaps.findIndex((item) => item.projectId === project.id);
   const current = index === -1 ? null : app.db.projectRoadmaps[index]!;
   if ((current?.updatedAt ?? null) !== expectedUpdatedAt) {

@@ -14,8 +14,9 @@ export async function getProjectRoadmap(ctx: PgContext, slug: string, viewerId: 
     const project = await loadVisibleProjectBySlug(tx, slug, viewerId);
     const result = await tx.query('SELECT roadmap, updated_at FROM project_roadmaps WHERE project_id = $1', [project.id]);
     const row = result.rows[0] as { roadmap: unknown; updated_at: unknown } | undefined;
-    const roadmap = row ? storedProjectRoadmap(row.roadmap) : null;
-    return roadmap ? { roadmap, updatedAt: Number(row!.updated_at) } : { roadmap: null, updatedAt: null };
+    if (!row) return { roadmap: null, updatedAt: null };
+    // A stored value the parser refuses reads as no roadmap but keeps its token, so it can be replaced.
+    return { roadmap: storedProjectRoadmap(row.roadmap), updatedAt: Number(row.updated_at) };
   });
 }
 

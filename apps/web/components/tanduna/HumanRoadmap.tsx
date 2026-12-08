@@ -4,9 +4,8 @@ import type { ProjectRoadmap, ProjectRoadmapQuarterStatus, PublishedTaskPlanHead
 /** One published plan's quests, as plain lines grouped by wave. */
 export interface HumanRoadmapPlan {
   header: PublishedTaskPlanHeader;
+  /** The plan's first task page, in roadmap order; empty when the page shown below is a later one. */
   quests: { taskId: string; waveId: string | null; title: string; goal: string }[];
-  /** More quests exist than the first page shows. */
-  more: boolean;
 }
 
 const STATUS_LABEL: Record<ProjectRoadmapQuarterStatus, string> = {
@@ -48,26 +47,25 @@ export function HumanRoadmap({
   plans: HumanRoadmapPlan[];
   projectSlug: string;
 }) {
-  const waves = plans.flatMap(({ header, quests, more }) => {
-    const groups = header.waves.map((wave) => ({
+  const groups = plans.map(({ header, quests }) => {
+    const waves = header.waves.map((wave) => ({
       key: `${header.id}:${wave.id}`,
       name: wave.name,
       done: wave.progress.done,
       total: wave.progress.total,
       quests: quests.filter((quest) => quest.waveId === wave.id),
-      more,
     }));
     const loose = quests.filter((quest) => quest.waveId === null || !header.waves.some((wave) => wave.id === quest.waveId));
-    if (loose.length)
-      groups.push({
+    if (loose.length || header.unassignedProgress.total > 0)
+      waves.push({
         key: `${header.id}:unassigned`,
         name: header.waves.length ? 'More quests' : header.title,
         done: header.unassignedProgress.done,
         total: header.unassignedProgress.total,
         quests: loose,
-        more,
       });
-    return groups;
+    // Frozen count: cancelled quests stay in the plan, so compare against taskCount, not progress.
+    return { key: header.id, waves, hidden: Math.max(0, header.taskCount - quests.length) };
   });
   return (
     <div className="space-y-8">
@@ -122,9 +120,10 @@ export function HumanRoadmap({
         <h2 id="roadmap-waves" className="text-lg font-medium">
           Next waves
         </h2>
-        {waves.length ? (
+        {groups.some((group) => group.waves.length || group.hidden) ? (
           <ol className="space-y-5">
-            {waves.map((wave) => (
+            {groups.flatMap((group) => [
+              ...group.waves.map((wave) => (
               <li key={wave.key} className="min-w-0 space-y-2">
                 <h3 className="font-medium break-words">
                   {wave.name}{' '}
@@ -142,11 +141,16 @@ export function HumanRoadmap({
                     </li>
                   ))}
                 </ul>
-                {wave.more && wave.quests.length < wave.total ? (
-                  <p className="td-muted text-sm">More quests in this wave are listed in the full plan below.</p>
-                ) : null}
               </li>
-            ))}
+              )),
+              ...(group.hidden
+                ? [
+                    <li key={`${group.key}:hidden`} className="td-muted text-sm">
+                      {group.hidden} more {group.hidden === 1 ? 'quest is' : 'quests are'} listed in the full plan below.
+                    </li>,
+                  ]
+                : []),
+            ])}
           </ol>
         ) : (
           <p className="td-notice">No quests have been published yet.</p>

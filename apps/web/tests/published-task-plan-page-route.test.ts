@@ -170,6 +170,7 @@ test('the route reads headers once and one bounded page per listed plan, with th
   assert.ok(fold > 0, 'the technical plans are folded below the human roadmap');
   for (const link of anchors(html.slice(0, fold)))
     assert.equal(link.prefetch, link.href.startsWith('/p/demo/tasks/') ? 'false' : 'default', `${link.text} (${link.href}) human roadmap prefetch`);
+  assert.ok(!html.slice(0, fold).includes('Frozen title 51'), 'a plan paged in the technical list adds no later quests to the human list');
   const links = anchors(html.slice(fold));
   const byText = (text: string) => links.filter((link) => link.text === text);
   assert.deepEqual(

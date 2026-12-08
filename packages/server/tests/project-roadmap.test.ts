@@ -60,6 +60,28 @@ describe('project roadmap', () => {
     expect((await app.getProjectRoadmap(hidden.slug, 'owner')).roadmap).toEqual(roadmap);
   });
 
+  it('hides a private roadmap from a pending invitee until they join', async () => {
+    const hidden = await app.createSeedProject('owner', {
+      slug: 'roadmap-invite', name: 'Invite', tagline: 'Synthetic', descriptionMarkdown: '', visibility: 'PRIVATE', kind: 'OPEN_SOURCE',
+    });
+    await app.updateProjectRoadmap('owner', hidden.slug, { expectedUpdatedAt: null, roadmap });
+    const invite = await app.inviteToProject('owner', hidden.id, 'other@roadmap.invalid', 'MEMBER');
+    const before = await app.getProjectRoadmap(hidden.slug, 'other').catch((error: { code?: string }) => error.code);
+    expect([{ roadmap: null, updatedAt: null }, 'NOT_FOUND']).toContainEqual(before);
+    await app.acceptInvite('other', invite.token);
+    expect((await app.getProjectRoadmap(hidden.slug, 'other')).roadmap).toEqual(roadmap);
+  });
+
+  it('stores the largest roadmap the parser accepts', async () => {
+    const wide = (n: number) => '語'.repeat(n);
+    const largest: ProjectRoadmap = {
+      vision: wide(1200),
+      horizons: Array.from({ length: 4 }, () => ({ label: wide(60), summary: wide(800), goals: Array(8).fill(wide(240)) })),
+      quarters: Array.from({ length: 8 }, () => ({ label: wide(60), status: 'later' as const, theme: wide(120), summary: wide(800), goals: Array(8).fill(wide(240)) })),
+    };
+    expect((await app.updateProjectRoadmap('owner', project.slug, { expectedUpdatedAt: null, roadmap: largest })).roadmap).toEqual(largest);
+  });
+
   it('rejects malformed roadmaps before saving anything', async () => {
     const bad: unknown[] = [
       { ...roadmap, vision: '   ' },
@@ -69,6 +91,8 @@ describe('project roadmap', () => {
       { ...roadmap, quarters: [{ ...roadmap.quarters[0], status: 'soon' }] },
       { ...roadmap, quarters: [{ ...roadmap.quarters[0], goals: ['ok', ''] }] },
       { ...roadmap, horizons: [{ label: '5 years', summary: 'x' }] },
+      { ...roadmap, vision: 'nul \u0000 inside' },
+      { ...roadmap, vision: 'lone \uD800 surrogate' },
     ];
     for (const value of bad)
       await expect(app.updateProjectRoadmap('owner', project.slug, { expectedUpdatedAt: null, roadmap: value as ProjectRoadmap })).rejects.toMatchObject({ code: 'INVALID_INPUT' });

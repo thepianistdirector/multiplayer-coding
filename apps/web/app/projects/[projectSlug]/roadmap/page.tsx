@@ -72,16 +72,16 @@ export default async function PublishedRoadmapPage({
     cursor: request.cursor !== null && !page.page.reset ? request.cursor : null,
   }));
   const headerCursor = raw && !result.reset ? raw : null;
-  // The plain-language wave list reads the same first task page each plan already loaded.
-  const humanPlans: HumanRoadmapPlan[] = listed.map(({ plan, page }) => ({
+  // The plain-language wave list reuses each plan's task page only when it is the first page; a plan
+  // the reader paged further in the technical list points to that list instead of mixing pages.
+  const humanPlans: HumanRoadmapPlan[] = listed.map(({ plan, request, page }) => ({
     header: plan,
-    quests: page.tasks.map(({ task }) => ({
+    quests: (request.cursor !== null && !page.page.reset ? [] : page.tasks).map(({ task }) => ({
       taskId: task.taskId,
       waveId: 'waveId' in task ? task.waveId : null,
       title: task.fields.title,
       goal: task.fields.goal,
     })),
-    more: page.page.nextCursor !== null || page.tasks.length < plan.taskCount,
   }));
   const base = `/projects/${projectSlug}/roadmap`;
   return (

@@ -768,7 +768,7 @@ const tools: RegisteredTool[] = [
                 label: stringSchema('Quarter, for example "Q1 · Dec 2026 – Feb 2027".', 60),
                 status: { type: 'string', enum: ['done', 'now', 'next', 'later'] },
                 theme: stringSchema('The quarter in a few words.', 120),
-                summary: stringSchema('What the quarter delivers for users. May be empty.', 800),
+                summary: { type: 'string', maxLength: 800, description: 'What the quarter delivers for users. May be empty.' },
                 goals: { type: 'array', maxItems: 8, items: stringSchema('One concrete goal.', 240) },
               }, ['label', 'status', 'theme', 'summary', 'goals']) },
             }, ['vision', 'horizons', 'quarters']),

@@ -35,7 +35,6 @@ describe('human roadmap', () => {
             { taskId: 't3', waveId: 'w2', title: 'Office matrix', goal: 'Files open in Office.' },
             { taskId: 't4', waveId: null, title: 'Loose quest', goal: '' },
           ],
-          more: false,
         }],
     });
     expect(html).toContain('This project has not published its long-term roadmap yet.');
@@ -47,11 +46,15 @@ describe('human roadmap', () => {
     expect(html.indexOf('Office matrix')).toBeGreaterThan(html.indexOf('Wave 2'));
     expect(html.indexOf('Loose quest')).toBeGreaterThan(html.indexOf('More quests'));
     expect(html).not.toContain('listed in the full plan below');
+    expect(html).toContain('Loose quest');
   });
 
-  it('says when a wave has more quests than the first page and when nothing is published', () => {
-    const partial = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w6', name: 'Wave 6', total: 3 }]), quests: [{ taskId: 'a', waveId: 'w6', title: 'A', goal: 'A.' }], more: true }] });
-    expect(partial).toContain('More quests in this wave are listed in the full plan below.');
+  it('counts quests beyond the first page, keeps an off-page unassigned group, and handles no plans', () => {
+    const partial = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w6', name: 'Wave 6', total: 3 }], 2), quests: [{ taskId: 'a', waveId: 'w6', title: 'A', goal: 'A.' }] }] });
+    expect(partial).toContain('4 more quests are listed in the full plan below.');
+    expect(partial).toContain('More quests');
+    const paged = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w1', name: 'Wave 1', total: 1 }]), quests: [] }] });
+    expect(paged).toContain('1 more quest is listed in the full plan below.');
     expect(view({ roadmap: null, projectSlug: 'demo', plans: [] })).toContain('No quests have been published yet.');
   });
 

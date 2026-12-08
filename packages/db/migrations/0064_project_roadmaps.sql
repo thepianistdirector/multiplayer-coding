@@ -1,9 +1,10 @@
 -- A project's long-term roadmap for people (vision, horizons, quarters). Anyone who can read the
 -- project's content reads it; only project.configure holders write it, through the guarded function.
--- The server validates the exact shape; the database bounds type and size.
+-- The server validates the exact shape; the database bounds type and size (256 KiB covers the
+-- parser's largest output, 35,520 code points, even with every character JSON-escaped).
 CREATE TABLE project_roadmaps (
  project_id text PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
- roadmap jsonb NOT NULL CHECK(jsonb_typeof(roadmap)='object' AND octet_length(roadmap::text)<=65536),
+ roadmap jsonb NOT NULL CHECK(jsonb_typeof(roadmap)='object' AND octet_length(roadmap::text)<=262144),
  updated_by text REFERENCES users(id) ON DELETE SET NULL,
  updated_at bigint NOT NULL CHECK(updated_at>0)
 );
@@ -24,12 +25,15 @@ BEGIN
  PERFORM 1 FROM public.project_members m WHERE m.project_id=p_project_id AND m.user_id=v_actor FOR SHARE;
  PERFORM 1 FROM public.org_members m JOIN public.projects p ON p.organization_id=m.organization_id
   WHERE p.id=p_project_id AND m.user_id=v_actor FOR SHARE OF m;
+ -- A membership DELETE may commit while either lock waits. Re-read content visibility at the new
+ -- statement snapshot before writing, as confirm_project_progress_baseline does.
+ IF NOT public.can_read_project_content(p_project_id) THEN RETURN; END IF;
  IF v_actor IS NULL OR NOT (
   EXISTS(SELECT 1 FROM public.project_members m WHERE m.project_id=p_project_id AND m.user_id=v_actor AND m.role IN ('OWNER','ADMIN'))
   OR EXISTS(SELECT 1 FROM public.org_members m JOIN public.projects p ON p.organization_id=m.organization_id
    WHERE p.id=p_project_id AND m.user_id=v_actor AND m.role IN ('ORG_OWNER','ORG_ADMIN'))
  ) THEN RAISE EXCEPTION 'missing project.configure capability' USING ERRCODE='42501'; END IF;
- IF p_roadmap IS NOT NULL AND (jsonb_typeof(p_roadmap)<>'object' OR octet_length(p_roadmap::text)>65536) THEN
+ IF p_roadmap IS NOT NULL AND (jsonb_typeof(p_roadmap)<>'object' OR octet_length(p_roadmap::text)>262144) THEN
   RAISE EXCEPTION 'invalid roadmap' USING ERRCODE='22023';
  END IF;
  SELECT r.updated_at INTO v_current FROM public.project_roadmaps r WHERE r.project_id=p_project_id FOR UPDATE;
