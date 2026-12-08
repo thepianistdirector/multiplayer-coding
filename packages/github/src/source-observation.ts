@@ -139,7 +139,7 @@ function createSourceObserver(
               'X-GitHub-Api-Version': DEFAULT_GITHUB_API_VERSION,
               'User-Agent': GITHUB_SOURCE_OBSERVER_USER_AGENT,
             }
-          : { Accept: 'text/plain, text/markdown', 'User-Agent': GITHUB_SOURCE_OBSERVER_USER_AGENT },
+          : { Accept: 'text/plain, text/markdown' },
       });
       if (response.status !== 200 || response.redirected || (response.url && response.url !== url))
         throw new Error('Unobserved source');
