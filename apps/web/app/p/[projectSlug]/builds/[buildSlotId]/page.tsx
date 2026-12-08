@@ -49,7 +49,7 @@ export default async function SlotPage({
             <Empty align="start" title="No task bound yet." />
           )}
         </Group>
-        <Group id="slot-runs-title" title="Runs" count={runs.length > 0 ? plural(runs.length, 'run') : undefined}>
+        <Group id="slot-runs-title" title="Runs" {...(runs.length > 0 ? { count: plural(runs.length, 'run') } : {})}>
           {runs.length > 0 ? (
             <ul className="td-list">
               {runs.map((run) => (
