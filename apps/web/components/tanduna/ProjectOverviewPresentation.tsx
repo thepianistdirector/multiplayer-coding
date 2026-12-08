@@ -14,6 +14,7 @@ import type { ProjectMedia } from '../../lib/project-media-form';
 import { StatusDot, StatusTag, Tag } from './Tag';
 import { REPOSITORY_NOT_RECORDED, kindLabel, licenseLabel, plural, roleLabel, visibilityLabel } from './labels';
 import { taskWorkStatus } from '../../lib/task-work-status';
+import { RepositoryName } from './RepositoryName';
 
 export interface ProjectOverviewPresentationProps {
   project: { slug: string; name: string; tagline: string; visibility: string; kind: string; licenseSpdx: string | null; category: string | null };
@@ -330,19 +331,6 @@ export function ProjectOverviewPresentation({
           </aside>
         </div>
       </main>
-    </>
-  );
-}
-
-/** owner/name may wrap after the slash, never inside either word (unless a single word is wider than the column). */
-function RepositoryName({ fullName }: { fullName: string }) {
-  const slash = fullName.indexOf('/');
-  if (slash < 0) return <>{fullName}</>;
-  return (
-    <>
-      {fullName.slice(0, slash + 1)}
-      <wbr />
-      {fullName.slice(slash + 1)}
     </>
   );
 }

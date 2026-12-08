@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { GitHubRepositoryCandidateRecord } from '@multiplayer/server';
 import type { publicRepositoryConnection } from '../../lib/github-connection-handlers';
+import { RepositoryName } from './RepositoryName';
 
 type Connection = NonNullable<ReturnType<typeof publicRepositoryConnection>>;
 type Candidate = Pick<GitHubRepositoryCandidateRecord, 'id' | 'fullName' | 'expiresAt'>;
@@ -230,8 +231,8 @@ export function GitHubRepositoryConnection({
       {connection ? (
         <div className="space-y-1 text-sm">
           {unconfirmed ? <p>Last confirmed repository:</p> : null}
-          <a href={connection.htmlUrl} className="td-link break-all">
-            {connection.fullName}
+          <a href={connection.htmlUrl} className="td-link break-words">
+            <RepositoryName fullName={connection.fullName} />
           </a>
           <p>
             Public repository · Default branch:{' '}
