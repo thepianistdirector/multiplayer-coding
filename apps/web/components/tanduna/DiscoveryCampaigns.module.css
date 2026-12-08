@@ -8,10 +8,18 @@
  * uses explicit grid areas because auto-placement pushed the Start button onto a
  * third row in R3.
  */
+/* Same edges as the site header (.td-wrap): 1280px of content, 20px gutters, 32px from 768px. */
 .page {
-  width: min(1280px, 100%);
+  width: 100%;
+  max-width: 1344px;
   margin: 0 auto;
   padding: 16px 20px 80px;
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding: 28px 32px 80px;
+  }
 }
 
 /* Masthead ---------------------------------------------------------------- */
@@ -482,6 +490,10 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+  margin-top: 18px;
+}
+
+.emptyResults {
   margin-top: 18px;
 }
 
@@ -2249,7 +2261,7 @@
 
 @media (max-width: 680px) {
   .page {
-    padding: 14px 14px 64px;
+    padding: 14px 20px 64px;
   }
 
   /*

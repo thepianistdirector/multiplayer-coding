@@ -547,6 +547,7 @@ export function DiscoveryCampaigns({
             {filtered ? 'One public project matches these filters.' : 'This is the only public project so far.'}
           </p>
         ) : (
+          <div className={styles.emptyResults}>
           <Empty
             title={filtered ? 'No public projects match.' : 'No public projects yet.'}
             body={filtered ? 'Try a shorter search or clear the filters.' : 'Projects with public visibility appear here.'}
@@ -562,6 +563,7 @@ export function DiscoveryCampaigns({
               ) : null
             }
           />
+          </div>
         )}
       </section>
 
