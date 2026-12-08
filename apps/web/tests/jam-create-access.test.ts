@@ -11,9 +11,10 @@ vi.mock('../lib/app-instance', () => ({ getApp: async () => state.app, saveApp: 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect: (path: string) => { throw Object.assign(new Error(path), { digest: 'NEXT_REDIRECT' }); } }));
 
-function findLink(node: React.ReactNode, href: string): boolean {
+function hasBrowseJamsAction(node: React.ReactNode): boolean {
   if (!React.isValidElement<{ children?: React.ReactNode; href?: string }>(node)) return false;
-  return node.props.href === href || React.Children.toArray(node.props.children).some((child) => findLink(child, href));
+  if (node.props.href === '/jams' && node.props.children === 'Browse build jams') return true;
+  return React.Children.toArray(node.props.children).some(hasBrowseJamsAction);
 }
 
 function containsCreateForm(node: React.ReactNode): boolean {
@@ -34,7 +35,7 @@ describe('Build Jam creation authority and recovery', () => {
     const page = await NewJam();
     expect(containsCreateForm(page)).toBe(allowed);
     // Someone who cannot create a jam gets the way to the existing ones, not a dead end.
-    expect(findLink(page, '/jams')).toBe(true);
+    expect(hasBrowseJamsAction(page)).toBe(!allowed);
   });
 
   it('keeps a draft when host permission is removed before submitting instead of converting denial to 404', async () => {
