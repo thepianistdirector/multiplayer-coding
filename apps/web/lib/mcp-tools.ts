@@ -1,4 +1,4 @@
-import { isDomainError, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
+import { GAUNTLET_MAX_OVERRIDE, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import { projectNeedsMcpTools } from './mcp-project-needs';
 import type { AppContract, InboxQuery, MessageThreadQuery, SaveTaskPublicationDraftInput } from '@multiplayer/server';
@@ -1204,7 +1204,7 @@ const tools: RegisteredTool[] = [
       title: 'Run the textual review of a submitted plan',
       description: 'Start the textual review of one submitted plan, the same as the maintainer\'s review button. It may run a paid review within Tanduna\'s monthly cap; obtain explicit user agreement before calling. A failed review returns findings to fix and resubmit. It does not vote, approve or publish: publication still needs this review to pass and the maintainer to approve the exact linked poll option (tanduna.proposals.decide).',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), publicationId: stringSchema('Publication ID returned by submit_draft.', 300) }, ['projectSlug', 'publicationId']),
-      annotations: writeAnnotations({ idempotent: true }),
+      annotations: writeAnnotations(),
     },
     mutates: true,
     async run({ app, actorId }, value) {
@@ -1268,7 +1268,7 @@ const tools: RegisteredTool[] = [
         taskId: stringSchema('Task ID.', 300),
         settings: {
           anyOf: [
-            { type: 'object', additionalProperties: false, required: ['sizeClass', 'maxChangedLines'], properties: { sizeClass: { type: 'string', enum: ['S', 'M', 'L'] }, maxChangedLines: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'null' }] } } },
+            { type: 'object', additionalProperties: false, required: ['sizeClass'], properties: { sizeClass: { type: 'string', enum: ['S', 'M', 'L'] }, maxChangedLines: { anyOf: [{ type: 'integer', minimum: 1, maximum: GAUNTLET_MAX_OVERRIDE }, { type: 'null' }], description: 'Changed-line budget; omit or null for the size class default.' } } },
             { type: 'null' },
           ],
           description: 'New rules, or null to reset to the default.',
@@ -1282,9 +1282,8 @@ const tools: RegisteredTool[] = [
       let settings: GauntletSettings | null = null;
       if (input.settings !== null) {
         const raw = record(input.settings); exactKeys(raw, ['sizeClass', 'maxChangedLines']);
-        if (raw.sizeClass !== 'S' && raw.sizeClass !== 'M' && raw.sizeClass !== 'L') throw new ToolInputError('settings.sizeClass must be S, M or L');
-        if (raw.maxChangedLines !== null && !(Number.isSafeInteger(raw.maxChangedLines) && (raw.maxChangedLines as number) >= 1)) throw new ToolInputError('settings.maxChangedLines must be a positive integer or null');
-        settings = { sizeClass: raw.sizeClass, maxChangedLines: raw.maxChangedLines as number | null };
+        settings = normalizeGauntletSettings(raw);
+        if (!settings) throw new ToolInputError(`settings needs sizeClass S, M or L and maxChangedLines omitted, null or an integer from 1 to ${GAUNTLET_MAX_OVERRIDE}`);
       }
       return { gauntlet: await app.setQuestGauntletSettings(actorId, text(input.projectSlug, 'projectSlug', 200), text(input.taskId, 'taskId', 300), settings) };
     },

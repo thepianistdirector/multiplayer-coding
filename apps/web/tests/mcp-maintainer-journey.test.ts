@@ -96,8 +96,11 @@ describe('MCP covers the maintainer journey to published quests', () => {
     expect((await call('tanduna.tasks.get_gauntlet', scoped)).isError).toBe(false);
     const set = await call('tanduna.tasks.set_gauntlet', { ...scoped, settings: { sizeClass: 'S', maxChangedLines: 120 } });
     expect(set).toMatchObject({ isError: false, structuredContent: { gauntlet: { settings: { sizeClass: 'S', maxChangedLines: 120 } } } });
-    const invalid = await call('tanduna.tasks.set_gauntlet', { ...scoped, settings: { sizeClass: 'XL', maxChangedLines: null } });
-    expect(invalid.isError).toBe(true);
+    const classDefault = await call('tanduna.tasks.set_gauntlet', { ...scoped, settings: { sizeClass: 'M' } });
+    expect(classDefault).toMatchObject({ isError: false, structuredContent: { gauntlet: { settings: { sizeClass: 'M', maxChangedLines: null } } } });
+    for (const settings of [{ sizeClass: 'XL', maxChangedLines: null }, { sizeClass: 'S', maxChangedLines: 20_001 }]) {
+      expect((await call('tanduna.tasks.set_gauntlet', { ...scoped, settings })).isError).toBe(true);
+    }
     const reset = await call('tanduna.tasks.set_gauntlet', { ...scoped, settings: null });
     expect(reset.isError).toBe(false);
     expect(reset.structuredContent.gauntlet.settings).not.toEqual({ sizeClass: 'S', maxChangedLines: 120 });
