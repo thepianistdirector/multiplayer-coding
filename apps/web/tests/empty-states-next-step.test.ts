@@ -27,7 +27,8 @@ describe('empty states name the next step', () => {
   it('says which pull requests this list holds on an empty pulls page', async () => {
     const { default: PullsPage } = await import('../app/p/[projectSlug]/pulls/page');
     const html = renderToStaticMarkup(await PullsPage({ params: Promise.resolve({ projectSlug: 'demo' }) }));
-    expect(html).toContain('No pull requests yet.');
+    // A maintainer (this fixture) sees the review queue above, so the empty list names runner pull requests.
+    expect(html).toContain('No runner pull requests yet.');
     expect(html).toContain('Draft pull requests that runners open for this project&#x27;s quests appear here.');
     expect(html).not.toContain('repository is connected');
     // A maintainer also sees the (empty) review queue above the list.

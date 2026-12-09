@@ -24,18 +24,15 @@ export default async function PullsPage({ params }: { params: Promise<{ projectS
     <>
       <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Pull requests' }]} />
       <main className="td-content td-content-wide">
-        <ContentTitle
-          title="Pull requests"
-          count={pulls.length}
-
-        />
+        {/* With the review queue shown, the title counts nothing: the queue and the runner list count themselves. */}
+        <ContentTitle title="Pull requests" {...(queue ? {} : { count: pulls.length })} />
 
         {queue ? <ReviewQueue slug={project.slug} items={queue} now={Date.now()} /> : null}
 
         {pulls.length === 0 ? (
           <div className="mt-6">
             <Empty
-              title="No pull requests yet."
+              title={queue ? 'No runner pull requests yet.' : 'No pull requests yet.'}
               body="Draft pull requests that runners open for this project's quests appear here. Gauntlet checks show on each quest's page."
             />
           </div>
