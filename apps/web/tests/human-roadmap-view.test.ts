@@ -49,6 +49,29 @@ describe('human roadmap', () => {
     expect(html).toContain('Loose quest');
   });
 
+  it('shows an edited quest by its current title and a moved quest with a link to its new plan', () => {
+    const html = view({
+      roadmap: null,
+      projectSlug: 'demo',
+      plans: [{
+        header: header([{ id: 'w1', name: 'Wave 1', total: 3 }]),
+        quests: [
+          { taskId: 't1', waveId: 'w1', title: 'Reviewed title', goal: 'Reviewed goal.', editedTitle: 'Current title', movedTo: null },
+          { taskId: 't2', waveId: 'w1', title: 'Old quest', goal: 'Old goal.', editedTitle: null, movedTo: { title: 'Second plan', href: '/p/demo/proposals/prop2' } },
+          { taskId: 't3', waveId: 'w1', title: 'Untouched', goal: 'Still as reviewed.' },
+        ],
+      }],
+    });
+    expect(html).toContain('Current title');
+    expect(html).not.toContain('Reviewed title');
+    expect(html).not.toContain('Reviewed goal.');
+    expect(html).toContain('— Edited after review');
+    expect(html).toContain('Moved to');
+    expect(html).toContain('href="/p/demo/proposals/prop2"');
+    expect(html).not.toContain('Old goal.');
+    expect(html).toContain('Still as reviewed.');
+  });
+
   it('counts quests beyond the first page, keeps an off-page unassigned group, and handles no plans', () => {
     const partial = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w6', name: 'Wave 6', total: 3 }], 2), quests: [{ taskId: 'a', waveId: 'w6', title: 'A', goal: 'A.' }] }] });
     expect(partial).toContain('4 more quests are in the');
