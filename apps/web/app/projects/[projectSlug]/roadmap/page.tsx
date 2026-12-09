@@ -110,10 +110,7 @@ export default async function PublishedRoadmapPage({
           <Icon name="chevron-right" size={12} />
           <span aria-current="page">Roadmap</span>
         </nav>
-        <header className={roadmapStyles.head}>
-          <p className={roadmapStyles.eyebrow}>Roadmap</p>
-          <h1 className={roadmapStyles.title}>{project.name}</h1>
-        </header>
+        <h1 className={roadmapStyles.title}>{project.name} roadmap</h1>
         <HumanRoadmap roadmap={roadmap.roadmap} plans={humanPlans} projectSlug={projectSlug} plansHref={plansHref} />
         {!showPlans && !result.plans.length ? (
           <p className="td-notice">No quest plan has been published yet.</p>
