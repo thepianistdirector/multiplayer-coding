@@ -509,7 +509,7 @@ export function ProjectNeeds({
           {status === 'ALL' ? 'Saved needs' : `${needLabel(status)} needs`}
         </h2>
         <div className="flex flex-wrap gap-2">
-          {editorActor ? (
+          {canEdit && editorActor ? (
             <a href="#need-editor-title" className="td-btn td-btn-sm">
               Publish a need
             </a>
