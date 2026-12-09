@@ -327,6 +327,12 @@ export function createMockPullRequestGate(): MockPullRequestGate {
         throw error;
       }
       const checkRunId = publication.existingCheckRunId ?? String(nextRun++);
+      // Like GitHub, a completed run never reopens: an in-progress write to it changes its output only.
+      const previous = publication.existingCheckRunId ? gate.published.filter((run) => run.checkRunId === checkRunId).at(-1) : undefined;
+      if (previous?.status === 'completed' && publication.status !== 'completed') {
+        gate.published.push({ ...structuredClone(publication), status: 'completed', conclusion: previous.conclusion, providerRepositoryId: repository.providerRepositoryId, checkRunId, writtenAt: previous.writtenAt });
+        return { checkRunId };
+      }
       // Like GitHub, a completed run keeps the completion time the write states, else the write's own time.
       gate.published.push({ ...structuredClone(publication), providerRepositoryId: repository.providerRepositoryId, checkRunId, writtenAt: publication.factsReadAt ?? gate.clock() });
       return { checkRunId };
