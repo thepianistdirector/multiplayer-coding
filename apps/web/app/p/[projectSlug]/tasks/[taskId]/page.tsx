@@ -23,7 +23,7 @@ import { claimAction, releaseAction, modelRequirementAction } from './actions';
 import { TaskPublicationWorkspace } from '../../../../../components/tanduna/TaskPublicationWorkspace';
 import { loadTaskPrerequisites } from '../../../../../lib/task-prerequisites';
 import { TaskPublicationStatus } from '../../../../../components/tanduna/TaskPublicationStatus';
-import { submitTaskPublicationAction, reviewTaskPublicationAction, getTaskPublicationAction } from '../publication-actions';
+import { submitTaskPublicationAction, reviewTaskPublicationAction, getTaskPublicationAction, withdrawTaskPublicationAction } from '../publication-actions';
 import { publicationReviewMode, taskPublicationFrozen } from '../../../../../lib/task-publication-web';
 import { StatusTag, Tag } from '../../../../../components/tanduna/Tag';
 import { ModelRequirementList, modelName, ModelInstructionHelp } from '../../../../../components/tanduna/TaskModel';
@@ -245,7 +245,7 @@ export default async function TaskPage({
         <div className="td-split mt-6">
           <div>
             {canMaintain && !task.supersession ? <Group id="publication-title" title="Task publication" flush>
-              <TaskPublicationWorkspace key={`${task.id}:${publication?.id ?? 'draft'}`} initialTaskId={task.id} tasks={[]} prepareBase={`/p/${projectSlug}/proposals`} initialTaskEligible={taskSummary.publication?.state === 'DRAFT' && taskSummary.claim === null} polls={publicationPolls} initialPublication={publication} reviewAvailable={reviewMode === 'manual'} reviewMode={reviewMode} actions={{ submit: submitTaskPublicationAction.bind(null, projectSlug), review: reviewTaskPublicationAction.bind(null, projectSlug), get: getTaskPublicationAction.bind(null, projectSlug) }} />
+              <TaskPublicationWorkspace key={`${task.id}:${publication?.id ?? 'draft'}`} initialTaskId={task.id} tasks={[]} prepareBase={`/p/${projectSlug}/proposals`} initialTaskEligible={taskSummary.publication?.state === 'DRAFT' && taskSummary.claim === null} polls={publicationPolls} initialPublication={publication} reviewAvailable={reviewMode === 'manual'} reviewMode={reviewMode} actions={{ submit: submitTaskPublicationAction.bind(null, projectSlug), review: reviewTaskPublicationAction.bind(null, projectSlug), get: getTaskPublicationAction.bind(null, projectSlug), withdraw: withdrawTaskPublicationAction.bind(null, projectSlug) }} />
             </Group> : null}
             <Group id="objective-title" title="Objective" flush={!(canMaintain && !task.supersession)}>
               {goal ? (

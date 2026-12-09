@@ -56,3 +56,14 @@ export async function reviewTaskPublicationAction(slug: string, publicationId: s
     return { ok: true, publication };
   } catch (error) { return failure(error); }
 }
+
+export async function withdrawTaskPublicationAction(slug: string, publicationId: string, reason: string): Promise<PublicationActionResponse> {
+  const actor = await requireActor();
+  const app = await getApp();
+  try {
+    const publication = await app.withdrawTaskPublication(actor.id, slug, { publicationId, reason });
+    await saveApp(app);
+    refresh(slug, publication);
+    return { ok: true, publication };
+  } catch (error) { return failure(error); }
+}

@@ -21,6 +21,7 @@ export function TaskPublicationWorkspace({ actions, prepareBase, correctionBase,
     submit: (input: PublicationSubmitInput) => Promise<PublicationActionResponse>;
     review: (publicationId: string) => Promise<PublicationActionResponse>;
     get: (publicationId: string) => Promise<PublicationActionResponse>;
+    withdraw?: (publicationId: string, reason: string) => Promise<PublicationActionResponse>;
   };
 }) {
   const router = useRouter();
@@ -33,5 +34,6 @@ export function TaskPublicationWorkspace({ actions, prepareBase, correctionBase,
     submit: (input) => requirePublicationResult(actions.submit(input)),
     review: (id) => requirePublicationResult(actions.review(id)),
     get: (id) => requirePublicationResult(actions.get(id)),
+    ...(actions.withdraw ? { withdraw: (id: string, reason: string) => requirePublicationResult(actions.withdraw!(id, reason)) } : {}),
   }} />;
 }
