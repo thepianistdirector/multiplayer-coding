@@ -304,6 +304,7 @@ describe('PR #2 review corrections', () => {
       const html = await renderLanding([proposal('p-closed', 'DECIDED_APPROVED')]);
       expect(html).toContain('vital-rehearsal');
       expect(html).not.toContain('open decision');
+      expect(html).not.toContain('<dt>Open decisions</dt>');
       expect(html).not.toContain('Read the open poll');
       expect(html).not.toContain('Next decision');
       expect(html).not.toContain('/p/vital-rehearsal/proposals/p-closed');
@@ -315,7 +316,7 @@ describe('PR #2 review corrections', () => {
         proposal('p-closed', 'DECIDED_REJECTED'),
         proposal('p-a', 'DISCUSSION'),
       ]);
-      expect(html).toContain('2 open decisions');
+      expect(html).toContain('<dt>Open decisions</dt><dd>2</dd>');
       expect(html).toContain('Next decision');
       expect(html).toContain('href="/p/vital-rehearsal/proposals/p-a"');
       expect(html).toContain('Read the open poll');

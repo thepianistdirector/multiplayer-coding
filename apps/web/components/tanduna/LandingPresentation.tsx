@@ -780,6 +780,12 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
             <dt>Open tasks</dt>
             <dd>{campaign.plan.open + campaign.plan.active}</dd>
           </div>
+          {campaign.openDecisions > 0 ? (
+            <div>
+              <dt>Open decisions</dt>
+              <dd>{campaign.openDecisions}</dd>
+            </div>
+          ) : null}
         </dl>
         {campaign.nextDecision ? (
           <p className={styles.next}>
