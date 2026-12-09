@@ -4,7 +4,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const actor = { id: 'u1', displayName: 'Bob', username: 'bob', isJamHost: false };
 vi.mock('../lib/actor', () => ({ requireActor: async () => actor, currentActor: async () => actor }));
-vi.mock('../lib/app-instance', () => ({ getApp: async () => ({}) }));
+vi.mock('../lib/app-instance', () => ({
+  getApp: async () => ({ capabilitiesFor: async () => new Set(['task.create']), listReviewQueue: async () => [] }),
+}));
 vi.mock('../lib/scoped', () => ({
   listActorProjects: async () => [],
   listPersonalRunners: async () => [],
@@ -28,5 +30,7 @@ describe('empty states name the next step', () => {
     expect(html).toContain('No pull requests yet.');
     expect(html).toContain('Draft pull requests that runners open for this project&#x27;s quests appear here.');
     expect(html).not.toContain('repository is connected');
+    // A maintainer also sees the (empty) review queue above the list.
+    expect(html).toContain('Nothing waits for review.');
   });
 });
