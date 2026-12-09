@@ -18,6 +18,8 @@ export function authReturnPath(candidate: unknown): string | null {
   if (/^\/p\/[a-zA-Z0-9_-]+\/threads\/[a-zA-Z0-9_-]+(?:\?reply=[a-zA-Z0-9_-]+)?$/.test(path))
     return path;
   if (/^\/projects\/[a-zA-Z0-9_-]+$/.test(path)) return path;
+  // A public quest page, so a visitor who signs in to claim it lands back on it.
+  if (/^\/projects\/[a-zA-Z0-9_-]+\/tasks\/[a-zA-Z0-9_-]+$/.test(path)) return path;
   return path === '/app/projects/new' || path === '/app/organizations/new' ? path : null;
 }
 
