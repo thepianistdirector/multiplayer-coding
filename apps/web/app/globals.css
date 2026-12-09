@@ -2137,8 +2137,10 @@ h3 {
   }
   .td-details > summary {
     display: flex;
+    /* On a narrow screen a long note moves to its own line instead of squeezing the title. */
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 2px 8px;
     min-height: 36px;
     padding: 6px 12px;
     font-size: 13px;
