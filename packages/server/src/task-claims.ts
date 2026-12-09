@@ -8,6 +8,13 @@ export function requireClaimablePublicationState(state: string | undefined): voi
   }
 }
 
+/** A published quest opens for claiming once every prerequisite in its plan is DONE or CANCELLED. */
+export function requireClosedPrerequisites(openPrerequisiteIds: readonly string[]): void {
+  if (openPrerequisiteIds.length) {
+    throw new DomainError('INVALID_STATE', `Finish this quest's prerequisites first: ${openPrerequisiteIds.join(', ')}`);
+  }
+}
+
 function boundedText(value: unknown, field: string, max: number): string {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > max) {
     throw new DomainError('INVALID_INPUT', `${field} must contain 1–${max} characters`);

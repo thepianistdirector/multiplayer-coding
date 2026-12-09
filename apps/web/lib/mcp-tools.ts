@@ -1203,7 +1203,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.claim',
       title: 'Claim a task',
-      description: 'Claim an available published or legacy-unreviewed task as the signed-in member, with an optional coordination note. This records who is working; it does not execute work or prove a model was used.',
+      description: 'Claim an available published or legacy-unreviewed task as the signed-in member, with an optional coordination note. A quest opens once every prerequisite in its plan is done or cancelled. This records who is working; it does not execute work or prove a model was used.',
       inputSchema: objectSchema(
         { taskId: stringSchema('Task ID returned by a task read.', 300), note: nullableStringSchema('Optional coordination note, or null.', 280) },
         ['taskId'],

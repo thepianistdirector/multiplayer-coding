@@ -71,7 +71,14 @@ export function listProjectTaskPage(
     const match = `($2::text = '' OR strpos(lower(t.title), lower($2)) > 0 OR strpos(lower(t.id), lower($2)) > 0)
       AND ($3::text = '' OR t.status = $3)
       AND (NOT $4::boolean OR (t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
-        AND e.state IN ('PUBLISHED', 'LEGACY_UNREVIEWED')))`;
+        AND e.state IN ('PUBLISHED', 'LEGACY_UNREVIEWED')
+        AND NOT EXISTS (
+          SELECT 1 FROM task_publications p
+          CROSS JOIN LATERAL jsonb_array_elements(p.request->'snapshot'->'tasks') d(item)
+          CROSS JOIN LATERAL jsonb_array_elements_text(d.item->'dependsOnTaskIds') dep(id)
+          LEFT JOIN tasks pt ON pt.id = dep.id
+          WHERE p.id = e.publication_id AND d.item->>'taskId' = t.id
+            AND pt.status IS DISTINCT FROM 'DONE' AND pt.status IS DISTINCT FROM 'CANCELLED')))`;
     const view = `($5::text = 'all' OR (${closed}) = ($5 = 'closed'))`;
     const from =
       'FROM tasks t LEFT JOIN task_publication_entries e ON e.task_id = t.id WHERE t.project_id = $1';
