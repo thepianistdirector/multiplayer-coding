@@ -135,8 +135,15 @@ export function taskPublicationSummary(
     roadmapPosition: index < 0 ? null : index + 1,
     dependsOnTaskIds:
       index < 0 ? [] : [...publication!.request.snapshot.tasks[index]!.dependsOnTaskIds],
-    reviewedRevision: task?.revision ?? null,
   };
+}
+
+/** The task revision frozen in its published plan's reviewed snapshot; null when the task is not published. */
+export function reviewedTaskRevision(db: AppDatabase, task: Task): number | null {
+  const entry = publicationStore(db).taskPublicationEntries.find((item) => item.taskId === task.id);
+  if (entry?.state !== 'PUBLISHED') return null;
+  const publication = publicationStore(db).taskPublications.find((item) => item.id === entry.publicationId);
+  return publication?.request.snapshot.tasks.find((item) => item.taskId === task.id)?.revision ?? null;
 }
 
 export function getTaskPublicationSummary(db: AppDatabase, task: Task): TaskPublicationSummary {

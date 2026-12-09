@@ -47,7 +47,7 @@ describe('editing the text of a published quest', () => {
     await app.reviewTaskPublication('owner', publication.id);
     await app.openVote('owner', poll.id);
     await app.decideProposal('owner', poll.id, true, 'yes');
-    const saved = (await app.getScopedTask('edit-quests', task.id, 'owner')).task;
+    const saved = structuredClone((await app.getScopedTask('edit-quests', task.id, 'owner')).task);
     return { task: saved, publication };
   }
 

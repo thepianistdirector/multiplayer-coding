@@ -974,9 +974,12 @@ export async function getTaskWorkBrief(
   const names = await withActor(ctx.pool, viewerId, (tx) =>
     loadPublicProfiles(tx, task.claim ? [task.claim.userId] : []),
   );
-  const publications = await withActor(ctx.pool, viewerId, (tx) => taskPublications.publicationSummaries(tx, project.id));
+  const { publications, reviewedRevision } = await withActor(ctx.pool, viewerId, async (tx) => ({
+    publications: await taskPublications.publicationSummaries(tx, project.id),
+    reviewedRevision: await taskPublications.reviewedTaskRevision(tx, task.id),
+  }));
   const repository = await getProjectRepositoryConnection(ctx, projectSlug, viewerId);
-  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id), repository);
+  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id), repository, reviewedRevision);
 }
 
 export async function getScopedProposal(

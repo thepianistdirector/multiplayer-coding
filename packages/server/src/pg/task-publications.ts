@@ -119,6 +119,19 @@ export async function requireEditableTaskText(tx: PoolClient, task: Task): Promi
     throw new DomainError('INVALID_STATE', QUEST_STARTED);
 }
 
+/** The task revision frozen in its published plan's reviewed snapshot; null when the task is not published. */
+export async function reviewedTaskRevision(tx: PoolClient, taskId: string): Promise<number | null> {
+  const result = await tx.query(
+    `SELECT (d.item->>'revision')::int AS revision
+     FROM task_publication_entries e
+     JOIN task_publications p ON p.id = e.publication_id AND p.project_id = e.project_id
+     CROSS JOIN LATERAL jsonb_array_elements(p.request->'snapshot'->'tasks') AS d(item)
+     WHERE e.task_id = $1 AND e.state = 'PUBLISHED' AND d.item->>'taskId' = $1`,
+    [taskId],
+  );
+  return result.rows[0] ? Number(result.rows[0].revision) : null;
+}
+
 export async function requireEditablePublicationProposal(
   tx: PoolClient,
   proposalId: string,

@@ -83,8 +83,6 @@ export interface TaskPublicationSummary {
   /** Null for legacy tasks and unsubmitted drafts. */
   roadmapPosition: number | null;
   dependsOnTaskIds: readonly string[];
-  /** The task revision frozen in the reviewed snapshot; null when the task is not in one. */
-  reviewedRevision: number | null;
 }
 
 export interface TaskPublicationDraftPlan {

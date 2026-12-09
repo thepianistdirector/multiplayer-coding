@@ -698,7 +698,7 @@ describe('bounded frozen published-plan reads', () => {
       const live = queries.find(query => query.sql.includes('SELECT t.id,t.status'))!;
       expect(live.values).toEqual([project.id,publication.id,[page.tasks[0]!.task.taskId]]);
       expect(live.rows).toHaveLength(1);
-      expect(Object.keys(live.rows[0]!).sort()).toEqual(['id','status']);
+      expect(Object.keys(live.rows[0]!).sort()).toEqual(['id','revision','status','title']);
       const items = queries.find((query) => query.sql.includes('d.item AS task'))!;
       expect(items.rows).toHaveLength(2);
       expect(Object.keys(items.rows[0]!).sort()).toEqual(['position', 'task']);
