@@ -80,7 +80,7 @@ describe('project category edits', () => {
     }
   });
 
-  it('lets both owning organization roles edit a private project and hides it from another organization', async () => {
+  it('lets both owning organization roles edit and hides a private project from another organization', async () => {
     const org = await app.createOrganization('orgowner', { name: 'Category Org', slug: 'category-org' });
     const other = await app.createOrganization('outsider', { name: 'Other Org', slug: 'category-other' });
     if (app instanceof MultiplayerApp) {
@@ -96,9 +96,16 @@ describe('project category edits', () => {
     await setRole(app, hidden.id, 'owner', 'OWNER');
     await setCategory(app, hidden.id, 'tools');
 
-    await app.updateProjectCategory('orgowner', 'category-private', { expected: 'tools', content: 'games' });
-    await app.updateProjectCategory('orgadmin', 'category-private', { expected: 'games', content: 'health' });
+    await app.updateProjectCategory('orgowner', 'category-private', { expected: 'tools', content: 'health' });
     expect(await category(app, 'category-private', 'owner')).toBe('health');
+    // An organization admin with no project role edits an organization project it can see.
+    const shared = await app.createSeedProject('orgowner', { ...BASE, slug: 'category-org-public', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: 'MIT', organizationId: org.id });
+    if (app instanceof MultiplayerApp) app.db.projectMembers = app.db.projectMembers.filter((row) => row.projectId !== shared.id);
+    else await ownerTestPool()!.query('DELETE FROM project_members WHERE project_id=$1', [shared.id]);
+    await setCategory(app, shared.id, 'tools');
+    await app.updateProjectCategory('orgadmin', 'category-org-public', { expected: 'tools', content: 'games' });
+    expect(await category(app, 'category-org-public')).toBe('games');
+    await expect(app.updateProjectCategory('admin', 'category-org-public', { expected: 'games', content: 'tools' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     // 'admin' administers a different organization and holds no role on this project.
     for (const actor of ['admin', 'outsider'])
       await expect(app.updateProjectCategory(actor, 'category-private', { expected: 'health', content: 'tools' }), actor).rejects.toMatchObject({ code: 'NOT_FOUND' });
