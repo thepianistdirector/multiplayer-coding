@@ -177,10 +177,17 @@ export function showcaseIntro(body: string): string {
     if (text) break;
   }
   if (text.length <= SHOWCASE_INTRO_MAX) return text;
-  let kept = '';
+  // The segmenter also breaks after "e.g." and "i.e."; those never end a sentence here.
+  const sentences: string[] = [];
   for (const { segment } of new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)) {
-    if ((kept + segment).trimEnd().length > SHOWCASE_INTRO_MAX) break;
-    kept += segment;
+    const last = sentences.length - 1;
+    if (last >= 0 && /\b(?:e\.g|i\.e)\.\s*$/i.test(sentences[last]!)) sentences[last] += segment;
+    else sentences.push(segment);
+  }
+  let kept = '';
+  for (const sentence of sentences) {
+    if ((kept + sentence).trimEnd().length > SHOWCASE_INTRO_MAX) break;
+    kept += sentence;
   }
   if (kept.trim()) return kept.trim();
   const head = text.slice(0, SHOWCASE_INTRO_MAX);

@@ -40,4 +40,10 @@ describe('showcaseIntro', () => {
     expect(intro.endsWith('word…')).toBe(true);
     expect([...intro].length).toBeLessThanOrEqual(SHOWCASE_INTRO_MAX + 1);
   });
+
+  it('never ends the intro after e.g. or i.e.', () => {
+    const intro = showcaseIntro(`Should we prioritize storage (e.g. GitHub artifacts) ${'and more '.repeat(25)}first? Yes.`);
+    expect(intro).not.toMatch(/e\.g\.$/);
+    expect(intro.endsWith('…')).toBe(true);
+  });
 });
