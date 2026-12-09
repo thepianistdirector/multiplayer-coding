@@ -58,6 +58,8 @@ export interface ProjectOverviewPresentationProps {
   images?: ProjectMedia[];
   /** Whether this viewer may open the gallery editor. Independent of `canEditStory`. */
   canEditImages?: boolean;
+  /** Whether this viewer may correct the project's name and tagline (project owner/admin or owning-org admin). */
+  canEditDetails?: boolean;
   /** Published-plan progress from the server read; shown under the title when supplied. */
   publishedProgress?: ProgressSummary;
 }
@@ -100,6 +102,7 @@ export function ProjectOverviewPresentation({
   callbackStatus,
   images = [],
   canEditImages = false,
+  canEditDetails = false,
   publishedProgress,
 }: ProjectOverviewPresentationProps) {
   const imagesHref = `/p/${project.slug}/images`;
@@ -311,10 +314,15 @@ export function ProjectOverviewPresentation({
               </section>
             )}
             {/* The one place to edit the public presentation; Images also covers the first upload. */}
-            {canEditStory || canEditImages ? (
+            {canEditStory || canEditImages || canEditDetails ? (
               <details className="td-details mt-6">
                 <summary>Presentation</summary>
                 <nav aria-label="Edit presentation" className="td-details-body td-nav">
+                  {canEditDetails ? (
+                    <Link href={`/p/${project.slug}/details`} className="td-nav-link">
+                      <span className="td-nav-label">Name and tagline</span>
+                    </Link>
+                  ) : null}
                   {canEditStory ? (
                     <Link href={`/p/${project.slug}/story`} className="td-nav-link">
                       <span className="td-nav-label">Story</span>
