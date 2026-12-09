@@ -110,6 +110,7 @@ const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: Reac
   'model-missing': { tone: 'danger', text: <><b>Provider and model are both needed</b> to add an allowed model.</> },
   'model-full': { tone: 'danger', text: <><b>Eight allowed models is the limit.</b> Remove one first.</> },
   'model-invalid': { tone: 'danger', text: <><b>Could not save.</b> Nothing changed; check the values and try again.</> },
+  'requirements-saved': { tone: 'success', text: <><b>Planning requirements saved.</b> Publication review reads them.</> },
 };
 
 /**
@@ -178,6 +179,8 @@ export default async function TaskPage({
   const needsGitHub = mine && isOpenTask(task.status) && (await app.getSourceControlIdentity(viewerId!)) === null;
   const canRelease = claim !== null && task.status === 'CLAIMED' && (mine || canMaintain);
   const requirement = task.modelRequirement ?? null;
+  // The server also refuses quests with pledge, run, build-slot or manifest history.
+  const planningEditable = canMaintain && taskSummary.publication?.state === 'DRAFT' && !task.supersession && !claim && (task.status === 'BACKLOG' || task.status === 'READY');
 
   const fields = task.fields;
   const goal = fields.goal.trim();
@@ -392,11 +395,11 @@ export default async function TaskPage({
               </dl>
             </Group>
 
-            {task.planningRequirements ? <Group id="planning-title" title="Planning requirements"><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} connection={repositoryLink} /></Group> : canMaintain && taskSummary.publication?.state === 'DRAFT' && !task.supersession && !claim && (task.status === 'BACKLOG' || task.status === 'READY') ? (
+            {task.planningRequirements ? <Group id="planning-title" title="Planning requirements"><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} connection={repositoryLink} />{planningEditable ? <p className="td-more"><Link className="td-link" href={`${taskPath(project.slug, task.id)}/requirements`}>Edit planning requirements</Link></p> : null}</Group> : planningEditable ? (
               <Group id="planning-title" title="Planning requirements">
                 <p className="td-more !mt-0">Not set. The publication review sends a plan back until each quest has them.</p>
-                <p className="td-more">Your agent saves them with the MCP tool <code className={briefStyles.mono}>tanduna.tasks.set_requirements</code>.</p>
-                <p className="td-more"><Link className="td-link" href="/guide/connect-through-mcp">Connect through MCP</Link></p>
+                <p className="td-more"><Link className="td-btn td-btn-sm" href={`${taskPath(project.slug, task.id)}/requirements`}>Set planning requirements</Link></p>
+                <p className="td-more">Or let your agent save them with the MCP tool <code className={briefStyles.mono}>tanduna.tasks.set_requirements</code> (<Link className="td-link" href="/guide/connect-through-mcp">connect through MCP</Link>).</p>
               </Group>
             ) : null}
 
