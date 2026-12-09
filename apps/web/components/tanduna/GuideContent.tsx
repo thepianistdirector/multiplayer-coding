@@ -54,7 +54,7 @@ export type GuideSectionData = {
 
 /** The GitHub clarification, in the words used wherever a repository or voting credit is mentioned. */
 export const GITHUB_IDENTITY_NOTE =
-  'Signing in with GitHub identifies you. A separate GitHub App authorization and installation lets you select a personally owned public repository for a project. Repository sync, linked pull requests, reviews and checks in Tanduna remain upcoming. An account link, a pledge or an opened pull request by itself grants no voting credit; that needs your GitHub identity on your account and a maintainer’s confirmation of accepted work under the project’s published weights.';
+  'Signing in with GitHub identifies you. A separate GitHub App authorization and installation lets you select a personally owned public repository for a project. Once a repository is connected, the Gauntlet checks pull requests that name a quest; repository sync and review inside Tanduna remain upcoming. An account link, a pledge or an opened pull request by itself grants no voting credit; that needs your GitHub identity on your account and a maintainer’s confirmation of accepted work under the project’s published weights.';
 
 export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
@@ -179,12 +179,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Check the repository connection',
-        body: 'The repository chosen at creation is recorded with the project. Project overview shows the GitHub repository connection status. To change it when the Tanduna GitHub App is configured, choose Find my repositories, authorize GitHub and select a public repository personally owned by your GitHub account. Organization and collaborator-owned repositories are excluded. Use Missing a repository? to add a repository to the App installation, then find repositories again. A repository is connected only after selection is saved; GitHub sign-in alone does not connect it. Repository sync, pull requests and checks in Tanduna remain upcoming.',
+        body: 'The repository chosen at creation is recorded with the project. Project overview shows the GitHub repository connection status. To change it when the Tanduna GitHub App is configured, choose Find my repositories, authorize GitHub and select a public repository personally owned by your GitHub account. Organization and collaborator-owned repositories are excluded. Use Missing a repository? to add a repository to the App installation, then find repositories again. A repository is connected only after selection is saved; GitHub sign-in alone does not connect it. Once it is connected, the Gauntlet checks every pull request that names one of the project’s quests and posts its verdict on GitHub.',
         note: 'If repository connection is unavailable, keep working on GitHub and try again once Tanduna’s connector is configured. You do not need to create an App or provide credentials.',
       },
       {
         title: 'Review what comes back',
-        body: 'Contributors open pull requests and request review on GitHub. Share the pull request in the project channel. Tanduna’s repository sync and linked review workflow are upcoming.',
+        body: 'Contributors open pull requests on GitHub that name a quest. The Gauntlet runs on each one and posts a check: link, claim, allowed paths, size and CI. A pull request that fails it is bounced before you review. You review and merge on GitHub; the quest page shows every linked pull request and its verdict.',
       },
     ],
     limits: [
@@ -232,11 +232,11 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Open a pull request on GitHub',
-        body: 'Push a branch and open a pull request that names the task ID and its revision. Review comments stay on GitHub, where a maintainer accepts the work or requests changes.',
+        body: 'Push a branch named quest/<quest ID>, or put a line “Quest: <quest link>” in the description. That is how the Gauntlet finds the quest. Review comments stay on GitHub, where a maintainer accepts the work or requests changes.',
       },
       {
-        title: 'The review is recorded',
-        body: 'Share the pull request in the project channel and keep its review on GitHub. Tanduna’s linked review workflow and confirmed-contribution voting credit are upcoming.',
+        title: 'Pass the Gauntlet, then review',
+        body: 'The Gauntlet posts its check on your pull request: you must hold the claim through your linked GitHub account, stay inside the allowed paths and pass CI. Fix and push to run it again. Review stays on GitHub. Confirmed-contribution voting credit is upcoming.',
         action: { label: 'How voting works', href: '/guide/how-voting-works' },
         note: GITHUB_IDENTITY_NOTE,
       },
@@ -418,7 +418,7 @@ export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = 
   {
     term: 'Repository connection',
     meaning:
-      'A saved selection of a personally owned public GitHub repository after separate GitHub App authorization and installation. Signing in with GitHub does not connect a repository; linked issues, pull requests, reviews and checks remain upcoming.',
+      'A saved selection of a personally owned public GitHub repository after separate GitHub App authorization and installation. Signing in with GitHub does not connect a repository. Once connected, the Gauntlet checks pull requests that name a quest; linked issues and review inside Tanduna remain upcoming.',
   },
   { term: 'MCP', meaning: 'Model Context Protocol: how a coding agent calls Tanduna’s scoped tools as you. In beta for Codex and Claude Code.' },
 ];
