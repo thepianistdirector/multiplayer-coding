@@ -163,10 +163,13 @@ const kept = (saved: string | null | undefined, submitted: string) =>
   saved != null && normalized(saved) === normalized(submitted) ? saved : normalized(submitted);
 const optionalKept = (saved: string | null | undefined, submitted: string) =>
   submitted.trim() ? kept(saved, submitted) : saved != null && normalized(saved) === normalized(submitted) ? saved : null;
+/** An untouched saved list returns as saved, blank items included; an edited one drops blank items. */
 const itemsKept = (saved: readonly string[] | undefined, submitted: string[]) =>
-  submitted
-    .filter((value) => value.trim())
-    .map((value) => saved?.find((item) => normalized(item) === normalized(value)) ?? normalized(value));
+  saved && saved.length === submitted.length && saved.every((item, index) => normalized(item) === normalized(submitted[index]!))
+    ? [...saved]
+    : submitted
+        .filter((value) => value.trim())
+        .map((value) => saved?.find((item) => normalized(item) === normalized(value)) ?? normalized(value));
 
 export type RequirementsBuild =
   | { ok: true; expectedRevision: number; requirements: TaskPlanningRequirements }
@@ -255,7 +258,13 @@ export function buildRequirements(
         }
       : null;
   // Skill inputs are single-line; they are stored exactly as typed so a pinned path is never altered.
-  const skills = values.skills.filter((row) => SKILL_KEYS.some((key) => row[key].trim())).map((row) => ({ ...row }));
+  const savedSkills = plan?.requiredSkills ?? [];
+  const skillsUntouched =
+    savedSkills.length === values.skills.length &&
+    savedSkills.every((skill, index) => SKILL_KEYS.every((key) => skill[key] === values.skills[index]![key]));
+  const skills = skillsUntouched
+    ? savedSkills.map((skill) => ({ ...skill }))
+    : values.skills.filter((row) => SKILL_KEYS.some((key) => row[key].trim())).map((row) => ({ ...row }));
   if (skills.length > REQUIREMENT_SKILLS_MAX)
     return { ok: false, field: 'skills', message: `List at most ${REQUIREMENT_SKILLS_MAX} skills.` };
   return {

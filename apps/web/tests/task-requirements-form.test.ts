@@ -149,6 +149,22 @@ describe('planning requirements form values', () => {
     expect(built.requirements).toEqual(crlf);
   });
 
+  it('keeps untouched saved lists with blank items, and drops blanks only from edited lists', () => {
+    const blanks: TaskPlanningRequirements = {
+      ...saved,
+      acceptanceWorkflow: ['Run smoke check', ''],
+      requiredSkills: [...saved.requiredSkills, { name: '', repositoryUrl: '', commitSha: '', path: '', downloadUrl: '' }],
+    };
+    const values = { ...initialRequirementsValues(3, blanks, modelRequirement), deliverableDescription: 'Edited' };
+    const untouched = buildRequirements(readRequirementsValues(formData(values)), { fields, modelRequirement, planningRequirements: blanks });
+    if (!untouched.ok) throw new Error(untouched.message);
+    expect(untouched.requirements.acceptanceWorkflow).toEqual(['Run smoke check', '']);
+    expect(untouched.requirements.requiredSkills).toEqual(blanks.requiredSkills);
+    const edited = buildRequirements(readRequirementsValues(formData({ ...values, acceptanceWorkflow: ['Run smoke check', '', 'Merge'] })), { fields, modelRequirement, planningRequirements: blanks });
+    if (!edited.ok) throw new Error(edited.message);
+    expect(edited.requirements.acceptanceWorkflow).toEqual(['Run smoke check', 'Merge']);
+  });
+
   it('keeps model choices the controls cannot show until the maintainer replaces them', () => {
     const several: TaskPlanningRequirements = {
       ...saved,
