@@ -72,6 +72,21 @@ describe('human roadmap', () => {
     expect(html).toContain('Still as reviewed.');
   });
 
+  it('keeps both labels when an edited quest later moves', () => {
+    const html = view({
+      roadmap: null,
+      projectSlug: 'demo',
+      plans: [{
+        header: header([{ id: 'w1', name: 'Wave 1', total: 1 }]),
+        quests: [{ taskId: 't1', waveId: 'w1', title: 'Reviewed title', goal: 'Reviewed goal.', editedTitle: 'Current title', movedTo: { title: 'Second plan', href: '/p/demo/proposals/prop2' } }],
+      }],
+    });
+    expect(html).toContain('Current title');
+    expect(html).toContain('— Edited after review');
+    expect(html).toContain('Moved to');
+    expect(html).not.toContain('Reviewed goal.');
+  });
+
   it('counts quests beyond the first page, keeps an off-page unassigned group, and handles no plans', () => {
     const partial = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w6', name: 'Wave 6', total: 3 }], 2), quests: [{ taskId: 'a', waveId: 'w6', title: 'A', goal: 'A.' }] }] });
     expect(partial).toContain('4 more quests are in the');
