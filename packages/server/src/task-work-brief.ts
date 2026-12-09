@@ -52,7 +52,7 @@ function acceptanceCriteria(values: readonly string[]): string {
     .join('\n\n');
 }
 
-export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string, publication?: TaskPublicationSummary, repository?: TaskWorkBriefRepository | null, reviewedRevision: number | null = null): TaskWorkBrief {
+export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string, publication?: TaskPublicationSummary, repository?: TaskWorkBriefRepository | null, reviewedHash: string | null = null): TaskWorkBrief {
   const fields = task.fields;
   const planning: TaskWorkBrief['planning'] = task.planningRequirements == null ? undefined : {
     requirements: structuredClone(task.planningRequirements),
@@ -120,8 +120,8 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     fenced(String(task.revision)),
     '',
-    ...(publication?.state === 'PUBLISHED' && reviewedRevision !== null && reviewedRevision !== task.revision
-      ? [`Edited after review: the reviewed plan record holds revision ${reviewedRevision}; these instructions are revision ${task.revision}, edited by a maintainer before anyone claimed the quest.`, '']
+    ...(publication?.state === 'PUBLISHED' && reviewedHash !== null && reviewedHash !== task.revisionHash
+      ? [`Edited after review: the reviewed plan record holds revision hash ${reviewedHash}; these instructions have revision hash ${task.revisionHash}, edited by a maintainer before anyone claimed the quest.`, '']
       : []),
     '### Publication',
     '',

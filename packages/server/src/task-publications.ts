@@ -3,7 +3,7 @@ import {
   withTaskPublicationWrite,
   type TaskPublicationPersistence,
 } from './task-publication-file-persistence.js';
-import { canonicalize, DomainError } from '@multiplayer/domain';
+import { canonicalize, DomainError, hashTaskRevision, type TaskRevisionFields } from '@multiplayer/domain';
 import { planningError } from './planning-errors.js';
 import type { MultiplayerApp } from './app.js';
 import { createId, now } from './ids.js';
@@ -138,12 +138,13 @@ export function taskPublicationSummary(
   };
 }
 
-/** The task revision frozen in its published plan's reviewed snapshot; null when the task is not published. */
-export function reviewedTaskRevision(db: AppDatabase, task: Task): number | null {
+/** Hash of the quest text frozen in its published plan's reviewed snapshot; null when the task is not published. */
+export async function reviewedTaskHash(db: AppDatabase, task: Task): Promise<string | null> {
   const entry = publicationStore(db).taskPublicationEntries.find((item) => item.taskId === task.id);
   if (entry?.state !== 'PUBLISHED') return null;
   const publication = publicationStore(db).taskPublications.find((item) => item.id === entry.publicationId);
-  return publication?.request.snapshot.tasks.find((item) => item.taskId === task.id)?.revision ?? null;
+  const frozen = publication?.request.snapshot.tasks.find((item) => item.taskId === task.id);
+  return frozen ? hashTaskRevision(frozen.fields) : null;
 }
 
 export function getTaskPublicationSummary(db: AppDatabase, task: Task): TaskPublicationSummary {
@@ -163,6 +164,18 @@ export function openPrerequisites(db: AppDatabase, task: Task): string[] {
 }
 
 export const QUEST_STARTED = 'Claimed or started quests cannot be edited. Create a new quest instead.';
+const PUBLISHED_TEXT_FIELDS = ['title', 'goal', 'body', 'acceptanceCriteria'] as const;
+
+/** A published quest's edit may change only its text; repository, paths, commands and policies stay as reviewed. */
+export function requirePublishedTextOnly(current: TaskRevisionFields, next: TaskRevisionFields): void {
+  const rest = (fields: TaskRevisionFields) => {
+    const copy: Record<string, unknown> = { ...fields };
+    for (const key of PUBLISHED_TEXT_FIELDS) delete copy[key];
+    return canonicalize(copy);
+  };
+  if (rest(current) !== rest(next))
+    throw new DomainError('INVALID_STATE', 'A published quest can change only its title, goal, body and acceptance criteria. Create a new quest for other changes.');
+}
 
 export function requireEditableTaskPublication(db: AppDatabase, taskId: string): void {
   const entry = publicationStore(db).taskPublicationEntries.find((item) => item.taskId === taskId);
@@ -177,7 +190,7 @@ export function requireEditableTaskPublication(db: AppDatabase, taskId: string):
 }
 
 /** Text edits: an unclaimed, unstarted published quest may change; everything else follows requireEditableTaskPublication. */
-export function requireEditableTaskText(db: AppDatabase, task: Task): void {
+export function requireEditableTaskText(db: AppDatabase, task: Task, next: TaskRevisionFields): void {
   const entry = publicationStore(db).taskPublicationEntries.find((item) => item.taskId === task.id);
   if (entry?.state !== 'PUBLISHED') return requireEditableTaskPublication(db, task.id);
   if (
@@ -187,6 +200,7 @@ export function requireEditableTaskText(db: AppDatabase, task: Task): void {
     db.buildSlots.some((slot) => slot.taskId === task.id)
   )
     throw new DomainError('INVALID_STATE', QUEST_STARTED);
+  requirePublishedTextOnly(task.fields, next);
 }
 
 export function requireEditablePublicationProposal(db: AppDatabase, proposalId: string): void {

@@ -749,7 +749,7 @@ export async function updateTask(
     await requireCapPg(tx, userId, initial.projectId, 'task.create');
     const task = await lockTask(tx, taskId);
     requireNotSuperseded(task);
-    await taskPublications.requireEditableTaskText(tx, task);
+    await taskPublications.requireEditableTaskText(tx, task, fields);
     if (expectedRevision !== undefined && expectedRevision !== task.revision) {
       throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
     }
@@ -974,12 +974,12 @@ export async function getTaskWorkBrief(
   const names = await withActor(ctx.pool, viewerId, (tx) =>
     loadPublicProfiles(tx, task.claim ? [task.claim.userId] : []),
   );
-  const { publications, reviewedRevision } = await withActor(ctx.pool, viewerId, async (tx) => ({
+  const { publications, reviewedHash } = await withActor(ctx.pool, viewerId, async (tx) => ({
     publications: await taskPublications.publicationSummaries(tx, project.id),
-    reviewedRevision: await taskPublications.reviewedTaskRevision(tx, task.id),
+    reviewedHash: await taskPublications.reviewedTaskHash(tx, task.id),
   }));
   const repository = await getProjectRepositoryConnection(ctx, projectSlug, viewerId);
-  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id), repository, reviewedRevision);
+  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id), repository, reviewedHash);
 }
 
 export async function getScopedProposal(

@@ -1,5 +1,5 @@
 import { emptyPublicationProgress, emptyTaskProgress, fileCurrentPublishedTasks, filePublicationProgress, progressTaskStatus, type TaskProgressCounts, type PublicationProgress, type CurrentPublishedTaskState } from './project-progress.js';
-import { DomainError } from '@multiplayer/domain';
+import { DomainError, hashTaskRevision } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
 import type { TaskPublication } from './task-publication-types.js';
 import { publicationHasProviderPass, publicationStore } from './task-publications.js';
@@ -348,14 +348,14 @@ export async function getPublishedTaskPlanTaskPage(
         references.push({ taskId: task.taskId, title: task.fields.title, position: index + 1 });
     });
   return {
-    currentTasks: tasks.map(({ task }) => {
+    currentTasks: await Promise.all(tasks.map(async ({ task }) => {
       const live = current?.get(task.taskId)?.task;
       return {
         taskId: task.taskId,
         status: live ? progressTaskStatus(live.status) : null,
-        editedTitle: live && live.revision !== task.revision ? live.title : null,
+        editedTitle: live && live.revisionHash !== (await hashTaskRevision(task.fields)) ? live.title : null,
       };
-    }),
+    })),
     plan,
     display,
     references,

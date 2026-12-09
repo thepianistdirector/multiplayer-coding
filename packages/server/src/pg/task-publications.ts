@@ -1,4 +1,4 @@
-import { canonicalize, DomainError } from '@multiplayer/domain';
+import { canonicalize, DomainError, hashTaskRevision, type TaskRevisionFields } from '@multiplayer/domain';
 import { planningError } from '../planning-errors.js';
 import { createId, now } from '../ids.js';
 import type { Project, Proposal, Task } from '../models.js';
@@ -8,6 +8,7 @@ import {
   publicationHasProviderPass,
   publicationIsPublic,
   QUEST_STARTED,
+  requirePublishedTextOnly,
   requireCurrentPublicationSnapshot,
   requireNotWithdrawn,
   requirePublicationReviewBinding,
@@ -106,7 +107,7 @@ export async function requireEditableTaskPublication(
 }
 
 /** Text edits: an unclaimed, unstarted published quest may change. Call with the task row locked FOR UPDATE. */
-export async function requireEditableTaskText(tx: PoolClient, task: Task): Promise<void> {
+export async function requireEditableTaskText(tx: PoolClient, task: Task, next: TaskRevisionFields): Promise<void> {
   const result = await tx.query(
     `SELECT e.state,
        EXISTS (SELECT 1 FROM runs WHERE task_id = $1) OR EXISTS (SELECT 1 FROM build_slots WHERE task_id = $1) AS started
@@ -117,19 +118,20 @@ export async function requireEditableTaskText(tx: PoolClient, task: Task): Promi
   if (row?.state !== 'PUBLISHED') return requireEditableTaskPublication(tx, task.id);
   if (task.claim || (task.status !== 'BACKLOG' && task.status !== 'READY') || row.started)
     throw new DomainError('INVALID_STATE', QUEST_STARTED);
+  requirePublishedTextOnly(task.fields, next);
 }
 
-/** The task revision frozen in its published plan's reviewed snapshot; null when the task is not published. */
-export async function reviewedTaskRevision(tx: PoolClient, taskId: string): Promise<number | null> {
+/** Hash of the quest text frozen in its published plan's reviewed snapshot; null when the task is not published. */
+export async function reviewedTaskHash(tx: PoolClient, taskId: string): Promise<string | null> {
   const result = await tx.query(
-    `SELECT (d.item->>'revision')::int AS revision
+    `SELECT d.item->'fields' AS fields
      FROM task_publication_entries e
      JOIN task_publications p ON p.id = e.publication_id AND p.project_id = e.project_id
      CROSS JOIN LATERAL jsonb_array_elements(p.request->'snapshot'->'tasks') AS d(item)
      WHERE e.task_id = $1 AND e.state = 'PUBLISHED' AND d.item->>'taskId' = $1`,
     [taskId],
   );
-  return result.rows[0] ? Number(result.rows[0].revision) : null;
+  return result.rows[0] ? hashTaskRevision(result.rows[0].fields as TaskRevisionFields) : null;
 }
 
 export async function requireEditablePublicationProposal(

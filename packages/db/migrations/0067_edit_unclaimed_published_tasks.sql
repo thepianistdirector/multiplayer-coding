@@ -1,5 +1,6 @@
--- A published quest nobody has claimed or started may have its text edited (owner decision 2026-12-08, issue #129 A).
--- Submitted (under review) content, claimed or started quests, superseded quests and model requirements stay frozen.
+-- A maintainer may edit the text (title, goal, body, acceptance criteria) of a published quest nobody has claimed or
+-- started (owner decision 2026-12-08, issue #129 A). Every other field, submitted (under review) content, claimed or
+-- started quests, superseded quests and model requirements stay frozen.
 -- The reviewed snapshot in task_publications.request is untouched; readers compare revisions to show the edit.
 -- SECURITY DEFINER so run and build-slot rows hidden from the caller by RLS still block the edit.
 CREATE OR REPLACE FUNCTION public.guard_task_publication_content() RETURNS trigger
@@ -18,6 +19,8 @@ BEGIN
     RETURN NEW;
   END IF;
   IF entry.state = 'PUBLISHED'
+     AND public.can_manage_task_publication(OLD.project_id)
+     AND (NEW.fields - ARRAY['title','goal','body','acceptanceCriteria']) IS NOT DISTINCT FROM (OLD.fields - ARRAY['title','goal','body','acceptanceCriteria'])
      AND OLD.claim IS NULL AND NEW.claim IS NULL
      AND OLD.status IN ('BACKLOG', 'READY') AND NEW.status = OLD.status
      AND OLD.supersession IS NULL AND NEW.supersession IS NULL

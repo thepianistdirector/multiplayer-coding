@@ -4,6 +4,8 @@ import { MultiplayerApp } from '../src/app.js';
 import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
 import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
+import type { Pool } from 'pg';
+import { withActor } from '../src/pg/client.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = {
@@ -51,29 +53,46 @@ describe('editing the text of a published quest', () => {
     return { task: saved, publication };
   }
 
-  async function sqlRetitle(taskId: string) {
-    return ownerTestPool()!.query("UPDATE tasks SET title = 'Direct edit', revision = revision + 1 WHERE id = $1", [taskId]);
+  /** Direct SQL as the table owner (no app user) or, with an actor, through the app role under RLS. */
+  async function sqlRetitle(taskId: string, actor?: string) {
+    const sql = "UPDATE tasks SET title = 'Direct edit', fields = fields || '{\"title\":\"Direct edit\"}'::jsonb, revision = revision + 1 WHERE id = $1";
+    if (!actor) return ownerTestPool()!.query(sql, [taskId]);
+    return withActor((app as unknown as { pool: Pool }).pool, actor, (tx) => tx.query(sql, [taskId]));
   }
 
-  it('edits an unclaimed published quest and keeps the reviewed snapshot', async () => {
+  it('edits the text of an unclaimed published quest and keeps the reviewed snapshot', async () => {
     const { task, publication } = await publish();
+    const unchanged = await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member');
+    expect(unchanged.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle: null }]);
+    expect((await app.getTaskWorkBrief('edit-quests', task.id, 'member')).markdown).not.toContain('Edited after review');
+
     const updated = await app.updateTask('owner', task.id, edited, task.revision);
     expect(updated).toMatchObject({ title: edited.title, revision: task.revision + 1 });
-    expect(updated.revisionHash).not.toBe(task.revisionHash);
     const frozen = (await app.getTaskPublication('edit-quests', publication.id, 'owner')).request;
     expect(frozen).toEqual(publication.request);
     expect(frozen.snapshot.tasks[0]!.fields.title).toBe(fields.title);
     const page = await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member');
     expect(page.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle: edited.title }]);
     const brief = await app.getTaskWorkBrief('edit-quests', task.id, 'member');
-    expect(brief.markdown).toContain(`Edited after review: the reviewed plan record holds revision ${task.revision}; these instructions are revision ${task.revision + 1}`);
+    expect(brief.markdown).toContain(`Edited after review: the reviewed plan record holds revision hash ${task.revisionHash}; these instructions have revision hash ${updated.revisionHash}`);
+
+    // Restoring the reviewed text clears the stamp: the comparison is by content, not by revision count.
+    await app.updateTask('owner', task.id, fields, updated.revision);
+    expect((await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member')).currentTasks[0]!.editedTitle).toBeNull();
+    expect((await app.getTaskWorkBrief('edit-quests', task.id, 'member')).markdown).not.toContain('Edited after review');
   });
 
-  it('shows no edit stamp while the quest still matches its reviewed revision', async () => {
-    const { task, publication } = await publish();
-    const page = await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member');
-    expect(page.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle: null }]);
-    expect((await app.getTaskWorkBrief('edit-quests', task.id, 'member')).markdown).not.toContain('Edited after review');
+  it('lets only the text change, and only a maintainer change it', async () => {
+    const { task } = await publish();
+    for (const change of [{ allowedPaths: ['src/'] }, { requiredCommands: ['npm test'] }, { networkPolicy: 'restricted' as const }]) {
+      await expect(app.updateTask('owner', task.id, { ...edited, ...change })).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('only its title, goal, body and acceptance criteria') });
+    }
+    if (!(app instanceof MultiplayerApp)) {
+      await expect(sqlRetitle(task.id, 'member')).rejects.toMatchObject({ code: '22023' });
+      await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
+      await expect(sqlRetitle(task.id, 'owner')).resolves.toMatchObject({ rowCount: 1 });
+      await expect(withActor((app as unknown as { pool: Pool }).pool, 'owner', (tx) => tx.query(`UPDATE tasks SET fields = fields || '{"allowedPaths":["src/"]}'::jsonb WHERE id = $1`, [task.id]))).rejects.toMatchObject({ code: '22023' });
+    }
   });
 
   it('refuses edits once the quest is claimed, and again after a build slot starts it', async () => {
@@ -99,9 +118,7 @@ describe('editing the text of a published quest', () => {
 
     const published = (await publish()).task;
     await expect(app.setTaskModelRequirement('owner', published.id, null, published.modelRequirement)).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    if (!(app instanceof MultiplayerApp)) {
-      await expect(ownerTestPool()!.query("UPDATE tasks SET model_requirement = '{\"allowed\":[]}'::jsonb, revision = revision + 1 WHERE id = $1", [published.id])).rejects.toMatchObject({ code: '22023' });
-      await expect(sqlRetitle(published.id)).resolves.toMatchObject({ rowCount: 1 });
-    }
+    if (!(app instanceof MultiplayerApp))
+      await expect(withActor((app as unknown as { pool: Pool }).pool, 'owner', (tx) => tx.query("UPDATE tasks SET model_requirement = '{\"allowed\":[]}'::jsonb, revision = revision + 1 WHERE id = $1", [published.id]))).rejects.toMatchObject({ code: '22023' });
   });
 });
