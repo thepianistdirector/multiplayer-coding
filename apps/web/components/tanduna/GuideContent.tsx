@@ -258,7 +258,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     title: 'Prepare quests for review',
     short: 'A short checklist for complete quests, useful QA and clear maintainer feedback.',
     lede: 'Tanduna screens the submitted quest text before voting. The application reviewer requests Astra Low reasoning at normal speed. It does not run the work or certify the finished software.',
-    icon: 'compose',
+    icon: 'check',
     needs: ['An editable quest draft and the poll option it supports.', 'An account with quest editing access to submit the plan.'],
     steps: [
       { title: 'Describe the outcome', body: 'Give the quest a clear title, one goal, concrete instructions and an expected deliverable, such as a document, patch or pull request.' },

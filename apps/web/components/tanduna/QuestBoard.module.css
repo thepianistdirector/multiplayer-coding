@@ -24,6 +24,8 @@
 }
 .title span {
   color: var(--accent-primary);
+  /* "Ship it." stays together instead of leaving "it." alone on a phone. */
+  white-space: nowrap;
 }
 .lede {
   margin: 14px 0 0;
@@ -154,6 +156,13 @@
   text-decoration: underline;
 }
 .kicker span {
+  /* The wave is context, not a second headline: quieter than the project name above it. */
+  font-family: var(--font-mono);
+  font-stretch: normal;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
   color: var(--text-muted);
 }
 .name {
@@ -182,6 +191,8 @@
   outline-offset: 3px;
 }
 .goal {
+  /* The ticket's 1fr row is taller than two lines when a neighbour's title wraps more; stay at the clamp's height. */
+  align-self: start;
   margin: 0;
   font-size: 13.5px;
   line-height: 1.45;
