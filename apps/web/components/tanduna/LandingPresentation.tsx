@@ -482,7 +482,7 @@ function OfflineProjects() {
     <div className={styles.emptyTicket} role="status">
       <div className={styles.emptyBody}>
         <p className={styles.ticketNo}>
-          <span>Delayed</span>
+          <span>Offline</span>
         </p>
         <p className={styles.emptyTitle}>Live projects are not loading right now.</p>
         <p className={styles.cardText}>Quests and project pages come back as soon as our database answers again. How Tanduna works and the guide load now.</p>
@@ -496,7 +496,7 @@ function OfflineProjects() {
         </div>
       </div>
       <div className={styles.emptyStub} aria-hidden="true">
-        <span className={`${styles.stamp} ${styles.stampCobalt}`}>Back soon</span>
+        <span className={`${styles.stamp} ${styles.stampCobalt}`}>Delayed</span>
       </div>
     </div>
   );
