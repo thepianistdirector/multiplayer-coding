@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { ScopedProposalView } from '@multiplayer/server';
+import { showcaseIntro } from '../../lib/campaign-discovery';
 import { formatTokenRange, isEqualWeightPolicy, percentOf } from '../../lib/poll-form';
 import type { MessageSummary, PullSummary, ReleaseSummary, TaskSummary } from '../../lib/scoped';
 import { Mark } from '../Mark';
@@ -126,6 +127,7 @@ export function Showcase({
   const { project, channels, memberCount, view } = presentation;
   const { proposal, options } = view;
   const status = proposal.status;
+  const intro = showcaseIntro(proposal.body);
   const facts = pollFacts(view, project.slug);
   const recommendedKey = proposal.advisory?.recommendedOptionKey ?? null;
   const showTallies = facts.phase !== 'before';
@@ -241,7 +243,7 @@ export function Showcase({
                   </Link>
                 </h3>
                 <p className="td-sub">{facts.phaseLine}</p>
-                {proposal.body.trim() ? <p className="td-sub mt-2 max-w-[70ch]">{proposal.body}</p> : null}
+                {intro ? <p className="td-sub mt-2 max-w-[70ch]">{intro}</p> : null}
                 <div className="td-split mt-5">
                   <div>
                     <div className="td-group-head !mt-0">

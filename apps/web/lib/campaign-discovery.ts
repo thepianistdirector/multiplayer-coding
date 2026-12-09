@@ -154,3 +154,25 @@ export function plainInline(text: string): string {
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
+
+/** Longest poll introduction the landing showcase prints before it cuts at a sentence or word. */
+export const SHOWCASE_INTRO_MAX = 220;
+
+/**
+ * A poll body as the showcase's one-paragraph introduction: the first paragraph as reading text,
+ * without parenthesised Tanduna record IDs (they are not links and mean nothing to a reader), ending
+ * at the last full sentence that fits, or at a word with an ellipsis. The full body stays on the
+ * poll page that every control opens.
+ */
+export function showcaseIntro(body: string): string {
+  const text = firstStoryParagraph(body, '')
+    .replace(/\s*\((?:[a-z]+_)+[0-9a-f]{32}\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (text.length <= SHOWCASE_INTRO_MAX) return text;
+  const head = text.slice(0, SHOWCASE_INTRO_MAX);
+  const sentence = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+  if (sentence > 0) return head.slice(0, sentence + 1);
+  const space = head.lastIndexOf(' ');
+  return `${(space > 0 ? head.slice(0, space) : head).replace(/[\s,;:(—-]+$/u, '')}…`;
+}
