@@ -13,6 +13,7 @@ import { CROWDFUNDING_REQUIREMENT } from './labels';
  */
 
 export type GuideSlug =
+  | 'your-first-hour'
   | 'support-a-project'
   | 'start-a-project'
   | 'work-with-your-agent'
@@ -57,6 +58,70 @@ export const GITHUB_IDENTITY_NOTE =
   'Signing in with GitHub identifies you. A separate GitHub App authorization and installation lets you select a personally owned public repository for a project. Once a repository is connected, the Gauntlet checks pull requests that name a quest; repository sync and review inside Tanduna remain upcoming. An account link, a pledge or an opened pull request by itself grants no voting credit; that needs your GitHub identity on your account and a maintainer’s confirmation of accepted work under the project’s published weights.';
 
 export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
+  {
+    slug: 'your-first-hour',
+    title: 'Your first hour',
+    short: 'From a new account to a pull request that passed the Gauntlet, one page and one button at a time.',
+    lede: 'Ten steps, in order. Each names the page, button or command it uses. Your agent runs on your machine with your own login.',
+    icon: 'flag',
+    needs: [
+      'A GitHub account.',
+      'A coding agent you already use, such as Codex or Claude Code.',
+      'About an hour for a small quest.',
+    ],
+    steps: [
+      {
+        title: 'Create your account',
+        body: 'Open Create your Tanduna account, sign up, then choose your Tanduna username. Members see it on your claims. Open your pull request with the GitHub account you link in the next step.',
+        action: { label: 'Create your account', href: '/auth/sign-up' },
+      },
+      {
+        title: 'Link your GitHub account',
+        body: 'In Profile settings, choose Link GitHub account. The Gauntlet bounces a pull request whose GitHub author is not the account linked to the claim.',
+        action: { label: 'Profile settings', href: '/app/settings/profile' },
+      },
+      {
+        title: 'Connect your agent (optional)',
+        body: 'On a quest page, Copy setup for my agent copies the setup text; paste it into Codex or Claude Code. It tells your agent how to connect to Tanduna’s MCP tools, which read briefs and claim quests. You can skip this and work from the downloaded brief.',
+        action: { label: 'Connect through MCP', href: '/guide/connect-through-mcp' },
+      },
+      {
+        title: 'Pick a quest',
+        body: 'Open the quest board and choose a Ready quest. Its page shows the goal, the acceptance criteria, the files the agent may touch and the commands that prove the result.',
+        action: { label: 'Open the quest board', href: '/quests' },
+      },
+      {
+        title: 'Claim it',
+        body: 'In the Who’s on it box, choose Claim this quest, or Join the project and claim if you are not a member yet. If you stop, Release this quest gives it back.',
+      },
+      {
+        title: 'Download the brief',
+        body: 'Choose Download Markdown brief on the quest page and hand the file to your agent, or have a connected agent call tanduna.tasks.brief. The brief starts nothing on its own.',
+      },
+      {
+        title: 'Build it on your machine',
+        body: 'Check out the repository and base commit the brief names. If the brief reports either as missing, ask a maintainer in the project channel before you start. Keep changes inside the allowed paths and out of the excluded ones, and run every command listed under the quest’s proof commands before you push.',
+      },
+      {
+        title: 'Open the pull request',
+        body: 'Push a branch named quest/<quest ID>, or add a line “Quest: <quest link>” to the description, then open the pull request on GitHub.',
+      },
+      {
+        title: 'Read the Gauntlet check',
+        body: 'The Tanduna Gauntlet check appears on the pull request. It passes when you hold the claim, your linked GitHub account opened the pull request, every change stays inside the allowed paths and out of the excluded ones, and any CI checks reported on the commit finish without a failure. If it bounces, fix what it names and push again. My quests shows each quest you hold with its latest verdict.',
+        action: { label: 'My quests', href: '/app/quests' },
+      },
+      {
+        title: 'Get reviewed and merged',
+        body: 'A maintainer reviews on GitHub. Once the pull request is merged with the Gauntlet passed, the quest appears in the Record on your public profile.',
+      },
+    ],
+    limits: [
+      'An agent setup checker is not built yet; Copy setup for my agent and the MCP guide are the way to connect today.',
+      'Tanduna never receives your agent’s API keys, subscription or browser session.',
+      'A claim coordinates work. It does not start an agent run or reserve compute.',
+    ],
+  },
   {
     slug: 'support-a-project',
     title: 'Support a project',
