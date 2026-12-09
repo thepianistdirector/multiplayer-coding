@@ -2,7 +2,7 @@
 
 Decisions and actions only the owner (Lucas) can take. Each entry says what is blocked, why, and the exact action. Agents add entries here and remove them once resolved; history stays in git.
 
-Last updated: 2026-12-09 (night). Resolved 2026-12-09: the production Gauntlet is proven on real pull requests (see `docs/operations/gauntlet-prod-check-prompt.md`); Tanduna exists as its own project on tanduna.com with its roadmap and 52 published quests.
+Last updated: 2026-12-09 (night). Resolved 2026-12-09: the production Gauntlet is proven on real pull requests (see `docs/operations/gauntlet-prod-check-prompt.md`); Tanduna exists as its own project on tanduna.com with its roadmap and 52 published quests. Shipped later that night: contributors link GitHub from Profile settings (#141), and Record v1 shows merged quest pull requests that passed the Gauntlet on public profiles (#142, migration 0070).
 
 ## Open
 
@@ -49,3 +49,15 @@ Last updated: 2026-12-09 (night). Resolved 2026-12-09: the production Gauntlet i
 - **What happened:** on 2026-12-08, between about 07:40 and 08:38 UTC, four deploys went to a Worker named `tanduna-staging-production` instead of `tanduna`. They came from an old config without `env.production`, and wrangler then deploys to `<name>-<env>` without warning. tanduna.com was not affected; the merged changes reached it at 08:38 UTC. That Worker is a production build on the staging database binding. Its workers.dev address was disabled through the API; it answers 404. To prevent a repeat, the deploy steps in `docs/rethink/memory.md` now say to check that the deploy config names `tanduna`, dry-run first, and match the new version in `tanduna`'s deployment history. This is a manual step; no script enforces it.
 - **Why the owner:** deleting a Worker is irreversible.
 - **Action:** in the Cloudflare dashboard, Workers & Pages → `tanduna-staging-production` → Settings → Delete.
+
+### 9. Record v1 has no way to hide it
+
+- **Note:** since #142 (live 2026-12-09), a public profile lists the person's merged quest pull requests that passed the Gauntlet, while the project is public and the quest is published. Linking a GitHub account in Profile settings is what makes them appear; the settings section says so. There is no switch to hide the list.
+- **Why the owner:** whether contribution history is opt-out is a product and privacy choice.
+- **Action:** say "keep it" or "add a hide switch" (a small, reviewed PR: one profile setting read by `public_quest_records`).
+
+### 10. Check the GitHub link button while signed in
+
+- **Note:** #141 added Settings → Profile → GitHub account → "Link GitHub account". Captures on the box show the section, but the box cannot run GitHub's authorization, and production pages need a sign-in, so the live button and its return were not exercised end to end.
+- **Action:** paste this into the Claude with access to your Chrome: "Open https://tanduna.com/app/settings/profile while signed in. In the GitHub account section, if it says Linked as @<login>, report the login and stop. Otherwise click Link GitHub account, approve the Tanduna authorization on GitHub, and report the text the section shows when you are back (expected: Linked as @<your login> and 'GitHub account linked.'), with a screenshot."
+
