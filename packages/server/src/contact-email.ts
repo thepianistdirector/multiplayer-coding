@@ -285,7 +285,7 @@ export function createResendContactProvider(
         (async () => {
           const response = await fetcher(`https://api.resend.com${path}`, {
             ...init,
-            redirect: 'error',
+            redirect: 'manual', // Workers reject 'error'; a 3xx fails the ok check below
             signal: controller.signal,
             headers: {
               ...init.headers,

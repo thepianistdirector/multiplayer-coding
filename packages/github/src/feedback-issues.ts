@@ -78,7 +78,7 @@ function boundedTransport(): GitHubHttpTransport {
       headers: request.headers,
       ...(request.body === undefined ? {} : { body: request.body }),
       ...(request.signal === undefined ? {} : { signal: request.signal }),
-      redirect: 'error',
+      redirect: 'manual', // Workers reject 'error'; callers accept only the expected status
       credentials: 'omit',
     });
     if (Number(response.headers.get('content-length')) > MAX_RESPONSE_BYTES)

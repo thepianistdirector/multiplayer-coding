@@ -99,7 +99,7 @@ describe('MCP project images from the connected repository', () => {
     const fetched: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       fetched.push(url);
-      expect(init.redirect).toBe('error');
+      expect(init.redirect).toBe('manual'); // Workers throw on redirect: 'error'
       return new Response(PNG_BYTES, { status: 200 });
     }));
     const raw = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageUrl: 'https://raw.githubusercontent.com/octo/images/main/docs/assets/cover.png', contentType: 'image/png', altText: 'Cover from the repo', cover: true });
@@ -148,6 +148,8 @@ describe('MCP project images from the connected repository', () => {
     await expect(fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', null)).rejects.toThrow('connected GitHub repository');
     vi.stubGlobal('fetch', vi.fn(async () => new Response('missing', { status: 404 })));
     await expect(fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', 'octo/images')).rejects.toThrow('HTTP 404');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 302, headers: { location: 'https://example.test/a.png' } })));
+    await expect(fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', 'octo/images')).rejects.toThrow('HTTP 302');
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('redirect'); }));
     await expect(fetchRepositoryImage('https://raw.githubusercontent.com/octo/images/main/a.png', 'octo/images')).rejects.toThrow('Could not download');
     vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(3 * 1024 * 1024 + 1), { status: 200 })));

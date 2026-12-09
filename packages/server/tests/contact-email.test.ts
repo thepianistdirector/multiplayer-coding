@@ -231,7 +231,7 @@ describe('contact email boundary', () => {
       `https://api.resend.com/emails/receiving/${emailId}?html_format=cid`,
       'https://api.resend.com/emails',
     ]);
-    expect(fetcher.mock.calls.every((c) => c[1]?.redirect === 'error')).toBe(true);
+    expect(fetcher.mock.calls.every((c) => c[1]?.redirect === 'manual')).toBe(true);
     expect(fetcher.mock.calls[1]![1]!.headers).toMatchObject({
       'Idempotency-Key': 'contact-email/' + emailId,
     });

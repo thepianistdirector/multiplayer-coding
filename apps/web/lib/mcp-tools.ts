@@ -1516,7 +1516,8 @@ export async function fetchRepositoryImage(value: unknown, repositoryFullName: s
   const target = `https://raw.githubusercontent.com/${owner}/${repo}/${rest.join('/')}`;
   let response: Response;
   try {
-    response = await fetch(target, { redirect: 'error', signal: AbortSignal.timeout(15_000), headers: { accept: 'image/*' } });
+    // Workers reject redirect: 'error'; 'manual' returns the 3xx, which the status check below refuses.
+    response = await fetch(target, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { accept: 'image/*' } });
   } catch {
     throw new ToolInputError('Could not download imageUrl (the repository must be public and the file must exist)');
   }
