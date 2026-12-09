@@ -723,16 +723,17 @@ function AudienceSwitch() {
 function ContributorSession() {
   return (
     <figure className={styles.termFigure}>
+      {/* One block per line, so a line that wraps on a narrow screen hangs under its own text, not under the prompt. */}
       <pre className={styles.term} aria-label="Example terminal session">
-        <span className={styles.termDim}>$</span> codex mcp add tanduna --url https://tanduna.com/api/mcp{'\n'}
-        <span className={styles.termDim}>$</span> codex mcp login tanduna{'\n'}
-        <span className={styles.termOk}>✓</span> signed in through the browser{'\n'}
-        <span className={styles.termDim}>$</span> codex &quot;Find a TypeScript quest on Tanduna and read its brief.&quot;{'\n'}
-        <span className={styles.termDim}>→</span> quest   Export the timeline to WebM{'\n'}
-        <span className={styles.termDim}>→</span> fence   src/export/** · tests/export/**{'\n'}
-        <span className={styles.termDim}>→</span> claim   held by you{'\n'}
-        <span className={styles.termOk}>✓</span> pull request opened from your fork{'\n'}
-        <span className={styles.termHi}>  Tanduna Gauntlet: passed · a maintainer reviews it next</span>
+        <span className={styles.termLine}><span className={styles.termDim}>$</span> codex mcp add tanduna --url https://tanduna.com/api/mcp</span>
+        <span className={styles.termLine}><span className={styles.termDim}>$</span> codex mcp login tanduna</span>
+        <span className={styles.termLine}><span className={styles.termOk}>✓</span> signed in through the browser</span>
+        <span className={styles.termLine}><span className={styles.termDim}>$</span> codex &quot;Find a TypeScript quest on Tanduna and read its brief.&quot;</span>
+        <span className={styles.termLine}><span className={styles.termDim}>→</span> quest   Export the timeline to WebM</span>
+        <span className={styles.termLine}><span className={styles.termDim}>→</span> fence   src/export/** · tests/export/**</span>
+        <span className={styles.termLine}><span className={styles.termDim}>→</span> claim   held by you</span>
+        <span className={styles.termLine}><span className={styles.termOk}>✓</span> pull request opened from your fork</span>
+        <span className={`${styles.termLine} ${styles.termHi}`}>  Tanduna Gauntlet: passed · a maintainer reviews it next</span>
       </pre>
       <figcaption className={styles.note}>Setup commands are real; the quest is an example. Claude Code works the same way.</figcaption>
     </figure>
