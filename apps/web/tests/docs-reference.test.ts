@@ -76,9 +76,11 @@ describe('ordinary public documentation', () => {
         'WAIT, CONTINUE or STOP', 'does not accept a task or grant execution permission',
         'documentation is not hosted-client acceptance']) expect(text).toContain(required);
       expect(text).not.toContain('no tool marks a saved blocker resolved');
-      // The schema dump may list the deprecated alias; no prose may teach it.
-      expect(text.replaceAll('"expectedTaskRevision": {', '')).not.toContain('expectedTaskRevision');
+      expect(text).not.toContain('current expectedTaskRevision');
     }
+    // llms-full may list the deprecated alias in its rename table and schemas; the brief never teaches it.
+    expect(AGENT_SETUP_BRIEF).not.toContain('expectedTaskRevision');
+    expect(reference).not.toContain('current `expectedTaskRevision`');
     expect(conversation).not.toContain('There is no saved decision object');
     expect(conversation).toContain('never records that decision automatically');
     expect(reference).toContain('`recorded` (the original historical answer)');
