@@ -2210,7 +2210,7 @@ h3 {
     padding-left: 18px;
     list-style-type: disc;
   }
-  .td-prose li::marker {
+  .td-prose ul > li::marker {
     color: var(--text-muted);
   }
   .td-prose ol {

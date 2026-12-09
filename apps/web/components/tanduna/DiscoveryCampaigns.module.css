@@ -300,8 +300,8 @@
   overflow: hidden;
   padding: 8px 12px;
   padding-right: 140px;
-  /* Light text on a dark scrim: the theme's body grey vanished on dark covers. */
-  background: linear-gradient(180deg, rgba(8, 9, 10, 0), rgba(8, 9, 10, 0.82));
+  /* Light text on a solid dark strip, readable over a pale cover as well as a dark one. */
+  background: rgba(8, 9, 10, 0.76);
   color: rgba(255, 255, 255, 0.92);
   font-size: 11.5px;
   line-height: 1.4;
