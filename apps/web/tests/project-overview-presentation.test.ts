@@ -40,7 +40,7 @@ describe('ordinary project overview presentation boundary', () => {
     for (const name of ['getProjectProgress', 'listProjectHome', 'listProjectTasks', 'listProjectProposals', 'listProjectPulls', 'listProjectReleases', 'listProjectBuildSlots', 'loadProjectWorkspace', 'getProjectRepositoryConnection', 'listProjectMedia'] as const) expect(fixture.app[name]).toHaveBeenCalledExactlyOnceWith('fixture', null);
     expect(fixture.app.capabilitiesFor).not.toHaveBeenCalled();
     const html = renderToStaticMarkup(element);
-    for (const text of ['Overview fixture', 'Proposals', 'Tasks', 'Releases', 'Details', 'Members', 'No proposals yet.', 'No open tasks.', 'Sign in']) expect(html).toContain(text);
+    for (const text of ['Overview fixture', 'Proposals', 'Quests', 'Releases', 'Details', 'Members', 'No proposals yet.', 'No open quests.', 'Sign in']) expect(html).toContain(text);
     expect(html).toContain('href="/auth/sign-in?next=%2Fprojects%2Ffixture"'); expect(html).toContain('href="/projects/fixture"');
   });
 
@@ -108,7 +108,7 @@ describe('ordinary project overview presentation boundary', () => {
     const element = await page(); const html = renderToStaticMarkup(element);
     expect(fixture.app.capabilitiesFor).toHaveBeenCalledExactlyOnceWith('member', project);
     expect(element.props).toMatchObject({ signedIn: true, membershipRole: 'MAINTAINER', canConnect: true, callbackStatus: 'connected' });
-    expect(html).toContain('Pick a Ready task'); expect(html).not.toContain('href="/p/fixture/proposals/new"'); expect(element.props).not.toHaveProperty('canPropose'); expect(html).not.toContain('not-presentation@example.test');
+    expect(html).toContain('Pick a Ready quest'); expect(html).not.toContain('href="/p/fixture/proposals/new"'); expect(element.props).not.toHaveProperty('canPropose'); expect(html).not.toContain('not-presentation@example.test');
   });
 
   it('breaks a long repository name after the owner, never inside a word', async () => {

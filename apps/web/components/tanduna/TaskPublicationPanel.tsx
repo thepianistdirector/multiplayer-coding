@@ -184,7 +184,7 @@ export function TaskPublicationPanel({
       if (operation === 'submit') {
         if (!confirmed || !selectedOption || taskIds.length === 0)
           throw new Error(
-            'Choose a poll, its exact option and at least one task, then confirm the frozen submission.',
+            'Choose a poll, its exact option and at least one quest, then confirm the frozen submission.',
           );
         result = await actions.submit({
           proposalId,
@@ -236,9 +236,9 @@ export function TaskPublicationPanel({
   return (
     <section className="min-w-0 space-y-4 break-words" aria-labelledby={`${formId}-title`}>
       <h2 id={`${formId}-title`} className="font-medium">
-        Publish a task set
+        Publish a quest set
       </h2>
-      <p className="text-sm td-muted">Bind tasks to one poll option, request a review, then open voting.</p>
+      <p className="text-sm td-muted">Bind quests to one poll option, request a review, then open voting.</p>
       {error ? (
         <p
           role="alert"
@@ -247,7 +247,7 @@ export function TaskPublicationPanel({
           className="td-notice text-sm"
           data-tone="danger"
         >
-          {error} {pending === null && withdrawOpen ? 'Your reason remains here.' : 'Your task choices remain here.'}
+          {error} {pending === null && withdrawOpen ? 'Your reason remains here.' : 'Your quest choices remain here.'}
         </p>
       ) : null}
       {pending === 'review' ? (
@@ -259,19 +259,19 @@ export function TaskPublicationPanel({
         <div className="space-y-3 text-sm">
           <p className="font-medium">{publicationReviewLabel(publication)}</p>
           <p>
-            Submitted task content and the linked poll are frozen. Changes require new task versions
+            Submitted quest content and the linked poll are frozen. Changes require new quest versions
             and a new poll.
           </p>
           {publication.status === 'PUBLISHED' ? (
             <p>Published after poll approval.</p>
           ) : publication.status === 'REJECTED' ? (
             <p>
-              The poll rejected this publication. Create a new task set and poll to propose changes.
+              The poll rejected this publication. Create a new quest set and poll to propose changes.
             </p>
           ) : publication.status === 'WITHDRAWN' ? (
             <p>
               Withdrawn{publication.withdrawn ? `: ${publication.withdrawn.reason}` : ''}. Its poll and
-              tasks are closed and stay as history.
+              quests are closed and stay as history.
             </p>
           ) : publication.status === 'REVIEWED' ? (
             <p>
@@ -308,7 +308,7 @@ export function TaskPublicationPanel({
             <div className="space-y-3">
               <p>This plan needs changes before it can proceed to voting. Create editable copies, address the required findings, then submit the new plan. This original submission stays frozen.</p>
               {correctionBase && canCreateCorrectedDraft(publication) ? <Link className="td-btn td-btn-primary" href={`${correctionBase}/${publication.proposalId}/revise`}>Create corrected draft</Link> : null}
-              <p><Link className="underline underline-offset-2" href="/guide/task-review-checklist">Task review checklist</Link></p>
+              <p><Link className="underline underline-offset-2" href="/guide/task-review-checklist">Quest review checklist</Link></p>
             </div>
           ) : null}
           {publication.review.summary ? <p>{publication.review.summary}</p> : null}
@@ -324,7 +324,7 @@ export function TaskPublicationPanel({
             </ul>
           ) : null}
           <details>
-            <summary className="cursor-pointer">Frozen tasks and review record</summary>
+            <summary className="cursor-pointer">Frozen quests and review record</summary>
             <div className="mt-2 space-y-2">
               <p className="break-all">
                 Poll: {publication.proposalId} · Option: {publication.optionKey}
@@ -341,7 +341,7 @@ export function TaskPublicationPanel({
                   </li>
                 ))}
               </ol>
-              <p>Snapshot hash identifies this frozen task set:</p>
+              <p>Snapshot hash identifies this frozen quest set:</p>
               <code className="block break-all text-xs">{publication.request.snapshotHash}</code>
               {publication.review.evidence ? (
                 <p className="break-all">
@@ -396,7 +396,7 @@ export function TaskPublicationPanel({
             >
               <p>
                 Withdrawing closes this submission for good: its poll is cancelled unless already decided, and its
-                tasks are cancelled. Nothing is deleted; it stays here as history.
+                quests are cancelled. Nothing is deleted; it stays here as history.
                 {publication.review.status === 'CHANGES_REQUESTED' ? ' You can still create a corrected draft from it.' : ''}
               </p>
               <fieldset disabled={pending !== null} className="min-w-0 space-y-3">
@@ -458,13 +458,13 @@ export function TaskPublicationPanel({
                 <p className="break-words text-sm">Selected poll: {selectedPoll.title}</p>
               ) : null}
               {availablePolls.length === 0 ? (
-                <p className="text-sm">Create a poll in discussion before submitting tasks.</p>
+                <p className="text-sm">Create a poll in discussion before submitting quests.</p>
               ) : null}
             </div>
             {selectedPoll ? (
               <div className="space-y-2">
                 <label className="block text-sm" htmlFor={`${formId}-option`}>
-                  Exact poll option implemented by these tasks
+                  Exact poll option implemented by these quests
                 </label>
                 <select
                   id={`${formId}-option`}
@@ -491,7 +491,7 @@ export function TaskPublicationPanel({
               </div>
             ) : null}
             <fieldset className="space-y-2">
-              <legend className="mb-2 text-sm">Tasks to include</legend>
+              <legend className="mb-2 text-sm">Quests to include</legend>
               {tasks.map((task) => (
                 <label key={task.id} className="flex items-start gap-2 text-sm">
                   <input
@@ -580,7 +580,7 @@ export function TaskPublicationPanel({
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
               <span>
-                I understand submission freezes these tasks and this poll. Changes require new task
+                I understand submission freezes these quests and this poll. Changes require new quest
                 versions and a new poll.
               </span>
             </label>
@@ -589,7 +589,7 @@ export function TaskPublicationPanel({
               className="td-btn td-btn-primary td-btn-sm"
               disabled={!confirmed || !selectedOption || taskIds.length === 0}
             >
-              {pending === 'submit' ? 'Submitting task set…' : 'Submit frozen task set'}
+              {pending === 'submit' ? 'Submitting quest set…' : 'Submit frozen quest set'}
             </button>
           </fieldset>
         </form>

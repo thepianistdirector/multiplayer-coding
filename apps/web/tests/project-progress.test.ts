@@ -26,7 +26,7 @@ describe('published project progress presentation', () => {
     expect(html).toContain('<dt>Current scope</dt>');
     expect(html).toContain('<b>60%</b>');
     expect(html).toContain('12 of 10 planned');
-    expect(html).toContain('12 of 20 tasks');
+    expect(html).toContain('12 of 20 quests');
     expect(html).toContain('1/4');
     expect(html).toContain('4 in progress');
     expect(html).toContain('2 blocked');
@@ -57,7 +57,7 @@ describe('published project progress presentation', () => {
   it('preserves a confirmed original zero after the current scope becomes empty', () => {
     const html = renderToStaticMarkup(createElement(ProjectProgress, { summary: { progress: { ...empty, cancelled: 4 }, waves: { total: 0, done: 0 }, originalTaskCount: 4 } }));
     expect(html).toContain('<b>0%</b>');
-    expect(html).toContain('no tasks in current scope');
+    expect(html).toContain('no quests in current scope');
     expect(html).not.toContain('100%');
     expect(html).not.toContain('No published scope yet');
   });
@@ -77,7 +77,7 @@ describe('published project progress presentation', () => {
   });
 
   it('does not call an empty or cancelled wave complete', () => {
-    expect(waveState(empty).label).toBe('No current tasks');
+    expect(waveState(empty).label).toBe('No current quests');
     expect(waveState({ ...empty, cancelled: 3 }).label).toBe('Cancelled or replaced');
     expect(waveState({ ...empty, total: 2, done: 2 }).label).toBe('Complete');
     const html = renderToStaticMarkup(createElement(WaveProgress, { name: 'Saved wave name', counts: { ...empty, cancelled: 3 } }));
@@ -117,7 +117,7 @@ describe('published project progress presentation', () => {
     expect(admin).toContain('name="confirmBaseline"');
     expect(admin).toContain('cannot be set again');
     const none = renderToStaticMarkup(createElement(ProjectProgressBaseline, { ...base, canConfirm: true, taskCount: 0 }));
-    expect(none).toContain('A published task is needed');
+    expect(none).toContain('A published quest is needed');
     expect(none.match(/disabled=""/g)?.length).toBe(2);
     const saved = renderToStaticMarkup(createElement(ProjectProgressBaseline, { ...base, canConfirm: true, baseline: { taskCount: 10, waveCount: 3, confirmedAt: 1788821211000 } }));
     expect(saved).toContain('Original plan reference');

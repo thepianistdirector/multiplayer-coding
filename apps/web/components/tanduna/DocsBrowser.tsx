@@ -14,7 +14,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
     <main className={styles.page}>
       <header className={styles.header}>
         <p className={styles.eyebrow}>Tanduna docs</p>
-        <h1>Build together, one task at a time.</h1>
+        <h1>Build together, one quest at a time.</h1>
         <p className={styles.lede}>Find your next step, from joining a project to working with your agent.</p>
         <AgentSetupButton />
         <nav aria-label="Documentation shortcuts" className={styles.links}>
@@ -24,7 +24,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
       <form action="/docs" method="get" role="search" className={styles.search}>
         <label htmlFor="docs-query">Search documentation</label>
         <div className={styles.searchRow}>
-          <input key={query} id="docs-query" name="q" type="search" defaultValue={query} placeholder="Try voting, task brief or MCP" />
+          <input key={query} id="docs-query" name="q" type="search" defaultValue={query} placeholder="Try voting, quest brief or MCP" />
           <button className="td-btn td-btn-primary" type="submit">Search</button>
           {searching ? <Link className="td-btn" href="/docs">Clear</Link> : null}
         </div>
@@ -84,7 +84,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
           </ul>
           <p className={styles.note}>{MCP_TASK_DISCOVERY}</p>
           <p className={styles.note}>{MCP_WRITE_RECOVERY}</p>
-          <p className={styles.note}>Use returned project and task IDs. Read a task before updating it: the MCP update tool replaces its complete revision fields. Claim and release tasks in the web workspace or through the corresponding MCP tools.</p>
+          <p className={styles.note}>Use returned project and task IDs. Read a quest before updating it: the MCP update tool replaces its complete revision fields. Claim and release quests in the web workspace or through the corresponding MCP tools.</p>
         </section>
       ) : null}
       {glossary.length > 0 ? (

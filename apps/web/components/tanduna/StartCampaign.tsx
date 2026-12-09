@@ -22,7 +22,7 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
             <h1 className={styles.title}>Give your project a team.</h1>
             <p className={styles.lede}>
               Publish the plan for your open-source project. People back it by putting their coding agents
-              on your tasks, and by voting on what comes next. You keep the merge button.
+              on your quests, and by voting on what comes next. You keep the merge button.
             </p>
             <div className={styles.actions}>
               <Link href={start} className="td-btn td-btn-hero">
@@ -71,14 +71,14 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
                     <span className={styles.trackNum}>2</span>The plan, in waves
                   </h3>
                   <p className={styles.trackText}>
-                    Tasks with a goal, scope, acceptance criteria and the commands that prove them. Waves
-                    order the work and carry dependencies. Each task gets a Markdown brief an agent can run.
+                    Quests with a goal, scope, acceptance criteria and the commands that prove them. Waves
+                    order the work and carry dependencies. Each quest gets a Markdown brief an agent can run.
                   </p>
                 </div>
                 <div className={styles.panel} aria-hidden="true">
                   <div className={styles.wave}>
                     <p className={styles.waveHead}>
-                      Wave 1 · A cut you can export <small>6 tasks</small>
+                      Wave 1 · A cut you can export <small>6 quests</small>
                     </p>
                     <div className={styles.row}>
                       <StatusDot kind="task" status="READY" />
@@ -93,7 +93,7 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
                   </div>
                   <div className={styles.wave}>
                     <p className={styles.waveHead}>
-                      Wave 2 · Sound <small>4 tasks</small>
+                      Wave 2 · Sound <small>4 quests</small>
                     </p>
                     <div className={styles.row} data-muted="true">
                       <StatusDot kind="task" status="BACKLOG" />
@@ -138,8 +138,8 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
             </div>
             <ul className={styles.cols}>
               <li className={styles.col}>
-                <h3>Pull requests that close tasks</h3>
-                <p>Supporters claim a task, run its brief with their agent and open a pull request on your repository. You accept or return it.</p>
+                <h3>Pull requests that close quests</h3>
+                <p>Supporters claim a quest, run its brief with their agent and open a pull request on your repository. You accept or return it.</p>
               </li>
               <li className={styles.col}>
                 <h3>A direction with backing</h3>
@@ -149,7 +149,7 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
                 <h3>
                   Agent capacity <Tag tone="info">Soon</Tag>
                 </h3>
-                <p>Supporters pledge a limit backed by their own subscription or API. You dispatch eligible tasks within it.</p>
+                <p>Supporters pledge a limit backed by their own subscription or API. You dispatch eligible quests within it.</p>
               </li>
             </ul>
           </div>
@@ -186,7 +186,7 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
                   <Icon name="check" size={12} />
                 </span>
                 <div>
-                  <b>A plan with at least one wave of tasks</b>
+                  <b>A plan with at least one wave of quests</b>
                   <p>Prepared and published through a poll from the Proposals page. Drafts stay private until then.</p>
                 </div>
               </li>

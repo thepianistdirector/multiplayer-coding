@@ -33,7 +33,7 @@ export function PlanMeter({
 }) {
   const { done, active, total } = plan;
   const original = originalTotal !== null && originalTotal > 0 ? originalTotal : null;
-  const label = total === 0 ? (original !== null ? 'No tasks in current scope' : 'No current tasks') : `${done} of ${total} tasks delivered`;
+  const label = total === 0 ? (original !== null ? 'No quests in current scope' : 'No current quests') : `${done} of ${total} quests delivered`;
   // The confirmed original plan is a valid denominator even when the current scope is empty.
   const originalPercent = original !== null ? progressPercent(done, original) : null;
   const currentPercent = original === null ? progressPercent(done, total) : null;
@@ -47,7 +47,7 @@ export function PlanMeter({
   const max = original !== null ? Math.max(original, done) : Math.max(total, 1);
   const valueText =
     originalPercent !== null && original !== null
-      ? `${plural(done, 'completed task')} against an original reference of ${plural(original, 'task')}, ${formatPercent(originalPercent)}; ${label}`
+      ? `${plural(done, 'completed quest')} against an original reference of ${plural(original, 'quest')}, ${formatPercent(originalPercent)}; ${label}`
       : percent !== null
         ? `${label}, ${formatPercent(percent)}`
         : label;

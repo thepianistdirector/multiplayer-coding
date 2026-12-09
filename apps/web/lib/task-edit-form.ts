@@ -72,7 +72,7 @@ export function validateTaskEditValues(values: TaskEditValues, saved?: Pick<Task
   }
   const expectedRevision = /^\d+$/.test(values.expectedRevision) ? Number(values.expectedRevision) : Number.NaN;
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision <= 0) {
-    errors.push({ field: 'title', message: 'The saved revision could not be read. Reload the task editor before saving.' });
+    errors.push({ field: 'title', message: 'The saved revision could not be read. Reload the quest editor before saving.' });
   }
   return errors.length ? { ok: false, errors } : {
     ok: true, expectedRevision,
@@ -86,7 +86,7 @@ export function validateTaskEditValues(values: TaskEditValues, saved?: Pick<Task
   };
 }
 export function taskEditUncertain(data: FormData): TaskEditState {
-  return { status: 'uncertain', values: readTaskEditValues(data), message: 'The server did not confirm the save. Your entries are kept. Check the saved task in another tab before retrying.' };
+  return { status: 'uncertain', values: readTaskEditValues(data), message: 'The server did not confirm the save. Your entries are kept. Check the saved quest in another tab before retrying.' };
 }
 
 /** Native form submission normalizes line endings; retain saved bytes for unchanged scope items. */

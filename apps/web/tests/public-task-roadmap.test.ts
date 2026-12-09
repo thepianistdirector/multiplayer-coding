@@ -78,7 +78,7 @@ describe('public task brief roadmap navigation',()=>{
     // Navigation only: no fragment, query, or plan selector on the roadmap target.
     expect(html).not.toContain(`${ROADMAP_HREF}#`);expect(html).not.toContain(`${ROADMAP_HREF}?`);
     // Existing Backlog behaviour, facts and disclosures survive alongside the new link.
-    for(const text of ['Claim this task','Reviewing this plan','Revision 3','<dt>Roadmap position</dt><dd>2</dd>','1. First wave','task-0','fixture-model','Frozen model note','repo-saved','base-commit','src/help','src/billing','pnpm test:help','Reviewed','Open in the workspace'])expect(html).toContain(text);
+    for(const text of ['Claim this quest','Reviewing this plan','Revision 3','<dt>Roadmap position</dt><dd>2</dd>','1. First wave','task-0','fixture-model','Frozen model note','repo-saved','base-commit','src/help','src/billing','pnpm test:help','Reviewed','Open in the workspace'])expect(html).toContain(text);
   });
 
   it('keeps the same single Roadmap link for an active claimed task and a historically published superseded task',()=>{
@@ -90,8 +90,8 @@ describe('public task brief roadmap navigation',()=>{
     expect(roadmapAnchors(old)).toHaveLength(1);
     expectExistingActions(old,superseded);
     // Supersession wording and the replacement-plan link stay as before; the roadmap link promises no older plan.
-    for(const text of ['Superseded. Unavailable to claim.','Preserved task','Replacement plan','/p/project/proposals/poll-9','Plan replaced by vote.'])expect(old).toContain(text);
-    expect(old).not.toContain('Claim this task');
+    for(const text of ['Superseded. Unavailable to claim.','Preserved quest','Replacement plan','/p/project/proposals/poll-9','Plan replaced by vote.'])expect(old).toContain(text);
+    expect(old).not.toContain('Claim this quest');
   });
 
   it('omits the Roadmap link when there is no publication or the publication is not published',()=>{
@@ -136,7 +136,7 @@ describe('public task brief roadmap navigation',()=>{
       expect(roadmapAnchors(html),label).toHaveLength(0);
       expectExistingActions(html,backlog);
       // The published claim step still renders: only the roadmap navigation is withheld, not the publication itself.
-      expect(html,label).toContain('Claim this task');
+      expect(html,label).toContain('Claim this quest');
     }
   });
 });

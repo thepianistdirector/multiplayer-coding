@@ -113,12 +113,12 @@ export function TaskSupersessionForm({
         setMessage(
           result.value.supersession
             ? 'Saved supersession loaded.'
-            : 'Saved task reloaded. Compare its current instructions before continuing; your selection and reason are kept.',
+            : 'Saved quest reloaded. Compare its current instructions before continuing; your selection and reason are kept.',
         );
       } catch (error) {
         if (isFrameworkControlError(error)) throw error;
         setMessage(
-          'The saved task could not be loaded. Your selection and reason are kept. Try again.',
+          'The saved quest could not be loaded. Your selection and reason are kept. Try again.',
         );
       }
     });
@@ -148,15 +148,15 @@ export function TaskSupersessionForm({
         <>
           <TaskSupersessionNotice slug={slug} supersession={saved} />
           <Link href={taskHref} className="td-btn !min-h-[44px]">
-            Read preserved task
+            Read preserved quest
           </Link>
         </>
       ) : (
         <>
           {!task.eligible ? (
             <p className="td-notice mb-4">
-              This saved task is no longer eligible. Supersession requires an unclaimed open legacy
-              task. Its instructions are still available.
+              This saved quest is no longer eligible. Supersession requires an unclaimed open legacy
+              quest. Its instructions are still available.
             </p>
           ) : null}
           <p className="td-hint mb-3">
@@ -214,7 +214,7 @@ export function TaskSupersessionForm({
             <fieldset disabled={pending || !task.eligible} className="grid min-w-0 gap-5">
               <legend className="td-label mb-3">Published replacement plan</legend>
               <p className="td-hint">
-                Choose the published plan that replaces this task. This closes the old task for
+                Choose the published plan that replaces this quest. This closes the old quest for
                 planning without marking it completed or reviewed.
               </p>
               {selected ? (
@@ -262,7 +262,7 @@ export function TaskSupersessionForm({
                 <p className="td-notice">
                   {cursor
                     ? 'No more published plans on this page. Return to newest plans.'
-                    : 'Publish a replacement plan before marking this task superseded.'}
+                    : 'Publish a replacement plan before marking this quest superseded.'}
                 </p>
               ) : null}
               <div className="flex flex-wrap gap-2">
@@ -308,7 +308,7 @@ export function TaskSupersessionForm({
                   defaultValue={initialValues?.reason ?? ''}
                 />
                 <p className="td-hint">
-                  Explain why this published plan replaces the old task. The reason remains with its
+                  Explain why this published plan replaces the old quest. The reason remains with its
                   preserved instructions.
                 </p>
               </div>
@@ -330,7 +330,7 @@ export function TaskSupersessionForm({
               onClick={reload}
               className="td-btn !min-h-[44px]"
             >
-              {pending && operation === 'reload' ? 'Loading saved task…' : 'Reload saved task'}
+              {pending && operation === 'reload' ? 'Loading saved quest…' : 'Reload saved quest'}
             </button>
           </div>
         </>

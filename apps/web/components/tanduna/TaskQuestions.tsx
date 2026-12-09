@@ -144,7 +144,7 @@ function QuestionArticle({
           <>
             <Tag dot={false}>Earlier</Tag>
             <span className="td-more !mt-0">
-              rev {q.taskRevision}, task now rev {q.currentTaskRevision}
+              rev {q.taskRevision}, quest now rev {q.currentTaskRevision}
             </span>
           </>
         )}

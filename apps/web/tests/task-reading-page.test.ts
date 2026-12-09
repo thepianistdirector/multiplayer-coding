@@ -185,7 +185,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html).not.toContain('tanduna.tasks.set_requirements');
     if (role === 'anonymous') expect(html).toContain('Sign in');
     if (role === 'member' || role === 'owner' || role === 'maintainer')
-      expect(html).toContain('Claim task');
+      expect(html).toContain('Claim quest');
     expect(data.app.db).toEqual(before);
   });
 

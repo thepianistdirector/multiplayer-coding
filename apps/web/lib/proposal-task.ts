@@ -17,7 +17,7 @@ function savedText(value: string): string {
 /** Start an editable draft; poll estimates/advice do not become execution requirements. */
 export function taskDraftFromProposalDecision(proposal: Decision, options: readonly Alternative[]): TaskRevisionFields {
   if (!canConvertProposalDecision(proposal, options)) {
-    throw new DomainError('INVALID_STATE', 'This comparison has no recorded approved alternative. Author a new task draft explicitly.');
+    throw new DomainError('INVALID_STATE', 'This comparison has no recorded approved alternative. Author a new quest draft explicitly.');
   }
   const chosen = options.find((option) => option.key === proposal.approvedOptionKey);
   return {

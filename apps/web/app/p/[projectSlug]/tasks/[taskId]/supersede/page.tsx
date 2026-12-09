@@ -58,7 +58,7 @@ export default async function SupersedeTaskPage({
         ]}
       />
       <main className="td-content td-content-narrow">
-        <ContentTitle title="Mark task superseded" sub={task.title} />
+        <ContentTitle title="Mark quest superseded" sub={task.title} />
         {view.supersession ? (
           <TaskSupersessionNotice slug={project.slug} supersession={view.supersession} />
         ) : allowed ? (
@@ -75,13 +75,13 @@ export default async function SupersedeTaskPage({
           />
         ) : (
           <p className="td-notice mt-6">
-            A maintainer can supersede an unclaimed Backlog or Ready legacy task in a public
-            project. This task is not currently eligible.
+            A maintainer can supersede an unclaimed Backlog or Ready legacy quest in a public
+            project. This quest is not currently eligible.
           </p>
         )}
         <p className="mt-5">
           <Link className="underline underline-offset-2" href={href}>
-            Back to preserved task
+            Back to preserved quest
           </Link>
         </p>
       </main>

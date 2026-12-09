@@ -25,7 +25,7 @@ export default async function RunnersPage() {
     <AppFrame viewer={viewer} sidebar={nav}>
       <Bar crumbs={[{ label: 'Home', href: '/app' }, { label: 'Runners' }]} />
       <main className="td-content td-content-narrow">
-        <ContentTitle title="Runners" tags={<Tag tone="info">Soon</Tag>} sub="Connect a computer that runs tasks for you." />
+        <ContentTitle title="Runners" tags={<Tag tone="info">Soon</Tag>} sub="Connect a computer that runs quests for you." />
         {runners.length > 0 ? (
           <ul className="td-list mt-6">
             {runners.map((runner) => (

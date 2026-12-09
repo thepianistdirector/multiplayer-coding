@@ -49,11 +49,11 @@ export default async function TaskPlanPage({
         crumbs={[
           { label: view.project.name, href: `/p/${projectSlug}` },
           { label: view.proposal.title, href: `/p/${projectSlug}/proposals/${proposalId}` },
-          { label: 'Task plan' },
+          { label: 'Quest plan' },
         ]}
       />
       <main className="td-content td-content-wide">
-        <ContentTitle title="Prepare a task plan" sub={view.proposal.title} />
+        <ContentTitle title="Prepare a quest plan" sub={view.proposal.title} />
         <TaskWaveEditor
           key={proposalId}
           proposalId={proposalId}

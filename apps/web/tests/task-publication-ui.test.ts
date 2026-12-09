@@ -156,7 +156,7 @@ describe('ordinary task publication presentation', () => {
     expect(html).not.toContain('Already voting');
     expect(html.match(/checked=""/g)).toHaveLength(1);
     expect(html).toContain('No dependencies in this single-task set.');
-    expect(html).toContain('submission freezes these tasks and this poll');
+    expect(html).toContain('submission freezes these quests and this poll');
     expect(action).not.toHaveBeenCalled();
   });
 
@@ -171,7 +171,7 @@ describe('ordinary task publication presentation', () => {
         actions: { submit: action, review: action, get: action },
       }),
     );
-    expect(html).toContain('Submitted task content and the linked poll are frozen');
+    expect(html).toContain('Submitted quest content and the linked poll are frozen');
     expect(html).toContain('No review has been recorded yet. The maintainer who submitted this plan can have their own agent review it');
     expect(html).not.toContain('Submit frozen task set');
     expect(html).not.toContain('<form');

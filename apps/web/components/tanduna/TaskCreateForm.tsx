@@ -13,7 +13,7 @@ type TaskCreateAction = (state: TaskCreateState, formData: FormData) => Promise<
 type ResponseState = TaskCreateState & { responseNumber: number };
 const FIELDS: { field: TaskCreateField; label: string; hint?: string; rows?: number; optional?: boolean }[] = [
   { field: 'title', label: 'Title' },
-  { field: 'goal', label: 'Goal', hint: 'What should be different when this task is done?', rows: 2 },
+  { field: 'goal', label: 'Goal', hint: 'What should be different when this quest is done?', rows: 2 },
   { field: 'body', label: 'Work instructions', hint: 'Markdown supported.', rows: 6 },
   { field: 'acceptanceCriteria', label: 'Acceptance criteria', hint: 'One observable result per line.', rows: 4 },
   { field: 'allowedPaths', label: 'Allowed paths', hint: 'Optional. One path or pattern per line.', rows: 2, optional: true },
@@ -54,11 +54,11 @@ export function TaskCreateForm({
               {errors.map(({ field, message }) => <li key={field}><a href={`#task-create-${field}`}>{message}</a></li>)}
             </ul></>
           ) : <p>{state.message}</p>}
-          {state.status === 'uncertain' ? <a href={`/p/${slug}/tasks`} target="_blank" rel="noreferrer" className="td-btn td-btn-sm">Check task list in another tab</a> : null}
+          {state.status === 'uncertain' ? <a href={`/p/${slug}/tasks`} target="_blank" rel="noreferrer" className="td-btn td-btn-sm">Check quest list in another tab</a> : null}
         </div>
       ) : null}
       <fieldset disabled={pending} className="grid min-w-0 gap-5">
-        <legend className="sr-only">Task details</legend>
+        <legend className="sr-only">Quest details</legend>
         {FIELDS.map(({ field, label, hint, rows, optional }) => {
           const id = `task-create-${field}`;
           const error = errors.find((item) => item.field === field)?.message;
@@ -77,14 +77,14 @@ export function TaskCreateForm({
         })}
         <p className="td-more !mt-0" data-testid="task-create-repository">
           {repository ? (
-            <>Pull requests to <span className="font-mono">{repository}</span> that name this task are checked by the Gauntlet.</>
+            <>Pull requests to <span className="font-mono">{repository}</span> that name this quest are checked by the Gauntlet.</>
           ) : (
-            <>No repository is connected, so the Gauntlet cannot check pull requests for this task. Connect one from the project first.</>
+            <>No repository is connected, so the Gauntlet cannot check pull requests for this quest. Connect one from the project first.</>
           )}
         </p>
         <p className="td-more !mt-0">Saved as a draft. Submit it for plan review and poll approval before collaborators can claim it.</p>
         <div className="flex flex-wrap items-center gap-3">
-          <SubmitButton pendingLabel="Saving task…">Create task</SubmitButton>
+          <SubmitButton pendingLabel="Saving quest…">Create quest</SubmitButton>
           <Link href={`/p/${slug}/tasks`} className="td-btn td-btn-ghost">Cancel</Link>
         </div>
       </fieldset>

@@ -50,13 +50,13 @@ export function AuthOnboarding({
             <Icon name="bolt" />
           </div>
           <h2 className={styles.pathTitle}>Work with your agent</h2>
-          <p className={styles.pathText}>Take a task, hand its brief to your coding agent, open a pull request.</p>
+          <p className={styles.pathText}>Take a quest, hand its brief to your coding agent, open a pull request.</p>
           <Link href="/guide/work-with-your-agent" className="td-btn">
             Read the steps
             <Icon name="arrow-right" size={14} />
           </Link>
           <Link href="/explore" className={styles.pathMore}>
-            Find a project with ready tasks
+            Find a project with ready quests
           </Link>
         </li>
         <li className={styles.path}>
@@ -86,7 +86,7 @@ export function AuthOnboarding({
             </p>
             <ul className={styles.statusList}>
               <li>Read, join, discuss and vote.</li>
-              <li>Download task briefs for your agent.</li>
+              <li>Download quest briefs for your agent.</li>
               <li>Start a project and publish its plan.</li>
               <li>
                 Connect Codex or Claude Code through MCP (beta). <Link href="/guide/connect-through-mcp">Setup</Link>.

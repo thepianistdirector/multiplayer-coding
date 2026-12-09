@@ -381,7 +381,7 @@ function NeedEditor({
           />
         </div>
         <p id="need-destination-help" className="-mt-3 text-xs text-[var(--text-muted)]">
-          Paste this project’s task, proposal or conversation link. Leave empty for the project
+          Paste this project’s quest, proposal or conversation link. Leave empty for the project
           itself.
         </p>
         <button

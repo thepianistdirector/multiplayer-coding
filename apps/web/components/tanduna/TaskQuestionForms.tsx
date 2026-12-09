@@ -473,7 +473,7 @@ export function AskQuestionForm({
           <CurrentStatus
             statusRef={f.statusRef}
             current={f.current}
-            render={(loaded) => <p>Task now rev {loaded.taskRevision}.</p>}
+            render={(loaded) => <p>Quest now rev {loaded.taskRevision}.</p>}
           />
           <fieldset disabled={f.busy || locked} className="td-fieldset">
             <legend className="sr-only">Question</legend>
@@ -673,7 +673,7 @@ export function AnswerQuestionForm({
         current={f.current}
         render={(loaded) => (
           <>
-            <p>Task now rev {loaded.taskRevision}.</p>
+            <p>Quest now rev {loaded.taskRevision}.</p>
             {loaded.question === null ? null : loaded.question.latest === null ? (
               <p>No answer yet.</p>
             ) : (

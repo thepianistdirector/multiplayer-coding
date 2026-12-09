@@ -295,11 +295,11 @@ function assertSkeleton(html: string, why: string) {
 const PLAN_HEADING = '>Quests in this plan<';
 const PLAN_FIRST_TASK = '1. Frozen first task';
 const MAINTAINER_TASK_LINK = 'href="/p/demo/tasks/task-1"';
-const TASKS_SUMMARY = '<summary>Tasks <span class="td-details-note">';
+const TASKS_SUMMARY = '<summary>Quests <span class="td-details-note">';
 
 const ROADMAP = 'href="/projects/demo/roadmap"';
-const STALE_NEXT = 'A maintainer turns it into a task.';
-const PUBLISHED_NEXT = 'Read the published tasks.';
+const STALE_NEXT = 'A maintainer turns it into a quest.';
+const PUBLISHED_NEXT = 'Read the published quests.';
 
 /* Publication truth ---------------------------------------------------------- */
 
@@ -311,8 +311,8 @@ test('approved poll with a PUBLISHED plan: truthful next step, roadmap link, fac
   assert.ok(html.includes(ROADMAP), 'roadmap destination present');
   assert.ok(new RegExp(`<a[^>]*${ROADMAP.replace(/[/]/g, '\\/')}[^>]*>Roadmap</a>`).test(html), 'roadmap link label is the one word Roadmap');
   assert.ok(!html.includes(STALE_NEXT), 'stale future task-creation sentence gone');
-  assert.ok(!html.includes('Create a draft task'), 'no conversion wording for a published plan');
-  assert.ok(!html.includes('publishes the tasks'), 'publication box no longer describes publication as future');
+  assert.ok(!html.includes('Create a draft quest'), 'no conversion wording for a published plan');
+  assert.ok(!html.includes('publishes the quests'), 'publication box no longer describes publication as future');
   assert.ok(html.includes('Quest instructions are kept exactly as reviewed'), 'full plan preserves exact reviewed option');
   // Facts the audit says must stay exactly as they were.
   assert.ok(html.includes('Approved by a maintainer.'), 'decision fact retained');
@@ -346,13 +346,13 @@ test('approved poll with a PUBLISHED plan, viewed by a maintainer: still no conv
   assertSkeleton(html, 'published maintainer');
   assert.ok(html.includes(PUBLISHED_NEXT) && html.includes(ROADMAP), 'published next step for the maintainer too');
   assert.ok(!html.includes(STALE_NEXT), 'no stale sentence');
-  assert.ok(!html.includes('Create task draft from proposal'), 'no draft conversion for a published plan');
+  assert.ok(!html.includes('Create quest draft from proposal'), 'no draft conversion for a published plan');
   assert.ok(!html.includes('<form'), 'no mutation form remains for a decided, published poll');
-  assert.ok(html.includes('Open submitted task plan'), 'existing maintainer plan link retained');
+  assert.ok(html.includes('Open submitted quest plan'), 'existing maintainer plan link retained');
   assert.ok(html.includes(MAINTAINER_TASK_LINK) && html.includes('href="/p/demo/tasks/task-2"'), 'maintainer task list retained');
   // A two-task list stays in the maintainer publication box after the ballot; the full plan follows.
   assert.ok(!html.includes(TASKS_SUMMARY), 'short list needs no disclosure');
-  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked task publication', MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, 'Revision 1.'], 'body and ballot precede maintainer links and full plan');
+  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked quest publication', MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, 'Revision 1.'], 'body and ballot precede maintainer links and full plan');
 });
 
 test('ordinary approved poll without a publication keeps the maintainer conversion and no anonymous action', async () => {
@@ -360,19 +360,19 @@ test('ordinary approved poll without a publication keeps the maintainer conversi
   const maintainer = await render();
   assertSkeleton(maintainer, 'ordinary maintainer');
   assert.ok(maintainer.includes(STALE_NEXT), 'ordinary approval keeps the existing next line');
-  assert.ok(maintainer.includes('Create a draft task from the recorded decision.'), 'conversion explanation retained');
-  assert.ok(maintainer.includes('Create task draft from proposal'), 'conversion action retained');
+  assert.ok(maintainer.includes('Create a draft quest from the recorded decision.'), 'conversion explanation retained');
+  assert.ok(maintainer.includes('Create quest draft from proposal'), 'conversion action retained');
   assert.ok(maintainer.includes('<form'), 'conversion is a real server-action form');
   assert.ok(!maintainer.includes(PUBLISHED_NEXT) && !maintainer.includes(ROADMAP), 'no published wording or roadmap without a publication');
   assert.ok(!maintainer.includes('href="#poll-title"'), 'short content needs no anchors');
-  assertOrder(maintainer, [SHORT_BODY, 'id="poll-title"', 'class="td-standing"', '<summary>Decision', 'Create task draft from proposal'], 'ordinary maintainer order');
+  assertOrder(maintainer, [SHORT_BODY, 'id="poll-title"', 'class="td-standing"', '<summary>Decision', 'Create quest draft from proposal'], 'ordinary maintainer order');
 
   scenario({ status: 'DECIDED_APPROVED' });
   const anonymous = await render();
   assertSkeleton(anonymous, 'ordinary anonymous');
   assert.ok(anonymous.includes(STALE_NEXT), 'same next line for anonymous');
   assert.ok(!anonymous.includes('<summary>Decision'), 'anonymous sees outcome, not maintainer-only conversion controls');
-  assert.ok(!anonymous.includes('<form') && !anonymous.includes('Create task draft from proposal'), 'no action for anonymous');
+  assert.ok(!anonymous.includes('<form') && !anonymous.includes('Create quest draft from proposal'), 'no action for anonymous');
   assert.ok(!anonymous.includes(ROADMAP), 'no roadmap link');
   assert.ok(anonymous.includes('Approved by a maintainer.') && anonymous.includes('No ballots were cast.'), 'facts retained');
 });
@@ -381,11 +381,11 @@ test('approved poll whose frozen plan is REVIEWED but not published keeps its ac
   scenario({ status: 'DECIDED_APPROVED', publication: publication('REVIEWED'), viewer: MAINTAINER, canMaintain: true });
   const html = await render();
   assertSkeleton(html, 'reviewed not published');
-  assert.ok(html.includes('The linked task plan is reviewed; its tasks are not published.'), 'actual publication state shown');
+  assert.ok(html.includes('The linked quest plan is reviewed; its quests are not published.'), 'actual publication state shown');
   assert.ok(!html.includes(PUBLISHED_NEXT) && !html.includes(ROADMAP), 'no published wording');
   assert.ok(!html.includes(STALE_NEXT), 'no ordinary conversion sentence for a frozen plan');
-  assert.ok(!html.includes('Create task draft from proposal'), 'frozen plan never offers the draft conversion');
-  assert.ok(html.includes('publishes the tasks'), 'prospective publication text retained until published');
+  assert.ok(!html.includes('Create quest draft from proposal'), 'frozen plan never offers the draft conversion');
+  assert.ok(html.includes('publishes the quests'), 'prospective publication text retained until published');
   assert.ok(html.includes(PLAN_HEADING) && html.includes(PLAN_FIRST_TASK), 'frozen plan retained');
 });
 
@@ -428,14 +428,14 @@ test('a long maintainer task list closes into a native Tasks disclosure after th
   assertSkeleton(html, 'long list maintainer');
   assert.ok(html.includes(`${TASKS_SUMMARY}8</span></summary>`), 'one-word Tasks summary with the count');
   assert.equal(count(html, TASKS_SUMMARY), 1, 'one task-list disclosure');
-  const taskDisclosure = html.match(/<details([^>]*)><summary>Tasks /);
+  const taskDisclosure = html.match(/<details([^>]*)><summary>Quests /);
   assert.ok(taskDisclosure, 'task links are inside native details');
   assert.ok(!taskDisclosure[1]!.includes('open'), 'task-list disclosure starts closed');
   for (let index = 1; index <= 8; index += 1) {
     assert.ok(html.includes(`href="/p/demo/tasks/task-${index}"`), `link to task ${index} retained`);
     assert.ok(html.includes(taskTitle(index - 1)), `title of task ${index} retained`);
   }
-  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked task publication', '>Open voting</button>', TASKS_SUMMARY, MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, '8. Frozen task 8'], 'actions precede the disclosure; the full plan still follows the body');
+  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked quest publication', '>Open voting</button>', TASKS_SUMMARY, MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, '8. Frozen task 8'], 'actions precede the disclosure; the full plan still follows the body');
   assert.ok(html.indexOf(MAINTAINER_TASK_LINK) > html.indexOf('>Open voting</button>'), 'no task links sit between the status and the action');
   assert.equal(count(html, MAINTAINER_TASK_LINK), 1, 'links are moved, not duplicated');
 
@@ -449,7 +449,7 @@ test('a long maintainer task list closes into a native Tasks disclosure after th
   scenario({ status: 'DISCUSSION', publication: publication('REVIEWED', providerPassedReview, 6), viewer: MAINTAINER, canMaintain: true });
   const six = await render();
   assert.ok(!six.includes(TASKS_SUMMARY), 'six tasks stay in the publication box');
-  assertOrder(six, ['Linked task publication', MAINTAINER_TASK_LINK, 'href="/p/demo/tasks/task-6"', '>Open voting</button>'], 'short list keeps its place');
+  assertOrder(six, ['Linked quest publication', MAINTAINER_TASK_LINK, 'href="/p/demo/tasks/task-6"', '>Open voting</button>'], 'short list keeps its place');
 });
 
 /* Voting order and guards ---------------------------------------------------- */

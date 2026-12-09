@@ -151,7 +151,7 @@ describe('PR #2 review corrections', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('offers Take a task to members only for published or legacy open work, never for unpublished drafts', () => {
+  it('offers Take a quest to members only for published or legacy open work, never for unpublished drafts', () => {
     const render = (tasks: TaskSummary[]) =>
       renderToStaticMarkup(
         createElement(PublicProjectPresentation, {
@@ -165,15 +165,15 @@ describe('PR #2 review corrections', () => {
       );
     // Raw BACKLOG/READY statuses are open, but a DRAFT or SUBMITTED publication is not takeable work.
     const unpublished = render([task('t-1', 'BACKLOG', 'DRAFT'), task('t-2', 'READY', 'SUBMITTED')]);
-    expect(unpublished).not.toContain('Take a task');
+    expect(unpublished).not.toContain('Take a quest');
     expect(unpublished).toContain('Open workspace');
     const published = render([task('t-1', 'BACKLOG', 'DRAFT'), task('t-3', 'READY', 'PUBLISHED')]);
-    expect(published).toContain('Take a task');
+    expect(published).toContain('Take a quest');
     expect(published).toContain('href="/p/fixture/tasks"');
     const legacy = render([task('t-4', 'BACKLOG', 'LEGACY_UNREVIEWED')]);
-    expect(legacy).toContain('Take a task');
+    expect(legacy).toContain('Take a quest');
     const closed = render([task('t-5', 'DONE', 'PUBLISHED'), task('t-6', 'CANCELLED', null)]);
-    expect(closed).not.toContain('Take a task');
+    expect(closed).not.toContain('Take a quest');
   });
 
   it('retains the same Roadmap destination before and after joining', () => {

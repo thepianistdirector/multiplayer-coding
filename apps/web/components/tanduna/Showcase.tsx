@@ -397,7 +397,7 @@ export function Showcase({
                   </Link>
                   <Link href={tasksHref} className="td-nav-link">
                     <Icon name="check" />
-                    <span className="td-nav-label">Tasks</span>
+                    <span className="td-nav-label">Quests</span>
                   </Link>
                 </nav>
               </div>
@@ -516,10 +516,10 @@ export function WorkScene({ presentation }: { presentation: Presentation }) {
     <div className="td-scene">
       <Bar
         preview
-        crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Tasks', href: tasksHref }]}
+        crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Quests', href: tasksHref }]}
         actions={
           <Link href={tasksHref} className="td-btn td-btn-sm">
-            All tasks
+            All quests
             <Icon name="arrow-right" size={14} />
           </Link>
         }
@@ -528,7 +528,7 @@ export function WorkScene({ presentation }: { presentation: Presentation }) {
         <div className="td-scene-pane">
           <p className="td-scene-title">
             <Icon name="check" size={14} />
-            Tasks
+            Quests
             <span className="td-group-count">{openTasks.length} open</span>
           </p>
           {openTasks.length > 0 ? (
@@ -554,7 +554,7 @@ export function WorkScene({ presentation }: { presentation: Presentation }) {
               ))}
             </ul>
           ) : (
-            <p className="td-more">No open tasks right now.</p>
+            <p className="td-more">No open quests right now.</p>
           )}
         </div>
         <div className="td-scene-pane">

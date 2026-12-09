@@ -46,11 +46,11 @@ export function TaskEditForm({ action, slug, taskId, initialValues }: {
       {state.status !== 'idle' ? (
         <div ref={summary} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
           {state.status === 'invalid' ? <><p>Check the highlighted fields.</p><ul>{errors.map(({ field, message }) => <li key={`${field}:${message}`}><a href={`#task-edit-${field}`}>{message}</a></li>)}</ul></> : <p>{state.message}</p>}
-          <a href={taskPath} target="_blank" rel="noreferrer">Check saved task in another tab</a>
+          <a href={taskPath} target="_blank" rel="noreferrer">Check saved quest in another tab</a>
         </div>
       ) : null}
       <fieldset disabled={pending} className="grid min-w-0 gap-5">
-        <legend className="sr-only">Task instructions</legend>
+        <legend className="sr-only">Quest instructions</legend>
         {TEXT_FIELDS.map(({ field, label, rows }) => {
           const id = `task-edit-${field}`;
           const error = errors.find((item) => item.field === field)?.message;
@@ -94,7 +94,7 @@ export function TaskEditForm({ action, slug, taskId, initialValues }: {
         })}
         {([
           { field: 'baseSha', label: 'Base commit', hint: 'Optional. The full commit SHA the work starts from (40 or 64 hex characters). Publication review compares it with the plan.', maxLength: 64, mono: true },
-          { field: 'expectedArtifactType', label: 'Deliverable kind', hint: 'Optional. What the task delivers, for example pull_request. Publication review compares it with the plan.', maxLength: TASK_EDIT_LIMITS.expectedArtifactType, mono: false },
+          { field: 'expectedArtifactType', label: 'Deliverable kind', hint: 'Optional. What the quest delivers, for example pull_request. Publication review compares it with the plan.', maxLength: TASK_EDIT_LIMITS.expectedArtifactType, mono: false },
         ] as const).map(({ field, label, hint, maxLength, mono }) => {
           const id = `task-edit-${field}`;
           const error = errors.find((item) => item.field === field)?.message;

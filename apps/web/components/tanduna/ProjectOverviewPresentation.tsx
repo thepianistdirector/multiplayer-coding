@@ -215,10 +215,10 @@ export function ProjectOverviewPresentation({
 
             <Group
               id="work-title"
-              title="Tasks"
+              title="Quests"
               {...(workCount > 0 ? { count: `${workCount} ${workLabel}` } : {})}
               href={taskLinkHref}
-              hrefLabel="Tasks"
+              hrefLabel="Quests"
             >
               {workRows.length > 0 ? (
                 <>
@@ -247,7 +247,7 @@ export function ProjectOverviewPresentation({
               ) : (
                 <Empty
                   align="start"
-                  title={openTaskCount === 0 ? 'No open tasks.' : 'Nothing available to claim.'}
+                  title={openTaskCount === 0 ? 'No open quests.' : 'Nothing available to claim.'}
                 />
               )}
               {readinessSummary ? <p className="td-more">{readinessSummary}</p> : null}

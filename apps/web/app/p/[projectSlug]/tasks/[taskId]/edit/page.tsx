@@ -20,11 +20,11 @@ export default async function EditTask({ params }: { params: Promise<{ projectSl
   const frozen = taskPublicationFrozen(summary.publication);
   const taskPath = `/p/${project.slug}/tasks/${task.id}`;
   return <>
-    <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Tasks', href: `/p/${project.slug}/tasks` }, { label: task.title, href: taskPath }, { label: 'Edit task' }]} />
+    <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Quests', href: `/p/${project.slug}/tasks` }, { label: task.title, href: taskPath }, { label: 'Edit quest' }]} />
     <main className="td-content td-content-narrow">
-      <ContentTitle title="Edit task" sub={`Update the instructions from saved revision ${task.revision}.`} />
-      {task.supersession ? <><TaskSupersessionNotice slug={project.slug} supersession={task.supersession} /><Link href={taskPath} className="td-btn">Read preserved task</Link></> : frozen ? <div className="mt-6"><Empty title="This submitted task is frozen." body="Create a new task version and poll to change its instructions." actions={<Link href={taskPath} className="td-btn td-btn-sm">Back to task</Link>} /></div> : capabilities.has('task.create') ? <TaskEditForm action={updateTaskAction} slug={project.slug} taskId={task.id} initialValues={initialTaskEditValues(task.revision, task.fields)} /> : (
-        <div className="mt-6"><Empty title="A maintainer can edit this task." body="Ask a project maintainer to update the instructions." actions={<Link href={taskPath} className="td-btn td-btn-sm">Back to task</Link>} /></div>
+      <ContentTitle title="Edit quest" sub={`Update the instructions from saved revision ${task.revision}.`} />
+      {task.supersession ? <><TaskSupersessionNotice slug={project.slug} supersession={task.supersession} /><Link href={taskPath} className="td-btn">Read preserved quest</Link></> : frozen ? <div className="mt-6"><Empty title="This submitted quest is frozen." body="Create a new quest version and poll to change its instructions." actions={<Link href={taskPath} className="td-btn td-btn-sm">Back to quest</Link>} /></div> : capabilities.has('task.create') ? <TaskEditForm action={updateTaskAction} slug={project.slug} taskId={task.id} initialValues={initialTaskEditValues(task.revision, task.fields)} /> : (
+        <div className="mt-6"><Empty title="A maintainer can edit this quest." body="Ask a project maintainer to update the instructions." actions={<Link href={taskPath} className="td-btn td-btn-sm">Back to quest</Link>} /></div>
       )}
     </main>
   </>;

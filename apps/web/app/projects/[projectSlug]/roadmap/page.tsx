@@ -108,18 +108,18 @@ export default async function PublishedRoadmapPage({
         <h1 className="text-2xl font-medium">{project.name} roadmap</h1>
         <HumanRoadmap roadmap={roadmap.roadmap} plans={humanPlans} projectSlug={projectSlug} plansHref={plansHref} />
         {!showPlans && !result.plans.length ? (
-          <p className="td-notice">No task plan has been published yet.</p>
+          <p className="td-notice">No quest plan has been published yet.</p>
         ) : !showPlans ? (
           <p className="border-t border-[var(--border-subtle)] pt-6">
             <Link className="td-link" href={`${base}?plans=1#published-plans`} prefetch={false}>
-              Show the published task plans
+              Show the published quest plans
             </Link>{' '}
             <span className="td-muted text-sm">· full quest instructions, review and progress</span>
           </p>
         ) : (
         <section id="published-plans" aria-labelledby="published-plans-title" className="space-y-4 border-t border-[var(--border-subtle)] pt-6">
-        <h2 id="published-plans-title" className="text-lg font-medium">Published task plans</h2>
-        <p>Each approved poll has its own frozen waves and task order.</p>
+        <h2 id="published-plans-title" className="text-lg font-medium">Published quest plans</h2>
+        <p>Each approved poll has its own frozen waves and quest order.</p>
         <ProjectProgress summary={projectProgressDisplay(projectProgress)} />
         <ProjectProgressBaseline
           key={`${project.id}:${viewerId ?? 'anonymous'}`}
@@ -139,7 +139,7 @@ export default async function PublishedRoadmapPage({
           <p className="td-notice">
             {raw
               ? 'No published plans are on this page. Return to the latest plans to continue.'
-              : 'No task plan has been published yet.'}
+              : 'No quest plan has been published yet.'}
           </p>
         ) : null}
         {listed.map(({ plan, request, page }) => (

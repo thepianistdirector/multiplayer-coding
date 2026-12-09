@@ -53,13 +53,13 @@ export default async function TasksPage({
   return (
     <>
       <Bar
-        crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Tasks' }]}
-        meta={<span>{plural(totals.all, 'task')}</span>}
+        crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Quests' }]}
+        meta={<span>{plural(totals.all, 'quest')}</span>}
       />
       {totals.all > 0 ? (
         <ViewBar label="Show">
           <Seg
-            label="Task views"
+            label="Quest views"
             items={[
               {
                 label: 'Open',
@@ -85,13 +85,13 @@ export default async function TasksPage({
       ) : null}
       <main className="td-content td-content-wide">
         <ContentTitle
-          title="Tasks"
+          title="Quests"
           count={totals.all}
           sub={totals.all > 0 ? readinessSummary(readiness) : undefined}
           actions={
             canCreate ? (
               <Link href={`${base}/new`} className="td-btn td-btn-primary">
-                New task
+                New quest
               </Link>
             ) : undefined
           }
@@ -123,7 +123,7 @@ export default async function TasksPage({
         <div className="mt-6">
           {totals.all === 0 ? (
             <Empty
-              title="No tasks yet."
+              title="No quests yet."
               actions={
                 <Link href={`/p/${project.slug}/proposals`} className="td-btn td-btn-sm">
                   See proposals
@@ -132,7 +132,7 @@ export default async function TasksPage({
             />
           ) : shown.length === 0 && filtered ? (
             <Empty
-              title="No tasks match these filters."
+              title="No quests match these filters."
               body="Try a different search, status or view."
               actions={
                 <Link
@@ -145,11 +145,11 @@ export default async function TasksPage({
             />
           ) : shown.length === 0 ? (
             <Empty
-              title={view === 'open' ? 'No open tasks.' : 'No completed or cancelled tasks.'}
+              title={view === 'open' ? 'No open quests.' : 'No completed or cancelled quests.'}
               body={
                 view === 'open'
-                  ? `${plural(totals.closed, 'task')} completed or cancelled.`
-                  : `${plural(totals.open, 'task')} open.`
+                  ? `${plural(totals.closed, 'quest')} completed or cancelled.`
+                  : `${plural(totals.open, 'quest')} open.`
               }
               actions={
                 <Link
@@ -164,21 +164,21 @@ export default async function TasksPage({
             <section
               aria-label={
                 view === 'open'
-                  ? 'Open tasks'
+                  ? 'Open quests'
                   : view === 'closed'
-                    ? 'Done and cancelled tasks'
-                    : 'All tasks'
+                    ? 'Done and cancelled quests'
+                    : 'All quests'
               }
             >
               <ProjectWorkListTasks slug={project.slug} tasks={shown} />
               {page.previousCursor || page.nextCursor ? (
-                <nav aria-label="Task pages" className="mt-6 flex flex-wrap gap-3">
+                <nav aria-label="Quest pages" className="mt-6 flex flex-wrap gap-3">
                   {page.previousCursor ? (
                     <Link
                       className="td-btn td-btn-sm"
                       href={taskPageHref(base, filters, page.previousCursor)}
                     >
-                      Previous tasks
+                      Previous quests
                     </Link>
                   ) : null}
                   {page.nextCursor ? (
@@ -186,7 +186,7 @@ export default async function TasksPage({
                       className="td-btn td-btn-sm"
                       href={taskPageHref(base, filters, page.nextCursor)}
                     >
-                      Next tasks
+                      Next quests
                     </Link>
                   ) : null}
                 </nav>

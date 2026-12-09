@@ -55,19 +55,19 @@ describe('ordinary publication-aware task readiness', () => {
     expect(counts).toEqual({ ready: 1, underway: 1, backlog: 1, unpublished: 3, open: 6, closed: 2 });
     expect(counts.ready + counts.underway + counts.backlog + counts.unpublished).toBe(counts.open);
     expect(readinessSummary(counts)).toContain('3 awaiting publication');
-    expect(readinessHelp(counts)).toContain('3 tasks await publication');
-    expect(readinessAction(counts)).toBe('Pick a Ready task');
+    expect(readinessHelp(counts)).toContain('3 quests await publication');
+    expect(readinessAction(counts)).toBe('Pick a Ready quest');
   });
 
   it('never offers to pick or claim an unpublished-only list and preserves empty and closed messaging', () => {
     const counts = taskReadiness([task('READY', draft), task('READY', submitted)]);
     expect(readinessSummary(counts)).toBe('2 awaiting publication.');
-    expect(readinessAction(counts)).toBe('See unpublished tasks');
-    expect(readinessHelp(counts)).toBe('2 tasks await publication and cannot be claimed.');
-    expect(readinessSummary(taskReadiness([]))).toBe('No tasks yet.');
-    expect(readinessSummary(taskReadiness([task('DONE', draft)]))).toContain('All tasks done or cancelled');
+    expect(readinessAction(counts)).toBe('See unpublished quests');
+    expect(readinessHelp(counts)).toBe('2 quests await publication and cannot be claimed.');
+    expect(readinessSummary(taskReadiness([]))).toBe('No quests yet.');
+    expect(readinessSummary(taskReadiness([task('DONE', draft)]))).toContain('All quests done or cancelled');
     const mixed = taskReadiness([task('READY', draft), task('IN_PROGRESS')]);
-    expect(readinessHelp(mixed)).toContain('1 task awaits publication and cannot be claimed.');
+    expect(readinessHelp(mixed)).toContain('1 quest awaits publication and cannot be claimed.');
     expect(readinessSummary(mixed)).not.toContain('Ready');
   });
 

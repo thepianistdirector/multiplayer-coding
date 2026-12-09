@@ -98,7 +98,7 @@ export function PublishedTaskPlanPageView({
           {plan.waveProgress.map((wave, index) => (
             <WaveProgress key={wave.id} ordinal={index + 1} name={wave.name} counts={wave.progress} />
           ))}
-          {showUnassigned ? <WaveProgress name="Unassigned" counts={unassigned} note="Tasks saved without a wave." /> : null}
+          {showUnassigned ? <WaveProgress name="Unassigned" counts={unassigned} note="Quests saved without a wave." /> : null}
         </div>
       </section>
     ) : null}
@@ -119,7 +119,7 @@ export function PublishedTaskPlanPageView({
       />
     ))}</section>)}
     {nextHref || firstHref ? (
-      <nav aria-label="Task pages" className="flex flex-wrap gap-3">
+      <nav aria-label="Quest pages" className="flex flex-wrap gap-3">
         {firstHref ? <Link className="td-btn td-btn-sm" href={firstHref} prefetch={false}>First</Link> : null}
         {nextHref ? <Link className="td-btn td-btn-sm" href={nextHref} prefetch={false}>Next</Link> : null}
       </nav>

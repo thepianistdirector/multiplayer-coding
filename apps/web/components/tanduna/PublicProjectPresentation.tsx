@@ -32,7 +32,7 @@ export function PublicProjectPresentation({ campaign, viewer, isMember, followin
   const actions = isMember ? (
     <>
       {openTasks > 0 ? (
-        <Link href={tasksHref} className="td-btn td-btn-primary td-btn-lg">Take a task</Link>
+        <Link href={tasksHref} className="td-btn td-btn-primary td-btn-lg">Take a quest</Link>
       ) : null}
       <Link href={workspaceHref} className={openTasks > 0 ? 'td-btn td-btn-lg' : 'td-btn td-btn-primary td-btn-lg'}>Open workspace</Link>
       <Link href={roadmapHref} className="td-btn td-btn-lg" prefetch={false}>Roadmap</Link>

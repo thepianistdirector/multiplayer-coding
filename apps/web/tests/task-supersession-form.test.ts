@@ -241,7 +241,7 @@ describe('ordinary planning task supersession form', () => {
     );
     expect(html).toContain('No replacement selected.');
     expect(html).toContain('Older plans');
-    expect(html).toContain('Reload saved task');
+    expect(html).toContain('Reload saved quest');
     expect(html).not.toContain('checked=""');
     expect(html).toContain('name="expected"');
   });
@@ -257,10 +257,10 @@ describe('ordinary planning task supersession form', () => {
         }),
       );
     const ineligible = render(false);
-    expect(ineligible).toContain('This saved task is no longer eligible.');
+    expect(ineligible).toContain('This saved quest is no longer eligible.');
     expect(ineligible).toMatch(/<div hidden="">\s*<form/);
     expect(ineligible).toContain('name="reason"');
-    expect(ineligible.split('</form>')[1]).toContain('Reload saved task');
+    expect(ineligible.split('</form>')[1]).toContain('Reload saved quest');
     // The list error names a control inside the hidden form, so it hides with it.
     expect(ineligible).not.toContain('Retry the list below.');
     const eligible = render(true);

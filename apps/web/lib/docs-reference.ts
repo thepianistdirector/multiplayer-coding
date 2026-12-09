@@ -18,8 +18,8 @@ const MCP_SETUP = [
 
 export const DOCS_QUICKSTART = [
   { title: 'Find your project', body: 'Explore public projects, read their plans and join one to participate.', href: '/explore', action: 'Explore projects' },
-  { title: 'Choose how to help', body: 'Find contributor needs, discuss a proposal, vote when its poll is open, or choose a task with acceptance criteria.', href: '/guide/support-a-project', action: 'Contributor guide' },
-  { title: 'Bring your agent', body: 'Connect Codex or Claude Code and sign in through your browser, or download a task brief and work locally. Claim agreed work through MCP or the workspace.', href: '/guide/connect-through-mcp', action: 'Connect your agent' },
+  { title: 'Choose how to help', body: 'Find contributor needs, discuss a proposal, vote when its poll is open, or choose a quest with acceptance criteria.', href: '/guide/support-a-project', action: 'Contributor guide' },
+  { title: 'Bring your agent', body: 'Connect Codex or Claude Code and sign in through your browser, or download a quest brief and work locally. Claim agreed work through MCP or the workspace.', href: '/guide/connect-through-mcp', action: 'Connect your agent' },
 ] as const;
 
 export function searchDocumentation(query: string) {
@@ -45,7 +45,7 @@ function link(label: string, href: string): string {
 export function docsIndexMarkdown(): string {
   return [
     '# Tanduna',
-    '> Give your ideas a team. Public open-source projects, community decisions and saved task briefs for your coding agent.',
+    '> Give your ideas a team. Public open-source projects, community decisions and saved quest briefs for your coding agent.',
     '## Start here',
     link('Documentation and search', '/docs'),
     link('Full guide and MCP tool reference in Markdown', '/llms-full.txt'),

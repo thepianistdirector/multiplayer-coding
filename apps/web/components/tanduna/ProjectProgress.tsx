@@ -81,7 +81,7 @@ function scopeValueText(counts: ProgressCounts): string {
   const parts = breakdown(counts)
     .filter((part) => part.count > 0)
     .map((part) => `${part.count} ${part.label}`);
-  return `${counts.done} of ${plural(counts.total, 'task')} completed${parts.length > 1 ? `: ${parts.join(', ')}` : ''}`;
+  return `${counts.done} of ${plural(counts.total, 'quest')} completed${parts.length > 1 ? `: ${parts.join(', ')}` : ''}`;
 }
 
 /**
@@ -98,7 +98,7 @@ function ScopeTrack({ counts, label }: { counts: ProgressCounts; label: string }
       aria-valuemin={0}
       aria-valuemax={Math.max(counts.total, 1)}
       aria-valuenow={Math.min(counts.done, Math.max(counts.total, 1))}
-      aria-valuetext={counts.total > 0 ? scopeValueText(counts) : 'No current tasks'}
+      aria-valuetext={counts.total > 0 ? scopeValueText(counts) : 'No current quests'}
     >
       {counts.done > 0 ? <span className={styles.segDone} style={{ width: width(counts.done) }} /> : null}
       {counts.active > 0 ? <span className={styles.segActive} style={{ width: width(counts.active) }} /> : null}
@@ -143,7 +143,7 @@ function OriginalTrack({ done, original, percent }: { done: number; original: nu
       aria-valuemin={0}
       aria-valuemax={Math.max(original, done)}
       aria-valuenow={done}
-      aria-valuetext={`${plural(done, 'completed task')} against an original reference of ${plural(original, 'task')}, ${formatPercent(percent)}${over ? ', beyond the original reference' : ''}`}
+      aria-valuetext={`${plural(done, 'completed quest')} against an original reference of ${plural(original, 'quest')}, ${formatPercent(percent)}${over ? ', beyond the original reference' : ''}`}
     >
       {done > 0 ? <span className={styles.segDone} style={{ width: `${fill}%` }} /> : null}
       {over ? <span className={styles.marker} style={{ left: `${threshold}%` }} aria-hidden="true" /> : null}
@@ -190,8 +190,8 @@ export function ProjectProgress({
       {!hasScope ? (
         <p className={styles.empty}>
           {progress.cancelled > 0
-            ? `No tasks in the current published scope. Excluded: ${plural(progress.cancelled, 'cancelled or replaced task')}.`
-            : 'No published scope yet. Progress appears once a task plan is published.'}
+            ? `No quests in the current published scope. Excluded: ${plural(progress.cancelled, 'cancelled or replaced quest')}.`
+            : 'No published scope yet. Progress appears once a quest plan is published.'}
         </p>
       ) : (
         <>
@@ -211,7 +211,7 @@ export function ProjectProgress({
               <dt>Current scope</dt>
               <dd>
                 {currentPercent !== null ? <b>{formatPercent(currentPercent)}</b> : <b className={styles.none}>—</b>}
-                <span>{progress.total > 0 ? `${progress.done} of ${progress.total} tasks` : 'no tasks in current scope'}</span>
+                <span>{progress.total > 0 ? `${progress.done} of ${progress.total} quests` : 'no quests in current scope'}</span>
               </dd>
             </div>
             <div className={styles.figure} data-kind="waves">
@@ -247,11 +247,11 @@ export function ProjectProgress({
 
           <p className={styles.caption}>
             {scopeChanged && original !== null
-              ? `Counted from completed tasks. The confirmed original plan listed ${original}; the current published scope holds ${progress.total}.`
-              : 'Counted from completed tasks in the published plan.'}
+              ? `Counted from completed quests. The confirmed original plan listed ${original}; the current published scope holds ${progress.total}.`
+              : 'Counted from completed quests in the published plan.'}
             {progress.cancelled > 0
-              ? ` Excluded: ${plural(progress.cancelled, 'cancelled or replaced task')}.`
-              : ' Cancelled or replaced tasks are excluded.'}
+              ? ` Excluded: ${plural(progress.cancelled, 'cancelled or replaced quest')}.`
+              : ' Cancelled or replaced quests are excluded.'}
           </p>
         </>
       )}
@@ -261,7 +261,7 @@ export function ProjectProgress({
 
 /** A wave's state from its counts only. A wave whose tasks are all cancelled or replaced is removed scope, never complete. */
 export function waveState(counts: ProgressCounts): { label: string; tone: 'success' | 'accent' | 'warning' | 'neutral' | 'muted' } {
-  if (counts.total === 0) return counts.cancelled > 0 ? { label: 'Cancelled or replaced', tone: 'muted' } : { label: 'No current tasks', tone: 'muted' };
+  if (counts.total === 0) return counts.cancelled > 0 ? { label: 'Cancelled or replaced', tone: 'muted' } : { label: 'No current quests', tone: 'muted' };
   if (counts.done === counts.total) return { label: 'Complete', tone: 'success' };
   if (counts.active > 0) return { label: 'In progress', tone: 'accent' };
   if (counts.blocked > 0) return { label: 'Blocked', tone: 'warning' };
@@ -292,10 +292,10 @@ export function WaveProgress({ name, counts, ordinal, note }: { name: string; co
         <b>{percent !== null ? formatPercent(percent) : '—'}</b>
         <span>
           {counts.total > 0
-            ? `${counts.done} of ${plural(counts.total, 'task')} completed`
+            ? `${counts.done} of ${plural(counts.total, 'quest')} completed`
             : counts.cancelled > 0
-              ? `${plural(counts.cancelled, 'task')} cancelled or replaced`
-              : 'No tasks in the current scope'}
+              ? `${plural(counts.cancelled, 'quest')} cancelled or replaced`
+              : 'No quests in the current scope'}
         </span>
       </p>
       {counts.total > 0 ? (
@@ -304,7 +304,7 @@ export function WaveProgress({ name, counts, ordinal, note }: { name: string; co
           <ScopeLegend counts={counts} />
         </>
       ) : null}
-      {counts.total > 0 && counts.cancelled > 0 ? <p className={styles.waveNote}>Excluded: {plural(counts.cancelled, 'cancelled or replaced task')}.</p> : null}
+      {counts.total > 0 && counts.cancelled > 0 ? <p className={styles.waveNote}>Excluded: {plural(counts.cancelled, 'cancelled or replaced quest')}.</p> : null}
       {note ? <p className={styles.waveNote}>{note}</p> : null}
     </article>
   );

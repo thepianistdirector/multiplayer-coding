@@ -17,13 +17,13 @@ export function TaskReviewMessages({ page, olderHref, latestHref, continuation =
   // the existing page links, no box, heading or explanatory sentence.
   if (page !== null && page.items.length === 0) {
     if (!olderHref && !continuation) return null;
-    return <nav aria-label="Task review message pages" className="mb-6 flex flex-wrap gap-4 text-sm">
+    return <nav aria-label="Quest review message pages" className="mb-6 flex flex-wrap gap-4 text-sm">
       <Link className={linkStyle} href={latestHref}>Latest</Link>
       {olderHref ? <Link className={linkStyle} href={olderHref}>Older</Link> : null}
     </nav>;
   }
   return <section aria-labelledby="task-review-messages-title" className="td-box mb-6 min-w-0" style={{ overflowWrap: 'anywhere' }}>
-    <h2 id="task-review-messages-title" className="td-box-title">Task review messages</h2>
+    <h2 id="task-review-messages-title" className="td-box-title">Quest review messages</h2>
     {page === null ? <div role="status" className="mt-3">
       <p>Could not load.</p>
       <a className={linkStyle} href={latestHref}>Retry</a>
@@ -42,7 +42,7 @@ export function TaskReviewMessages({ page, olderHref, latestHref, continuation =
           <p className="mt-2 text-sm"><Link className={linkStyle} href={item.targetUrl}>Open saved plan and review</Link></p>
         </li>)}
       </ul>
-      <nav aria-label="Task review message pages" className="mt-4 flex flex-wrap gap-4 text-sm">
+      <nav aria-label="Quest review message pages" className="mt-4 flex flex-wrap gap-4 text-sm">
         <Link className={linkStyle} href={latestHref}>Latest</Link>
         {olderHref ? <Link className={linkStyle} href={olderHref}>Older</Link> : null}
       </nav>

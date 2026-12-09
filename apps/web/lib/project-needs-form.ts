@@ -72,7 +72,7 @@ export function parseNeedDestination(
   const fail = (): never => {
     throw new NeedInputError(
       'destination',
-      'Use a project, task, proposal or conversation link from this project.',
+      'Use a project, quest, proposal or conversation link from this project.',
     );
   };
   if (!input) return { kind: 'PROJECT' };

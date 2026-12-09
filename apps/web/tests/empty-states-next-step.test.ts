@@ -26,7 +26,7 @@ describe('empty states name the next step', () => {
     const { default: PullsPage } = await import('../app/p/[projectSlug]/pulls/page');
     const html = renderToStaticMarkup(await PullsPage({ params: Promise.resolve({ projectSlug: 'demo' }) }));
     expect(html).toContain('No pull requests yet.');
-    expect(html).toContain('Draft pull requests that runners open for this project&#x27;s tasks appear here.');
+    expect(html).toContain('Draft pull requests that runners open for this project&#x27;s quests appear here.');
     expect(html).not.toContain('repository is connected');
   });
 });

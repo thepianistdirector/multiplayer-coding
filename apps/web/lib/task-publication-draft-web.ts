@@ -118,12 +118,12 @@ export function taskPlanProblem(plan: DraftPlanInput, submitting = false): strin
   if (plan.waves.some((wave) => !wave.name.trim() || wave.name.trim().length > 80))
     return 'Give each wave a name of 1–80 characters.';
   if (plan.waves.length > 32) return 'A plan can contain at most 32 named waves.';
-  if (selectedPlanTasks(plan).length > 1000) return 'A plan can contain at most 1,000 tasks.';
+  if (selectedPlanTasks(plan).length > 1000) return 'A plan can contain at most 1,000 quests.';
   if (submitting && !plan.optionKey)
     return 'Choose and save the exact poll option before submission.';
   if (submitting && !selectedPlanTasks(plan).length)
-    return 'Add and save at least one draft task before submission.';
+    return 'Add and save at least one draft quest before submission.';
   if (submitting && plan.waves.some((wave) => wave.taskIds.length === 0))
-    return 'Assign tasks to each named wave, or remove empty waves, then save before submission.';
+    return 'Assign quests to each named wave, or remove empty waves, then save before submission.';
   return null;
 }

@@ -100,20 +100,20 @@ test('published next step derives only from an actual PUBLISHED publication', ()
   const published = proposalNextStep({ status: 'DECIDED_APPROVED', publicationStatus: 'PUBLISHED', slug: 'demo' });
   assert.deepEqual(published, {
     kind: 'published',
-    text: 'Read the published tasks.',
+    text: 'Read the published quests.',
     href: '/projects/demo/roadmap',
     label: 'Roadmap',
   });
   // Approval alone keeps the ordinary conversion wording and no roadmap destination.
   assert.deepEqual(proposalNextStep({ status: 'DECIDED_APPROVED', publicationStatus: null, slug: 'demo' }), {
     kind: 'text',
-    text: 'A maintainer turns it into a task.',
+    text: 'A maintainer turns it into a quest.',
   });
   // A frozen plan that is not published keeps its actual state instead of the published wording.
   for (const status of ['SUBMITTED', 'REVIEWED', 'REJECTED'] as const) {
     const step = proposalNextStep({ status: 'DECIDED_APPROVED', publicationStatus: status, slug: 'demo' });
     assert.equal(step.kind, 'text');
-    assert.equal(step.text, `The linked task plan is ${status.toLowerCase()}; its tasks are not published.`);
+    assert.equal(step.text, `The linked quest plan is ${status.toLowerCase()}; its quests are not published.`);
     assert.ok(!step.text.includes('Read the published'), `${status} must not read as published`);
   }
   // A publication never turns another status into a published claim.
@@ -142,10 +142,10 @@ test('other statuses keep their existing next-step lines', () => {
 
 test('publication box text is prospective before publication and factual after', () => {
   const before = publicationBoxText({ optionLabel: 'Yes', optionKey: 'yes', publicationStatus: 'REVIEWED' });
-  assert.equal(before, 'This frozen task set implements Yes (yes). A recorded passing review is required before voting. Approval of this exact option publishes the tasks.');
+  assert.equal(before, 'This frozen quest set implements Yes (yes). A recorded passing review is required before voting. Approval of this exact option publishes the quests.');
   const after = publicationBoxText({ optionLabel: 'Yes', optionKey: 'yes', publicationStatus: 'PUBLISHED' });
-  assert.equal(after, 'This frozen task set implements Yes (yes). Its tasks are published.');
-  assert.ok(!after.includes('publishes the tasks'), 'published wording must not describe publication as future');
+  assert.equal(after, 'This frozen quest set implements Yes (yes). Its quests are published.');
+  assert.ok(!after.includes('publishes the quests'), 'published wording must not describe publication as future');
 });
 
 test('anchors appear only for long content, one word each, to the existing section ids', () => {
@@ -181,10 +181,10 @@ test('Group keeps its default heading; anchorTarget adds only native focus and h
 
 test('Proposals navigation uses the existing compose glyph with the same label and route', () => {
   assert.deepEqual(projectGroups('demo').map(group => group.label), [null, 'Project']);
-  assert.deepEqual(projectGroups('demo')[0]!.items.map(item => item.label), ['Overview', 'Proposals', 'Tasks']);
+  assert.deepEqual(projectGroups('demo')[0]!.items.map(item => item.label), ['Overview', 'Proposals', 'Quests']);
   assert.deepEqual(projectGroups('demo')[1]!.items.map(item => item.label), ['Needs', 'Members', 'Pulls', 'Releases']);
   const icons = Object.fromEntries(projectSections('demo').map((item) => [item.label, item.icon]));
-  assert.deepEqual(icons, { Overview: 'circle-dot', Proposals: 'compose', Tasks: 'check', Needs: 'sparkle', Members: 'users', Pulls: 'pull', Releases: 'tag' });
+  assert.deepEqual(icons, { Overview: 'circle-dot', Proposals: 'compose', Quests: 'check', Needs: 'sparkle', Members: 'users', Pulls: 'pull', Releases: 'tag' });
   const glyph = renderToStaticMarkup(createElement(Icon, { name: 'compose' }));
   assert.ok(glyph.includes('<svg'), 'compose glyph renders');
   assert.ok(glyph.includes('aria-hidden="true"'), 'glyph stays decorative; the visible label names the link');

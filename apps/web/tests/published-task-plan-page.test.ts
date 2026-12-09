@@ -368,7 +368,7 @@ test('roadmap links keep the header cursor and the other listed plans, and chang
 test('the view prints First and Next as plain links only when they apply', () => {
   const page = publishedTaskPlanPageDisplay(pageOf(thousand, 50, 50));
   const html = view(page, { nextHref: '/n', firstHref: '/f' });
-  assert.ok(html.includes('<nav aria-label="Task pages"'), 'task-page navigation prints when a link applies');
+  assert.ok(html.includes('<nav aria-label="Quest pages"'), 'task-page navigation prints when a link applies');
   assert.ok(html.includes('href="/f"') && html.includes('>First<'), 'First link prints');
   assert.ok(html.includes('href="/n"') && html.includes('>Next<'), 'Next link prints');
   assert.ok(html.indexOf('>First<') < html.indexOf('>Next<'), 'First precedes Next');

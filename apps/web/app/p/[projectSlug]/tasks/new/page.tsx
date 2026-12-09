@@ -45,12 +45,12 @@ export default async function NewTask({ params }: { params: Promise<{ projectSlu
   const capabilities = await app.capabilitiesFor(user.id, project);
   const repository = await app.getProjectRepositoryConnection(project.slug, user.id);
   return <>
-    <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Tasks', href: `/p/${project.slug}/tasks` }, { label: 'New task' }]} />
+    <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Quests', href: `/p/${project.slug}/tasks` }, { label: 'New quest' }]} />
     <main className="td-content td-content-narrow">
-      <ContentTitle title="New task" sub="Describe the work and how it will be accepted." />
+      <ContentTitle title="New quest" sub="Describe the work and how it will be accepted." />
       {capabilities.has('task.create') ? <TaskCreateForm action={createTaskAction} slug={project.slug} repository={repository?.fullName ?? null} /> : (
-        <div className="mt-6"><Empty title="A maintainer can create this task." body="Ask a project maintainer to add the work."
-          actions={<Link href={`/p/${project.slug}/tasks`} className="td-btn td-btn-sm">Back to tasks</Link>} /></div>
+        <div className="mt-6"><Empty title="A maintainer can create this quest." body="Ask a project maintainer to add the work."
+          actions={<Link href={`/p/${project.slug}/tasks`} className="td-btn td-btn-sm">Back to quests</Link>} /></div>
       )}
     </main>
   </>;

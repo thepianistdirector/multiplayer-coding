@@ -41,7 +41,7 @@ export function validateTaskCreateValues(values: TaskCreateValues, repositoryId:
   | { ok: false; errors: TaskCreateError[] } {
   const errors: TaskCreateError[] = [];
   const required: Partial<Record<TaskCreateField, string>> = {
-    title: 'Give the task a title.',
+    title: 'Give the quest a title.',
     goal: 'Describe the outcome you want.',
     body: 'Add the work instructions.',
     acceptanceCriteria: 'Add at least one acceptance criterion, one per line.',
@@ -77,6 +77,6 @@ export function taskCreateUncertain(formData: FormData): TaskCreateState {
   return {
     status: 'uncertain',
     values: readTaskCreateValues(formData),
-    message: 'The server did not confirm whether the task was saved. Check the task list before trying again to avoid creating a duplicate. Your entries are kept below.',
+    message: 'The server did not confirm whether the quest was saved. Check the quest list before trying again to avoid creating a duplicate. Your entries are kept below.',
   };
 }
