@@ -219,7 +219,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Claim the quest',
-        body: 'Join the project, then use Claim quest in its workspace or authorize your connected agent to call tanduna.tasks.claim. Add an optional note so others know your plan. If you stop, release the claim in the workspace or with tanduna.tasks.release while it remains claimed. A claim coordinates work; it does not start an agent run.',
+        body: 'On the quest page, Who’s on it shows the next step. Signed in, press Claim this quest. If you have not joined the project yet, the button reads Join the project and claim and does both. Signed out, it sends you to sign in and back to the quest. A quest with unfinished prerequisites opens once they are done. Your connected agent can also call tanduna.tasks.claim. If you stop, release the claim in the workspace or with tanduna.tasks.release while it remains claimed. A claim coordinates work; it does not start an agent run.',
       },
       {
         title: 'Download the Markdown brief',
