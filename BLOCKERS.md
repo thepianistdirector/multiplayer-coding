@@ -9,11 +9,18 @@ Last updated: 2026-12-09 13:40 UTC (production database over quota, item 13). Re
 ### 13. URGENT: the production database is over its Neon quota (tanduna.com partly down)
 
 - **Since:** 2026-12-09 about 13:10 UTC. Every connection to the production Postgres (Neon endpoint `ep-proud-thunder-aw8i9zzm`, us-east-1) is refused with `ERROR: Your account or project has exceeded the quota. Upgrade your plan to increase limits.` No deploy happened then; the last one (Worker d2c618f0, 12:58 UTC) was verified at 13:00.
-- **Down:** every page that reads data returns 500: the landing (`/`), `/quests`, `/explore`, project and quest pages, the app and MCP. GitHub App webhooks return 500 too, so the Gauntlet cannot check new pull requests (PR #169's check is stuck on "Waiting for CI", PR #170 has none). **Still up:** `/how-it-works`, `/pricing`, `/guide` and `/api/v1/health`.
+- **Down:** every page that reads data returns 500: `/quests`, `/explore`, project and quest pages, the app and MCP. GitHub App webhooks return 500 too, so the Gauntlet cannot check new pull requests (PR #169's check is stuck on "Waiting for CI", PR #170 has none). **Still up:** `/how-it-works`, `/pricing`, `/guide` and `/api/v1/health`, and since #172 the landing (`/`), which says live projects are offline.
 - **Why the owner:** raising the limit is a Neon plan change (spend), or a wait for a monthly reset; both are your decision. Agents have no Neon account access.
 - **Action:** open the Neon console for that project → Billing / Usage and see which limit was hit:
   - **Compute hours or data transfer:** these reset each billing month. Waiting is an option only if Neon shows a reset time you accept; otherwise upgrade the plan.
   - **Storage:** it does not reset by itself, so waiting keeps the site down. Choose between upgrading the plan and asking an agent to find what grew and propose how to reduce it.
+- **Likely limit (agent's estimate, not measured):** network transfer (egress), 5 GB per project per month on Free. The project was created 2026-12-08 02:44 UTC and cut about 34 hours later. Compute cannot explain that: at its fixed 0.25 CU it used at most ~8.6 of its 100 CU-hours. Storage over the limit blocks writes, not connections. The main suspect was every `/quests` and landing visit reading 500+ whole quests; #173 now reads only the shown columns and #174 caches the public reads for 30 s.
+- **Cost on the Launch plan at current use** (neon.com/pricing, 2026-12-09):
+  - Production compute: ~$19/month (0.25 CU × 730 h × $0.106/CU-hour). The 5-minute cron keeps it awake, so assume all month.
+  - Staging compute: ~$19/month more if it stays awake too.
+  - Storage: under $1.
+  - Egress: about 110 GB/month at the pre-fix rate, inside the 500 GB included per project.
+  - Total: about $20 (production only) to $40 a month, with no monthly minimum.
 - **After it is back:** say "database is back". An agent redelivers the GitHub webhook deliveries that failed since 13:10 UTC (GitHub keeps them for redelivery for three days only), reconciles any older affected pull request against GitHub, including PRs #169 and #170, and verifies production.
 - **Possible contributor (unverified):** the Worker's `*/5 * * * *` cron (Gauntlet reconcile) may keep a scale-to-zero compute awake. Compare Neon's compute history with the Worker's cron logs and other database traffic before proposing a change; checking for pending work could itself wake the database.
 
