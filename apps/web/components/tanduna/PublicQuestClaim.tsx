@@ -30,7 +30,7 @@ export function PublicQuestClaim({
   return (
     <section className="td-group !mt-0" aria-labelledby="quest-claim-title">
       <div className="td-group-head">
-        <h2 id="quest-claim-title">Who’s on it</h2>
+        <h2 id="quest-claim-title" className="scroll-mt-20">Who’s on it</h2>
       </div>
       <ClaimBody state={state} slug={slug} taskId={taskId} action={action} />
     </section>

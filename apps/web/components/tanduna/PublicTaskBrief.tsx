@@ -137,6 +137,12 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
               Roadmap
             </Link>
           ) : null}
+          {claim ? (
+            // The sidebar stacks under the instructions on narrow screens; this jumps to the claim.
+            <a href="#quest-claim-title" className={`td-btn td-btn-ghost td-btn-lg ${styles.claimJump}`}>
+              Who’s on it
+            </a>
+          ) : null}
           <Link href={projectHref} className="td-btn td-btn-ghost td-btn-lg">
             Back to project
           </Link>
