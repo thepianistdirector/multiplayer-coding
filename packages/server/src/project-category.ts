@@ -10,6 +10,7 @@ export interface UpdateProjectCategoryInput {
 /** This setter's limit, in Unicode code points (PostgreSQL's char_length). */
 export const PROJECT_CATEGORY_MAX = 100;
 // C0 and C1 control characters (NUL is already unstorable); 0074 refuses the same range.
+// eslint-disable-next-line no-control-regex -- matching control characters is the point of this rule
 const CONTROL = new RegExp('[\\u0001-\\u001f\\u007f-\\u009f]');
 
 /**
