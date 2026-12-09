@@ -6,7 +6,7 @@ import { isDomainError } from '@multiplayer/domain';
 import { currentActor } from '../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
 import { authReturnEntry } from '../../../../../lib/auth-return';
-import { loadOrNotFound } from '../../../../../lib/not-found';
+import { loadOrNotFound, throwNotFoundOnAuthError } from '../../../../../lib/not-found';
 import type { TaskActionState } from '../../../../../lib/task-form';
 
 /**
@@ -26,9 +26,10 @@ export async function publicClaimAction(_state: TaskActionState, formData: FormD
   const joined = formData.get('join') === '1';
   if (joined) await loadOrNotFound(() => app.joinCommunity(user.id, project.id));
   try {
-    await loadOrNotFound(() => app.claimTask(user.id, task.id, null));
+    // Not through loadOrNotFound: a member whose role cannot claim gets FORBIDDEN, which it would turn into a 404.
+    await app.claimTask(user.id, task.id, null);
   } catch (error) {
-    if (!isDomainError(error) || !['INVALID_STATE', 'INVALID_INPUT', 'FORBIDDEN'].includes(error.code)) throw error;
+    if (!isDomainError(error) || !['INVALID_STATE', 'INVALID_INPUT', 'FORBIDDEN'].includes(error.code)) throwNotFoundOnAuthError(error);
     if (joined) {
       await saveApp(app);
       revalidatePath(`/projects/${project.slug}`);
