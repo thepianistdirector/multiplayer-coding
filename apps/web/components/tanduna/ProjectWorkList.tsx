@@ -140,12 +140,14 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
                     {task.claim.displayName}
                   </span>
                 ) : null}
-                <span>
+                <span className="whitespace-nowrap">
                   {task.acceptanceCriteria.length > 0
                     ? plural(task.acceptanceCriteria.length, 'criterion', 'criteria')
                     : 'No acceptance criteria'}
                 </span>
-                <span>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual proof'}</span>
+                <span className="whitespace-nowrap">
+                  {task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual proof'}
+                </span>
                 {task.allowedPaths.some((path) => path !== '**') ? (
                   <span>
                     <code className="td-row-fence">{task.allowedPaths.filter((path) => path !== '**')[0]}</code>
