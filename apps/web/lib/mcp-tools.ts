@@ -1221,9 +1221,11 @@ const tools: RegisteredTool[] = [
         }
         note = input.note;
       }
-      const task = await app.claimTask(actorId, text(input.taskId, 'taskId', 300), note);
+      const taskId = text(input.taskId, 'taskId', 300);
       // The Gauntlet bounces a pull request whose author is not the claim holder's linked GitHub account.
+      // Read first, so a failed lookup never reports an error after the claim was saved.
       const identity = await app.getSourceControlIdentity(actorId);
+      const task = await app.claimTask(actorId, taskId, note);
       return identity
         ? { task, githubAccount: { login: identity.login } }
         : {

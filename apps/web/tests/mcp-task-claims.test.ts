@@ -73,6 +73,14 @@ describe('ordinary MCP task claim coordination', () => {
     expect((linked as { structuredContent: Record<string, unknown> }).structuredContent).not.toHaveProperty('nextStep');
   });
 
+  it('saves no claim when the GitHub account lookup fails', async () => {
+    const claimTask = vi.fn();
+    const getSourceControlIdentity = vi.fn(async () => { throw new Error('lookup failed'); });
+    const { call, saveApp } = transport({ claimTask, getSourceControlIdentity } as unknown as AppContract);
+    expect(await call('tanduna.tasks.claim', { taskId: 'task-1', note: null })).toMatchObject({ isError: true });
+    expect(claimTask).not.toHaveBeenCalled(); expect(saveApp).not.toHaveBeenCalled();
+  });
+
   it('accepts an empty optional note consistently with the declared schema', async () => {
     const { app, task } = await fixture();
     expect(await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: '' })).toMatchObject({ isError: false, structuredContent: { task: { claim: { note: null } } } });
