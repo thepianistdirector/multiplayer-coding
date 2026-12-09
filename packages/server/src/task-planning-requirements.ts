@@ -458,7 +458,7 @@ export function taskPlanningCompleteness(
       issue(
         'verification.automated.commands',
         'MISMATCH',
-        'Commands must preserve the saved required command list and order.',
+        'Proof commands must match the commands saved on the quest, in the same order.',
       );
     if (
       automated.commands.some((item) => !nonblank(item)) ||
@@ -467,7 +467,7 @@ export function taskPlanningCompleteness(
       issue(
         'verification.automated',
         'MISSING',
-        'Supply relevant commands or explain why automated checks do not apply.',
+        'Supply proof commands or explain why no proof command applies.',
       );
     if (
       manual.steps.some((item) => !nonblank(item)) ||
