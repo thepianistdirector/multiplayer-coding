@@ -352,7 +352,7 @@ test('approved poll with a PUBLISHED plan, viewed by a maintainer: still no conv
   assert.ok(html.includes(MAINTAINER_TASK_LINK) && html.includes('href="/p/demo/tasks/task-2"'), 'maintainer task list retained');
   // A two-task list stays in the maintainer publication box after the ballot; the full plan follows.
   assert.ok(!html.includes(TASKS_SUMMARY), 'short list needs no disclosure');
-  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked task publication', MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, 'Revision 1.'], 'body and ballot precede maintainer links and full plan');
+  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked quest publication', MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, 'Revision 1.'], 'body and ballot precede maintainer links and full plan');
 });
 
 test('ordinary approved poll without a publication keeps the maintainer conversion and no anonymous action', async () => {
@@ -435,7 +435,7 @@ test('a long maintainer task list closes into a native Tasks disclosure after th
     assert.ok(html.includes(`href="/p/demo/tasks/task-${index}"`), `link to task ${index} retained`);
     assert.ok(html.includes(taskTitle(index - 1)), `title of task ${index} retained`);
   }
-  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked task publication', '>Open voting</button>', TASKS_SUMMARY, MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, '8. Frozen task 8'], 'actions precede the disclosure; the full plan still follows the body');
+  assertOrder(html, [SHORT_BODY, 'id="poll-title"', '<summary>Decision', 'Linked quest publication', '>Open voting</button>', TASKS_SUMMARY, MAINTAINER_TASK_LINK, PLAN_HEADING, PLAN_FIRST_TASK, '8. Frozen task 8'], 'actions precede the disclosure; the full plan still follows the body');
   assert.ok(html.indexOf(MAINTAINER_TASK_LINK) > html.indexOf('>Open voting</button>'), 'no task links sit between the status and the action');
   assert.equal(count(html, MAINTAINER_TASK_LINK), 1, 'links are moved, not duplicated');
 
@@ -449,7 +449,7 @@ test('a long maintainer task list closes into a native Tasks disclosure after th
   scenario({ status: 'DISCUSSION', publication: publication('REVIEWED', providerPassedReview, 6), viewer: MAINTAINER, canMaintain: true });
   const six = await render();
   assert.ok(!six.includes(TASKS_SUMMARY), 'six tasks stay in the publication box');
-  assertOrder(six, ['Linked task publication', MAINTAINER_TASK_LINK, 'href="/p/demo/tasks/task-6"', '>Open voting</button>'], 'short list keeps its place');
+  assertOrder(six, ['Linked quest publication', MAINTAINER_TASK_LINK, 'href="/p/demo/tasks/task-6"', '>Open voting</button>'], 'short list keeps its place');
 });
 
 /* Voting order and guards ---------------------------------------------------- */
