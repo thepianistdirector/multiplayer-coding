@@ -167,6 +167,8 @@ export interface WriteGitHubCheckRunInput {
   detailsUrl: string | null;
   externalId: string | null;
   output: GitHubCheckRunOutput;
+  /** ISO 8601 completion time for a completed run; defaults to the time the body is built. */
+  completedAt?: string;
 }
 
 export interface CreateGitHubDraftPullRequestInput {
@@ -395,7 +397,7 @@ function checkRunBody(input: WriteGitHubCheckRunInput): Record<string, unknown> 
     ...(input.conclusion === null ? {} : { conclusion: input.conclusion }),
     // Every completed write states its own time: an update of an already completed run would otherwise
     // keep the earlier completion time, and the Record compares this time with the merge.
-    ...(input.status === 'completed' ? { completed_at: new Date().toISOString() } : {}),
+    ...(input.status === 'completed' ? { completed_at: input.completedAt ?? new Date().toISOString() } : {}),
     ...(input.detailsUrl === null ? {} : { details_url: input.detailsUrl }),
     ...(input.externalId === null ? {} : { external_id: input.externalId }),
     output: {

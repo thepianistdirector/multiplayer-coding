@@ -219,7 +219,8 @@ describe('live pull request gate', () => {
     const gate = createGitHubPullRequestGate(fake.client, OWN_APP);
     const base = { name: OWN, headSha: HEAD, title: 'Waiting for CI', summary: 's', text: 't', detailsUrl: 'https://tanduna.test/q', externalId: 'gpr_1' };
     expect(await gate.publishCheck(repo, { ...base, existingCheckRunId: null, status: 'in_progress', conclusion: null })).toEqual({ checkRunId: '77' });
-    expect(await gate.publishCheck(repo, { ...base, existingCheckRunId: '77', status: 'completed', conclusion: 'failure' })).toEqual({ checkRunId: '77' });
+    const readAt = Date.parse('2026-12-09T08:00:00.000Z');
+    expect(await gate.publishCheck(repo, { ...base, existingCheckRunId: '77', status: 'completed', conclusion: 'failure', factsReadAt: readAt })).toEqual({ checkRunId: '77' });
     const writes = fake.requests.filter((request) => !request.url.includes('access_tokens'));
     expect(writes.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
       ['POST', '/repos/octo/project/check-runs'],
@@ -234,8 +235,8 @@ describe('live pull request gate', () => {
       output: { title: 'Waiting for CI', summary: 's', text: 't' },
     });
     expect(JSON.parse(writes[1]!.body!)).toMatchObject({ status: 'completed', conclusion: 'failure' });
-    // An update of a completed run carries its own completion time, so it never inherits an older one.
-    expect(Date.parse(JSON.parse(writes[1]!.body!).completed_at)).toBeGreaterThan(Date.now() - 60_000);
+    // A completed write states when its verdict's facts were read, never the later time it was sent.
+    expect(JSON.parse(writes[1]!.body!).completed_at).toBe('2026-12-09T08:00:00.000Z');
     expect(JSON.parse(writes[0]!.body!)).not.toHaveProperty('completed_at');
     expect(JSON.parse(writes[1]!.body!)).not.toHaveProperty('head_sha');
   });

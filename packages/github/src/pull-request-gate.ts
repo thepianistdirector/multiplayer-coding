@@ -87,6 +87,12 @@ export interface GateCheckPublication {
   text: string;
   detailsUrl: string | null;
   externalId: string;
+  /**
+   * When the facts behind this verdict were read (epoch ms). A completed run carries it as its completion
+   * time, so the time never follows a token wait or a slow write: a verdict read after a merge never
+   * publishes, and one read before it describes the commit as it was merged.
+   */
+  factsReadAt?: number;
 }
 
 export interface PullRequestGatePort {
@@ -253,6 +259,7 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
         detailsUrl: publication.detailsUrl,
         externalId: publication.externalId,
         output: { title: publication.title, summary: publication.summary, text: publication.text },
+        ...(publication.factsReadAt === undefined ? {} : { completedAt: new Date(publication.factsReadAt).toISOString() }),
       };
       const run = publication.existingCheckRunId
         ? await client.updateCheckRun({ ...write, checkRunId: Number(publication.existingCheckRunId) })
@@ -320,7 +327,8 @@ export function createMockPullRequestGate(): MockPullRequestGate {
         throw error;
       }
       const checkRunId = publication.existingCheckRunId ?? String(nextRun++);
-      gate.published.push({ ...structuredClone(publication), providerRepositoryId: repository.providerRepositoryId, checkRunId, writtenAt: gate.clock() });
+      // Like GitHub, a completed run keeps the completion time the write states, else the write's own time.
+      gate.published.push({ ...structuredClone(publication), providerRepositoryId: repository.providerRepositoryId, checkRunId, writtenAt: publication.factsReadAt ?? gate.clock() });
       return { checkRunId };
     },
   };

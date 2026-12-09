@@ -585,6 +585,8 @@ async function publishGauntletCheck(
       ...output,
       detailsUrl: questUrl,
       externalId: gateCheckExternalId(record.providerRepositoryId, record.pullNumber),
+      // The verdict's provider read time: the run's completion time, which the Record compares with the merge.
+      ...(record.evaluatedAt === null ? {} : { factsReadAt: record.evaluatedAt }),
     });
     const published: GauntletPullRecord = {
       ...record,

@@ -84,12 +84,13 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     pull_request: { number: facts.number, body: facts.body, merged, head: { ref: facts.headRef, sha: facts.headSha } },
   });
 
-  /** Opens the pull request (a passing check is written at `clock`), then merges it at `mergedAt`. */
-  async function passThenMerge(mergedAt: number, facts = pull()) {
+  /** Opens the pull request (its passing check completes when its facts were read), then merges `after` ms later. */
+  async function passThenMerge(after: number, facts = pull()) {
     gate.putPullRequest(facts);
     const opened = await deliver(event(facts, 'opened'));
     expect(opened.gauntlet).toEqual([{ pullNumber: facts.number, status: 'PASSED', publishState: 'PUBLISHED' }]);
-    return close(facts, mergedAt);
+    const completedAt = gate.published.at(-1)!.writtenAt;
+    return { result: await close(facts, completedAt + after), mergedAt: completedAt + after };
   }
 
   async function close(facts: PullRequestFactsInput, mergedAt: number | null) {
@@ -144,11 +145,11 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   });
 
   it('records a merge whose passing check completed before it, for the linked author, shown to every viewer', async () => {
-    const result = await passThenMerge(T0 + 1000);
+    const { result, mergedAt } = await passThenMerge(1000);
     expect(result.gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
     expect(gate.published).toHaveLength(1);
     expect(await records()).toEqual([
-      expect.objectContaining({ taskId, questTitle: 'Record quest', projectSlug: SLUG, projectName: 'Record quests', pullNumber: 7, htmlUrl: 'https://github.com/fixture/project/pull/7', mergedAt: T0 + 1000 }),
+      expect.objectContaining({ taskId, questTitle: 'Record quest', projectSlug: SLUG, projectName: 'Record quests', pullNumber: 7, htmlUrl: 'https://github.com/fixture/project/pull/7', mergedAt }),
     ]);
     expect(await app.getPublicQuestRecords('owner')).toEqual([]);
     expect(await app.getPublicQuestRecords('nobody')).toEqual([]);
@@ -162,7 +163,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   });
 
   it('records nothing when the passing check completed in the same second as the merge', async () => {
-    await passThenMerge(T0);
+    await passThenMerge(0);
     expect(await records()).toEqual([]);
   });
 
@@ -212,7 +213,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   });
 
   it('hides a record, row and count together, once its project is private or its quest is superseded', async () => {
-    await passThenMerge(T0 + 1000);
+    await passThenMerge(1000);
     expect(await records()).toHaveLength(1);
     if (app instanceof MultiplayerApp) app.db.projects.find((row) => row.id === projectId)!.visibility = 'PRIVATE';
     else await owner("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [projectId]);
@@ -251,7 +252,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     await deliver(event(second, 'edited'));
     expect(gate.published).toHaveLength(2);
     expect(gate.published[1]!.detailsUrl).toMatch(new RegExp(`/tasks/${taskIdB}$`));
-    await close(second, T0 + 1000);
+    await close(second, gate.published[1]!.writtenAt + 1000);
     expect((await records()).map((row) => row.taskId)).toEqual([taskIdB]);
     expect(await storedRecords()).toEqual([{ taskId: taskIdB }]);
   });
@@ -259,7 +260,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   it('stores no record for a legacy quest that was never published through review', async () => {
     if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find((entry) => entry.taskId === taskId)!.state = 'LEGACY_UNREVIEWED';
     else await owner("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED', publication_id = NULL, proposal_id = NULL WHERE task_id = $1", [taskId]);
-    await passThenMerge(T0 + 1000);
+    await passThenMerge(1000);
     expect(await storedRecords()).toEqual([]);
   });
 });
