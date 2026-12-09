@@ -2,6 +2,7 @@ import { TaskPlanningRequirementsView } from '../../../../../components/tanduna/
 import { RepositoryName } from '../../../../../components/tanduna/RepositoryName';
 import { taskWorkStatus } from '../../../../../lib/task-work-status';
 import { legacyTaskCanBeSuperseded } from '../../../../../lib/task-supersession-form';
+import { questCanBeClosed } from '../../../../../lib/task-close-form';
 import { TaskSupersessionNotice } from '../../../../../components/tanduna/TaskSupersessionNotice';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -111,6 +112,7 @@ const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: Reac
   'model-full': { tone: 'danger', text: <><b>Eight allowed models is the limit.</b> Remove one first.</> },
   'model-invalid': { tone: 'danger', text: <><b>Could not save.</b> Nothing changed; check the values and try again.</> },
   'requirements-saved': { tone: 'success', text: <><b>Planning requirements saved.</b> Publication review reads them.</> },
+  'quest-closed': { tone: 'accent', text: <><b>Quest closed.</b> It is off the board; its text and your reason stay here.</> },
 };
 
 /**
@@ -209,6 +211,7 @@ export default async function TaskPage({
               </Link>
             ) : null}
             {canSupersede ? <Link href={`${taskPath(project.slug, task.id)}/supersede`} className="td-btn td-btn-sm">Mark superseded</Link> : null}
+            {canMaintain && questCanBeClosed(task, taskSummary.publication) ? <Link href={`${taskPath(project.slug, task.id)}/close`} className="td-btn td-btn-sm">Close quest</Link> : null}
             <Link href={publicHref} className="td-btn td-btn-ghost td-btn-sm">
               {unpublished ? 'Preview page' : 'Public page'}
             </Link>
