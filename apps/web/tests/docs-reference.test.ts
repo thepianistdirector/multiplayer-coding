@@ -72,10 +72,11 @@ describe('ordinary public documentation', () => {
     expect([...tableNames].sort()).toEqual(TANDUNA_MCP_TOOLS.map(tool => tool.name).sort());
     for (const text of [AGENT_SETUP_BRIEF, await getIndex().text(), await getFull().text()]) {
       for (const required of ['tanduna.task_questions.create', 'tanduna.task_questions.record_decision',
-        'expectedTaskRevision', 'expectedDecisionRevision', 'matchesCurrentTaskRevision',
+        'expectedRevision (the quest revision', 'expectedDecisionRevision', 'matchesCurrentTaskRevision',
         'WAIT, CONTINUE or STOP', 'does not accept a task or grant execution permission',
         'documentation is not hosted-client acceptance']) expect(text).toContain(required);
       expect(text).not.toContain('no tool marks a saved blocker resolved');
+      expect(text).not.toContain('expectedTaskRevision');
     }
     expect(conversation).not.toContain('There is no saved decision object');
     expect(conversation).toContain('never records that decision automatically');
