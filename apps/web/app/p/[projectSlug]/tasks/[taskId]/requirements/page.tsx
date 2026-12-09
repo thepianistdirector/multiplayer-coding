@@ -85,7 +85,7 @@ export default async function TaskRequirementsPage({
             repository,
             baseSha: task.fields.baseSha,
             deliverableKind: task.fields.expectedArtifactType,
-            commands: task.fields.requiredCommands,
+            commands: [...task.fields.requiredCommands],
             models: (task.modelRequirement?.allowed ?? []).map(({ provider, model, minEffort }) => ({ provider, model, minEffort })),
           }}
         />
