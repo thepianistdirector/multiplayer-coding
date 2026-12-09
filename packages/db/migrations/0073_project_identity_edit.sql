@@ -42,8 +42,9 @@ BEGIN
   END LOOP;
   FOREACH v_field IN ARRAY ARRAY['name', 'tagline'] LOOP
     v_text := p_content->>v_field;
-    -- One line; at least one character outside ASCII space, tab and the Unicode space separators (Zs).
-    IF v_text ~ '[\r\n\u0085\u2028\u2029]' OR v_text !~ '[^ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]' THEN
+    -- One line; at least one character outside ASCII space, tab, the Unicode space separators (Zs)
+    -- and the invisible format characters (soft hyphen, zero-width spaces and joiners, word joiner, BOM).
+    IF v_text ~ '[\r\n\u0085\u2028\u2029]' OR v_text !~ '[^ \t\u00a0\u00ad\u1680\u180e\u2000-\u200f\u202f\u205f-\u2064\u3000\ufeff]' THEN
       RAISE EXCEPTION 'Invalid project %', v_field USING ERRCODE = '22023';
     END IF;
     v_max := CASE v_field WHEN 'name' THEN 200 ELSE 500 END;

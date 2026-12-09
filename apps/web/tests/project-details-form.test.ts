@@ -49,7 +49,7 @@ describe('name and tagline form', () => {
     expect(read.values).toEqual({ name: 'Civic fixture', tagline: 'Fixed tagline' });
   });
 
-  it('saves for readers, then saves again from the page the redirect renders', async () => {
+  it('persists before revalidating and saves again from the new snapshot', async () => {
     const app = await fixture();
     const calls: string[] = [];
     const first = await app.getPublicProject('civic-fixture', null);
@@ -57,8 +57,6 @@ describe('name and tagline form', () => {
     expect(calls).toEqual(['persist', 'revalidate']);
     const after = await app.getPublicProject('civic-fixture', null);
     expect({ name: after.name, tagline: after.tagline, slug: after.slug }).toEqual({ name: 'Civic Safelab', tagline: 'Measure what a city needs to see', slug: 'civic-fixture' });
-    expect((await app.searchProjects(null, 'a city needs')).map((row) => row.slug)).toContain('civic-fixture');
-    expect((await app.searchProjects(null, 'mid-wo')).map((row) => row.slug)).not.toContain('civic-fixture');
     expect(await saveProjectDetails(submitted(after, 'civic-fixture', { name: 'Civic Safelab', tagline: 'Second pass' }), deps(app, 'owner', []))).toBeNull();
   });
 

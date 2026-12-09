@@ -76,6 +76,8 @@ describe('project name and tagline edits', () => {
       { ...NEW, name: fox.repeat(201) },
       { ...NEW, tagline: 'x'.repeat(501) },
       { ...NEW, name: ' \t\u00a0\u3000' },
+      { ...NEW, name: '\u200b' },
+      { ...NEW, tagline: ' \u200b\u200d\u2060\ufeff\u00ad ' },
       { ...NEW, tagline: 'Cut\0here' },
       { ...NEW, tagline: 'Lone \ud800 surrogate' },
       ...['\r', '\n', '\u0085', '\u2028', '\u2029'].map((brk) => ({ ...NEW, tagline: `Two${brk}lines` })),
@@ -84,6 +86,9 @@ describe('project name and tagline edits', () => {
       await expect(app.updateProjectIdentity('owner', 'identity-fixture', { expected: accepted, content }), JSON.stringify(content)).rejects.toMatchObject({ code: 'INVALID_INPUT' });
     await expect(app.updateProjectIdentity('owner', 'identity-fixture', { expected: { ...accepted, tagline: 'a\0b' }, content: NEW })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
     expect(await identity(app, 'identity-fixture', null)).toEqual(accepted);
+    const joined = { name: '\u{1F468}\u200d\u{1F469}', tagline: 'Zero-width joiners inside visible text' };
+    await app.updateProjectIdentity('owner', 'identity-fixture', { expected: accepted, content: joined });
+    expect(await identity(app, 'identity-fixture', null)).toEqual(joined);
   });
 
   it('matches a saved legacy value with a line break exactly', async () => {

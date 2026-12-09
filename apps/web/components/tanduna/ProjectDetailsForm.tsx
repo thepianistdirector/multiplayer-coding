@@ -7,8 +7,6 @@ import { guardFormAction } from '../../lib/conversation-form';
 import type { ProjectDetailsAction, ProjectDetailsState } from '../../lib/project-details-form';
 import { SubmitButton } from './SubmitButton';
 
-type ResponseState = ProjectDetailsState & { responseNumber: number };
-
 /** Name and tagline form. The rendered snapshot travels unchanged in `expected`; the server owns every limit. */
 export function ProjectDetailsForm({
   action,
@@ -31,15 +29,7 @@ export function ProjectDetailsForm({
       })),
     [action],
   );
-  const recoverable = useMemo(
-    () =>
-      async (previous: ResponseState, data: FormData): Promise<ResponseState> => ({
-        ...(await guarded(previous, data)),
-        responseNumber: previous.responseNumber + 1,
-      }),
-    [guarded],
-  );
-  const [state, formAction, pending] = useActionState<ResponseState, FormData>(recoverable, { status: 'idle', responseNumber: 0 });
+  const [state, formAction, pending] = useActionState<ProjectDetailsState, FormData>(guarded, { status: 'idle' });
   const alert = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (state.status !== 'idle') {

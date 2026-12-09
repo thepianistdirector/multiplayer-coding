@@ -20,7 +20,7 @@ const UNSTORABLE = new RegExp('\\0|[\\ud800-\\udbff](?![\\udc00-\\udfff])|(?<![\
 // A line break of any kind: a name or tagline is one line.
 const LINE_BREAK = new RegExp('[\\r\\n\\u0085\\u2028\\u2029]');
 // "Blank" is the same set in SQL (0073): ASCII space and tab plus the Unicode space separators (Zs).
-const VISIBLE = new RegExp('[^ \\t\\u00a0\\u1680\\u2000-\\u200a\\u202f\\u205f\\u3000]');
+const VISIBLE = new RegExp('[^ \\t\\u00a0\\u00ad\\u1680\\u180e\\u2000-\\u200f\\u202f\\u205f-\\u2064\\u3000\\ufeff]');
 
 function snapshot(value: unknown, label: string): ProjectIdentitySnapshot {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new DomainError('INVALID_INPUT', `${label} must be an object with name and tagline`);
