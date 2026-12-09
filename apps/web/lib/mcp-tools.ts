@@ -514,7 +514,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.list',
       title: 'List project tasks',
-      description: 'List visible saved task summaries, 25 per page by default (limit up to 100), with optional query, view (open by default, closed or all), status and available filters. Follow page.nextCursor with the same filters and limit; page.reset means a stale cursor restarted at the first page. page.total and totals give the full counts.',
+      description: 'List visible saved task summaries, 25 per page by default (limit up to 100), with optional query, view (open by default, closed or all), status and available filters. Follow page.nextCursor with the same filters and limit; page.reset means a stale cursor restarted at the first page. page.total and totals give the full counts. Summaries say hasPlanningRequirements; read them with tanduna.tasks.get_requirements.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), limit: { type: 'integer', minimum: 1, maximum: 100 }, cursor: stringSchema('Opaque page.nextCursor; keep all filters and limit unchanged.', 16000), query: { type: 'string', maxLength: 200 }, view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES }, available: { type: 'boolean' } }, ['projectSlug']),
       annotations: readAnnotations,
     },
@@ -524,7 +524,7 @@ const tools: RegisteredTool[] = [
       exactKeys(input, ['projectSlug', 'limit', 'cursor', 'query', 'view', 'status', 'available']);
       const slug = nonNulText(input.projectSlug, 'projectSlug', 200);
       if (input.available !== undefined && typeof input.available !== 'boolean') throw new ToolInputError('available must be a boolean');
-      return app.listProjectTaskPage(slug, actorId, {
+      const page = await app.listProjectTaskPage(slug, actorId, {
         pageSize: input.limit === undefined ? 25 : conversationLimit(input.limit),
         ...(input.cursor === undefined ? {} : { cursor: nonNulText(input.cursor, 'cursor', 16000) }),
         ...(input.query === undefined ? {} : { q: input.query === '' ? '' : nonNulText(input.query, 'query', 200) }),
@@ -532,6 +532,11 @@ const tools: RegisteredTool[] = [
         ...(input.status === undefined ? {} : { status: enumValue(input.status, 'status', TASK_STATUSES) }),
         ...(input.available === undefined ? {} : { available: input.available as boolean }),
       });
+      // Planning requirements were ~40% of a page; tanduna.tasks.get_requirements reads them per task.
+      return {
+        ...page,
+        tasks: page.tasks.map(({ planningRequirements, ...task }) => ({ ...task, hasPlanningRequirements: planningRequirements != null })),
+      };
     },
   },
   {
