@@ -14,6 +14,7 @@ import {
   type LandingState,
 } from '../lib/landing-campaigns';
 import { compareProposals, loadFeaturedCampaigns, readBusiestThread, type LoadedCampaign } from '../lib/landing-featured';
+import { cachedPublicRead } from '../lib/public-read-cache';
 import { countOpenQuests, openQuestCount } from '../lib/quest-board';
 import { listProjectPulls, listProjectReleases } from '../lib/scoped';
 
@@ -54,6 +55,13 @@ export default async function LandingPage() {
 
 async function liveLanding(viewer: Viewer) {
   const app = await getApp();
+  // Anonymous data only (the viewer is applied below), so one answer can serve every visitor
+  // for a few seconds instead of each visit reading every featured project from Postgres.
+  const data = await cachedPublicRead(app, 'landing', () => loadLandingData(app));
+  return <LandingPresentation viewer={viewer} {...data} />;
+}
+
+async function loadLandingData(app: AppContract) {
   // Anonymous enumeration on purpose: the landing only ever reads publicly discoverable projects.
   const publicProjects = await app.searchProjects(null);
   const featured = selectFeatured(publicProjects);
@@ -68,18 +76,15 @@ async function liveLanding(viewer: Viewer) {
   const campaigns = loaded.map((entry) => toCampaign(entry, featured.state));
   const presentation = await choosePresentation(app, loaded);
 
-  return (
-    <LandingPresentation
-      viewer={viewer}
-      campaigns={campaigns}
-      state={featured.state}
-      presentation={presentation}
-      totals={{
-        projects: publicProjects.length,
-        quests: quests.total > 0 ? openQuestCount(quests.total, quests.capped) : null,
-      }}
-    />
-  );
+  return {
+    campaigns,
+    state: featured.state,
+    presentation,
+    totals: {
+      projects: publicProjects.length,
+      quests: quests.total > 0 ? openQuestCount(quests.total, quests.capped) : null,
+    },
+  };
 }
 
 /** Every link in a campaign is built here, from this entry's project slug and nothing else. */
