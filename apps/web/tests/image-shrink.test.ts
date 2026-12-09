@@ -6,6 +6,7 @@ const big = SHRINK_MIN_BYTES + 1;
 describe('image shrink plan', () => {
   it('leaves small images that already fit alone', () => {
     expect(shrinkPlan({ width: 1200, height: 800, bytes: SHRINK_MIN_BYTES - 1, type: 'image/png' }, true)).toBeNull();
+    expect(shrinkPlan({ width: SHRINK_MAX_WIDTH, height: 800, bytes: SHRINK_MIN_BYTES, type: 'image/png' }, true)).toBeNull();
     expect(shrinkPlan({ width: 0, height: 800, bytes: big, type: 'image/png' }, true)).toBeNull();
   });
 

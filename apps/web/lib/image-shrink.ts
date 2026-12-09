@@ -22,7 +22,7 @@ export function shrinkPlan(
   canWriteWebp: boolean,
 ): ShrinkPlan {
   if (image.width <= 0 || image.height <= 0) return null;
-  if (image.bytes < SHRINK_MIN_BYTES && image.width <= SHRINK_MAX_WIDTH) return null;
+  if (image.bytes <= SHRINK_MIN_BYTES && image.width <= SHRINK_MAX_WIDTH) return null;
   const type = canWriteWebp ? 'image/webp' : image.type === 'image/jpeg' ? 'image/jpeg' : null;
   if (!type) return null;
   const scale = Math.min(1, SHRINK_MAX_WIDTH / image.width);
@@ -53,23 +53,19 @@ function browserWritesWebp(): Promise<boolean> {
 
 /**
  * Returns a smaller file for upload, or the original when shrinking would not help or fails.
- * It never throws: any browser failure keeps the original file.
+ * `image` is the element the editor already decoded for its check, so no second full-size
+ * bitmap is made. It never throws: any browser failure keeps the original file.
  */
-export async function shrinkImageForUpload(file: File, type: string, name: string): Promise<File> {
+export async function shrinkImageForUpload(file: File, type: string, name: string, image: HTMLImageElement): Promise<File> {
   try {
-    const bitmap = await createImageBitmap(file);
-    try {
-      const plan = shrinkPlan({ width: bitmap.width, height: bitmap.height, bytes: file.size, type }, await browserWritesWebp());
-      if (!plan) return file;
-      const canvas = Object.assign(document.createElement('canvas'), { width: plan.width, height: plan.height });
-      const context = canvas.getContext('2d');
-      if (!context) return file;
-      context.drawImage(bitmap, 0, 0, plan.width, plan.height);
-      const blob = await canvasBlob(canvas, plan.type);
-      return smallerFile(file, blob && blob.type === plan.type ? blob : null, name);
-    } finally {
-      bitmap.close();
-    }
+    const plan = shrinkPlan({ width: image.naturalWidth, height: image.naturalHeight, bytes: file.size, type }, await browserWritesWebp());
+    if (!plan) return file;
+    const canvas = Object.assign(document.createElement('canvas'), { width: plan.width, height: plan.height });
+    const context = canvas.getContext('2d');
+    if (!context) return file;
+    context.drawImage(image, 0, 0, plan.width, plan.height);
+    const blob = await canvasBlob(canvas, plan.type);
+    return smallerFile(file, blob && blob.type === plan.type ? blob : null, name);
   } catch {
     return file;
   }
