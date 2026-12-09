@@ -23,6 +23,23 @@
   min-width: 0;
 }
 
+/* On a phone the nine categories take one scrolling row instead of three; padding keeps focus rings visible. */
+@media (max-width: 640px) {
+  .categories {
+    flex-wrap: nowrap;
+    width: calc(100% + 8px);
+    overflow-x: auto;
+    padding: 4px;
+    margin: -4px;
+    scroll-padding-inline: 4px;
+    scrollbar-width: thin;
+  }
+
+  .categories > * {
+    flex: none;
+  }
+}
+
 .triage {
   display: grid;
   gap: 8px;

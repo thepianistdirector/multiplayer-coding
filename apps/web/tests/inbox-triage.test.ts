@@ -375,7 +375,7 @@ describe('row view', () => {
 describe('empty views', () => {
   it('distinguishes an empty inbox from an all-archived one', () => {
     expect(describeEmptyView(ALL, { hasActive: false, hasArchived: false })).toMatchObject({
-      title: 'Nothing in your inbox yet.',
+      title: 'No notifications yet.',
       links: [],
     });
     const allArchived = describeEmptyView(ALL, { hasActive: false, hasArchived: true });

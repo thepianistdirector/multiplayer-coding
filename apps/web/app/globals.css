@@ -1957,6 +1957,15 @@ h3 {
   }
   .td-empty[data-align='start'] .td-empty-actions {
     justify-content: flex-start;
+    margin-top: 6px;
+  }
+  /* A row-sized empty state speaks at row size: the display face is for centred, page-level ones. */
+  .td-empty[data-align='start'] .td-empty-title {
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    font-stretch: normal;
+    letter-spacing: 0;
   }
   /* 404: one ticket with a stub, the same for missing and private pages. */
   .td-notfound {

@@ -639,7 +639,8 @@ export function describeEmptyView(
       };
     }
     return {
-      title: 'Nothing in your inbox yet.',
+      // Notifications only: quest review messages can sit above this list, so the inbox itself is not empty.
+      title: 'No notifications yet.',
       body: '',
       links: [],
     };

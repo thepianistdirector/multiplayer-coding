@@ -162,7 +162,7 @@ export default async function AppHome() {
               ))}
             </ul>
           ) : (
-            <Empty title="Nothing in your inbox." />
+            <Empty align="start" title="Nothing in your inbox." />
           )}
         </Group>
 
@@ -190,6 +190,7 @@ export default async function AppHome() {
             </ul>
           ) : (
             <Empty
+              align="start"
               title="No runners yet."
               actions={
                 <Link href="/guide/work-with-your-agent" className="td-btn td-btn-sm">

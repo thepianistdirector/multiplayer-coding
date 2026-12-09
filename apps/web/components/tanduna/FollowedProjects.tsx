@@ -16,6 +16,7 @@ export function FollowedProjects({ projects, publications }: { projects: readonl
         </ul>
       ) : (
         <Empty
+          align="start"
           title="No followed public projects to show."
           body="Follow a public project to keep it here."
           actions={<Link href="/explore" className="td-btn td-btn-sm td-btn-primary">Explore projects</Link>}
@@ -33,7 +34,7 @@ export function FollowedProjects({ projects, publications }: { projects: readonl
             <p className="td-row-facts"><span>{item.taskCount} {item.taskCount === 1 ? 'task' : 'tasks'}</span><span><time dateTime={new Date(item.publishedAt).toISOString()}>{formatMoment(item.publishedAt)}</time></span></p>
           </div>
         </li>)}
-      </ul> : publications.failedProjects === 0 ? <Empty title="No published plans yet." /> : null}
+      </ul> : publications.failedProjects === 0 ? <Empty align="start" title="No published plans yet." /> : null}
     </Group> : null}
     </>
   );
