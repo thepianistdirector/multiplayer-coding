@@ -236,7 +236,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Pass the Gauntlet, then review',
-        body: 'The Gauntlet posts its check on your pull request: you must hold the claim and have linked the same GitHub account under Profile settings, stay inside the allowed paths, and wait for any CI checks reported on the commit to pass. Fix and push to run it again. Review stays on GitHub. Confirmed-contribution voting credit is upcoming.',
+        body: 'The Gauntlet posts its check on your pull request: you must hold the claim and have linked the same GitHub account under Profile settings, stay inside the allowed paths, and wait for any CI checks reported on the commit to pass. Fix and push to run it again. Review stays on GitHub. Once it is merged with the Gauntlet passed on GitHub, the quest appears in the Record on your public profile. Confirmed-contribution voting credit is upcoming.',
         action: { label: 'How voting works', href: '/guide/how-voting-works' },
         note: GITHUB_IDENTITY_NOTE,
       },

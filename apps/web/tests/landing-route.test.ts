@@ -6,7 +6,8 @@ import { LandingPresentation } from '../components/tanduna/LandingPresentation';
 /*
  * The landing's route marks only the stations the product does not do yet as
  * "Soon". The Gauntlet was verified live against GitHub on 2026-12-07 and the
- * owner chose to drop its "Soon" tag; the Record station is still not built.
+ * owner chose to drop its "Soon" tag. Record went live with Record v1 (issue #44):
+ * merged quest pull requests that passed the Gauntlet show on public profiles.
  * Each station opens to a short explanation, and visitors pick the benefits for
  * contributors or maintainers (Lucas's landing feedback, 2026-12-08).
  */
@@ -44,7 +45,7 @@ describe('landing route stations', () => {
     const route = stations();
     expect([...route.keys()]).toEqual(['Roadmap', 'Quest', 'Claim', 'Run', 'Gauntlet', 'Review', 'Record']);
     expect(route.get('Gauntlet')).not.toContain('Soon');
-    expect(route.get('Record')).toContain('Soon');
+    expect(route.get('Record')).not.toContain('Soon');
   });
 
   it('opens each station to a short explanation', () => {

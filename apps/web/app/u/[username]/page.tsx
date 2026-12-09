@@ -27,6 +27,8 @@ export default async function ProfilePage({ params, searchParams }: {
   const user = await currentActor();
   const app = await getApp();
   const profile = await loadOrNotFound(() => getPublicProfile(app, username, expectedUserId));
+  // The same rows for every viewer: public projects, published and current quests only.
+  const records = await app.getPublicQuestRecords(profile.username);
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   const own = user?.username === profile.username;
   // The bio an account starts with ("Name on Tanduna") was not written by the person, like empty skills and links.
@@ -113,6 +115,41 @@ export default async function ProfilePage({ params, searchParams }: {
               })}
             </ul>
         </Group>
+        ) : null}
+
+        {records.length > 0 ? (
+          <Group id="record-title" title="Record" count={records.length}>
+            <ul className="td-list">
+              {records.map((record) => (
+                <li key={record.htmlUrl} className="td-row">
+                  <div className="td-row-main">
+                    <Link href={`/projects/${encodeURIComponent(record.projectSlug)}/tasks/${encodeURIComponent(record.taskId)}`} className="td-row-title">
+                      {record.questTitle}
+                    </Link>
+                    <p className="m-0 text-[12.5px] text-[var(--text-secondary)]">
+                      {record.projectName} · Recorded {new Date(record.recordedAt).toISOString().slice(0, 10)}
+                    </p>
+                  </div>
+                  <a href={record.htmlUrl} rel="nofollow noreferrer" className="td-link shrink-0 font-mono text-[12.5px]">
+                    Merged · Gauntlet passed · PR #{record.pullNumber}
+                    <span className="sr-only"> (pull request on GitHub)</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </Group>
+        ) : own ? (
+          <Group id="record-title" title="Record">
+            <Empty
+              title="No merged quests yet."
+              body="Merged quest pull requests that pass the Gauntlet appear here once your GitHub account is linked."
+              actions={
+                <Link href={PROFILE_SETTINGS_PATH} className="td-btn td-btn-sm">
+                  Link GitHub
+                </Link>
+              }
+            />
+          </Group>
         ) : null}
 
         <Group id="public-projects-title" title="Public projects" count={profile.projects.length}>

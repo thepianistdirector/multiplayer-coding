@@ -50,6 +50,8 @@ export function GitHubAccountLink({
     <div className="space-y-3 pt-1">
       <p className="text-sm text-[var(--text-secondary)]">
         The Gauntlet checks that a quest’s pull request was opened by the person holding its claim, through this account.
+        Merged quest pull requests that pass the Gauntlet appear on your public profile while the project is public and
+        the quest is published.
       </p>
       {login ? (
         <p className="text-sm">

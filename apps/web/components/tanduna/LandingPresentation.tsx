@@ -257,18 +257,18 @@ export function LandingPresentation({
           <div className={`td-wrap ${styles.split}`}>
             <div className={styles.splitCopy}>
               <p className={styles.eyebrow}>
-                Record <Tag tone="info">Soon</Tag>
+                Record
               </p>
               <h2 id="record-title" className={styles.h2}>
                 A record you can’t fake.
               </h2>
-              <p className={styles.sectionLede}>Merged work stays on your public profile, checked against GitHub. Every stamp links to the pull request behind it.</p>
+              <p className={styles.sectionLede}>Merged quest pull requests that pass the Gauntlet appear on your profile while the project is public and the quest is published. Every stamp links to its pull request.</p>
             </div>
             <figure className={styles.passportFigure}>
               <div className={styles.passport} aria-hidden="true">
                 <PassportStamp label="MERGED · QUEST · MERGED · QUEST ·" mark="×1" tone="cobalt" />
                 <PassportStamp label="GAUNTLET · PASSED · GAUNTLET · PASSED ·" mark="5/5" tone="stamp" />
-                <PassportStamp label="REVIEWED · ACCEPTED · REVIEWED ·" mark="✓" tone="ink" />
+                <PassportStamp label="RECORDED · PUBLIC · PROFILE ·" mark="@" tone="ink" />
               </div>
               <figcaption className={styles.exampleNote}>Example passport</figcaption>
             </figure>
@@ -591,8 +591,8 @@ const ROUTE: { name: string; line: string; more: string; live: boolean; gate?: b
   {
     name: 'Record',
     line: 'Merged work you can’t fake',
-    more: 'Merged work stays on your public profile, checked against GitHub.',
-    live: false,
+    more: 'Merged quest pull requests that pass the Gauntlet appear on your public profile, checked against GitHub.',
+    live: true,
   },
 ];
 
