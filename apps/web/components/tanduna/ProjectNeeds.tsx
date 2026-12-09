@@ -279,7 +279,7 @@ function NeedEditor({
       className="my-6 min-w-0 rounded border border-[var(--border-default)] p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="need-editor-title" className="text-lg font-semibold">
+        <h2 id="need-editor-title" className="scroll-mt-20 text-lg font-semibold">
           {base ? 'Edit need' : 'Publish a need'}
         </h2>
         <button
@@ -499,15 +499,6 @@ export function ProjectNeeds({
   const route = `/p/${slug}/needs`;
   return (
     <div className="min-w-0">
-      {editorActor ? (
-        <NeedEditor
-          slug={slug}
-          actorId={editorActor}
-          selected={chosen}
-          selectionVersion={selectionVersion}
-          action={action}
-        />
-      ) : null}
       {actorId && !canEdit ? (
         <p className="my-4 text-sm">
           Project editing access is unavailable; entries in an already-open editor are kept.
@@ -517,9 +508,16 @@ export function ProjectNeeds({
         <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold">
           {status === 'ALL' ? 'Saved needs' : `${needLabel(status)} needs`}
         </h2>
-        <Link href={route} className="td-btn td-btn-sm">
-          Refresh list
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          {editorActor ? (
+            <a href="#need-editor-title" className="td-btn td-btn-sm">
+              Publish a need
+            </a>
+          ) : null}
+          <Link href={route} className="td-btn td-btn-sm">
+            Refresh list
+          </Link>
+        </div>
       </div>
       {canEdit ? (
         <div className="mb-5">
@@ -568,6 +566,15 @@ export function ProjectNeeds({
         >
           Next needs
         </Link>
+      ) : null}
+      {editorActor ? (
+        <NeedEditor
+          slug={slug}
+          actorId={editorActor}
+          selected={chosen}
+          selectionVersion={selectionVersion}
+          action={action}
+        />
       ) : null}
     </div>
   );
