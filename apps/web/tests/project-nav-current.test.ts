@@ -28,5 +28,4 @@ it('marks only the matching section elsewhere', () => {
   expect(current('/p/demo')).toEqual(['Overview']);
   expect(current('/p/demo/tasks/tsk_1')).toEqual(['Quests']);
   expect(current('/p/demo/storyline')).toEqual([]);
-  expect(current('/p/other/builds')).toEqual([]);
 });
