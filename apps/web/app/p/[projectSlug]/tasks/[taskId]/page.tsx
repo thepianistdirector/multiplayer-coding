@@ -238,7 +238,7 @@ export default async function TaskPage({
               ) : null}
             </>
           }
-          sub={task.supersession ? 'Superseded. Unavailable to claim.' : taskSummary.publication?.state === 'DRAFT' ? 'Draft. Submit the plan for review to publish it.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted for review.' : stateLine(task)}
+          sub={task.supersession ? (task.supersession.kind === 'closed' ? 'Closed. Unavailable to claim.' : 'Superseded. Unavailable to claim.') : taskSummary.publication?.state === 'DRAFT' ? 'Draft. Submit the plan for review to publish it.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted for review.' : stateLine(task)}
         />
 
         <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
@@ -327,7 +327,7 @@ export default async function TaskPage({
                 <TaskClaimForm action={claimAction} slug={project.slug} taskId={task.id} />
               ) : (
                 <p className="td-more !mt-0">
-                  {task.supersession ? 'Superseded. Unavailable to claim.' : unpublished ? 'Claims open after publication.' : !user ? (
+                  {task.supersession ? (task.supersession.kind === 'closed' ? 'Closed. Unavailable to claim.' : 'Superseded. Unavailable to claim.') : unpublished ? 'Claims open after publication.' : !user ? (
                     <>
                       Nobody yet. <Link href="/auth/sign-in">Sign in</Link> and join the project to take it.
                     </>

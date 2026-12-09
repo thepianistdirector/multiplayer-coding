@@ -154,7 +154,7 @@ export type { CreateProjectFields } from './project-create.js';
 
 export type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeader, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 
-export { TASK_SUPERSESSION_LIMITS, parseSupersedeLegacyTaskInput, type SupersedeLegacyTaskInput, type TaskSupersession } from './task-supersession.js';
+export { TASK_SUPERSESSION_LIMITS, parseCloseQuestInput, parseSupersedeLegacyTaskInput, type CloseQuestInput, type SupersedeLegacyTaskInput, type TaskClosure, type TaskReplacement, type TaskSupersession } from './task-supersession.js';
 
 export { parseTaskPublicationCorrectionInput } from './task-publication-corrections.js';
 export type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionResult, TaskPublicationCorrectionSource, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';

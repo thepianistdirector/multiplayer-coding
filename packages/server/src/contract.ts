@@ -20,7 +20,7 @@ import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
 import type { PublicQuest } from './public-quests.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
-import type { SupersedeLegacyTaskInput } from './task-supersession.js';
+import type { CloseQuestInput, SupersedeLegacyTaskInput } from './task-supersession.js';
 import type { CreateProjectFields } from './project-create.js';
 import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublication, WithdrawTaskPublicationInput } from './task-publication-types.js';
 import type { BillingEvent } from '@multiplayer/billing';
@@ -415,6 +415,8 @@ export interface AppContract {
   getTaskPlanningRequirements(actorId: string, taskId: string): Promise<{ task: Task; completeness: TaskPlanningCompleteness }>;
   updateTask(userId: string, taskId: string, fields: TaskRevisionFields, expectedRevision?: number): Promise<Task>;
   supersedeLegacyTask(actorId: string, projectSlug: string, input: SupersedeLegacyTaskInput): Promise<Task>;
+  /** Close an open, unclaimed quest without a replacement plan (#145). Planning closure only, never completion. */
+  closeQuest(actorId: string, projectSlug: string, input: CloseQuestInput): Promise<Task>;
   claimTask(userId: string, taskId: string, note?: string | null): Promise<Task>;
   releaseTaskClaim(userId: string, taskId: string): Promise<Task | TaskReleaseReceipt>;
   setTaskModelRequirement(

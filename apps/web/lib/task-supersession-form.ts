@@ -162,6 +162,7 @@ export async function submitTaskSupersession(
     if (
       saved.status !== 'CANCELLED' ||
       !saved.supersession ||
+      saved.supersession.kind === 'closed' ||
       saved.supersession.replacementPublicationId !== values.replacementPublicationId ||
       saved.supersession.reason !== values.reason
     )

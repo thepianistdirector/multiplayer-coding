@@ -12,6 +12,29 @@ export function TaskSupersessionNotice({
 }) {
   if (!supersession) return null;
   const at = new Date(supersession.createdAt).toISOString();
+  const recorded = (
+    <p className="td-hint">
+      Recorded by {supersession.createdBy} ·{' '}
+      <time dateTime={at}>
+        {at.replace('T', ' ').replace('.000Z', ' UTC').replace('Z', ' UTC')}
+      </time>
+    </p>
+  );
+  if (supersession.kind === 'closed') {
+    return (
+      <section
+        aria-label="Quest closed"
+        className="td-notice my-4 min-w-0 [overflow-wrap:anywhere]"
+      >
+        <p>
+          <strong>Closed by a maintainer · Not completed</strong>
+        </p>
+        <p className="whitespace-pre-wrap">{supersession.reason}</p>
+        {recorded}
+        <p>Nobody can claim this quest. The original instructions remain here as history.</p>
+      </section>
+    );
+  }
   return (
     <section
       aria-label="Quest supersession"
@@ -30,12 +53,7 @@ export function TaskSupersessionNotice({
         </Link>
       </p>
       <p className="whitespace-pre-wrap">{supersession.reason}</p>
-      <p className="td-hint">
-        Recorded by {supersession.createdBy} ·{' '}
-        <time dateTime={at}>
-          {at.replace('T', ' ').replace('.000Z', ' UTC').replace('Z', ' UTC')}
-        </time>
-      </p>
+      {recorded}
       <p>
         This closes planning and excludes new claims. The original instructions remain here as
         history; the publication section below says whether they were reviewed.

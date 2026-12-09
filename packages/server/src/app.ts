@@ -40,7 +40,7 @@ import * as taskListPage from './task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
-import { supersedeLegacyTask, requireNotSuperseded, type SupersedeLegacyTaskInput } from './task-supersession.js';
+import { closeQuest, supersedeLegacyTask, requireNotSuperseded, type CloseQuestInput, type SupersedeLegacyTaskInput } from './task-supersession.js';
 import { approvedOptionForDecision, decidedStatus } from './proposal-decision.js';
 import * as sourceControl from './source-control.js';
 import {
@@ -1318,6 +1318,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   supersedeLegacyTask(actorId: string, projectSlug: string, input: SupersedeLegacyTaskInput): Promise<Task> {
     return supersedeLegacyTask(this, actorId, projectSlug, input);
+  }
+
+  closeQuest(actorId: string, projectSlug: string, input: CloseQuestInput): Promise<Task> {
+    return closeQuest(this, actorId, projectSlug, input);
   }
 
   setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number) {
