@@ -38,8 +38,7 @@ export default async function PublicTaskPage({
   const claimState = await publicClaimState({
     app,
     projectSlug: project.slug,
-    task,
-    claimantName: summary.claim?.displayName ?? null,
+    task: summary,
     publicationState: summary.publication?.state ?? null,
     prerequisites,
     viewerId: user?.id ?? null,

@@ -10,6 +10,7 @@ import { SubmitButton } from './SubmitButton';
 export type PublicQuestClaimState =
   | { kind: 'claimed'; name: string; mine: boolean; since: string; note: string | null; needsGitHub: boolean; justClaimed: boolean }
   | { kind: 'waiting' }
+  | { kind: 'unavailable' }
   | { kind: 'sign-in'; href: string }
   | { kind: 'join' }
   | { kind: 'claim' }
@@ -61,6 +62,8 @@ function ClaimBody({ state, slug, taskId, action }: { state: PublicQuestClaimSta
       );
     case 'waiting':
       return <p className="td-more !mt-0">Nobody yet. It opens once its prerequisites are done.</p>;
+    case 'unavailable':
+      return <p className="td-more !mt-0">Nobody yet. Claiming could not be checked right now; reload the page to try again.</p>;
     case 'sign-in':
       return (
         <p className="td-more !mt-0">

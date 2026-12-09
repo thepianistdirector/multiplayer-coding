@@ -52,7 +52,6 @@ function input(overrides: Partial<Parameters<typeof publicClaimState>[0]> = {}) 
     app: readApp([]),
     projectSlug: 'demo',
     task: open,
-    claimantName: null,
     publicationState: 'PUBLISHED',
     prerequisites: [],
     viewerId: null,
@@ -97,8 +96,8 @@ describe('public quest claim state', () => {
     expect(await publicClaimState(input({ viewerId: 'usr_a', app: readApp([{ userId: 'usr_b', role: 'OWNER' }]) }))).toEqual({ kind: 'join' });
     expect(await publicClaimState(input({ viewerId: 'usr_a', app: readApp([{ userId: 'usr_a', role: 'MEMBER' }]) }))).toEqual({ kind: 'claim' });
     expect(await publicClaimState(input({ viewerId: 'usr_a', app: readApp([{ userId: 'usr_a', role: 'OBSERVER' }]) }))).toEqual({ kind: 'no-role' });
-    // An unreadable member list leaves the decision to the server.
-    expect(await publicClaimState(input({ viewerId: 'usr_a', app: readApp(new Error('down')) }))).toEqual({ kind: 'claim' });
+    // Without the member list the right button is unknown: no join-skipping claim, no claim for an observer.
+    expect(await publicClaimState(input({ viewerId: 'usr_a', app: readApp(new Error('down')) }))).toEqual({ kind: 'unavailable' });
   });
 
   it('keeps a quest with an open prerequisite closed, even for a member', async () => {
@@ -106,13 +105,17 @@ describe('public quest claim state', () => {
     expect(await publicClaimState(input({ viewerId: 'usr_a', app, prerequisites: [done, pending] }))).toEqual({ kind: 'waiting' });
     expect(await publicClaimState(input({ prerequisites: [done, pending] }))).toEqual({ kind: 'waiting' });
     expect(await publicClaimState(input({ viewerId: 'usr_a', app, prerequisites: [done, { ...pending, status: 'CANCELLED' }] }))).toEqual({ kind: 'claim' });
+    // An unread prerequisite is not assumed done.
+    const unread: TaskPrerequisite = { taskId: 'tsk_9', title: null, status: null, read: 'not_loaded' };
+    expect(await publicClaimState(input({ viewerId: 'usr_a', app, prerequisites: [done, unread] }))).toEqual({ kind: 'unavailable' });
   });
 
   it('names who holds the claim, never the raw user ID', async () => {
-    const claimed = { ...open, status: 'CLAIMED', claim: { userId: 'usr_b', claimedAt: Date.UTC(2026, 11, 9), note: null } };
-    expect(await publicClaimState(input({ task: claimed as never, claimantName: 'Bea' }))).toMatchObject({ kind: 'claimed', name: 'Bea', mine: false, since: '2026-12-09' });
-    expect(await publicClaimState(input({ task: claimed as never, claimantName: 'usr_b' }))).toMatchObject({ name: 'A contributor' });
-    const mine = await publicClaimState(input({ task: claimed as never, claimantName: 'Bea', viewerId: 'usr_b', justClaimed: true, app: readApp([], false) }));
+    const claimed = { ...open, status: 'CLAIMED', claim: { userId: 'usr_b', displayName: 'Bea', claimedAt: Date.UTC(2026, 11, 9), note: null } };
+    expect(await publicClaimState(input({ task: claimed as never }))).toMatchObject({ kind: 'claimed', name: 'Bea', mine: false, since: '2026-12-09' });
+    const unnamed = { ...claimed, claim: { ...claimed.claim, displayName: 'usr_b' } };
+    expect(await publicClaimState(input({ task: unnamed as never }))).toMatchObject({ name: 'A contributor' });
+    const mine = await publicClaimState(input({ task: claimed as never, viewerId: 'usr_b', justClaimed: true, app: readApp([], false) }));
     expect(mine).toMatchObject({ kind: 'claimed', mine: true, needsGitHub: true, justClaimed: true });
   });
 
@@ -136,6 +139,8 @@ describe('public quest claim box', () => {
     expect(render({ kind: 'claim' })).toContain('Claim this quest');
     expect(render({ kind: 'claim' })).not.toContain('name="join"');
     expect(render({ kind: 'waiting' })).toContain('prerequisites are done');
+    expect(render({ kind: 'unavailable' })).toContain('reload the page');
+    expect(render({ kind: 'unavailable' })).not.toContain('<form');
     const claimed = render({ kind: 'claimed', name: 'Bea', mine: false, since: '2026-12-09', note: null, needsGitHub: false, justClaimed: false });
     expect(claimed).toContain('<b>Bea</b>');
     expect(claimed).not.toContain('<form');
