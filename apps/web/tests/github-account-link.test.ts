@@ -1,12 +1,16 @@
-import { createElement } from 'react';
+import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GitHubAccountLink } from '../components/tanduna/GitHubAccountLink';
 
 const render = (props: Parameters<typeof GitHubAccountLink>[0]) =>
   renderToStaticMarkup(createElement(GitHubAccountLink, props));
 
 describe('GitHub account link in profile settings', () => {
+  // The test transform compiles JSX to React.createElement.
+  beforeAll(() => vi.stubGlobal('React', React));
+  afterAll(() => vi.unstubAllGlobals());
+
   it('offers the link when none is saved and linking is live', () => {
     const html = render({ login: null, enabled: true, callbackStatus: null });
     expect(html).toContain('Not linked yet.');
