@@ -102,7 +102,7 @@ export function TaskRequirementsForm({
     const field: RequirementsField = key === 'acceptanceWorkflow' ? 'acceptanceWorkflow' : 'manual';
     return (
       <fieldset id={id} tabIndex={-1} className="grid min-w-0 gap-3" aria-describedby={`${id}-hint`}>
-        <legend className="td-label">{legend}</legend>
+        <legend className="td-label td-label-group">{legend}</legend>
         <p id={`${id}-hint`} className="td-hint !mt-0">{hint}</p>
         {values[key].map((entry, index) => (
           <div key={index} className="grid min-w-0 gap-2">

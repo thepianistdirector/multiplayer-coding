@@ -58,7 +58,7 @@ export function TaskEditForm({ action, slug, taskId, initialValues }: {
           return <div key={field} className="grid gap-2"><label htmlFor={id} className="td-label">{label}</label>{rows ? <textarea {...shared} rows={rows} /> : <input {...shared} autoComplete="off" />}{error ? <p id={`${id}-error`} className="td-error">{error}</p> : null}</div>;
         })}
         <fieldset id="task-edit-acceptanceCriteria" tabIndex={-1} className="grid min-w-0 gap-3" aria-describedby={criteriaError ? 'task-edit-criteria-error' : 'task-edit-criteria-hint'}>
-          <legend className="td-label">Acceptance criteria</legend>
+          <legend className="td-legend pt-3">Acceptance criteria</legend>
           <p id="task-edit-criteria-hint" className="td-hint">One observable result per item. Markdown and line breaks are kept. Items appear in this order in the saved brief.</p>
           {values.acceptanceCriteria.map((criterion, index) => (
             <div key={index} className="grid min-w-0 gap-2">
@@ -81,11 +81,11 @@ export function TaskEditForm({ action, slug, taskId, initialValues }: {
         ] as const).map(({ field, label, item }) => {
           const error = errors.find((entry) => entry.field === field)?.message;
           return <fieldset key={field} id={`task-edit-${field}`} tabIndex={-1} className="grid min-w-0 gap-3" aria-describedby={`task-edit-${field}-hint${error ? ` task-edit-${field}-error` : ''}`}>
-            <legend className="td-label">{label}</legend>
+            <legend className="td-legend pt-3">{label}</legend>
             <p id={`task-edit-${field}-hint`} className="td-hint">Optional. One {field === 'requiredCommands' ? 'command' : 'path or pattern'} per item. Order and line breaks are kept.{field === 'requiredCommands' ? ' Commands are saved, not run.' : ''}</p>
             {values[field].map((value, index) => <div key={index} className="grid min-w-0 gap-2">
               <label className="td-label" htmlFor={`task-edit-${field}-${index}`}>{item} {index + 1}</label>
-              <textarea id={`task-edit-${field}-${index}`} name={field} rows={field === 'requiredCommands' ? 3 : 2} value={value} maxLength={TASK_EDIT_LIMITS[field]} className="td-input w-full" aria-invalid={error ? true : undefined} onChange={(event) => { const text = event.currentTarget.value; setValues((current) => ({ ...current, [field]: current[field].map((entry, position) => position === index ? text : entry) })); }} />
+              <textarea id={`task-edit-${field}-${index}`} name={field} rows={field === 'requiredCommands' ? 3 : 2} value={value} maxLength={TASK_EDIT_LIMITS[field]} spellCheck={false} className="td-input w-full font-mono" aria-invalid={error ? true : undefined} onChange={(event) => { const text = event.currentTarget.value; setValues((current) => ({ ...current, [field]: current[field].map((entry, position) => position === index ? text : entry) })); }} />
               <button type="button" className="td-btn td-btn-sm justify-self-start" aria-label={`Remove ${item.toLowerCase()} ${index + 1}`} onClick={() => { setValues((current) => ({ ...current, [field]: current[field].filter((_, position) => position !== index) })); requestAnimationFrame(() => document.getElementById(`task-edit-${field}-add`)?.focus()); }}>Remove</button>
             </div>)}
             {error ? <p id={`task-edit-${field}-error`} className="td-error">{error}</p> : null}

@@ -169,7 +169,8 @@ export default async function AppHome() {
         <Group
           id="runners-title"
           title="Runners"
-          count={runners.length}
+          // Pairing a runner is not open yet (the Runners page says Soon); an empty group says so instead of "0".
+          count={runners.length > 0 ? runners.length : 'Soon'}
           href="/app/runners"
           hrefLabel="All runners"
         >
