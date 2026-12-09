@@ -158,7 +158,7 @@ import {
   type TaskReleaseReceipt,
   type User,
 } from './models.js';
-import { requireClaimablePublicationState, applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
+import { requireClaimablePublicationState, requireClosedPrerequisites, applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
 import { defaultBio, isDefaultBio } from './default-bio.js';
 import { CLOSED_TASK_STATUSES, PUBLIC_QUEST_LIMIT, type PublicQuest } from './public-quests.js';
 
@@ -1363,6 +1363,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       throw new DomainError('FORBIDDEN', 'Project membership with channel.write is required');
     }
     requireClaimablePublicationState(taskPublications.publicationEntry(this.db, task).state);
+    requireClosedPrerequisites(taskPublications.openPrerequisites(this.db, task));
     return applyTaskClaim(task, userId, note, now());
   }
 

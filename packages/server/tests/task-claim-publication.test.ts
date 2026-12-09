@@ -70,6 +70,30 @@ describe('ordinary task claim publication state', () => {
     expect((await app.getTaskPublication('claim-publication', publication.id, 'owner')).request).toEqual(publication.request);
   });
 
+  it('keeps a published quest unavailable until its prerequisites are closed', async () => {
+    const first = await app.createTask('owner', projectId, { ...fields, title: 'Prerequisite quest' });
+    const second = await app.createTask('owner', projectId, { ...fields, title: 'Dependent quest' });
+    await preparePublicationReadFixture(app, { id: projectId }, [first, second]);
+    const poll = await app.createProposal('owner', projectId, 'Fixture ordered poll', 'Saved context');
+    const publication = await app.submitTaskPublication('owner', projectId, {
+      proposalId: poll.id, optionKey: 'yes', taskIds: [first.id, second.id],
+      dependencies: [{ taskId: second.id, dependsOnTaskIds: [first.id] }],
+    });
+    Object.assign(app.adapters, { taskPublicationReview: reviewer });
+    if (app instanceof MultiplayerApp) registerTaskPublicationPersistence(app, async () => {});
+    await app.reviewTaskPublication('owner', publication.id);
+    await app.openVote('owner', poll.id);
+    await app.decideProposal('owner', poll.id, true, 'yes');
+    const available = async () => (await app.listProjectTaskPage('claim-publication', 'member', { available: true })).tasks.map((task) => task.id);
+    expect(await available()).toEqual([first.id]);
+    await expect(app.claimTask('member', second.id)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('prerequisite') });
+    expect((await app.getScopedTask('claim-publication', second.id, 'owner')).task.claim).toBeNull();
+    if (app instanceof MultiplayerApp) app.db.tasks.find((task) => task.id === first.id)!.status = 'DONE';
+    else await ownerTestPool()!.query("UPDATE tasks SET status = 'DONE' WHERE id = $1", [first.id]);
+    expect(await available()).toEqual([second.id]);
+    expect((await app.claimTask('member', second.id)).status).toBe('CLAIMED');
+  });
+
   it('preserves explicit legacy-unreviewed claim and release without a review', async () => {
     const task = await app.createTask('owner', projectId, fields);
     // Model a pre-publication legacy row, not an ordinary newly created task.

@@ -126,6 +126,14 @@ export function getTaskPublicationSummary(db: AppDatabase, task: Task): TaskPubl
   );
 }
 
+/** Prerequisites from the task's published plan that are not yet DONE or CANCELLED. */
+export function openPrerequisites(db: AppDatabase, task: Task): string[] {
+  return getTaskPublicationSummary(db, task).dependsOnTaskIds.filter((id) => {
+    const status = db.tasks.find((item) => item.id === id)?.status;
+    return status !== 'DONE' && status !== 'CANCELLED';
+  });
+}
+
 export function requireEditableTaskPublication(db: AppDatabase, taskId: string): void {
   const entry = publicationStore(db).taskPublicationEntries.find((item) => item.taskId === taskId);
   if (entry?.publicationId || entry?.state === 'SUBMITTED' || entry?.state === 'PUBLISHED') {

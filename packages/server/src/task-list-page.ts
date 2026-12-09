@@ -2,7 +2,7 @@ import { TASK_STATUSES, type TaskStatus } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
 import type { Project, Task } from './models.js';
 import { toTaskSummary, type TaskSummary } from './query-types.js';
-import { canReadTaskPublication, getTaskPublicationSummary } from './task-publications.js';
+import { canReadTaskPublication, getTaskPublicationSummary, openPrerequisites } from './task-publications.js';
 
 export type TaskListView = 'open' | 'closed' | 'all';
 export interface TaskPageRequest {
@@ -185,7 +185,8 @@ export async function listProjectTaskPage(
         if (
           task.claim != null ||
           !['BACKLOG', 'READY'].includes(task.status) ||
-          (state !== 'PUBLISHED' && state !== 'LEGACY_UNREVIEWED')
+          (state !== 'PUBLISHED' && state !== 'LEGACY_UNREVIEWED') ||
+          openPrerequisites(app.db, task).length > 0
         )
           return false;
       }

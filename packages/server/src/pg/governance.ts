@@ -36,7 +36,7 @@ import {
 import { createId, now } from '../ids.js';
 import { capturePollAnalytics } from '../analytics.js';
 import type { BuildSlot, Message, Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
-import { requireClaimablePublicationState, normalizeTaskNote, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from '../task-claims.js';
+import { requireClaimablePublicationState, requireClosedPrerequisites, normalizeTaskNote, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from '../task-claims.js';
 import type {
   ProjectBuildSlotListView,
   ProjectHomeView,
@@ -801,6 +801,16 @@ export async function claimTask(
     const publication = await tx.query<{ state: string }>('SELECT state FROM task_publication_entries WHERE task_id = $1', [task.id]);
     requireClaimablePublicationState(publication.rows[0]?.state);
     if (task.status === 'CLAIMED' && task.claim?.userId === userId) return task;
+    const open = await tx.query<{ id: string }>(
+      `SELECT dep.id FROM task_publication_entries e
+       JOIN task_publications p ON p.id = e.publication_id
+       CROSS JOIN LATERAL jsonb_array_elements(p.request->'snapshot'->'tasks') d(item)
+       CROSS JOIN LATERAL jsonb_array_elements_text(d.item->'dependsOnTaskIds') dep(id)
+       LEFT JOIN tasks pt ON pt.id = dep.id
+       WHERE e.task_id = $1 AND d.item->>'taskId' = $1 AND pt.status IS DISTINCT FROM 'DONE' AND pt.status IS DISTINCT FROM 'CANCELLED'`,
+      [task.id],
+    );
+    requireClosedPrerequisites(open.rows.map((row) => row.id));
     if (task.claim || (task.status !== 'BACKLOG' && task.status !== 'READY')) {
       throw new DomainError('INVALID_STATE', 'Task cannot be claimed in its current state');
     }
