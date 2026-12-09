@@ -362,7 +362,12 @@ const SHORT_DETAIL = 200;
  * around a holder's name or a budget reason, which can say anything); a summary this table does not know
  * gets its key's general fix, so a failing check never goes out without one. Fixes never repeat names.
  */
-export function gauntletFix(check: GauntletCheck, verdict: Pick<GauntletVerdict, 'changedLines' | 'budget'>, questUrl: string | null): string | null {
+export function gauntletFix(
+  check: GauntletCheck,
+  verdict: Pick<GauntletVerdict, 'changedLines' | 'budget'>,
+  questUrl: string | null,
+  detailsShown = true,
+): string | null {
   const origin = questUrl ? new URL(questUrl).origin : null;
   const page = (path: string, label: string) => (origin ? `${label} (${origin}${path})` : `${label} (${path} on Tanduna)`);
   const quests = origin ? `${origin}/quests` : '/quests on Tanduna';
@@ -398,10 +403,13 @@ export function gauntletFix(check: GauntletCheck, verdict: Pick<GauntletVerdict,
       return `Claim the quest on ${questPage}, then push again.`;
     case 'fence':
       if (text === 'Too many files changed to check the fence in full.') return 'Split the pull request into smaller ones so every changed file can be checked.';
+      if (!detailsShown)
+        return `Revert or move to another pull request every change outside the fence (${count === 1 ? '1 path' : `${count} paths`}; the pull request's Files tab shows them). The allowed paths are on ${questPage}.`;
       return capped
         ? `Revert or move to another pull request every change outside the fence: ${count} paths, the first ${MAX_SHOWN_DETAILS} listed below. The allowed paths are on ${questPage}.`
         : `Revert the changes to the ${count === 1 ? 'path' : `${count} paths`} listed below, or move that work to another pull request. The allowed paths are on ${questPage}.`;
     case 'ci':
+      if (!detailsShown) return `Fix the failing ${count === 1 ? 'check' : `${count} checks`} shown in the pull request's Checks tab and push; the Gauntlet runs again on every push.`;
       return `Fix the failing ${count === 1 ? 'check' : 'checks'} ${capped ? `(the first ${MAX_SHOWN_DETAILS} are listed below)` : 'listed below'} and push; the Gauntlet runs again on every push.`;
     case 'size':
       return null;
@@ -413,9 +421,14 @@ const MAX_SHOWN_DETAILS = 10;
 /** A check's summary is cut to this length when the output would not fit otherwise (a long holder name or reason). */
 const SHORT_SUMMARY = 300;
 
-/** One line of literal text: names and reasons are written by people, so Markdown in them never renders. */
+/**
+ * One line of literal text: names and reasons are written by people, so Markdown, entities and links in them
+ * never render. Text with a link-like part goes in a code span, where GitHub neither links nor decodes.
+ */
 function literal(text: string): string {
-  return text.replace(/\s+/g, ' ').replace(/[\\`*_[\]<>#|~!]/g, (char) => `\\${char}`);
+  const line = text.replace(/\s+/g, ' ');
+  if (/:\/\/|www\.|@/i.test(line)) return codeSpan(line);
+  return line.replace(/[\\`*_[\]<>#|~!&]/g, (char) => `\\${char}`);
 }
 
 /** The check run text. Plain Markdown, no markup from the pull request itself. */
@@ -423,7 +436,7 @@ export function gauntletCheckOutput(verdict: GauntletVerdict, questUrl: string |
   const failed = verdict.checks.filter((check) => check.status === 'fail').length;
   const render = (detailLength: number | null) =>
     verdict.checks.map((check) => {
-      const fix = gauntletFix(check, verdict, questUrl);
+      const fix = gauntletFix(check, verdict, questUrl, detailLength !== 0);
       const cut = (value: string, length: number) => (value.length > length ? `${value.slice(0, length)}…` : value);
       const shown = detailLength === null ? check.details : check.details.map((detail) => cut(detail, detailLength));
       const details = detailLength === 0 ? '' : shown.map((detail) => `  - ${codeSpan(detail)}`).join('\n');

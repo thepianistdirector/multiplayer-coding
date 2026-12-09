@@ -100,10 +100,24 @@ describe('Gauntlet failure texts name the fix (TD-305)', () => {
 
   it('shows names and reasons as literal text, never as Markdown', () => {
     const text = line({ claim: { holderProviderUserId: '42', holderName: '[click](https://evil.example) **x**\n# h' }, authorProviderUserId: '7' }, 'Claim');
-    expect(text).toContain('\\[click\\](https://evil.example) \\*\\*x\\*\\* \\# h');
-    expect(text).not.toContain('evil.example)**');
+    // A link-like name goes in a code span: GitHub neither links nor renders inside one.
+    expect(text).toContain('`The quest is claimed by [click](https://evil.example) **x** # h, not by this pull request’s author.`');
+    const entity = line({ claim: { holderProviderUserId: '42', holderName: 'A &copy; *B*' }, authorProviderUserId: '7' }, 'Claim');
+    expect(entity).toContain('claimed by A \\&copy; \\*B\\*, not by');
     const fix = text.slice(text.indexOf('**Fix:**'));
     expect(fix).not.toContain('evil');
+  });
+
+  it('never points at a list it dropped to fit the limit', () => {
+    const holderName = 'A'.repeat(70_000);
+    const ciChecks = Array.from({ length: 11 }, (_, n) => ({ name: `ci-${n}`, state: 'failure' as const }));
+    const files = Array.from({ length: 11 }, (_, n) => ({ path: `docs/${n}.md`, additions: 1, deletions: 0 }));
+    const output = gauntletCheckOutput(evaluateGauntlet(input({ claim: { holderProviderUserId: '42', holderName }, authorProviderUserId: '7', files, ciChecks })), QUEST_URL);
+    expect(output.summary.length).toBeLessThanOrEqual(GITHUB_SUMMARY_LIMIT);
+    expect(output.summary).not.toMatch(/^ {2}- /m);
+    expect(output.summary).not.toContain('listed below');
+    expect(output.summary).toContain("11 paths; the pull request's Files tab shows them");
+    expect(output.summary).toContain("Fix the failing 11 checks shown in the pull request's Checks tab");
   });
 
   it("stays under GitHub's summary limit with a huge holder name, keeping every fix", () => {
