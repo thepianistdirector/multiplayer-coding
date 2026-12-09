@@ -16,8 +16,9 @@ export type SwitcherEntry = { slug: string; name: string; visibility: string };
  * `exact` is always stated: true for the Overview hub (its children have their own
  * entries), false for sections that should stay current on their nested routes.
  * A required boolean keeps `exact={item.exact}` valid under exactOptionalPropertyTypes.
+ * `also` lists routes without an entry of their own that the section stays current on.
  */
-export type Section = { label: string; href: string; exact: boolean; icon: IconName };
+export type Section = { label: string; href: string; exact: boolean; icon: IconName; also: readonly string[] };
 export type NavGroup = { label: string | null; items: Section[] };
 
 /** Caption of the secondary group; the same word in the sidebar and the small-screen strip. */
@@ -27,29 +28,31 @@ export const PROJECT_GROUP_LABEL = 'Project';
  * Workspace sections by job. The first group is primary and uncaptioned: orient
  * (Overview), decide (Proposals), contribute (Tasks). The second group holds the
  * records about the project that are consulted rather than worked in; it renders
- * as a disclosure. Builds and Treasury are reached from the Overview's project
- * details instead of everyday navigation. Every href is an existing route.
+ * as a disclosure. Builds, Treasury, Story and Images are reached from the
+ * Overview instead of everyday navigation, so Overview stays current on them.
+ * Every href is an existing route.
  */
 export function projectGroups(slug: string): NavGroup[] {
+  const overviewChildren = ['builds', 'treasury', 'story', 'images'].map((path) => `/p/${slug}/${path}`);
   return [
     {
       label: null,
       items: [
-        { label: 'Overview', href: `/p/${slug}`, exact: true, icon: 'circle-dot' },
+        { label: 'Overview', href: `/p/${slug}`, exact: true, icon: 'circle-dot', also: overviewChildren },
         // Proposals are drafted and compared, not only balloted: the compose glyph reads
         // better at 16px than the ballot box, which looked like an hourglass. The shared
         // vote glyph stays on real ballot surfaces only.
-        { label: 'Proposals', href: `/p/${slug}/proposals`, exact: false, icon: 'compose' },
-        { label: 'Quests', href: `/p/${slug}/tasks`, exact: false, icon: 'check' },
+        { label: 'Proposals', href: `/p/${slug}/proposals`, exact: false, icon: 'compose', also: [] },
+        { label: 'Quests', href: `/p/${slug}/tasks`, exact: false, icon: 'check', also: [] },
       ],
     },
     {
       label: PROJECT_GROUP_LABEL,
       items: [
-        { label: 'Needs', href: `/p/${slug}/needs`, exact: false, icon: 'sparkle' },
-        { label: 'Members', href: `/p/${slug}/members`, exact: false, icon: 'users' },
-        { label: 'Pulls', href: `/p/${slug}/pulls`, exact: false, icon: 'pull' },
-        { label: 'Releases', href: `/p/${slug}/releases`, exact: false, icon: 'tag' },
+        { label: 'Needs', href: `/p/${slug}/needs`, exact: false, icon: 'sparkle', also: [] },
+        { label: 'Members', href: `/p/${slug}/members`, exact: false, icon: 'users', also: [] },
+        { label: 'Pulls', href: `/p/${slug}/pulls`, exact: false, icon: 'pull', also: [] },
+        { label: 'Releases', href: `/p/${slug}/releases`, exact: false, icon: 'tag', also: [] },
       ],
     },
   ];
@@ -73,7 +76,7 @@ function SectionRows({ items }: { items: Section[] }) {
   return (
     <>
       {items.map((item) => (
-        <NavLink key={item.href} href={item.href} exact={item.exact} className="td-nav-link">
+        <NavLink key={item.href} href={item.href} exact={item.exact} also={item.also} className="td-nav-link">
           <Icon name={item.icon} />
           <span className="td-nav-label">{item.label}</span>
         </NavLink>
@@ -279,7 +282,7 @@ export function ProjectTabs({ slug }: { slug: string }) {
     <nav aria-label="Project sections" className="td-subnav">
       <div className="td-seg">
         {primaryProjectSections(slug).map((item) => (
-          <NavLink key={item.href} href={item.href} exact={item.exact} className="td-seg-item">
+          <NavLink key={item.href} href={item.href} exact={item.exact} also={item.also} className="td-seg-item">
             {item.label}
           </NavLink>
         ))}
