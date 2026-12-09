@@ -281,7 +281,9 @@ describe('verdict', () => {
           );
           const fails = verdict.checks.some((item) => item.status === 'fail');
           expect(verdict.status === 'BOUNCED').toBe(fails);
-          expect(fails).toBe(!sameAuthor || !inFence || lines > 600 || ciChecks.some((item) => item.state === 'failure'));
+          // Size never bounces (owner decision 2026-12-09): over the budget is a warning for the reviewer.
+          expect(fails).toBe(!sameAuthor || !inFence || ciChecks.some((item) => item.state === 'failure'));
+          expect(verdict.checks.find((item) => item.key === 'size')!.status).toBe(lines > 600 ? 'warn' : 'pass');
         },
       ),
     );

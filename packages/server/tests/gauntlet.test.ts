@@ -225,11 +225,11 @@ describe('Gauntlet v0 across storage backends', () => {
   });
 
   it('lets maintainers set the size rule, and only maintainers', async () => {
-    await expect(app.setQuestGauntletSettings('member', SLUG, taskId, { sizeClass: 'L', maxChangedLines: null })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.setQuestGauntletSettings('owner', SLUG, taskId, { sizeClass: 'XL', maxChangedLines: null } as never)).rejects.toMatchObject({ code: 'INVALID_INPUT' });
-    const small = await app.setQuestGauntletSettings('owner', SLUG, taskId, { sizeClass: 'S', maxChangedLines: null });
+    await expect(app.setQuestGauntletSettings('member', SLUG, taskId, { sizeClass: 'L', maxChangedLines: null, budgetReason: null })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(app.setQuestGauntletSettings('owner', SLUG, taskId, { sizeClass: 'XL', maxChangedLines: null, budgetReason: null } as never)).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    const small = await app.setQuestGauntletSettings('owner', SLUG, taskId, { sizeClass: 'S', maxChangedLines: null, budgetReason: null });
     expect(small).toMatchObject({ budget: 300, isDefault: false, canManage: true });
-    const custom = await app.setQuestGauntletSettings('owner', SLUG, taskId, { sizeClass: 'S', maxChangedLines: 20 });
+    const custom = await app.setQuestGauntletSettings('owner', SLUG, taskId, { sizeClass: 'S', maxChangedLines: 20, budgetReason: null });
     expect(custom.budget).toBe(20);
     expect((await app.getQuestGauntlet(SLUG, taskId, null)).budget).toBe(20);
     expect((await app.getQuestGauntlet(SLUG, taskId, 'owner')).canManage).toBe(true);
@@ -448,7 +448,7 @@ describe('Gauntlet v0 across storage backends', () => {
 
   it('never shows GitHub readers a quest that is not published yet, even in the connected repository', async () => {
     const draft = await app.createTask('owner', projectId, { ...fields, repositoryId: await connectionId() });
-    await app.setQuestGauntletSettings('owner', SLUG, draft.id, { sizeClass: 'S', maxChangedLines: 7 });
+    await app.setQuestGauntletSettings('owner', SLUG, draft.id, { sizeClass: 'S', maxChangedLines: 7, budgetReason: null });
     const facts = pull({ headRef: `quest/${draft.id}` });
     gate.putPullRequest(facts);
     const result = await deliver('pull_request', pullEvent(facts));
@@ -505,7 +505,7 @@ describe('Gauntlet v0 across storage backends', () => {
       other: await make('member'),
       fork: await make('member'),
     };
-    await app.setQuestGauntletSettings('owner', SLUG, quests.size, { sizeClass: 'S', maxChangedLines: 5 });
+    await app.setQuestGauntletSettings('owner', SLUG, quests.size, { sizeClass: 'S', maxChangedLines: 5, budgetReason: null });
     const parser = (additions: number, deletions = 0) => [{ path: 'src/parser.ts', previousPath: null, additions, deletions }];
     const failing = [{ name: 'test', status: 'completed', conclusion: 'failure' }];
     const table: Array<{ number: number; facts: Partial<Facts>; status: string | null; failed: string[] }> = [
