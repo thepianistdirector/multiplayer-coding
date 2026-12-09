@@ -1352,6 +1352,10 @@
 }
 .facts div {
   min-width: 0;
+  /* A label that wraps to two lines keeps its number on the row's baseline. */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 .facts dt {
   font-family: var(--mono);
