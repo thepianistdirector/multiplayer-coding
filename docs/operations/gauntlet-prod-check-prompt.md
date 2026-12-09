@@ -1,6 +1,17 @@
 # Production Gauntlet check: prompt for a browser agent
 
-Steps 1 to 4 are done (2026-12-08: the App is installed on the test repository and the project `gauntlet-prod-check` exists with its quest). Before telling the agent to continue, have your coding agent complete that quest's plan and publish it through MCP (the sequence is in `BLOCKERS.md` item 1); step 5 then only claims the published task. Copy everything below the line into a browser agent that runs in the owner's signed-in Chrome, and tell it to start at step 5.
+**Result (2026-12-09 ~02:00Z): proven.** The quest `tsk_b81f42cd1929a1bd04140c5e5a744061` was self-reviewed (PASSED, three advisory findings), voted, approved and published through MCP, then claimed. The coding agent opened both pull requests with the owner's GitHub account instead of a browser agent:
+- [PR #1](https://github.com/thepianistdirector/tanduna-gauntlet-prod-check/pull/1) changes only `src/parser.js`: the "Tanduna Gauntlet" check **passed** (quest link, claim, fence, size 5 of 300 lines, CI).
+- [PR #2](https://github.com/thepianistdirector/tanduna-gauntlet-prod-check/pull/2) changes `docs/notes.md`: **bounced** on Fence only; closed without merging.
+
+Tanduna records both verdicts (`tanduna.tasks.get_gauntlet`). PR #1 is left open for the maintainer to merge. The prompt below stays as the browser route for a repeat check.
+
+To repeat the check, use a new quest: the first one is published and claimed. Steps 1 and 2 are done (the App is installed on the test repository and the project `gauntlet-prod-check` exists). Have the browser agent do step 4 with a new title and stop, then have your coding agent finish and publish the quest through MCP:
+1. `tanduna.tasks.set_requirements` with the repository (`connectionId` from `tanduna.projects.get`), base branch and full base commit, models, deliverable and testing; then save and submit a plan for it on a new poll (`tanduna.task_plans.save_draft`, `submit_draft`).
+2. `tanduna.task_publications.review_brief`; the agent reviews the plan; `tanduna.task_publications.submit_review`.
+3. If PASSED: `tanduna.proposals.open_vote`, `vote` with `yes`, `decide` with `approved: true` and `approvedOptionKey: "yes"`.
+
+Then copy everything below the line into a browser agent that runs in the owner's signed-in Chrome, and tell it to start at step 5 (it only claims the published task).
 
 ---
 
