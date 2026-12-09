@@ -76,8 +76,9 @@ describe('re-planning published quests', () => {
     const old = await publish('First parser plan', ['Claimed quest', 'Open quest']);
     const next = await publish('Second parser plan', ['New parser quest']);
     await app.claimTask('member', old.tasks[0]!.id, 'Starting');
+    // The claim changed the quest's status, so the read the caller holds is stale; it is never moved.
     await expect(app.supersedeLegacyTask('owner', 'replan-quests', { taskId: old.tasks[0]!.id, expected: expected(old.tasks[0]!), replacementPublicationId: next.publication.id, reason: 'Move it' }))
-      .rejects.toMatchObject({ code: 'INVALID_STATE' });
+      .rejects.toMatchObject({ code: 'CONFLICT' });
     const open = old.tasks[1]!;
     await expect(app.supersedeLegacyTask('owner', 'replan-quests', { taskId: open.id, expected: expected(open), replacementPublicationId: old.publication.id, reason: 'Same plan' }))
       .rejects.toMatchObject({ code: 'INVALID_STATE' });
