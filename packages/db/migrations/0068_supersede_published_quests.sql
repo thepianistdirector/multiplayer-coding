@@ -72,9 +72,11 @@ BEGIN
      OR EXISTS (SELECT 1 FROM public.manifests WHERE manifest->>'taskId' = v_task.id) THEN
     RAISE EXCEPTION 'Task has execution, pledge or build-slot history' USING ERRCODE = '22023';
   END IF;
-  SELECT * INTO v_plan FROM public.task_publications WHERE id = p_replacement_id AND project_id = v_project.id FOR SHARE;
+  -- Lock the poll before its publication, the order decideProposal uses, so the two never deadlock.
+  SELECT * INTO v_plan FROM public.task_publications WHERE id = p_replacement_id AND project_id = v_project.id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Choose a published replacement from this project' USING ERRCODE = '22023'; END IF;
   SELECT * INTO v_poll FROM public.proposals WHERE id = v_plan.proposal_id AND project_id = v_project.id FOR SHARE;
+  SELECT * INTO v_plan FROM public.task_publications WHERE id = p_replacement_id AND project_id = v_project.id AND proposal_id = v_poll.id FOR SHARE;
   IF NOT FOUND OR v_plan.status <> 'PUBLISHED' OR v_plan.published_at IS NULL
      OR v_plan.review->>'status' IS DISTINCT FROM 'PASSED' OR (v_plan.review->'evidence'->>'kind' IN ('provider','maintainer_agent')) IS NOT TRUE
      OR v_plan.review->>'scope' IS DISTINCT FROM 'TEXTUAL_PREPUBLICATION_REVIEW'
