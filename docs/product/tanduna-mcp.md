@@ -100,6 +100,7 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.task_publications.review_brief` | For the maintainer who submitted a plan: the fixed review instructions, the frozen plan and the output schema, for their own agent to run. |
 | `tanduna.task_publications.submit_review` | Record the verdict the submitting maintainer's agent produced, once; the plan is shown as self-reviewed with the reported model. |
 | `tanduna.task_publications.create_correction` | When a submitted plan's review requested changes, copy its quests into a new poll and editable draft (same waves and dependencies); the original stays frozen. The same requestKey returns the same draft. |
+| `tanduna.task_publications.withdraw` | Close a submission that cannot publish (review requested changes or failed, or its poll rejected it) with a reason: its poll and quests are cancelled, nothing is deleted, and it leaves the review messages. The same reason repeats safely. |
 | `tanduna.proposals.decide` | Record the maintainer's approval of one poll option, or a decline, with the person's agreement; approving a plan's linked option publishes it once its review passed. |
 | `tanduna.tasks.get_gauntlet` | Read a quest's Gauntlet rules and recent pull request verdicts. |
 | `tanduna.tasks.set_gauntlet` | Set or reset a quest's Gauntlet size class and changed-line budget. |

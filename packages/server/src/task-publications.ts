@@ -91,6 +91,22 @@ export function publicationHasProviderPass(publication: TaskPublication): boolea
   );
 }
 
+/** Anyone who can see the project may read this plan: its review actually passed and it was not withdrawn. */
+export function publicationIsPublic(publication: TaskPublication): boolean {
+  return publication.status !== 'WITHDRAWN' && publicationHasProviderPass(publication);
+}
+
+/** A withdrawn submission is history: it never takes votes, decisions or resubmission. */
+export function requireNotWithdrawn(publication: TaskPublication): void {
+  if (publication.status !== 'WITHDRAWN') return;
+  throw new DomainError(
+    'INVALID_STATE',
+    publication.review.status === 'CHANGES_REQUESTED'
+      ? 'This plan submission was withdrawn. Create a corrected draft from its review and submit that instead.'
+      : 'This plan submission was withdrawn. Create a new poll and new tasks, then submit them.',
+  );
+}
+
 export function taskPublicationSummary(
   entry: TaskPublicationEntry,
   publication?: TaskPublication,
@@ -181,7 +197,7 @@ export async function requireProposalPublicationVisible(
   viewerId: string | null,
 ): Promise<void> {
   const publication = publicationForProposal(app.db, proposal.id);
-  if (!publication || publicationHasProviderPass(publication)) return;
+  if (!publication || publicationIsPublic(publication)) return;
   if (viewerId !== null && (await app.capabilitiesFor(viewerId, project)).has('task.create'))
     return;
   throw new DomainError('NOT_FOUND', 'Proposal not found');
@@ -346,6 +362,7 @@ export async function submitTaskPublication(
   );
   if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
   const existing = publicationForProposal(app.db, proposal.id);
+  if (existing) requireNotWithdrawn(existing);
   const snapshot = buildPublicationSnapshot(
     projectId,
     proposal,
@@ -424,7 +441,7 @@ export async function getTaskPublication(
   );
   if (!record) throw new DomainError('NOT_FOUND', 'Task publication not found');
   if (
-    !publicationHasProviderPass(record) &&
+    !publicationIsPublic(record) &&
     (viewerId === null || !(await app.capabilitiesFor(viewerId, project)).has('task.create'))
   )
     throw new DomainError('NOT_FOUND', 'Task publication not found');
@@ -593,6 +610,7 @@ export async function requirePublicationReadyForVote(
 ): Promise<void> {
   const record = publicationForProposal(app.db, proposal.id);
   if (!record) return;
+  requireNotWithdrawn(record);
   if (!publicationHasProviderPass(record))
     throw new DomainError(
       'INVALID_STATE',
@@ -609,6 +627,7 @@ export function decideTaskPublication(
 ): void {
   const record = publicationForProposal(app.db, proposal.id);
   if (!record) return;
+  requireNotWithdrawn(record);
   if (
     (record.status === 'PUBLISHED' && approved && optionKey === record.optionKey) ||
     (record.status === 'REJECTED' && !approved)

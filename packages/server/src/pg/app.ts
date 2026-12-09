@@ -39,7 +39,8 @@ import * as sourceControl from './source-control.js';
 import * as maintainerReview from './task-publication-maintainer-review.js';
 import type { SubmitMaintainerReviewInput } from '../task-publication-maintainer-review.js';
 import * as taskPublications from './task-publications.js';
-import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput } from '../task-publication-types.js';
+import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, WithdrawTaskPublicationInput } from '../task-publication-types.js';
+import * as publicationWithdrawal from './task-publication-withdrawal.js';
 import type {
   Capability,
   ProjectRole,
@@ -415,6 +416,9 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   submitMaintainerReview(actorId: string, projectSlug: string, publicationId: string, input: SubmitMaintainerReviewInput) {
     return maintainerReview.submitMaintainerReview(this.ctx(), actorId, projectSlug, publicationId, input);
+  }
+  withdrawTaskPublication(actorId: string, projectSlug: string, input: WithdrawTaskPublicationInput) {
+    return publicationWithdrawal.withdrawTaskPublication(this.ctx(), actorId, projectSlug, input);
   }
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null) {
     return taskPublications.getTaskPublication(this.ctx(), projectSlug, publicationId, viewerId);

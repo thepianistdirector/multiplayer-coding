@@ -4,7 +4,7 @@ import {
   capabilitiesForOrgRole,
 } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
-import { publicationForProposal, publicationHasProviderPass } from './task-publications.js';
+import { publicationForProposal, publicationIsPublic } from './task-publications.js';
 import { createId, now } from './ids.js';
 import {
   taskPublicationPersistence,
@@ -285,7 +285,7 @@ function decisionView(
       (!caps.has('task.create') &&
         Boolean(
           publicationForProposal(app.db, citation!.proposalId) &&
-          !publicationHasProviderPass(publicationForProposal(app.db, citation!.proposalId)!),
+          !publicationIsPublic(publicationForProposal(app.db, citation!.proposalId)!),
         ))
     )
       citation = null;

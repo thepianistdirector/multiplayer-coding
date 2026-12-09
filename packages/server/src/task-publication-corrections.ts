@@ -44,7 +44,7 @@ export function parseTaskPublicationCorrectionInput(value: unknown): CreateTaskP
   return structuredClone(input);
 }
 export function requireCorrectionSource(publication: TaskPublication, input: CreateTaskPublicationCorrectionInput): void {
-  if (publication.id !== input.sourcePublicationId || publication.status !== 'SUBMITTED' || publication.review.status !== 'CHANGES_REQUESTED' ||
+  if (publication.id !== input.sourcePublicationId || !['SUBMITTED', 'WITHDRAWN'].includes(publication.status) || publication.review.status !== 'CHANGES_REQUESTED' ||
       publication.request.requestId !== input.expected.requestId || publication.request.snapshotHash !== input.expected.snapshotHash ||
       (publication.reviewAttempt?.id ?? null) !== input.expected.reviewAttemptId || canonicalize(publication.review) !== canonicalize(input.expected.review)) conflict();
   requirePublicationReviewBinding(publication, publication.review);

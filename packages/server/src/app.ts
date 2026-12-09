@@ -50,7 +50,8 @@ import {
 } from './project-create.js';
 import * as maintainerReview from './task-publication-maintainer-review.js';
 import * as taskPublications from './task-publications.js';
-import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublicationReviewRecovery } from './task-publication-types.js';
+import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublicationReviewRecovery, WithdrawTaskPublicationInput } from './task-publication-types.js';
+import * as publicationWithdrawal from './task-publication-withdrawal.js';
 import type { TaskPublicationReviewAdapter } from './task-publication-review.js';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
@@ -1271,6 +1272,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   getMaintainerReviewBrief(actorId: string, projectSlug: string, publicationId: string) {
     return maintainerReview.getMaintainerReviewBrief(this, actorId, projectSlug, publicationId);
+  }
+
+  withdrawTaskPublication(actorId: string, projectSlug: string, input: WithdrawTaskPublicationInput) {
+    return withTaskPublicationWrite(this, () => publicationWithdrawal.withdrawTaskPublication(this, actorId, projectSlug, input));
   }
 
   submitMaintainerReview(actorId: string, projectSlug: string, publicationId: string, input: maintainerReview.SubmitMaintainerReviewInput) {

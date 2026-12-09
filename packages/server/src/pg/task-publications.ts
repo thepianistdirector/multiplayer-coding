@@ -5,7 +5,9 @@ import {
   buildPublicationSnapshot,
   hasFinalSelfReview,
   publicationHasProviderPass,
+  publicationIsPublic,
   requireCurrentPublicationSnapshot,
+  requireNotWithdrawn,
   requirePublicationReviewBinding,
   requireCurrentReviewAttempt,
   requireReviewRetryAvailable,
@@ -24,6 +26,7 @@ import type {
   TaskPublicationEntry,
   TaskPublicationReviewRecovery,
   TaskPublicationSummary,
+  TaskPublicationWithdrawal,
 } from '../task-publication-types.js';
 import {
   asEpoch,
@@ -36,7 +39,7 @@ import { withActor } from './client.js';
 import { mapProposal, mapProposalOption, mapTask } from './governance.js';
 
 export function mapPublication(row: Record<string, unknown>): TaskPublication {
-  return {
+  const publication: TaskPublication = {
     id: String(row.id),
     projectId: String(row.project_id),
     proposalId: String(row.proposal_id),
@@ -49,6 +52,8 @@ export function mapPublication(row: Record<string, unknown>): TaskPublication {
     createdAt: asEpoch(row.created_at),
     publishedAt: row.published_at == null ? null : asEpoch(row.published_at),
   };
+  if (row.withdrawn != null) publication.withdrawn = row.withdrawn as TaskPublicationWithdrawal;
+  return publication;
 }
 
 function mapEntry(row: Record<string, unknown>): TaskPublicationEntry {
@@ -213,6 +218,7 @@ export async function submitTaskPublication(
     );
     const selected = (tasks.rows as Record<string, unknown>[]).map(mapTask);
     const existing = await publicationForProposal(tx, proposal.id);
+    if (existing) requireNotWithdrawn(existing);
     const snapshot = buildPublicationSnapshot(
       projectId,
       proposal,
@@ -297,7 +303,7 @@ export async function getTaskPublication(
     if (record.projectId !== project.id)
       throw new DomainError('NOT_FOUND', 'Task publication not found');
     if (
-      !publicationHasProviderPass(record) &&
+      !publicationIsPublic(record) &&
       (viewerId === null ||
         !(await projectOrgCapabilitiesPg(tx, viewerId, project)).has('task.create'))
     )
@@ -414,6 +420,7 @@ export async function requirePublicationReadyForVote(
 ): Promise<void> {
   const record = await publicationForProposal(tx, proposal.id);
   if (!record) return;
+  requireNotWithdrawn(record);
   if (!publicationHasProviderPass(record))
     throw new DomainError(
       'INVALID_STATE',
@@ -431,6 +438,7 @@ export async function decideTaskPublication(
 ): Promise<void> {
   const record = await publicationForProposal(tx, proposal.id, true);
   if (!record) return;
+  requireNotWithdrawn(record);
   if (
     (record.status === 'PUBLISHED' && approved && optionKey === record.optionKey) ||
     (record.status === 'REJECTED' && !approved)

@@ -17,13 +17,26 @@ export interface TaskPublication {
   projectId: string;
   proposalId: string;
   optionKey: string;
-  status: 'SUBMITTED' | 'REVIEWED' | 'PUBLISHED' | 'REJECTED';
+  status: 'SUBMITTED' | 'REVIEWED' | 'PUBLISHED' | 'REJECTED' | 'WITHDRAWN';
   request: TaskPublicationReviewRequest;
   review: TaskPublicationReviewState;
   reviewAttempt: TaskPublicationReviewAttempt | null;
   createdBy: string;
   createdAt: number;
   publishedAt: number | null;
+  /** Set only on WITHDRAWN: who closed the submission, when, and why. */
+  withdrawn?: TaskPublicationWithdrawal | null;
+}
+
+export interface TaskPublicationWithdrawal {
+  by: string;
+  at: number;
+  reason: string;
+}
+
+export interface WithdrawTaskPublicationInput {
+  publicationId: string;
+  reason: string;
 }
 
 export interface TaskPublicationReviewAttempt {

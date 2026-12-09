@@ -161,6 +161,7 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.task_publications.review_brief',
       'tanduna.task_publications.submit_review',
       'tanduna.task_publications.create_correction',
+      'tanduna.task_publications.withdraw',
       'tanduna.proposals.decide',
       'tanduna.tasks.get_gauntlet',
       'tanduna.tasks.set_gauntlet',

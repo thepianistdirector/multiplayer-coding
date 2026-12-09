@@ -1,7 +1,7 @@
 import { mentionsForMessage } from './message-mentions.js';
 import { getScopedChannelMetadata } from './channel-history-file.js';
 import { parseProfileDetailsPatch } from './profile-details.js';
-import { canReadTaskPublication, getTaskPublicationSummary, publicationForProposal, publicationHasProviderPass, requireProposalPublicationVisible, requireTaskPublicationVisible } from './task-publications.js';
+import { canReadTaskPublication, getTaskPublicationSummary, publicationForProposal, publicationIsPublic, requireProposalPublicationVisible, requireTaskPublicationVisible } from './task-publications.js';
 import {
   DomainError,
   grantFromPlan,
@@ -408,7 +408,7 @@ export async function listProjectProposals(
     project,
     proposals: app.db.proposals
       .filter((item) => item.projectId === project.id)
-      .filter((item) => { const publication = publicationForProposal(app.db, item.id); return maintainer || !publication || publicationHasProviderPass(publication); })
+      .filter((item) => { const publication = publicationForProposal(app.db, item.id); return maintainer || !publication || publicationIsPublic(publication); })
       .map(toProposalSummary),
   };
 }
