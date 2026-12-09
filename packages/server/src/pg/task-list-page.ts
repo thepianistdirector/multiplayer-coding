@@ -2,7 +2,8 @@ import type { ProjectTaskPage, TaskPageRequest } from '../task-list-page.js';
 import { decodeTaskCursor, normalizeTaskPage, taskPageNavigation } from '../task-list-page.js';
 import { toTaskSummary } from '../query-types.js';
 import type { TaskPublicationSummary } from '../task-publication-types.js';
-import { loadPublicProfiles, loadVisibleProjectBySlug } from './authz.js';
+import { asEpoch, loadPublicProfiles, loadVisibleProjectBySlug } from './authz.js';
+import type { Task } from '../models.js';
 import { PUBLIC_QUEST_LIMIT, type PublicQuest } from '../public-quests.js';
 import { type PgContext, type PoolClient, withActor } from './client.js';
 import { mapTask } from './governance.js';
@@ -159,6 +160,30 @@ export function listProjectTaskPage(
   });
 }
 
+const textList = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
+
+/** The summary input for one board row; the query reads only the task fields a quest ticket shows. */
+function publicQuestTask(row: Record<string, unknown>): Parameters<typeof toTaskSummary>[0] {
+  return {
+    id: String(row.id),
+    projectId: String(row.project_id),
+    title: String(row.title),
+    status: String(row.status),
+    revision: asEpoch(row.revision),
+    revisionHash: String(row.revision_hash),
+    fields: {
+      acceptanceCriteria: textList(row.quest_acceptance_criteria),
+      goal: String(row.quest_goal ?? ''),
+      requiredCommands: textList(row.quest_required_commands),
+      allowedPaths: textList(row.quest_allowed_paths),
+    },
+    claim: (row.claim ?? null) as Task['claim'],
+    modelRequirement: (row.model_requirement ?? null) as Task['modelRequirement'],
+    planningRequirements: (row.planning_requirements ?? null) as Exclude<Task['planningRequirements'], undefined>,
+    supersession: (row.supersession ?? null) as Exclude<Task['supersession'], undefined>,
+  };
+}
+
 /**
  * Open tasks across every public project in one anonymous transaction: the projects and tasks
  * SELECT policies decide what an anonymous reader may see (no drafts, no private projects), the
@@ -167,7 +192,11 @@ export function listProjectTaskPage(
 export function listPublicQuests(ctx: PgContext): Promise<PublicQuest[]> {
   return withActor(ctx.pool, null, async (tx) => {
     const result = await tx.query(
-      `SELECT t.*, p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
+      `SELECT t.id, t.project_id, t.title, t.status, t.revision, t.revision_hash,
+              t.claim, t.model_requirement, t.planning_requirements, t.supersession,
+              t.fields->'acceptanceCriteria' AS quest_acceptance_criteria, t.fields->>'goal' AS quest_goal,
+              t.fields->'requiredCommands' AS quest_required_commands, t.fields->'allowedPaths' AS quest_allowed_paths,
+              p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
               g.size_class AS quest_size_class
        FROM tasks t JOIN projects p ON p.id = t.project_id
        LEFT JOIN quest_gauntlet_settings g ON g.task_id = t.id
@@ -176,7 +205,7 @@ export function listPublicQuests(ctx: PgContext): Promise<PublicQuest[]> {
        LIMIT $1`,
       [PUBLIC_QUEST_LIMIT],
     );
-    const rows = result.rows.map((row) => ({ row, task: mapTask(row) }));
+    const rows = result.rows.map((row) => ({ row, task: publicQuestTask(row) }));
     const names = await loadPublicProfiles(tx, rows.flatMap(({ task }) => (task.claim ? [task.claim.userId] : [])));
     const publications = await pagePublications(tx, null, rows.map(({ task }) => task.id));
     return rows.map(({ row, task }) => ({
