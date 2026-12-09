@@ -757,7 +757,9 @@ export async function acceptPledge(
     }
     const task = await lookupTaskById(tx, pledge.taskId);
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
-    await lockTaskTakingPledges(tx, task.id);
+    // No task lock here: a close or supersede refuses a task with any pledge, so an offered pledge's task is never
+    // closed afterwards. The check only keeps an older pledge from starting work on a closed task.
+    requireTaskTakesPledges(task);
     if (pledge.taskRevisionHash !== task.revisionHash) {
       const next = invalidatePledgeOnRevisionChange(
         pledge.status,
