@@ -2,8 +2,8 @@
 -- {"kind":"closed", ...}, so every guard and reader that already treats a superseded quest as closed applies
 -- unchanged: guard_task_supersession (0040) freezes it, claims and requirement edits refuse it, the board, progress
 -- counts and public_quest_records (0070) skip it. A closure is planning closure only, never completion evidence.
--- Pledges: offerPledge and acceptPledge lock the task row and refuse a closed, superseded or finished task, so a
--- close and a pledge serialize on the task row and never both succeed.
+-- Pledges: offerPledge and acceptPledge refuse a closed, superseded or finished task. A pledge offered while a close
+-- commits can remain on the closed task, but acceptPledge refuses it, so no slot, manifest, run or lease follows.
 CREATE FUNCTION public.close_open_quest_guarded(
   p_project_id text, p_task_id text, p_expected jsonb, p_reason text
 ) RETURNS SETOF public.tasks
