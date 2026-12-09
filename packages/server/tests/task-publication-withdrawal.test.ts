@@ -119,23 +119,28 @@ describe('withdrawing a plan submission that cannot publish', () => {
     expect((await app.getTaskPublication(slug, changes.id, 'owner')).status).toBe('SUBMITTED');
   });
 
-  it('refuses an inconsistent binding without changing the poll, quests or submission', async () => {
+  it.each(['foreign project', 'extra same-project', 'missing'] as const)('refuses a %s entry binding without changing the poll, quests or submission', async (kind) => {
     const { poll, tasks, publication } = await submit('CHANGES_REQUESTED');
-    const foreign: Task = await app.createTask('owner', other.id, { ...fields, title: 'Foreign task' });
-    if (app instanceof MultiplayerApp) {
-      const entry = publicationStore(app.db).taskPublicationEntries.find((item) => item.taskId === foreign.id)!;
-      Object.assign(entry, { state: 'SUBMITTED', publicationId: publication.id });
-    } else {
-      await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'SUBMITTED', publication_id = $2, proposal_id = $3 WHERE task_id = $1", [foreign.id, publication.id, poll.id]);
-    }
+    const bind = async (task: Task, bound: boolean) => {
+      if (app instanceof MultiplayerApp) {
+        const entry = publicationStore(app.db).taskPublicationEntries.find((item) => item.taskId === task.id)!;
+        Object.assign(entry, bound ? { state: 'SUBMITTED', publicationId: publication.id } : { state: 'DRAFT', publicationId: null });
+      } else if (bound) {
+        await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'SUBMITTED', publication_id = $2, proposal_id = $3 WHERE task_id = $1", [task.id, publication.id, poll.id]);
+      } else {
+        await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'DRAFT', publication_id = NULL, proposal_id = NULL, poll_visible = true WHERE task_id = $1", [task.id]);
+      }
+    };
+    if (kind === 'missing') await bind(tasks[1]!, false);
+    else await bind(await app.createTask('owner', kind === 'foreign project' ? other.id : project.id, { ...fields, title: 'Unrelated task' }), true);
     await expect(withdraw(publication)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringMatching(/inconsistent/) });
     expect((await app.getTaskPublication(slug, publication.id, 'owner')).status).toBe('SUBMITTED');
     expect((await app.getScopedProposalView(slug, poll.id, 'owner')).proposal.status).toBe('DISCUSSION');
     expect((await app.getScopedTask(slug, tasks[0]!.id, 'owner')).task.status).not.toBe('CANCELLED');
   });
 
-  it('lets only the guarded function withdraw, and keeps a withdrawn record and its entries final', async () => {
-    if (!(app instanceof PgApp)) return;
+  it.skipIf(process.env.TEST_PG !== '1')('lets only the guarded function withdraw, and keeps a withdrawn record and its entries final', async () => {
+    if (!(app instanceof PgApp)) throw new Error('Postgres fixture required');
     const pg = app;
     const { publication } = await submit('CHANGES_REQUESTED');
     const forged = JSON.stringify({ by: 'owner', at: 1, reason: 'forged' });
@@ -144,6 +149,8 @@ describe('withdrawing a plan submission that cannot publish', () => {
     await expect(withActor(pg.pool, 'owner', (tx) => tx.query("UPDATE task_publications SET status = 'SUBMITTED', withdrawn = NULL WHERE id = $1", [publication.id]))).rejects.toMatchObject({ code: '22023' });
     await expect(ownerTestPool()!.query('UPDATE task_publications SET withdrawn = $2::jsonb WHERE id = $1', [publication.id, forged])).rejects.toMatchObject({ code: '22023' });
     await expect(ownerTestPool()!.query('UPDATE task_publication_entries SET poll_visible = true WHERE publication_id = $1', [publication.id])).rejects.toMatchObject({ code: '22023' });
+    const draft = await app.createTask('owner', project.id, { ...fields, title: 'Late task' });
+    await expect(ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'SUBMITTED', publication_id = $2, proposal_id = $3 WHERE task_id = $1", [draft.id, publication.id, publication.proposalId])).rejects.toMatchObject({ code: '22023' });
     await expect(withActor(pg.pool, 'owner', (tx) => tx.query('SELECT * FROM withdraw_task_publication_guarded($1, $2, $3)', [other.id, publication.id, 'Wrong project']))).rejects.toMatchObject({ code: 'P0002' });
   });
 });

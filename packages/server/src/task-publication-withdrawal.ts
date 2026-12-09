@@ -58,6 +58,9 @@ export async function withdrawTaskPublication(
   );
   if (!poll) throw inconsistent();
   const entries = store.taskPublicationEntries.filter((entry) => entry.publicationId === record.id);
+  const bound = entries.map((entry) => entry.taskId).sort();
+  const frozen = record.request.snapshot.tasks.map((task) => task.taskId).sort();
+  if (bound.length !== frozen.length || bound.some((id, index) => id !== frozen[index])) throw inconsistent();
   const tasks = entries.map((entry) => {
     const task = app.db.tasks.find((item) => item.id === entry.taskId);
     if (entry.projectId !== project.id || !task || task.projectId !== project.id) throw inconsistent();

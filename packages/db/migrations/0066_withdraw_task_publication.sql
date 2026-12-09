@@ -35,21 +35,24 @@ REVOKE ALL ON FUNCTION public.guard_task_publication_withdrawal() FROM PUBLIC;
 CREATE TRIGGER task_publication_withdrawal BEFORE INSERT OR UPDATE ON public.task_publications
 FOR EACH ROW EXECUTE FUNCTION public.guard_task_publication_withdrawal();
 
--- Y1: entries bound to a withdrawn publication keep their state, visibility and bindings.
+-- Y1: entries bound to a withdrawn publication keep their identity, state, visibility and bindings,
+-- and no entry can be bound to a withdrawn publication afterwards.
 CREATE FUNCTION public.guard_withdrawn_publication_entry() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER
 SET search_path = pg_catalog, public, pg_temp
 AS $$ BEGIN
-  IF OLD.publication_id IS NOT NULL
-     AND (NEW.state, NEW.poll_visible, NEW.publication_id, NEW.proposal_id)
-         IS DISTINCT FROM (OLD.state, OLD.poll_visible, OLD.publication_id, OLD.proposal_id)
-     AND EXISTS (SELECT 1 FROM public.task_publications WHERE id = OLD.publication_id AND status = 'WITHDRAWN') THEN
+  IF TG_OP = 'UPDATE' AND (NEW.task_id, NEW.project_id, NEW.state, NEW.poll_visible, NEW.publication_id, NEW.proposal_id)
+       IS NOT DISTINCT FROM (OLD.task_id, OLD.project_id, OLD.state, OLD.poll_visible, OLD.publication_id, OLD.proposal_id) THEN
+    RETURN NEW;
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.task_publications WHERE status = 'WITHDRAWN'
+             AND (id = NEW.publication_id OR (TG_OP = 'UPDATE' AND id = OLD.publication_id))) THEN
     RAISE EXCEPTION 'Entries of a withdrawn task publication are final' USING ERRCODE = '22023';
   END IF;
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION public.guard_withdrawn_publication_entry() FROM PUBLIC;
-CREATE TRIGGER withdrawn_publication_entry BEFORE UPDATE ON public.task_publication_entries
+CREATE TRIGGER withdrawn_publication_entry BEFORE INSERT OR UPDATE ON public.task_publication_entries
 FOR EACH ROW EXECUTE FUNCTION public.guard_withdrawn_publication_entry();
 
 CREATE FUNCTION public.withdraw_task_publication_guarded(
@@ -86,8 +89,8 @@ BEGIN
     END IF;
     RETURN NEXT v_plan; RETURN;
   END IF;
-  IF NOT ((v_plan.status = 'SUBMITTED' AND v_plan.review->>'status' IN ('CHANGES_REQUESTED', 'FAILED'))
-          OR v_plan.status = 'REJECTED') THEN
+  IF ((v_plan.status = 'SUBMITTED' AND v_plan.review->>'status' IN ('CHANGES_REQUESTED', 'FAILED'))
+      OR v_plan.status = 'REJECTED') IS NOT TRUE THEN
     RAISE EXCEPTION 'Only a submission whose review requested changes or failed, or a rejected plan, can be withdrawn'
       USING ERRCODE = '22023';
   END IF;
@@ -95,6 +98,14 @@ BEGIN
              WHERE e.publication_id = v_plan.id
                AND (e.project_id <> p_project_id OR e.proposal_id IS DISTINCT FROM v_poll.id
                     OR t.id IS NULL OR t.project_id <> p_project_id)) THEN
+    RAISE EXCEPTION 'Task publication binding is inconsistent' USING ERRCODE = '22023';
+  END IF;
+  -- The bound entries must be exactly the frozen submission's tasks: none missing, none extra.
+  IF (SELECT array_agg(task_id COLLATE "C" ORDER BY task_id COLLATE "C") FROM public.task_publication_entries
+      WHERE publication_id = v_plan.id)
+     IS DISTINCT FROM
+     (SELECT array_agg(item->>'taskId' COLLATE "C" ORDER BY item->>'taskId' COLLATE "C")
+      FROM jsonb_array_elements(v_plan.request->'snapshot'->'tasks') item) THEN
     RAISE EXCEPTION 'Task publication binding is inconsistent' USING ERRCODE = '22023';
   END IF;
   UPDATE public.task_publication_entries SET poll_visible = false WHERE publication_id = v_plan.id;
