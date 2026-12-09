@@ -957,9 +957,12 @@ h3 {
     color: var(--text-muted);
     overflow-wrap: anywhere;
   }
+  /* Underlined at rest: in a muted meta line, colour alone does not mark a link. */
   .td-side-project-meta a {
     color: var(--text-secondary);
-    text-decoration: none;
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 2px;
   }
   .td-side-project-meta a:hover {
     color: var(--text-primary);
