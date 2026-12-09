@@ -253,6 +253,20 @@ describe('task claims and model requirements', () => {
     await expect(app.releaseTaskClaim('usr_alice', task.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
+  it('lists the quests a person holds, only while they can still read them', async () => {
+    expect(await app.listClaimedQuests('usr_alice')).toEqual([]);
+    await app.claimTask('usr_alice', task.id, null);
+    const listed = await app.listClaimedQuests('usr_alice');
+    expect(listed).toEqual([
+      expect.objectContaining({ taskId: task.id, title: fields.title, status: 'CLAIMED', projectSlug: 'task-claims', projectName: 'Task claims' }),
+    ]);
+    expect(listed[0]!.claimedAt).toBeGreaterThan(0);
+    expect(await app.listClaimedQuests('usr_bob')).toEqual([]);
+    await makePrivate();
+    await removeClaimant();
+    expect(await app.listClaimedQuests('usr_alice')).toEqual([]);
+  });
+
   it('rejects release by claimant or maintainer during a real running execution', async () => {
     const accepted = await acceptExecution();
     await app.claimLease(accepted.run.runnerId, accepted.token, accepted.manifest.digest);

@@ -204,5 +204,6 @@ export {
   type GauntletPublishState,
   type GauntletPullRecord,
   type GauntletPullView,
+  type ClaimedQuest,
   type QuestGauntletView,
 } from './gauntlet.js';

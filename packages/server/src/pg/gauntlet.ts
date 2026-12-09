@@ -12,6 +12,7 @@ import {
   type GauntletOutcome,
   type GauntletPullRecord,
   type GauntletStore,
+  type ClaimedQuest,
   type PublicQuestRecord,
   type QuestGauntletView,
 } from '../gauntlet.js';
@@ -379,6 +380,28 @@ export async function rerunQuestGauntlet(
 }
 
 /** Read through a definer function that applies the public filter for every viewer. */
+export async function claimedQuests(ctx: PgContext, userId: string): Promise<ClaimedQuest[]> {
+  // Under the person's own row security: a quest they can no longer read is not listed.
+  return withActor(ctx.pool, userId, async (tx) => {
+    const result = await tx.query(
+      `SELECT t.id, t.title, t.status, (t.claim->>'claimedAt')::bigint AS claimed_at, p.slug, p.name
+         FROM tasks t JOIN projects p ON p.id = t.project_id
+        WHERE t.claim->>'userId' = $1 AND t.supersession IS NULL
+        ORDER BY (t.status IN ('DONE', 'CANCELLED')), (t.claim->>'claimedAt')::bigint DESC, t.id
+        LIMIT 50`,
+      [userId],
+    );
+    return result.rows.map((row: Record<string, unknown>) => ({
+      taskId: String(row.id),
+      title: String(row.title),
+      status: String(row.status),
+      claimedAt: Number(row.claimed_at),
+      projectSlug: String(row.slug),
+      projectName: String(row.name),
+    }));
+  });
+}
+
 export async function publicQuestRecords(ctx: PgContext, username: string): Promise<PublicQuestRecord[]> {
   return withActor(ctx.pool, null, async (tx) => {
     const result = await tx.query('SELECT * FROM public_quest_records($1)', [username]);

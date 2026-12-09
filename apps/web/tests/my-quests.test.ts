@@ -1,0 +1,73 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { ClaimedQuest, GauntletPullView } from '@multiplayer/server';
+import { latestPull, loadMyQuests, verdictOf } from '../lib/my-quests';
+
+const state = vi.hoisted(() => ({ actor: null as null | Record<string, unknown>, app: null as unknown }));
+vi.mock('../lib/actor', () => ({ currentActor: async () => state.actor }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => state.app }));
+vi.mock('../lib/scoped', () => ({ listActorProjects: async () => [] }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/app/quests', useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
+
+const { default: MyQuestsPage } = await import('../app/app/quests/page');
+
+function pull(number: number, updatedAt: number, status: GauntletPullView['status'], pullState: GauntletPullView['pullState'] = 'open'): GauntletPullView {
+  return {
+    number, title: `PR ${number}`, htmlUrl: `https://github.com/o/r/pull/${number}`, pullState, draft: false, headSha: 'a'.repeat(40),
+    authorLogin: 'octo', status, checks: [], changedLines: 10, budget: 600, evaluatedAt: updatedAt, publishState: 'PUBLISHED', updatedAt,
+  };
+}
+const quest = (taskId: string, status: string): ClaimedQuest => ({ taskId, title: `Quest ${taskId}`, status, claimedAt: Date.UTC(2026, 11, 9), projectSlug: 'demo', projectName: 'Demo' });
+
+describe('my quests rows', () => {
+  it('shows the pull request GitHub changed last, with its verdict', () => {
+    expect(latestPull([])).toBeNull();
+    expect(latestPull([pull(3, 100, 'BOUNCED'), pull(4, 200, 'PASSED', 'merged')])).toEqual({
+      number: 4, htmlUrl: 'https://github.com/o/r/pull/4', state: 'merged', verdict: { label: 'Gauntlet passed', tone: 'success' },
+    });
+    expect(verdictOf(pull(1, 1, 'BOUNCED'))).toEqual({ label: 'Bounced', tone: 'danger' });
+    expect(verdictOf(pull(1, 1, null))).toEqual({ label: 'Gauntlet checking', tone: 'muted' });
+  });
+
+  it('marks only the row whose pull requests could not be read', async () => {
+    const app = {
+      listClaimedQuests: vi.fn(async () => [quest('tsk_a', 'CLAIMED'), quest('tsk_b', 'IN_REVIEW')]),
+      getQuestGauntlet: vi.fn(async (_slug: string, taskId: string) => {
+        if (taskId === 'tsk_b') throw new Error('down');
+        return { pulls: [pull(7, 5, 'PASSED')] };
+      }),
+    };
+    const rows = await loadMyQuests(app as never, 'usr_a');
+    expect(rows.map((row) => row.pull === 'unavailable' ? 'unavailable' : row.pull?.number)).toEqual([7, 'unavailable']);
+    expect(app.getQuestGauntlet).toHaveBeenCalledWith('demo', 'tsk_a', 'usr_a');
+  });
+});
+
+describe('my quests page', () => {
+  beforeAll(() => vi.stubGlobal('React', React));
+  afterAll(() => vi.unstubAllGlobals());
+
+  it('points to the board when nothing is held, and lists open and closed quests apart', async () => {
+    state.actor = { id: 'usr_a', displayName: 'Ana', username: 'ana', isJamHost: false };
+    state.app = { listClaimedQuests: async () => [], getQuestGauntlet: async () => ({ pulls: [] }) };
+    const empty = renderToStaticMarkup(await MyQuestsPage());
+    expect(empty).toContain('You hold no open quest.');
+    expect(empty).toContain('href="/quests"');
+
+    state.app = {
+      listClaimedQuests: async () => [quest('tsk_a', 'CLAIMED'), quest('tsk_d', 'DONE')],
+      getQuestGauntlet: async (_slug: string, taskId: string) => ({ pulls: taskId === 'tsk_d' ? [pull(9, 1, 'PASSED', 'merged')] : [] }),
+    };
+    const html = renderToStaticMarkup(await MyQuestsPage());
+    expect(html).toContain('href="/projects/demo/tasks/tsk_a"');
+    expect(html).toContain('No pull request yet');
+    expect(html.indexOf('Done or cancelled')).toBeLessThan(html.indexOf('PR #9'));
+    expect(html).toContain('Gauntlet passed');
+  });
+
+  it('asks a signed-out visitor to sign in', async () => {
+    state.actor = null;
+    expect(renderToStaticMarkup(await MyQuestsPage())).toContain('Sign in to see your quests');
+  });
+});

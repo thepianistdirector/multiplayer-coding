@@ -247,6 +247,8 @@ export interface AppContract {
   rerunQuestGauntlet(actorId: string, projectSlug: string, taskId: string, pullNumber: number): Promise<import('./gauntlet.js').QuestGauntletView>;
   /** A person's public record: the same rows for every viewer, signed in or not. Unknown people have none. */
   getPublicQuestRecords(username: string): Promise<import('./gauntlet.js').PublicQuestRecord[]>;
+  /** The quests a person's claim sits on and that they can still read, open work first, newest claim first; at most 50. */
+  listClaimedQuests(userId: string): Promise<import('./gauntlet.js').ClaimedQuest[]>;
   /** Maintainers (task.create) set the quest's size class or line budget; null restores the default. */
   setQuestGauntletSettings(
     actorId: string,
