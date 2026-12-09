@@ -124,6 +124,6 @@ export function PublishedTaskPlanPageView({
         {nextHref ? <Link className="td-btn td-btn-sm" href={nextHref} prefetch={false}>Next</Link> : null}
       </nav>
     ) : null}
-    <details className="text-sm"><summary className="cursor-pointer">Plan record</summary><p className="mt-2">This hash identifies the exact quest set that was reviewed:</p><code className="block break-all text-xs">{plan.snapshotHash}</code></details>
+    <details className="text-sm"><summary className="cursor-pointer">Plan record</summary><p className="mt-2">This hash identifies the exact quest set that was reviewed:</p><code className="block break-all text-[12px]">{plan.snapshotHash}</code></details>
   </section>;
 }

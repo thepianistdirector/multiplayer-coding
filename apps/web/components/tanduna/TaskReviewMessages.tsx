@@ -38,7 +38,7 @@ export function TaskReviewMessages({ page, olderHref, latestHref, continuation =
           {item.findings.length ? <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{item.findings.map((finding, index) => <li key={index} className="whitespace-pre-wrap">{finding.severity === 'blocking' ? 'Required change' : 'Suggestion'}: {finding.detail}</li>)}</ul> : null}
           {item.findingCount > item.findings.length ? <p className="mt-1 text-sm">{item.findingCount} findings recorded. Open the saved review for all details.</p> : null}
           <p className="mt-2 text-sm">{item.nextStep}</p>
-          <p className="mt-2 text-xs">{item.timestampLabel}: <time dateTime={new Date(item.timestamp).toISOString()}>{new Date(item.timestamp).toISOString().replace('T', ' ').slice(0, 16)} UTC</time></p>
+          <p className="mt-2 text-[12px]">{item.timestampLabel}: <time dateTime={new Date(item.timestamp).toISOString()}>{new Date(item.timestamp).toISOString().replace('T', ' ').slice(0, 16)} UTC</time></p>
           <p className="mt-2 text-sm"><Link className={linkStyle} href={item.targetUrl}>Open saved plan and review</Link></p>
         </li>)}
       </ul>
