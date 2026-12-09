@@ -99,6 +99,8 @@ export default async function PublishedRoadmapPage({
     }),
   }));
   const base = `/projects/${projectSlug}/roadmap`;
+  // The plan list below explains an empty later page; on the first page this is the only notice.
+  const emptyWaves = raw ? 'No waves on this page.' : 'No quest plan has been published yet.';
   const plansHref = `${base}?${new URLSearchParams([...(headerCursor ? [['cursor', headerCursor]] : []), ['plans', '1']]).toString()}`;
   return (
     <SiteFrame viewer={actor ? { displayName: actor.displayName, username: actor.username } : null}>
@@ -111,7 +113,13 @@ export default async function PublishedRoadmapPage({
           <span aria-current="page">Roadmap</span>
         </nav>
         <h1 className={roadmapStyles.title}>{project.name} roadmap</h1>
-        <HumanRoadmap roadmap={roadmap.roadmap} plans={humanPlans} projectSlug={projectSlug} plansHref={plansHref} />
+        <HumanRoadmap
+          roadmap={roadmap.roadmap}
+          plans={humanPlans}
+          projectSlug={projectSlug}
+          plansHref={plansHref}
+          emptyNotice={emptyWaves}
+        />
         {!showPlans && !result.plans.length ? null : !showPlans ? (
           <p className="border-t border-[var(--border-subtle)] pt-6">
             <Link className="td-link" href={`${base}?plans=1#published-plans`} prefetch={false}>
