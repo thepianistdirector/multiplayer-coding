@@ -1342,7 +1342,8 @@
 }
 .facts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Three or four facts: one row when the card is wide, two even columns on a phone. */
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   gap: 12px;
   margin: 0;
   padding: 14px 0;
