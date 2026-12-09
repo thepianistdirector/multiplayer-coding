@@ -76,7 +76,8 @@ describe('ordinary public documentation', () => {
         'WAIT, CONTINUE or STOP', 'does not accept a task or grant execution permission',
         'documentation is not hosted-client acceptance']) expect(text).toContain(required);
       expect(text).not.toContain('no tool marks a saved blocker resolved');
-      expect(text).not.toContain('expectedTaskRevision');
+      // The schema dump may list the deprecated alias; no prose may teach it.
+      expect(text.replaceAll('"expectedTaskRevision": {', '')).not.toContain('expectedTaskRevision');
     }
     expect(conversation).not.toContain('There is no saved decision object');
     expect(conversation).toContain('never records that decision automatically');
