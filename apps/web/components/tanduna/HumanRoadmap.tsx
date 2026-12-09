@@ -22,14 +22,33 @@ const STATUS_LABEL: Record<ProjectRoadmapQuarterStatus, string> = {
  */
 export function questLine(goal: string): string {
   const flat = goal.replace(/\s+/g, ' ').trim();
-  const sentence = /^(.+?[.!?])(\s|$)/u.exec(flat)?.[1] ?? flat;
+  let end = flat.length;
+  let inCode = false;
+  for (let i = 0; i < flat.length; i++) {
+    if (flat[i] === '`') inCode = !inCode;
+    else if (!inCode && /[.!?]/.test(flat[i]!) && (i + 1 === flat.length || flat[i + 1] === ' ')) {
+      end = i + 1;
+      break;
+    }
+  }
+  const sentence = flat.slice(0, end);
   const chars = [...sentence];
   if (chars.length <= 200) return sentence;
   let cut = chars.slice(0, 199).join('');
-  const space = cut.lastIndexOf(' ');
-  if (space > 120) cut = cut.slice(0, space);
-  if ((cut.match(/`/g) ?? []).length % 2) cut = cut.slice(0, cut.lastIndexOf('`'));
-  return `${cut.trimEnd().replace(/[\s,;:(—-]+$/u, '')}…`;
+  if ((cut.match(/`/g) ?? []).length % 2) {
+    const open = cut.lastIndexOf('`');
+    if (cut.slice(0, open).trim()) cut = cut.slice(0, open);
+    else {
+      // The line opens with one long code span: keep it whole.
+      const close = sentence.indexOf('`', open + 1);
+      cut = close < 0 ? cut : sentence.slice(0, close + 1);
+      return cut.length < sentence.length ? `${cut}…` : cut;
+    }
+  } else {
+    const space = cut.lastIndexOf(' ');
+    if (space > 0) cut = cut.slice(0, space);
+  }
+  return `${cut.trimEnd().replace(/[\s,;:(—-]+$/u, '') || cut}…`;
 }
 
 /** Saved roadmap text with `backtick` spans shown as code instead of literal backticks. */

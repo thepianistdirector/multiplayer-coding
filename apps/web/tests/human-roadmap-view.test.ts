@@ -71,6 +71,10 @@ describe('human roadmap', () => {
     expect(line).not.toMatch(/\s…$/);
     expect((line.match(/`/g) ?? []).length % 2).toBe(0);
     expect(line.slice(0, -1).split(' ').every((w) => ['word', 'run', '`earth.py', 'quickstart', '--out', 'dir`', 'then', 'more'].includes(w))).toBe(true);
+    expect(questLine('Run `find . -name foo` before release. Then more.')).toBe('Run `find . -name foo` before release.');
+    expect(questLine(`Download https://example.com/${'a'.repeat(250)} now.`)).toBe('Download…');
+    const longCode = `\`${'x'.repeat(250)}\``;
+    expect(questLine(`${longCode} then more words.`)).toBe(`${longCode}…`);
     const html = renderToStaticMarkup(React.createElement(InlineCode, { text: "Add `earth.py quickstart` CLI" }));
     expect(html).toBe('Add <code class="font-mono text-[0.9em]">earth.py quickstart</code> CLI');
   });
