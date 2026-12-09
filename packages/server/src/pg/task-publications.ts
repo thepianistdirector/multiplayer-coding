@@ -26,6 +26,7 @@ import type {
   TaskPublicationEntry,
   TaskPublicationReviewRecovery,
   TaskPublicationSummary,
+  TaskPublicationWithdrawal,
 } from '../task-publication-types.js';
 import {
   asEpoch,
@@ -38,7 +39,7 @@ import { withActor } from './client.js';
 import { mapProposal, mapProposalOption, mapTask } from './governance.js';
 
 export function mapPublication(row: Record<string, unknown>): TaskPublication {
-  return {
+  const publication: TaskPublication = {
     id: String(row.id),
     projectId: String(row.project_id),
     proposalId: String(row.proposal_id),
@@ -50,8 +51,9 @@ export function mapPublication(row: Record<string, unknown>): TaskPublication {
     createdBy: String(row.created_by),
     createdAt: asEpoch(row.created_at),
     publishedAt: row.published_at == null ? null : asEpoch(row.published_at),
-    ...(row.withdrawn == null ? {} : { withdrawn: row.withdrawn as TaskPublication['withdrawn'] }),
   };
+  if (row.withdrawn != null) publication.withdrawn = row.withdrawn as TaskPublicationWithdrawal;
+  return publication;
 }
 
 function mapEntry(row: Record<string, unknown>): TaskPublicationEntry {

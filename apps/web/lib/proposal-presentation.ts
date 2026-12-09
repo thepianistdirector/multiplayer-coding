@@ -8,7 +8,7 @@
 export const PROPOSAL_LIST_ORIENTATION =
   'Open a proposal to compare options, discuss the decision and check voting eligibility.';
 
-export type PublicationStatus = 'SUBMITTED' | 'REVIEWED' | 'PUBLISHED' | 'REJECTED';
+export type PublicationStatus = 'SUBMITTED' | 'REVIEWED' | 'PUBLISHED' | 'REJECTED' | 'WITHDRAWN';
 
 /** What happens next, from status alone. Approval branches on the actual publication below. */
 const NEXT_LINE: Record<string, string> = {
@@ -59,6 +59,9 @@ export function publicationBoxText(input: { optionLabel: string; optionKey: stri
   const option = `${input.optionLabel} (${input.optionKey})`;
   if (isPublishedPlan(input.publicationStatus)) {
     return `This frozen task set implements ${option}. Its tasks are published.`;
+  }
+  if (input.publicationStatus === 'WITHDRAWN') {
+    return `This frozen task set was submitted for ${option} and then withdrawn. Its poll and tasks are closed.`;
   }
   return `This frozen task set implements ${option}. A recorded passing review is required before voting. Approval of this exact option publishes the tasks.`;
 }

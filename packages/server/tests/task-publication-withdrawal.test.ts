@@ -84,7 +84,7 @@ describe('withdrawing a plan submission that cannot publish', () => {
     const { poll, input, publication } = await submit('FAILED');
     expect(publication.review.status).toBe('FAILED');
     expect((await withdraw(publication)).status).toBe('WITHDRAWN');
-    await expect(app.reviewTaskPublication('owner', publication.id, 'FAILED')).rejects.toThrow();
+    expect((await app.reviewTaskPublication('owner', publication.id, 'FAILED')).status).toBe('WITHDRAWN');
     await expect(app.submitTaskPublication('owner', project.id, input)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringMatching(/new poll/) });
     expect((await app.getScopedProposalView(slug, poll.id, 'owner')).proposal.status).toBe('CANCELLED');
   });
