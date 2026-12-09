@@ -86,7 +86,7 @@ describe('ordinary task claim publication state', () => {
     await app.decideProposal('owner', poll.id, true, 'yes');
     const available = async () => (await app.listProjectTaskPage('claim-publication', 'member', { available: true })).tasks.map((task) => task.id);
     expect(await available()).toEqual([first.id]);
-    await expect(app.claimTask('member', second.id)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('prerequisite') });
+    await expect(app.claimTask('member', second.id)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining(first.id) });
     expect((await app.getScopedTask('claim-publication', second.id, 'owner')).task.claim).toBeNull();
     if (app instanceof MultiplayerApp) app.db.tasks.find((task) => task.id === first.id)!.status = 'DONE';
     else await ownerTestPool()!.query("UPDATE tasks SET status = 'DONE' WHERE id = $1", [first.id]);

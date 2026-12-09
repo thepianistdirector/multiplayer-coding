@@ -1363,6 +1363,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       throw new DomainError('FORBIDDEN', 'Project membership with channel.write is required');
     }
     requireClaimablePublicationState(taskPublications.publicationEntry(this.db, task).state);
+    if (task.status === 'CLAIMED' && task.claim?.userId === userId) return task; // a retried claim
     requireClosedPrerequisites(taskPublications.openPrerequisites(this.db, task));
     return applyTaskClaim(task, userId, note, now());
   }
