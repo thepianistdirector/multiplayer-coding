@@ -57,7 +57,8 @@ describe.skipIf(!PG_ENABLED)('ordinary named-wave populated upgrade', () => {
       expect((await owner.query('SELECT * FROM tasks ORDER BY id')).rows).toEqual(beforeTasks.map(row => ({
         ...row, supersession: null, planning_requirements: null, planning_source_evidence: null,
       })));
-      expect((await owner.query('SELECT * FROM task_publications ORDER BY id')).rows).toEqual(beforePublications);
+      expect(beforePublications.every(row => !Object.hasOwn(row, 'withdrawn'))).toBe(true);
+      expect((await owner.query('SELECT * FROM task_publications ORDER BY id')).rows).toEqual(beforePublications.map(row => ({ ...row, withdrawn: null })));
       expect((await app.getScopedTaskView(project.slug, legacy.id, null)).task.publication).toMatchObject({ state: 'LEGACY_UNREVIEWED', wave: null });
       expect((await app.getScopedTaskView(project.slug, task.id, 'owner')).task.publication?.wave).toBeNull();
       expect(await hashTaskPublicationSnapshot(publication.request.snapshot)).toBe(publication.request.snapshotHash);
