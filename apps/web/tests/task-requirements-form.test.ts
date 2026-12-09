@@ -14,6 +14,7 @@ import {
   REQUIREMENT_SKILLS_MAX,
   buildRequirements,
   initialRequirementsValues,
+  modelsFitControls,
   readRequirementsValues,
   requirementsMessage,
   type RequirementsFormValues,
@@ -63,7 +64,7 @@ const saved: TaskPlanningRequirements = {
 function formData(values: RequirementsFormValues, extra: [string, string][] = []): FormData {
   const data = new FormData();
   data.set('slug', 'tanduna'); data.set('taskId', 'tsk_1');
-  for (const key of ['expectedRevision', 'modelsShown', 'baseBranch', 'recommended', 'fallback', 'deliverableDescription', 'automatedNotApplicable', 'manualNotApplicable'] as const) data.set(key, values[key]);
+  for (const key of ['expectedRevision', 'modelsShown', 'modelsTouched', 'baseBranch', 'recommended', 'fallback', 'deliverableDescription', 'automatedNotApplicable', 'manualNotApplicable'] as const) data.set(key, values[key]);
   for (const effort of values.efforts) data.append('effort', effort);
   for (const key of ['manualSteps', 'manualEvidence', 'acceptanceWorkflow'] as const) for (const item of values[key]) data.append(key, item);
   for (const skill of values.skills) for (const [key, value] of Object.entries(skill)) data.append(`skill.${key}`, value);
@@ -80,14 +81,14 @@ describe('planning requirements form values', () => {
   });
 
   it('round-trips saved requirements unchanged through the form', () => {
-    const built = buildRequirements(readRequirementsValues(formData(initial())), { fields, modelRequirement });
+    const built = buildRequirements(readRequirementsValues(formData(initial())), { fields, modelRequirement, planningRequirements: saved });
     expect(built).toEqual({ ok: true, expectedRevision: 3, requirements: saved });
     expect(parseTaskPlanningRequirements(built.ok ? built.requirements : null)).toEqual(saved);
   });
 
   it('copies repository, base commit, deliverable kind and commands from the saved quest, never from the form', () => {
     const data = formData(initial(), [['connectionId', 'repo_evil'], ['baseSha', 'c'.repeat(40)], ['kind', 'artifact'], ['commands', 'rm -rf /']]);
-    const built = buildRequirements(readRequirementsValues(data), { fields, modelRequirement });
+    const built = buildRequirements(readRequirementsValues(data), { fields, modelRequirement, planningRequirements: saved });
     if (!built.ok) throw new Error(built.message);
     expect(built.requirements.repository).toEqual({ connectionId: 'repo_1', baseBranch: 'main', baseSha: sha });
     expect(built.requirements.deliverable?.kind).toBe('pull_request');
@@ -95,7 +96,7 @@ describe('planning requirements form values', () => {
   });
 
   it('produces a plan the completeness check accepts once the source read matches', () => {
-    const built = buildRequirements(readRequirementsValues(formData(initial())), { fields, modelRequirement });
+    const built = buildRequirements(readRequirementsValues(formData(initial())), { fields, modelRequirement, planningRequirements: saved });
     if (!built.ok) throw new Error(built.message);
     const result = taskPlanningCompleteness(built.requirements, {
       projectId: 'prj_1', fields, modelRequirement,
@@ -106,7 +107,7 @@ describe('planning requirements form values', () => {
 
   it('drops blank items and skill rows, and keeps typed line breaks as LF', () => {
     const values = { ...initial(), manualSteps: ['  ', 'Step one\r\nstill one'], acceptanceWorkflow: ['', 'Merge'], skills: [{ name: ' ', repositoryUrl: '', commitSha: '', path: '', downloadUrl: '' }], automatedNotApplicable: '  ' };
-    const built = buildRequirements(readRequirementsValues(formData(values)), { fields, modelRequirement });
+    const built = buildRequirements(readRequirementsValues(formData(values)), { fields, modelRequirement, planningRequirements: saved });
     if (!built.ok) throw new Error(built.message);
     expect(built.requirements.verification?.manual.steps).toEqual(['Step one\nstill one']);
     expect(built.requirements.acceptanceWorkflow).toEqual(['Merge']);
@@ -117,18 +118,68 @@ describe('planning requirements form values', () => {
   it('starts an empty plan with one blank item per list and the minimum effort', () => {
     const values = initialRequirementsValues(1, null, modelRequirement);
     expect(values).toMatchObject({ baseBranch: '', efforts: ['high', 'high'], recommended: '', fallback: '', manualSteps: [''], acceptanceWorkflow: [''], skills: [] });
-    const built = buildRequirements(readRequirementsValues(formData(values)), { fields: { ...fields, repositoryId: null, expectedArtifactType: null }, modelRequirement });
+    const built = buildRequirements(readRequirementsValues(formData(values)), { fields: { ...fields, repositoryId: null, expectedArtifactType: null, requiredCommands: [] }, modelRequirement, planningRequirements: null });
     if (!built.ok) throw new Error(built.message);
-    expect(built.requirements).toMatchObject({ repository: null, deliverable: null, models: { recommended: null, fallback: null } });
+    expect(built.requirements).toMatchObject({ repository: null, deliverable: null, verification: null, models: { recommended: null, fallback: null } });
     expect(parseTaskPlanningRequirements(built.requirements)).toEqual(built.requirements);
   });
 
   it('refuses models changed elsewhere, efforts below the minimum and a fallback equal to the recommendation', () => {
-    const check = (values: RequirementsFormValues, requirement = modelRequirement) => buildRequirements(readRequirementsValues(formData(values)), { fields, modelRequirement: requirement });
+    const check = (values: RequirementsFormValues, requirement = modelRequirement) => buildRequirements(readRequirementsValues(formData({ ...values, modelsTouched: '1' })), { fields, modelRequirement: requirement, planningRequirements: saved });
     expect(check(initial(), { ...modelRequirement, allowed: modelRequirement.allowed.slice(0, 1) })).toMatchObject({ ok: false, field: 'models' });
     expect(check({ ...initial(), efforts: ['medium', 'low'] })).toMatchObject({ ok: false, field: 'models' });
     expect(check({ ...initial(), fallback: '0' })).toMatchObject({ ok: false, field: 'models' });
     expect(check({ ...initial(), recommended: '7' })).toMatchObject({ ok: false, field: 'models' });
+  });
+
+  it('keeps untouched saved text byte for byte, including CRLF and edge spaces', () => {
+    const crlf: TaskPlanningRequirements = {
+      ...saved,
+      repository: { connectionId: 'repo_1', baseBranch: ' main', baseSha: sha },
+      deliverable: { kind: 'pull_request', description: 'Line one\r\nLine two ' },
+      verification: { ...saved.verification!, manual: { steps: ['Step\r\nmore'], evidence: ['Shot '], notApplicableReason: null } },
+      acceptanceWorkflow: ['Merge\r\n'],
+      requiredSkills: [{ ...saved.requiredSkills[0]!, name: ' review ' }],
+    };
+    const values = initialRequirementsValues(3, crlf, modelRequirement);
+    // The browser shows LF and submits CRLF; either way the saved strings return unchanged.
+    const submitted = { ...values, deliverableDescription: 'Line one\nLine two ', manualSteps: ['Step\r\nmore'] };
+    const built = buildRequirements(readRequirementsValues(formData(submitted)), { fields, modelRequirement, planningRequirements: crlf });
+    if (!built.ok) throw new Error(built.message);
+    expect(built.requirements).toEqual(crlf);
+  });
+
+  it('keeps model choices the controls cannot show until the maintainer replaces them', () => {
+    const several: TaskPlanningRequirements = {
+      ...saved,
+      models: {
+        recommended: { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'xhigh' },
+        fallback: { provider: 'openai', model: 'gpt-6.2-astra', effort: 'medium' },
+        allowed: [
+          { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'high' },
+          { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'xhigh' },
+          { provider: 'openai', model: 'gpt-6.2-astra', effort: 'medium' },
+        ],
+      },
+    };
+    expect(modelsFitControls(several, modelRequirement)).toBe(false);
+    expect(modelsFitControls(saved, modelRequirement)).toBe(true);
+    const values = { ...initialRequirementsValues(3, several, modelRequirement), deliverableDescription: 'Edited' };
+    const kept = buildRequirements(readRequirementsValues(formData(values)), { fields, modelRequirement, planningRequirements: several });
+    if (!kept.ok) throw new Error(kept.message);
+    expect(kept.requirements.models).toEqual(several.models);
+    const replaced = buildRequirements(readRequirementsValues(formData({ ...values, modelsTouched: '1', recommended: '0' })), { fields, modelRequirement, planningRequirements: several });
+    if (!replaced.ok) throw new Error(replaced.message);
+    expect(replaced.requirements.models).toEqual({ recommended: { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'high' }, fallback: null, allowed: [{ provider: 'anthropic', model: 'claude-opus-5-5', effort: 'high' }, { provider: 'openai', model: 'gpt-6.2-astra', effort: 'high' }] });
+  });
+
+  it('refuses a base branch the quest cannot hold and keeps a saved repository the quest no longer names', () => {
+    const noRepository = { ...fields, repositoryId: null };
+    const typed = buildRequirements(readRequirementsValues(formData({ ...initialRequirementsValues(3, null, modelRequirement), baseBranch: 'main' })), { fields: noRepository, modelRequirement, planningRequirements: null });
+    expect(typed).toMatchObject({ ok: false, field: 'baseBranch' });
+    const kept = buildRequirements(readRequirementsValues(formData({ ...initial(), baseBranch: '' })), { fields: noRepository, modelRequirement, planningRequirements: saved });
+    if (!kept.ok) throw new Error(kept.message);
+    expect(kept.requirements.repository).toEqual(saved.repository);
   });
 
   it('names the control in parser messages', () => {
@@ -142,7 +193,7 @@ describe('planning requirements form values', () => {
 describe('saving planning requirements', () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
-    mocks.getScopedTask.mockResolvedValue({ project: { slug: 'tanduna' }, task: { id: 'tsk_1', revision: 3, fields, modelRequirement } });
+    mocks.getScopedTask.mockResolvedValue({ project: { slug: 'tanduna' }, task: { id: 'tsk_1', revision: 3, fields, modelRequirement, planningRequirements: saved } });
   });
 
   it('saves through the server path with the read revision, persists, then returns to the quest', async () => {
@@ -152,15 +203,14 @@ describe('saving planning requirements', () => {
     expect(mocks.persist.mock.invocationCallOrder[0]).toBeLessThan(mocks.revalidate.mock.invocationCallOrder[0]!);
   });
 
-  it('keeps the entries and saves nothing when the quest moved to another revision', async () => {
-    mocks.getScopedTask.mockResolvedValue({ project: { slug: 'tanduna' }, task: { id: 'tsk_1', revision: 4, fields, modelRequirement } });
-    const values = { ...initial(), deliverableDescription: 'Typed text' };
-    const result = await saveRequirementsAction(idle, formData(values));
-    expect(result).toMatchObject({ status: 'rejected', values: { deliverableDescription: 'Typed text' } });
+  it('saves nothing when the quest moved to another revision', async () => {
+    mocks.getScopedTask.mockResolvedValue({ project: { slug: 'tanduna' }, task: { id: 'tsk_1', revision: 4, fields, modelRequirement, planningRequirements: saved } });
+    const result = await saveRequirementsAction(idle, formData({ ...initial(), deliverableDescription: 'Typed text' }));
+    expect(result).toMatchObject({ status: 'rejected', message: expect.stringMatching(/changed after you opened the form/) });
     expect(mocks.setTaskPlanningRequirements).not.toHaveBeenCalled();
   });
 
-  it('turns server refusals into form messages and keeps the entries', async () => {
+  it('turns server refusals into form messages', async () => {
     const cases: [DomainError, RegExp][] = [
       [new DomainError('CONFLICT', 'The task is at revision 4, not 3.'), /changed after you opened the form/],
       [new DomainError('INVALID_STATE', 'Planning requirements can change only on unclaimed drafts'), /unclaimed draft quest with no runs/],
@@ -173,7 +223,6 @@ describe('saving planning requirements', () => {
       expect(result.status).toBe('rejected');
       if (result.status === 'idle') throw new Error('unreachable');
       expect(result.message).toMatch(message);
-      expect(result.values.acceptanceWorkflow).toEqual(saved.acceptanceWorkflow);
     }
     expect(mocks.persist).not.toHaveBeenCalled();
   });

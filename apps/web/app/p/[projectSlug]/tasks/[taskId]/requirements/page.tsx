@@ -5,8 +5,11 @@ import { TaskRequirementsForm } from '../../../../../../components/tanduna/TaskR
 import { requireActor } from '../../../../../../lib/actor';
 import { getApp } from '../../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../../lib/not-found';
-import { initialRequirementsValues } from '../../../../../../lib/task-requirements-form';
+import { initialRequirementsValues, modelsFitControls } from '../../../../../../lib/task-requirements-form';
 import { saveRequirementsAction } from './actions';
+
+const sameModelChoice = (left: { provider: string; model: string; effort: string }, right: { provider: string; model: string; effort: string }) =>
+  left.provider === right.provider && left.model === right.model && left.effort === right.effort;
 
 /** The server's completeness messages say "task"; the app says quest. */
 const questWording = (message: string) => message.replace(/\btask\b/g, 'quest');
@@ -89,6 +92,13 @@ export default async function TaskRequirementsPage({
             deliverableKind: task.fields.expectedArtifactType,
             commands: [...task.fields.requiredCommands],
             models: (task.modelRequirement?.allowed ?? []).map(({ provider, model, minEffort }) => ({ provider, model, minEffort })),
+            keptModels: modelsFitControls(task.planningRequirements ?? null, task.modelRequirement ?? null)
+              ? null
+              : (task.planningRequirements?.models?.allowed ?? []).map((choice) => {
+                  const plan = task.planningRequirements!.models!;
+                  const role = plan.recommended && sameModelChoice(plan.recommended, choice) ? ' · recommended' : plan.fallback && sameModelChoice(plan.fallback, choice) ? ' · fallback' : '';
+                  return `${choice.provider}/${choice.model} at ${choice.effort}${role}`;
+                }),
           }}
         />
       </>

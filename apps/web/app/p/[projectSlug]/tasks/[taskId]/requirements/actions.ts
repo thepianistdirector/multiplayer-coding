@@ -19,7 +19,7 @@ const CHANGED =
 const CLOSED =
   'Planning requirements can change only on an unclaimed draft quest with no runs. Create a new quest version to change them.';
 const NOT_CONNECTED =
-  "The quest's repository is no longer connected to this project. Choose a connected repository in Edit quest, then save again.";
+  "The quest's repository is no longer connected to this project. Set a connected one with tanduna.tasks.update (repositoryId) through MCP, then save again.";
 
 /**
  * Saves a draft quest's planning requirements through the same server path as
@@ -37,23 +37,26 @@ export async function saveRequirementsAction(
   const values = readRequirementsValues(data);
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(slug, taskId, user.id));
   // Saved fields fill part of the plan, so they must be the ones the person saw.
-  if (values.expectedRevision !== String(task.revision)) return { status: 'rejected', values, message: CHANGED };
-  const built = buildRequirements(values, { fields: task.fields, modelRequirement: task.modelRequirement ?? null });
-  if (!built.ok)
-    return { status: 'rejected', values, message: built.message, ...(built.field ? { field: built.field } : {}) };
+  if (values.expectedRevision !== String(task.revision)) return { status: 'rejected', message: CHANGED };
+  const built = buildRequirements(values, {
+    fields: task.fields,
+    modelRequirement: task.modelRequirement ?? null,
+    planningRequirements: task.planningRequirements ?? null,
+  });
+  if (!built.ok) return { status: 'rejected', message: built.message, ...(built.field ? { field: built.field } : {}) };
   try {
     await app.setTaskPlanningRequirements(user.id, task.id, built.requirements, built.expectedRevision);
   } catch (error) {
     if (!isDomainError(error)) throw error;
     const argument = error.details.argument;
-    if (error.code === 'CONFLICT') return { status: 'rejected', values, message: CHANGED };
-    if (error.code === 'INVALID_STATE') return { status: 'rejected', values, message: CLOSED };
+    if (error.code === 'CONFLICT') return { status: 'rejected', message: CHANGED };
+    if (error.code === 'INVALID_STATE') return { status: 'rejected', message: CLOSED };
     if (error.code === 'FORBIDDEN')
-      return { status: 'rejected', values, message: 'Only a project maintainer can set planning requirements.' };
+      return { status: 'rejected', message: 'Only a project maintainer can set planning requirements.' };
     if (error.code === 'INVALID_INPUT' && argument === 'requirements.repository.connectionId')
-      return { status: 'rejected', values, message: NOT_CONNECTED, field: 'baseBranch' };
+      return { status: 'rejected', message: NOT_CONNECTED, field: 'baseBranch' };
     const field = requirementsFieldFor(argument);
-    return { status: 'rejected', values, message: requirementsMessage(error.message), ...(field ? { field } : {}) };
+    return { status: 'rejected', message: requirementsMessage(error.message), ...(field ? { field } : {}) };
   }
   await saveApp(app);
   const path = `/p/${project.slug}/tasks/${task.id}`;

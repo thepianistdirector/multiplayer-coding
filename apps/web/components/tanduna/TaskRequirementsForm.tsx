@@ -26,6 +26,8 @@ export type RequirementsSavedFacts = {
   deliverableKind: string | null;
   commands: string[];
   models: { provider: string; model: string; minEffort: string | null }[];
+  /** Saved model choices the controls cannot show (set through MCP); kept unless replaced. */
+  keptModels: string[] | null;
 };
 
 const SKILL_FIELDS: { key: keyof RequirementsSkillValues; label: string; mono: boolean }[] = [
@@ -64,7 +66,7 @@ export function TaskRequirementsForm({
   initialValues: RequirementsFormValues;
   saved: RequirementsSavedFacts;
 }) {
-  const guarded = useMemo(() => guardFormAction(action, (_error, data) => requirementsUncertain(data)), [action]);
+  const guarded = useMemo(() => guardFormAction(action, () => requirementsUncertain()), [action]);
   const recoverable = useMemo(
     () =>
       async (previous: ResponseState, data: FormData): Promise<ResponseState> => ({
@@ -87,6 +89,11 @@ export function TaskRequirementsForm({
   const editHref = `${taskPath}/edit`;
   const set = <K extends keyof RequirementsFormValues>(key: K, value: RequirementsFormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
+  /** Any change to a model control replaces the saved model choices with what the controls show. */
+  const setModel = <K extends 'efforts' | 'recommended' | 'fallback'>(key: K, value: RequirementsFormValues[K]) =>
+    setValues((current) => ({ ...current, [key]: value, modelsTouched: '1' }));
+  const [replacingModels, setReplacingModels] = useState(false);
+  const showModelControls = saved.keptModels === null || replacingModels;
   const focusLater = (id: string) => requestAnimationFrame(() => document.getElementById(id)?.focus());
   const invalid = (field: RequirementsField) => (errorField === field ? true : undefined);
 
@@ -147,6 +154,7 @@ export function TaskRequirementsForm({
       <input type="hidden" name="taskId" value={taskId} />
       <input type="hidden" name="expectedRevision" value={values.expectedRevision} />
       <input type="hidden" name="modelsShown" value={values.modelsShown} />
+      <input type="hidden" name="modelsTouched" value={values.modelsTouched} />
       {state.status !== 'idle' ? (
         <div ref={summary} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
           <p>{state.message}</p>
@@ -159,9 +167,18 @@ export function TaskRequirementsForm({
 
         <section aria-labelledby="requirements-repository-title" className="grid min-w-0 gap-4">
           <h2 id="requirements-repository-title" className="td-legend border-t border-[var(--border-subtle)] pt-5 !text-[var(--text-primary)]">Starting point</h2>
-          <ReadOnly label="Repository" value={saved.repository} missing="No repository saved on this quest." editHref={editHref} />
+          <div className="grid gap-1">
+            <p className="td-label">Repository</p>
+            {saved.repository ? (
+              <p className="break-all font-mono text-[13px]">{saved.repository}</p>
+            ) : (
+              <p className="td-hint !mt-0">
+                No repository saved on this quest. Set it with <code>tanduna.tasks.update</code> (repositoryId) through MCP.
+              </p>
+            )}
+          </div>
           <ReadOnly label="Base commit" value={saved.baseSha} missing="No base commit saved on this quest." editHref={editHref} />
-          <div className="grid gap-2">
+          {saved.repository ? <div className="grid gap-2">
             <label htmlFor="requirements-baseBranch" className="td-label">Base branch</label>
             <p id="requirements-baseBranch-hint" className="td-hint !mt-0">The branch that holds the base commit, for example main.</p>
             <input
@@ -176,7 +193,7 @@ export function TaskRequirementsForm({
               aria-describedby="requirements-baseBranch-hint"
               onChange={(event) => set('baseBranch', event.currentTarget.value)}
             />
-          </div>
+          </div> : null}
         </section>
 
         <section id="requirements-models" tabIndex={-1} aria-labelledby="requirements-models-title" className="grid min-w-0 gap-4">
@@ -186,6 +203,26 @@ export function TaskRequirementsForm({
               No permitted models saved. Add them under Model requirement on the{' '}
               <Link className="td-link" href={taskPath}>quest page</Link> first.
             </p>
+          ) : !showModelControls ? (
+            <>
+              <p className="td-hint !mt-0">These saved choices do not fit one effort per permitted model, so they are kept as they are.</p>
+              <ul className="grid gap-1">
+                {(saved.keptModels ?? []).map((line) => (
+                  <li key={line} className="break-all font-mono text-[13px]">{line}</li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="td-btn td-btn-sm justify-self-start"
+                onClick={() => {
+                  setReplacingModels(true);
+                  setValues((current) => ({ ...current, modelsTouched: '1' }));
+                  focusLater('requirements-effort-0');
+                }}
+              >
+                Replace with the permitted models
+              </button>
+            </>
           ) : (
             <>
               <p className="td-hint !mt-0">The models this quest permits. Choose the effort each runs at, then the one to start with.</p>
@@ -202,7 +239,7 @@ export function TaskRequirementsForm({
                     aria-invalid={invalid('models')}
                     onChange={(event) => {
                       const effort = event.currentTarget.value;
-                      set('efforts', values.efforts.map((current, position) => (position === index ? effort : current)));
+                      setModel('efforts', values.efforts.map((current, position) => (position === index ? effort : current)));
                     }}
                   >
                     {effortsFrom(item.minEffort as Parameters<typeof effortsFrom>[0]).map((effort) => (
@@ -220,7 +257,7 @@ export function TaskRequirementsForm({
                     value={values[key]}
                     className="td-input w-full sm:w-72"
                     aria-invalid={invalid('models')}
-                    onChange={(event) => set(key, event.currentTarget.value)}
+                    onChange={(event) => setModel(key, event.currentTarget.value)}
                   >
                     <option value="">{key === 'recommended' ? 'Not chosen' : 'No fallback'}</option>
                     {saved.models.map((item, index) => (

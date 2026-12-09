@@ -23,6 +23,8 @@ export type RequirementsFormValues = {
   expectedRevision: string;
   /** JSON of the permitted models shown, so a change made elsewhere is caught before saving. */
   modelsShown: string;
+  /** '1' once a model control changes; until then saved model choices are kept exactly. */
+  modelsTouched: string;
   baseBranch: string;
   /** One effort per permitted model, in the saved order. */
   efforts: string[];
@@ -47,7 +49,7 @@ export type RequirementsField =
   | 'skills';
 export type RequirementsFormState =
   | { status: 'idle' }
-  | { status: 'rejected' | 'uncertain'; values: RequirementsFormValues; message: string; field?: RequirementsField };
+  | { status: 'rejected' | 'uncertain'; message: string; field?: RequirementsField };
 export type RequirementsFormAction = (
   state: RequirementsFormState,
   data: FormData,
@@ -68,24 +70,44 @@ function shownModels(requirement: TaskModelRequirement | null) {
 const sameChoice = (left: { provider: string; model: string }, right: { provider: string; model: string }) =>
   left.provider === right.provider && left.model === right.model;
 
+/**
+ * Whether the form's controls (one effort per permitted model) can show the saved
+ * model choices. A plan saved through MCP may list a model at several efforts or a
+ * model no longer permitted; the form then keeps those choices as they are unless
+ * the maintainer replaces them on purpose.
+ */
+export function modelsFitControls(saved: TaskPlanningRequirements | null, requirement: TaskModelRequirement | null): boolean {
+  const choices = saved?.models?.allowed;
+  if (!choices) return true;
+  const models = shownModels(requirement);
+  return (
+    choices.length === models.length &&
+    models.every((item) => {
+      const matches = choices.filter((choice) => sameChoice(item, choice));
+      return matches.length === 1 && effortsFrom(item.minEffort).includes(matches[0]!.effort);
+    })
+  );
+}
+
 export function initialRequirementsValues(
   revision: number,
   saved: TaskPlanningRequirements | null,
   modelRequirement: TaskModelRequirement | null,
 ): RequirementsFormValues {
   const models = shownModels(modelRequirement);
+  const fits = modelsFitControls(saved, modelRequirement);
   const choiceIndex = (choice: PlanningModelChoice | null | undefined) => {
-    const index = choice ? models.findIndex((item) => sameChoice(item, choice)) : -1;
+    const index = choice && fits ? models.findIndex((item) => sameChoice(item, choice)) : -1;
     return index < 0 ? '' : String(index);
   };
   return {
     expectedRevision: String(revision),
     modelsShown: JSON.stringify(models),
+    modelsTouched: '0',
     baseBranch: saved?.repository?.baseBranch ?? '',
     efforts: models.map((item) => {
-      const planned = saved?.models?.allowed.find((choice) => sameChoice(item, choice))?.effort;
-      const allowed = effortsFrom(item.minEffort);
-      return planned && allowed.includes(planned) ? planned : (item.minEffort ?? 'high');
+      const planned = fits ? saved?.models?.allowed.find((choice) => sameChoice(item, choice))?.effort : undefined;
+      return planned ?? item.minEffort ?? 'high';
     }),
     recommended: choiceIndex(saved?.models?.recommended),
     fallback: choiceIndex(saved?.models?.fallback),
@@ -115,6 +137,7 @@ export function readRequirementsValues(data: FormData): RequirementsFormValues {
   return {
     expectedRevision: text(data, 'expectedRevision'),
     modelsShown: text(data, 'modelsShown'),
+    modelsTouched: text(data, 'modelsTouched'),
     baseBranch: text(data, 'baseBranch'),
     efforts: texts(data, 'effort'),
     recommended: text(data, 'recommended'),
@@ -133,41 +156,35 @@ export function readRequirementsValues(data: FormData): RequirementsFormValues {
   };
 }
 
-/** Native submission turns line breaks into CRLF; keep the bytes a person typed. */
+/** Native submission turns line breaks into CRLF; compare and store as typed (LF). */
 const normalized = (value: string) => value.replace(/\r\n?/g, '\n');
-const optional = (value: string) => (value.trim() ? normalized(value) : null);
-const items = (values: string[]) => values.filter((value) => value.trim()).map(normalized);
+/** A saved string the person left as it was is kept byte for byte, including CRLF or edge spaces. */
+const kept = (saved: string | null | undefined, submitted: string) =>
+  saved != null && normalized(saved) === normalized(submitted) ? saved : normalized(submitted);
+const optionalKept = (saved: string | null | undefined, submitted: string) =>
+  submitted.trim() ? kept(saved, submitted) : saved != null && normalized(saved) === normalized(submitted) ? saved : null;
+const itemsKept = (saved: readonly string[] | undefined, submitted: string[]) =>
+  submitted
+    .filter((value) => value.trim())
+    .map((value) => saved?.find((item) => normalized(item) === normalized(value)) ?? normalized(value));
 
 export type RequirementsBuild =
   | { ok: true; expectedRevision: number; requirements: TaskPlanningRequirements }
   | { ok: false; message: string; field?: RequirementsField };
 
-/**
- * Builds the requirements object from the form and the quest as saved now. Blank list
- * items and blank skill rows are dropped; the server's parser and completeness check
- * judge the rest, so the form adds no rule of its own beyond its own controls.
- */
-export function buildRequirements(
+function plannedModels(
   values: RequirementsFormValues,
-  saved: { fields: TaskRevisionFields; modelRequirement: TaskModelRequirement | null },
-): RequirementsBuild {
-  const expectedRevision = Number(values.expectedRevision);
-  if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)
-    return { ok: false, message: 'Reload the quest before saving its requirements.' };
-  const models = shownModels(saved.modelRequirement);
-  if (values.modelsShown !== JSON.stringify(models))
-    return {
-      ok: false,
-      field: 'models',
-      message: 'The permitted models changed after you opened this form. Your entries are kept. Reload to plan the saved models.',
-    };
-  if (values.efforts.length !== models.length)
-    return { ok: false, field: 'models', message: 'Choose an effort for every permitted model.' };
+  requirement: TaskModelRequirement | null,
+  saved: TaskPlanningRequirements | null,
+): { ok: true; models: TaskPlanningRequirements['models'] } | { ok: false; message: string } {
+  if (values.modelsTouched !== '1' && saved?.models) return { ok: true, models: saved.models };
+  const models = shownModels(requirement);
+  if (values.efforts.length !== models.length) return { ok: false, message: 'Choose an effort for every permitted model.' };
   const allowed: PlanningModelChoice[] = [];
   for (const [index, item] of models.entries()) {
     const effort = values.efforts[index] as TaskEffortLevel;
     if (!effortsFrom(item.minEffort).includes(effort))
-      return { ok: false, field: 'models', message: `Choose an effort at or above the minimum for ${item.model}.` };
+      return { ok: false, message: `Choose an effort at or above the minimum for ${item.model}.` };
     allowed.push({ provider: item.provider, model: item.model, effort });
   }
   const pick = (value: string): PlanningModelChoice | null | undefined => {
@@ -178,20 +195,67 @@ export function buildRequirements(
   const recommended = pick(values.recommended);
   const fallback = pick(values.fallback);
   if (recommended === undefined || fallback === undefined)
-    return { ok: false, field: 'models', message: 'Choose the recommended and fallback models from the permitted list.' };
+    return { ok: false, message: 'Choose the recommended and fallback models from the permitted list.' };
   if (recommended && fallback && sameChoice(recommended, fallback))
-    return { ok: false, field: 'models', message: 'Choose a fallback that is a different model from the recommendation.' };
+    return { ok: false, message: 'Choose a fallback that is a different model from the recommendation.' };
+  return { ok: true, models: allowed.length ? { recommended, fallback, allowed } : saved?.models ?? null };
+}
+
+/**
+ * Builds the requirements object from the form and the quest as saved now (the
+ * action checks the revision first, so these are the values the person saw).
+ * Repository, base commit, deliverable kind and commands come from the saved quest.
+ * Everything the person left untouched keeps its saved bytes; blank list items and
+ * blank skill rows are dropped. The server's parser and completeness check judge the rest.
+ */
+export function buildRequirements(
+  values: RequirementsFormValues,
+  saved: {
+    fields: TaskRevisionFields;
+    modelRequirement: TaskModelRequirement | null;
+    planningRequirements: TaskPlanningRequirements | null;
+  },
+): RequirementsBuild {
+  const expectedRevision = Number(values.expectedRevision);
+  if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1)
+    return { ok: false, message: 'Reload the quest before saving its requirements.' };
+  if (values.modelsShown !== JSON.stringify(shownModels(saved.modelRequirement)))
+    return {
+      ok: false,
+      field: 'models',
+      message: 'The permitted models changed after you opened this form. Your entries are kept. Reload to plan the saved models.',
+    };
+  const plan = saved.planningRequirements;
+  const models = plannedModels(values, saved.modelRequirement, plan);
+  if (!models.ok) return { ok: false, field: 'models', message: models.message };
   const { fields } = saved;
-  const description = normalized(values.deliverableDescription);
-  const skills = values.skills
-    .filter((row) => SKILL_KEYS.some((key) => row[key].trim()))
-    .map((row) => ({
-      name: row.name.trim(),
-      repositoryUrl: row.repositoryUrl.trim(),
-      commitSha: row.commitSha.trim(),
-      path: row.path.trim(),
-      downloadUrl: row.downloadUrl.trim(),
-    }));
+  const branch = values.baseBranch.trim();
+  if (!fields.repositoryId && branch && branch !== (plan?.repository?.baseBranch ?? '').trim())
+    return { ok: false, field: 'baseBranch', message: "Set the quest's repository before choosing a base branch." };
+  const savedBranch = plan?.repository?.baseBranch;
+  const repository = fields.repositoryId
+    ? {
+        connectionId: fields.repositoryId,
+        baseBranch: branch ? (savedBranch != null && savedBranch.trim() === branch ? savedBranch : branch) : null,
+        baseSha: fields.baseSha,
+      }
+    : (plan?.repository ?? null);
+  const description = kept(plan?.deliverable?.description, values.deliverableDescription);
+  const kind = fields.expectedArtifactType ?? plan?.deliverable?.kind ?? '';
+  const deliverable = kind || description.trim() || plan?.deliverable ? { kind, description } : null;
+  const steps = itemsKept(plan?.verification?.manual.steps, values.manualSteps);
+  const evidence = itemsKept(plan?.verification?.manual.evidence, values.manualEvidence);
+  const automatedReason = optionalKept(plan?.verification?.automated.notApplicableReason, values.automatedNotApplicable);
+  const manualReason = optionalKept(plan?.verification?.manual.notApplicableReason, values.manualNotApplicable);
+  const verification =
+    plan?.verification || fields.requiredCommands.length || steps.length || evidence.length || automatedReason !== null || manualReason !== null
+      ? {
+          automated: { commands: [...fields.requiredCommands], notApplicableReason: automatedReason },
+          manual: { steps, evidence, notApplicableReason: manualReason },
+        }
+      : null;
+  // Skill inputs are single-line; they are stored exactly as typed so a pinned path is never altered.
+  const skills = values.skills.filter((row) => SKILL_KEYS.some((key) => row[key].trim())).map((row) => ({ ...row }));
   if (skills.length > REQUIREMENT_SKILLS_MAX)
     return { ok: false, field: 'skills', message: `List at most ${REQUIREMENT_SKILLS_MAX} skills.` };
   return {
@@ -199,23 +263,11 @@ export function buildRequirements(
     expectedRevision,
     requirements: {
       schemaVersion: 1,
-      repository: fields.repositoryId
-        ? { connectionId: fields.repositoryId, baseBranch: optional(values.baseBranch.trim()), baseSha: fields.baseSha }
-        : null,
-      models: allowed.length ? { recommended, fallback, allowed } : null,
-      deliverable:
-        fields.expectedArtifactType || description.trim()
-          ? { kind: fields.expectedArtifactType ?? '', description }
-          : null,
-      verification: {
-        automated: { commands: [...fields.requiredCommands], notApplicableReason: optional(values.automatedNotApplicable) },
-        manual: {
-          steps: items(values.manualSteps),
-          evidence: items(values.manualEvidence),
-          notApplicableReason: optional(values.manualNotApplicable),
-        },
-      },
-      acceptanceWorkflow: items(values.acceptanceWorkflow),
+      repository,
+      models: models.models,
+      deliverable,
+      verification,
+      acceptanceWorkflow: itemsKept(plan?.acceptanceWorkflow, values.acceptanceWorkflow),
       requiredSkills: skills,
     },
   };
@@ -235,10 +287,9 @@ export function requirementsFieldFor(argument: unknown): RequirementsField | und
   return undefined;
 }
 
-export function requirementsUncertain(data: FormData): RequirementsFormState {
+export function requirementsUncertain(): RequirementsFormState {
   return {
     status: 'uncertain',
-    values: readRequirementsValues(data),
     message: 'The server did not confirm the save. Your entries are kept. Check the saved quest in another tab before retrying.',
   };
 }
