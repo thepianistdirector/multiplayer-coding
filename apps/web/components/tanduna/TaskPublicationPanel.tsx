@@ -69,6 +69,7 @@ export function publicationReviewLabel(publication: PublicationView): string {
       ? review.evidence.source === 'codex_cli' ? 'Codex review passed' : 'Provider review passed'
       : 'Review evidence not confirmed';
   }
+  if (review.status === 'CHANGES_REQUESTED' && review.evidence?.kind === 'maintainer_agent') return 'Self-review requested changes';
   return {
     PENDING: 'Review pending',
     RUNNING: 'Review running',
@@ -258,7 +259,7 @@ export function TaskPublicationPanel({
             </p>
           ) : null}
           {publication.review.status === 'PENDING' && !reviewAvailable && reviewMode !== 'remote_codex' ? (
-            <p>Provider review is not enabled yet. No review has been completed.</p>
+            <p>No review has been recorded yet. Have your own agent review this plan: tanduna.task_publications.review_brief gives it the instructions and frozen plan, and tanduna.task_publications.submit_review records its verdict as a self-review.</p>
           ) : null}
           {reviewMode === 'remote_codex' && publication.review.status === 'PENDING' ? (
             <p>Queued for remote review. The scheduled reviewer checks pending work about every five minutes when running; no result is recorded yet.</p>

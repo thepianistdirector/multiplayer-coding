@@ -8,7 +8,7 @@ vi.mock('../lib/actor', () => ({ requireActor: async () => ({ id: 'owner', displ
 vi.mock('../lib/scoped', () => ({ listActorProjects: async () => [] }));
 const readers = vi.hoisted(() => ({ listTaskReviewMessages: vi.fn(), queryInbox: vi.fn() }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => readers, saveApp: vi.fn() }));
-const message: TaskReviewMessage = { id: 'publication:attempt', publicationId: 'publication', attemptId: 'attempt', projectName: 'My project', planTitle: 'Saved plan', status: 'FAILED', summary: 'The review timed out before returning a completed verdict.', findings: [], findingCount: 0, failureReason: 'timeout', fixture: false, timestamp: 1000, timestampLabel: 'Review started', submittedAt: 0, targetUrl: '/p/project/proposals/poll/tasks', nextStep: 'Open the saved review to inspect the failure and retry when ready. This is not a verdict on the task content.' };
+const message: TaskReviewMessage = { id: 'publication:attempt', publicationId: 'publication', attemptId: 'attempt', projectName: 'My project', planTitle: 'Saved plan', status: 'FAILED', summary: 'The review timed out before returning a completed verdict.', findings: [], findingCount: 0, failureReason: 'timeout', fixture: false, selfReview: false, timestamp: 1000, timestampLabel: 'Review started', submittedAt: 0, targetUrl: '/p/project/proposals/poll/tasks', nextStep: 'Open the saved review to inspect the failure and retry when ready. This is not a verdict on the task content.' };
 const render = (items: TaskReviewMessage[] | null, olderHref: string | null = null, continuation = false) => renderToStaticMarkup(React.createElement(TaskReviewMessages, { page: items ? { items, nextCursor: null } : null, olderHref, latestHref: '/app/inbox?state=ARCHIVED', continuation }));
 describe('ordinary task review messages presentation', () => {
   // Page-level cases share the hoisted readers; clearing call records between tests keeps
@@ -20,6 +20,10 @@ describe('ordinary task review messages presentation', () => {
   it('shows real changes, fixture limitation, bounded finding count, and escapes submitted text', () => {
     const html = render([{ ...message, status: 'CHANGES_REQUESTED', summary: '<script>not instructions</script>', findings: [{ taskId: 'task', severity: 'blocking', detail: 'Name the output.' }], findingCount: 5, fixture: true, timestampLabel: 'Submitted' }]);
     expect(html).toContain('Changes requested'); expect(html).toContain('Fixture result'); expect(html).toContain('Required change: Name the output.'); expect(html).toContain('5 findings recorded'); expect(html).toContain('&lt;script&gt;'); expect(html).toContain('Submitted:');
+  });
+  it('names a verdict recorded by the submitting maintainer\'s own agent as a self-review', () => {
+    const html = render([{ ...message, status: 'CHANGES_REQUESTED', selfReview: true, failureReason: null }]);
+    expect(html).toContain('Self-review requested changes'); expect(html).not.toContain('>Changes requested<');
   });
   it('keeps empty separate from unavailable and offers a real full-load retry', () => {
     expect(render([])).toBe(''); const failed = render(null); expect(failed).toContain('Could not load'); expect(failed).toContain('href="/app/inbox?state=ARCHIVED"'); expect(failed).not.toContain('Nothing on this page');

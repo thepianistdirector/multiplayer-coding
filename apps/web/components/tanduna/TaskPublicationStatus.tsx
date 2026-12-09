@@ -35,7 +35,7 @@ export function publicationLabel(publication?: TaskPublicationStatusData | null)
     case 'RUNNING':
       return 'Review running';
     case 'CHANGES_REQUESTED':
-      return 'Changes requested';
+      return publication.reviewEvidenceKind === 'maintainer_agent' ? 'Self-review requested changes' : 'Changes requested';
     case 'FAILED':
       return 'Review failed';
     case 'PASSED':

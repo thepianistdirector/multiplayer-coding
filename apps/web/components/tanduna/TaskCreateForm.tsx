@@ -82,7 +82,7 @@ export function TaskCreateForm({
             <>No repository is connected, so the Gauntlet cannot check pull requests for this task. Connect one from the project first.</>
           )}
         </p>
-        <p className="td-more !mt-0">Saved as a draft. Submit it for Tanduna review and poll approval before collaborators can claim it.</p>
+        <p className="td-more !mt-0">Saved as a draft. Submit it for plan review and poll approval before collaborators can claim it.</p>
         <div className="flex flex-wrap items-center gap-3">
           <SubmitButton pendingLabel="Saving task…">Create task</SubmitButton>
           <Link href={`/p/${slug}/tasks`} className="td-btn td-btn-ghost">Cancel</Link>

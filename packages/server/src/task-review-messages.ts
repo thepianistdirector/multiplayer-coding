@@ -18,6 +18,8 @@ export interface TaskReviewMessage {
   findingCount: number;
   failureReason: TaskPublicationReviewFailure | null;
   fixture: boolean;
+  /** The submitting maintainer's own agent recorded this verdict; Tanduna did not run it. */
+  selfReview: boolean;
   timestamp: number;
   timestampLabel: 'Review started' | 'Submitted';
   submittedAt: number;
@@ -85,6 +87,7 @@ export function taskReviewMessage(record: TaskReviewMessageRecord, project: Pick
     findingCount: findings.length,
     failureReason: review.status === 'FAILED' ? review.reason : null,
     fixture: review.status === 'CHANGES_REQUESTED' && review.evidence.kind === 'fixture',
+    selfReview: review.status === 'CHANGES_REQUESTED' && review.evidence.kind === 'maintainer_agent',
     timestamp: hasStart ? startedAt : record.createdAt,
     timestampLabel: hasStart ? 'Review started' : 'Submitted',
     submittedAt: record.createdAt,

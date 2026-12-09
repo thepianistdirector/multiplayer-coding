@@ -123,6 +123,7 @@ describe("plan review by the submitting maintainer's own agent", () => {
     const brief = await app.getMaintainerReviewBrief('owner', project.slug, publication.id);
     const saved = await app.submitMaintainerReview('owner', project.slug, publication.id, { model: 'm', output: output(brief, 'CHANGES_REQUESTED') });
     expect(saved).toMatchObject({ status: 'SUBMITTED', review: { status: 'CHANGES_REQUESTED' } });
+    expect((await app.listTaskReviewMessages('owner')).items).toMatchObject([{ publicationId: publication.id, selfReview: true, fixture: false }]);
     await expect(app.submitMaintainerReview('owner', project.slug, publication.id, { model: 'm', output: output(brief) })).rejects.toMatchObject({ code: 'INVALID_STATE' });
     await expect(app.getMaintainerReviewBrief('owner', project.slug, publication.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     app.adapters.taskPublicationReview = paidReviewer;
