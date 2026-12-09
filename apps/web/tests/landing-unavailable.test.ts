@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 // Tanduna and says live projects are offline, instead of answering 500.
 const mocks = vi.hoisted(() => ({ actor: vi.fn(), searchProjects: vi.fn() }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock('next/server', () => ({ connection: async () => {} }));
+vi.mock('next/server', async (importOriginal) => ({ ...(await importOriginal<typeof import('next/server')>()), connection: async () => {} }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, listPublicQuests: async () => [] }) }));
 
