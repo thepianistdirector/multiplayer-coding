@@ -345,7 +345,9 @@ const STATUS_WORD: Record<GauntletCheck['status'], string> = { pass: 'pass', fai
 
 /** A Markdown code span that shows `text` literally: its delimiter is longer than any backtick run inside. */
 function codeSpan(text: string): string {
-  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  // A loop, not Math.max(...runs): text written by people can hold more backtick runs than a call takes arguments.
+  let longest = 0;
+  for (const run of text.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
   const fence = '`'.repeat(longest + 1);
   const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
   return `${fence}${pad}${text}${pad}${fence}`;

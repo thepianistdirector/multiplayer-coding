@@ -108,6 +108,13 @@ describe('Gauntlet failure texts name the fix (TD-305)', () => {
     expect(fix).not.toContain('evil');
   });
 
+  it('handles a link-like holder name with more backtick runs than a call takes arguments', () => {
+    const holderName = `https://x.example/${'`a'.repeat(200_000)}`;
+    const output = gauntletCheckOutput(evaluateGauntlet(input({ claim: { holderProviderUserId: '42', holderName }, authorProviderUserId: '7' })), QUEST_URL);
+    expect(output.summary.length).toBeLessThanOrEqual(GITHUB_SUMMARY_LIMIT);
+    expect(output.summary).toContain("**Fix:** Open the pull request from the claim holder's linked GitHub account");
+  });
+
   it('never points at a list it dropped to fit the limit', () => {
     const holderName = 'A'.repeat(70_000);
     const ciChecks = Array.from({ length: 11 }, (_, n) => ({ name: `ci-${n}`, state: 'failure' as const }));
