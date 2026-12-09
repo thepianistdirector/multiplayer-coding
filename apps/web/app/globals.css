@@ -75,6 +75,8 @@ h3 {
 h3 {
   font-weight: 750;
   font-stretch: 100%;
+  /* Archivo's space is narrow at heading-3 sizes ("Workwith your agent"). */
+  word-spacing: 0.12em;
 }
 
 :focus-visible {
