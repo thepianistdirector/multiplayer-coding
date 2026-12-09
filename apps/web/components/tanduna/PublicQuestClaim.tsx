@@ -36,7 +36,7 @@ export function PublicQuestClaim({
       <div className="td-group-head">
         <h2 id="quest-claim-title" className="scroll-mt-20">Who’s on it</h2>
       </div>
-      {justReleased && !(state.kind === 'claimed' && state.mine) ? (
+      {justReleased && state.kind !== 'claimed' ? (
         <p role="status" className="td-notice mb-3 text-sm" data-tone="success">
           Released. The quest is back on the board.
         </p>

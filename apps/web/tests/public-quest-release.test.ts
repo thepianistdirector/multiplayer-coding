@@ -121,5 +121,7 @@ describe('who sees Release', () => {
   it('confirms the release once the quest is open again', () => {
     expect(render({ kind: 'claim' }, true)).toContain('Released. The quest is back on the board.');
     expect(render(claimed, true)).not.toContain('Released.');
+    // Someone else claimed it in between: the box names them instead.
+    expect(render({ ...claimed, mine: false, canRelease: false }, true)).not.toContain('Released.');
   });
 });
