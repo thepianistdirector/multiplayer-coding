@@ -40,7 +40,7 @@ describe('ordinary project overview presentation boundary', () => {
     for (const name of ['getProjectProgress', 'listProjectHome', 'listProjectTasks', 'listProjectProposals', 'listProjectPulls', 'listProjectReleases', 'listProjectBuildSlots', 'loadProjectWorkspace', 'getProjectRepositoryConnection', 'listProjectMedia'] as const) expect(fixture.app[name]).toHaveBeenCalledExactlyOnceWith('fixture', null);
     expect(fixture.app.capabilitiesFor).not.toHaveBeenCalled();
     const html = renderToStaticMarkup(element);
-    for (const text of ['Overview fixture', 'Proposals', 'Tasks', 'Releases', 'Details', 'Members', 'No proposals yet.', 'No open quests.', 'Sign in']) expect(html).toContain(text);
+    for (const text of ['Overview fixture', 'Proposals', 'Quests', 'Releases', 'Details', 'Members', 'No proposals yet.', 'No open quests.', 'Sign in']) expect(html).toContain(text);
     expect(html).toContain('href="/auth/sign-in?next=%2Fprojects%2Ffixture"'); expect(html).toContain('href="/projects/fixture"');
   });
 

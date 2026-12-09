@@ -27,7 +27,7 @@ export function TaskPublicationWorkspace({ actions, prepareBase, correctionBase,
   const router = useRouter();
   if (!props.initialPublication && prepareBase) return <section className="space-y-3 text-sm">
     <p>Plans publish through a poll. Pick the poll in discussion this quest answers.</p>
-    {props.polls.length ? <ul className="space-y-2">{props.polls.filter(poll => poll.status === 'DISCUSSION').map(poll => <li key={poll.id}><Link className="td-link" href={`${prepareBase}/${poll.id}/tasks${initialTaskEligible ? `?quest=${encodeURIComponent(props.initialTaskId)}` : ''}`}>Prepare quest plan: {poll.title}</Link></li>)}</ul> : <p><Link className="td-link" href={`${prepareBase}/new`}>Create a poll</Link> to publish this quest.</p>}
+    {props.polls.length ? <ul className="space-y-2">{props.polls.filter(poll => poll.status === 'DISCUSSION').map(poll => <li key={poll.id}><Link className="td-link" href={`${prepareBase}/${poll.id}/tasks${initialTaskEligible ? `?task=${encodeURIComponent(props.initialTaskId)}` : ''}`}>Prepare quest plan: {poll.title}</Link></li>)}</ul> : <p><Link className="td-link" href={`${prepareBase}/new`}>Create a poll</Link> to publish this quest.</p>}
     {initialTaskEligible ? null : <p className="td-muted">Only unclaimed draft quests can be added.</p>}
   </section>;
   return <TaskPublicationPanel {...props} correctionBase={correctionBase ?? prepareBase} onConfirmedReload={() => router.refresh()} actions={{

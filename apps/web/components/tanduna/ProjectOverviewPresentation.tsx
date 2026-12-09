@@ -218,7 +218,7 @@ export function ProjectOverviewPresentation({
               title="Quests"
               {...(workCount > 0 ? { count: `${workCount} ${workLabel}` } : {})}
               href={taskLinkHref}
-              hrefLabel="Tasks"
+              hrefLabel="Quests"
             >
               {workRows.length > 0 ? (
                 <>
