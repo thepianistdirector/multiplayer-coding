@@ -172,7 +172,7 @@ describe('ordinary MCP poll-bound task plans', () => {
           publication: {
             status: 'SUBMITTED',
             review: { status: 'PENDING' },
-            request: { plan: { schemaVersion: 3, tasks: [expect.objectContaining({ title: expect.any(String), dependsOnTaskIds: [] })] } },
+            request: { plan: { schemaVersion: 3, tasks: [expect.objectContaining({ title: 'First task', dependsOnTaskIds: [] }), expect.objectContaining({ title: 'Second task', waveId: null })] } },
           },
         },
       });
@@ -275,6 +275,11 @@ describe('ordinary MCP poll-bound task plans', () => {
         submitTaskPublicationDraft: vi.fn(async () => ({
           id: 'publication1',
           review: { status: 'PENDING' },
+          request: {
+            requestId: 'request1',
+            snapshotHash: 'hash1',
+            snapshot: { schemaVersion: 3, approval: { proposalId: 'poll1', optionKey: 'yes', title: 'Plan', body: '' }, waves: [], tasks: [] },
+          },
         })),
       };
       const args =
