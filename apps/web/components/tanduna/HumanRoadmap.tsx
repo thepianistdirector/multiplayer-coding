@@ -44,8 +44,14 @@ export function questLine(goal: string): string {
       cut = close < 0 ? cut : sentence.slice(0, close + 1);
       return cut.length < sentence.length ? `${cut}…` : cut;
     }
-  } else {
-    const space = cut.lastIndexOf(' ');
+  } else if (chars[199] !== ' ') {
+    // Last space outside code spans, so a cut never lands inside one.
+    let space = -1;
+    let code = false;
+    for (let i = 0; i < cut.length; i++) {
+      if (cut[i] === '`') code = !code;
+      else if (cut[i] === ' ' && !code) space = i;
+    }
     if (space > 0) cut = cut.slice(0, space);
   }
   return `${cut.trimEnd().replace(/[\s,;:(—-]+$/u, '') || cut}…`;

@@ -75,6 +75,8 @@ describe('human roadmap', () => {
     expect(questLine(`Download https://example.com/${'a'.repeat(250)} now.`)).toBe('Download…');
     const longCode = `\`${'x'.repeat(250)}\``;
     expect(questLine(`${longCode} then more words.`)).toBe(`${longCode}…`);
+    const exact = `\`run ${'x'.repeat(193)}\``;
+    expect(questLine(`${exact} then more.`)).toBe(`${exact}…`);
     const html = renderToStaticMarkup(React.createElement(InlineCode, { text: "Add `earth.py quickstart` CLI" }));
     expect(html).toBe('Add <code class="font-mono text-[0.9em]">earth.py quickstart</code> CLI');
   });
