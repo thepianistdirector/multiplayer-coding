@@ -1,6 +1,6 @@
 # Tanduna MCP — setup, tools and recovery
 
-Current contract: 47 tools. Clients connect with standard MCP authorization: the endpoint names Tanduna's sign-in service (Clerk) as its authorization server, and Codex or Claude Code register themselves and sign in through the browser with PKCE. MCP does not expose the entire platform.
+Current contract: the tools listed below. Clients connect with standard MCP authorization: the endpoint names Tanduna's sign-in service (Clerk) as its authorization server, and Codex or Claude Code register themselves and sign in through the browser with PKCE. MCP does not expose the entire platform.
 
 Use the [public documentation](https://tanduna.com/docs), [MCP setup guide](https://tanduna.com/guide/connect-through-mcp), [agent index](https://tanduna.com/llms.txt), or [full guide and exact input schemas](https://tanduna.com/llms-full.txt). The public tool reference is generated from the same registry as the endpoint. Obtain the connected endpoint’s `tools/list` before relying on a tool name or schema.
 
@@ -53,7 +53,7 @@ Public and private projects are free during beta; public projects created during
 
 Every JSON-RPC `POST` requires a bearer actor verified from a Clerk OAuth access token (see Setup). The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
 
-The current inventory contains 47 tools. The rendered/Markdown reference derives their exact input schemas from the endpoint registry; the table below summarizes their roles:
+The rendered/Markdown reference derives their exact input schemas from the endpoint registry; the table below summarizes their roles:
 
 | Tool | Behavior |
 | --- | --- |
@@ -99,6 +99,7 @@ The current inventory contains 47 tools. The rendered/Markdown reference derives
 | `tanduna.task_publications.review` | Start Tanduna's own paid review where the operator has turned it on; otherwise it reports that review is not activated. |
 | `tanduna.task_publications.review_brief` | For the maintainer who submitted a plan: the fixed review instructions, the frozen plan and the output schema, for their own agent to run. |
 | `tanduna.task_publications.submit_review` | Record the verdict the submitting maintainer's agent produced, once; the plan is shown as self-reviewed with the reported model. |
+| `tanduna.task_publications.create_correction` | When a submitted plan's review requested changes, copy its quests into a new poll and editable draft (same waves and dependencies); the original stays frozen. The same requestKey returns the same draft. |
 | `tanduna.proposals.decide` | Record the maintainer's approval of one poll option, or a decline, with the person's agreement; approving a plan's linked option publishes it once its review passed. |
 | `tanduna.tasks.get_gauntlet` | Read a quest's Gauntlet rules and recent pull request verdicts. |
 | `tanduna.tasks.set_gauntlet` | Set or reset a quest's Gauntlet size class and changed-line budget. |
