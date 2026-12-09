@@ -1436,7 +1436,7 @@ const tools: RegisteredTool[] = [
       if (source.review.status !== 'CHANGES_REQUESTED') throw new ToolInputError(`Only a submission whose review requested changes can be corrected; this one is ${source.review.status}.`);
       const result = await app.createTaskPublicationCorrectionDraft(actorId, slug, {
         sourcePublicationId: source.id,
-        expected: { requestId: source.request.requestId, snapshotHash: source.request.snapshotHash, reviewAttemptId: source.reviewAttempt?.id ?? null, review: source.review },
+        expected: { requestId: source.request.requestId, snapshotHash: source.request.snapshotHash, reviewAttemptId: source.reviewAttempt?.id ?? null, review: { ...source.review, status: 'CHANGES_REQUESTED' } },
         requestKey,
         title: text(input.title, 'title', 200),
       });
