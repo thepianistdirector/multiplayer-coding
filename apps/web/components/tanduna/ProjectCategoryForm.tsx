@@ -37,7 +37,8 @@ export function ProjectCategoryForm({ action, slug, saved }: { action: ProjectCa
       <fieldset disabled={pending} className="td-fieldset !gap-5">
         <legend className="sr-only">Category</legend>
         <div className="grid gap-2">
-          <label htmlFor="details-category" className="td-label">Category</label>
+          {/* The section heading above names this field on screen. */}
+          <label htmlFor="details-category" className="sr-only">Category</label>
           <p id="details-category-hint" className="td-hint !mt-0">
             One short word or two, used for the Explore and quest board filters: games, science, developer tools.
           </p>
