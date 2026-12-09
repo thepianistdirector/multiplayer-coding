@@ -72,7 +72,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     steps: [
       {
         title: 'Create your account',
-        body: 'Open Create your Tanduna account, sign up, then choose your username. Other members see that name on your claims and pull requests.',
+        body: 'Open Create your Tanduna account, sign up, then choose your Tanduna username. Members see it on your claims. Open your pull request with the GitHub account you link in the next step.',
         action: { label: 'Create your account', href: '/auth/sign-up' },
       },
       {
@@ -100,7 +100,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Build it on your machine',
-        body: 'Check out the repository and base commit the brief names. Keep changes inside the allowed paths, and run every command listed under the quest’s proof commands before you push.',
+        body: 'Check out the repository and base commit the brief names. If the brief reports either as missing, ask a maintainer in the project channel before you start. Keep changes inside the allowed paths and out of the excluded ones, and run every command listed under the quest’s proof commands before you push.',
       },
       {
         title: 'Open the pull request',
@@ -108,7 +108,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Read the Gauntlet check',
-        body: 'The Tanduna Gauntlet check appears on the pull request. It passes when you hold the claim, your linked GitHub account opened the pull request, every change stays inside the allowed paths and CI is green. If it bounces, fix what it names and push again. My quests shows each quest you hold with its latest verdict.',
+        body: 'The Tanduna Gauntlet check appears on the pull request. It passes when you hold the claim, your linked GitHub account opened the pull request, every change stays inside the allowed paths and out of the excluded ones, and any CI checks reported on the commit finish without a failure. If it bounces, fix what it names and push again. My quests shows each quest you hold with its latest verdict.',
         action: { label: 'My quests', href: '/app/quests' },
       },
       {
