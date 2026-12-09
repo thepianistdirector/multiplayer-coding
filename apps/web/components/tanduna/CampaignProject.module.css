@@ -756,8 +756,9 @@
     margin-top: 14px;
   }
 
+  /* Three facts (contributors, open decisions, releases) stay on one row instead of 2+1. */
   .snapshot > dl {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .layout {

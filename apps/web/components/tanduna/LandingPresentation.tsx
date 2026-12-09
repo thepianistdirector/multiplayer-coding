@@ -39,6 +39,7 @@ export function LandingPresentation({
   state,
   presentation,
   totals,
+  unavailable = false,
 }: {
   viewer: Viewer;
   campaigns: LandingCampaign[];
@@ -46,6 +47,8 @@ export function LandingPresentation({
   presentation: Presentation | null;
   /** Site-wide public counts, not only the featured projects. */
   totals: { projects: number; quests: string | null };
+  /** Live project data could not be read; say so instead of showing an empty site. */
+  unavailable?: boolean;
 }) {
   const [lead, ...rest] = campaigns;
   const liveQuest = lead?.nextTasks[0] ?? null;
@@ -149,11 +152,11 @@ export function LandingPresentation({
             <div className={styles.sectionHead}>
               <p className={styles.eyebrow}>Projects</p>
               <h2 id="projects-title" className={styles.h2}>
-                {lead ? (state === 'example' ? 'What a project looks like' : 'Roadmaps getting ready') : totals.projects > 0 ? 'Roadmaps on Tanduna' : 'The first roadmaps are on their way'}
+                {unavailable ? 'Projects are offline for a moment' : lead ? (state === 'example' ? 'What a project looks like' : 'Roadmaps getting ready') : totals.projects > 0 ? 'Roadmaps on Tanduna' : 'The first roadmaps are on their way'}
               </h2>
               {lead && state === 'example' ? <p className={styles.sectionLede}>Example projects, so you can see the shape of a campaign before real ones open.</p> : null}
             </div>
-            {lead ? <FeaturedCampaign campaign={lead} /> : <EmptyProjects signedIn={viewer !== null} first={totals.projects === 0} />}
+            {unavailable ? <OfflineProjects /> : lead ? <FeaturedCampaign campaign={lead} /> : <EmptyProjects signedIn={viewer !== null} first={totals.projects === 0} />}
             {rest.length > 0 ? (
               <>
                 <div className={styles.gridHead}>
@@ -473,6 +476,32 @@ function PassportStamp({ label, mark, tone }: { label: string; mark: string; ton
 }
 
 /** The projects section while no public project is featured: an empty ticket that invites the first (or next) roadmap. */
+/** Shown when live project data cannot be read: no counts, no invented projects. */
+function OfflineProjects() {
+  return (
+    <div className={styles.emptyTicket} role="status">
+      <div className={styles.emptyBody}>
+        <p className={styles.ticketNo}>
+          <span>Offline</span>
+        </p>
+        <p className={styles.emptyTitle}>Live projects are not loading right now.</p>
+        <p className={styles.cardText}>Quests and project pages come back as soon as our database answers again.</p>
+        <div className={styles.actions}>
+          <Link href="/how-it-works" className={`${styles.btn} ${styles.btnInk}`}>
+            How it works
+          </Link>
+          <Link href="/guide" className={`${styles.btn} ${styles.btnOutline}`}>
+            Read the guide
+          </Link>
+        </div>
+      </div>
+      <div className={styles.emptyStub} aria-hidden="true">
+        <span className={`${styles.stamp} ${styles.stampCobalt}`}>Delayed</span>
+      </div>
+    </div>
+  );
+}
+
 function EmptyProjects({ signedIn, first }: { signedIn: boolean; first: boolean }) {
   return (
     <div className={styles.emptyTicket}>

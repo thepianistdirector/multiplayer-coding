@@ -34,6 +34,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useRouter: () => ({ refresh: vi.fn() }),
 }));
+// The landing opts into request-time rendering; there is no request scope in this test.
+vi.mock('next/server', async (importOriginal) => ({ ...(await importOriginal<typeof import('next/server')>()), connection: async () => {} }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, getProjectProgress: mocks.getProjectProgress, listProjectMedia: mocks.listProjectMedia, listPublicQuests: async () => [] }) }));
 vi.mock('../lib/scoped', () => ({

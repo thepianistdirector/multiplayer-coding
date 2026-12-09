@@ -70,11 +70,9 @@ describe('ordinary MCP poll-bound task plans', () => {
     expect(list!.annotations.readOnlyHint).toBe(true);
     expect(save!.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: false, destructiveHint: true });
     expect(submit!.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: true });
-    expect(save!.inputSchema.required).toEqual([
-      'projectSlug',
-      'proposalId',
-      'expectedRevision',
-      'plan',
+    expect(save!.inputSchema.required).toEqual(['projectSlug', 'proposalId', 'plan']);
+    expect(save!.inputSchema.allOf).toEqual([
+      { oneOf: [{ required: ['expectedDraftRevision'] }, { required: ['expectedRevision'] }] },
     ]);
     expect(submit!.inputSchema.required).toEqual([
       'projectSlug',

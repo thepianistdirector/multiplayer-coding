@@ -85,7 +85,7 @@ describe('ordinary QA product polish', () => {
 
   it('describes supported search fields and offers reading when only a developer-time estimate exists', () => {
     const html = discovery(null);
-    expect(html).toContain('Search names, taglines, or slugs');
+    expect(html).toContain('placeholder="Name, tagline or slug"');
     expect(html).not.toContain('Search names, stories');
     expect(html).toContain('Read the open poll');
     expect(html).toContain('href="/projects/project-one#capacity-title"');

@@ -121,7 +121,9 @@ describe('MCP task planning through the ordinary AppContract', () => {
       'expectedRevision',
       'requirements',
     ]);
-    expect(model.inputSchema.required).toContain('expectedRequirement');
+    expect(model.inputSchema.allOf).toEqual([
+      { oneOf: [{ required: ['expectedModelRequirement'] }, { required: ['expectedRequirement'] }] },
+    ]);
     expect(JSON.stringify(set.inputSchema)).not.toContain('observedAt');
     expect(JSON.stringify(set.inputSchema)).toContain('additionalProperties');
     expect(TANDUNA_MCP_TOOLS.some((t) => t.name === 'tanduna.repositories.candidates')).toBe(true);
