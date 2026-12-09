@@ -461,7 +461,9 @@ export async function evaluateGauntletPull(
   const reopens = verdict.status === 'PENDING' && existingCheckRunId !== null && facts.ownCheckRun?.id === existingCheckRunId && facts.ownCheckRun.status === 'completed';
   const unchanged =
     !rerun && !drifted && !reopens && sameVerdict(record, verdict, facts.headSha) && record.taskId === (quest?.taskId ?? null) && record.publishState === 'PUBLISHED';
-  const createsRerun = rerun && existingCheckRunId === null;
+  // The run this pass writes to; null writes a new run. Re-run bookkeeping follows the write actually made.
+  const writeTarget = reopens ? null : existingCheckRunId;
+  const createsRerun = rerun && writeTarget === null;
   const next: GauntletPullRecord = {
     ...record,
     projectId: owner.projectId,
@@ -509,7 +511,7 @@ export async function evaluateGauntletPull(
     gate,
     owner,
     next,
-    reopens ? null : existingCheckRunId,
+    writeTarget,
     quest ? `${appUrl.replace(/\/$/, '')}/projects/${quest.projectSlug}/tasks/${quest.taskId}` : null,
     verdict,
     clearRerunUpTo,

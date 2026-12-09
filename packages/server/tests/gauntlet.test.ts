@@ -808,6 +808,34 @@ describe('Gauntlet v0 across storage backends', () => {
     expect((await rows.findPull(REPO, 7))!).toMatchObject({ checkRunId: '3', rerunSeq: null, rerunAttemptSeq: null });
     expect(await app.reconcileGauntlet()).toEqual([]);
   });
+  it('answers both re-runs with one new run when CI starts while a lost re-run write is recovered', async () => {
+    const facts = pull();
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts));
+    const rows = store();
+    const publish = gate.publishCheck.bind(gate);
+    let first = true;
+    gate.publishCheck = async (...args) => {
+      if (!first) return publish(...args);
+      first = false;
+      // A second press while the first re-run's write is out; then CI starts and the write's answer is lost.
+      await rows.requestPull((await rows.findPull(REPO, 7))!, Date.now(), true);
+      await publish(...args);
+      gate.putPullRequest(pull({ checks: [{ name: 'test', status: 'in_progress', conclusion: null }] }));
+      throw new Error('socket hang up');
+    };
+    const rerun = { action: 'rerequested', check_run: { name: GAUNTLET_CHECK_NAME, head_sha: HEAD_A, pull_requests: [{ number: 7 }] } };
+    await deliver('check_run', rerun);
+    // The lost write landed as completed run 2; waiting needs a new run, and that one run answers both presses.
+    expect(gate.published.map((run) => [run.checkRunId, run.existingCheckRunId, run.status])).toEqual([
+      ['1', null, 'completed'],
+      ['2', null, 'completed'],
+      ['3', null, 'in_progress'],
+    ]);
+    expect((await rows.findPull(REPO, 7))!).toMatchObject({ checkRunId: '3', rerunSeq: null, rerunAttemptSeq: null });
+    expect(await app.reconcileGauntlet()).toEqual([]);
+    expect(gate.published).toHaveLength(3);
+  });
   it('gives a fresh re-run its own run even when an older late write drifted the latest run', async () => {
     const facts = pull();
     gate.putPullRequest(facts);
