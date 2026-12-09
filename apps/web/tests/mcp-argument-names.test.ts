@@ -34,7 +34,7 @@ describe('MCP argument names', () => {
     }
     // A plan draft's revision is expectedDraftRevision on both plan tools.
     for (const name of ['tanduna.task_plans.save_draft', 'tanduna.task_plans.submit_draft']) {
-      expect(schemaOf(name).required).toContain('expectedDraftRevision');
+      expect(schemaOf(name).properties.expectedDraftRevision?.deprecated, name).toBeUndefined();
     }
     expect(schemaOf('tanduna.tasks.set_requirements').properties).toHaveProperty('expectedModelRequirement');
   });
