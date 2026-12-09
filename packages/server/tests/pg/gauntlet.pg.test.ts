@@ -96,6 +96,25 @@ describe.skipIf(!PG_ENABLED)('Gauntlet storage boundaries (0059)', () => {
     expect((await h.owner.query("SELECT id FROM _migrations WHERE id='0059_quest_gauntlet.sql'")).rowCount).toBe(1);
   });
 
+  it('lists the review queue for maintainers only: passed on the current head, open, not a draft, oldest first', async () => {
+    const evaluated = (id: string, at: number, sha = 'a'.repeat(40)) =>
+      h.owner.query('UPDATE gauntlet_pulls SET evaluated_sha = $2, evaluated_at = $3 WHERE id = $1', [id, sha, at]);
+    expect(await h.app.listReviewQueue('owner', 'gauntlet-public')).toEqual([]);
+    await evaluated('gpr_published', 5);
+    await insertPull('gpr_older', publicProject, 'conn_public', published, 5);
+    await evaluated('gpr_older', 3);
+    await insertPull('gpr_draft_pull', publicProject, 'conn_public', published, 6);
+    await evaluated('gpr_draft_pull', 1);
+    await h.owner.query('UPDATE gauntlet_pulls SET draft = true WHERE id = $1', ['gpr_draft_pull']);
+    await insertPull('gpr_stale', publicProject, 'conn_public', published, 7);
+    await evaluated('gpr_stale', 2, 'b'.repeat(40));
+    const queue = await h.app.listReviewQueue('owner', 'gauntlet-public');
+    expect(queue.map((item) => item.pullNumber)).toEqual([5, 1]);
+    expect(queue[0]).toMatchObject({ taskId: published, questTitle: fields.title, passedAt: 3, htmlUrl: 'https://github.com/octo/project/pull/1' });
+    await expect(h.app.listReviewQueue('member', 'gauntlet-public')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(h.app.listReviewQueue('outsider', 'gauntlet-private')).rejects.toMatchObject({ code: expect.stringMatching(/FORBIDDEN|NOT_FOUND/) });
+  });
+
   it('shows a verdict exactly when its quest is readable', async () => {
     expect(await visible(null)).toEqual(['gpr_published']);
     expect(await visible('member')).toEqual(['gpr_published']);

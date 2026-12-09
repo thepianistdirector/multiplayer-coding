@@ -13,12 +13,13 @@ import {
   type GauntletPullRecord,
   type GauntletStore,
   type ClaimedQuest,
+  type ReviewQueueItem,
   type PublicQuestRecord,
   type QuestGauntletView,
 } from '../gauntlet.js';
 import { now } from '../ids.js';
 import { requireNotSuperseded } from '../task-supersession.js';
-import { projectOrgCapabilitiesPg } from './authz.js';
+import { loadProjectBySlug, projectOrgCapabilitiesPg } from './authz.js';
 import { withActor, withService, type PgContext, type PoolClient } from './client.js';
 import { getScopedTask } from './governance.js';
 import { questGauntletSettingsFor, settingsFrom } from './gauntlet-settings.js';
@@ -380,6 +381,36 @@ export async function rerunQuestGauntlet(
 }
 
 /** Read through a definer function that applies the public filter for every viewer. */
+export async function reviewQueue(ctx: PgContext, actorId: string, projectSlug: string): Promise<ReviewQueueItem[]> {
+  return withActor(ctx.pool, actorId, async (tx) => {
+    const project = await loadProjectBySlug(tx, projectSlug);
+    if (!(await projectOrgCapabilitiesPg(tx, actorId, project)).has('task.create')) {
+      throw new DomainError('FORBIDDEN', 'Only maintainers see the review queue');
+    }
+    // The same rule as waitsForReview: open, not a draft, passed on the current head.
+    const result = await tx.query(
+      `SELECT p.task_id, t.title AS quest_title, p.pull_number, p.title, p.html_url, p.author_login, p.changed_lines, p.budget, p.evaluated_at
+         FROM gauntlet_pulls p JOIN tasks t ON t.id = p.task_id AND t.project_id = p.project_id
+        WHERE p.project_id = $1 AND p.status = 'PASSED' AND p.pull_state = 'open' AND NOT p.draft
+          AND p.evaluated_sha = p.head_sha AND p.evaluated_at IS NOT NULL
+        ORDER BY p.evaluated_at ASC, p.pull_number ASC
+        LIMIT 100`,
+      [project.id],
+    );
+    return result.rows.map((row: Record<string, unknown>) => ({
+      taskId: String(row.task_id),
+      questTitle: String(row.quest_title),
+      pullNumber: Number(row.pull_number),
+      title: String(row.title),
+      htmlUrl: String(row.html_url),
+      authorLogin: (row.author_login as string | null) ?? null,
+      changedLines: num(row.changed_lines),
+      budget: num(row.budget),
+      passedAt: Number(row.evaluated_at),
+    }));
+  });
+}
+
 export async function claimedQuests(ctx: PgContext, userId: string): Promise<ClaimedQuest[]> {
   // Under the person's own row security: a quest they can no longer read is not listed.
   return withActor(ctx.pool, userId, async (tx) => {

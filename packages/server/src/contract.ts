@@ -249,6 +249,8 @@ export interface AppContract {
   getPublicQuestRecords(username: string): Promise<import('./gauntlet.js').PublicQuestRecord[]>;
   /** The quests a person's claim sits on and that they can still read, open work first, newest claim first; at most 50. */
   listClaimedQuests(userId: string): Promise<import('./gauntlet.js').ClaimedQuest[]>;
+  /** Maintainers (task.create): pull requests that passed the Gauntlet on their current head and wait for review, oldest first; at most 100. */
+  listReviewQueue(actorId: string, projectSlug: string): Promise<import('./gauntlet.js').ReviewQueueItem[]>;
   /** Maintainers (task.create) set the quest's size class or line budget; null restores the default. */
   setQuestGauntletSettings(
     actorId: string,

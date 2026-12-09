@@ -1,6 +1,7 @@
 import { Empty } from '../../../../components/tanduna/Empty';
 import { Bar, ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
 import { ProjectWorkListPulls } from '../../../../components/tanduna/ProjectWorkList';
+import { ReviewQueue } from '../../../../components/tanduna/ReviewQueue';
 import { plural } from '../../../../components/tanduna/labels';
 import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
@@ -12,6 +13,9 @@ export default async function PullsPage({ params }: { params: Promise<{ projectS
   const user = await currentActor();
   const app = await getApp();
   const { project, pulls } = await loadOrNotFound(() => listProjectPulls(app, projectSlug, user?.id ?? null));
+  // The review queue is for maintainers; anyone else sees the page as before.
+  const maintainer = user ? (await app.capabilitiesFor(user.id, project)).has('task.create') : false;
+  const queue = user && maintainer ? await app.listReviewQueue(user.id, project.slug) : null;
   const open = pulls.filter((pull) => pull.state.toUpperCase() === 'OPEN');
   const settled = pulls.filter((pull) => ['MERGED', 'CLOSED'].includes(pull.state.toUpperCase()));
   const other = pulls.filter((pull) => !['OPEN', 'MERGED', 'CLOSED'].includes(pull.state.toUpperCase()));
@@ -25,6 +29,8 @@ export default async function PullsPage({ params }: { params: Promise<{ projectS
           count={pulls.length}
 
         />
+
+        {queue ? <ReviewQueue slug={project.slug} items={queue} now={Date.now()} /> : null}
 
         {pulls.length === 0 ? (
           <div className="mt-6">

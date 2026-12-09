@@ -556,6 +556,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return gauntletFile.claimedQuests(this, userId);
   }
 
+  listReviewQueue(actorId: string, projectSlug: string) {
+    return gauntletFile.reviewQueue(this, actorId, projectSlug);
+  }
+
   getQuestGauntlet(projectSlug: string, taskId: string, viewerId: string | null) {
     return gauntletFile.getQuestGauntlet(this, projectSlug, taskId, viewerId);
   }

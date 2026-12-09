@@ -11,6 +11,8 @@ import {
   type GauntletPullRecord,
   type GauntletStore,
   type ClaimedQuest,
+  type ReviewQueueItem,
+  waitsForReview,
   type PublicQuestRecord,
   type QuestGauntletView,
 } from './gauntlet.js';
@@ -220,6 +222,25 @@ export async function rerunQuestGauntlet(
 }
 
 /** Rows of PUBLIC projects whose quest is PUBLISHED through review and not superseded, newest first. */
+export async function reviewQueue(app: MultiplayerApp, actorId: string, projectSlug: string): Promise<ReviewQueueItem[]> {
+  const project = app.db.projects.find((item) => item.slug === projectSlug);
+  if (!project) throw new DomainError('NOT_FOUND', 'Project not found');
+  if (!(await app.capabilitiesFor(actorId, project)).has('task.create')) {
+    throw new DomainError('FORBIDDEN', 'Only maintainers see the review queue');
+  }
+  const rows: ReviewQueueItem[] = [];
+  for (const pull of app.db.gauntletPulls) {
+    if (pull.projectId !== project.id || !waitsForReview(pull)) continue;
+    const task = app.db.tasks.find((item) => item.id === pull.taskId && item.projectId === project.id);
+    if (!task) continue;
+    rows.push({
+      taskId: task.id, questTitle: task.title, pullNumber: pull.pullNumber, title: pull.title, htmlUrl: pull.htmlUrl,
+      authorLogin: pull.authorLogin, changedLines: pull.changedLines, budget: pull.budget, passedAt: pull.evaluatedAt!,
+    });
+  }
+  return rows.sort((a, b) => a.passedAt - b.passedAt || a.pullNumber - b.pullNumber).slice(0, 100);
+}
+
 const CLOSED_QUEST_STATUSES = ['DONE', 'CANCELLED'];
 
 export async function claimedQuests(app: MultiplayerApp, userId: string): Promise<ClaimedQuest[]> {

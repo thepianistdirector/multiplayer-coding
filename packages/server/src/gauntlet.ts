@@ -174,6 +174,25 @@ export interface PublicQuestRecord {
   recordedAt: number;
 }
 
+/** A pull request that passed the Gauntlet on its current head and waits for a maintainer's review. */
+export interface ReviewQueueItem {
+  taskId: string;
+  questTitle: string;
+  pullNumber: number;
+  title: string;
+  htmlUrl: string;
+  authorLogin: string | null;
+  changedLines: number | null;
+  budget: number | null;
+  /** When the Gauntlet passed this head; the queue is oldest first. */
+  passedAt: number;
+}
+
+/** The review queue keeps only open, non-draft pull requests whose verdict covers the current head. */
+export function waitsForReview(pull: Pick<GauntletPullRecord, 'taskId' | 'status' | 'pullState' | 'draft' | 'evaluatedSha' | 'headSha' | 'evaluatedAt'>): boolean {
+  return pull.taskId !== null && pull.status === 'PASSED' && pull.pullState === 'open' && !pull.draft && pull.evaluatedSha === pull.headSha && pull.evaluatedAt !== null;
+}
+
 /** A quest the person holds or held, for their own My quests page. */
 export interface ClaimedQuest {
   taskId: string;
