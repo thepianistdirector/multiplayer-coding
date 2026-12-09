@@ -6,7 +6,7 @@ import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { MCP_DEPRECATED_ARGUMENTS, TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
 
 // TD-106: one argument name per concept across every MCP tool; old names keep working for one release.
-type Schema = { properties: Record<string, { deprecated?: boolean; description?: string }>; required: string[] };
+type Schema = { properties: Record<string, { deprecated?: boolean; description?: string }>; required: string[]; allOf?: { oneOf: { required: string[] }[] }[] };
 const schemaOf = (name: string) => TANDUNA_MCP_TOOLS.find((tool) => tool.name === name)!.inputSchema as unknown as Schema;
 
 function transport(app: AppContract) {
@@ -36,10 +36,25 @@ describe('MCP argument names', () => {
     for (const name of ['tanduna.task_plans.save_draft', 'tanduna.task_plans.submit_draft']) {
       expect(schemaOf(name).required).toContain('expectedDraftRevision');
     }
-    expect(schemaOf('tanduna.tasks.set_model_requirement').required).toContain('expectedModelRequirement');
     expect(schemaOf('tanduna.tasks.set_requirements').properties).toHaveProperty('expectedModelRequirement');
-    expect(schemaOf('tanduna.task_questions.create').required).toContain('expectedRevision');
-    expect(schemaOf('tanduna.projects.create').required).toContain('projectSlug');
+  });
+
+  it('lets a schema-validating client send exactly one spelling: the canonical name or the old one', () => {
+    // The required keys of these tools, minus the renamed one, which allOf/oneOf now requires.
+    const satisfies = (schema: Schema, args: Record<string, unknown>) =>
+      schema.required.every((key) => key in args) &&
+      (schema.allOf ?? []).every(({ oneOf }) => oneOf.filter((option) => option.required.every((key) => key in args)).length === 1);
+    for (const [tool, aliases] of Object.entries(MCP_DEPRECATED_ARGUMENTS)) {
+      const schema = schemaOf(tool);
+      const others = Object.fromEntries(schema.required.map((key) => [key, 'x']));
+      for (const [old, canonical] of Object.entries(aliases)) {
+        expect(schema.required, tool).not.toContain(old);
+        expect(satisfies(schema, { ...others, [canonical]: 1 }), `${tool} ${canonical}`).toBe(true);
+        expect(satisfies(schema, { ...others, [old]: 1 }), `${tool} ${old}`).toBe(true);
+        expect(satisfies(schema, { ...others, [old]: 1, [canonical]: 1 }), `${tool} both`).toBe(false);
+        expect(satisfies(schema, others), `${tool} neither`).toBe(false);
+      }
+    }
   });
 
   it('lists every old name as a deprecated alias of its canonical name', () => {

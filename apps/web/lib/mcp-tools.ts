@@ -1689,10 +1689,17 @@ function canonicalArguments(value: unknown, aliases: Readonly<Record<string, str
 for (const tool of tools) {
   const aliases = MCP_DEPRECATED_ARGUMENTS[tool.definition.name];
   if (!aliases) continue;
-  const properties = tool.definition.inputSchema.properties as JsonObject;
+  const schema = tool.definition.inputSchema as JsonObject & { properties: JsonObject; required: string[] };
+  const exactlyOne: JsonObject[] = [];
   for (const [old, canonical] of Object.entries(aliases)) {
-    properties[old] = { ...(properties[canonical] as JsonObject), deprecated: true, description: `Deprecated name of ${canonical}; send ${canonical}. Accepted for one release.` };
+    schema.properties[old] = { ...(schema.properties[canonical] as JsonObject), deprecated: true, description: `Deprecated name of ${canonical}; send ${canonical}. Accepted for one release.` };
+    // A client that validates against tools/list must still let a call with only the old name through.
+    if (schema.required.includes(canonical)) {
+      schema.required = schema.required.filter((key) => key !== canonical);
+      exactlyOne.push({ oneOf: [{ required: [canonical] }, { required: [old] }] });
+    }
   }
+  if (exactlyOne.length) schema.allOf = exactlyOne;
   const run = tool.run;
   tool.run = (context, value) => run(context, canonicalArguments(value, aliases));
 }
