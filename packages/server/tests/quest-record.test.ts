@@ -155,6 +155,30 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     expect(await app.getPublicQuestRecords('nobody')).toEqual([]);
   });
 
+  it('marks the quest DONE with its Record, keeps the claim as history, and stays idempotent on replay (TD-306)', async () => {
+    const { mergedAt } = await passThenMerge(1000);
+    const done = (await app.getScopedTask(SLUG, taskId, 'owner')).task;
+    expect(done.status).toBe('DONE');
+    expect(done.claim).toMatchObject({ userId: 'member' });
+    // A replayed close finds the Record and the quest unchanged.
+    await close(pull(), mergedAt);
+    expect((await app.getScopedTask(SLUG, taskId, 'owner')).task.status).toBe('DONE');
+    expect(await records()).toHaveLength(1);
+    // The other quest of the plan is untouched; a merged quest leaves the open board.
+    expect((await app.getScopedTask(SLUG, taskIdB, 'owner')).task.status).toBe('CLAIMED');
+    expect((await app.listPublicQuests()).map((quest) => quest.task.id)).not.toContain(taskId);
+  });
+
+  it('leaves the quest open when the merge earns no Record', async () => {
+    await passThenMerge(0);
+    expect(await records()).toEqual([]);
+    expect((await app.getScopedTask(SLUG, taskId, 'owner')).task.status).toBe('CLAIMED');
+    gate.putPullRequest(pull({ number: 8, headSha: 'b'.repeat(40) }));
+    await deliver(event(pull({ number: 8, headSha: 'b'.repeat(40) }), 'opened'));
+    await close(pull({ number: 8, headSha: 'b'.repeat(40) }), null);
+    expect((await app.getScopedTask(SLUG, taskId, 'owner')).task.status).toBe('CLAIMED');
+  });
+
   it('records nothing for a pull request closed without merging', async () => {
     gate.putPullRequest(pull());
     await deliver(event(pull(), 'opened'));
