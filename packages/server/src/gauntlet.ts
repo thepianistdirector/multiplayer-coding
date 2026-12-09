@@ -413,6 +413,9 @@ export async function evaluateGauntletPull(
     if (!(await store.savePull(failed, { holder: lease.holder }))) return null;
     return { pullNumber: record.pullNumber, status: record.status, publishState: record.publishState };
   }
+  // Every fact behind the verdict (state, files, CI) was read by now: a published run carries this time,
+  // which the Record compares with the merge. A read that saw the merge never publishes.
+  const factsAt = now();
 
   const link = parseQuestLink({ branch: facts.headRef, body: facts.body });
   const linkedTaskIds = link.kind === 'linked' ? [link.taskId] : link.kind === 'conflict' ? link.taskIds : [];
@@ -507,6 +510,7 @@ export async function evaluateGauntletPull(
     quest ? `${appUrl.replace(/\/$/, '')}/projects/${quest.projectSlug}/tasks/${quest.taskId}` : null,
     verdict,
     clearRerunUpTo,
+    factsAt,
   );
 }
 
@@ -573,6 +577,7 @@ async function publishGauntletCheck(
   questUrl: string | null,
   verdict: GauntletVerdict,
   clearRerunUpTo: number | null,
+  factsAt: number,
 ): Promise<GauntletOutcome | null> {
   const output = gauntletCheckOutput(verdict, questUrl);
   try {
@@ -585,8 +590,7 @@ async function publishGauntletCheck(
       ...output,
       detailsUrl: questUrl,
       externalId: gateCheckExternalId(record.providerRepositoryId, record.pullNumber),
-      // The verdict's provider read time: the run's completion time, which the Record compares with the merge.
-      ...(record.evaluatedAt === null ? {} : { factsReadAt: record.evaluatedAt }),
+      factsReadAt: factsAt,
     });
     const published: GauntletPullRecord = {
       ...record,

@@ -263,4 +263,21 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     await passThenMerge(1000);
     expect(await storedRecords()).toEqual([]);
   });
+
+  it('stamps a published run with the time its last provider read finished, not when the read began', async () => {
+    let finishedAt = 0;
+    const read = gate.readPullRequest.bind(gate);
+    gate.readPullRequest = async (...args) => {
+      const facts = await read(...args);
+      // The live adapter reads state, files and CI one after another; CI may change during that time.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      finishedAt = Date.now();
+      return facts;
+    };
+    gate.putPullRequest(pull());
+    await deliver(event(pull(), 'opened'));
+    expect(gate.published).toHaveLength(1);
+    expect(gate.published[0]!.factsReadAt).toBeGreaterThanOrEqual(finishedAt);
+  });
 });
+
