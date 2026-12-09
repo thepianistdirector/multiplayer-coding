@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 // Tanduna and says live projects are offline, instead of answering 500.
 const mocks = vi.hoisted(() => ({ actor: vi.fn(), searchProjects: vi.fn() }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('next/server', () => ({ connection: async () => {} }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, listPublicQuests: async () => [] }) }));
 
@@ -42,10 +43,9 @@ describe('pages without live data', () => {
   });
 
   it('shows a retry and the pages that need no live data when a page fails', () => {
-    const html = renderToStaticMarkup(createElement(PageError, { error: Object.assign(new Error('secret detail'), { digest: 'd1' }), reset: () => {} }));
+    const html = renderToStaticMarkup(createElement(PageError));
     expect(html).toContain('This page could not load.');
     expect(html).toContain('Try again');
     expect(html).toContain('href="/how-it-works"');
-    expect(html).not.toContain('secret detail');
   });
 });

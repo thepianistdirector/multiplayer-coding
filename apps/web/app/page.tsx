@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import type { AppContract, Project, ScopedProposalView } from '@multiplayer/server';
 import type { Viewer } from '../components/tanduna/Frame';
 import { LandingPresentation } from '../components/tanduna/LandingPresentation';
@@ -39,6 +40,9 @@ async function viewerOrNull(): Promise<Viewer> {
  * refuses connections): it renders without counts or projects and says so, instead of a 500.
  */
 export default async function LandingPage() {
+  // Request-time rendering, outside both catches: the fallback below must never be prerendered
+  // at build time, and the catches must not swallow the dynamic-rendering signal.
+  await connection();
   const viewer = await viewerOrNull();
   try {
     return await liveLanding(viewer);

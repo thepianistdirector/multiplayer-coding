@@ -7,7 +7,8 @@ import Link from 'next/link';
  * It says what happened in one line, offers a retry and the pages that need no live data, and never
  * shows the error itself: in production Next.js only passes an opaque digest.
  */
-export default function PageError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+// Try again reloads the URL: reset() alone re-renders the same failed server response.
+export default function PageError() {
   return (
     <main className="td-page">
       <div className="td-wrap td-notfound">
@@ -17,7 +18,7 @@ export default function PageError({ reset }: { error: Error & { digest?: string 
             <h1 id="error-title">This page could not load.</h1>
             <p>Live data is not answering right now. Try again in a moment.</p>
             <p className="td-empty-actions td-notfound-actions">
-              <button type="button" className="td-btn td-btn-primary" onClick={() => reset()}>
+              <button type="button" className="td-btn td-btn-primary" onClick={() => window.location.reload()}>
                 Try again
               </button>
               <Link href="/how-it-works" className="td-btn">

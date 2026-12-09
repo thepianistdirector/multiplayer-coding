@@ -485,7 +485,7 @@ function OfflineProjects() {
           <span>Offline</span>
         </p>
         <p className={styles.emptyTitle}>Live projects are not loading right now.</p>
-        <p className={styles.cardText}>Quests and project pages come back as soon as our database answers again. How Tanduna works and the guide load now.</p>
+        <p className={styles.cardText}>Quests and project pages come back as soon as our database answers again.</p>
         <div className={styles.actions}>
           <Link href="/how-it-works" className={`${styles.btn} ${styles.btnInk}`}>
             How it works
