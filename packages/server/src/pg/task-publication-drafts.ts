@@ -1,5 +1,6 @@
 import { DomainError } from '@multiplayer/domain';
 import { now } from '../ids.js';
+import { planningError } from '../planning-errors.js';
 import { draftSubmission, draftTaskIds, normalizeDraftPlan, requireDraftRevision, requireDraftTasks, requireEditableDraftPoll } from '../task-publication-drafts.js';
 import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft } from '../task-publication-types.js';
 import type { PgContext, PoolClient } from './client.js';
@@ -18,7 +19,7 @@ async function loadDraft(tx: PoolClient, projectId: string, proposalId: string) 
 }
 async function lockPoll(tx: PoolClient, projectId: string, proposalId: string) {
   const rows = await tx.query('SELECT * FROM proposals WHERE project_id = $1 AND id = $2 FOR UPDATE', [projectId, proposalId]);
-  if (!rows.rows[0]) throw new DomainError('NOT_FOUND', 'Poll not found');
+  if (!rows.rows[0]) throw planningError('NOT_FOUND', 'Poll not found', 'proposalId', 'tanduna.proposals.list');
   return mapProposal(rows.rows[0] as Record<string, unknown>);
 }
 export async function getTaskPublicationDraft(ctx: PgContext, slug: string, proposalId: string, viewerId: string | null) {
@@ -31,7 +32,7 @@ export async function getTaskPublicationDraft(ctx: PgContext, slug: string, prop
       throw error;
     }
     const poll = await tx.query('SELECT id FROM proposals WHERE project_id = $1 AND id = $2', [project.id, proposalId]);
-    if (!poll.rows[0]) throw new DomainError('NOT_FOUND', 'Poll not found');
+    if (!poll.rows[0]) throw planningError('NOT_FOUND', 'Poll not found', 'proposalId', 'tanduna.proposals.list');
     return loadDraft(tx, project.id, proposalId);
   });
 }
@@ -46,7 +47,7 @@ export async function saveTaskPublicationDraft(ctx: PgContext, userId: string, p
     const plan = normalizeDraftPlan(input.plan, current);
     if (plan.optionKey !== null) {
       const option = await tx.query('SELECT id FROM proposal_options WHERE proposal_id = $1 AND option_key = $2', [poll.id, plan.optionKey]);
-      if (!option.rows[0]) throw new DomainError('INVALID_INPUT', 'Choose an existing poll option');
+      if (!option.rows[0]) throw planningError('INVALID_INPUT', `Option ${plan.optionKey} is not on this poll`, 'plan.optionKey', 'tanduna.proposals.get');
     }
     const selected = draftTaskIds(plan);
     const rows = await tx.query('SELECT * FROM tasks WHERE project_id = $1 AND id = ANY($2::text[]) ORDER BY id FOR UPDATE', [projectId, selected]);
@@ -69,8 +70,8 @@ export async function submitTaskPublicationDraft(ctx: PgContext, userId: string,
     await requireCapPg(tx, userId, projectId, 'task.create');
     await lockPoll(tx, projectId, input.proposalId);
     const draft = await loadDraft(tx, projectId, input.proposalId);
-    requireDraftRevision(draft, input.expectedDraftRevision);
-    if (!draft) throw new DomainError('NOT_FOUND', 'Roadmap draft not found');
+    requireDraftRevision(draft, input.expectedDraftRevision, 'expectedDraftRevision');
+    if (!draft) throw planningError('NOT_FOUND', 'No roadmap draft is saved for this poll', 'proposalId', 'tanduna.task_plans.save_draft');
     return submitTaskPublication(ctx, userId, projectId, draftSubmission(draft), tx);
   });
 }

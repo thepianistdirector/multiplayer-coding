@@ -1,4 +1,5 @@
 import { DomainError, type TaskRevisionFields } from '@multiplayer/domain';
+import { planningError } from './planning-errors.js';
 import type {
   ProjectRepositoryConnection,
   TaskModelRequirement,
@@ -99,7 +100,7 @@ const sameSha = (left: string | null | undefined, right: string | null | undefin
 const choiceKey = (choice: PlanningModelChoice) =>
   JSON.stringify([choice.provider, choice.model, choice.effort]);
 function invalid(path: string, message: string): never {
-  throw new DomainError('INVALID_INPUT', `${path}: ${message}`);
+  throw planningError('INVALID_INPUT', `${path}: ${message}`, path === 'planningRequirements' ? 'requirements' : `requirements.${path}`);
 }
 function object(value: unknown, keys: readonly string[], path: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value))
