@@ -92,6 +92,7 @@ export default async function PublishedRoadmapPage({
         goal: task.fields.goal,
         editedTitle: current?.editedTitle ?? null,
         movedTo: current?.movedTo ? { title: current.movedTo.title, href: `/p/${projectSlug}/proposals/${current.movedTo.proposalId}` } : null,
+        status: current?.status ?? null,
       };
     }),
   }));
