@@ -3,6 +3,7 @@ import { roadmapPlanFragment } from '../../lib/published-task-plan-page';
 import type { CurrentPublishedTaskState, ProjectRoadmap, ProjectRoadmapQuarterStatus, PublishedTaskPlanHeader } from '@multiplayer/server';
 import { StatusTag } from './Tag';
 import { waveDateRange } from './wave-dates';
+import styles from './HumanRoadmap.module.css';
 
 /** One published plan's quests, as plain lines grouped by wave. */
 export interface HumanRoadmapPlan {
@@ -91,7 +92,7 @@ export function InlineCode({ text }: { text: string }) {
 function Goals({ goals }: { goals: string[] }) {
   if (!goals.length) return null;
   return (
-    <ul className="list-disc space-y-1 pl-5">
+    <ul className={styles.goals}>
       {goals.map((goal, index) => (
         <li key={index}>{goal}</li>
       ))}
@@ -138,25 +139,25 @@ export function HumanRoadmap({
     return { key: header.id, waves, hidden: Math.max(0, header.taskCount - quests.length) };
   });
   return (
-    <div className="space-y-8">
+    <div className={styles.root}>
       {roadmap ? (
         <>
-          <section aria-labelledby="roadmap-vision" className="space-y-2">
-            <h2 id="roadmap-vision" className="text-lg font-medium">
+          <section aria-labelledby="roadmap-vision" className={styles.section}>
+            <h2 id="roadmap-vision" className={styles.sectionTitle}>
               Vision
             </h2>
-            <p className="max-w-prose whitespace-pre-line">{roadmap.vision}</p>
+            <p className={styles.vision}>{roadmap.vision}</p>
           </section>
           {roadmap.horizons.length ? (
-            <section aria-labelledby="roadmap-horizons" className="space-y-3">
-              <h2 id="roadmap-horizons" className="text-lg font-medium">
+            <section aria-labelledby="roadmap-horizons" className={styles.section}>
+              <h2 id="roadmap-horizons" className={styles.sectionTitle}>
                 Long-term goals
               </h2>
-              <ol className="grid gap-4 sm:grid-cols-2">
+              <ol className={styles.horizons}>
                 {roadmap.horizons.map((horizon, index) => (
-                  <li key={index} className="min-w-0 space-y-2 rounded border border-[var(--border-subtle)] p-4">
-                    <h3 className="font-medium">{horizon.label}</h3>
-                    <p>{horizon.summary}</p>
+                  <li key={index} className={styles.horizon}>
+                    <h3 className={styles.horizonLabel}>{horizon.label}</h3>
+                    <p className={styles.horizonSummary}>{horizon.summary}</p>
                     <Goals goals={horizon.goals} />
                   </li>
                 ))}
@@ -164,18 +165,18 @@ export function HumanRoadmap({
             </section>
           ) : null}
           {roadmap.quarters.length ? (
-            <section aria-labelledby="roadmap-quarters" className="space-y-3">
-              <h2 id="roadmap-quarters" className="text-lg font-medium">
+            <section aria-labelledby="roadmap-quarters" className={styles.section}>
+              <h2 id="roadmap-quarters" className={styles.sectionTitle}>
                 Quarter by quarter
               </h2>
-              <ol className="space-y-4">
+              <ol className={styles.quarters}>
                 {roadmap.quarters.map((quarter, index) => (
-                  <li key={index} className="min-w-0 space-y-1 border-l-2 border-[var(--border-subtle)] pl-4">
-                    <h3 className="font-medium">
-                      {quarter.label} <span className="td-muted text-sm">· {STATUS_LABEL[quarter.status]}</span>
+                  <li key={index} className={styles.quarter} data-status={quarter.status}>
+                    <h3 className={styles.quarterLabel}>
+                      {quarter.label} <span>· {STATUS_LABEL[quarter.status]}</span>
                     </h3>
-                    <p className="font-medium">{quarter.theme}</p>
-                    {quarter.summary ? <p>{quarter.summary}</p> : null}
+                    <p className={styles.quarterTheme}>{quarter.theme}</p>
+                    {quarter.summary ? <p className={styles.quarterSummary}>{quarter.summary}</p> : null}
                     <Goals goals={quarter.goals} />
                   </li>
                 ))}
@@ -186,24 +187,24 @@ export function HumanRoadmap({
       ) : (
         <p className="td-notice">This project has not published its long-term roadmap yet.</p>
       )}
-      <section aria-labelledby="roadmap-waves" className="space-y-3">
-        <h2 id="roadmap-waves" className="text-lg font-medium">
+      <section aria-labelledby="roadmap-waves" className={styles.section}>
+        <h2 id="roadmap-waves" className={styles.sectionTitle}>
           Next waves
         </h2>
         {groups.some((group) => group.waves.length || group.hidden) ? (
-          <ol className="space-y-5">
+          <ol className={styles.waves}>
             {groups.flatMap((group) => [
               ...group.waves.map((wave) => (
-              <li key={wave.key} className="min-w-0 space-y-2">
-                <h3 className="font-medium break-words">
+              <li key={wave.key} className={styles.wave}>
+                <h3 className={styles.waveName}>
                   {wave.name}{' '}
-                  <span className="td-muted text-sm">
+                  <span>
                     {wave.dates ? `· ${wave.dates} ` : null}· {wave.done} of {wave.total} done
                   </span>
                 </h3>
-                <ul className="space-y-1">
+                <ul className={styles.quests}>
                   {wave.quests.map((quest) => (
-                    <li key={quest.taskId} className="min-w-0 break-words">
+                    <li key={quest.taskId} className={styles.quest}>
                       {quest.status ? (
                         <>
                           <StatusTag kind="task" status={quest.status} />{' '}
@@ -231,7 +232,7 @@ export function HumanRoadmap({
               )),
               ...(group.hidden
                 ? [
-                    <li key={`${group.key}:hidden`} className="td-muted text-sm">
+                    <li key={`${group.key}:hidden`} className={styles.hidden}>
                       {group.hidden} more {group.hidden === 1 ? 'quest is' : 'quests are'} in the{' '}
                       <Link className="td-link" href={`${plansHref}#${roadmapPlanFragment(group.key)}`} prefetch={false}>
                         full plan
