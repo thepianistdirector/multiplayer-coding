@@ -1,10 +1,33 @@
 import { MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_NEEDS_GUIDANCE, MCP_WRITE_RECOVERY, MCP_RECOVERY } from './mcp-guide-content';
 import { AGENT_SETUP_BRIEF } from './agent-setup-brief';
 import { GUIDE_SECTIONS, GUIDE_GLOSSARY, PREPARED_PROJECTS, PREPARED_PROJECTS_LICENSE, CREATOR_PLAN_QUOTE, guideHref, type GuideSectionData } from '../components/tanduna/GuideContent';
-import { TANDUNA_MCP_TOOLS } from './mcp-tools';
+import { MCP_DEPRECATED_ARGUMENTS, TANDUNA_MCP_TOOLS } from './mcp-tools';
 
 export const DOCS_ORIGIN = 'https://tanduna.com';
 export const MCP_STATUS = `Connect Codex or Claude Code by adding the Tanduna MCP endpoint to your client and signing in through Tanduna’s page in your browser. The current catalogue contains ${TANDUNA_MCP_TOOLS.length} scoped tools. Confirm the connection inside your chosen client before relying on it.`;
+/** One argument name per concept across every MCP tool (TD-106). */
+export const MCP_ARGUMENT_NAMES: readonly { name: string; meaning: string }[] = [
+  { name: 'projectSlug', meaning: 'the project, including the slug of a new project' },
+  { name: 'taskId', meaning: 'a quest' },
+  { name: 'expectedRevision', meaning: 'the revision of the quest (or need) you last read' },
+  { name: 'expectedDraftRevision', meaning: 'the revision of the plan draft you last read' },
+  { name: 'expectedModelRequirement', meaning: "a quest's permitted models exactly as you last read them" },
+  { name: 'proposalId', meaning: 'a poll' },
+  { name: 'publicationId', meaning: 'a submitted plan' },
+];
+
+export function mcpArgumentNamesMarkdown(): string {
+  const deprecated = Object.entries(MCP_DEPRECATED_ARGUMENTS).flatMap(([tool, aliases]) =>
+    Object.entries(aliases).map(([old, canonical]) => `- ${tool}: \`${old}\` → \`${canonical}\``),
+  );
+  return [
+    'Every tool uses one name per concept:',
+    ...MCP_ARGUMENT_NAMES.map((entry) => `- \`${entry.name}\`: ${entry.meaning}`),
+    'Deprecated names still work for one release; send the canonical name instead:',
+    ...deprecated,
+  ].join('\n');
+}
+
 export const BETA_POLICY = 'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Reading, joining, discussing and voting are free. Creator plans for publishing after beta are on the pricing page; nothing is charged during beta.';
 const MCP_SETUP = [
   'Create your Tanduna account and choose your username on the website first. Then add the endpoint to your client and sign in through your browser:',
@@ -105,8 +128,10 @@ export function docsFullMarkdown(): string {
     MCP_TASK_DISCOVERY,
     MCP_NEEDS_GUIDANCE,
     MCP_WRITE_RECOVERY,
+    '### Argument names',
+    mcpArgumentNamesMarkdown(),
     'Downloading a brief does not claim a task. With the person’s authorization, use tanduna.tasks.claim to coordinate work and tanduna.tasks.release when stopping. Read the saved task after an uncertain response before retrying.',
-    'Maintainers can prepare a poll-bound named-wave plan with tanduna.task_plans.get_draft and tanduna.task_plans.save_draft. Save requires expectedRevision (null only to create an absent draft); preserve returned wave IDs. After explicit agreement to freeze the saved plan, use tanduna.task_plans.submit_draft with expectedDraftRevision. Submission saves pending textual review, not execution, voting or publication. An actual passing review and exact-option poll approval are still required. Read separate approved plans with tanduna.task_plans.list_published; follow nextCursor using the same limit. After conflict or uncertain persistence, read the saved draft before retrying. Read a submission\'s review with tanduna.task_publications.get. The submitting maintainer reviews it with their own agent: tanduna.task_publications.review_brief returns the fixed instructions, the frozen plan and the output schema; run the review with your own model and record the verdict once with tanduna.task_publications.submit_review, with the person\'s agreement. The plan is shown as self-reviewed with the model you report. The maintainer\'s approval of the exact linked poll option is recorded with tanduna.proposals.decide, again only with the person\'s explicit agreement. When a review requested changes, the submission and its quests stay frozen: tanduna.task_publications.create_correction copies them into a new poll and editable draft to fix and submit again. A submission that cannot publish (review requested changes or failed, or its poll rejected it) can be closed with tanduna.task_publications.withdraw and a reason: its poll and quests are cancelled and it stays as history. tanduna.projects.get returns repository.connectionId, the value tasks use as their repository.',
+    'Maintainers can prepare a poll-bound named-wave plan with tanduna.task_plans.get_draft and tanduna.task_plans.save_draft. Save requires expectedDraftRevision (null only to create an absent draft); preserve returned wave IDs. After explicit agreement to freeze the saved plan, use tanduna.task_plans.submit_draft with expectedDraftRevision. Submission saves pending textual review, not execution, voting or publication. An actual passing review and exact-option poll approval are still required. Read separate approved plans with tanduna.task_plans.list_published; follow nextCursor using the same limit. After conflict or uncertain persistence, read the saved draft before retrying. Read a submission\'s review with tanduna.task_publications.get. The submitting maintainer reviews it with their own agent: tanduna.task_publications.review_brief returns the fixed instructions, the frozen plan and the output schema; run the review with your own model and record the verdict once with tanduna.task_publications.submit_review, with the person\'s agreement. The plan is shown as self-reviewed with the model you report. The maintainer\'s approval of the exact linked poll option is recorded with tanduna.proposals.decide, again only with the person\'s explicit agreement. When a review requested changes, the submission and its quests stay frozen: tanduna.task_publications.create_correction copies them into a new poll and editable draft to fix and submit again. A submission that cannot publish (review requested changes or failed, or its poll rejected it) can be closed with tanduna.task_publications.withdraw and a reason: its poll and quests are cancelled and it stays as history. tanduna.projects.get returns repository.connectionId, the value tasks use as their repository.',
     'To edit a public campaign story, use tanduna.projects.get and agree on the replacement with the person. Call tanduna.projects.update_story with projectSlug and complete expected/content snapshots: descriptionMarkdown, ordered storySections and links. Preserve the read snapshot exactly, including nulls; after a conflict or uncertain response, reread before retrying. The project.configure capability is required. Story changes do not edit frozen task plans, repository metadata or images.',
     'To rename a project or change its tagline, read tanduna.projects.get, agree on the new text with the person, then call tanduna.projects.update_identity with projectSlug, expected (the name and tagline you read) and content (the new name and tagline, one line each, up to 200 and 500 characters). Only a project owner or admin, or an owner or admin of the owning organization, can save. After a conflict, reread before retrying.',
     'To change a project\'s category, read tanduna.projects.get, agree on the new category with the person, then call tanduna.projects.set_category with projectSlug, expectedCategory (project.category exactly as read) and category (one line, up to 100 characters). The same owners and admins can save. Explore and the quest board filter by it.',

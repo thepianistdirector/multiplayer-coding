@@ -73,7 +73,7 @@ describe('ordinary MCP poll-bound task plans', () => {
     expect(save!.inputSchema.required).toEqual([
       'projectSlug',
       'proposalId',
-      'expectedRevision',
+      'expectedDraftRevision',
       'plan',
     ]);
     expect(submit!.inputSchema.required).toEqual([
