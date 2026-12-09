@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SHRINK_MAX_WIDTH, SHRINK_MIN_BYTES, shrinkPlan, smallerFile } from '../lib/image-shrink';
 
@@ -52,5 +53,23 @@ describe('remembered pending rows keep what was sent', async () => {
     expect(isPendingUploadRecord({ ...row, uploadSize: -1 })).toBe(false);
     expect(isPendingUploadRecord({ ...row, sentDigest: 'not-a-digest' })).toBe(false);
     expect(isPendingUploadRecord({ ...row, sentDigest: 'A'.repeat(64) })).toBe(false);
+  });
+});
+
+describe('upload digest is saved before the request', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+  it('reports the row with its digest before posting, and the form writes it at once', () => {
+    const editor = read('../components/tanduna/ProjectImageEditor.tsx');
+    const marked = editor.indexOf("patchPending(item.uploadKey, { status: 'uploading', uploadSize: file.size, sentDigest });");
+    const reported = editor.indexOf('reportPending();', marked);
+    const posted = editor.indexOf('await fetch(stagedUploadUrl()', marked);
+    expect(marked).toBeGreaterThan(0);
+    expect(reported).toBeGreaterThan(marked);
+    expect(posted).toBeGreaterThan(reported);
+
+    const form = read('../components/tanduna/ProjectCreateForm.tsx');
+    const callback = form.slice(form.indexOf('const onPendingChange = useCallback('));
+    expect(callback.slice(0, callback.indexOf('[draftKey]'))).toContain('writeProjectDraft(window.sessionStorage, draftKey');
   });
 });

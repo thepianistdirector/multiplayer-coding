@@ -381,7 +381,19 @@ export function ProjectCreateForm({
     if (await repo.reload()) setNeedsReload(false);
   }, [repo]);
   const onImagesBusy = useCallback((busy: boolean) => setImagesBusy(busy), []);
-  const onPendingChange = useCallback((records: PendingUploadRecord[]) => setPendingUploads(records), []);
+  // Written to the draft at once as well as on the next render: the editor reports a row's digest
+  // right before its upload request leaves, and a page change in between must not lose it.
+  const draftLive = useRef(false);
+  draftLive.current = hydrated && !created;
+  const onPendingChange = useCallback(
+    (records: PendingUploadRecord[]) => {
+      setPendingUploads(records);
+      if (!draftLive.current) return;
+      draftRef.current = { ...draftRef.current, pendingUploads: records };
+      writeProjectDraft(window.sessionStorage, draftKey, draftRef.current);
+    },
+    [draftKey],
+  );
 
   // Read the element state synchronously: React clears `currentTarget` before a deferred updater runs.
   const onToggleDetails = (event: SyntheticEvent<HTMLDetailsElement>) => {

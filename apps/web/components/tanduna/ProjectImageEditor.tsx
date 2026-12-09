@@ -260,13 +260,14 @@ export function ProjectImageEditor({
   }, [restoredPending, updatePending]);
 
   // Tell the owner about every listed row, only when that set changes.
-  useEffect(() => {
+  const reportPending = useCallback(() => {
     if (!onPendingChange) return;
-    const records = recordsOf(pending);
+    const records = recordsOf(pendingRef.current);
     if (recordsEqual(records, reported.current)) return;
     reported.current = records;
     onPendingChange(records);
-  }, [pending, onPendingChange]);
+  }, [onPendingChange]);
+  useEffect(reportPending, [pending, reportPending]);
 
   /** Adds a confirmed image once; a retry whose earlier attempt did get stored is not listed twice. */
   const adopt = useCallback(
@@ -326,30 +327,46 @@ export function ProjectImageEditor({
       }
       if (!active.current) return;
       let file = prepared.current.get(item.uploadKey);
-      if (!file) {
-        const typed = item.file.type === sniffed.contentType ? item.file : new File([item.file], item.fileName, { type: sniffed.contentType });
-        // Large or oversized images are re-encoded smaller (WebP, at most 1600 px wide); any failure keeps the original.
-        let candidate: File | null = await shrinkImageForUpload(typed, sniffed.contentType, item.fileName, decoded);
-        // A row restored after a page change must send the bytes it sent before, or nothing:
-        // the server refuses different bytes under the same key.
-        if (item.sentDigest && (await sha256Hex(candidate)) !== item.sentDigest) {
-          candidate = candidate !== typed && (await sha256Hex(typed)) === item.sentDigest ? typed : null;
+      let sentDigest: string;
+      try {
+        if (!file) {
+          const typed = item.file.type === sniffed.contentType ? item.file : new File([item.file], item.fileName, { type: sniffed.contentType });
+          // A row that may have been sent before digests were remembered was sent as chosen; anything
+          // else that is large or oversized is re-encoded smaller (WebP, at most 1600 px wide), and any
+          // failure keeps the original.
+          let candidate: File | null =
+            item.uncertain && !item.sentDigest ? typed : await shrinkImageForUpload(typed, sniffed.contentType, item.fileName, decoded);
+          // A row restored after a page change must send the bytes it sent before, or nothing:
+          // the server refuses different bytes under the same key.
+          if (item.sentDigest && (await sha256Hex(candidate)) !== item.sentDigest) {
+            candidate = candidate !== typed && (await sha256Hex(typed)) === item.sentDigest ? typed : null;
+          }
+          if (!active.current) return;
+          if (!candidate) {
+            patchPending(item.uploadKey, {
+              status: 'failed',
+              uncertain: true,
+              error: `${item.fileName} could not be prepared exactly as before. Reload uploaded images to find it; if it is not there, remove this row and add the file again.`,
+            });
+            return;
+          }
+          file = candidate;
+          prepared.current.set(item.uploadKey, file);
         }
+        sentDigest = item.sentDigest ?? (await sha256Hex(file));
+      } catch {
         if (!active.current) return;
-        if (!candidate) {
-          patchPending(item.uploadKey, {
-            status: 'failed',
-            uncertain: true,
-            error: `${item.fileName} could not be prepared exactly as before. Reload uploaded images to find it; if it is not there, remove this row and add the file again.`,
-          });
-          return;
-        }
-        file = candidate;
-        prepared.current.set(item.uploadKey, file);
+        patchPending(item.uploadKey, {
+          status: 'failed',
+          error: `${item.fileName} could not be prepared for upload. Try again.`,
+        });
+        return;
       }
-      const sentDigest = item.sentDigest ?? (await sha256Hex(file));
       if (!active.current) return;
       patchPending(item.uploadKey, { status: 'uploading', uploadSize: file.size, sentDigest });
+      // The row's digest and doubt are saved before the request leaves, so a page change at any
+      // point after this restores a row that can only resend these exact bytes.
+      reportPending();
       const form = new FormData();
       form.append(UPLOAD_KEY_FIELD, item.uploadKey);
       form.append('image', file, file.name);
@@ -395,7 +412,7 @@ export function ProjectImageEditor({
       updatePending((current) => current.filter((entry) => entry.uploadKey !== item.uploadKey));
       adopt(media, item.fileName);
     },
-    [adopt, patchPending, updatePending],
+    [adopt, patchPending, reportPending, updatePending],
   );
 
   const runQueue = useCallback(async () => {
