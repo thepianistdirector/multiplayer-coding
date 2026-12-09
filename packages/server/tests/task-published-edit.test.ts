@@ -14,7 +14,9 @@ const fields: TaskRevisionFields = {
   allowedPaths: [], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none',
   secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null,
 };
-const edited: TaskRevisionFields = { ...fields, title: 'Parser handles empty and blank input', body: 'Return [] for empty or blank input.' };
+const editedTitle = 'Parser handles empty and blank input';
+/** A text-only edit of the saved (fixture-prepared) fields. */
+const textEdit = (saved: TaskRevisionFields): TaskRevisionFields => ({ ...saved, title: editedTitle, body: 'Return [] for empty or blank input.' });
 
 // Local transcript: tests product state only; no provider is called.
 const reviewer: TaskPublicationReviewAdapter = {
@@ -66,18 +68,18 @@ describe('editing the text of a published quest', () => {
     expect(unchanged.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle: null }]);
     expect((await app.getTaskWorkBrief('edit-quests', task.id, 'member')).markdown).not.toContain('Edited after review');
 
-    const updated = await app.updateTask('owner', task.id, edited, task.revision);
-    expect(updated).toMatchObject({ title: edited.title, revision: task.revision + 1 });
+    const updated = await app.updateTask('owner', task.id, textEdit(task.fields), task.revision);
+    expect(updated).toMatchObject({ title: editedTitle, revision: task.revision + 1 });
     const frozen = (await app.getTaskPublication('edit-quests', publication.id, 'owner')).request;
     expect(frozen).toEqual(publication.request);
-    expect(frozen.snapshot.tasks[0]!.fields.title).toBe(fields.title);
+    expect(frozen.snapshot.tasks[0]!.fields.title).toBe(task.fields.title);
     const page = await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member');
-    expect(page.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle: edited.title }]);
+    expect(page.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle }]);
     const brief = await app.getTaskWorkBrief('edit-quests', task.id, 'member');
     expect(brief.markdown).toContain(`Edited after review: the reviewed plan record holds revision hash ${task.revisionHash}; these instructions have revision hash ${updated.revisionHash}`);
 
     // Restoring the reviewed text clears the stamp: the comparison is by content, not by revision count.
-    await app.updateTask('owner', task.id, fields, updated.revision);
+    await app.updateTask('owner', task.id, task.fields, updated.revision);
     expect((await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member')).currentTasks[0]!.editedTitle).toBeNull();
     expect((await app.getTaskWorkBrief('edit-quests', task.id, 'member')).markdown).not.toContain('Edited after review');
   });
@@ -85,7 +87,7 @@ describe('editing the text of a published quest', () => {
   it('lets only the text change, and only a maintainer change it', async () => {
     const { task } = await publish();
     for (const change of [{ allowedPaths: ['src/'] }, { requiredCommands: ['npm test'] }, { networkPolicy: 'restricted' as const }]) {
-      await expect(app.updateTask('owner', task.id, { ...edited, ...change })).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('only its title, goal, body and acceptance criteria') });
+      await expect(app.updateTask('owner', task.id, { ...textEdit(task.fields), ...change })).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('only its title, goal, body and acceptance criteria') });
     }
     if (!(app instanceof MultiplayerApp)) {
       await expect(sqlRetitle(task.id, 'member')).rejects.toMatchObject({ code: '22023' });
@@ -99,13 +101,13 @@ describe('editing the text of a published quest', () => {
     const { task } = await publish();
     await app.claimTask('member', task.id, 'Starting');
     const claimed = (await app.getScopedTask('edit-quests', task.id, 'owner')).task;
-    await expect(app.updateTask('owner', task.id, edited)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('Claimed or started quests cannot be edited') });
+    await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('Claimed or started quests cannot be edited') });
     expect((await app.getScopedTask('edit-quests', task.id, 'owner')).task).toEqual(claimed);
     if (!(app instanceof MultiplayerApp)) await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
 
     await app.releaseTaskClaim('member', task.id);
     await app.activateBuildSlot('owner', projectId, 'Parser slot', task.id);
-    await expect(app.updateTask('owner', task.id, edited)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE' });
     if (!(app instanceof MultiplayerApp)) await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
   });
 
@@ -113,7 +115,7 @@ describe('editing the text of a published quest', () => {
     const task = await app.createTask('owner', projectId, fields);
     const poll = await app.createProposal('owner', projectId, 'Pending plan', 'Saved context');
     await app.submitTaskPublication('owner', projectId, { proposalId: poll.id, optionKey: 'yes', taskIds: [task.id] });
-    await expect(app.updateTask('owner', task.id, edited)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('immutable') });
+    await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('immutable') });
     if (!(app instanceof MultiplayerApp)) await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
 
     const published = (await publish()).task;

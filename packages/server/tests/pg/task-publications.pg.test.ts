@@ -264,7 +264,8 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
     ).rejects.toMatchObject({ code: 'INVALID_STATE' });
     await governance.decideProposal(ctx, 'owner', proposal.id, true, input.optionKey);
     // An unclaimed published quest accepts a text edit; the reviewed record does not change.
-    await harness.app.updateTask('owner', first.id, { ...fields, title: 'Changed published text' });
+    const saved = (await harness.app.getScopedTask(project.slug, first.id, 'owner')).task.fields;
+    await harness.app.updateTask('owner', first.id, { ...saved, title: 'Changed published text' });
     const stored = await publications.getTaskPublication(
       ctx,
       project.slug,
