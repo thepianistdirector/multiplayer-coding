@@ -1415,6 +1415,36 @@ const tools: RegisteredTool[] = [
   },
   {
     definition: {
+      name: 'tanduna.task_publications.create_correction',
+      title: 'Copy a plan whose review requested changes into a new editable draft',
+      description: 'For a submitted plan whose review requested changes: creates a new poll and a saved draft holding editable copies of every quest, in the same order, waves and dependencies, with their planning requirements. The original submission and its quests stay frozen and private; do not recreate quests by hand. Fix the copies (tanduna.tasks.update, tanduna.tasks.set_requirements), then tanduna.task_plans.save_draft and submit_draft on the returned proposalId. Reusing the same requestKey returns the same draft instead of a second copy. Obtain the user\'s agreement before calling.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        publicationId: stringSchema('Publication ID of the submission whose review requested changes.', 300),
+        title: stringSchema('Title of the new poll, for example "Corrected: <old title>".', 200),
+        requestKey: { type: 'string', minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$', description: 'Your own key for this correction (letters, digits, - or _); repeat it to retry safely.' },
+      }, ['projectSlug', 'publicationId', 'title', 'requestKey']),
+      annotations: writeAnnotations({ idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'publicationId', 'title', 'requestKey']);
+      const slug = text(input.projectSlug, 'projectSlug', 200);
+      const requestKey = text(input.requestKey, 'requestKey', 128);
+      if (!/^[A-Za-z0-9_-]+$/.test(requestKey)) throw new ToolInputError('requestKey may use only letters, digits, - and _');
+      const source = await app.getTaskPublication(slug, text(input.publicationId, 'publicationId', 300), actorId);
+      if (source.review.status !== 'CHANGES_REQUESTED') throw new ToolInputError(`Only a submission whose review requested changes can be corrected; this one is ${source.review.status}.`);
+      const result = await app.createTaskPublicationCorrectionDraft(actorId, slug, {
+        sourcePublicationId: source.id,
+        expected: { requestId: source.request.requestId, snapshotHash: source.request.snapshotHash, reviewAttemptId: source.reviewAttempt?.id ?? null, review: source.review },
+        requestKey,
+        title: text(input.title, 'title', 200),
+      });
+      return { proposalId: result.proposalId, created: result.created, draft: result.draft };
+    },
+  },
+  {
+    definition: {
       name: 'tanduna.proposals.decide',
       title: 'Record the maintainer decision on a proposal',
       description: 'Record the maintainer\'s decision on one proposal: approved true with the approved poll option key, or approved false to decline. Declining a poll in DRAFT, DISCUSSION or DEFERRED with no submitted plan withdraws it as CANCELLED; repeating that decline returns it unchanged. Approving the option linked to a submitted plan publishes that plan once its review has passed. This records a human decision made with the signed-in account; obtain the person\'s explicit agreement for this exact proposal and option before calling.',
