@@ -2,9 +2,20 @@
 
 Decisions and actions only the owner (Lucas) can take. Each entry says what is blocked, why, and the exact action. Agents add entries here and remove them once resolved; history stays in git.
 
-Last updated: 2026-12-09 (night). Resolved 2026-12-09: the production Gauntlet is proven on real pull requests (see `docs/operations/gauntlet-prod-check-prompt.md`); Tanduna exists as its own project on tanduna.com with its roadmap and 52 published quests. Shipped later that night: contributors link GitHub from Profile settings (#141), and Record v1 shows merged quest pull requests that passed the Gauntlet on public profiles (#142, migration 0070).
+Last updated: 2026-12-09 13:40 UTC (production database over quota, item 13). Resolved 2026-12-09: the production Gauntlet is proven on real pull requests (see `docs/operations/gauntlet-prod-check-prompt.md`); Tanduna exists as its own project on tanduna.com with its roadmap and 52 published quests. Shipped later that night: contributors link GitHub from Profile settings (#141), and Record v1 shows merged quest pull requests that passed the Gauntlet on public profiles (#142, migration 0070).
 
 ## Open
+
+### 13. URGENT: the production database is over its Neon quota (tanduna.com partly down)
+
+- **Since:** 2026-12-09 about 13:10 UTC. Every connection to the production Postgres (Neon endpoint `ep-proud-thunder-aw8i9zzm`, us-east-1) is refused with `ERROR: Your account or project has exceeded the quota. Upgrade your plan to increase limits.` No deploy happened then; the last one (Worker d2c618f0, 12:58 UTC) was verified at 13:00.
+- **Down:** every page that reads data returns 500: the landing (`/`), `/quests`, `/explore`, project and quest pages, the app and MCP. GitHub App webhooks return 500 too, so the Gauntlet cannot check new pull requests (PR #169's check is stuck on "Waiting for CI", PR #170 has none). **Still up:** `/how-it-works`, `/pricing`, `/guide` and `/api/v1/health`.
+- **Why the owner:** raising the limit is a Neon plan change (spend), or a wait for a monthly reset; both are your decision. Agents have no Neon account access.
+- **Action:** open the Neon console for that project → Billing / Usage and see which limit was hit:
+  - **Compute hours or data transfer:** these reset each billing month. Waiting is an option only if Neon shows a reset time you accept; otherwise upgrade the plan.
+  - **Storage:** it does not reset by itself, so waiting keeps the site down. Choose between upgrading the plan and asking an agent to find what grew and propose how to reduce it.
+- **After it is back:** say "database is back". An agent redelivers the GitHub webhook deliveries that failed since 13:10 UTC (GitHub keeps them for redelivery for three days only), reconciles any older affected pull request against GitHub, including PRs #169 and #170, and verifies production.
+- **Possible contributor (unverified):** the Worker's `*/5 * * * *` cron (Gauntlet reconcile) may keep a scale-to-zero compute awake. Compare Neon's compute history with the Worker's cron logs and other database traffic before proposing a change; checking for pending work could itself wake the database.
 
 ### 0. The repository's default branch is not `main`
 
