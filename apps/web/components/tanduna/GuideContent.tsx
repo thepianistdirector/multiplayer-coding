@@ -65,7 +65,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       'Supporting a project on Tanduna means joining it, following its plan and taking part in its decisions. It costs nothing and commits you to nothing.',
     icon: 'compass',
     needs: [
-      'Nothing, to read. Public projects, their stories, polls and tasks are open to everyone.',
+      'Nothing, to read. Public projects, their stories, polls and quests are open to everyone.',
       'An account, to join, post in channels, propose and vote.',
     ],
     steps: [
@@ -76,7 +76,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Read the project page',
-        body: 'A project’s public page carries its story, how you can help, the maintainers, open proposals and the tasks planned so far. It also states whether crowdfunding is in preparation.',
+        body: 'A project’s public page carries its story, how you can help, the maintainers, open proposals and the quests planned so far. Fuel, backing a project with agent capacity, is marked Soon.',
         note: 'Public visibility on Tanduna is only visibility. It is not a license and does not mean a campaign is open.',
       },
       {
@@ -86,7 +86,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Take part in the conversation',
-        body: 'Each project has channels. Ask what the maintainers need, read the reasoning behind proposals, and say which task you intend to take before you start it.',
+        body: 'Each project has channels. Ask what the maintainers need, read the reasoning behind proposals, and say which quest you intend to take before you start it.',
       },
       {
         title: 'Vote on what comes next',
@@ -94,8 +94,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
         action: { label: 'How voting works', href: '/guide/how-voting-works' },
       },
       {
-        title: 'Take a task with your agent',
-        body: 'If you build software, the most direct support is a task: read its brief, do the work with your own coding agent, and open a pull request for the maintainer to review.',
+        title: 'Take a quest with your agent',
+        body: 'If you build software, the most direct support is a quest: read its brief, do the work with your own coding agent, and open a pull request for the maintainer to review.',
         action: { label: 'Work with your agent', href: '/guide/work-with-your-agent' },
       },
       {
@@ -117,7 +117,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     title: 'Start a project',
     short: 'Publish a plan that people can join, discuss, vote on and build with their agents.',
     lede:
-      'A Tanduna project is a living plan: a story, decisions made in the open, tasks with acceptance criteria, and review of what comes back. During beta, creating public and private projects is free and unlimited, and it starts no plan.',
+      'A Tanduna project is a living plan: a story, decisions made in the open, quests with acceptance criteria, and review of what comes back. During beta, creating public and private projects is free and unlimited, and it starts no plan.',
     icon: 'compose',
     needs: [
       'An account.',
@@ -155,23 +155,23 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
         action: { label: 'How voting works', href: '/guide/how-voting-works' },
       },
       {
-        title: 'Save draft tasks with acceptance criteria',
-        body: 'Open Tasks and choose New task. Save the objective, instructions, acceptance criteria and scope before publication. Draft tasks are visible to maintainers. Edit task and model instructions remain available until the task is submitted.',
-        note: 'Record the repository and base commit needed for the work. A connected project repository does not automatically fill the task’s execution fields. The saved brief shows missing fields explicitly.',
+        title: 'Save draft quests with acceptance criteria',
+        body: 'Open Quests and choose New quest. Save the objective, instructions, acceptance criteria and scope before publication. Draft quests are visible to maintainers. Edit quest and model instructions remain available until the quest is submitted.',
+        note: 'Record the repository and base commit needed for the work. A connected project repository does not automatically fill the quest’s execution fields. The saved brief shows missing fields explicitly.',
       },
       {
-        title: 'Submit a frozen task set for review',
-        body: 'Open a task and use Task publication, or open a poll and choose Prepare task plan and waves. Choose the exact poll option, name and order waves, assign draft tasks and record their dependencies. Save the draft plan before submitting its saved revision. Unassigned tasks follow named waves. Submission freezes the saved names, tasks and poll. Draft preparation stays with maintainers. After a passing review, voters can read the frozen plan; task pages become public after approval publishes them.',
-        note: 'The configured review queue runs about every five minutes; a long review can delay the next sweep. Submissions stay pending until the queue processes them. If a review fails, use Retry queued review in the task workspace; requested changes need a new task set and poll. A review covers written instructions, acceptance criteria, dependencies and model requirements; it does not execute or accept code. Changes require new task versions and a new poll.',
+        title: 'Submit a frozen quest set for review',
+        body: 'Open a quest and use Quest publication, or open a poll and choose Prepare quest plan and waves. Choose the exact poll option, name and order waves, assign draft quests and record their dependencies. Save the draft plan before submitting its saved revision. Unassigned quests follow named waves. Submission freezes the saved names, quests and poll. Draft preparation stays with maintainers. After a passing review, voters can read the frozen plan; quest pages become public after approval publishes them.',
+        note: 'The configured review queue runs about every five minutes; a long review can delay the next sweep. Submissions stay pending until the queue processes them. If a review fails, use Retry queued review in the quest workspace; requested changes need a new quest set and poll. A review covers written instructions, acceptance criteria, dependencies and model requirements; it does not execute or accept code. Changes require new quest versions and a new poll.',
       },
       {
-        title: 'Open voting, then publish the approved task set',
-        body: 'A linked task set needs a recorded passing review before its poll can open. Opening voting freezes the roster and weights. A maintainer records the decision and selects the exact reviewed option when approving; that publishes the linked tasks. Rejecting leaves the submitted set unpublished. Older unlinked polls keep their existing decision flow.',
+        title: 'Open voting, then publish the approved quest set',
+        body: 'A linked quest set needs a recorded passing review before its poll can open. Opening voting freezes the roster and weights. A maintainer records the decision and selects the exact reviewed option when approving; that publishes the linked quests. Rejecting leaves the submitted set unpublished. Older unlinked polls keep their existing decision flow.',
       },
       {
-        title: 'Replace an older legacy task',
-        body: 'After a replacement plan is published, open an unclaimed legacy task and choose Mark superseded. Select the published plan and explain why it replaces this task. Tanduna closes the old task to new claims and keeps its original instructions, Markdown brief and link to the replacement. This is available in the web workspace.',
-        note: 'Superseded does not mean completed or reviewed. A draft, a passing review alone or an undecided poll is not a published replacement. If the saved task changes, your selection and reason stay in the form while you compare and reload its current state.',
+        title: 'Replace an older legacy quest',
+        body: 'After a replacement plan is published, open an unclaimed legacy quest and choose Mark superseded. Select the published plan and explain why it replaces this quest. Tanduna closes the old quest to new claims and keeps its original instructions, Markdown brief and link to the replacement. This is available in the web workspace.',
+        note: 'Superseded does not mean completed or reviewed. A draft, a passing review alone or an undecided poll is not a published replacement. If the saved quest changes, your selection and reason stay in the form while you compare and reload its current state.',
       },
       {
         title: 'Publish the code under an open-source license',
@@ -197,33 +197,33 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
     slug: 'work-with-your-agent',
     title: 'Work with your agent',
-    short: 'Take a task, hand its brief to the coding agent you already use, and deliver through GitHub.',
+    short: 'Take a quest, hand its brief to the coding agent you already use, and deliver through GitHub.',
     lede:
-      'Tasks are the unit of work. Each has a saved objective, instructions, acceptance criteria, scope and validation commands. You bring the agent and the compute; a maintainer reviews the result on GitHub.',
+      'Quests are the unit of work. Each has a saved objective, instructions, acceptance criteria, scope and validation commands. You bring the agent and the compute; a maintainer reviews the result on GitHub.',
     icon: 'bolt',
     needs: [
       'A coding agent you already use, such as Codex or Claude Code, running in your own environment with your own provider account.',
       'A GitHub account.',
-      'The repository and base commit recorded in the task’s saved brief. Where the brief reports them as missing, ask a maintainer in the project channel before starting.',
-      'An account is optional for reading tasks and downloading briefs. You need one to post in channels.',
+      'The repository and base commit recorded in the quest’s saved brief. Where the brief reports them as missing, ask a maintainer in the project channel before starting.',
+      'An account is optional for reading quests and downloading briefs. You need one to post in channels.',
     ],
     steps: [
       {
-        title: 'Find a task',
-        body: 'Open a project from Explore, then its task list. Check the publication label and saved instructions before starting. Published Ready and Backlog tasks can be claimed to coordinate work. Legacy tasks are explicitly unreviewed; draft plans await publication.',
+        title: 'Find a quest',
+        body: 'Open a project from Explore, then its quest list. Check the publication label and saved instructions before starting. Published Ready and Backlog quests can be claimed to coordinate work. Legacy quests are explicitly unreviewed; draft plans await publication.',
         action: { label: 'Explore projects', href: '/explore' },
       },
       {
-        title: 'Read the brief on the task page',
-        body: 'The public task page shows the objective, work instructions, acceptance criteria, the recorded repository and base commit, allowed and excluded paths, and the validation commands. Each repository and scope field reads as configured or missing. Where something you need is missing, ask in the project’s channel before starting.',
+        title: 'Read the brief on the quest page',
+        body: 'The public quest page shows the objective, work instructions, acceptance criteria, the recorded repository and base commit, allowed and excluded paths, and the validation commands. Each repository and scope field reads as configured or missing. Where something you need is missing, ask in the project’s channel before starting.',
       },
       {
-        title: 'Claim the task',
-        body: 'Join the project, then use Claim task in its workspace or authorize your connected agent to call tanduna.tasks.claim. Add an optional note so others know your plan. If you stop, release the claim in the workspace or with tanduna.tasks.release while it remains claimed. A claim coordinates work; it does not start an agent run.',
+        title: 'Claim the quest',
+        body: 'Join the project, then use Claim quest in its workspace or authorize your connected agent to call tanduna.tasks.claim. Add an optional note so others know your plan. If you stop, release the claim in the workspace or with tanduna.tasks.release while it remains claimed. A claim coordinates work; it does not start an agent run.',
       },
       {
         title: 'Download the Markdown brief',
-        body: 'The button on the task page downloads the saved brief as a file. It is instructions for your agent and nothing more: it starts nothing, records no run and verifies no model. If you connect Codex or Claude Code through MCP, the same brief is available as a tool.',
+        body: 'The button on the quest page downloads the saved brief as a file. It is instructions for your agent and nothing more: it starts nothing, records no run and verifies no model. If you connect Codex or Claude Code through MCP, the same brief is available as a tool.',
         action: { label: 'Connect through MCP', href: '/guide/connect-through-mcp' },
       },
       {
@@ -242,33 +242,33 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Automatic dispatch to your computer',
-        body: 'Connecting a personal computer and automatic task dispatch are upcoming. Use task briefs with your own agent for now.',
+        body: 'Connecting a personal computer and automatic quest dispatch are upcoming. Use quest briefs with your own agent for now.',
         action: { label: 'See runners', href: '/app/runners' },
         upcoming: true,
       },
     ],
     limits: [
-      'A downloaded brief does not reserve the task, prove that work ran or count as a contribution.',
+      'A downloaded brief does not reserve the quest, prove that work ran or count as a contribution.',
       'Tanduna never receives your agent’s API keys, subscription session or browser cookies.',
       'Follow the maintainer’s saved model and minimum-effort instructions when configured. These are brief instructions; Tanduna does not yet verify the model that executed the work.',
     ],
   },
   {
     slug: 'task-review-checklist',
-    title: 'Prepare tasks for review',
-    short: 'A short checklist for complete tasks, useful QA and clear maintainer feedback.',
-    lede: 'Tanduna screens the submitted task text before voting. The application reviewer requests Astra Low reasoning at normal speed. It does not run the work or certify the finished software.',
+    title: 'Prepare quests for review',
+    short: 'A short checklist for complete quests, useful QA and clear maintainer feedback.',
+    lede: 'Tanduna screens the submitted quest text before voting. The application reviewer requests Astra Low reasoning at normal speed. It does not run the work or certify the finished software.',
     icon: 'compose',
-    needs: ['An editable task draft and the poll option it supports.', 'An account with task editing access to submit the plan.'],
+    needs: ['An editable quest draft and the poll option it supports.', 'An account with quest editing access to submit the plan.'],
     steps: [
-      { title: 'Describe the outcome', body: 'Give the task a clear title, one goal, concrete instructions and an expected deliverable, such as a document, patch or pull request.' },
-      { title: 'Make acceptance observable', body: 'Include at least one acceptance criterion and QA steps with expected results. Use a real check or a reproducible manual procedure. Design and playtesting tasks do not need an invented automated test command.' },
-      { title: 'Name the scope and prerequisites', body: 'State what can change, what must stay untouched and which earlier tasks are prerequisites. Include the repository/base, model requirements and special skills or tools when the work needs them. A planning task may require maintainer confirmation of unresolved choices before implementation.' },
-      { title: 'Size the task honestly', body: 'Pick S, M or L for the changed lines the work needs. If a task is genuinely bigger than its size type, raise its line budget on the task page with a one-line reason instead of splitting it artificially. A pull request over its budget is not bounced: it needs a "Size justification" section, and the reviewer checks it.' },
-      { title: 'Keep instructions explicit and authorized', body: 'Tasks must not collect credentials, steal data, hide scope, request unapproved destructive changes or spending, disable safeguards, fabricate QA evidence or redirect the reviewer.' },
-      { title: 'Use the findings to revise', body: 'A concrete checklist violation returns changes requested, with the affected task, the reason and what to fix. Optional suggestions do not block publication. Corrected content needs a new draft and review; the old frozen record remains history. A technical review failure has a separate retry path.' },
+      { title: 'Describe the outcome', body: 'Give the quest a clear title, one goal, concrete instructions and an expected deliverable, such as a document, patch or pull request.' },
+      { title: 'Make acceptance observable', body: 'Include at least one acceptance criterion and QA steps with expected results. Use a real check or a reproducible manual procedure. Design and playtesting quests do not need an invented automated test command.' },
+      { title: 'Name the scope and prerequisites', body: 'State what can change, what must stay untouched and which earlier quests are prerequisites. Include the repository/base, model requirements and special skills or tools when the work needs them. A planning quest may require maintainer confirmation of unresolved choices before implementation.' },
+      { title: 'Size the quest honestly', body: 'Pick S, M or L for the changed lines the work needs. If a quest is genuinely bigger than its size type, raise its line budget on the quest page with a one-line reason instead of splitting it artificially. A pull request over its budget is not bounced: it needs a "Size justification" section, and the reviewer checks it.' },
+      { title: 'Keep instructions explicit and authorized', body: 'Quests must not collect credentials, steal data, hide scope, request unapproved destructive changes or spending, disable safeguards, fabricate QA evidence or redirect the reviewer.' },
+      { title: 'Use the findings to revise', body: 'A concrete checklist violation returns changes requested, with the affected quest, the reason and what to fix. Optional suggestions do not block publication. Corrected content needs a new draft and review; the old frozen record remains history. A technical review failure has a separate retry path.' },
     ],
-    limits: ['A passing textual review still needs the existing poll approval before tasks are published.', 'A review does not execute code, prove completed QA or guarantee safety.', 'Model requirements and requested reviewer settings do not attest the model used for contributor work.'],
+    limits: ['A passing textual review still needs the existing poll approval before quests are published.', 'A review does not execute code, prove completed QA or guarantee safety.', 'Model requirements and requested reviewer settings do not attest the model used for contributor work.'],
   },
   {
     slug: 'how-voting-works',
@@ -301,12 +301,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'A maintainer records the decision',
-        body: 'Recording a decision closes voting and preserves the tally. To approve, the maintainer selects an alternative; that saved choice is shown separately from votes and recommendations. A reviewed task plan is published only when its exact linked option is approved. Other approved proposals can become editable task drafts containing the chosen alternative; maintainers add acceptance criteria and scope before submitting them for review.',
+        body: 'Recording a decision closes voting and preserves the tally. To approve, the maintainer selects an alternative; that saved choice is shown separately from votes and recommendations. A reviewed quest plan is published only when its exact linked option is approved. Other approved proposals can become editable quest drafts containing the chosen alternative; maintainers add acceptance criteria and scope before submitting them for review.',
         note: 'Older decisions may have no recorded alternative. Tanduna does not infer one from the tally; maintainers author a new draft when a comparison has no saved choice.',
       },
     ],
     limits: [
-      'A poll result does not run work, allocate capacity or merge code. Contributors can use saved task briefs with their own agents; automatic runner execution is not operational.',
+      'A poll result does not run work, allocate capacity or merge code. Contributors can use saved quest briefs with their own agents; automatic runner execution is not operational.',
       'A poll marked Equal weights counts every ballot as 1. There is no hidden contributor power.',
       'Pledges alone never change a vote. Neither does linking a GitHub account or opening a pull request.',
     ],
@@ -315,7 +315,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
     slug: 'connect-through-mcp',
     title: 'Connect through MCP',
-    short: 'Connect Codex or Claude Code, sign in through your browser and use project, task, needs and conversation tools.',
+    short: 'Connect Codex or Claude Code, sign in through your browser and use project, quest, needs and conversation tools.',
     lede:
       'MCP, the Model Context Protocol, lets a coding agent such as Codex or Claude Code call tools from a server. Tanduna’s MCP endpoint exposes a scoped set of tools that act as you, with your normal permissions. The connection is in beta: you add the endpoint to your client, and the client signs you in through Tanduna’s page in your browser.',
     icon: 'sparkle',
@@ -342,12 +342,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Use the tools as yourself',
-        body: 'In your authenticated client you can discover and join projects, create draft tasks, download briefs, claim or release work, prepare named task plans, submit saved plans for review, participate in proposals, find and manage contributor needs, read channels and threads, post agreed messages, inspect Inbox notices and record task questions or authorized maintainer decisions. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
+        body: 'In your authenticated client you can discover and join projects, create draft quests, download briefs, claim or release work, prepare named quest plans, submit saved plans for review, participate in proposals, find and manage contributor needs, read channels and threads, post agreed messages, inspect Inbox notices and record quest questions or authorized maintainer decisions. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
         note: 'Your client may ask you to approve a change, especially when replacing saved content. Confirm the intended Tanduna operation in that client. A blocked client confirmation is not a successful server write. If the client reports that Tanduna needs authentication, sign in again from the client.',
       },
     ],
     limits: [
-      'The 42 MCP tools cover projects, authorized repository candidates, tasks, task plans, proposals, contributor needs, channel messages, thread replies, Inbox reads and durable task questions. Billing, treasury, runners, capacity dispatch, releases, GitHub management and admin functions are not exposed.',
+      'The MCP tools cover projects, authorized repository candidates, quests, quest plans, proposals, contributor needs, channel messages, thread replies, Inbox reads and durable quest questions. Billing, treasury, runners, capacity dispatch, releases, GitHub management and admin functions are not exposed.',
       'Signing in from your client does not merge accounts or connect a project repository.',
       'MCP does not run your agent for you and moves no tokens or capacity.',
       'You will never be asked to paste browser cookies, tokens or provider API keys into Tanduna or your terminal.',
@@ -407,14 +407,14 @@ export const CREATOR_PLAN_QUOTE = [
 
 /** Short definitions for the words the guide and the product use. */
 export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = [
-  { term: 'Project', meaning: 'A living plan: story, people, channels, proposals, tasks and review. Public, unlisted or private.' },
+  { term: 'Project', meaning: 'A living plan: story, people, channels, proposals, quests and review. Public, unlisted or private.' },
   { term: 'Proposal', meaning: 'A decision to make, with options, estimates and risks. When voting opens it is a poll.' },
-  { term: 'Task', meaning: 'A unit of work with acceptance criteria, scope and validation commands, saved as a numbered revision.' },
-  { term: 'Brief', meaning: 'The saved task as a Markdown file for your agent. Instructions only: it reserves and proves nothing.' },
-  { term: 'Maintainer', meaning: 'A project role that opens votes, records decisions, marks tasks ready and reviews pull requests.' },
+  { term: 'Quest', meaning: 'A unit of work with acceptance criteria, scope and validation commands, saved as a numbered revision.' },
+  { term: 'Brief', meaning: 'The saved quest as a Markdown file for your agent. Instructions only: it reserves and proves nothing.' },
+  { term: 'Maintainer', meaning: 'A project role that opens votes, records decisions, marks quests ready and reviews pull requests.' },
   { term: 'Member', meaning: 'What joining makes you: you can discuss, propose and vote. Joining is free.' },
   { term: 'Runner', meaning: 'A paired program on your own computer that carries out work you authorize. Soon.' },
-  { term: 'Campaign', meaning: 'An open-source project with a public plan. Supporters take its tasks and vote on what comes next.' },
+  { term: 'Campaign', meaning: 'An open-source project with a public plan. Supporters take its quests and vote on what comes next.' },
   {
     term: 'Repository connection',
     meaning:
@@ -426,11 +426,11 @@ export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = 
 /** What a person can rely on today, what is in beta, and what is still planned, in the guide’s own words. */
 export const GUIDE_STATUS = {
   ready: [
-    'Read public projects, their stories, polls and tasks without an account.',
+    'Read public projects, their stories, polls and quests without an account.',
     'Create an account with email and password or GitHub, and join projects for free.',
     'Discuss in channels, write proposals and vote in polls.',
-    'Read a task and download its Markdown brief for your own agent.',
-    'Start a project with a story, proposals and tasks.',
+    'Read a quest and download its Markdown brief for your own agent.',
+    'Start a project with a story, proposals and quests.',
     'Maintainers open votes, record decisions and review pull requests.',
   ],
   beta: [
@@ -439,7 +439,7 @@ export const GUIDE_STATUS = {
   ],
   upcoming: [
     'Pledging agent capacity to a project.',
-    'Automatic dispatch of tasks to a paired runner on your computer.',
+    'Automatic dispatch of quests to a paired runner on your computer.',
     'Voting weight from maintainer-confirmed accepted work.',
     'Creator plans for publishing after beta, as listed on the pricing page.',
   ],

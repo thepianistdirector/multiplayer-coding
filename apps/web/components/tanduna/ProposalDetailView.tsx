@@ -251,9 +251,9 @@ export function ProposalDetailView({ display, actions }: { display: ProposalDeta
                     </dl>
                   )}
 
-                  <p className="m-0"><Link className="td-btn td-btn-sm" href={`/p/${projectSlug}/proposals/${proposalId}/tasks`}>{plan ? 'Open submitted task plan' : status === 'DISCUSSION' ? 'Prepare task plan and waves' : 'View saved task plan'}</Link></p>
+                  <p className="m-0"><Link className="td-btn td-btn-sm" href={`/p/${projectSlug}/proposals/${proposalId}/tasks`}>{plan ? 'Open submitted quest plan' : status === 'DISCUSSION' ? 'Prepare quest plan and waves' : 'View saved quest plan'}</Link></p>
                   {plan && publicationBoxText !== null ? <div className="td-box">
-                    <p className="td-box-title">Linked task publication</p>
+                    <p className="td-box-title">Linked quest publication</p>
                     <p className="td-box-text">{publicationBoxText}</p>
                     {longTaskList ? null : maintainerTaskLinks}
                   </div> : null}
@@ -307,24 +307,24 @@ export function ProposalDetailView({ display, actions }: { display: ProposalDeta
 
                   {status === 'DECIDED_APPROVED' && !plan ? (
                     <div className="td-box">
-                      <p className="td-box-title">Task draft</p>
+                      <p className="td-box-title">Quest draft</p>
                       <p className="td-box-text">{canConvert
-                        ? 'Create a draft task from the recorded decision.'
+                        ? 'Create a draft quest from the recorded decision.'
                         : 'No approved alternative was recorded.'}</p>
                       {canConvert ? (
                         <form action={actions.toTask} className="mt-3">
                           <input type="hidden" name="proposalId" value={proposal.id} />
                           <input type="hidden" name="slug" value={projectSlug} />
-                          <SubmitButton pendingLabel="Creating draft…">Create task draft from proposal</SubmitButton>
+                          <SubmitButton pendingLabel="Creating draft…">Create quest draft from proposal</SubmitButton>
                         </form>
-                      ) : <Link className="td-link mt-3 inline-block" href={`/p/${projectSlug}/tasks/new`}>Author a new task draft</Link>}
+                      ) : <Link className="td-link mt-3 inline-block" href={`/p/${projectSlug}/tasks/new`}>Author a new quest draft</Link>}
                     </div>
                   ) : null}
 
                   {longTaskList && maintainerTaskLinks && plan ? (
                     <details className="td-details">
                       <summary>
-                        Tasks <span className="td-details-note">{planTasks.length}</span>
+                        Quests <span className="td-details-note">{planTasks.length}</span>
                       </summary>
                       {maintainerTaskLinks}
                     </details>
@@ -335,7 +335,7 @@ export function ProposalDetailView({ display, actions }: { display: ProposalDeta
 
             {/* The frozen plan is part of the decision record; it follows the ballot so it never buries it. */}
             {plan && publicationOptionLabel !== null ? (
-              <section id="plan-title" tabIndex={-1} className="mt-6 scroll-mt-36 outline-none md:scroll-mt-20" aria-label="Task plan">
+              <section id="plan-title" tabIndex={-1} className="mt-6 scroll-mt-36 outline-none md:scroll-mt-20" aria-label="Quest plan">
                 <TaskPublicationPlanView plan={plan} optionLabel={publicationOptionLabel} />
               </section>
             ) : null}

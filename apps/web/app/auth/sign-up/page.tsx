@@ -9,7 +9,7 @@ import { ClerkAuthPanel } from '../../../components/tanduna/ClerkAuthPanel';
 
 export const metadata: Metadata = {
   title: 'Create an account · Tanduna',
-  description: 'Create a free Tanduna account to join projects, vote and take tasks with your coding agent.',
+  description: 'Create a free Tanduna account to join projects, vote and take quests with your coding agent.',
 };
 
 export default async function SignUpPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
@@ -49,7 +49,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
 
   if (mode === 'clerk') {
     return (
-      <AuthShell title="Create your Tanduna account" lede="Join projects, vote and take tasks with your own coding agent.">
+      <AuthShell title="Create your Tanduna account" lede="Join projects, vote and take quests with your own coding agent.">
         <ClerkAuthPanel
           publishableKey={process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ?? ''}
           mode="sign-up"
@@ -81,7 +81,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
   return (
     <AuthShell
       title="Create your Tanduna account"
-      lede="Free. Join projects, discuss and vote, and take tasks with your own coding agent."
+      lede="Free. Join projects, discuss and vote, and take quests with your own coding agent."
       footer={
         <p>
           Already have an account? <Link href={authReturnEntry('/auth/sign-in', next)}>Sign in</Link>

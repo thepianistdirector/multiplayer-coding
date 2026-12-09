@@ -777,7 +777,7 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
             <dd>{campaign.releases}</dd>
           </div>
           <div>
-            <dt>Open tasks</dt>
+            <dt>Open quests</dt>
             <dd>{campaign.plan.open + campaign.plan.active}</dd>
           </div>
           {campaign.openDecisions > 0 ? (
@@ -801,7 +801,7 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
           </Link>
           {campaign.plan.open + campaign.plan.active > 0 ? (
             <Link href={campaign.tasksHref} className={`${styles.btn} ${styles.btnOutline}`}>
-              Take a task
+              Take a quest
             </Link>
           ) : campaign.nextDecision ? (
             <Link href={campaign.nextDecision.href} className={`${styles.btn} ${styles.btnOutline}`}>

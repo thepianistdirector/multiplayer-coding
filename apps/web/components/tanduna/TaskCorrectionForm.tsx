@@ -17,7 +17,7 @@ export function TaskCorrectionForm({initial,action,backHref}:{initial:TaskCorrec
     <input type="hidden" name="expected" value={state.expected}/><input type="hidden" name="requestKey" value={state.requestKey}/>
     {state.status!=='idle'?<div ref={notice} tabIndex={-1} role={state.status==='saved'?'status':'alert'} className="td-notice outline-none"><p>{state.message}</p>{state.status==='error'?<p className="mt-2"><Link className="underline underline-offset-2" href={backHref} target="_blank">Check the original review (new tab)</Link></p>:null}{state.href?<Link className="td-btn td-btn-primary mt-3" href={state.href}>Open corrected draft</Link>:null}</div>:null}
     {state.status!=='saved'?<><label className="block" htmlFor="correction-title">New poll title<input className="td-input mt-2 w-full" id="correction-title" name="title" disabled={pending||nativePending} maxLength={200} defaultValue={state.title}/></label>
-    <p className="text-sm td-muted">Copies retain the task instructions, model instructions, waves and dependencies. The original submission stays frozen. Creating a draft does not submit it or approve anything.</p>
+    <p className="text-sm td-muted">Copies retain the quest instructions, model instructions, waves and dependencies. The original submission stays frozen. Creating a draft does not submit it or approve anything.</p>
     <div className="flex flex-wrap gap-2"><button type="submit" className="td-btn td-btn-primary" disabled={pending||nativePending}>{pending||nativePending?'Creating draft…':'Create corrected draft'}</button><Link className="td-btn" href={backHref}>Back to original review</Link></div></>:null}
   </form>;
 }

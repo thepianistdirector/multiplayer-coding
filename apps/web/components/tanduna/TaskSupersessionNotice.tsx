@@ -14,7 +14,7 @@ export function TaskSupersessionNotice({
   const at = new Date(supersession.createdAt).toISOString();
   return (
     <section
-      aria-label="Task supersession"
+      aria-label="Quest supersession"
       className="td-notice my-4 min-w-0 [overflow-wrap:anywhere]"
     >
       <p>

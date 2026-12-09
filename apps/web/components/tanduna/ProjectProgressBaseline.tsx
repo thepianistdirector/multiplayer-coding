@@ -44,7 +44,7 @@ function BaselineFacts({ baseline }: { baseline: ProgressBaselineDisplay }) {
   return (
     <dl className={styles.facts}>
       <div>
-        <dt>Tasks</dt>
+        <dt>Quests</dt>
         <dd>{baseline.taskCount}</dd>
       </div>
       <div>
@@ -112,7 +112,7 @@ export function ProjectProgressBaseline({
       <details className={styles.reference}>
         <summary className={styles.summary}>
           Original plan reference
-          <span className={styles.summaryNote}>{plural(shown.taskCount, 'task')} · {plural(shown.waveCount, 'wave')}</span>
+          <span className={styles.summaryNote}>{plural(shown.taskCount, 'quest')} · {plural(shown.waveCount, 'wave')}</span>
         </summary>
         <div className={styles.body}>
           {response?.status === 'saved' ? (
@@ -144,12 +144,12 @@ export function ProjectProgressBaseline({
       <summary className={styles.summary}>Set original plan</summary>
       <div className={styles.body}>
         <p className={styles.note}>
-          The original plan is a fixed reference for progress. Confirming it records the count of all current published tasks and
+          The original plan is a fixed reference for progress. Confirming it records the count of all current published quests and
           waves at the moment the server confirms. Scope added or cancelled later does not change it, and it cannot be set again.
         </p>
         <dl className={styles.facts} aria-label="Current published scope, preview">
           <div>
-            <dt>Tasks now</dt>
+            <dt>Quests now</dt>
             <dd>{taskCount}</dd>
           </div>
           <div>
@@ -160,7 +160,7 @@ export function ProjectProgressBaseline({
         <p className={styles.note}>These counts are a preview of the current scope, not a saved selection.</p>
         {empty ? (
           <p className={styles.note} id={`${id}-empty`}>
-            A published task is needed before the original plan can be set.
+            A published quest is needed before the original plan can be set.
           </p>
         ) : null}
         <form

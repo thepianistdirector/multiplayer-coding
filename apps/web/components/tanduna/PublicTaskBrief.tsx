@@ -203,14 +203,14 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           {task.planningRequirements ? <section aria-labelledby="planning-title"><details className={styles.record}><summary><h2 id="planning-title">Planning requirements</h2><span>Models, baseline, checks and acceptance workflow</span></summary><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></details></section> : null}
         </div>
 
-        <aside className={styles.aside} aria-label="Task details">
+        <aside className={styles.aside} aria-label="Quest details">
           <section className={styles.group} aria-labelledby="contributing-title">
-            <h2 id="contributing-title">{task.supersession ? 'Preserved task' : unpublished || inBacklog ? 'Reviewing this plan' : 'Contributing'}</h2>
+            <h2 id="contributing-title">{task.supersession ? 'Preserved quest' : unpublished || inBacklog ? 'Reviewing this plan' : 'Contributing'}</h2>
             {task.supersession ? <p className={styles.hint}>Read the replacement plan above for current planning. This downloaded brief preserves the old instructions.</p> : unpublished || inBacklog ? (
               <ol className={styles.steps}>
                 <li>Read the plan and acceptance criteria.</li>
                 <li>Download the brief.</li>
-                {unpublished ? null : <li><Link href={`/p/${project.slug}/tasks/${task.id}`}>Claim this task</Link> to take it on.</li>}
+                {unpublished ? null : <li><Link href={`/p/${project.slug}/tasks/${task.id}`}>Claim this quest</Link> to take it on.</li>}
               </ol>
             ) : (
               <ol className={styles.steps}>
@@ -229,7 +229,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           </section>
 
           <section className={styles.group} aria-labelledby="task-title">
-            <h2 id="task-title">Task</h2>
+            <h2 id="task-title">Quest</h2>
             <dl className={styles.facts}>
               <Fact label="Task ID">
                 <code className={styles.mono}>{task.id}</code>

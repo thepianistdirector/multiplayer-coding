@@ -23,7 +23,7 @@ export function TaskFilters({ base, filters }: { base: string; filters: SavedTas
         Filter
         {active ? <span className="td-details-note">On</span> : null}
       </summary>
-      <form action={base} method="get" aria-label="Filter tasks" className="td-details-body grid min-w-0 gap-3">
+      <form action={base} method="get" aria-label="Filter quests" className="td-details-body grid min-w-0 gap-3">
         <input type="hidden" name="view" value={filters.view} />
         <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(150px,220px)]">
           <div className="td-field min-w-0">
@@ -84,11 +84,11 @@ export function TaskFilters({ base, filters }: { base: string; filters: SavedTas
         </div>
         {filters.available ? (
           <p id="task-available-help" className="td-hint !mt-0">
-            Unclaimed Backlog and Ready tasks.
+            Unclaimed Backlog and Ready quests.
           </p>
         ) : (
           <span id="task-available-help" className="sr-only">
-            Unclaimed Backlog and Ready tasks.
+            Unclaimed Backlog and Ready quests.
           </span>
         )}
       </form>

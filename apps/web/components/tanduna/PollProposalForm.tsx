@@ -397,7 +397,7 @@ export function PollProposalForm({
                           <TextField
                             field={optionField(index, 'estimateBasis')}
                             label="How it was estimated"
-                            hint="For example: a similar past task, the number of files touched, or a model's dry run."
+                            hint="For example: a similar past quest, the number of files touched, or a model's dry run."
                             value={option.estimateBasis}
                             onChange={(value) => setOption(index, 'estimateBasis', value)}
                             error={errorFor(optionField(index, 'estimateBasis'))}

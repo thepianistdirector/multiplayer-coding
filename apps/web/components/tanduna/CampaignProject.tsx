@@ -333,14 +333,14 @@ export function CampaignProject({
               </div>
               <ul className={styles.paths}>
                 <li className={styles.path}>
-                  <h3>Take a task</h3>
-                  <p>Pick a task, hand its brief to your coding agent, open a pull request.</p>
+                  <h3>Take a quest</h3>
+                  <p>Pick a quest, hand its brief to your coding agent, open a pull request.</p>
                   <Link href={tasksHref} className={styles.pathLink}>
                     {readyTasks.length > 0
-                      ? `Browse ${plural(readyTasks.length, 'ready task')}`
+                      ? `Browse ${plural(readyTasks.length, 'ready quest')}`
                       : backlogTasks.length > 0
-                        ? `Read ${plural(backlogTasks.length, 'planned task')}`
-                        : 'See the task list'}
+                        ? `Read ${plural(backlogTasks.length, 'planned quest')}`
+                        : 'See the quest list'}
                     <Icon name="arrow-right" size={14} />
                   </Link>
                 </li>
@@ -458,12 +458,12 @@ export function CampaignProject({
 
             <div className={styles.activityBlock}>
               <div className={styles.blockHead}>
-                <h3>Open tasks</h3>
+                <h3>Open quests</h3>
                 <span>
                   {openTasks.length}
                   {openTasks.length > 0 ? ` · ${readyTasks.length} ready · ${backlogTasks.length} in backlog${unpublishedTasks.length ? ` · ${unpublishedTasks.length} awaiting publication` : ''}` : ''}
                 </span>
-                <Link href={tasksHref}>All tasks</Link>
+                <Link href={tasksHref}>All quests</Link>
               </div>
               {openTasks.length > 0 ? (
                 <ul className={styles.rows}>
@@ -487,8 +487,8 @@ export function CampaignProject({
               ) : (
                 <p className={styles.emptyLine}>
                   {closedTasks > 0
-                    ? `${plural(closedTasks, 'task')} completed or cancelled.`
-                    : 'No tasks yet.'}
+                    ? `${plural(closedTasks, 'quest')} completed or cancelled.`
+                    : 'No quests yet.'}
                 </p>
               )}
             </div>

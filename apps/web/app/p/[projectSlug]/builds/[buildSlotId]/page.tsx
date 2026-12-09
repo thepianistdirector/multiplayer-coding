@@ -31,7 +31,7 @@ export default async function SlotPage({
       />
       <main className="td-content td-content-wide">
         <ContentTitle title={slot.title} tags={<StatusTag kind="slot" status={slot.status} />} />
-        <Group id="slot-task-title" title="Task">
+        <Group id="slot-task-title" title="Quest">
           {task ? (
             <ul className="td-list">
               <li className="td-row">
@@ -46,7 +46,7 @@ export default async function SlotPage({
               </li>
             </ul>
           ) : (
-            <Empty align="start" title="No task bound yet." />
+            <Empty align="start" title="No quest bound yet." />
           )}
         </Group>
         <Group id="slot-runs-title" title="Runs" {...(runs.length > 0 ? { count: plural(runs.length, 'run') } : {})}>

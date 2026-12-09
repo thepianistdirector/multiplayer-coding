@@ -44,7 +44,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
     .slice(0, 5);
   const shownPulls = [...pulls].sort((a, b) => b.number - a.number).slice(0, 5);
   const shownReleases = releases.slice(0, 3);
-  const titleOf = (taskId: string) => tasks.find((task) => task.id === taskId)?.title ?? 'Task';
+  const titleOf = (taskId: string) => tasks.find((task) => task.id === taskId)?.title ?? 'Quest';
   const isPublic = isPublicProject(project);
   const connection = await loadOrNotFound(() => app.getProjectRepositoryConnection(projectSlug, viewerId));
   const images = await loadOrNotFound(() => app.listProjectMedia(projectSlug, viewerId));

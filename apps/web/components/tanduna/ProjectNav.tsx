@@ -40,7 +40,7 @@ export function projectGroups(slug: string): NavGroup[] {
         // better at 16px than the ballot box, which looked like an hourglass. The shared
         // vote glyph stays on real ballot surfaces only.
         { label: 'Proposals', href: `/p/${slug}/proposals`, exact: false, icon: 'compose' },
-        { label: 'Tasks', href: `/p/${slug}/tasks`, exact: false, icon: 'check' },
+        { label: 'Quests', href: `/p/${slug}/tasks`, exact: false, icon: 'check' },
       ],
     },
     {

@@ -101,10 +101,10 @@ function Fact({ label, children, empty = false }: { label: string; children: Rea
 }
 
 const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: ReactNode }> = {
-  claimed: { tone: 'success', text: <><b>You took this task.</b> Others see it as taken until you release it.</> },
-  released: { tone: 'accent', text: <><b>Released.</b> The task is open again.</> },
+  claimed: { tone: 'success', text: <><b>You took this quest.</b> Others see it as taken until you release it.</> },
+  released: { tone: 'accent', text: <><b>Released.</b> The quest is open again.</> },
   taken: { tone: 'danger', text: <><b>Someone else took it first.</b> The page shows who.</> },
-  changed: { tone: 'accent', text: <><b>This task changed since you loaded it.</b> Your last action was not applied.</> },
+  changed: { tone: 'accent', text: <><b>This quest changed since you loaded it.</b> Your last action was not applied.</> },
   'model-saved': { tone: 'success', text: <><b>Model requirement saved.</b> The brief now carries it.</> },
   'model-cleared': { tone: 'accent', text: <><b>Requirement cleared.</b> No model instructions are saved.</> },
   'model-missing': { tone: 'danger', text: <><b>Provider and model are both needed</b> to add an allowed model.</> },
@@ -192,7 +192,7 @@ export default async function TaskPage({
       <Bar
         crumbs={[
           { label: project.name, href: `/p/${project.slug}` },
-          { label: 'Tasks', href: tasksHref },
+          { label: 'Quests', href: tasksHref },
           { label: task.title },
         ]}
         meta={<span>rev {task.revision}</span>}
@@ -200,7 +200,7 @@ export default async function TaskPage({
           <>
             {canMaintain && !frozen && !task.supersession ? (
               <Link href={`${taskPath(project.slug, task.id)}/edit`} className="td-btn td-btn-sm">
-                Edit task
+                Edit quest
               </Link>
             ) : null}
             {canSupersede ? <Link href={`${taskPath(project.slug, task.id)}/supersede`} className="td-btn td-btn-sm">Mark superseded</Link> : null}
@@ -244,7 +244,7 @@ export default async function TaskPage({
         {frozen && canEditFrozen ? <p className="td-notice mt-4">Submitted content is frozen. Create a new version to change it.</p> : null}
         <div className="td-split mt-6">
           <div>
-            {canMaintain && !task.supersession ? <Group id="publication-title" title="Task publication" flush>
+            {canMaintain && !task.supersession ? <Group id="publication-title" title="Quest publication" flush>
               <TaskPublicationWorkspace key={`${task.id}:${publication?.id ?? 'draft'}`} initialTaskId={task.id} tasks={[]} prepareBase={`/p/${projectSlug}/proposals`} initialTaskEligible={taskSummary.publication?.state === 'DRAFT' && taskSummary.claim === null} polls={publicationPolls} initialPublication={publication} reviewAvailable={reviewMode === 'manual'} reviewMode={reviewMode} actions={{ submit: submitTaskPublicationAction.bind(null, projectSlug), review: reviewTaskPublicationAction.bind(null, projectSlug), get: getTaskPublicationAction.bind(null, projectSlug), withdraw: withdrawTaskPublicationAction.bind(null, projectSlug) }} />
             </Group> : null}
             <Group id="objective-title" title="Objective" flush={!(canMaintain && !task.supersession)}>
@@ -293,7 +293,7 @@ export default async function TaskPage({
             />
           </div>
 
-          <aside aria-label="Task properties">
+          <aside aria-label="Quest properties">
             <section className="td-group !mt-0" aria-labelledby="claim-title">
               <div className="td-group-head">
                 <h2 id="claim-title">Who’s on it</h2>
@@ -383,7 +383,7 @@ export default async function TaskPage({
 
             {task.planningRequirements ? <Group id="planning-title" title="Planning requirements"><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} connection={repositoryLink} /></Group> : canMaintain && taskSummary.publication?.state === 'DRAFT' && !task.supersession && !claim && (task.status === 'BACKLOG' || task.status === 'READY') ? (
               <Group id="planning-title" title="Planning requirements">
-                <p className="td-more !mt-0">Not set. The publication review sends a plan back until each task has them.</p>
+                <p className="td-more !mt-0">Not set. The publication review sends a plan back until each quest has them.</p>
                 <p className="td-more">Your agent saves them with the MCP tool <code className={briefStyles.mono}>tanduna.tasks.set_requirements</code>.</p>
                 <p className="td-more"><Link className="td-link" href="/guide/connect-through-mcp">Connect through MCP</Link></p>
               </Group>
@@ -401,7 +401,7 @@ export default async function TaskPage({
                 </Fact>
               </dl>
               <p className="td-more">
-                <Link href={tasksHref}>All tasks</Link>
+                <Link href={tasksHref}>All quests</Link>
               </p>
             </Group>
           </aside>

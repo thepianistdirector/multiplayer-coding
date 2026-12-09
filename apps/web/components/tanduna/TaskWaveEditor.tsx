@@ -169,7 +169,7 @@ export function TaskWaveEditor({
         setNeedsReload(false);
         setNotice(
           read.publication
-            ? 'Submitted plan loaded. Its names and tasks are frozen.'
+            ? 'Submitted plan loaded. Its names and quests are frozen.'
             : read.draft
               ? `Loaded saved revision ${read.draft.revision}.`
               : 'No saved draft exists for this poll.',
@@ -221,7 +221,7 @@ export function TaskWaveEditor({
             type="button"
             className="td-btn td-btn-sm"
             disabled={index === 0}
-            aria-label={`Move task ${title(taskId)} up`}
+            aria-label={`Move quest ${title(taskId)} up`}
             onClick={() => change(movePlanTask(plan, taskId, -1))}
           >
             Move up
@@ -230,7 +230,7 @@ export function TaskWaveEditor({
             type="button"
             className="td-btn td-btn-sm"
             disabled={index === ids.length - 1}
-            aria-label={`Move task ${title(taskId)} down`}
+            aria-label={`Move quest ${title(taskId)} down`}
             onClick={() => change(movePlanTask(plan, taskId, 1))}
           >
             Move down
@@ -238,7 +238,7 @@ export function TaskWaveEditor({
           <button
             type="button"
             className="td-btn td-btn-ghost td-btn-sm"
-            aria-label={`Remove task ${title(taskId)} from plan`}
+            aria-label={`Remove quest ${title(taskId)} from plan`}
             onClick={() => change(removePlanTask(plan, taskId))}
           >
             Remove from plan
@@ -296,7 +296,7 @@ export function TaskWaveEditor({
                     });
                 }}
               >
-                <option value="">Choose another selected task</option>
+                <option value="">Choose another selected quest</option>
                 {selected
                   .filter((id) => id !== taskId && !dependencies.includes(id))
                   .map((id) => (
@@ -314,11 +314,11 @@ export function TaskWaveEditor({
   return (
     <section className="min-w-0 space-y-5 break-words" aria-labelledby={`${formId}-title`}>
       {saved?.plan.correctionSource && projectSlug ? <TaskCorrectionFindings source={saved.plan.correctionSource} slug={projectSlug} mode={historical ? 'historical' : 'actionable'}/> : null}
-      {projectSlug && !historical && selected.length ? <details className="text-sm"><summary className="cursor-pointer">Edit selected task instructions</summary><ul className="mt-2 space-y-2">{selected.map(id=><li key={id}><Link className="underline underline-offset-2" href={`/p/${projectSlug}/tasks/${id}/edit`} target="_blank">{title(id)} · Edit (new tab)</Link></li>)}</ul><p className="mt-2 td-muted">Save changes in each task editor, then return here to save and submit this plan.</p></details> : null}
+      {projectSlug && !historical && selected.length ? <details className="text-sm"><summary className="cursor-pointer">Edit selected quest instructions</summary><ul className="mt-2 space-y-2">{selected.map(id=><li key={id}><Link className="underline underline-offset-2" href={`/p/${projectSlug}/tasks/${id}/edit`} target="_blank">{title(id)} · Edit (new tab)</Link></li>)}</ul><p className="mt-2 td-muted">Save changes in each quest editor, then return here to save and submit this plan.</p></details> : null}
       <h2 id={`${formId}-title`} className="text-lg font-medium">
-        Named waves and task plan
+        Named waves and quest plan
       </h2>
-      <p className="text-sm td-muted">Ordered groups of tasks. Submission freezes the plan for review and voting.</p>
+      <p className="text-sm td-muted">Ordered groups of quests. Submission freezes the plan for review and voting.</p>
       {error ? (
         <p
           ref={errorRef}
@@ -424,14 +424,14 @@ export function TaskWaveEditor({
               </label>
               <div className="space-y-3">
                 <label className="block text-sm">
-                  Draft task to add
+                  Draft quest to add
                   <select
                     className="td-input mt-1 w-full min-w-0"
                     value={taskChoice}
-                    aria-label="Draft task to add"
+                    aria-label="Draft quest to add"
                     onChange={(event) => setTaskChoice(event.target.value)}
                   >
-                    <option value="">Choose an unclaimed draft task</option>
+                    <option value="">Choose an unclaimed draft quest</option>
                     {tasks
                       .filter((task) => !selectedSet.has(task.id))
                       .map((task) => (
@@ -450,9 +450,9 @@ export function TaskWaveEditor({
                     setTaskChoice('');
                   }}
                 >
-                  Add task to plan
+                  Add quest to plan
                 </button>
-                <p className="text-sm td-muted">New tasks start in Unassigned.</p>
+                <p className="text-sm td-muted">New quests start in Unassigned.</p>
               </div>
               {plan.waves.map((wave, index) => (
                 <section
@@ -529,7 +529,7 @@ export function TaskWaveEditor({
               >
                 Add named wave
               </button>
-              <section className="min-w-0 space-y-3" aria-label="Unassigned tasks">
+              <section className="min-w-0 space-y-3" aria-label="Unassigned quests">
                 <h3 className="font-medium">Unassigned</h3>
                 {plan.unassignedTaskIds.length ? (
                   <ol className="space-y-3">
@@ -538,7 +538,7 @@ export function TaskWaveEditor({
                     )}
                   </ol>
                 ) : (
-                  <p className="text-sm td-muted">No unassigned tasks.</p>
+                  <p className="text-sm td-muted">No unassigned quests.</p>
                 )}
               </section>
               <button type="submit" className="td-btn td-btn-primary" disabled={!dirty}>
@@ -561,8 +561,8 @@ export function TaskWaveEditor({
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
               <span>
-                I understand submission freezes the saved waves, tasks and poll. Changes require new
-                task versions and a new poll.
+                I understand submission freezes the saved waves, quests and poll. Changes require new
+                quest versions and a new poll.
               </span>
             </label>
             <button

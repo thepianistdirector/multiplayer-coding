@@ -43,7 +43,7 @@ export function taskReadiness(tasks: readonly TaskSummary[]): TaskReadiness {
   return counts;
 }
 
-const PLANNED_WAIT = 'claim a planned task to take it on.';
+const PLANNED_WAIT = 'claim a planned quest to take it on.';
 
 /**
  * One instruction that matches the saved state. Execution and delivery wording
@@ -53,33 +53,33 @@ const PLANNED_WAIT = 'claim a planned task to take it on.';
 export function readinessHelp(r: TaskReadiness): string {
   if (r.open === 0) {
     return r.closed > 0
-      ? 'Every task is done or cancelled.'
-      : 'No tasks yet.';
+      ? 'Every quest is done or cancelled.'
+      : 'No quests yet.';
   }
   if (r.ready > 0) {
     const rest = [
-      r.underway > 0 ? `${plural(r.underway, 'task is', 'tasks are')} claimed or underway` : null,
-      r.backlog > 0 ? `${plural(r.backlog, 'more task waits', 'more tasks wait')} in the backlog` : null,
-      r.unpublished > 0 ? `${plural(r.unpublished, 'task awaits', 'tasks await')} publication` : null,
+      r.underway > 0 ? `${plural(r.underway, 'quest is', 'quests are')} claimed or underway` : null,
+      r.backlog > 0 ? `${plural(r.backlog, 'more quest waits', 'more quests wait')} in the backlog` : null,
+      r.unpublished > 0 ? `${plural(r.unpublished, 'quest awaits', 'quests await')} publication` : null,
     ].filter((part): part is string => part !== null);
-    return `${plural(r.ready, 'task is', 'tasks are')} ready. Open one and deliver through the repository.${rest.length > 0 ? ` ${rest.join('; ')}.` : ''}`;
+    return `${plural(r.ready, 'quest is', 'quests are')} ready. Open one and deliver through the repository.${rest.length > 0 ? ` ${rest.join('; ')}.` : ''}`;
   }
   const unpublished = r.unpublished > 0
-    ? `${plural(r.unpublished, 'task awaits', 'tasks await')} publication and cannot be claimed.`
+    ? `${plural(r.unpublished, 'quest awaits', 'quests await')} publication and cannot be claimed.`
     : '';
   if (r.underway > 0) {
     const planned = r.backlog > 0
-      ? `${plural(r.backlog, 'planned task waits', 'planned tasks wait')} in the backlog; ${PLANNED_WAIT}`
+      ? `${plural(r.backlog, 'planned quest waits', 'planned quests wait')} in the backlog; ${PLANNED_WAIT}`
       : r.unpublished > 0 ? '' : 'Nothing else is planned yet.';
-    return [`${plural(r.underway, 'task is', 'tasks are')} claimed or underway.`, planned, unpublished].filter(Boolean).join(' ');
+    return [`${plural(r.underway, 'quest is', 'quests are')} claimed or underway.`, planned, unpublished].filter(Boolean).join(' ');
   }
   if (r.backlog === 0) return unpublished;
-  return `${r.unpublished > 0 ? 'Published or legacy plans wait in the backlog.' : 'Every open task is still in the backlog.'} ${PLANNED_WAIT}${unpublished ? ` ${unpublished}` : ''}`;
+  return `${r.unpublished > 0 ? 'Published or legacy plans wait in the backlog.' : 'Every open quest is still in the backlog.'} ${PLANNED_WAIT}${unpublished ? ` ${unpublished}` : ''}`;
 }
 
 /** Short state line for a footnote: counts by state, or the reason nothing can be picked. */
 export function readinessSummary(r: TaskReadiness): string {
-  if (r.open === 0) return r.closed > 0 ? 'All tasks done or cancelled.' : 'No tasks yet.';
+  if (r.open === 0) return r.closed > 0 ? 'All quests done or cancelled.' : 'No quests yet.';
   const parts = [
     r.ready > 0 ? `${r.ready} Ready` : null,
     r.underway > 0 ? `${r.underway} claimed or underway` : null,
@@ -96,11 +96,11 @@ export function readinessSummary(r: TaskReadiness): string {
  * and the plain fallback open the open-task list, which contains that work.
  */
 function readinessStep(r: TaskReadiness): { label: string; available: boolean } {
-  if (r.ready > 0) return { label: 'Pick a Ready task', available: true };
-  if (r.underway > 0) return { label: 'See tasks underway', available: false };
-  if (r.backlog > 0) return { label: 'Review planned tasks', available: true };
-  if (r.unpublished > 0) return { label: 'See unpublished tasks', available: false };
-  return { label: 'See tasks', available: false };
+  if (r.ready > 0) return { label: 'Pick a Ready quest', available: true };
+  if (r.underway > 0) return { label: 'See quests underway', available: false };
+  if (r.backlog > 0) return { label: 'Review planned quests', available: true };
+  if (r.unpublished > 0) return { label: 'See unpublished quests', available: false };
+  return { label: 'See quests', available: false };
 }
 
 /** Label for the one link to the task list, matching what a member can actually do there. */

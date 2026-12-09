@@ -10,7 +10,7 @@ import { ClerkAuthPanel } from '../../../components/tanduna/ClerkAuthPanel';
 
 export const metadata: Metadata = {
   title: 'Sign in · Tanduna',
-  description: 'Sign in to join projects, discuss, vote and take tasks with your own coding agent.',
+  description: 'Sign in to join projects, discuss, vote and take quests with your own coding agent.',
 };
 
 /**

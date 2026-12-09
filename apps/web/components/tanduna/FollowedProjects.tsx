@@ -28,7 +28,7 @@ export function FollowedProjects({ projects, publications }: { projects: readonl
       {publications.items.length > 0 ? <ul className="td-list">
         {publications.items.map(item => <li key={item.id} className="td-row">
           <div className="td-row-main">
-            <p className="td-row-sub !whitespace-normal">{item.projectName} · Task plan published</p>
+            <p className="td-row-sub !whitespace-normal">{item.projectName} · Quest plan published</p>
             <Link href={item.href} className="td-row-title underline underline-offset-4">{item.title}</Link>
             <p className="td-row-facts"><span>{item.taskCount} {item.taskCount === 1 ? 'task' : 'tasks'}</span><span><time dateTime={new Date(item.publishedAt).toISOString()}>{formatMoment(item.publishedAt)}</time></span></p>
           </div>

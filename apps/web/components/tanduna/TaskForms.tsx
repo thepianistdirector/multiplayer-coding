@@ -23,7 +23,7 @@ function useTaskAction(action: TaskFormAction) {
       guardFormAction<TaskActionState>(action, () => ({
         status: 'error',
         message:
-          'The server did not confirm the change. Your entries are kept. Check the saved task in another tab before retrying.',
+          'The server did not confirm the change. Your entries are kept. Check the saved quest in another tab before retrying.',
       })),
     [action],
   );
@@ -74,7 +74,7 @@ export function TaskClaimForm({
         >
           {state.message}{' '}
           <a href={`/p/${slug}/tasks/${taskId}`} target="_blank" rel="noreferrer">
-            Check saved task
+            Check saved quest
           </a>
         </div>
       ) : null}
@@ -101,7 +101,7 @@ export function TaskClaimForm({
           pendingLabel={release ? 'Releasing…' : 'Claiming…'}
           className={release ? 'td-btn td-btn-ghost td-btn-sm' : 'td-btn td-btn-primary'}
         >
-          {release ? 'Release' : 'Claim task'}
+          {release ? 'Release' : 'Claim quest'}
         </SubmitButton>
       </div>
     </form>
@@ -138,7 +138,7 @@ export function TaskModelForm({
         >
           {state.message}{' '}
           <a href={`/p/${slug}/tasks/${taskId}`} target="_blank" rel="noreferrer">
-            Check saved task
+            Check saved quest
           </a>
         </div>
       ) : null}
