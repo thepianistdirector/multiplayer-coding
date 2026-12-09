@@ -1313,7 +1313,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.task_plans.list_published',
       title: 'List published task plans',
-      description: 'Read separate immutable published plans for one visible project, newest publication first. Only plans with a bound actual passing review and recorded approval appear. Each poll keeps its own wave order; do not merge them into a global wave registry or infer executed/completed work. Each plan carries request.plan, an outline (waves, task IDs, titles, dependencies); read a task's full text with tanduna.tasks.get. Follow nextCursor with the same limit; reset means an invalid or changed cursor restarted the first page.',
+      description: 'Read separate immutable published plans for one visible project, newest publication first. Only plans with a bound actual passing review and recorded approval appear. Each poll keeps its own wave order; do not merge them into a global wave registry or infer executed/completed work. Each plan carries request.plan, an outline (waves, task IDs, titles, dependencies); read the full text of a task with tanduna.tasks.get. Follow nextCursor with the same limit; reset means an invalid or changed cursor restarted the first page.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), limit: { type: 'integer', minimum: 1, maximum: 25, default: 10 }, cursor: stringSchema('Opaque nextCursor from the previous page using the same project and limit.', 4096) }, ['projectSlug']),
       annotations: readAnnotations,
     },
