@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { MultiplayerApp } from '@multiplayer/server';
-import { preparePublicationReadFixture } from '../../../packages/server/tests/helpers/publication-read-fixture';
 import { createTestApp, ownerTestPool, type TestApp } from '../../../packages/server/tests/helpers/test-app';
 import { QuestBoard } from '../components/tanduna/QuestBoard';
 import { loadQuestBoard, questFilterHref, readQuestFilters, type QuestBoardFilters } from '../lib/quest-board';
@@ -27,14 +26,9 @@ describe('quest board size filter', () => {
     app = await createTestApp();
     await app.createSeedUser({ id: 'owner', email: 'owner@local.test', username: 'owner', displayName: 'Owner', password: 'password123' });
     const project = await app.createSeedProject('owner', { name: 'Sized quests', slug: SLUG, tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
-    const tasks = [];
     for (const name of Object.keys(ids) as (keyof typeof ids)[]) {
       const task = await app.createTask('owner', project.id, fields(`Quest ${name}`));
       ids[name] = task.id;
-      tasks.push(task);
-    }
-    await preparePublicationReadFixture(app, { id: project.id }, tasks);
-    for (const task of tasks) {
       if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find((entry) => entry.taskId === task.id)!.state = 'LEGACY_UNREVIEWED';
       else await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [task.id]);
     }
@@ -74,7 +68,7 @@ describe('quest board size filter', () => {
     expect(small).toContain('1 of 4 open quests');
     expect(small).toMatch(/<a [^>]*aria-label="Size S"[^>]*aria-current="true"/);
     expect(small).toContain('name="size" value="S"');
-    expect(small).toContain('Size S');
+    expect(small).toContain('<li>Size S</li>');
     expect(small).not.toContain('Quest unsized');
   });
 });
