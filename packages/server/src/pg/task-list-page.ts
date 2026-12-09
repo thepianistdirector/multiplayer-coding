@@ -6,7 +6,12 @@ import { asEpoch, loadPublicProfiles, loadVisibleProjectBySlug } from './authz.j
 import type { Task } from '../models.js';
 import { PUBLIC_QUEST_LIMIT, type PublicQuest } from '../public-quests.js';
 import { type PgContext, type PoolClient, withActor } from './client.js';
-import { mapTask } from './governance.js';
+
+/** The task columns a summary shows (no body, fence detail or planning evidence), read by key from fields. */
+const TASK_SUMMARY_COLUMNS = `t.id, t.project_id, t.title, t.status, t.revision, t.revision_hash,
+              t.claim, t.model_requirement, t.planning_requirements, t.supersession,
+              t.fields->'acceptanceCriteria' AS quest_acceptance_criteria, t.fields->>'goal' AS quest_goal,
+              t.fields->'requiredCommands' AS quest_required_commands, t.fields->'allowedPaths' AS quest_allowed_paths`;
 
 /** Load publication metadata only for returned tasks; never transfer every frozen task plan. */
 async function pagePublications(
@@ -118,13 +123,13 @@ export function listProjectTaskPage(
     const select = async () => {
       const before = cursor?.direction === 'before';
       const result = await tx.query(
-        `SELECT t.* ${from} AND ${match} AND ${view}
+        `SELECT ${TASK_SUMMARY_COLUMNS}, t.created_at ${from} AND ${match} AND ${view}
         ${cursor ? `AND (t.created_at, t.id COLLATE "C") ${before ? '<' : '>'} ($6::bigint, $7::text COLLATE "C")` : ''}
         ORDER BY t.created_at ${before ? 'DESC' : 'ASC'}, t.id COLLATE "C" ${before ? 'DESC' : 'ASC'}
         LIMIT $${cursor ? 8 : 6}`,
         [...values, ...(cursor ? [cursor.createdAt, cursor.id] : []), filters.pageSize + 1],
       );
-      return result.rows.map(mapTask);
+      return result.rows.map((row) => ({ ...summaryTask(row), createdAt: asEpoch(row.created_at) }));
     };
     let selected = await select();
     if (!selected.length && total > 0 && cursor) {
@@ -162,8 +167,8 @@ export function listProjectTaskPage(
 
 const textList = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
 
-/** The summary input for one board row; the query reads only the task fields a quest ticket shows. */
-function publicQuestTask(row: Record<string, unknown>): Parameters<typeof toTaskSummary>[0] {
+/** The summary input for one row read with TASK_SUMMARY_COLUMNS. */
+function summaryTask(row: Record<string, unknown>): Parameters<typeof toTaskSummary>[0] {
   return {
     id: String(row.id),
     projectId: String(row.project_id),
@@ -192,10 +197,7 @@ function publicQuestTask(row: Record<string, unknown>): Parameters<typeof toTask
 export function listPublicQuests(ctx: PgContext): Promise<PublicQuest[]> {
   return withActor(ctx.pool, null, async (tx) => {
     const result = await tx.query(
-      `SELECT t.id, t.project_id, t.title, t.status, t.revision, t.revision_hash,
-              t.claim, t.model_requirement, t.planning_requirements, t.supersession,
-              t.fields->'acceptanceCriteria' AS quest_acceptance_criteria, t.fields->>'goal' AS quest_goal,
-              t.fields->'requiredCommands' AS quest_required_commands, t.fields->'allowedPaths' AS quest_allowed_paths,
+      `SELECT ${TASK_SUMMARY_COLUMNS},
               p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
               g.size_class AS quest_size_class
        FROM tasks t JOIN projects p ON p.id = t.project_id
@@ -205,7 +207,7 @@ export function listPublicQuests(ctx: PgContext): Promise<PublicQuest[]> {
        LIMIT $1`,
       [PUBLIC_QUEST_LIMIT],
     );
-    const rows = result.rows.map((row) => ({ row, task: publicQuestTask(row) }));
+    const rows = result.rows.map((row) => ({ row, task: summaryTask(row) }));
     const names = await loadPublicProfiles(tx, rows.flatMap(({ task }) => (task.claim ? [task.claim.userId] : [])));
     const publications = await pagePublications(tx, null, rows.map(({ task }) => task.id));
     return rows.map(({ row, task }) => ({
