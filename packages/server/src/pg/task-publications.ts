@@ -158,7 +158,7 @@ export async function requireTaskPublicationVisible(
   if (['LEGACY_UNREVIEWED', 'PUBLISHED'].includes(String(result.rows[0]?.state))) return;
   if (userId !== null && (await projectOrgCapabilitiesPg(tx, userId, project)).has('task.create'))
     return;
-  throw new DomainError('NOT_FOUND', 'Task not found', { argument: 'taskId' });
+  throw new DomainError('NOT_FOUND', 'Task not found');
 }
 
 export async function requireProposalPublicationVisible(

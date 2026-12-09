@@ -20,11 +20,12 @@ describe('MCP errors name the argument and the tool that fixes it', () => {
     expect(result?.structuredContent).toMatchObject({ error: { code: 'CONFLICT', argument: 'expectedRevision', nextTool: 'tanduna.task_plans.get_draft', recovery: expect.stringContaining('Fix expectedRevision with a value from tanduna.task_plans.get_draft') } });
   });
 
-  it('keeps not-found errors generic while still naming the argument the caller sent', async () => {
+  it('keeps not-found errors generic, without any hint that would tell which lookup failed', async () => {
     const result = await call(new DomainError('NOT_FOUND', 'Private poll title', { argument: 'proposalId', nextTool: 'tanduna.proposals.list' }));
     const text = JSON.stringify(result);
     expect(text).not.toContain('Private poll title');
-    expect(result?.content[0]).toMatchObject({ text: 'NOT_FOUND: The requested project or item is unavailable to this Tanduna user. Argument: proposalId.' });
+    expect(result?.content[0]).toMatchObject({ text: 'NOT_FOUND: The requested project or item is unavailable to this Tanduna user.' });
+    expect(text).not.toContain('proposalId');
     expect(text).not.toContain('tanduna.proposals.list');
   });
 

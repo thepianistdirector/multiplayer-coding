@@ -1674,9 +1674,8 @@ export async function callTandunaMcpTool(
       const message = error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN'
         ? 'The requested project or item is unavailable to this Tanduna user.'
         : error.message;
-      const full = domainErrorHint(error.details);
-      // A hidden item gets only the name of the argument the caller sent, never a tool that lists more.
-      const hint = error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN' ? (full.argument ? { argument: full.argument } : {}) : full;
+      // Hidden or missing items get no hint: which lookup failed would tell a private project from a missing one.
+      const hint = error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN' ? {} : domainErrorHint(error.details);
       const recovery = hint.argument
         ? `Fix ${hint.argument}${hint.nextTool ? ` with a value from ${hint.nextTool}` : ''}, then retry.${error.code === 'CONFLICT' ? ' Compare the saved record with your intended changes first.' : ''}`
         : error.code === 'CONFLICT' ? 'Read the current saved record and compare it with your intended changes. Do not replace its revision or creation key blindly.' : 'Check the tool arguments and your current project access. Read current state before another mutation.';

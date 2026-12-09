@@ -37,7 +37,6 @@ describe('planning errors name the argument at fault and the tool that supplies 
     const foreign = await app.createTask('owner', other.id, fields);
     await expect(save(null, plan('build', [foreign.id]))).rejects.toMatchObject(hint('NOT_FOUND', 'plan.waves[].taskIds', 'tanduna.tasks.list'));
     await expect(save(null, { ...plan('build', []), waves: [], unassignedTaskIds: [foreign.id] })).rejects.toMatchObject(hint('NOT_FOUND', 'plan.unassignedTaskIds', 'tanduna.tasks.list'));
-    await expect(app.getScopedTask(project.slug, 'tsk_missing', 'owner')).rejects.toMatchObject(hint('NOT_FOUND', 'taskId'));
     await expect(save(null, { ...plan('build', [task.id]), waves: [{ id: 'wave_unknown', name: 'First', taskIds: [task.id] }] } as DraftPlan))
       .rejects.toMatchObject(hint('INVALID_INPUT', 'plan.waves[].id', 'tanduna.task_plans.get_draft'));
     await expect(save(null, { ...plan('build', [task.id]), dependencies: [{ taskId: task.id, dependsOnTaskIds: [task.id] }] }))

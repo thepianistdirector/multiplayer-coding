@@ -195,7 +195,7 @@ export async function requireTaskPublicationVisible(
   viewerId: string | null,
 ): Promise<void> {
   if (!(await canReadTaskPublication(app, project, task, viewerId)))
-    throw new DomainError('NOT_FOUND', 'Task not found', { argument: 'taskId' });
+    throw new DomainError('NOT_FOUND', 'Task not found');
 }
 
 export async function requireProposalPublicationVisible(
