@@ -96,7 +96,7 @@ export function PublishedTaskPlanPageView({
         <p className="td-more !mt-0">Current quest counts per wave. Cancelled quests are not counted.</p>
         <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))]">
           {plan.waveProgress.map((wave, index) => (
-            <WaveProgress key={wave.id} ordinal={index + 1} name={wave.name} counts={wave.progress} />
+            <WaveProgress key={wave.id} ordinal={index + 1} name={wave.name} dates={wave.dates} counts={wave.progress} />
           ))}
           {showUnassigned ? <WaveProgress name="Unassigned" counts={unassigned} note="Quests saved without a wave." /> : null}
         </div>

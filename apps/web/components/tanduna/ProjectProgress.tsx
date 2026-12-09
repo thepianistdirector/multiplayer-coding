@@ -274,7 +274,7 @@ export function waveState(counts: ProgressCounts): { label: string; tone: 'succe
  * ordinal is the wave's position inside its own plan and is only passed by a caller
  * that has that plan's full wave list.
  */
-export function WaveProgress({ name, counts, ordinal, note }: { name: string; counts: ProgressCounts; ordinal?: number; note?: string }) {
+export function WaveProgress({ name, counts, ordinal, note, dates }: { name: string; counts: ProgressCounts; ordinal?: number; note?: string; dates?: string | null }) {
   const state = waveState(counts);
   const percent = progressPercent(counts.done, counts.total);
   return (
@@ -283,6 +283,7 @@ export function WaveProgress({ name, counts, ordinal, note }: { name: string; co
         <h3 className={styles.waveName}>
           {ordinal !== undefined && !waveNameIsNumbered(name) ? <span className={styles.waveOrdinal}>Wave {ordinal}</span> : null}
           <span>{name}</span>
+          {dates ? <span className={styles.waveDates}>{dates}</span> : null}
         </h3>
         <span className={styles.waveState} data-tone={state.tone}>
           {state.label}

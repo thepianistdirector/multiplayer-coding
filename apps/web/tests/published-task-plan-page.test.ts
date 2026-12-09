@@ -390,3 +390,13 @@ test('a quest edited after review keeps its reviewed text and shows the stamp wi
   assert.ok(html.includes(reviewedTitle), 'the reviewed title stays');
   assert.ok(!view(publishedTaskPlanPageDisplay(backend)).includes('Edited after review'), 'no stamp without an edit');
 });
+
+test('wave cards show the saved wave dates, as the roadmap does, and nothing when none were saved', () => {
+  const page = pageOf(waved, 0, 50);
+  page.plan.waves[0] = { ...page.plan.waves[0]!, startsOn: '2027-01-06', endsOn: '2027-01-19' };
+  const display = publishedTaskPlanPageDisplay(page);
+  assert.deepEqual(display.waveProgress.map((wave) => wave.dates), ['Jan 6 – Jan 19, 2027', null]);
+  const html = view(display);
+  assert.ok(html.includes('Jan 6 – Jan 19, 2027'));
+  assert.equal(html.split('Jan 6 – Jan 19, 2027').length - 1, 1, 'the range prints once, on its own wave');
+});
