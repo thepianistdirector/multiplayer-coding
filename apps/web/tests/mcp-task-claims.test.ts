@@ -88,7 +88,7 @@ describe('ordinary MCP task claim coordination', () => {
 
   it('returns an ordinary state conflict without reporting or saving success', async () => {
     const claimTask = vi.fn(async () => { throw new DomainError('INVALID_STATE', 'Task is already claimed'); });
-    const { call, saveApp } = transport({ claimTask } as unknown as AppContract);
+    const { call, saveApp } = transport({ claimTask, getSourceControlIdentity: vi.fn(async () => null) } as unknown as AppContract);
     const result = await call('tanduna.tasks.claim', { taskId: 'task-1' });
     expect(result).toMatchObject({ isError: true });
     expect(result.content[0].text).toContain('Task is already claimed'); expect(saveApp).not.toHaveBeenCalled();
