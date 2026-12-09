@@ -298,8 +298,8 @@ const MAINTAINER_TASK_LINK = 'href="/p/demo/tasks/task-1"';
 const TASKS_SUMMARY = '<summary>Quests <span class="td-details-note">';
 
 const ROADMAP = 'href="/projects/demo/roadmap"';
-const STALE_NEXT = 'A maintainer turns it into a task.';
-const PUBLISHED_NEXT = 'Read the published tasks.';
+const STALE_NEXT = 'A maintainer turns it into a quest.';
+const PUBLISHED_NEXT = 'Read the published quests.';
 
 /* Publication truth ---------------------------------------------------------- */
 
@@ -428,7 +428,7 @@ test('a long maintainer task list closes into a native Tasks disclosure after th
   assertSkeleton(html, 'long list maintainer');
   assert.ok(html.includes(`${TASKS_SUMMARY}8</span></summary>`), 'one-word Tasks summary with the count');
   assert.equal(count(html, TASKS_SUMMARY), 1, 'one task-list disclosure');
-  const taskDisclosure = html.match(/<details([^>]*)><summary>Tasks /);
+  const taskDisclosure = html.match(/<details([^>]*)><summary>Quests /);
   assert.ok(taskDisclosure, 'task links are inside native details');
   assert.ok(!taskDisclosure[1]!.includes('open'), 'task-list disclosure starts closed');
   for (let index = 1; index <= 8; index += 1) {

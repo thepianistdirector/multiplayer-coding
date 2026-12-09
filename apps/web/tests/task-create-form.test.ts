@@ -42,7 +42,7 @@ test('task creation retains submitted text after a connection failure and names 
   const guarded = guardFormAction<TaskCreateState>(async () => { throw new Error('Connection lost'); }, (_error, form) => taskCreateUncertain(form));
   const result = await guarded({ status: 'idle' }, data);
   expect(result).toMatchObject({ status: 'uncertain', values });
-  expect(result.status === 'uncertain' && result.message).toContain('Check the task list before trying again');
+  expect(result.status === 'uncertain' && result.message).toContain('Check the quest list before trying again');
   expect(readTaskCreateValues(data)).toEqual(values);
 });
 
