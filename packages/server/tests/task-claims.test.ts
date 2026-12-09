@@ -262,6 +262,11 @@ describe('task claims and model requirements', () => {
     ]);
     expect(listed[0]!.claimedAt).toBeGreaterThan(0);
     expect(await app.listClaimedQuests('usr_bob')).toEqual([]);
+    if (!(app instanceof MultiplayerApp)) {
+      // Older rows store "not superseded" as JSON null rather than SQL NULL; both are listed.
+      await ownerTestPool()!.query("UPDATE tasks SET supersession = 'null'::jsonb WHERE id = $1", [task.id]);
+      expect((await app.listClaimedQuests('usr_alice')).map((row) => row.taskId)).toEqual([task.id]);
+    }
     await makePrivate();
     await removeClaimant();
     expect(await app.listClaimedQuests('usr_alice')).toEqual([]);

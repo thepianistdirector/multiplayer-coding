@@ -1,7 +1,8 @@
+import { isDomainError } from '@multiplayer/domain';
 import type { AppContract, ClaimedQuest, GauntletPullView } from '@multiplayer/server';
 import type { Tone } from '../components/tanduna/labels';
 
-/** The pull request a quest row shows: the one GitHub changed last, with its Gauntlet verdict. */
+/** The pull request a quest row shows: the newest one opened for the quest, with its Gauntlet verdict. */
 export interface QuestPullSummary {
   number: number;
   htmlUrl: string;
@@ -21,20 +22,26 @@ export function verdictOf(pull: GauntletPullView): { label: string; tone: Tone }
 }
 
 export function latestPull(pulls: readonly GauntletPullView[]): QuestPullSummary | null {
-  const latest = [...pulls].sort((a, b) => b.updatedAt - a.updatedAt || b.number - a.number)[0];
+  // Pull numbers grow with creation; a local re-evaluation of an older one must not replace it.
+  const latest = [...pulls].sort((a, b) => b.number - a.number)[0];
   return latest ? { number: latest.number, htmlUrl: latest.htmlUrl, state: latest.pullState, verdict: verdictOf(latest) } : null;
 }
 
-/** Every quest the person holds or held, each with its latest pull request; a failed read marks only its own row. */
+/**
+ * Every quest the person holds or held, each with its newest pull request. A quest that turned
+ * unreadable since it was listed is dropped; any other failed read marks only its own row.
+ */
 export async function loadMyQuests(app: Pick<AppContract, 'listClaimedQuests' | 'getQuestGauntlet'>, userId: string): Promise<MyQuestRow[]> {
   const quests = await app.listClaimedQuests(userId);
-  return Promise.all(
-    quests.map(async (quest) => ({
-      ...quest,
-      pull: await app.getQuestGauntlet(quest.projectSlug, quest.taskId, userId).then(
-        (view) => latestPull(view.pulls),
-        () => 'unavailable' as const,
-      ),
-    })),
+  const rows = await Promise.all(
+    quests.map(async (quest): Promise<MyQuestRow | null> => {
+      try {
+        return { ...quest, pull: latestPull((await app.getQuestGauntlet(quest.projectSlug, quest.taskId, userId)).pulls) };
+      } catch (error) {
+        if (isDomainError(error) && error.code === 'NOT_FOUND') return null;
+        return { ...quest, pull: 'unavailable' };
+      }
+    }),
   );
+  return rows.filter((row): row is MyQuestRow => row !== null);
 }

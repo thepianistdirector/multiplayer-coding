@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ClaimedQuest, GauntletPullView } from '@multiplayer/server';
+import { DomainError } from '@multiplayer/domain';
 import { latestPull, loadMyQuests, verdictOf } from '../lib/my-quests';
 
 const state = vi.hoisted(() => ({ actor: null as null | Record<string, unknown>, app: null as unknown }));
@@ -21,24 +22,26 @@ function pull(number: number, updatedAt: number, status: GauntletPullView['statu
 const quest = (taskId: string, status: string): ClaimedQuest => ({ taskId, title: `Quest ${taskId}`, status, claimedAt: Date.UTC(2026, 11, 9), projectSlug: 'demo', projectName: 'Demo' });
 
 describe('my quests rows', () => {
-  it('shows the pull request GitHub changed last, with its verdict', () => {
+  it('shows the newest pull request, with its verdict, even when an older one was re-checked later', () => {
     expect(latestPull([])).toBeNull();
-    expect(latestPull([pull(3, 100, 'BOUNCED'), pull(4, 200, 'PASSED', 'merged')])).toEqual({
+    expect(latestPull([pull(3, 900, 'BOUNCED'), pull(4, 200, 'PASSED', 'merged')])).toEqual({
       number: 4, htmlUrl: 'https://github.com/o/r/pull/4', state: 'merged', verdict: { label: 'Gauntlet passed', tone: 'success' },
     });
     expect(verdictOf(pull(1, 1, 'BOUNCED'))).toEqual({ label: 'Bounced', tone: 'danger' });
     expect(verdictOf(pull(1, 1, null))).toEqual({ label: 'Gauntlet checking', tone: 'muted' });
   });
 
-  it('marks only the row whose pull requests could not be read', async () => {
+  it('marks only the row whose pull requests could not be read, and drops a quest that turned unreadable', async () => {
     const app = {
-      listClaimedQuests: vi.fn(async () => [quest('tsk_a', 'CLAIMED'), quest('tsk_b', 'IN_REVIEW')]),
+      listClaimedQuests: vi.fn(async () => [quest('tsk_a', 'CLAIMED'), quest('tsk_b', 'IN_REVIEW'), quest('tsk_c', 'CLAIMED')]),
       getQuestGauntlet: vi.fn(async (_slug: string, taskId: string) => {
         if (taskId === 'tsk_b') throw new Error('down');
+        if (taskId === 'tsk_c') throw new DomainError('NOT_FOUND', 'Task not found');
         return { pulls: [pull(7, 5, 'PASSED')] };
       }),
     };
     const rows = await loadMyQuests(app as never, 'usr_a');
+    expect(rows.map((row) => row.taskId)).toEqual(['tsk_a', 'tsk_b']);
     expect(rows.map((row) => row.pull === 'unavailable' ? 'unavailable' : row.pull?.number)).toEqual([7, 'unavailable']);
     expect(app.getQuestGauntlet).toHaveBeenCalledWith('demo', 'tsk_a', 'usr_a');
   });

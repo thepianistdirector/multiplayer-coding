@@ -386,7 +386,7 @@ export async function claimedQuests(ctx: PgContext, userId: string): Promise<Cla
     const result = await tx.query(
       `SELECT t.id, t.title, t.status, (t.claim->>'claimedAt')::bigint AS claimed_at, p.slug, p.name
          FROM tasks t JOIN projects p ON p.id = t.project_id
-        WHERE t.claim->>'userId' = $1 AND t.supersession IS NULL
+        WHERE t.claim->>'userId' = $1 AND (t.supersession IS NULL OR t.supersession = 'null'::jsonb)
         ORDER BY (t.status IN ('DONE', 'CANCELLED')), (t.claim->>'claimedAt')::bigint DESC, t.id
         LIMIT 50`,
       [userId],
