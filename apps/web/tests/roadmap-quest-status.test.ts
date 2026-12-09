@@ -22,7 +22,8 @@ const header: PublishedTaskPlanHeader = {
 const quest = (taskId: string, status: 'READY' | 'CLAIMED' | 'IN_REVIEW' | 'DONE' | 'CANCELLED' | null) =>
   ({ taskId, waveId: 'w1', title: `Quest ${taskId}`, goal: 'Goal.', status });
 
-const html = renderToStaticMarkup(
+// Rendered inside the tests, after React is stubbed as a global for the JSX runtime.
+const render = () => renderToStaticMarkup(
   React.createElement(HumanRoadmap, {
     roadmap: null,
     projectSlug: 'demo',
@@ -31,6 +32,7 @@ const html = renderToStaticMarkup(
 );
 /** The roadmap line for one quest, from its list item to the next. */
 const line = (taskId: string) => {
+  const html = render();
   const start = html.lastIndexOf('<li', html.indexOf(`/p/demo/tasks/${taskId}"`));
   return html.slice(start, html.indexOf('</li>', start));
 };
