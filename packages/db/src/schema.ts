@@ -1347,8 +1347,34 @@ export const gauntletPulls = pgTable(
   ],
 );
 
+export const questRecords = pgTable(
+  'quest_records',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    projectId: text('project_id').notNull(),
+    taskId: text('task_id').notNull(),
+    provider: text('provider').notNull(),
+    providerRepositoryId: text('provider_repository_id').notNull(),
+    pullNumber: integer('pull_number').notNull(),
+    htmlUrl: text('html_url').notNull(),
+    mergedSha: text('merged_sha').notNull(),
+    mergedAt: bigint('merged_at', { mode: 'number' }).notNull(),
+    recordedAt: bigint('recorded_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [
+    unique('quest_records_provider_provider_repository_id_pull_number_key').on(
+      table.provider,
+      table.providerRepositoryId,
+      table.pullNumber,
+    ),
+    index('quest_records_user_idx').on(table.userId, table.recordedAt),
+  ],
+);
+
 export const schema = {
   projectNeeds,
+  questRecords,
   questGauntletSettings,
   gauntletPulls,
   taskQuestions,

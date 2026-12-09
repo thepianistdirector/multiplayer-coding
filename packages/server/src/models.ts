@@ -695,6 +695,7 @@ export interface AppDatabase extends TaskPublicationStore {
   githubRepositoryCandidates: GitHubRepositoryCandidateRecord[];
   repositories: ProjectRepositoryConnection[];
   gauntletPulls: import('./gauntlet.js').GauntletPullRecord[];
+  questRecords: import('./gauntlet.js').QuestRecordRow[];
   questGauntletSettings: import('./gauntlet.js').QuestGauntletSettingsRecord[];
   /** Ended provider sessions and users; an app session is never linked to one (Postgres: external_session_ends). */
   externalSessionEnds: Array<{ provider: 'clerk'; kind: 'session' | 'user'; externalId: string; endedAt: number }>;
@@ -996,6 +997,7 @@ export function emptyDatabase(): AppDatabase {
     githubRepositoryCandidates: [],
     repositories: [],
     gauntletPulls: [],
+    questRecords: [],
     questGauntletSettings: [],
     externalSessionEnds: [],
     users: [],
@@ -1124,6 +1126,7 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     })),
     repositories: partial.repositories ?? base.repositories,
     // Rows written before the re-run request existed (migration 0060 on Postgres) have none.
+    questRecords: partial.questRecords ?? [],
     gauntletPulls: (partial.gauntletPulls ?? []).map((row) => ({
       ...row,
       rerunSeq: row.rerunSeq ?? null,

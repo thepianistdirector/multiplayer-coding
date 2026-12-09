@@ -545,6 +545,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return gate ? reconcileGauntlet(gauntletFile.fileGauntletStore(this), gate, loadConfig().appUrl, limit) : [];
   }
 
+  getPublicQuestRecords(username: string) {
+    return gauntletFile.publicQuestRecords(this, username);
+  }
+
   getQuestGauntlet(projectSlug: string, taskId: string, viewerId: string | null) {
     return gauntletFile.getQuestGauntlet(this, projectSlug, taskId, viewerId);
   }

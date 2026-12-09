@@ -87,6 +87,8 @@ export interface GitHubPullRequest {
   body: string;
   state: 'open' | 'closed';
   merged: boolean;
+  /** When GitHub merged it, as GitHub reports it (ISO 8601), or null. */
+  mergedAt: string | null;
   draft: boolean;
   htmlUrl: string;
   author: GitHubActor | null;
@@ -114,6 +116,8 @@ export interface GitHubCheckRun {
   htmlUrl: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  /** The link the writing App attached to the run. */
+  detailsUrl: string | null;
   /** The GitHub App that owns the run, when GitHub reports it. */
   appId: number | null;
   /** The id the writing App attached to the run. */
@@ -348,6 +352,7 @@ function pullRequest(value: unknown): GitHubPullRequest {
     body: item.body === null ? '' : text(item.body, 'pull request body'),
     state,
     merged: item.merged === true || item.merged_at !== null && item.merged_at !== undefined,
+    mergedAt: nullableText(item.merged_at ?? null, 'pull request merged at'),
     draft: item.draft === true,
     htmlUrl: text(item.html_url, 'pull request html url'),
     author: actor(item.user),
@@ -424,6 +429,7 @@ function checkRun(value: unknown): GitHubCheckRun {
     htmlUrl: nullableText(item.html_url, 'check run html url'),
     startedAt: nullableText(item.started_at, 'check run started at'),
     completedAt: nullableText(item.completed_at, 'check run completed at'),
+    detailsUrl: nullableText(item.details_url ?? null, 'check run details url'),
     appId: checkRunAppId(item.app),
     externalId: typeof item.external_id === 'string' && item.external_id !== '' ? item.external_id : null,
   };

@@ -11,6 +11,7 @@ import {
   type GauntletOutcome,
   type GauntletPullRecord,
   type GauntletStore,
+  type PublicQuestRecord,
   type QuestGauntletView,
 } from '../gauntlet.js';
 import { now } from '../ids.js';
@@ -115,7 +116,15 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
         const result = await tx.query(`SELECT ${READ_COLUMNS} FROM gauntlet_pulls WHERE provider = 'github' AND provider_repository_id = $1 AND head_sha = $2 ORDER BY pull_number`, [providerRepositoryId, headSha]);
         return result.rows.map((row) => mapPull(row as Record<string, unknown>));
       }),
-    savePull: (record, { holder, clearRerunUpTo = null } = {}) =>
+    linkedUser: (providerUserId) =>
+      service(async (tx) => {
+        const result = await tx.query<{ user_id: string }>(
+          "SELECT user_id FROM source_control_identities WHERE provider = 'github' AND provider_user_id = $1",
+          [providerUserId],
+        );
+        return result.rows[0]?.user_id ?? null;
+      }),
+    savePull: (record, { holder, clearRerunUpTo = null, questRecord = null } = {}) =>
       service(async (tx) => {
         const result = await tx.query(
           `INSERT INTO gauntlet_pulls (${PULL_COLUMNS}, evaluated_seq, rerun_attempt_seq, rerun_attempt_base)
@@ -174,7 +183,28 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
           ],
         );
         // No row means another worker holds the pull request now: nothing was written.
-        return (result.rowCount ?? 0) > 0;
+        if ((result.rowCount ?? 0) === 0) return false;
+        if (questRecord) {
+          // Same transaction as the verdict; append-only, one per pull request.
+          await tx.query(
+            `INSERT INTO quest_records (id, user_id, project_id, task_id, provider, provider_repository_id, pull_number, html_url, merged_sha, merged_at, recorded_at)
+             VALUES ($1,$2,$3,$4,'github',$5,$6,$7,$8,$9,$10)
+             ON CONFLICT (provider, provider_repository_id, pull_number) DO NOTHING`,
+            [
+              questRecord.id,
+              questRecord.userId,
+              questRecord.projectId,
+              questRecord.taskId,
+              questRecord.providerRepositoryId,
+              questRecord.pullNumber,
+              questRecord.htmlUrl,
+              questRecord.mergedSha,
+              questRecord.mergedAt,
+              questRecord.recordedAt,
+            ],
+          );
+        }
+        return true;
       }),
     requestPull: (stub, at, rerun) =>
       service(async (tx) => {
@@ -307,5 +337,22 @@ export async function setQuestGauntletSettings(
       );
     }
     return readView(tx, task.id, true);
+  });
+}
+
+/** Read through a definer function that applies the public filter for every viewer. */
+export async function publicQuestRecords(ctx: PgContext, username: string): Promise<PublicQuestRecord[]> {
+  return withActor(ctx.pool, null, async (tx) => {
+    const result = await tx.query('SELECT * FROM public_quest_records($1)', [username]);
+    return result.rows.map((row: Record<string, unknown>) => ({
+      taskId: String(row.task_id),
+      questTitle: String(row.quest_title),
+      projectSlug: String(row.project_slug),
+      projectName: String(row.project_name),
+      pullNumber: Number(row.pull_number),
+      htmlUrl: String(row.html_url),
+      mergedAt: Number(row.merged_at),
+      recordedAt: Number(row.recorded_at),
+    }));
   });
 }

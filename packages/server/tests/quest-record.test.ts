@@ -1,0 +1,216 @@
+import { createHmac } from 'node:crypto';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { TaskRevisionFields } from '@multiplayer/domain';
+import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFactsInput } from '@multiplayer/github';
+import { defaultAdapters, MultiplayerApp } from '../src/app.js';
+import { questIdFromDetailsUrl } from '../src/gauntlet.js';
+import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
+import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+
+const SECRET = 'whsec';
+const SLUG = 'record-quests';
+const REPO = '4343';
+const HEAD = 'a'.repeat(40);
+const T0 = 1_800_000_000_000;
+
+const fields: TaskRevisionFields = {
+  title: 'Record quest',
+  goal: 'Ship the parser fix',
+  body: 'Saved fixture instructions',
+  acceptanceCriteria: ['Parser accepts the sample'],
+  repositoryId: null,
+  baseSha: null,
+  allowedPaths: ['src/**'],
+  prohibitedPaths: [],
+  requiredCommands: [],
+  networkPolicy: 'none',
+  secretScope: [],
+  maxExecutionPermissions: [],
+  expectedArtifactType: null,
+};
+
+const sign = (body: string) => `sha256=${createHmac('sha256', SECRET).update(body).digest('hex')}`;
+let deliveries = 0;
+
+describe('Record v1: a merged quest pull request on the public profile', () => {
+  let app: TestApp;
+  let gate: MockPullRequestGate;
+  let projectId: string;
+  let taskId: string;
+  let clock: number;
+
+  async function deliver(payload: Record<string, unknown>) {
+    const body = JSON.stringify({ ...payload, repository: { id: Number(REPO) } });
+    return app.applyGitHubWebhook(sign(body), 'pull_request', body, `rec_${++deliveries}`);
+  }
+
+  function pull(overrides: Partial<PullRequestFactsInput> = {}): PullRequestFactsInput {
+    return {
+      providerRepositoryId: REPO,
+      number: 7,
+      title: 'Fix the parser',
+      body: 'Small fix.',
+      htmlUrl: 'https://github.com/fixture/project/pull/7',
+      state: 'open',
+      draft: false,
+      headRef: `quest/${taskId}`,
+      headSha: HEAD,
+      author: { providerUserId: '700', login: 'member-gh' },
+      files: [{ path: 'src/parser.ts', previousPath: null, additions: 20, deletions: 4 }],
+      filesTruncated: false,
+      checks: [{ name: 'test', status: 'completed', conclusion: 'success' }],
+      ...overrides,
+    };
+  }
+
+  const event = (facts: PullRequestFactsInput, action: string, merged = false) => ({
+    action,
+    number: facts.number,
+    pull_request: { number: facts.number, body: facts.body, merged, head: { ref: facts.headRef, sha: facts.headSha } },
+  });
+
+  /** Opens the pull request (a passing check is written at `clock`), then merges it at `mergedAt`. */
+  async function passThenMerge(mergedAt: number, facts = pull()) {
+    gate.putPullRequest(facts);
+    const opened = await deliver(event(facts, 'opened'));
+    expect(opened.gauntlet).toEqual([{ pullNumber: facts.number, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    return close(facts, mergedAt);
+  }
+
+  async function close(facts: PullRequestFactsInput, mergedAt: number | null) {
+    gate.putPullRequest({ ...facts, state: mergedAt === null ? 'closed' : 'merged', mergedAt });
+    return deliver(event(facts, 'closed', mergedAt !== null));
+  }
+
+  async function records() {
+    return app.getPublicQuestRecords('member');
+  }
+
+  async function owner(sql: string, params: unknown[]) {
+    await ownerTestPool()!.query(sql, params);
+  }
+
+  beforeEach(async () => {
+    clock = T0;
+    gate = createMockPullRequestGate();
+    gate.clock = () => clock;
+    app = await createTestApp({ adapters: { ...defaultAdapters(), github: createGitHubAdapter({ webhookSecret: SECRET }), pullRequestGate: gate } });
+    await app.createSeedUser({ id: 'owner', email: 'owner@local.test', username: 'owner', displayName: 'Owner', password: 'password123' });
+    await app.createSeedUser({ id: 'member', email: 'member@local.test', username: 'member', displayName: 'Mia Member', password: 'password123' });
+    const project = await app.createSeedProject('owner', { name: 'Record quests', slug: SLUG, tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
+    projectId = project.id;
+    await app.joinCommunity('member', projectId);
+    const task = await app.createTask('owner', projectId, fields);
+    await preparePublicationReadFixture(app, { id: projectId }, [task]);
+    taskId = task.id;
+    // Published through review, like a real quest: submit, review, vote, approve.
+    const proposal = await app.createProposal('owner', projectId, 'Record plan', 'Synthetic planned work');
+    const plan = await app.submitTaskPublication('owner', projectId, { proposalId: proposal.id, optionKey: 'yes', taskIds: [taskId], waves: [{ id: 'w1', name: 'Wave 1', taskIds: [taskId] }] });
+    await app.reviewTaskPublication('owner', plan.id);
+    await app.openVote('owner', proposal.id);
+    await app.decideProposal('owner', proposal.id, true, 'yes');
+    await app.claimTask('member', taskId, 'On it');
+    const identity = { id: 'sci_member', userId: 'member', provider: 'github' as const, providerUserId: '700', providerNodeId: 'U_700', login: 'member-gh', createdAt: 1, refreshedAt: 1 };
+    if (app instanceof MultiplayerApp) {
+      app.db.sourceControlIdentities.push(identity);
+      for (const row of app.db.repositories) row.providerRepositoryId = REPO;
+    } else {
+      await owner(
+        'INSERT INTO source_control_identities (id, user_id, provider, provider_user_id, provider_node_id, login, created_at, refreshed_at) VALUES ($1,$2,$3,$4,$5,$6,1,1)',
+        [identity.id, 'member', 'github', '700', identity.providerNodeId, identity.login],
+      );
+      await owner('UPDATE repositories SET provider_repository_id = $1', [REPO]);
+    }
+  });
+
+  it('records a merge whose passing check completed before it, for the linked author, shown to every viewer', async () => {
+    const result = await passThenMerge(T0 + 1000);
+    expect(result.gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published).toHaveLength(1);
+    expect(await records()).toEqual([
+      expect.objectContaining({ taskId, questTitle: 'Record quest', projectSlug: SLUG, projectName: 'Record quests', pullNumber: 7, htmlUrl: 'https://github.com/fixture/project/pull/7', mergedAt: T0 + 1000 }),
+    ]);
+    expect(await app.getPublicQuestRecords('owner')).toEqual([]);
+    expect(await app.getPublicQuestRecords('nobody')).toEqual([]);
+  });
+
+  it('records nothing for a pull request closed without merging', async () => {
+    gate.putPullRequest(pull());
+    await deliver(event(pull(), 'opened'));
+    await close(pull(), null);
+    expect(await records()).toEqual([]);
+  });
+
+  it('records nothing when the passing check completed in the same second as the merge', async () => {
+    await passThenMerge(T0);
+    expect(await records()).toEqual([]);
+  });
+
+  it('records nothing when GitHub shows the run updated to failure before the merge, though the local save was lost', async () => {
+    gate.putPullRequest(pull());
+    await deliver(event(pull(), 'opened'));
+    const passed = gate.published[0]!;
+    // A later write reached GitHub on the same run, but its worker never saved it.
+    clock = T0 + 500;
+    await gate.publishCheck({ installationId: 1, fullName: 'fixture/project', providerRepositoryId: REPO }, { ...passed, existingCheckRunId: passed.checkRunId, conclusion: 'failure' });
+    clock = T0 + 2000;
+    await close(pull(), T0 + 1000);
+    expect(await records()).toEqual([]);
+  });
+
+  it('never writes to GitHub after a merge, even for a row left PENDING, and records only what GitHub shows', async () => {
+    gate.putPullRequest(pull());
+    await deliver(event(pull(), 'opened'));
+    // The pass reached GitHub; the row was left PENDING (as after a lost answer).
+    if (app instanceof MultiplayerApp) app.db.gauntletPulls[0]!.publishState = 'PENDING';
+    else await owner("UPDATE gauntlet_pulls SET publish_state = 'PENDING', check_run_id = NULL, check_run_sha = NULL, published_at = NULL", []);
+    const writes = gate.published.length;
+    await close(pull(), T0 + 1000);
+    expect(gate.published).toHaveLength(writes);
+    expect(await records()).toHaveLength(1);
+  });
+
+  it('records nothing for a merged pull request GitHub shows no run of ours on, and writes none', async () => {
+    const facts = pull({ number: 8, htmlUrl: 'https://github.com/fixture/project/pull/8' });
+    gate.putPullRequest({ ...facts, state: 'merged', mergedAt: T0 + 1000 });
+    await deliver(event(facts, 'closed', true));
+    expect(gate.published).toHaveLength(0);
+    expect(await records()).toEqual([]);
+  });
+
+  it('records nothing for a quest link added after the merge', async () => {
+    const unlinked = pull({ headRef: 'feature/parser', body: 'No quest yet' });
+    gate.putPullRequest(unlinked);
+    await deliver(event(unlinked, 'opened'));
+    expect(gate.published).toHaveLength(0);
+    await close(unlinked, T0 + 1000);
+    const edited = { ...unlinked, body: `Quest: https://tanduna.test/projects/${SLUG}/tasks/${taskId}`, state: 'merged' as const, mergedAt: T0 + 1000 };
+    gate.putPullRequest(edited);
+    await deliver(event(edited, 'edited', true));
+    expect(gate.published).toHaveLength(0);
+    expect(await records()).toEqual([]);
+  });
+
+  it('hides a record, row and count together, once its project is private or its quest is superseded', async () => {
+    await passThenMerge(T0 + 1000);
+    expect(await records()).toHaveLength(1);
+    if (app instanceof MultiplayerApp) app.db.projects.find((row) => row.id === projectId)!.visibility = 'PRIVATE';
+    else await owner("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [projectId]);
+    expect(await records()).toEqual([]);
+    if (app instanceof MultiplayerApp) app.db.projects.find((row) => row.id === projectId)!.visibility = 'PUBLIC';
+    else await owner("UPDATE projects SET visibility = 'PUBLIC' WHERE id = $1", [projectId]);
+    expect(await records()).toHaveLength(1);
+    const supersession = { supersededByTaskId: 'tsk_replacement000', reason: 'Re-planned' };
+    if (app instanceof MultiplayerApp) app.db.tasks.find((row) => row.id === taskId)!.supersession = supersession as never;
+    else await owner('UPDATE tasks SET supersession = $2::jsonb WHERE id = $1', [taskId, JSON.stringify(supersession)]);
+    expect(await records()).toEqual([]);
+  });
+
+  it('reads the quest only from a details link this app wrote', () => {
+    expect(questIdFromDetailsUrl('https://tanduna.com/projects/p/tasks/tsk_abcdef12', 'https://tanduna.com/')).toBe('tsk_abcdef12');
+    expect(questIdFromDetailsUrl('https://evil.test/projects/p/tasks/tsk_abcdef12', 'https://tanduna.com')).toBeNull();
+    expect(questIdFromDetailsUrl('https://tanduna.com/projects/p/tasks/tsk_abcdef12?x=1', 'https://tanduna.com')).toBeNull();
+    expect(questIdFromDetailsUrl(null, 'https://tanduna.com')).toBeNull();
+  });
+
+});
