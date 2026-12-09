@@ -204,6 +204,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
               questRecord.recordedAt,
             ],
           );
+          // The insert's trigger (0072) closes the quest in this transaction; a replay inserts nothing.
         }
         return true;
       }),

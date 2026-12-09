@@ -15,6 +15,7 @@ import {
 import { now } from './ids.js';
 import { publicationEntry } from './task-publications.js';
 import { requireNotSuperseded } from './task-supersession.js';
+import { QUEST_DONE_FROM } from './models.js';
 
 /**
  * The file fixture runs in one process, so leases live in memory beside the database and are not
@@ -84,6 +85,9 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
         !db.questRecords.some((item) => item.provider === questRecord.provider && item.providerRepositoryId === questRecord.providerRepositoryId && item.pullNumber === questRecord.pullNumber)
       ) {
         db.questRecords.push(structuredClone(questRecord));
+        // The Record closes its quest (TD-306); a superseded or closed quest is never changed.
+        const task = db.tasks.find((item) => item.id === questRecord.taskId && item.projectId === questRecord.projectId);
+        if (task && !task.supersession && QUEST_DONE_FROM.has(task.status)) task.status = 'DONE';
       }
       const index = db.gauntletPulls.findIndex((item) => item.provider === record.provider && item.providerRepositoryId === record.providerRepositoryId && item.pullNumber === record.pullNumber);
       const copy = structuredClone(record);
