@@ -222,6 +222,6 @@ export function TaskPublicationPlanView({ plan, optionLabel, projectSlug }: { pl
         planning={planning?.get(task.taskId) ?? null}
       />
     ))}</section>)}
-    <details className="text-sm"><summary className="cursor-pointer">Plan record</summary><p className="mt-2">This hash identifies the exact quest set that was reviewed:</p><code className="block break-all text-xs">{plan.request.snapshotHash}</code></details>
+    <details className="text-sm"><summary className="cursor-pointer">Plan record</summary><p className="mt-2">This hash identifies the exact quest set that was reviewed:</p><code className="block break-all text-[12px]">{plan.request.snapshotHash}</code></details>
   </section>;
 }

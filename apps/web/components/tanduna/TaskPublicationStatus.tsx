@@ -90,7 +90,7 @@ export function TaskPublicationStatus({
         <details>
           <summary className="cursor-pointer">Review record</summary>
           <div className="mt-2 space-y-1">
-            <code className="block break-all text-xs">{publication.snapshotHash}</code>
+            <code className="block break-all text-[12px]">{publication.snapshotHash}</code>
             {publication.roadmapPosition !== null ? <p>Roadmap position: {publication.roadmapPosition}</p> : null}
             {deps > 0 ? <p className="break-all">Depends on: {publication.dependsOnTaskIds.join(', ')}</p> : null}
           </div>

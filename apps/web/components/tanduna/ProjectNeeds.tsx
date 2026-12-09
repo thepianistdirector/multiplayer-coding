@@ -21,7 +21,7 @@ import { Seg } from './LocationBar';
 function SavedNeed({ need }: { need: ProjectNeedView }) {
   return (
     <div className="min-w-0 [overflow-wrap:anywhere]">
-      <p className="text-xs text-[var(--text-muted)]">
+      <p className="text-[12px] text-[var(--text-muted)]">
         {needLabel(need.content.kind)} · {needLabel(need.status)} · Revision {need.revision}
       </p>
       <p className="mt-2 whitespace-pre-wrap">{need.content.summary}</p>
@@ -351,7 +351,7 @@ function NeedEditor({
             aria-describedby="need-summary-help"
           />
         </div>
-        <p id="need-summary-help" className="-mt-3 text-xs text-[var(--text-muted)]">
+        <p id="need-summary-help" className="-mt-3 text-[12px] text-[var(--text-muted)]">
           1–500 characters. Describe the work and its purpose.
         </p>
         <div className="grid gap-2 text-sm">
@@ -366,7 +366,7 @@ function NeedEditor({
             aria-describedby="need-skills-help"
           />
         </div>
-        <p id="need-skills-help" className="-mt-3 text-xs text-[var(--text-muted)]">
+        <p id="need-skills-help" className="-mt-3 text-[12px] text-[var(--text-muted)]">
           Optional. One skill per line. Up to 12 skills, 60 characters each.
         </p>
         <div className="grid gap-2 text-sm">
@@ -380,7 +380,7 @@ function NeedEditor({
             aria-describedby="need-destination-help"
           />
         </div>
-        <p id="need-destination-help" className="-mt-3 text-xs text-[var(--text-muted)]">
+        <p id="need-destination-help" className="-mt-3 text-[12px] text-[var(--text-muted)]">
           Paste this project’s quest, proposal or conversation link. Leave empty for the project
           itself.
         </p>

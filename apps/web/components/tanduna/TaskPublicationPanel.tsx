@@ -342,7 +342,7 @@ export function TaskPublicationPanel({
                 ))}
               </ol>
               <p>Snapshot hash identifies this frozen quest set:</p>
-              <code className="block break-all text-xs">{publication.request.snapshotHash}</code>
+              <code className="block break-all text-[12px]">{publication.request.snapshotHash}</code>
               {publication.review.evidence ? (
                 <p className="break-all">
                   {publication.review.evidence.kind === 'maintainer_agent' ? <>Review source: the submitting maintainer&apos;s own agent, not observed or verified by Tanduna · Model, as reported: {publication.review.evidence.model}</> : publication.review.evidence.source === 'codex_cli' ? <>Review source: Codex CLI · Requested model: {publication.review.evidence.requestedModel ?? 'Not recorded'} · Requested effort: {publication.review.evidence.requestedEffort ?? 'Not recorded'} · Requested service tier: {publication.review.evidence.requestedServiceTier ?? 'Not recorded'} · Observed model: {publication.review.evidence.observedModel ?? 'Not reported by the CLI'} · Run: {publication.review.evidence.runId} · CLI version: {publication.review.evidence.cliVersion}</> : publication.review.evidence.source === 'anthropic_messages' ? <>Review source: Claude API · Requested model: {publication.review.evidence.requestedModel} · Served by: {publication.review.evidence.model} · Requested effort: {publication.review.evidence.requestedEffort} · Response: {publication.review.evidence.responseId}</> : <>Evidence: {publication.review.evidence.kind} · Model: {publication.review.evidence.model} · Response: {publication.review.evidence.responseId}</>}

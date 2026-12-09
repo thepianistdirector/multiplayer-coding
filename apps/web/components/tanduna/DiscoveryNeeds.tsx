@@ -27,7 +27,7 @@ export function DiscoveryNeeds({
       <ul className="mt-3 grid min-w-0 gap-4">
         {needs.map((need) => (
           <li key={need.id} className="min-w-0 text-sm">
-            <p className="text-xs text-[var(--text-muted)]">{needLabel(need.content.kind)}</p>
+            <p className="text-[12px] text-[var(--text-muted)]">{needLabel(need.content.kind)}</p>
             <p className="mt-1">
               {need.destinationAvailable && need.destinationUrl ? (
                 <Link className="underline underline-offset-4" href={need.destinationUrl}>
@@ -38,7 +38,7 @@ export function DiscoveryNeeds({
               )}
             </p>
             {need.content.skills.length ? (
-              <p className="mt-1 text-xs text-[var(--text-muted)]">
+              <p className="mt-1 text-[12px] text-[var(--text-muted)]">
                 {need.content.skills.join(' · ')}
               </p>
             ) : null}
