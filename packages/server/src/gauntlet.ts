@@ -345,20 +345,107 @@ const STATUS_WORD: Record<GauntletCheck['status'], string> = { pass: 'pass', fai
 
 /** A Markdown code span that shows `text` literally: its delimiter is longer than any backtick run inside. */
 function codeSpan(text: string): string {
-  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  // A loop, not Math.max(...runs): text written by people can hold more backtick runs than a call takes arguments.
+  let longest = 0;
+  for (const run of text.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
   const fence = '`'.repeat(longest + 1);
   const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
   return `${fence}${pad}${text}${pad}${fence}`;
 }
 
+/** GitHub refuses a check run whose output summary is longer than this many characters. */
+export const GITHUB_SUMMARY_LIMIT = 65_535;
+/** Each detail (a path, a check name, a justification line) is cut to this length when the summary would not fit. */
+const SHORT_DETAIL = 200;
+
+/**
+ * What a contributor does about a failing check, or a size warning, from the check text alone (TD-305).
+ * The domain's summaries are matched by their fixed wording only (whole text, or the fixed start or end
+ * around a holder's name or a budget reason, which can say anything); a summary this table does not know
+ * gets its key's general fix, so a failing check never goes out without one. Fixes never repeat names.
+ */
+export function gauntletFix(
+  check: GauntletCheck,
+  verdict: Pick<GauntletVerdict, 'changedLines' | 'budget'>,
+  questUrl: string | null,
+  detailsShown = true,
+): string | null {
+  const origin = questUrl ? new URL(questUrl).origin : null;
+  const page = (path: string, label: string) => (origin ? `${label} (${origin}${path})` : `${label} (${path} on Tanduna)`);
+  const quests = origin ? `${origin}/quests` : '/quests on Tanduna';
+  const questPage = questUrl ? `the quest page, ${questUrl}` : 'the quest page on Tanduna';
+  const text = check.summary;
+  // The count leads the summary ("2 paths are…", "1 CI check fails."); details may be capped, so they are not counted.
+  const count = Number(/^(\d+) /.exec(text)?.[1] ?? check.details.length);
+  const capped = count > MAX_SHOWN_DETAILS;
+  if (check.status === 'warn' && check.key === 'size') {
+    if (text.startsWith('Too many files changed to count in full')) return 'Split the pull request into smaller ones so every changed file can be counted.';
+    const over = Math.max(0, verdict.changedLines - verdict.budget);
+    return text.endsWith(' Size justification: present.')
+      ? `Not a bounce. To meet the budget, cut about ${over} lines; otherwise the reviewer reads your size justification.`
+      : `Not a bounce. To meet the budget, cut about ${over} lines; otherwise explain the size under a "## Size justification" heading in the description.`;
+  }
+  if (check.status !== 'fail') return null;
+  switch (check.key) {
+    case 'link':
+      if (text === 'The branch and description name different quests. Keep one.')
+        return 'Keep exactly one quest ID across the branch name and every "Quest:" line in the description.';
+      if (text === 'The named quest does not exist or is not public.')
+        return `Check the quest ID below against the quest's page; only published quests of public projects count. Open quests: ${quests}.`;
+      if (text === 'This quest is not linked to this repository.')
+        return "Open the pull request against the repository named in the quest's work brief. If the brief names none, ask a maintainer to connect the quest to this repository.";
+      if (text === 'The quest is closed.') return `This quest takes no more pull requests. Pick an open quest: ${quests}.`;
+      if (text === 'The quest is not published yet.') return 'Wait until a maintainer publishes the quest, then push again.';
+      return `Push to a branch named quest/<quest ID> (a suffix such as quest/<quest ID>-short-name is fine) or add a "Quest: <quest link>" line to the description. Open quests: ${quests}.`;
+    case 'claim':
+      if (text.endsWith(' holds the claim but has not linked a GitHub account on Tanduna.'))
+        return `The claim holder links the GitHub account that opened this pull request in ${page('/app/settings/profile', 'Profile settings')}, then pushes again; or opens a new pull request from the account they link.`;
+      if (text.startsWith('The quest is claimed by ') && text.endsWith(', not by this pull request’s author.'))
+        return "Open the pull request from the claim holder's linked GitHub account, or ask the claim holder to release the claim so you can claim the quest yourself.";
+      return `Claim the quest on ${questPage}, then push again.`;
+    case 'fence':
+      if (text === 'Too many files changed to check the fence in full.') return 'Split the pull request into smaller ones so every changed file can be checked.';
+      if (!detailsShown)
+        return `Revert or move to another pull request every change outside the fence (${count === 1 ? '1 path' : `${count} paths`}; the pull request's Files tab shows them). The allowed paths are on ${questPage}.`;
+      return capped
+        ? `Revert or move to another pull request every change outside the fence: ${count} paths, the first ${MAX_SHOWN_DETAILS} listed below. The allowed paths are on ${questPage}.`
+        : `Revert the changes to the ${count === 1 ? 'path' : `${count} paths`} listed below, or move that work to another pull request. The allowed paths are on ${questPage}.`;
+    case 'ci':
+      if (!detailsShown) return `Fix the failing ${count === 1 ? 'check' : `${count} checks`} shown in the pull request's Checks tab and push; the Gauntlet runs again on every push.`;
+      return `Fix the failing ${count === 1 ? 'check' : 'checks'} ${capped ? `(the first ${MAX_SHOWN_DETAILS} are listed below)` : 'listed below'} and push; the Gauntlet runs again on every push.`;
+    case 'size':
+      return null;
+  }
+}
+
+/** The domain lists at most this many paths or check names, then "…and N more". */
+const MAX_SHOWN_DETAILS = 10;
+/** A check's summary is cut to this length when the output would not fit otherwise (a long holder name or reason). */
+const SHORT_SUMMARY = 300;
+
+/**
+ * One line of literal text: names and reasons are written by people, so Markdown, entities and links in them
+ * never render. Text with a link-like part goes in a code span, where GitHub neither links nor decodes.
+ */
+function literal(text: string): string {
+  const line = text.replace(/\s+/g, ' ');
+  if (/:\/\/|www\.|@/i.test(line)) return codeSpan(line);
+  return line.replace(/[\\`*_[\]<>#|~!&]/g, (char) => `\\${char}`);
+}
+
 /** The check run text. Plain Markdown, no markup from the pull request itself. */
 export function gauntletCheckOutput(verdict: GauntletVerdict, questUrl: string | null): { title: string; summary: string; text: string } {
   const failed = verdict.checks.filter((check) => check.status === 'fail').length;
-  const lines = verdict.checks.map((check) => {
-    const details = check.details.map((detail) => `  - ${codeSpan(detail)}`).join('\n');
-    return `- **${KEY_LABEL[check.key]}: ${STATUS_WORD[check.status]}.** ${check.summary}${details ? `\n${details}` : ''}`;
-  });
-  const summary = [
+  const render = (detailLength: number | null) =>
+    verdict.checks.map((check) => {
+      const fix = gauntletFix(check, verdict, questUrl, detailLength !== 0);
+      const cut = (value: string, length: number) => (value.length > length ? `${value.slice(0, length)}…` : value);
+      const shown = detailLength === null ? check.details : check.details.map((detail) => cut(detail, detailLength));
+      const details = detailLength === 0 ? '' : shown.map((detail) => `  - ${codeSpan(detail)}`).join('\n');
+      const summary = literal(detailLength === 0 ? cut(check.summary, SHORT_SUMMARY) : check.summary);
+      return `- **${KEY_LABEL[check.key]}: ${STATUS_WORD[check.status]}.** ${summary}${fix ? ` **Fix:** ${fix}` : ''}${details ? `\n${details}` : ''}`;
+    });
+  const compose = (lines: string[]) => [
     verdict.status === 'BOUNCED' ? `${failed} of ${verdict.checks.length} checks failed. Fix them and push; the Gauntlet runs again on every push.` : verdict.status === 'PENDING' ? 'The quest contract holds. Waiting for this repository’s CI.' : 'The quest contract holds and CI is green. A maintainer reviews it next.',
     ...(verdict.changedLines > verdict.budget
       ? ['', 'Over the size budget does not bounce. The reviewer checks the "## Size justification" section of the description: is the size needed for the quest, or could it be trimmed or split?']
@@ -366,6 +453,11 @@ export function gauntletCheckOutput(verdict: GauntletVerdict, questUrl: string |
     '',
     ...lines,
   ].join('\n');
+  // Full details first; then each detail shortened; then the check lines alone with each summary cut, which always fit:
+  // the fixes are fixed text plus the quest URL.
+  let summary = compose(render(null));
+  if (summary.length > GITHUB_SUMMARY_LIMIT) summary = compose(render(SHORT_DETAIL));
+  if (summary.length > GITHUB_SUMMARY_LIMIT) summary = compose(render(0));
   const text = [
     'The Gauntlet checks the quest contract only: link, claim, path fence, size and the repository’s own CI. It does not judge the solution, never runs code, and never merges.',
     questUrl ? `\nQuest: ${questUrl}` : '',
