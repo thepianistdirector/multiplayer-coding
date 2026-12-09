@@ -4,7 +4,7 @@ import { listPublicQuests } from '../src/pg/task-list-page.js';
 
 // The public quest board reads up to PUBLIC_QUEST_LIMIT open tasks on every /quests and landing
 // render. Selecting whole task rows sent each quest's body, fence and planning evidence from
-// Postgres on every view (on 2026-12-08 that read exhausted the database's network-transfer quota).
+// Postgres on every view (the likely cause of the 2026-12-09 network-transfer quota outage).
 // The read must ask only for what a quest ticket shows; the Postgres suite proves the summaries
 // stay identical (task-list-page.test.ts).
 describe('public quest board read', () => {
