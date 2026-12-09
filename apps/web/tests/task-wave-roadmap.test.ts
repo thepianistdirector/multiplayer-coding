@@ -23,7 +23,7 @@ describe('published wave roadmap recovery',()=>{
   fake.roadmap={roadmap:null,updatedAt:null};
  });
  it('shows first-page empty state and the server-reported cursor reset truthfully',async()=>{
-  const first=renderToStaticMarkup(await PublishedRoadmapPage({params:Promise.resolve({projectSlug:'project'}),searchParams:Promise.resolve({})}));expect(first).toContain('No quest plan has been published yet.');
+  const first=renderToStaticMarkup(await PublishedRoadmapPage({params:Promise.resolve({projectSlug:'project'}),searchParams:Promise.resolve({})}));expect(first).toContain('No quest plan has been published yet.');expect(first.split('No quest plan has been published yet.').length-1).toBe(1);
   fake.list.mockResolvedValue({plans:[],nextCursor:null,reset:true});
   const reset=renderToStaticMarkup(await PublishedRoadmapPage({params:Promise.resolve({projectSlug:'project'}),searchParams:Promise.resolve({cursor:'bad'})}));expect(reset).toContain('Showing the latest published plans.');expect(reset).toContain('Latest plans');
   expect(fake.list).toHaveBeenCalledWith('project',null,{});expect(fake.list).toHaveBeenLastCalledWith('project',null,{cursor:'bad'});expect(fake.page).not.toHaveBeenCalled();

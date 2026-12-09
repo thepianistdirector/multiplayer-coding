@@ -93,7 +93,7 @@ describe('human roadmap', () => {
     expect(partial).toContain('More quests');
     const paged = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w1', name: 'Wave 1', total: 1 }]), quests: [] }] });
     expect(paged).toContain('1 more quest is in the');
-    expect(view({ roadmap: null, projectSlug: 'demo', plans: [] })).toContain('No quests have been published yet.');
+    expect(view({ roadmap: null, projectSlug: 'demo', plans: [] })).toContain('No quest plan has been published yet.');
   });
 
   it('keeps a quest line to its first sentence and at most 200 characters', () => {

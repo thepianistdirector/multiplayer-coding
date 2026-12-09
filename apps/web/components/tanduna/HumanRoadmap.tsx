@@ -244,7 +244,7 @@ export function HumanRoadmap({
             ])}
           </ol>
         ) : (
-          <p className="td-notice">No quests have been published yet.</p>
+          <p className="td-notice">No quest plan has been published yet.</p>
         )}
       </section>
     </div>

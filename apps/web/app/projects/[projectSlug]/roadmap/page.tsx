@@ -112,9 +112,7 @@ export default async function PublishedRoadmapPage({
         </nav>
         <h1 className={roadmapStyles.title}>{project.name} roadmap</h1>
         <HumanRoadmap roadmap={roadmap.roadmap} plans={humanPlans} projectSlug={projectSlug} plansHref={plansHref} />
-        {!showPlans && !result.plans.length ? (
-          <p className="td-notice">No quest plan has been published yet.</p>
-        ) : !showPlans ? (
+        {!showPlans && !result.plans.length ? null : !showPlans ? (
           <p className="border-t border-[var(--border-subtle)] pt-6">
             <Link className="td-link" href={`${base}?plans=1#published-plans`} prefetch={false}>
               Show the published quest plans
