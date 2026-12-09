@@ -10,7 +10,7 @@ Last updated: 2026-12-09 (night).
 
 - **Blocked:** creating Tanduna as its own project on tanduna.com (roadmap, quests and the four images in `docs/assets/project/`, staged on branch `docs/tanduna-roadmap`). The `tanduna-repositories` App can now see `thepianistdirector/multiplayer-coding`, but `tanduna.projects.create` needs a repository choice made in the browser: `tanduna.repositories.candidates` returned none on 2026-12-09.
 - **Why the owner:** a repository choice is confirmed with GitHub in the owner's own browser session, and it expires after a short while.
-- **Action:** open https://tanduna.com/app/projects/new, choose `thepianistdirector/multiplayer-coding`, and either finish the form there (name "Tanduna", slug `tanduna`, public, open source, category tools) or stop after choosing and tell an agent at once: it then creates the project through MCP while the choice is valid and adds the roadmap, quests and images. GitHub does not detect the repository license (`LICENSE` exists but reports no SPDX id); say which license to record, or leave it empty.
+- **Action:** open https://tanduna.com/app/projects/new, choose `thepianistdirector/multiplayer-coding`, and either finish the form there (name "Tanduna", slug `tanduna`, public, open source, category tools) or stop after choosing and tell an agent at once: it then creates the project through MCP while the choice is valid and adds the roadmap, quests and images. `LICENSE` holds the MIT text ("Copyright (c) 2026 MULTIPLAYER Contributors") but GitHub reports no SPDX id for it; the agent records `MIT` unless you say otherwise.
 
 ### 1. Prove the production Gauntlet on a real pull request
 
