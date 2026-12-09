@@ -1417,25 +1417,30 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.task_publications.create_correction',
       title: 'Copy a plan whose review requested changes into a new editable draft',
-      description: 'For a submitted plan whose review requested changes: creates a new poll and a saved draft holding editable copies of every quest, in the same order, waves and dependencies, with their planning requirements. The original submission and its quests stay frozen and private; do not recreate quests by hand. Fix the copies (tanduna.tasks.update, tanduna.tasks.set_requirements), then tanduna.task_plans.save_draft and submit_draft on the returned proposalId. Reusing the same requestKey returns the same draft instead of a second copy. Obtain the user\'s agreement before calling.',
+      description: 'For a submitted plan whose review requested changes: creates a new poll and a saved draft holding editable copies of every quest, in the same order, waves and dependencies, with their planning requirements. The original submission and its quests stay frozen and private; do not recreate quests by hand. Pass reviewStartedAt from the review you read with tanduna.task_publications.get, so the copy is bound to that review. The returned draft is already saved: fix the copies (tanduna.tasks.update, tanduna.tasks.set_requirements), then tanduna.task_plans.submit_draft on the returned proposalId; call save_draft only to change waves or dependencies, without the server-owned correctionSource. Reusing the same requestKey returns the same draft instead of a second copy. Obtain the user\'s agreement before calling.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         publicationId: stringSchema('Publication ID of the submission whose review requested changes.', 300),
         title: stringSchema('Title of the new poll, for example "Corrected: <old title>".', 200),
+        reviewStartedAt: { type: 'integer', minimum: 0, description: 'review.startedAt of the review you read; a newer review rejects the copy.' },
         requestKey: { type: 'string', minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9_-]+$', description: 'Your own key for this correction (letters, digits, - or _); repeat it to retry safely.' },
-      }, ['projectSlug', 'publicationId', 'title', 'requestKey']),
+      }, ['projectSlug', 'publicationId', 'reviewStartedAt', 'title', 'requestKey']),
       annotations: writeAnnotations({ idempotent: true }),
     },
     mutates: true,
     async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'publicationId', 'title', 'requestKey']);
+      const input = record(value); exactKeys(input, ['projectSlug', 'publicationId', 'reviewStartedAt', 'title', 'requestKey']);
       const slug = text(input.projectSlug, 'projectSlug', 200);
       const requestKey = text(input.requestKey, 'requestKey', 128);
       if (!/^[A-Za-z0-9_-]+$/.test(requestKey)) throw new ToolInputError('requestKey may use only letters, digits, - and _');
-      const source = await app.getTaskPublication(slug, text(input.publicationId, 'publicationId', 300), actorId);
+      const sourcePublicationId = text(input.publicationId, 'publicationId', 300);
+      const saved = await app.getTaskPublicationCorrectionDraft(actorId, slug, { sourcePublicationId, requestKey });
+      if (saved) return { proposalId: saved.proposalId, created: false, draft: saved.draft };
+      const source = await app.getTaskPublication(slug, sourcePublicationId, actorId);
       if (source.review.status !== 'CHANGES_REQUESTED') throw new ToolInputError(`Only a submission whose review requested changes can be corrected; this one is ${source.review.status}.`);
+      if (source.review.startedAt !== input.reviewStartedAt) throw new ToolInputError('The review changed since you read it: read tanduna.task_publications.get again and confirm the new findings with the person.');
       const result = await app.createTaskPublicationCorrectionDraft(actorId, slug, {
-        sourcePublicationId: source.id,
+        sourcePublicationId,
         expected: { requestId: source.request.requestId, snapshotHash: source.request.snapshotHash, reviewAttemptId: source.reviewAttempt?.id ?? null, review: { ...source.review, status: 'CHANGES_REQUESTED' } },
         requestKey,
         title: text(input.title, 'title', 200),

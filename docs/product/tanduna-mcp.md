@@ -1,6 +1,6 @@
 # Tanduna MCP — setup, tools and recovery
 
-Current contract: 47 tools. Clients connect with standard MCP authorization: the endpoint names Tanduna's sign-in service (Clerk) as its authorization server, and Codex or Claude Code register themselves and sign in through the browser with PKCE. MCP does not expose the entire platform.
+Current contract: the tools listed below. Clients connect with standard MCP authorization: the endpoint names Tanduna's sign-in service (Clerk) as its authorization server, and Codex or Claude Code register themselves and sign in through the browser with PKCE. MCP does not expose the entire platform.
 
 Use the [public documentation](https://tanduna.com/docs), [MCP setup guide](https://tanduna.com/guide/connect-through-mcp), [agent index](https://tanduna.com/llms.txt), or [full guide and exact input schemas](https://tanduna.com/llms-full.txt). The public tool reference is generated from the same registry as the endpoint. Obtain the connected endpoint’s `tools/list` before relying on a tool name or schema.
 
@@ -53,7 +53,7 @@ Public and private projects are free during beta; public projects created during
 
 Every JSON-RPC `POST` requires a bearer actor verified from a Clerk OAuth access token (see Setup). The route passes that actor's Tanduna user ID to the existing `AppContract`; project visibility and mutation capabilities remain enforced by the same application boundary used by the web product. Browser cookies, GitHub provider tokens, Codex credentials, and user IDs supplied in tool arguments are not accepted as MCP identity. Unsupported `GET` and `DELETE` requests return `405` without opening a session.
 
-The current inventory contains 47 tools. The rendered/Markdown reference derives their exact input schemas from the endpoint registry; the table below summarizes their roles:
+The rendered/Markdown reference derives their exact input schemas from the endpoint registry; the table below summarizes their roles:
 
 | Tool | Behavior |
 | --- | --- |

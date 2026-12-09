@@ -39,7 +39,10 @@ describe('tanduna.task_publications.create_correction', () => {
     const { app, publication } = await fixture();
     const before = await app.getTaskPublication(slug, publication.id, 'owner');
     const { call, saveApp } = transport(app);
-    const args = { projectSlug: slug, publicationId: publication.id, title: 'Corrected poll', requestKey: 'ceo-fix-1' };
+    const args = { projectSlug: slug, publicationId: publication.id, reviewStartedAt: publication.review.startedAt, title: 'Corrected poll', requestKey: 'ceo-fix-1' };
+    const stale = await transport(app).call({ ...args, reviewStartedAt: 0 });
+    expect(stale.isError).toBe(true);
+    expect(stale.content[0].text).toContain('review changed');
     const first = await call(args);
     expect(first.isError).toBe(false);
     const { proposalId, created, draft } = first.structuredContent;
@@ -51,7 +54,7 @@ describe('tanduna.task_publications.create_correction', () => {
     expect(draft.plan.dependencies).toContainEqual({ taskId: copies[1], dependsOnTaskIds: [copies[0]] });
     expect((await app.getScopedTask(slug, copies[0]!, 'owner')).task.fields.title).toBe('Original quest');
     expect(saveApp).toHaveBeenCalled();
-    const retry = await call(args);
+    const retry = await call({ ...args, reviewStartedAt: 0 }); // a saved draft is found by key before the review is compared
     expect(retry.structuredContent).toMatchObject({ proposalId, created: false });
     expect(await app.getTaskPublication(slug, publication.id, 'owner')).toEqual(before);
   });
@@ -59,14 +62,14 @@ describe('tanduna.task_publications.create_correction', () => {
   it('refuses a plan without requested changes and a non-maintainer, creating nothing', async () => {
     const pending = await fixture(false);
     const owner = transport(pending.app);
-    const refused = await owner.call({ projectSlug: slug, publicationId: pending.publication.id, title: 'Nope', requestKey: 'k1' });
+    const refused = await owner.call({ projectSlug: slug, publicationId: pending.publication.id, reviewStartedAt: 0, title: 'Nope', requestKey: 'k1' });
     expect(refused.isError).toBe(true);
     expect(refused.content[0].text).toContain('requested changes');
     expect(owner.saveApp).not.toHaveBeenCalled();
     const changes = await fixture();
     const member = transport(changes.app, 'member');
-    expect((await member.call({ projectSlug: slug, publicationId: changes.publication.id, title: 'Nope', requestKey: 'k1' })).isError).toBe(true);
-    expect((await member.call({ projectSlug: slug, publicationId: changes.publication.id, title: 'Nope', requestKey: 'bad key' })).isError).toBe(true);
+    expect((await member.call({ projectSlug: slug, publicationId: changes.publication.id, reviewStartedAt: changes.publication.review.startedAt, title: 'Nope', requestKey: 'k1' })).isError).toBe(true);
+    expect((await member.call({ projectSlug: slug, publicationId: changes.publication.id, reviewStartedAt: changes.publication.review.startedAt, title: 'Nope', requestKey: 'bad key' })).isError).toBe(true);
     expect(member.saveApp).not.toHaveBeenCalled();
   });
 });
