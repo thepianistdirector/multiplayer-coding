@@ -42,6 +42,10 @@ export interface PendingUploadRecord {
   byteSize: number;
   /** True when the server may have stored the file although no answer was read. */
   uncertain: boolean;
+  /** Bytes sent once the file was prepared (shrunk before upload); absent until a send starts. */
+  uploadSize?: number;
+  /** SHA-256 (hex) of the bytes sent under this key, so a retry after a page change sends the same bytes or none. */
+  sentDigest?: string;
 }
 
 /** What a person decided about one image: which, in what words, and whether it is a concept reference. */
@@ -145,7 +149,9 @@ export function isPendingUploadRecord(value: unknown): value is PendingUploadRec
     typeof value.byteSize === 'number' &&
     Number.isFinite(value.byteSize) &&
     value.byteSize >= 0 &&
-    typeof value.uncertain === 'boolean'
+    typeof value.uncertain === 'boolean' &&
+    (value.uploadSize === undefined || (typeof value.uploadSize === 'number' && Number.isFinite(value.uploadSize) && value.uploadSize >= 0)) &&
+    (value.sentDigest === undefined || (typeof value.sentDigest === 'string' && /^[0-9a-f]{64}$/.test(value.sentDigest)))
   );
 }
 

@@ -38,3 +38,19 @@ describe('smaller file', () => {
     expect([file.name, file.type, file.size]).toEqual(['cover.webp', 'image/webp', 10]);
   });
 });
+
+describe('remembered pending rows keep what was sent', async () => {
+  const { isPendingUploadRecord } = await import('../lib/project-media-form');
+  const row = { uploadKey: 'k1', fileName: 'cover.png', byteSize: 3_000_000, uncertain: true };
+
+  it('accepts the sent size and SHA-256 digest, and older rows without them', () => {
+    expect(isPendingUploadRecord(row)).toBe(true);
+    expect(isPendingUploadRecord({ ...row, uploadSize: 210_000, sentDigest: 'a'.repeat(64) })).toBe(true);
+  });
+
+  it('refuses a malformed size or digest', () => {
+    expect(isPendingUploadRecord({ ...row, uploadSize: -1 })).toBe(false);
+    expect(isPendingUploadRecord({ ...row, sentDigest: 'not-a-digest' })).toBe(false);
+    expect(isPendingUploadRecord({ ...row, sentDigest: 'A'.repeat(64) })).toBe(false);
+  });
+});

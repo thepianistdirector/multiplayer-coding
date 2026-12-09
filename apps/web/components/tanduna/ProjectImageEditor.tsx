@@ -53,6 +53,8 @@ interface PendingUpload {
   uncertain: boolean;
   /** Bytes actually sent once the file was prepared (shrunk); byteSize stays the chosen file's size for reattaching. */
   uploadSize?: number;
+  /** SHA-256 of those bytes, remembered across a page change with the row. */
+  sentDigest?: string;
 }
 
 /** What the last "Reload uploaded images" request found. */
@@ -66,6 +68,11 @@ const TIME = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-di
 
 const REFERENCE_HELP =
   'Marks a concept reference: a mockup, sketch or inspiration image rather than the project itself. It says nothing about how the image was made.';
+
+async function sha256Hex(file: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
 
 /** Size for limits and display: what is sent once prepared, else the chosen file's size. */
 function sentSize(item: PendingUpload): { byteSize: number } {
@@ -94,6 +101,8 @@ function recordsOf(pending: readonly PendingUpload[]): PendingUploadRecord[] {
     fileName: item.fileName,
     byteSize: item.byteSize,
     uncertain: item.status === 'uploading' ? true : item.uncertain,
+    ...(item.uploadSize === undefined ? {} : { uploadSize: item.uploadSize }),
+    ...(item.sentDigest === undefined ? {} : { sentDigest: item.sentDigest }),
   }));
 }
 
@@ -107,7 +116,9 @@ function recordsEqual(a: readonly PendingUploadRecord[], b: readonly PendingUplo
         left.uploadKey === right.uploadKey &&
         left.fileName === right.fileName &&
         left.byteSize === right.byteSize &&
-        left.uncertain === right.uncertain
+        left.uncertain === right.uncertain &&
+        left.uploadSize === right.uploadSize &&
+        left.sentDigest === right.sentDigest
       );
     })
   );
@@ -236,6 +247,8 @@ export function ProjectImageEditor({
           uploadKey: record.uploadKey,
           fileName: record.fileName,
           byteSize: record.byteSize,
+          ...(record.uploadSize === undefined ? {} : { uploadSize: record.uploadSize }),
+          ...(record.sentDigest === undefined ? {} : { sentDigest: record.sentDigest }),
           file: null,
           previewUrl: null,
           status: 'lost',
@@ -316,11 +329,27 @@ export function ProjectImageEditor({
       if (!file) {
         const typed = item.file.type === sniffed.contentType ? item.file : new File([item.file], item.fileName, { type: sniffed.contentType });
         // Large or oversized images are re-encoded smaller (WebP, at most 1600 px wide); any failure keeps the original.
-        file = await shrinkImageForUpload(typed, sniffed.contentType, item.fileName, decoded);
+        let candidate: File | null = await shrinkImageForUpload(typed, sniffed.contentType, item.fileName, decoded);
+        // A row restored after a page change must send the bytes it sent before, or nothing:
+        // the server refuses different bytes under the same key.
+        if (item.sentDigest && (await sha256Hex(candidate)) !== item.sentDigest) {
+          candidate = candidate !== typed && (await sha256Hex(typed)) === item.sentDigest ? typed : null;
+        }
         if (!active.current) return;
+        if (!candidate) {
+          patchPending(item.uploadKey, {
+            status: 'failed',
+            uncertain: true,
+            error: `${item.fileName} could not be prepared exactly as before. Reload uploaded images to find it; if it is not there, remove this row and add the file again.`,
+          });
+          return;
+        }
+        file = candidate;
         prepared.current.set(item.uploadKey, file);
       }
-      patchPending(item.uploadKey, { status: 'uploading', uploadSize: file.size });
+      const sentDigest = item.sentDigest ?? (await sha256Hex(file));
+      if (!active.current) return;
+      patchPending(item.uploadKey, { status: 'uploading', uploadSize: file.size, sentDigest });
       const form = new FormData();
       form.append(UPLOAD_KEY_FIELD, item.uploadKey);
       form.append('image', file, file.name);
