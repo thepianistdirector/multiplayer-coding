@@ -304,18 +304,26 @@ const STATUS_TITLE: Record<GauntletStatus, string> = {
   PENDING: 'Waiting for CI',
 };
 const KEY_LABEL: Record<GauntletCheck['key'], string> = { link: 'Quest link', claim: 'Claim', fence: 'Fence', size: 'Size', ci: 'CI' };
-const STATUS_WORD: Record<GauntletCheck['status'], string> = { pass: 'pass', fail: 'FAIL', pending: 'waiting', skip: 'skipped', warn: 'over budget' };
+const STATUS_WORD: Record<GauntletCheck['status'], string> = { pass: 'pass', fail: 'FAIL', pending: 'waiting', skip: 'skipped', warn: 'warning' };
+
+/** A Markdown code span that shows `text` literally: its delimiter is longer than any backtick run inside. */
+function codeSpan(text: string): string {
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(longest + 1);
+  const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
 
 /** The check run text. Plain Markdown, no markup from the pull request itself. */
 export function gauntletCheckOutput(verdict: GauntletVerdict, questUrl: string | null): { title: string; summary: string; text: string } {
   const failed = verdict.checks.filter((check) => check.status === 'fail').length;
   const lines = verdict.checks.map((check) => {
-    const details = check.details.map((detail) => `  - \`${detail.replace(/`/g, "'")}\``).join('\n');
+    const details = check.details.map((detail) => `  - ${codeSpan(detail)}`).join('\n');
     return `- **${KEY_LABEL[check.key]}: ${STATUS_WORD[check.status]}.** ${check.summary}${details ? `\n${details}` : ''}`;
   });
   const summary = [
     verdict.status === 'BOUNCED' ? `${failed} of ${verdict.checks.length} checks failed. Fix them and push; the Gauntlet runs again on every push.` : verdict.status === 'PENDING' ? 'The quest contract holds. Waiting for this repository’s CI.' : 'The quest contract holds and CI is green. A maintainer reviews it next.',
-    ...(verdict.checks.some((check) => check.key === 'size' && check.status === 'warn')
+    ...(verdict.changedLines > verdict.budget
       ? ['', 'Over the size budget does not bounce. The reviewer checks the "## Size justification" section of the description: is the size needed for the quest, or could it be trimmed or split?']
       : []),
     '',

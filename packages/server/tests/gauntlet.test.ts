@@ -239,7 +239,7 @@ describe('Gauntlet v0 across storage backends', () => {
     gate.putPullRequest(facts);
     const result = await deliver('pull_request', { ...pullEvent(facts)});
     expect(result.gauntlet[0]).toMatchObject({ status: 'PASSED' });
-    expect(gate.published[0]!.summary).toMatch(/\*\*Size: over budget\.\*\* 24 changed lines; the budget is 20\. Size justification: missing\./);
+    expect(gate.published[0]!.summary).toMatch(/\*\*Size: warning\.\*\* 24 changed lines; the budget is 20\. Size justification: missing\./);
     expect(gate.published[0]!.summary).toContain('The reviewer checks the "## Size justification" section');
 
     expect(await app.setQuestGauntletSettings('owner', SLUG, taskId, null)).toMatchObject({ isDefault: true, budget: 600 });
@@ -532,7 +532,7 @@ describe('Gauntlet v0 across storage backends', () => {
       expect(failedKeys, `PR #${row.number}`).toEqual(row.failed.map((key) => ({ link: 'Quest link', claim: 'Claim', fence: 'Fence', size: 'Size', ci: 'CI' })[key]));
     }
     expect(gate.published.find((run) => run.summary.includes('is claimed by'))!.summary).toContain('claimed by Other, not by this pull request’s author');
-    expect(gate.published.find((run) => run.summary.includes('Size: over budget'))!.summary).toContain('10 changed lines; the budget is 5');
+    expect(gate.published.find((run) => run.summary.includes('Size: warning'))!.summary).toContain('10 changed lines; the budget is 5');
 
     // PR #6: the fix is pushed (same quest, CI green) and the same pull request passes on its new head.
     const fixed = pull({ number: 6, headRef: `quest/${quests.ci}`, headSha: 'c'.repeat(40), files: [] });

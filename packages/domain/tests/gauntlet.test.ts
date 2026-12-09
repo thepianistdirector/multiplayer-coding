@@ -161,6 +161,12 @@ describe('size', () => {
     expect(parseSizeJustification('# Size justification\nnot a section heading level we read')).toBeNull();
     expect(parseSizeJustification(null)).toBeNull();
     expect(parseSizeJustification('Size justification: inline text')).toBeNull();
+    // A heading shown inside fenced code is an example, not the section; ATX needs a space after the hashes.
+    expect(parseSizeJustification('Template:\n```md\n## Size justification\nwhy\n```')).toBeNull();
+    expect(parseSizeJustification('##Size justification\nnot a heading')).toBeNull();
+    expect(parseSizeJustification('  ## Size justification\nIndented heading counts.')).toBe('Indented heading counts.');
+    // A heading inside fenced code within the section does not end it.
+    expect(parseSizeJustification('## Size justification\nWhy:\n~~~\n# not a heading\n~~~\nDone.\n## Testing\nok')).toBe('Why:\n~~~\n# not a heading\n~~~\nDone.');
   });
 
   it('names the budget raised in plan review and its reason', () => {

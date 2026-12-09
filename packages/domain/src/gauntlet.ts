@@ -146,23 +146,38 @@ export function isExcludedFromSize(path: string): boolean {
   return LOCKFILES.has(base) || GENERATED.some((pattern) => pattern.test(path));
 }
 
-const JUSTIFICATION_HEADING = /^#{2,3}[ \t]*size justification[ \t]*#*[ \t]*$/im;
+const JUSTIFICATION_HEADING = /^ {0,3}#{2,3}[ \t]+size justification(?:[ \t]+#*)?[ \t]*$/i;
+const ANY_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 const JUSTIFICATION_LINES = 3;
 
 /**
- * The contributor's `## Size justification` section of the pull request description (level 2 or 3),
- * up to the next heading, with HTML comments (template placeholders) removed. Null when absent or empty.
- * The Gauntlet reports it; it never judges the text.
+ * The contributor's `## Size justification` section of the pull request description (an ATX heading of
+ * level 2 or 3, outside fenced code), up to the next heading outside fenced code, with HTML comments
+ * (template placeholders) removed. Null when absent or empty. The Gauntlet reports it; it never judges it.
  */
 export function parseSizeJustification(body: string | null | undefined): string | null {
   if (!body) return null;
-  const text = body.replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n?/g, '\n');
-  const heading = JUSTIFICATION_HEADING.exec(text);
-  if (!heading) return null;
-  const rest = text.slice(heading.index + heading[0].length);
-  const next = /^#{1,6}\s/m.exec(rest);
-  const section = (next ? rest.slice(0, next.index) : rest).trim();
-  return section === '' ? null : section;
+  const lines = body.replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n?/g, '\n').split('\n');
+  let fence: string | null = null;
+  let section: string[] | null = null;
+  for (const line of lines) {
+    const marker = FENCE.exec(line)?.[1] ?? null;
+    if (fence === null && marker === null) {
+      if (section === null) {
+        if (JUSTIFICATION_HEADING.test(line)) section = [];
+        continue;
+      }
+      if (ANY_HEADING.test(line)) break;
+    } else if (fence === null) {
+      fence = marker;
+    } else if (marker !== null && marker[0] === fence[0] && marker.length >= fence.length && line.trim() === marker) {
+      fence = null;
+    }
+    section?.push(line);
+  }
+  const text = section?.join('\n').trim() ?? '';
+  return text === '' ? null : text;
 }
 
 function justificationDetails(text: string): string[] {
