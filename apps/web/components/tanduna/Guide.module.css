@@ -226,6 +226,8 @@
   gap: 6px;
   margin: 0;
   padding-left: 18px;
+  /* The reset removes markers; the muted ::marker below needs them back. */
+  list-style: disc;
   font-size: 14px;
   line-height: 1.55;
   color: var(--text-body);
@@ -955,6 +957,12 @@
     border: 1px solid var(--border-subtle);
     border-radius: 999px;
     white-space: nowrap;
+  }
+
+  /* A pill marks the current page with its border; the sidebar's left bar curved around the pill's end. */
+  .navLink[aria-current='page'] {
+    border-color: var(--accent-primary);
+    box-shadow: none;
   }
 
   .navFoot {
