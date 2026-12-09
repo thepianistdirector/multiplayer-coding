@@ -267,7 +267,7 @@ describe('ordinary planning task supersession form', () => {
     expect(eligible).not.toContain('hidden=""');
     expect(eligible).toContain('Retry the list below.');
   });
-  it('shows recorded replacement reason actor UTC and preserved unreviewed instructions', () => {
+  it('shows recorded replacement reason actor UTC and preserved original instructions', () => {
     const html = renderToStaticMarkup(
       React.createElement(TaskSupersessionNotice, { slug: 'fixture', supersession: sup }),
     );
@@ -276,7 +276,8 @@ describe('ordinary planning task supersession form', () => {
     expect(html).toContain('Frozen replacement title');
     expect(html).toContain('maintainer-one');
     expect(html).toContain('2026-09-06 01:02:03 UTC');
-    expect(html).toContain('unreviewed');
+    expect(html).toContain('The original instructions remain here as');
+    expect(html).toContain('says whether they were reviewed');
     const project = {
       name: 'Fixture',
       slug: 'fixture',
