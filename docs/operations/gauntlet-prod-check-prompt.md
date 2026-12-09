@@ -6,7 +6,7 @@
 
 Tanduna records both verdicts (`tanduna.tasks.get_gauntlet`). PR #1 is left open for the maintainer to merge. The prompt below stays as the browser route for a repeat check.
 
-To repeat the check, use a new quest: the first one is published and claimed. Steps 1 and 2 are done (the App is installed on the test repository and the project `gauntlet-prod-check` exists). Have the browser agent do step 4 with a new title and stop, then have your coding agent finish and publish the quest through MCP:
+To repeat the check, use a new quest. Step 1 is done (the App is installed on the test repository). The test project `gauntlet-prod-check` was deleted from tanduna.com on 2026-12-09 at the owner's request, so the browser agent starts at step 2 to create it again, does step 4 with a new title and stops, then have your coding agent finish and publish the quest through MCP:
 1. `tanduna.tasks.set_requirements` with the repository (`connectionId` from `tanduna.projects.get`), base branch and full base commit, models, deliverable and testing; then save and submit a plan for it on a new poll (`tanduna.task_plans.save_draft`, `submit_draft`).
 2. `tanduna.task_publications.review_brief`; the agent reviews the plan; `tanduna.task_publications.submit_review`.
 3. If PASSED: `tanduna.proposals.open_vote`, `vote` with `yes`, `decide` with `approved: true` and `approvedOptionKey: "yes"`.
