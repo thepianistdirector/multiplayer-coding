@@ -390,7 +390,9 @@ export function ProjectCreateForm({
       setPendingUploads(records);
       if (!draftLive.current) return;
       draftRef.current = { ...draftRef.current, pendingUploads: records };
-      writeProjectDraft(window.sessionStorage, draftKey, draftRef.current);
+      // A draft that cannot take the new rows (storage full) would restore an upload without the
+      // digest it is about to send; no draft is safer than that one.
+      if (!writeProjectDraft(window.sessionStorage, draftKey, draftRef.current)) clearProjectDraft(window.sessionStorage, draftKey);
     },
     [draftKey],
   );

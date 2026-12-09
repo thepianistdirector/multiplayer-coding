@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { clearProjectDraft, emptyProjectFormValues, readProjectDraft, writeProjectDraft } from '../lib/project-create-form';
 import { SHRINK_MAX_WIDTH, SHRINK_MIN_BYTES, shrinkPlan, smallerFile } from '../lib/image-shrink';
 
 const big = SHRINK_MIN_BYTES + 1;
@@ -70,6 +71,25 @@ describe('upload digest is saved before the request', () => {
 
     const form = read('../components/tanduna/ProjectCreateForm.tsx');
     const callback = form.slice(form.indexOf('const onPendingChange = useCallback('));
-    expect(callback.slice(0, callback.indexOf('[draftKey]'))).toContain('writeProjectDraft(window.sessionStorage, draftKey');
+    const body = callback.slice(0, callback.indexOf('[draftKey]'));
+    expect(body).toContain('if (!writeProjectDraft(window.sessionStorage, draftKey, draftRef.current)) clearProjectDraft(window.sessionStorage, draftKey);');
+  });
+
+  it('says whether the draft was written, so a full storage drops the stale draft', () => {
+    const saved = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (value.includes('sentDigest')) throw new Error('QuotaExceededError');
+        saved.set(key, value);
+      },
+      removeItem: (key: string) => void saved.delete(key),
+    };
+    const draft = { values: emptyProjectFormValues(), slugEdited: false, images: [], repositoryFullName: null, pendingUploads: [] };
+    const row = { uploadKey: 'k1', fileName: 'a.png', byteSize: 10, uncertain: false };
+    expect(writeProjectDraft(storage, 'd', { ...draft, pendingUploads: [row] })).toBe(true);
+    expect(writeProjectDraft(storage, 'd', { ...draft, pendingUploads: [{ ...row, uncertain: true, sentDigest: 'a'.repeat(64) }] })).toBe(false);
+    clearProjectDraft(storage, 'd');
+    expect(readProjectDraft(storage, 'd')).toBeNull();
   });
 });
