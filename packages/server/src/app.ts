@@ -1215,7 +1215,9 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     taskPublications.decideTaskPublication(this, proposal, approved, approvedOptionKey);
     const linked = taskPublications.publicationForProposal(this.db, proposal.id);
     if (linked && proposal.status === (approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED')) return proposal;
-    proposal.status = transitionProposal(proposal.status, decidedStatus(proposal.status, approved, Boolean(linked)));
+    const next = decidedStatus(proposal.status, approved, Boolean(linked));
+    if (next === 'CANCELLED' && proposal.status === 'CANCELLED') return proposal; // a retried decline
+    proposal.status = transitionProposal(proposal.status, next);
     proposal.approvedOptionKey = selected;
     await capturePollAnalytics(this.adapters.analytics, {
       event: 'proposal decided',

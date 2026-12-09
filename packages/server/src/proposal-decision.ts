@@ -19,7 +19,7 @@ export function approvedOptionForDecision(
 }
 
 /**
- * Declining a poll that never reached a vote withdraws it (CANCELLED) rather than recording a
+ * Declining a DRAFT, DISCUSSION or DEFERRED poll withdraws it (CANCELLED) rather than recording a
  * vote outcome. A poll linked to a submitted task plan keeps its own rules.
  */
 export function decidedStatus(
@@ -28,6 +28,6 @@ export function decidedStatus(
   linkedToPlan: boolean,
 ): ProposalStatus {
   if (approved) return 'DECIDED_APPROVED';
-  if (!linkedToPlan && (current === 'DRAFT' || current === 'DISCUSSION' || current === 'DEFERRED')) return 'CANCELLED';
+  if (!linkedToPlan && (current === 'DRAFT' || current === 'DISCUSSION' || current === 'DEFERRED' || current === 'CANCELLED')) return 'CANCELLED';
   return 'DECIDED_REJECTED';
 }

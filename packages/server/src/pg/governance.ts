@@ -663,7 +663,7 @@ export async function decideProposal(
   approved: boolean,
   approvedOptionKey?: string,
 ): Promise<Proposal> {
-  const proposal = await withActor(ctx.pool, userId, async (tx) => {
+  const { proposal, changed } = await withActor(ctx.pool, userId, async (tx) => {
     const proposal = mapProposal(await loadProposalRow(tx, proposalId));
     await requireCapPg(tx, userId, proposal.projectId, 'proposal.decide');
     await tx.query('SELECT id FROM proposals WHERE id = $1 FOR UPDATE', [proposalId]);
@@ -672,13 +672,15 @@ export async function decideProposal(
     const selected = approvedOptionForDecision(approved, approvedOptionKey, options.rows);
     await taskPublications.decideTaskPublication(tx, fresh, approved, approvedOptionKey);
     const linked = Boolean(await taskPublications.publicationForProposal(tx, proposalId));
-    if (fresh.status === (approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED') && linked) return fresh;
-    fresh.status = transitionProposal(fresh.status, decidedStatus(fresh.status, approved, linked));
+    if (fresh.status === (approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED') && linked) return { proposal: fresh, changed: false };
+    const next = decidedStatus(fresh.status, approved, linked);
+    if (next === 'CANCELLED' && fresh.status === 'CANCELLED') return { proposal: fresh, changed: false }; // a retried decline
+    fresh.status = transitionProposal(fresh.status, next);
     fresh.approvedOptionKey = selected;
     await tx.query('UPDATE proposals SET status = $2, approved_option_key = $3 WHERE id = $1', [proposalId, fresh.status, selected]);
-    return fresh;
+    return { proposal: fresh, changed: true };
   });
-  await capturePollAnalytics(ctx.adapters.analytics, {
+  if (changed) await capturePollAnalytics(ctx.adapters.analytics, {
     event: 'proposal decided',
     distinctId: userId,
     properties: {

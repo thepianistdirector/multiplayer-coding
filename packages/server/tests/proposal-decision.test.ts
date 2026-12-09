@@ -59,6 +59,7 @@ describe('ordinary recorded poll decision', () => {
     await expect(app.decideProposal('owner', open.id, true, 'small')).rejects.toMatchObject({ code: 'INVALID_STATE' });
     const withdrawn = await app.decideProposal('owner', open.id, false);
     expect(withdrawn).toMatchObject({ status: 'CANCELLED', approvedOptionKey: null });
+    expect(await app.decideProposal('owner', open.id, false)).toMatchObject({ status: 'CANCELLED' }); // retried decline
     await expect(app.openVote('owner', open.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
   });
 
