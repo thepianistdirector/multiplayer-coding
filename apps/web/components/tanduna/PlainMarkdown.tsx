@@ -8,7 +8,8 @@ import { Tag } from './Tag';
  * paragraphs, with the ordinary inline forms a saved story uses (links, inline
  * code, bold and italic) rendered as real elements. No HTML is ever injected:
  * everything is a React text node or a React element built here. Anything the
- * inline pass does not recognise, including fenced code, stays as written.
+ * inline pass does not recognise stays as written. A closed fence renders as a
+ * code block; an unclosed one stays as written.
  *
  * Image markers are an opt-in for project story callers only. When a caller
  * passes `images`, a paragraph that is exactly one marker for a project's own
@@ -24,7 +25,8 @@ import { Tag } from './Tag';
 type Block =
   | { kind: 'heading'; text: string }
   | { kind: 'list'; items: string[]; ordered?: true }
-  | { kind: 'paragraph'; text: string };
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'code'; text: string };
 
 const BULLET = /^\s*[-*+]\s+(.*)$/;
 const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
@@ -34,8 +36,9 @@ const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
  * bullet lines (`-`, `*`, `+`) or numbered lines (`1.`), and the plain lines
  * between them each become their own block, so a heading followed directly by
  * text, or a sentence introducing a list, render as written. An indented line
- * after a list item continues that item. A block containing a fence stays one
- * paragraph, as written.
+ * after a list item continues that item. A closed fence becomes one code block
+ * holding its lines as written; the lines around it parse as usual. A fence that
+ * never closes stays one paragraph, as written.
  */
 export function parseBlocks(source: string, skipHeading?: string): Block[] {
   const blocks: Block[] = [];
@@ -62,10 +65,29 @@ export function parseBlocks(source: string, skipHeading?: string): Block[] {
   }
   flushChunk();
   for (const chunk of chunks) {
-    if (chunk.includes('```')) {
-      blocks.push({ kind: 'paragraph', text: chunk });
-      continue;
+    const lines = chunk.split('\n');
+    let outside: string[] = [];
+    for (let index = 0; index < lines.length; index += 1) {
+      const opener = /^\s*(`{3,})/.exec(lines[index] ?? '')?.[1]?.length ?? 0;
+      if (opener === 0) {
+        outside.push(lines[index] ?? '');
+        continue;
+      }
+      const close = lines.findIndex((line, at) => at > index && (/^\s*(`{3,})\s*$/.exec(line)?.[1]?.length ?? 0) >= opener);
+      pushLines(outside);
+      outside = [];
+      if (close === -1) {
+        blocks.push({ kind: 'paragraph', text: lines.slice(index).join('\n') });
+        break;
+      }
+      blocks.push({ kind: 'code', text: lines.slice(index + 1, close).join('\n') });
+      index = close;
     }
+    pushLines(outside);
+  }
+  return blocks;
+
+  function pushLines(chunkLines: string[]) {
     let paragraph: string[] = [];
     let list: { items: string[]; ordered: boolean } | null = null;
     const flushParagraph = () => {
@@ -76,7 +98,7 @@ export function parseBlocks(source: string, skipHeading?: string): Block[] {
       if (list) blocks.push(list.ordered ? { kind: 'list', items: list.items, ordered: true } : { kind: 'list', items: list.items });
       list = null;
     };
-    for (const line of chunk.split('\n')) {
+    for (const line of chunkLines) {
       const heading = /^#{1,6}\s+(.+)$/.exec(line);
       if (heading) {
         flushParagraph();
@@ -106,7 +128,6 @@ export function parseBlocks(source: string, skipHeading?: string): Block[] {
     flushParagraph();
     flushList();
   }
-  return blocks;
 }
 
 /** Text of everything except headings, used to detect a description that only repeats the tagline. */
@@ -302,6 +323,12 @@ export function PlainMarkdown({
 }) {
   const nodes: ReactNode[] = parseBlocks(source, skipHeading).map((block, index) => {
     if (block.kind === 'heading') return <h3 key={index}>{renderInline(block.text)}</h3>;
+    if (block.kind === 'code')
+      return (
+        <pre key={index}>
+          <code>{block.text}</code>
+        </pre>
+      );
     if (block.kind === 'list') {
       const items = block.items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item)}</li>);
       return block.ordered ? <ol key={index}>{items}</ol> : <ul key={index}>{items}</ul>;

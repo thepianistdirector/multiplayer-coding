@@ -104,17 +104,32 @@ describe('inline Markdown in saved prose', () => {
     expect(html).toBe('<div class="td-prose"><h3>Scope</h3><ol><li><strong>first</strong> step</li></ol></div>');
   });
 
-  it('keeps a fenced block as written and shows backslash-escaped characters without the backslash', () => {
-    expect(parseBlocks('```\n- not a list\n```')).toEqual([{ kind: 'paragraph', text: '```\n- not a list\n```' }]);
+  it('renders a closed fence as a code block and keeps an unclosed one as written', () => {
+    expect(parseBlocks('```\n- not a list\n```')).toEqual([{ kind: 'code', text: '- not a list' }]);
     expect(parseBlocks('Before\n\n```\nstep\n\n1. Install\n\n```\n\nAfter')).toEqual([
       { kind: 'paragraph', text: 'Before' },
-      { kind: 'paragraph', text: '```\nstep\n\n1. Install\n\n```' },
+      { kind: 'code', text: 'step\n\n1. Install\n' },
       { kind: 'paragraph', text: 'After' },
     ]);
     expect(parseBlocks('````md\n```\n\ninner\n````\n\n## Next')).toEqual([
-      { kind: 'paragraph', text: '````md\n```\n\ninner\n````' },
+      { kind: 'code', text: '```\n\ninner' },
       { kind: 'heading', text: 'Next' },
     ]);
+    // A heading and text written straight against a fence still parse as a heading and text.
+    expect(parseBlocks('## Verify\n```sh\npython -m unittest -v\n```\nThen open the PR.')).toEqual([
+      { kind: 'heading', text: 'Verify' },
+      { kind: 'code', text: 'python -m unittest -v' },
+      { kind: 'paragraph', text: 'Then open the PR.' },
+    ]);
+    expect(parseBlocks('Run\n```sh\nnever closed')).toEqual([
+      { kind: 'paragraph', text: 'Run' },
+      { kind: 'paragraph', text: '```sh\nnever closed' },
+    ]);
+    const html = renderToStaticMarkup(createElement(PlainMarkdown, { source: '```\n<b>x</b> & **y**\n```' }));
+    expect(html).toBe('<div class="td-prose"><pre><code>&lt;b&gt;x&lt;/b&gt; &amp; **y**</code></pre></div>');
+  });
+
+  it('shows backslash-escaped characters without the backslash', () => {
     expect(inline('\\[GH-Q01\\] uses snake\\_case and \\*stars\\*')).toBe('[GH-Q01] uses snake_case and *stars*');
     expect(inline('`keep \\_ in code`')).toContain('keep \\_ in code');
   });
