@@ -63,7 +63,7 @@ export interface PublishedPlanPageDisplay {
   unassignedProgress: ProgressCounts;
   waveProgress: { id: string; name: string; progress: ProgressCounts }[];
   /** editedTitle: the current title when the quest was edited after review, else null. */
-  currentTasks: { taskId: string; status: string | null; editedTitle: string | null }[];
+  currentTasks: { taskId: string; status: string | null; editedTitle: string | null; movedTo: { proposalId: string; title: string } | null }[];
   optionKey: string;
   /** Tasks in the whole publication, not on this page. */
   taskCount: number;
@@ -156,7 +156,7 @@ export function publishedTaskPlanPageDisplay(page: PublishedTaskPlanTaskPage): P
     progress: progressCountsDisplay(page.plan.progress),
     unassignedProgress: progressCountsDisplay(page.plan.unassignedProgress),
     waveProgress: page.plan.waves.map(wave => ({ id: wave.id, name: wave.name, progress: progressCountsDisplay(wave.progress) })),
-    currentTasks: page.currentTasks.map(item => ({ taskId: item.taskId, status: item.status, editedTitle: item.editedTitle })),
+    currentTasks: page.currentTasks.map(item => ({ taskId: item.taskId, status: item.status, editedTitle: item.editedTitle, movedTo: item.movedTo ? { proposalId: item.movedTo.proposalId, title: item.movedTo.title } : null })),
     optionKey: page.plan.optionKey,
     taskCount: page.plan.taskCount,
     snapshotHash: page.display.snapshotHash,

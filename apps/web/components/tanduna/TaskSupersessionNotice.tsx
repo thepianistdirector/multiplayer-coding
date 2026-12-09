@@ -37,8 +37,8 @@ export function TaskSupersessionNotice({
         </time>
       </p>
       <p>
-        This closes planning and excludes new claims. The original instructions remain here,
-        unreviewed.
+        This closes planning and excludes new claims. The original instructions remain here as
+        history; the publication section below says whether they were reviewed.
       </p>
     </section>
   );

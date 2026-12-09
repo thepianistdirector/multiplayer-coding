@@ -287,7 +287,7 @@ describe('current published project progress', () => {
     });
     const historical = await app.getPublishedTaskPlanTaskPage(project.slug, copy.id, null);
     expect(historical.currentTasks).toEqual(
-      original.tasks.map((task) => ({ taskId: task.id, status: null, editedTitle: null })),
+      original.tasks.map((task) => ({ taskId: task.id, status: null, editedTitle: null, movedTo: null })),
     );
     expect(historical.plan.progress).toEqual(empty);
     expect(historical.tasks.map((row) => row.task)).toEqual(copy.request.snapshot.tasks);
@@ -301,8 +301,8 @@ describe('current published project progress', () => {
       null,
     );
     expect(first.currentTasks).toEqual([
-      { taskId: original.tasks[0]!.id, status: null, editedTitle: null },
-      { taskId: original.tasks[1]!.id, status: 'READY', editedTitle: null },
+      { taskId: original.tasks[0]!.id, status: null, editedTitle: null, movedTo: null },
+      { taskId: original.tasks[1]!.id, status: 'READY', editedTitle: null, movedTo: null },
     ]);
   });
   it('requires matching frozen membership even when an entry points to a published plan', async () => {
@@ -315,7 +315,7 @@ describe('current published project progress', () => {
     });
     expect(
       (await app.getPublishedTaskPlanTaskPage(project.slug, one.publication.id, null)).currentTasks,
-    ).toEqual([{ taskId: one.tasks[0]!.id, status: null, editedTitle: null }]);
+    ).toEqual([{ taskId: one.tasks[0]!.id, status: null, editedTitle: null, movedTo: null }]);
   });
   it('confirms exactly one immutable original published scope and keeps its public projection small', async () => {
     expect((await app.getProjectProgress(project.slug, null)).originalBaseline).toBeNull();
@@ -747,7 +747,7 @@ describe('current published project progress', () => {
       expect(page.currentTasks.map((row) => row.taskId)).toEqual(
         page.tasks.map(({ task }) => task.taskId),
       );
-      expect(Object.keys(page.currentTasks[0]!).sort()).toEqual(['editedTitle', 'status', 'taskId']);
+      expect(Object.keys(page.currentTasks[0]!).sort()).toEqual(['editedTitle', 'movedTo', 'status', 'taskId']);
       seen.push(...page.currentTasks);
       cursor = page.page.nextCursor ?? undefined;
     } while (cursor);

@@ -83,12 +83,17 @@ export default async function PublishedRoadmapPage({
   // the reader paged further in the technical list points to that list instead of mixing pages.
   const humanPlans: HumanRoadmapPlan[] = listed.map(({ plan, request, page }) => ({
     header: plan,
-    quests: (request.cursor !== null && !page.page.reset ? [] : page.tasks).map(({ task }) => ({
-      taskId: task.taskId,
-      waveId: 'waveId' in task ? task.waveId : null,
-      title: task.fields.title,
-      goal: task.fields.goal,
-    })),
+    quests: (request.cursor !== null && !page.page.reset ? [] : page.tasks).map(({ task }) => {
+      const current = page.currentTasks.find((item) => item.taskId === task.taskId);
+      return {
+        taskId: task.taskId,
+        waveId: 'waveId' in task ? task.waveId : null,
+        title: task.fields.title,
+        goal: task.fields.goal,
+        editedTitle: current?.editedTitle ?? null,
+        movedTo: current?.movedTo ? { title: current.movedTo.title, href: `/p/${projectSlug}/proposals/${current.movedTo.proposalId}` } : null,
+      };
+    }),
   }));
   const base = `/projects/${projectSlug}/roadmap`;
   const plansHref = `${base}?${new URLSearchParams([...(headerCursor ? [['cursor', headerCursor]] : []), ['plans', '1']]).toString()}`;

@@ -6,7 +6,9 @@ import type { ProjectRoadmap, ProjectRoadmapQuarterStatus, PublishedTaskPlanHead
 export interface HumanRoadmapPlan {
   header: PublishedTaskPlanHeader;
   /** The plan's first task page, in roadmap order; empty when the page shown below is a later one. */
-  quests: { taskId: string; waveId: string | null; title: string; goal: string }[];
+  /** title and goal are the reviewed text; editedTitle is the current title of a quest edited after review,
+   * movedTo the newer plan a superseded quest moved to. */
+  quests: { taskId: string; waveId: string | null; title: string; goal: string; editedTitle?: string | null; movedTo?: { title: string; href: string } | null }[];
 }
 
 const STATUS_LABEL: Record<ProjectRoadmapQuarterStatus, string> = {
@@ -190,9 +192,20 @@ export function HumanRoadmap({
                   {wave.quests.map((quest) => (
                     <li key={quest.taskId} className="min-w-0 break-words">
                       <Link className="td-link" href={`/p/${projectSlug}/tasks/${quest.taskId}`} prefetch={false}>
-                        <InlineCode text={quest.title} />
+                        <InlineCode text={quest.editedTitle ?? quest.title} />
                       </Link>
-                      {quest.goal ? <span className="td-muted"> — <InlineCode text={questLine(quest.goal)} /></span> : null}
+                      {quest.editedTitle != null ? <span className="td-muted"> — Edited after review</span> : null}
+                      {quest.movedTo ? (
+                        <span className="td-muted">
+                          {' '}— Moved to{' '}
+                          <Link className="td-link" href={quest.movedTo.href} prefetch={false}>
+                            <InlineCode text={quest.movedTo.title} />
+                          </Link>
+                        </span>
+                      ) : null}
+                      {quest.editedTitle == null && !quest.movedTo && quest.goal ? (
+                        <span className="td-muted"> — <InlineCode text={questLine(quest.goal)} /></span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

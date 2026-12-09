@@ -104,7 +104,7 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     ...(task.supersession ? [
       '### Planning supersession', '',
-      'Superseded, not completed. The original legacy instructions below remain unreviewed. This planning closure is not proof that execution adapters prevent future execution.', '',
+      'Superseded, not completed. The original instructions below are kept as history; the Publication section says whether they were reviewed. This planning closure is not proof that execution adapters prevent future execution.', '',
       'Replacement plan:', '', fenced(task.supersession.replacementPlanTitle), '',
       'Replacement poll: /p/' + project.slug + '/proposals/' + task.supersession.replacementProposalId, '',
       'Replacement publication: ' + task.supersession.replacementPublicationId, '',

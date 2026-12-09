@@ -145,6 +145,8 @@ export interface FrozenTaskReference {
 /** Live state of one frozen quest. editedTitle is the current title when the quest was edited after review, else null. */
 export interface PublishedPlanCurrentTask extends CurrentPublishedTaskState {
   editedTitle: string | null;
+  /** The poll of the published plan this quest moved to when it was superseded (#129 B), else null. */
+  movedTo: { proposalId: string; title: string } | null;
 }
 export interface PublishedTaskPlanTaskPage {
   /** Live current binding only; null never implies completion of a frozen historical item. */
@@ -354,6 +356,7 @@ export async function getPublishedTaskPlanTaskPage(
         taskId: task.taskId,
         status: live ? progressTaskStatus(live.status) : null,
         editedTitle: live && live.revisionHash !== (await hashTaskRevision(task.fields)) ? live.title : null,
+        movedTo: live?.supersession ? { proposalId: live.supersession.replacementProposalId, title: live.supersession.replacementPlanTitle } : null,
       };
     })),
     plan,

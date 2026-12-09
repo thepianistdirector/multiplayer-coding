@@ -65,7 +65,7 @@ describe('editing the text of a published quest', () => {
   it('edits the text of an unclaimed published quest and keeps the reviewed snapshot', async () => {
     const { task, publication } = await publish();
     const unchanged = await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member');
-    expect(unchanged.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle: null }]);
+    expect(unchanged.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle: null, movedTo: null }]);
     expect((await app.getTaskWorkBrief('edit-quests', task.id, 'member')).markdown).not.toContain('Edited after review');
 
     const updated = await app.updateTask('owner', task.id, textEdit(task.fields), task.revision);
@@ -74,7 +74,7 @@ describe('editing the text of a published quest', () => {
     expect(frozen).toEqual(publication.request);
     expect(frozen.snapshot.tasks[0]!.fields.title).toBe(task.fields.title);
     const page = await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member');
-    expect(page.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle }]);
+    expect(page.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle, movedTo: null }]);
     const brief = await app.getTaskWorkBrief('edit-quests', task.id, 'member');
     expect(brief.markdown).toContain(`Edited after review: the reviewed plan record holds revision hash ${task.revisionHash}; these instructions have revision hash ${updated.revisionHash}`);
 

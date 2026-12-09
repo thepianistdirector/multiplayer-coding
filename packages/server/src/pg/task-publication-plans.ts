@@ -178,7 +178,7 @@ export function getPublishedTaskPlanTaskPage(
     const display = mapDisplay(header.rows[0] as Record<string, unknown>);
     // Only returned frozen task IDs can produce live status metadata. Canonical
     // entry + actual published binding excludes historical/unavailable relations.
-    const live = tasks.length ? await tx.query(`SELECT t.id,t.status,t.title,t.revision_hash
+    const live = tasks.length ? await tx.query(`SELECT t.id,t.status,t.title,t.revision_hash,t.supersession
       FROM tasks t JOIN task_publication_entries e ON e.task_id=t.id AND e.project_id=t.project_id
       JOIN task_publications p ON p.id=e.publication_id AND p.project_id=e.project_id
       WHERE t.project_id=$1 AND p.id=$2 AND e.state='PUBLISHED' AND ${publishedProgressPredicate}
@@ -209,6 +209,9 @@ export function getPublishedTaskPlanTaskPage(
           taskId: task.taskId,
           status: row ? progressTaskStatus(row.status) : null,
           editedTitle: row && String(row.revision_hash) !== (await hashTaskRevision(task.fields)) ? String(row.title) : null,
+          movedTo: row?.supersession
+            ? { proposalId: String(row.supersession.replacementProposalId), title: String(row.supersession.replacementPlanTitle) }
+            : null,
         };
       })),
       plan,

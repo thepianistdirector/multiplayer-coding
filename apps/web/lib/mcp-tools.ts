@@ -1472,6 +1472,37 @@ const tools: RegisteredTool[] = [
   },
   {
     definition: {
+      name: 'tanduna.tasks.supersede',
+      title: 'Move an open quest to a newer published plan',
+      description: 'Close one unclaimed, unstarted quest (Backlog or Ready, no pledges, runs or build slots) because a different, already published plan replaces it. Use it to re-plan: create and publish the new quests through the normal plan flow first, then supersede each old quest with that plan\'s publication ID. The old quest becomes CANCELLED with a record naming the replacement plan; its reviewed text stays as history and the old plan shows it as moved. A claimed or started quest is never changed. Pass expectedRevision from your last read (tanduna.tasks.get); a changed quest is refused. Repeating the call with the same plan and reason returns the same record. Obtain the user\'s agreement before calling.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        taskId: stringSchema('Quest (task) ID to close.', 160),
+        expectedRevision: { type: 'integer', minimum: 1, description: 'Task revision from your last read.' },
+        replacementPublicationId: stringSchema('Publication ID of the published plan that replaces this quest (tanduna.task_plans.list_published).', 160),
+        reason: stringSchema('Why the quest moves, for the record (1 to 2000 characters).', 2000),
+      }, ['projectSlug', 'taskId', 'expectedRevision', 'replacementPublicationId', 'reason']),
+      annotations: writeAnnotations({ destructive: true, idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'expectedRevision', 'replacementPublicationId', 'reason']);
+      const slug = text(input.projectSlug, 'projectSlug', 200);
+      if (!Number.isSafeInteger(input.expectedRevision) || (input.expectedRevision as number) < 1) throw new ToolInputError('expectedRevision must be a positive integer');
+      const { task } = await app.getScopedTask(slug, text(input.taskId, 'taskId', 160), actorId);
+      if (task.revision !== input.expectedRevision) throw new DomainError('CONFLICT', `The quest is at revision ${task.revision}. Read it again with tanduna.tasks.get before superseding.`);
+      if (task.status !== 'BACKLOG' && task.status !== 'READY' && !task.supersession) throw new DomainError('INVALID_STATE', 'Claimed or started quests cannot be superseded; only an open (Backlog or Ready) quest can.');
+      const saved = await app.supersedeLegacyTask(actorId, slug, {
+        taskId: task.id,
+        expected: { revisionId: task.revisionId, revisionHash: task.revisionHash, status: task.supersession?.previousStatus ?? (task.status as 'BACKLOG' | 'READY'), modelRequirement: task.modelRequirement },
+        replacementPublicationId: text(input.replacementPublicationId, 'replacementPublicationId', 160),
+        reason: text(input.reason, 'reason', 2000),
+      });
+      return { task: { id: saved.id, status: saved.status, revision: saved.revision, supersession: saved.supersession } };
+    },
+  },
+  {
+    definition: {
       name: 'tanduna.proposals.decide',
       title: 'Record the maintainer decision on a proposal',
       description: 'Record the maintainer\'s decision on one proposal: approved true with the approved poll option key, or approved false to decline. Declining a poll in DRAFT, DISCUSSION or DEFERRED with no submitted plan withdraws it as CANCELLED; repeating that decline returns it unchanged. Approving the option linked to a submitted plan publishes that plan once its review has passed. This records a human decision made with the signed-in account; obtain the person\'s explicit agreement for this exact proposal and option before calling.',
