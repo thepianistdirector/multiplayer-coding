@@ -1440,7 +1440,7 @@ h3 {
     color: var(--text-muted);
     overflow-wrap: anywhere;
   }
-  .td-row-facts > span + span::before {
+  .td-row-facts > span:not(:last-child)::after {
     content: '·';
     margin: 0 6px;
     color: var(--border-strong);

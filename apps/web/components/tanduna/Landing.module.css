@@ -604,7 +604,8 @@
   font-size: 13px;
   color: #dfe3ff;
 }
-.heroFacts span + span::before {
+.heroFacts span:not(:last-child)::after {
+  /* Trailing separator: when the list wraps, no line starts with a dot. */
   content: '·';
   margin: 0 10px;
 }
@@ -1499,7 +1500,7 @@
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
-.cardFacts span + span::before {
+.cardFacts span:not(:last-child)::after {
   content: '·';
   margin: 0 8px;
 }

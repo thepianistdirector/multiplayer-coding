@@ -127,7 +127,7 @@ export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
     <li className={styles.ticket} data-claimed={task.claim ? 'true' : undefined}>
       <p className={styles.kicker}>
         <Link href={`/projects/${project.slug}`}>{project.name}</Link>
-        {wave ? <span>· {wave.name}</span> : null}
+        {wave ? <span>{wave.name}</span> : null}
       </p>
       <h2 className={styles.name}>
         <Link href={href}>{task.title}</Link>
