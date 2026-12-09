@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { SHRINK_MAX_WIDTH, SHRINK_MIN_BYTES, shrinkPlan, smallerFile } from '../lib/image-shrink';
+
+const big = SHRINK_MIN_BYTES + 1;
+
+describe('image shrink plan', () => {
+  it('leaves small images that already fit alone', () => {
+    expect(shrinkPlan({ width: 1200, height: 800, bytes: SHRINK_MIN_BYTES - 1, type: 'image/png' }, true)).toBeNull();
+    expect(shrinkPlan({ width: 0, height: 800, bytes: big, type: 'image/png' }, true)).toBeNull();
+  });
+
+  it('scales a wide image to the maximum width, keeping its ratio', () => {
+    expect(shrinkPlan({ width: 3200, height: 1800, bytes: 100, type: 'image/jpeg' }, true)).toEqual({ width: SHRINK_MAX_WIDTH, height: 900, type: 'image/webp' });
+  });
+
+  it('re-encodes a heavy image that already fits, without upscaling', () => {
+    expect(shrinkPlan({ width: 1400, height: 700, bytes: big, type: 'image/png' }, true)).toEqual({ width: 1400, height: 700, type: 'image/webp' });
+  });
+
+  it('never turns a PNG into JPEG (transparency) when the browser cannot write WebP', () => {
+    expect(shrinkPlan({ width: 3000, height: 2000, bytes: big, type: 'image/png' }, false)).toBeNull();
+    expect(shrinkPlan({ width: 3000, height: 2000, bytes: big, type: 'image/jpeg' }, false)).toMatchObject({ type: 'image/jpeg' });
+  });
+});
+
+describe('smaller file', () => {
+  const original = new File([new Uint8Array(1000)], 'cover.png', { type: 'image/png' });
+
+  it('keeps the original unless the candidate is smaller', () => {
+    expect(smallerFile(original, null, 'cover.png')).toBe(original);
+    expect(smallerFile(original, new Blob([new Uint8Array(1000)], { type: 'image/webp' }), 'cover.png')).toBe(original);
+    expect(smallerFile(original, new Blob([], { type: 'image/webp' }), 'cover.png')).toBe(original);
+  });
+
+  it('names the smaller file for its new type', () => {
+    const file = smallerFile(original, new Blob([new Uint8Array(10)], { type: 'image/webp' }), 'cover.png');
+    expect([file.name, file.type, file.size]).toEqual(['cover.webp', 'image/webp', 10]);
+  });
+});

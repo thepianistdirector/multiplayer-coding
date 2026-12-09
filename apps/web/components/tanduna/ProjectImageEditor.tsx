@@ -28,6 +28,7 @@ import {
   type PendingUploadRecord,
   type ProjectMedia,
 } from '../../lib/project-media-form';
+import { shrinkImageForUpload } from '../../lib/image-shrink';
 import { Tag } from './Tag';
 
 /** `lost`: the row came back from a page change without its file; only its key, name and size are known. */
@@ -299,11 +300,14 @@ export function ProjectImageEditor({
         return;
       }
       if (!active.current) return;
+      const typed = item.file.type === sniffed.contentType ? item.file : new File([item.file], item.fileName, { type: sniffed.contentType });
+      // Large or oversized images are re-encoded smaller (WebP, at most 1600 px wide); any failure keeps the original.
+      const file = await shrinkImageForUpload(typed, sniffed.contentType, item.fileName);
+      if (!active.current) return;
       patchPending(item.uploadKey, { status: 'uploading' });
-      const file = item.file.type === sniffed.contentType ? item.file : new File([item.file], item.fileName, { type: sniffed.contentType });
       const form = new FormData();
       form.append(UPLOAD_KEY_FIELD, item.uploadKey);
-      form.append('image', file, item.fileName);
+      form.append('image', file, file.name);
       let response: Response;
       let body: unknown;
       try {
