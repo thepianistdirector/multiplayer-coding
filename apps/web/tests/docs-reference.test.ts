@@ -33,7 +33,7 @@ describe('ordinary public documentation', () => {
       'tanduna.task_questions.record_decision',
       'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.tasks.list',
       'tanduna.tasks.get', 'tanduna.tasks.get_requirements', 'tanduna.tasks.set_requirements', 'tanduna.tasks.set_model_requirement', 'tanduna.tasks.brief', 'tanduna.proposals.list',
-      'tanduna.proposals.get', 'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.update_roadmap', 'tanduna.projects.add_image', 'tanduna.projects.remove_image', 'tanduna.projects.join',
+      'tanduna.proposals.get', 'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.update_identity', 'tanduna.projects.update_roadmap', 'tanduna.projects.add_image', 'tanduna.projects.remove_image', 'tanduna.projects.join',
       'tanduna.channels.read', 'tanduna.channels.post_message',
       'tanduna.threads.read', 'tanduna.threads.post_reply', 'tanduna.inbox.list',
       'tanduna.proposals.create', 'tanduna.proposals.open_vote',
@@ -49,7 +49,7 @@ describe('ordinary public documentation', () => {
       'tanduna.needs.find_created', 'tanduna.needs.publish', 'tanduna.needs.update', 'tanduna.needs.set_status',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(56);
+    expect(schemas).toHaveLength(57);
     const schemaByName = new Map(names.map((name, index) => [name, schemas[index]]));
     expect(TANDUNA_MCP_TOOLS.map(tool => tool.name)).toEqual(names);
     for (const tool of TANDUNA_MCP_TOOLS) expect(schemaByName.get(tool.name), tool.name).toEqual(tool.inputSchema);
@@ -107,7 +107,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(56);
+    expect(html.match(/<details>/g)).toHaveLength(57);
     expect(html).toContain('Input schema');
   });
 
