@@ -209,6 +209,17 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
         }
         return true;
       }),
+    requestRerun: (providerRepositoryId, pullNumber, at, notAfter) =>
+      service(async (tx) => {
+        // One conditional update: a concurrent second ask re-checks requested_at after the first commits.
+        const result = await tx.query(
+          `UPDATE gauntlet_pulls SET requested_at = GREATEST(requested_at, $3), request_seq = request_seq + 1,
+             rerun_seq = request_seq + 1, updated_at = GREATEST(updated_at, $3)
+           WHERE provider = 'github' AND provider_repository_id = $1 AND pull_number = $2 AND pull_state = 'open' AND requested_at <= $4`,
+          [providerRepositoryId, pullNumber, at, notAfter],
+        );
+        return (result.rowCount ?? 0) === 1;
+      }),
     requestPull: (stub, at, rerun) =>
       service(async (tx) => {
         // Only the request is written on an existing row: a worker may be mid-pass on the rest of it.
@@ -362,7 +373,7 @@ export async function rerunQuestGauntlet(
   });
   if (rows.length !== 1) throw new DomainError('NOT_FOUND', 'Pull request not found for this quest');
   const gate = ctx.adapters.pullRequestGate;
-  if (!gate) throw new DomainError('INVALID_STATE', 'GitHub checks are not connected here.');
+  if (!gate) throw new DomainError('INVALID_STATE', 'GitHub checks are not connected here.', { reason: 'gate-unavailable' });
   await rerunGauntletPull(pgGauntletStore(ctx), gate, rows[0]!, pullNumber, loadConfig().appUrl);
   return getQuestGauntlet(ctx, projectSlug, taskId, actorId);
 }

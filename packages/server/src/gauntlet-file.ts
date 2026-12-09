@@ -124,6 +124,16 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
       current.updatedAt = Math.max(current.updatedAt, at);
       if (rerun) current.rerunSeq = current.requestSeq;
     },
+    async requestRerun(providerRepositoryId, pullNumber, at, notAfter) {
+      // No await between the check and the write: one process, so this is atomic.
+      const current = row(providerRepositoryId, pullNumber);
+      if (!current || current.pullState !== 'open' || current.requestedAt > notAfter) return false;
+      current.requestedAt = Math.max(current.requestedAt, at);
+      current.requestSeq += 1;
+      current.updatedAt = Math.max(current.updatedAt, at);
+      current.rerunSeq = current.requestSeq;
+      return true;
+    },
     async acquirePull(providerRepositoryId, pullNumber, holder, at, leaseMs) {
       if (!row(providerRepositoryId, pullNumber)) return null;
       const key = pullKey(providerRepositoryId, pullNumber);
@@ -203,7 +213,7 @@ export async function rerunQuestGauntlet(
   const matches = pullsForTask(app, task.id).filter((record) => record.pullNumber === pullNumber);
   if (matches.length !== 1) throw new DomainError('NOT_FOUND', 'Pull request not found for this quest');
   const gate = app.adapters.pullRequestGate;
-  if (!gate) throw new DomainError('INVALID_STATE', 'GitHub checks are not connected here.');
+  if (!gate) throw new DomainError('INVALID_STATE', 'GitHub checks are not connected here.', { reason: 'gate-unavailable' });
   await rerunGauntletPull(fileGauntletStore(app), gate, matches[0]!.providerRepositoryId, pullNumber, loadConfig().appUrl);
   return getQuestGauntlet(app, projectSlug, taskId, actorId);
 }

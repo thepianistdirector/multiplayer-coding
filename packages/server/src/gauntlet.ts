@@ -199,6 +199,12 @@ export interface GauntletStore {
    * Nothing else is written.
    */
   requestPull(stub: GauntletPullRecord, at: number, rerun: boolean): Promise<void>;
+  /**
+   * A Tanduna re-run request, in one step: only on an existing open row whose last request is at or before
+   * `notAfter`, raises requestedAt to `at`, adds one to requestSeq and sets rerunSeq to it. False when the row
+   * is missing, closed or was requested more recently, so two simultaneous asks record one re-run.
+   */
+  requestRerun(providerRepositoryId: string, pullNumber: number, at: number, notAfter: number): Promise<boolean>;
   /** Takes the row's lease when it is free or expired and returns the row; null when another worker holds it. */
   acquirePull(providerRepositoryId: string, pullNumber: number, holder: string, at: number, leaseMs: number): Promise<GauntletPullRecord | null>;
   /**
@@ -795,15 +801,17 @@ export async function rerunGauntletPull(
   pullNumber: number,
   appUrl: string,
 ): Promise<GauntletOutcome> {
-  const current = await store.findPull(providerRepositoryId, pullNumber);
-  if (!current) throw new DomainError('NOT_FOUND', 'Pull request not found for this quest');
-  if (current.pullState !== 'open') throw new DomainError('INVALID_STATE', 'Only an open pull request can be checked again.');
-  const wait = current.requestedAt + GAUNTLET_RERUN_INTERVAL_MS - now();
-  if (wait > 0) {
+  const at = now();
+  if (!(await store.requestRerun(providerRepositoryId, pullNumber, at, at - GAUNTLET_RERUN_INTERVAL_MS))) {
+    // Refused in the store; read the row only to say why.
+    const row = await store.findPull(providerRepositoryId, pullNumber);
+    if (!row) throw new DomainError('NOT_FOUND', 'Pull request not found for this quest');
+    if (row.pullState !== 'open') throw new DomainError('INVALID_STATE', 'Only an open pull request can be checked again.');
+    const wait = Math.max(1, row.requestedAt + GAUNTLET_RERUN_INTERVAL_MS - at);
     const seconds = Math.ceil(wait / 1000);
     throw new DomainError('INVALID_STATE', `This pull request was checked moments ago. Re-run it again in ${seconds} second${seconds === 1 ? '' : 's'}.`, { retryAfterMs: wait });
   }
-  await store.requestPull(current, now(), true);
+  const current = (await store.findPull(providerRepositoryId, pullNumber))!;
   const outcome = await runPull(store, gate, current.providerRepositoryId, current.pullNumber, appUrl);
   return outcome ?? { pullNumber: current.pullNumber, status: current.status, publishState: current.publishState, deferred: true };
 }

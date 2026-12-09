@@ -139,6 +139,18 @@ describe('re-running the Gauntlet from Tanduna', () => {
     expect(gate.published).toHaveLength(2);
   });
 
+  it('records one re-run when two maintainers ask at the same moment', async () => {
+    await open(pull());
+    later(GAUNTLET_RERUN_INTERVAL_MS);
+    const results = await Promise.allSettled([
+      app.rerunQuestGauntlet('owner', SLUG, taskId, 7),
+      app.rerunQuestGauntlet('owner', SLUG, taskId, 7),
+    ]);
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((result) => result.status === 'rejected')).toMatchObject({ reason: { code: 'INVALID_STATE' } });
+    expect(gate.published).toHaveLength(2);
+  });
+
   it('lets only maintainers re-run, and only an open pull request of this quest', async () => {
     await open(pull());
     later(GAUNTLET_RERUN_INTERVAL_MS);
