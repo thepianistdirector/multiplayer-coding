@@ -4,6 +4,8 @@ import type { TaskRevisionFields } from '@multiplayer/domain';
 import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFactsInput } from '@multiplayer/github';
 import { defaultAdapters, MultiplayerApp } from '../src/app.js';
 import { questIdFromDetailsUrl } from '../src/gauntlet.js';
+import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
+import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
 
@@ -27,6 +29,18 @@ const fields: TaskRevisionFields = {
   secretScope: [],
   maxExecutionPermissions: [],
   expectedArtifactType: null,
+};
+
+/** A passing plan review with no provider call, as the publication tests use. */
+const reviewer: TaskPublicationReviewAdapter = {
+  mode: 'responses',
+  async review(request) {
+    return { requestId: request.requestId, snapshotHash: request.snapshotHash,
+      scope: 'TEXTUAL_PREPUBLICATION_REVIEW', status: 'PASSED', startedAt: 1,
+      summary: 'Synthetic fixture', limitations: ['No provider called'], findings: [],
+      evidence: { kind: 'provider', responseId: 'fixture', requestedModel: 'fixture', model: 'fixture',
+        providerCreatedAtSeconds: 1, receivedAt: 2, usage: null } };
+  },
 };
 
 const sign = (body: string) => `sha256=${createHmac('sha256', SECRET).update(body).digest('hex')}`;
@@ -106,6 +120,8 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     // Published through review, like a real quest: submit, review, vote, approve.
     const proposal = await app.createProposal('owner', projectId, 'Record plan', 'Synthetic planned work');
     const plan = await app.submitTaskPublication('owner', projectId, { proposalId: proposal.id, optionKey: 'yes', taskIds: [taskId], waves: [{ id: 'w1', name: 'Wave 1', taskIds: [taskId] }] });
+    Object.assign(app.adapters, { taskPublicationReview: reviewer });
+    if (app instanceof MultiplayerApp) registerTaskPublicationPersistence(app, async () => {});
     await app.reviewTaskPublication('owner', plan.id);
     await app.openVote('owner', proposal.id);
     await app.decideProposal('owner', proposal.id, true, 'yes');
