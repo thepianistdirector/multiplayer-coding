@@ -81,7 +81,7 @@ describe('re-planning published quests', () => {
     const open = old.tasks[1]!;
     await expect(app.supersedeLegacyTask('owner', 'replan-quests', { taskId: open.id, expected: expected(open), replacementPublicationId: old.publication.id, reason: 'Same plan' }))
       .rejects.toMatchObject({ code: 'INVALID_STATE' });
-    await app.updateTask('owner', open.id, fields('Open quest, edited'), open.revision);
+    await app.updateTask('owner', open.id, { ...open.fields, title: 'Open quest, edited' }, open.revision);
     await expect(app.supersedeLegacyTask('owner', 'replan-quests', { taskId: open.id, expected: expected(open), replacementPublicationId: next.publication.id, reason: 'Stale read' }))
       .rejects.toMatchObject({ code: 'CONFLICT' });
     const claimed = (await app.getScopedTask('replan-quests', old.tasks[0]!.id, 'owner')).task;
