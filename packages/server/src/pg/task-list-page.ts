@@ -167,8 +167,10 @@ export function listProjectTaskPage(
 export function listPublicQuests(ctx: PgContext): Promise<PublicQuest[]> {
   return withActor(ctx.pool, null, async (tx) => {
     const result = await tx.query(
-      `SELECT t.*, p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category
+      `SELECT t.*, p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
+              g.size_class AS quest_size_class
        FROM tasks t JOIN projects p ON p.id = t.project_id
+       LEFT JOIN quest_gauntlet_settings g ON g.task_id = t.id
        WHERE p.visibility = 'PUBLIC' AND t.status NOT IN ('DONE', 'CANCELLED')
        ORDER BY p.name COLLATE "C", p.id COLLATE "C", t.created_at ASC, t.id COLLATE "C" ASC
        LIMIT $1`,
@@ -187,6 +189,7 @@ export function listPublicQuests(ctx: PgContext): Promise<PublicQuest[]> {
         ...toTaskSummary(task, names.get(task.claim?.userId ?? '')),
         ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
       },
+      sizeClass: row.quest_size_class === null ? null : (String(row.quest_size_class) as PublicQuest['sizeClass']),
     }));
   });
 }

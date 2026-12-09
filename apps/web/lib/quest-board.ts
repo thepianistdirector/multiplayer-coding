@@ -1,16 +1,19 @@
-import { PUBLIC_QUEST_LIMIT, type AppContract, type TaskSummary } from '@multiplayer/server';
+import { PUBLIC_QUEST_LIMIT, type AppContract, type PublicQuest } from '@multiplayer/server';
 
-/** One quest on the board: an open, publicly readable task and the project it belongs to. */
-export type QuestBoardEntry = {
-  project: { slug: string; name: string; category: string };
-  task: TaskSummary;
-};
+/** One quest on the board: an open, publicly readable task, its project and its saved size class. */
+export type QuestBoardEntry = PublicQuest;
+
+/** The Gauntlet size classes a contributor can filter by; '' is every size. */
+export const QUEST_SIZES = ['S', 'M', 'L'] as const;
+export type QuestSize = (typeof QUEST_SIZES)[number];
 
 export type QuestBoardFilters = {
   q: string;
   category: string;
   /** Only quests nobody has claimed yet. */
   unclaimed: boolean;
+  /** Only quests whose saved size class is this one; '' shows every quest, sized or not. */
+  size: QuestSize | '';
   /** Show every match instead of the first QUEST_PAGE_SIZE. */
   all: boolean;
 };
@@ -46,6 +49,7 @@ export function readQuestFilters(params: Record<string, string | string[] | unde
     q: first(params.q).trim().slice(0, 120),
     category: first(params.category).trim(),
     unclaimed: first(params.open) === '1',
+    size: QUEST_SIZES.find((size) => size === first(params.size).trim().toUpperCase()) ?? '',
     all: first(params.all) === '1',
   };
 }
@@ -57,6 +61,7 @@ export function questFilterHref(filters: QuestBoardFilters, change: Partial<Ques
   if (next.q) query.set('q', next.q);
   if (next.category) query.set('category', next.category);
   if (next.unclaimed) query.set('open', '1');
+  if (next.size) query.set('size', next.size);
   if (next.all) query.set('all', '1');
   const text = query.toString();
   return text ? `/quests?${text}` : '/quests';
@@ -72,6 +77,7 @@ export function filterQuests(entries: readonly QuestBoardEntry[], filters: Quest
     .filter(({ task }) => !CLOSED.has(task.status))
     .filter(({ project }) => !filters.category || project.category === filters.category)
     .filter(({ task }) => !filters.unclaimed || task.claim === null)
+    .filter(({ sizeClass }) => !filters.size || sizeClass === filters.size)
     .filter(
       ({ project, task }) =>
         !needle ||

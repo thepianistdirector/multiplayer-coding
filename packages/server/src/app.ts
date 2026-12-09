@@ -2135,7 +2135,8 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
         const page = await this.listProjectTaskPage(project.slug, null, { view: 'open', pageSize: 100, cursor });
         for (const task of page.tasks) {
           if (CLOSED_TASK_STATUSES.has(task.status)) continue;
-          quests.push({ project: { slug: project.slug, name: project.name, category: project.category }, task });
+          const sizeClass = this.db.questGauntletSettings.find((item) => item.taskId === task.id)?.settings.sizeClass ?? null;
+          quests.push({ project: { slug: project.slug, name: project.name, category: project.category }, task, sizeClass });
           if (quests.length >= PUBLIC_QUEST_LIMIT) return quests;
         }
         cursor = page.page.nextCursor ?? undefined;

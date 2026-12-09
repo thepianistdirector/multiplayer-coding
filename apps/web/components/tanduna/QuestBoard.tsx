@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
 import { plural } from './labels';
-import { QUEST_PAGE_SIZE, categoryLabel, openQuestCount, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
+import { QUEST_PAGE_SIZE, QUEST_SIZES, categoryLabel, openQuestCount, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
 import styles from './QuestBoard.module.css';
 
 /**
@@ -12,7 +12,7 @@ import styles from './QuestBoard.module.css';
  * field; nothing here is estimated.
  */
 export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: Board; filters: QuestBoardFilters }) {
-  const filtered = Boolean(filters.q || filters.category || filters.unclaimed);
+  const filtered = Boolean(filters.q || filters.category || filters.unclaimed || filters.size);
   const shown = filters.all ? board.quests : board.quests.slice(0, QUEST_PAGE_SIZE);
   const hidden = board.quests.length - shown.length;
   return (
@@ -31,6 +31,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
               <input id="quest-q" name="q" type="search" defaultValue={filters.q} placeholder="Search quests or projects" className="td-input" />
               {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
               {filters.unclaimed ? <input type="hidden" name="open" value="1" /> : null}
+              {filters.size ? <input type="hidden" name="size" value={filters.size} /> : null}
               <button type="submit" className="td-btn td-btn-hero">
                 Search
               </button>
@@ -52,6 +53,24 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
                   data-on={filters.category === category ? 'true' : undefined}
                 >
                   {categoryLabel(category)}
+                </Link>
+              ))}
+            </nav>
+            <nav aria-label="Quest size" className={styles.chips}>
+              <span className={styles.chipLabel}>Size</span>
+              <Link href={questFilterHref(filters, { size: '' })} className={styles.chip} aria-label="All sizes" aria-current={!filters.size ? 'true' : undefined} data-on={!filters.size ? 'true' : undefined}>
+                All
+              </Link>
+              {QUEST_SIZES.map((size) => (
+                <Link
+                  key={size}
+                  href={questFilterHref(filters, { size })}
+                  className={styles.chip}
+                  aria-label={`Size ${size}`}
+                  aria-current={filters.size === size ? 'true' : undefined}
+                  data-on={filters.size === size ? 'true' : undefined}
+                >
+                  {size}
                 </Link>
               ))}
             </nav>
@@ -119,7 +138,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
 
 /** One quest as a ticket. The title is the keyboard route; the brief is a secondary link. */
 export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
-  const { project, task } = entry;
+  const { project, task, sizeClass } = entry;
   const href = `/projects/${project.slug}/tasks/${task.id}`;
   const wave = task.publication?.wave ?? null;
   const fence = task.allowedPaths.filter((path) => path !== '**');
@@ -134,6 +153,7 @@ export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
       </h2>
       {task.goal && task.goal !== task.title ? <p className={styles.goal}>{task.goal}</p> : null}
       <ul className={styles.contract} aria-label="Contract">
+        {sizeClass ? <li>Size {sizeClass}</li> : null}
         <li>{plural(task.acceptanceCriteria.length, 'criterion', 'criteria')}</li>
         <li>{task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual proof'}</li>
         <li className={styles.fence} title={fence.join(', ') || 'Whole repository'}>
