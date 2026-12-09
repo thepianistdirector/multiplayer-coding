@@ -16,12 +16,63 @@ const STATUS_LABEL: Record<ProjectRoadmapQuarterStatus, string> = {
   later: 'Later',
 };
 
-/** The first sentence of a goal, kept to one readable line. */
+/**
+ * The first sentence of a goal, kept to one readable line: a long sentence ends at a word
+ * boundary, never inside a `code` span, with an ellipsis.
+ */
 export function questLine(goal: string): string {
   const flat = goal.replace(/\s+/g, ' ').trim();
-  const sentence = /^(.+?[.!?])(\s|$)/u.exec(flat)?.[1] ?? flat;
+  let end = flat.length;
+  let inCode = false;
+  for (let i = 0; i < flat.length; i++) {
+    if (flat[i] === '`') inCode = !inCode;
+    else if (!inCode && /[.!?]/.test(flat[i]!) && (i + 1 === flat.length || flat[i + 1] === ' ')) {
+      end = i + 1;
+      break;
+    }
+  }
+  const sentence = flat.slice(0, end);
   const chars = [...sentence];
-  return chars.length > 200 ? `${chars.slice(0, 199).join('').trimEnd()}…` : sentence;
+  if (chars.length <= 200) return sentence;
+  let cut = chars.slice(0, 199).join('');
+  if ((cut.match(/`/g) ?? []).length % 2) {
+    const open = cut.lastIndexOf('`');
+    if (cut.slice(0, open).trim()) cut = cut.slice(0, open);
+    else {
+      // The line opens with one long code span: keep it whole.
+      const close = sentence.indexOf('`', open + 1);
+      cut = close < 0 ? cut : sentence.slice(0, close + 1);
+      return cut.length < sentence.length ? `${cut}…` : cut;
+    }
+  } else if (chars[199] !== ' ') {
+    // Last space outside code spans, so a cut never lands inside one.
+    let space = -1;
+    let code = false;
+    for (let i = 0; i < cut.length; i++) {
+      if (cut[i] === '`') code = !code;
+      else if (cut[i] === ' ' && !code) space = i;
+    }
+    if (space > 0) cut = cut.slice(0, space);
+  }
+  return `${cut.trimEnd().replace(/[\s,;:(—-]+$/u, '') || cut}…`;
+}
+
+/** Saved roadmap text with `backtick` spans shown as code instead of literal backticks. */
+export function InlineCode({ text }: { text: string }) {
+  const parts = text.split(/`([^`]+)`/g);
+  return (
+    <>
+      {parts.map((part, index) =>
+        index % 2 ? (
+          <code key={index} className="font-mono text-[0.9em]">
+            {part}
+          </code>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
 }
 
 function Goals({ goals }: { goals: string[] }) {
@@ -139,9 +190,9 @@ export function HumanRoadmap({
                   {wave.quests.map((quest) => (
                     <li key={quest.taskId} className="min-w-0 break-words">
                       <Link className="td-link" href={`/p/${projectSlug}/tasks/${quest.taskId}`} prefetch={false}>
-                        {quest.title}
+                        <InlineCode text={quest.title} />
                       </Link>
-                      {quest.goal ? <span className="td-muted"> — {questLine(quest.goal)}</span> : null}
+                      {quest.goal ? <span className="td-muted"> — <InlineCode text={questLine(quest.goal)} /></span> : null}
                     </li>
                   ))}
                 </ul>
