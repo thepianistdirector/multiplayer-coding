@@ -78,6 +78,8 @@ describe('project name and tagline edits', () => {
       { ...NEW, name: ' \t\u00a0\u3000' },
       { ...NEW, name: '\u200b' },
       { ...NEW, tagline: ' \u200b\u200d\u2060\ufeff\u00ad ' },
+      { ...NEW, name: '\b' },
+      ...['\v', '\f', '\u007f', '\u001b', '\u009f'].map((ctl) => ({ ...NEW, tagline: `Has${ctl}control` })),
       { ...NEW, tagline: 'Cut\0here' },
       { ...NEW, tagline: 'Lone \ud800 surrogate' },
       ...['\r', '\n', '\u0085', '\u2028', '\u2029'].map((brk) => ({ ...NEW, tagline: `Two${brk}lines` })),
@@ -122,6 +124,13 @@ describe('project name and tagline edits', () => {
           await client.query("SELECT set_config('app.user_id','outsider',true)");
           const rows = await client.query('SELECT id FROM public.update_project_identity_guarded($1, $2::jsonb, $3::jsonb)', [id, JSON.stringify(NEW), JSON.stringify(OLD)]);
           expect(rows.rowCount, id).toBe(0);
+          await client.query('ROLLBACK');
+        }
+        // A direct call cannot store a control character the app would refuse (C0 and C1).
+        for (const content of [{ name: '\b', tagline: 'Fine' }, { name: 'Fine', tagline: 'Has\u009fcontrol' }]) {
+          await client.query('BEGIN');
+          await client.query("SELECT set_config('app.user_id','owner',true)");
+          await expect(client.query('SELECT id FROM public.update_project_identity_guarded($1, $2::jsonb, $3::jsonb)', [projectId, JSON.stringify(OLD), JSON.stringify(content)]), content.name).rejects.toMatchObject({ code: '22023' });
           await client.query('ROLLBACK');
         }
       } finally {

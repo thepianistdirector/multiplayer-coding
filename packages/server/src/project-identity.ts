@@ -22,6 +22,9 @@ export const LINE_BREAK = new RegExp('[\\r\\n\\u0085\\u2028\\u2029]');
 // "Blank" is the same set in SQL (0073): ASCII space and tab, the Unicode space separators (Zs) and the
 // invisible format characters (soft hyphen, zero-width spaces and joiners, word joiner, BOM).
 export const VISIBLE = new RegExp('[^ \\t\\u00a0\\u00ad\\u1680\\u180e\\u2000-\\u200f\\u202f\\u205f-\\u2064\\u3000\\ufeff]');
+// C0 and C1 control characters (NUL is already unstorable). 0074 and 0075 refuse the same range.
+// eslint-disable-next-line no-control-regex -- matching control characters is the point of this rule
+export const CONTROL = new RegExp('[\\u0001-\\u001f\\u007f-\\u009f]');
 
 function snapshot(value: unknown, label: string): ProjectIdentitySnapshot {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new DomainError('INVALID_INPUT', `${label} must be an object with name and tagline`);
@@ -37,6 +40,7 @@ function snapshot(value: unknown, label: string): ProjectIdentitySnapshot {
 
 function checkText(text: string, field: string, max: number): void {
   if (LINE_BREAK.test(text)) throw new DomainError('INVALID_INPUT', `The ${field} must be one line of text.`);
+  if (CONTROL.test(text)) throw new DomainError('INVALID_INPUT', `The ${field} cannot contain control characters.`);
   if (!VISIBLE.test(text)) throw new DomainError('INVALID_INPUT', `The ${field} cannot be empty.`);
   if ([...text].length > max) throw new DomainError('INVALID_INPUT', `Keep the ${field} to ${max} characters.`);
 }
