@@ -5,6 +5,8 @@
  */
 .page {
   display: grid;
+  /* One column no wider than the page: an implicit auto column grows to a long unbroken plan title. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   width: min(1180px, 100%);
   margin: 0 auto;
@@ -20,7 +22,8 @@
   font-size: 12px;
 }
 
-.crumbs a {
+/* Only the project name shrinks; Explore, the separators and "Roadmap" keep their width. */
+.crumbs > * {
   flex: none;
 }
 
@@ -28,7 +31,9 @@
   color: var(--text-primary);
 }
 
-.crumbs span {
+.crumbs > a + svg + a {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
