@@ -493,12 +493,14 @@ export function writeProjectDraft(
   key: string,
   draft: Omit<ProjectDraft, 'version' | 'savedAt'>,
   now = Date.now(),
-): void {
+): boolean {
   const record: ProjectDraft = { version: DRAFT_VERSION, savedAt: now, ...draft };
   try {
     storage.setItem(key, JSON.stringify(record));
+    return true;
   } catch {
     /* Storage full or unavailable: the form still works, only the round trip loses the draft. */
+    return false;
   }
 }
 

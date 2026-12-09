@@ -28,6 +28,7 @@ import {
   type PendingUploadRecord,
   type ProjectMedia,
 } from '../../lib/project-media-form';
+import { shrinkImageForUpload } from '../../lib/image-shrink';
 import { Tag } from './Tag';
 
 /** `lost`: the row came back from a page change without its file; only its key, name and size are known. */
@@ -50,6 +51,10 @@ interface PendingUpload {
   error: string | null;
   /** True when the server may have stored the image although no confirmation was read. */
   uncertain: boolean;
+  /** Bytes actually sent once the file was prepared (shrunk); byteSize stays the chosen file's size for reattaching. */
+  uploadSize?: number;
+  /** SHA-256 of those bytes, remembered across a page change with the row. */
+  sentDigest?: string;
 }
 
 /** What the last "Reload uploaded images" request found. */
@@ -64,11 +69,22 @@ const TIME = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-di
 const REFERENCE_HELP =
   'Marks a concept reference: a mockup, sketch or inspiration image rather than the project itself. It says nothing about how the image was made.';
 
-function decodeInBrowser(url: string): Promise<boolean> {
+async function sha256Hex(file: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Size for limits and display: what is sent once prepared, else the chosen file's size. */
+function sentSize(item: PendingUpload): { byteSize: number } {
+  return { byteSize: item.uploadSize ?? item.byteSize };
+}
+
+/** The decoded image, or null when the browser cannot decode it. */
+function decodeInBrowser(url: string): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const image = new Image();
-    image.onload = () => resolve(image.naturalWidth > 0 && image.naturalHeight > 0);
-    image.onerror = () => resolve(false);
+    image.onload = () => resolve(image.naturalWidth > 0 && image.naturalHeight > 0 ? image : null);
+    image.onerror = () => resolve(null);
     image.src = url;
   });
 }
@@ -85,6 +101,8 @@ function recordsOf(pending: readonly PendingUpload[]): PendingUploadRecord[] {
     fileName: item.fileName,
     byteSize: item.byteSize,
     uncertain: item.status === 'uploading' ? true : item.uncertain,
+    ...(item.uploadSize === undefined ? {} : { uploadSize: item.uploadSize }),
+    ...(item.sentDigest === undefined ? {} : { sentDigest: item.sentDigest }),
   }));
 }
 
@@ -98,7 +116,9 @@ function recordsEqual(a: readonly PendingUploadRecord[], b: readonly PendingUplo
         left.uploadKey === right.uploadKey &&
         left.fileName === right.fileName &&
         left.byteSize === right.byteSize &&
-        left.uncertain === right.uncertain
+        left.uncertain === right.uncertain &&
+        left.uploadSize === right.uploadSize &&
+        left.sentDigest === right.sentDigest
       );
     })
   );
@@ -170,6 +190,9 @@ export function ProjectImageEditor({
   const stagedVersion = useRef(0);
   const reported = useRef<PendingUploadRecord[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+  // The exact file first sent for each upload key: a retry must send the same bytes, or the
+  // server refuses the key as a conflict.
+  const prepared = useRef(new Map<string, File>());
   const addRef = useRef<HTMLButtonElement>(null);
   const reloadRef = useRef<HTMLButtonElement>(null);
   const rejectedRef = useRef<HTMLDivElement>(null);
@@ -224,6 +247,8 @@ export function ProjectImageEditor({
           uploadKey: record.uploadKey,
           fileName: record.fileName,
           byteSize: record.byteSize,
+          ...(record.uploadSize === undefined ? {} : { uploadSize: record.uploadSize }),
+          ...(record.sentDigest === undefined ? {} : { sentDigest: record.sentDigest }),
           file: null,
           previewUrl: null,
           status: 'lost',
@@ -235,13 +260,14 @@ export function ProjectImageEditor({
   }, [restoredPending, updatePending]);
 
   // Tell the owner about every listed row, only when that set changes.
-  useEffect(() => {
+  const reportPending = useCallback(() => {
     if (!onPendingChange) return;
-    const records = recordsOf(pending);
+    const records = recordsOf(pendingRef.current);
     if (recordsEqual(records, reported.current)) return;
     reported.current = records;
     onPendingChange(records);
-  }, [pending, onPendingChange]);
+  }, [onPendingChange]);
+  useEffect(reportPending, [pending, reportPending]);
 
   /** Adds a confirmed image once; a retry whose earlier attempt did get stored is not listed twice. */
   const adopt = useCallback(
@@ -294,16 +320,56 @@ export function ProjectImageEditor({
         });
         return;
       }
-      if (!(await decodeInBrowser(item.previewUrl))) {
+      const decoded = await decodeInBrowser(item.previewUrl);
+      if (!decoded) {
         patchPending(item.uploadKey, { status: 'failed', error: `${item.fileName} could not be decoded; the file may be damaged.` });
         return;
       }
       if (!active.current) return;
-      patchPending(item.uploadKey, { status: 'uploading' });
-      const file = item.file.type === sniffed.contentType ? item.file : new File([item.file], item.fileName, { type: sniffed.contentType });
+      let file = prepared.current.get(item.uploadKey);
+      let sentDigest: string;
+      try {
+        if (!file) {
+          const typed = item.file.type === sniffed.contentType ? item.file : new File([item.file], item.fileName, { type: sniffed.contentType });
+          // A row that may have been sent before digests were remembered was sent as chosen; anything
+          // else that is large or oversized is re-encoded smaller (WebP, at most 1600 px wide), and any
+          // failure keeps the original.
+          let candidate: File | null =
+            item.uncertain && !item.sentDigest ? typed : await shrinkImageForUpload(typed, sniffed.contentType, item.fileName, decoded);
+          // A row restored after a page change must send the bytes it sent before, or nothing:
+          // the server refuses different bytes under the same key.
+          if (item.sentDigest && (await sha256Hex(candidate)) !== item.sentDigest) {
+            candidate = candidate !== typed && (await sha256Hex(typed)) === item.sentDigest ? typed : null;
+          }
+          if (!active.current) return;
+          if (!candidate) {
+            patchPending(item.uploadKey, {
+              status: 'failed',
+              uncertain: true,
+              error: `${item.fileName} could not be prepared exactly as before. Reload uploaded images to find it; if it is not there, remove this row and add the file again.`,
+            });
+            return;
+          }
+          file = candidate;
+          prepared.current.set(item.uploadKey, file);
+        }
+        sentDigest = item.sentDigest ?? (await sha256Hex(file));
+      } catch {
+        if (!active.current) return;
+        patchPending(item.uploadKey, {
+          status: 'failed',
+          error: `${item.fileName} could not be prepared for upload. Try again.`,
+        });
+        return;
+      }
+      if (!active.current) return;
+      patchPending(item.uploadKey, { status: 'uploading', uploadSize: file.size, sentDigest });
+      // The row's digest and doubt are saved before the request leaves, so a page change at any
+      // point after this restores a row that can only resend these exact bytes.
+      reportPending();
       const form = new FormData();
       form.append(UPLOAD_KEY_FIELD, item.uploadKey);
-      form.append('image', file, item.fileName);
+      form.append('image', file, file.name);
       let response: Response;
       let body: unknown;
       try {
@@ -342,10 +408,11 @@ export function ProjectImageEditor({
         return;
       }
       URL.revokeObjectURL(item.previewUrl);
+      prepared.current.delete(item.uploadKey);
       updatePending((current) => current.filter((entry) => entry.uploadKey !== item.uploadKey));
       adopt(media, item.fileName);
     },
-    [adopt, patchPending, updatePending],
+    [adopt, patchPending, reportPending, updatePending],
   );
 
   const runQueue = useCallback(async () => {
@@ -368,7 +435,7 @@ export function ProjectImageEditor({
     if (files.length === 0) return;
     const problems: string[] = [];
     const accepted: PendingUpload[] = [];
-    const existing: { byteSize: number }[] = [...valueRef.current, ...pendingRef.current];
+    const existing: { byteSize: number }[] = [...valueRef.current, ...pendingRef.current.map(sentSize)];
     for (const file of files) {
       const problem = checkImageFile(file, existing);
       if (problem) {
@@ -430,6 +497,7 @@ export function ProjectImageEditor({
   const dropPending = (uploadKey: string) => {
     const item = pendingRef.current.find((entry) => entry.uploadKey === uploadKey);
     if (item?.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    prepared.current.delete(uploadKey);
     updatePending((current) => current.filter((entry) => entry.uploadKey !== uploadKey));
     focusAdd();
   };
@@ -467,7 +535,7 @@ export function ProjectImageEditor({
   /** Everything that will occupy a place once `image` is added: the matching row, if any, gives its place to the image. */
   const othersFor = (image: ProjectMedia): { byteSize: number }[] => [
     ...valueRef.current,
-    ...pendingRef.current.filter((item) => item.uploadKey !== image.uploadKey),
+    ...pendingRef.current.filter((item) => item.uploadKey !== image.uploadKey).map(sentSize),
   ];
 
   const addStaged = (image: ProjectMedia) => {
@@ -486,6 +554,7 @@ export function ProjectImageEditor({
     if (match) {
       // One step: the row leaves, its preview is released, and the stored image takes its place.
       if (match.previewUrl) URL.revokeObjectURL(match.previewUrl);
+      prepared.current.delete(match.uploadKey);
       updatePending((current) => current.filter((entry) => entry.uploadKey !== match.uploadKey));
       adopt(image, match.fileName);
     } else {
@@ -559,7 +628,7 @@ export function ProjectImageEditor({
   const touch = (id: string) => setTouched((current) => (current.has(id) ? current : new Set(current).add(id)));
 
   const totalBytes = useMemo(
-    () => value.reduce((sum, image) => sum + image.byteSize, 0) + pending.reduce((sum, item) => sum + item.byteSize, 0),
+    () => value.reduce((sum, image) => sum + image.byteSize, 0) + pending.reduce((sum, item) => sum + sentSize(item).byteSize, 0),
     [value, pending],
   );
   const count = value.length + pending.length;
@@ -1048,7 +1117,7 @@ function PendingItem({
             Image {index + 1}: {item.fileName}
           </p>
           <p className="td-row-facts">
-            <span>{formatBytes(item.byteSize)}</span>
+            <span>{formatBytes(sentSize(item).byteSize)}</span>
             <span role="status">{status}</span>
           </p>
           {item.error ? (
