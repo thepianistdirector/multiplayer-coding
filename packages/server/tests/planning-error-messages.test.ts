@@ -36,6 +36,8 @@ describe('planning errors name the argument at fault and the tool that supplies 
     await expect(save(null, plan('missing', [task.id]))).rejects.toMatchObject({ ...hint('INVALID_INPUT', 'plan.optionKey', 'tanduna.proposals.get'), message: 'Option missing is not on this poll' });
     const foreign = await app.createTask('owner', other.id, fields);
     await expect(save(null, plan('build', [foreign.id]))).rejects.toMatchObject(hint('NOT_FOUND', 'plan.waves[].taskIds', 'tanduna.tasks.list'));
+    await expect(save(null, { ...plan('build', []), waves: [], unassignedTaskIds: [foreign.id] })).rejects.toMatchObject(hint('NOT_FOUND', 'plan.unassignedTaskIds', 'tanduna.tasks.list'));
+    await expect(app.getScopedTask(project.slug, 'tsk_missing', 'owner')).rejects.toMatchObject(hint('NOT_FOUND', 'taskId'));
     await expect(save(null, { ...plan('build', [task.id]), waves: [{ id: 'wave_unknown', name: 'First', taskIds: [task.id] }] } as DraftPlan))
       .rejects.toMatchObject(hint('INVALID_INPUT', 'plan.waves[].id', 'tanduna.task_plans.get_draft'));
     await expect(save(null, { ...plan('build', [task.id]), dependencies: [{ taskId: task.id, dependsOnTaskIds: [task.id] }] }))
@@ -48,14 +50,15 @@ describe('planning errors name the argument at fault and the tool that supplies 
       .rejects.toMatchObject({ ...hint('CONFLICT', 'expectedDraftRevision', 'tanduna.task_plans.get_draft'), message: expect.stringContaining('no draft saved yet') });
     await save(null, plan(null, [task.id]));
     await expect(app.submitTaskPublicationDraft('owner', project.id, { proposalId: poll.id, expectedDraftRevision: 1 }))
-      .rejects.toMatchObject(hint('INVALID_INPUT', 'plan', 'tanduna.task_plans.save_draft'));
+      .rejects.toMatchObject(hint('INVALID_INPUT', 'expectedDraftRevision', 'tanduna.task_plans.save_draft'));
   });
 
   it('voting and decisions on an unreviewed plan name the poll and the next tool', async () => {
     await save(null);
     await app.submitTaskPublicationDraft('owner', project.id, { proposalId: poll.id, expectedDraftRevision: 1 });
-    await expect(app.openVote('owner', poll.id)).rejects.toMatchObject(hint('INVALID_STATE', 'proposalId', 'tanduna.task_publications.review_brief'));
-    await expect(app.decideProposal('owner', poll.id, true, 'build')).rejects.toMatchObject(hint('INVALID_STATE', 'proposalId', 'tanduna.proposals.open_vote'));
+    // The proposal is right; its state is not ready. No argument is blamed; the message names the next call.
+    await expect(app.openVote('owner', poll.id)).rejects.toMatchObject({ code: 'INVALID_STATE', details: {}, message: expect.stringContaining('tanduna.task_publications.review_brief') });
+    await expect(app.decideProposal('owner', poll.id, true, 'build')).rejects.toMatchObject({ code: 'INVALID_STATE', details: {}, message: expect.stringContaining('tanduna.proposals.open_vote') });
     await expect(app.updateTask('owner', task.id, { ...fields, title: 'Edited' })).rejects.toMatchObject(hint('INVALID_STATE', 'taskId', 'tanduna.tasks.create'));
   });
 

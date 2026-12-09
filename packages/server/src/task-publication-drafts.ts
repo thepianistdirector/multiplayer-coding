@@ -32,7 +32,7 @@ export function normalizeDraftPlan(input: SaveTaskPublicationDraftInput['plan'],
   });
   if (new Set(waves.map((wave) => wave.id)).size !== waves.length) invalid('Wave ids must be distinct', 'plan.waves[].id');
   const all = [...waves.flatMap((wave) => wave.taskIds), ...input.unassignedTaskIds];
-  if (all.length > 1000 || new Set(all).size !== all.length) invalid('A task id may appear only once across waves and unassignedTaskIds, at most 1000 tasks', 'plan.waves[].taskIds');
+  if (all.length > 1000 || new Set(all).size !== all.length) invalid('A task id may appear only once across waves and unassignedTaskIds, at most 1000 tasks', 'plan');
   const dependencies = input.dependencies.map((row) => {
     if (!object(row) || typeof row.taskId !== 'string' || !all.includes(row.taskId) || !ids(row.dependsOnTaskIds) ||
         new Set(row.dependsOnTaskIds).size !== row.dependsOnTaskIds.length || row.dependsOnTaskIds.some((id) => id === row.taskId || !all.includes(id))) invalid('Each dependency names a task in this plan and other tasks of the plan it depends on, without repeats', 'plan.dependencies');
@@ -44,14 +44,15 @@ export function normalizeDraftPlan(input: SaveTaskPublicationDraftInput['plan'],
 }
 export function requireDraftTasks(plan: TaskPublicationDraftPlan, projectId: string, tasks: readonly Task[], state: (id: string) => { state: string; publicationId: string | null } | undefined): void {
   for (const id of draftTaskIds(plan)) {
+    const field = plan.unassignedTaskIds.includes(id) ? 'plan.unassignedTaskIds' : 'plan.waves[].taskIds';
     const task = tasks.find((task) => task.id === id && task.projectId === projectId);
-    if (!task) throw planningError('NOT_FOUND', `Task ${id} is not in this project`, 'plan.waves[].taskIds', 'tanduna.tasks.list');
+    if (!task) throw planningError('NOT_FOUND', `Task ${id} is not in this project`, field, 'tanduna.tasks.list');
     const entry = state(id);
-    if (!entry || entry.state !== 'DRAFT' || entry.publicationId !== null || task.claim !== null) throw planningError('INVALID_STATE', `Task ${id} is not an unclaimed draft: only unclaimed draft tasks can be assigned to this plan`, 'plan.waves[].taskIds', 'tanduna.tasks.create');
+    if (!entry || entry.state !== 'DRAFT' || entry.publicationId !== null || task.claim !== null) throw planningError('INVALID_STATE', `Task ${id} is not an unclaimed draft: only unclaimed draft tasks can be assigned to this plan`, field, 'tanduna.tasks.create');
   }
 }
 export function draftSubmission(draft: TaskPublicationDraft): SubmitTaskPublicationInput {
-  if (!draft.plan.optionKey || draftTaskIds(draft.plan).length === 0 || draft.plan.waves.some((wave) => wave.taskIds.length === 0)) invalid('The saved draft needs a poll option and tasks, and no empty wave, before it can be submitted', 'plan', 'tanduna.task_plans.save_draft');
+  if (!draft.plan.optionKey || draftTaskIds(draft.plan).length === 0 || draft.plan.waves.some((wave) => wave.taskIds.length === 0)) invalid('The saved draft needs a poll option and tasks, and no empty wave, before it can be submitted. Fix it with tanduna.task_plans.save_draft, then submit with the revision that returns.', 'expectedDraftRevision', 'tanduna.task_plans.save_draft');
   return { proposalId: draft.proposalId, optionKey: draft.plan.optionKey, waves: structuredClone(draft.plan.waves),
     taskIds: draftTaskIds(draft.plan), dependencies: structuredClone(draft.plan.dependencies) };
 }

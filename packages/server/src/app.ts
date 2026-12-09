@@ -468,7 +468,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   async getScopedTask(projectSlug: string, taskId: string, userId: string | null) {
     const project = await this.getPublicProject(projectSlug, userId);
     const task = this.db.tasks.find((item) => item.id === taskId && item.projectId === project.id);
-    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    if (!task) throw new DomainError('NOT_FOUND', 'Task not found', { argument: 'taskId' });
     await taskPublications.requireTaskPublicationVisible(this, project, task, userId);
     return { project, task };
   }

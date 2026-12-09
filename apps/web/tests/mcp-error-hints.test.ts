@@ -24,7 +24,8 @@ describe('MCP errors name the argument and the tool that fixes it', () => {
     const result = await call(new DomainError('NOT_FOUND', 'Private poll title', { argument: 'proposalId', nextTool: 'tanduna.proposals.list' }));
     const text = JSON.stringify(result);
     expect(text).not.toContain('Private poll title');
-    expect(result?.content[0]).toMatchObject({ text: 'NOT_FOUND: The requested project or item is unavailable to this Tanduna user. Argument: proposalId; tanduna.proposals.list gives a valid value.' });
+    expect(result?.content[0]).toMatchObject({ text: 'NOT_FOUND: The requested project or item is unavailable to this Tanduna user. Argument: proposalId.' });
+    expect(text).not.toContain('tanduna.proposals.list');
   });
 
   it('leaves errors without a hint unchanged and drops unknown tool names', async () => {

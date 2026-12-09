@@ -195,7 +195,7 @@ export async function requireTaskPublicationVisible(
   viewerId: string | null,
 ): Promise<void> {
   if (!(await canReadTaskPublication(app, project, task, viewerId)))
-    throw new DomainError('NOT_FOUND', 'Task not found');
+    throw new DomainError('NOT_FOUND', 'Task not found', { argument: 'taskId' });
 }
 
 export async function requireProposalPublicationVisible(
@@ -622,11 +622,9 @@ export async function requirePublicationReadyForVote(
   if (!record) return;
   requireNotWithdrawn(record);
   if (!publicationHasProviderPass(record))
-    throw planningError(
+    throw new DomainError(
       'INVALID_STATE',
-      'The linked task plan needs an actual passed review before voting',
-      'proposalId',
-      'tanduna.task_publications.review_brief',
+      'The linked task plan needs an actual passed review before voting. Review it (tanduna.task_publications.review_brief, then submit_review), then retry with the same proposal.',
     );
   requireCurrentPublicationSnapshot(record, proposal, app.db.proposalOptions, app.db.tasks);
 }
@@ -646,9 +644,9 @@ export function decideTaskPublication(
   )
     return;
   if (proposal.status !== 'VOTING')
-    throw planningError('INVALID_STATE', 'The linked poll must be voting before a decision', 'proposalId', 'tanduna.proposals.open_vote');
+    throw new DomainError('INVALID_STATE', 'The linked poll must be voting before a decision. Open its vote with tanduna.proposals.open_vote, then retry with the same proposal.');
   if (!publicationHasProviderPass(record))
-    throw planningError('INVALID_STATE', 'The linked task plan needs an actual passed review before a decision', 'proposalId', 'tanduna.task_publications.review_brief');
+    throw new DomainError('INVALID_STATE', 'The linked task plan needs an actual passed review before a decision. Review it (tanduna.task_publications.review_brief, then submit_review), then retry with the same proposal.');
   if (approved && optionKey !== record.optionKey)
     throw planningError(
       'INVALID_INPUT',

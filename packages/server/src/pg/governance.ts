@@ -957,7 +957,7 @@ export async function getScopedTask(
       project.id,
     ]);
     const row = result.rows[0] as Record<string, unknown> | undefined;
-    if (!row) throw new DomainError('NOT_FOUND', 'Task not found');
+    if (!row) throw new DomainError('NOT_FOUND', 'Task not found', { argument: 'taskId' });
     const task = mapTask(row);
     await taskPublications.requireTaskPublicationVisible(tx, project, task, userId);
     return { project, task };
