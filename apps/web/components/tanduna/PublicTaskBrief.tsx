@@ -72,7 +72,7 @@ function CodeList({ values, ordered = false }: { values: readonly string[]; orde
  * needs an open-source license and a public GitHub repository, and neither is
  * read here. Execution, runner and protocol details stay out.
  */
-export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode }) {
+export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode }) {
   const fields = task.fields;
   const goal = fields.goal.trim();
   const body = fields.body.trim();
@@ -204,6 +204,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         </div>
 
         <aside className={styles.aside} aria-label="Quest details">
+          {claim ?? null}
           <section className={styles.group} aria-labelledby="contributing-title">
             <h2 id="contributing-title">{task.supersession ? 'Preserved quest' : unpublished || inBacklog ? 'Reviewing this plan' : 'Contributing'}</h2>
             {task.supersession ? <p className={styles.hint}>Read the replacement plan above for current planning. This downloaded brief preserves the old instructions.</p> : unpublished || inBacklog ? (
@@ -225,7 +226,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
             <p className={styles.fine}>
               License: <b>{licenseLabel(project.licenseSpdx)}</b>
             </p>
-            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open in the workspace</Link>{task.supersession ? '.' : unpublished ? ' to follow publication.' : task.claim ? '.' : ' to claim it.'}</p>
+            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open in the workspace</Link>{task.supersession || claim ? '.' : unpublished ? ' to follow publication.' : task.claim ? '.' : ' to claim it.'}</p>
           </section>
 
           <section className={styles.group} aria-labelledby="task-title">

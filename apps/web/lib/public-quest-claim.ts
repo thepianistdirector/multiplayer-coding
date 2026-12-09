@@ -1,0 +1,64 @@
+import { capabilitiesForProjectRole, type ProjectRole } from '@multiplayer/domain';
+import type { AppContract, TaskSummary } from '@multiplayer/server';
+import type { PublicQuestClaimState } from '../components/tanduna/PublicQuestClaim';
+import { authReturnEntry } from './auth-return';
+import type { TaskPrerequisite } from './task-prerequisites';
+
+type ClaimReadApp = Pick<AppContract, 'getSourceControlIdentity' | 'loadProjectWorkspace'>;
+/** One read (the scoped task view): status, holder ID, name, time and note always agree. */
+type ClaimTask = Pick<TaskSummary, 'status' | 'claim' | 'supersession'>;
+
+/**
+ * What the claim box says, from saved state only. The server still decides the claim itself;
+ * this only picks the honest next step. Null hides the box (superseded, unpublished or closed).
+ */
+export async function publicClaimState({
+  app,
+  projectSlug,
+  task,
+  publicationState,
+  prerequisites,
+  viewerId,
+  questPath,
+  justClaimed,
+}: {
+  app: ClaimReadApp;
+  projectSlug: string;
+  task: ClaimTask;
+  publicationState: string | null;
+  prerequisites: readonly TaskPrerequisite[];
+  viewerId: string | null;
+  questPath: string;
+  justClaimed: boolean;
+}): Promise<PublicQuestClaimState | null> {
+  if (task.supersession) return null;
+  if (publicationState !== 'PUBLISHED' && publicationState !== 'LEGACY_UNREVIEWED') return null;
+  const claim = task.claim ?? null;
+  const open = task.status === 'BACKLOG' || task.status === 'READY';
+  if (!claim && !open) return null;
+  if (claim) {
+    const mine = claim.userId === viewerId;
+    const working = !['DONE', 'CANCELLED'].includes(task.status);
+    return {
+      kind: 'claimed',
+      // The view falls back to the raw user ID when it has no name; never print that.
+      name: claim.displayName && claim.displayName !== claim.userId ? claim.displayName : 'A contributor',
+      mine,
+      since: new Date(claim.claimedAt).toISOString().slice(0, 10),
+      note: claim.note ?? null,
+      needsGitHub: mine && working && viewerId !== null && (await app.getSourceControlIdentity(viewerId)) === null,
+      justClaimed: mine && justClaimed,
+    };
+  }
+  // Offer the claim only when every prerequisite is confirmed closed; an unread one is not assumed done.
+  const closed = (item: TaskPrerequisite) => item.status === 'DONE' || item.status === 'CANCELLED';
+  if (prerequisites.some((item) => item.status !== null && !closed(item))) return { kind: 'waiting' };
+  if (!prerequisites.every(closed)) return { kind: 'unavailable' };
+  if (!viewerId) return { kind: 'sign-in', href: authReturnEntry('/auth/sign-in', questPath) };
+  // Without the member list the right button (join or not, role or not) is unknown.
+  const members = await app.loadProjectWorkspace(projectSlug, viewerId).then((view) => view.members, () => null);
+  if (!members) return { kind: 'unavailable' };
+  const membership = members.find((member) => member.userId === viewerId);
+  if (!membership) return { kind: 'join' };
+  return capabilitiesForProjectRole(membership.role as ProjectRole).has('channel.write') ? { kind: 'claim' } : { kind: 'no-role' };
+}

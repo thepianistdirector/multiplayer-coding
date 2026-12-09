@@ -1,0 +1,53 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { isDomainError } from '@multiplayer/domain';
+import { currentActor } from '../../../../../lib/actor';
+import { getApp, saveApp } from '../../../../../lib/app-instance';
+import { authReturnEntry } from '../../../../../lib/auth-return';
+import { loadOrNotFound, throwNotFoundOnAuthError } from '../../../../../lib/not-found';
+import type { TaskActionState } from '../../../../../lib/task-form';
+
+/**
+ * Claims a quest from its public page. A signed-out visitor is sent to sign in and back to
+ * the quest. With `join=1` a signed-in visitor joins the project's community first, as the
+ * button says. The server decides everything else (role, publication, prerequisites, state).
+ */
+export async function publicClaimAction(_state: TaskActionState, formData: FormData): Promise<TaskActionState> {
+  const slug = String(formData.get('slug') ?? '');
+  const taskId = String(formData.get('taskId') ?? '');
+  const questPath = `/projects/${slug}/tasks/${taskId}`;
+  const user = await currentActor();
+  if (!user) redirect(authReturnEntry('/auth/sign-in', questPath));
+  const app = await getApp();
+  // The scoped read ties the task to this project, so a mismatched slug is an ordinary 404.
+  const { project, task } = await loadOrNotFound(() => app.getScopedTask(slug, taskId, user.id));
+  const joined = formData.get('join') === '1';
+  if (joined) await loadOrNotFound(() => app.joinCommunity(user.id, project.id));
+  try {
+    // Not through loadOrNotFound: a member whose role cannot claim gets FORBIDDEN, which it would turn into a 404.
+    await app.claimTask(user.id, task.id, null);
+  } catch (error) {
+    if (!isDomainError(error) || !['INVALID_STATE', 'INVALID_INPUT', 'FORBIDDEN'].includes(error.code)) throwNotFoundOnAuthError(error);
+    if (joined) {
+      await saveApp(app);
+      revalidatePath(`/projects/${project.slug}`);
+    }
+    const prefix = joined ? 'You joined the project, but this' : 'This';
+    return {
+      status: 'error',
+      message:
+        error.code === 'FORBIDDEN'
+          ? 'Your role in this project cannot claim quests. Ask a maintainer.'
+          : `${prefix} quest can no longer be claimed. Reload the page to see its current status.`,
+    };
+  }
+  await saveApp(app);
+  revalidatePath(questPath);
+  revalidatePath(`/p/${project.slug}/tasks/${task.id}`);
+  revalidatePath(`/projects/${project.slug}`);
+  if (joined) revalidatePath(`/p/${project.slug}`, 'layout');
+  revalidatePath('/app');
+  redirect(`${questPath}?claim=claimed`);
+}

@@ -1,0 +1,121 @@
+'use client';
+
+import Link from 'next/link';
+import { useActionState, useEffect, useMemo, useRef } from 'react';
+import { guardFormAction } from '../../lib/conversation-form';
+import type { TaskActionState, TaskFormAction } from '../../lib/task-form';
+import { SubmitButton } from './SubmitButton';
+
+/** What the public quest page can say about its claim, decided on the server from saved state. */
+export type PublicQuestClaimState =
+  | { kind: 'claimed'; name: string; mine: boolean; since: string; note: string | null; needsGitHub: boolean; justClaimed: boolean }
+  | { kind: 'waiting' }
+  | { kind: 'unavailable' }
+  | { kind: 'sign-in'; href: string }
+  | { kind: 'join' }
+  | { kind: 'claim' }
+  | { kind: 'no-role' };
+
+export function PublicQuestClaim({
+  state,
+  slug,
+  taskId,
+  action,
+}: {
+  state: PublicQuestClaimState;
+  slug: string;
+  taskId: string;
+  action: TaskFormAction;
+}) {
+  return (
+    <section className="td-group !mt-0" aria-labelledby="quest-claim-title">
+      <div className="td-group-head">
+        <h2 id="quest-claim-title">Who’s on it</h2>
+      </div>
+      <ClaimBody state={state} slug={slug} taskId={taskId} action={action} />
+    </section>
+  );
+}
+
+function ClaimBody({ state, slug, taskId, action }: { state: PublicQuestClaimState; slug: string; taskId: string; action: TaskFormAction }) {
+  switch (state.kind) {
+    case 'claimed':
+      return (
+        <>
+          {state.justClaimed ? (
+            <p role="status" className="td-notice mb-3 text-sm" data-tone="success">
+              Claimed. Download the brief and hand it to your agent.
+            </p>
+          ) : null}
+          <p className="td-more !mt-0">
+            <b>{state.mine ? 'You' : state.name}</b> · {state.note ?? `since ${state.since}`}
+          </p>
+          {state.needsGitHub ? (
+            <p className="td-notice mt-3 text-sm" data-tone="warning">
+              Link your GitHub account before you open the pull request: the Gauntlet bounces one whose author is not you.{' '}
+              <Link href="/app/settings/profile" className="td-link">
+                Link GitHub
+              </Link>
+            </p>
+          ) : null}
+        </>
+      );
+    case 'waiting':
+      return <p className="td-more !mt-0">Nobody yet. It opens once its prerequisites are done.</p>;
+    case 'unavailable':
+      return <p className="td-more !mt-0">Nobody yet. Claiming could not be checked right now; reload the page to try again.</p>;
+    case 'sign-in':
+      return (
+        <p className="td-more !mt-0">
+          Nobody yet.{' '}
+          <Link href={state.href} className="td-link">
+            Sign in to claim it
+          </Link>
+          .
+        </p>
+      );
+    case 'no-role':
+      return <p className="td-more !mt-0">Nobody yet. Your role in this project cannot claim quests.</p>;
+    case 'join':
+    case 'claim':
+      return <ClaimForm join={state.kind === 'join'} slug={slug} taskId={taskId} action={action} />;
+  }
+}
+
+type ClientState = TaskActionState & { responseNumber: number };
+
+function ClaimForm({ join, slug, taskId, action }: { join: boolean; slug: string; taskId: string; action: TaskFormAction }) {
+  const guarded = useMemo(
+    () =>
+      guardFormAction<TaskActionState>(action, () => ({
+        status: 'error',
+        message: 'The server did not confirm the claim. Reload the page to see whether it was saved.',
+      })),
+    [action],
+  );
+  const [state, formAction] = useActionState<ClientState, FormData>(
+    async (previous, formData) => ({ ...(await guarded(previous, formData)), responseNumber: previous.responseNumber + 1 }),
+    { status: 'idle', responseNumber: 0 },
+  );
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (state.status === 'error') errorRef.current?.focus();
+  }, [state]);
+  return (
+    <form action={formAction} className="grid gap-2">
+      <input type="hidden" name="slug" value={slug} />
+      <input type="hidden" name="taskId" value={taskId} />
+      {join ? <input type="hidden" name="join" value="1" /> : null}
+      {state.status === 'error' ? (
+        <p ref={errorRef} tabIndex={-1} role="alert" className="td-notice text-sm outline-none" data-tone="danger">
+          {state.message}
+        </p>
+      ) : null}
+      <p className="td-more !mt-0">Nobody yet. Claim it so nobody doubles up.</p>
+      <SubmitButton className="td-btn td-btn-primary" pendingLabel="Claiming">
+        {join ? 'Join the project and claim' : 'Claim this quest'}
+      </SubmitButton>
+      {join ? <p className="td-more !mt-0 text-[12px]">Joining is free and gives you a vote.</p> : null}
+    </form>
+  );
+}

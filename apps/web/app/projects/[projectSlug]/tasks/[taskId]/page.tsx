@@ -6,6 +6,9 @@ import { getApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../lib/not-found';
 import { QuestGauntlet, gauntletNotice } from '../../../../../components/tanduna/QuestGauntlet';
 import { rerunGauntletAction, saveGauntletRulesAction } from './gauntlet-actions';
+import { PublicQuestClaim } from '../../../../../components/tanduna/PublicQuestClaim';
+import { publicClaimState } from '../../../../../lib/public-quest-claim';
+import { publicClaimAction } from './claim-action';
 
 /**
  * Public task detail: /projects/:projectSlug/tasks/:taskId. Reads the saved project
@@ -32,6 +35,16 @@ export default async function PublicTaskPage({
   const gauntlet = await loadOrNotFound(() => app.getQuestGauntlet(project.slug, task.id, user?.id ?? null));
   const questUrl = new URL(`/projects/${project.slug}/tasks/${task.id}`, process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').href;
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
+  const claimState = await publicClaimState({
+    app,
+    projectSlug: project.slug,
+    task: summary,
+    publicationState: summary.publication?.state ?? null,
+    prerequisites,
+    viewerId: user?.id ?? null,
+    questPath: `/projects/${project.slug}/tasks/${task.id}`,
+    justClaimed: query.claim === 'claimed',
+  });
   return (
     <SiteFrame viewer={viewer}>
       <PublicTaskBrief
@@ -39,6 +52,11 @@ export default async function PublicTaskPage({
         task={task}
         publication={summary.publication ?? null}
         prerequisites={prerequisites}
+        claim={
+          claimState ? (
+            <PublicQuestClaim state={claimState} slug={project.slug} taskId={task.id} action={publicClaimAction} />
+          ) : null
+        }
         gauntlet={
           <QuestGauntlet
             view={gauntlet}
@@ -55,3 +73,4 @@ export default async function PublicTaskPage({
     </SiteFrame>
   );
 }
+
