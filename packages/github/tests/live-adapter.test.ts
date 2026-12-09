@@ -10,6 +10,7 @@ const confirmedPull: GitHubPullRequest = {
   body: 'Body\n\nTask: task_1\nRun: run_1',
   state: 'open',
   merged: false,
+  mergedAt: null,
   draft: true,
   htmlUrl: 'https://github.com/octo/project/pull/3',
   author: { id: 7, nodeId: 'U_7', login: 'octo', htmlUrl: 'https://github.com/octo' },
