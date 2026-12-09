@@ -16,7 +16,7 @@ let pool: ReturnType<typeof createPool>;
 
 // Direct calls to the definer function (0071), the way any app_user session could make them.
 const close = (actor: string, projectId: string, taskId: string, expected: unknown, reason = 'Built elsewhere') =>
-  withActor(pool, actor, (tx) => tx.query('SELECT id, status, supersession FROM public.close_open_quest_guarded($1, $2, $3::jsonb, $4)', [projectId, taskId, JSON.stringify(expected), reason]));
+  withActor(pool, actor, (tx) => tx.query<{ id: string; status: string; supersession: { createdAt: number } | null }>('SELECT id, status, supersession FROM public.close_open_quest_guarded($1, $2, $3::jsonb, $4)', [projectId, taskId, JSON.stringify(expected), reason]));
 
 describe.skipIf(!PG_ENABLED)('close_open_quest_guarded boundaries (0071)', () => {
   beforeAll(async () => {
@@ -50,8 +50,8 @@ describe.skipIf(!PG_ENABLED)('close_open_quest_guarded boundaries (0071)', () =>
     const before = Date.now();
     const [row] = (await close('owner', privateProject, task.id, expected)).rows;
     expect(row).toMatchObject({ id: task.id, status: 'CANCELLED', supersession: { kind: 'closed', reason: 'Built elsewhere', createdBy: 'owner' } });
-    expect(row.supersession.createdAt).toBeGreaterThanOrEqual(before - 5_000);
-    expect(row.supersession.createdAt).toBeLessThanOrEqual(Date.now() + 5_000);
+    expect(row?.supersession?.createdAt).toBeGreaterThanOrEqual(before - 5_000);
+    expect(row?.supersession?.createdAt).toBeLessThanOrEqual(Date.now() + 5_000);
 
     await expect(h.owner.query("UPDATE tasks SET status = 'READY' WHERE id = $1", [task.id])).rejects.toMatchObject({ code: '22023' });
   });
