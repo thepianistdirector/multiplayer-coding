@@ -16,13 +16,23 @@ describe('showcaseIntro', () => {
     expect(intro).toBe(
       'Quality review of the published Q1 quarter plan. The owner asked for fewer, bigger, user-visible quests with no double counting and no padding.',
     );
-    expect(intro).not.toMatch(/tpub_|\n| - /);
-    expect(intro.length).toBeLessThanOrEqual(SHOWCASE_INTRO_MAX);
   });
 
   it('returns a short body as written, in reading text', () => {
     expect(showcaseIntro('Should we ship **dark mode** first?')).toBe('Should we ship dark mode first?');
     expect(showcaseIntro('  \n\n')).toBe('');
+  });
+
+  it('reads past a heading line and an ID-only paragraph', () => {
+    expect(showcaseIntro('# Roadmap\nShould we fund storage?')).toBe('Should we fund storage?');
+    expect(showcaseIntro('(tpub_377d2ed9ab16ea4cf2493bde082d212e)\n\nShould we fund storage?')).toBe('Should we fund storage?');
+  });
+
+  it('keeps a sentence that ends exactly at the limit', () => {
+    const first = `${'A'.repeat(98)}.`;
+    const second = ` ${'B'.repeat(SHOWCASE_INTRO_MAX - first.length - 2)}.`;
+    expect((first + second).length).toBe(SHOWCASE_INTRO_MAX);
+    expect(showcaseIntro(`${first}${second} More text follows here.`)).toBe(first + second);
   });
 
   it('cuts one long sentence at a word with an ellipsis', () => {
