@@ -196,7 +196,17 @@ export interface GitHubAppClient {
     repository: string,
     pullNumber: number,
   ): Promise<GitHubPullRequestReview[]>;
-  listCheckRuns(installationId: number, owner: string, repository: string, ref: string): Promise<GitHubCheckRun[]>;
+  /**
+   * GitHub lists only each name's latest run by default (`filter=latest`). `filter: 'all'` with a check name
+   * and App id returns every run of that App's check, so runs that share a commit cannot hide each other.
+   */
+  listCheckRuns(
+    installationId: number,
+    owner: string,
+    repository: string,
+    ref: string,
+    options?: { checkName?: string; appId?: number; filter?: 'latest' | 'all' },
+  ): Promise<GitHubCheckRun[]>;
   getCombinedStatus(installationId: number, owner: string, repository: string, ref: string): Promise<GitHubCombinedStatus>;
   createDraftPullRequest(input: CreateGitHubDraftPullRequestInput): Promise<GitHubPullRequest>;
   getPullRequest(installationId: number, owner: string, repository: string, pullNumber: number): Promise<GitHubPullRequest>;
@@ -632,10 +642,14 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
       return values.map(review);
     },
 
-    async listCheckRuns(installationId, owner, repositoryName, ref) {
+    async listCheckRuns(installationId, owner, repositoryName, ref, options = {}) {
+      const query = new URLSearchParams({ per_page: '100' });
+      if (options.checkName !== undefined) query.set('check_name', options.checkName);
+      if (options.appId !== undefined) query.set('app_id', String(options.appId));
+      if (options.filter !== undefined) query.set('filter', options.filter);
       const values = await installationPages(
         installationId,
-        `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}/commits/${segment(ref, 'GitHub ref')}/check-runs?per_page=100`,
+        `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}/commits/${segment(ref, 'GitHub ref')}/check-runs?${query.toString()}`,
         'check_runs',
       );
       return values.map(checkRun);

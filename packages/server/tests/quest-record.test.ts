@@ -51,6 +51,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   let gate: MockPullRequestGate;
   let projectId: string;
   let taskId: string;
+  let taskIdB: string;
   let clock: number;
 
   async function deliver(payload: Record<string, unknown>) {
@@ -115,17 +116,20 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     projectId = project.id;
     await app.joinCommunity('member', projectId);
     const task = await app.createTask('owner', projectId, fields);
-    await preparePublicationReadFixture(app, { id: projectId }, [task]);
+    const taskB = await app.createTask('owner', projectId, { ...fields, title: 'Second quest' });
+    await preparePublicationReadFixture(app, { id: projectId }, [task, taskB]);
     taskId = task.id;
+    taskIdB = taskB.id;
     // Published through review, like a real quest: submit, review, vote, approve.
     const proposal = await app.createProposal('owner', projectId, 'Record plan', 'Synthetic planned work');
-    const plan = await app.submitTaskPublication('owner', projectId, { proposalId: proposal.id, optionKey: 'yes', taskIds: [taskId], waves: [{ id: 'w1', name: 'Wave 1', taskIds: [taskId] }] });
+    const plan = await app.submitTaskPublication('owner', projectId, { proposalId: proposal.id, optionKey: 'yes', taskIds: [taskId, taskIdB], waves: [{ id: 'w1', name: 'Wave 1', taskIds: [taskId, taskIdB] }] });
     Object.assign(app.adapters, { taskPublicationReview: reviewer });
     if (app instanceof MultiplayerApp) registerTaskPublicationPersistence(app, async () => {});
     await app.reviewTaskPublication('owner', plan.id);
     await app.openVote('owner', proposal.id);
     await app.decideProposal('owner', proposal.id, true, 'yes');
     await app.claimTask('member', taskId, 'On it');
+    await app.claimTask('member', taskIdB, 'On it too');
     const identity = { id: 'sci_member', userId: 'member', provider: 'github' as const, providerUserId: '700', providerNodeId: 'U_700', login: 'member-gh', createdAt: 1, refreshedAt: 1 };
     if (app instanceof MultiplayerApp) {
       app.db.sourceControlIdentities.push(identity);
@@ -229,4 +233,33 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     expect(questIdFromDetailsUrl(null, 'https://tanduna.com')).toBeNull();
   });
 
+
+  async function storedRecords(): Promise<Array<{ taskId: string }>> {
+    if (app instanceof MultiplayerApp) return app.db.questRecords.map((row) => ({ taskId: row.taskId }));
+    const result = await ownerTestPool()!.query<{ task_id: string }>('SELECT task_id FROM quest_records');
+    return result.rows.map((row) => ({ taskId: row.task_id }));
+  }
+
+  it('rewrites the check when an open pull request names another quest on the same commit, and credits only that quest', async () => {
+    const first = pull({ headRef: 'feature/parser', body: `Quest: ${taskId}` });
+    gate.putPullRequest(first);
+    await deliver(event(first, 'opened'));
+    expect(gate.published).toHaveLength(1);
+    expect(questIdFromDetailsUrl(gate.published[0]!.detailsUrl, gate.published[0]!.detailsUrl!.split('/projects/')[0]!)).toBe(taskId);
+    const second = { ...first, body: `Quest: ${taskIdB}` };
+    gate.putPullRequest(second);
+    await deliver(event(second, 'edited'));
+    expect(gate.published).toHaveLength(2);
+    expect(gate.published[1]!.detailsUrl).toMatch(new RegExp(`/tasks/${taskIdB}$`));
+    await close(second, T0 + 1000);
+    expect((await records()).map((row) => row.taskId)).toEqual([taskIdB]);
+    expect(await storedRecords()).toEqual([{ taskId: taskIdB }]);
+  });
+
+  it('stores no record for a legacy quest that was never published through review', async () => {
+    if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find((entry) => entry.taskId === taskId)!.state = 'LEGACY_UNREVIEWED';
+    else await owner("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED', publication_id = NULL, proposal_id = NULL WHERE task_id = $1", [taskId]);
+    await passThenMerge(T0 + 1000);
+    expect(await storedRecords()).toEqual([]);
+  });
 });

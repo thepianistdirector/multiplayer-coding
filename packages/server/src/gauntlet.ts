@@ -135,6 +135,8 @@ export interface GauntletQuestContext {
   allowedPaths: readonly string[];
   prohibitedPaths: readonly string[];
   published: boolean;
+  /** Published through review (PUBLISHED), not a legacy quest that never had one. Only these earn a record. */
+  publishedReviewed: boolean;
   /** The quest's project is PUBLIC; GitHub readers never learn about private projects' quests. */
   projectPublic: boolean;
   open: boolean;
@@ -450,7 +452,9 @@ export async function evaluateGauntletPull(
   const lostRerunWrite = rerun && drifted && record.rerunAttemptSeq !== null && latest !== record.rerunAttemptBase;
   const existingCheckRunId = rerun ? (lostRerunWrite ? latest : null) : (latest ?? stored);
   // A re-run always writes: the maintainer asked GitHub for a new run and must see one.
-  const unchanged = !rerun && !drifted && sameVerdict(record, verdict, facts.headSha) && record.publishState === 'PUBLISHED';
+  // The run's details link names the quest, so a pull request that now names another quest is a new write.
+  const unchanged =
+    !rerun && !drifted && sameVerdict(record, verdict, facts.headSha) && record.taskId === (quest?.taskId ?? null) && record.publishState === 'PUBLISHED';
   const createsRerun = rerun && existingCheckRunId === null;
   const next: GauntletPullRecord = {
     ...record,
@@ -536,7 +540,7 @@ async function questRecordFor(
   const taskId = questIdFromDetailsUrl(run.detailsUrl, appUrl);
   if (!taskId) return null;
   const quest = await store.quest(taskId);
-  if (!quest || !quest.published || !connections.some((item) => item.id === quest.repositoryId && item.projectId === quest.projectId)) return null;
+  if (!quest || !quest.publishedReviewed || !connections.some((item) => item.id === quest.repositoryId && item.projectId === quest.projectId)) return null;
   const providerUserId = facts.author?.providerUserId;
   if (!providerUserId) return null;
   const userId = await store.linkedUser(providerUserId);

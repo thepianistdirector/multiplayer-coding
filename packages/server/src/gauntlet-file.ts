@@ -60,6 +60,7 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
         allowedPaths: [...task.fields.allowedPaths],
         prohibitedPaths: [...task.fields.prohibitedPaths],
         published: state === 'PUBLISHED' || state === 'LEGACY_UNREVIEWED',
+        publishedReviewed: state === 'PUBLISHED',
         projectPublic: project.visibility === 'PUBLIC',
         open: isQuestOpen(task),
         settings: db.questGauntletSettings.find((item) => item.taskId === task.id)?.settings ?? null,
