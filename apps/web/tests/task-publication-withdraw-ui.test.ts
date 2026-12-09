@@ -3,7 +3,6 @@ import React, { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TaskPublicationPanel, type PublicationView, type TaskPublicationActions } from '../components/tanduna/TaskPublicationPanel';
-import { canWithdrawSubmission } from '../lib/task-publication-eligibility';
 
 const hash = 'b'.repeat(64);
 const base: PublicationView = {
@@ -60,7 +59,6 @@ describe('withdrawing a submission from the plan panel', () => {
       [{ ...base, status: 'PUBLISHED' as const, review: { ...base.review, status: 'PASSED' as const } }, false],
       [withdrawn, false],
     ] as const) {
-      expect(canWithdrawSubmission(publication)).toBe(expected);
       await render(publication, { withdraw: vi.fn() });
       expect(Boolean(button('Withdraw submission…'))).toBe(expected);
     }

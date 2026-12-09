@@ -412,13 +412,13 @@ export function TaskPublicationPanel({
                 />
                 <label className="flex items-start gap-2">
                   <input type="checkbox" checked={withdrawConfirmed} onChange={(event) => setWithdrawConfirmed(event.target.checked)} />
-                  <span>I understand the poll and these tasks are cancelled.</span>
+                  <span>I confirm I want to withdraw this submission.</span>
                 </label>
                 <div className="flex flex-wrap gap-2">
                   <button type="submit" className="td-btn td-btn-sm td-btn-danger" disabled={!withdrawReason.trim() || !withdrawConfirmed}>
                     {pending === 'withdraw' ? 'Withdrawing…' : 'Withdraw submission'}
                   </button>
-                  <button type="button" className="td-btn td-btn-sm" onClick={() => setWithdrawOpen(false)}>Keep it</button>
+                  <button type="button" className="td-btn td-btn-sm" onClick={() => { setWithdrawOpen(false); setWithdrawConfirmed(false); }}>Keep it</button>
                 </div>
               </fieldset>
             </form>
