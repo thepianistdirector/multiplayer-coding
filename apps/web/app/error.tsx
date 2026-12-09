@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { Brand } from '../components/tanduna/Brand';
 
 /*
  * Shown when a page fails while rendering, for example when the database refuses connections.
@@ -8,9 +9,17 @@ import Link from 'next/link';
  * shows the error itself: in production Next.js only passes an opaque digest.
  */
 // Try again reloads the URL: reset() alone re-renders the same failed server response.
+// The header carries only the brand: the viewer is unknown here, and the full site header's
+// signed-out controls would clear a signed-in visitor's saved drafts.
 export default function PageError() {
   return (
-    <main className="td-page">
+    <>
+      <header className="td-sitenav">
+        <div className="td-wrap td-sitenav-inner">
+          <Brand href="/" />
+        </div>
+      </header>
+      <main className="td-page">
       <div className="td-wrap td-notfound">
         <section className="td-notfound-ticket" aria-labelledby="error-title">
           <div className="td-notfound-body">
@@ -35,6 +44,7 @@ export default function PageError() {
           </div>
         </section>
       </div>
-    </main>
+      </main>
+    </>
   );
 }

@@ -50,5 +50,8 @@ describe('pages without live data', () => {
     expect(html).toContain('This page could not load.');
     expect(html).toContain('Try again');
     expect(html).toContain('href="/how-it-works"');
+    // The brand leads back home; no account control runs without knowing the viewer.
+    expect(html).toMatch(/<a[^>]*href="\/"[^>]*class="td-brand"|<a[^>]*class="td-brand"[^>]*href="\/"/);
+    expect(html).not.toContain('Join free');
   });
 });
