@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { roadmapPlanFragment } from '../../lib/published-task-plan-page';
-import type { ProjectRoadmap, ProjectRoadmapQuarterStatus, PublishedTaskPlanHeader } from '@multiplayer/server';
+import type { CurrentPublishedTaskState, ProjectRoadmap, ProjectRoadmapQuarterStatus, PublishedTaskPlanHeader } from '@multiplayer/server';
+import { StatusTag } from './Tag';
 
 /** One published plan's quests, as plain lines grouped by wave. */
 export interface HumanRoadmapPlan {
@@ -8,7 +9,16 @@ export interface HumanRoadmapPlan {
   /** The plan's first task page, in roadmap order; empty when the page shown below is a later one. */
   /** title and goal are the reviewed text; editedTitle is the current title of a quest edited after review,
    * movedTo the newer plan a superseded quest moved to. */
-  quests: { taskId: string; waveId: string | null; title: string; goal: string; editedTitle?: string | null; movedTo?: { title: string; href: string } | null }[];
+  /** status is the quest's live status, shown with the quest page's tag; null or absent shows no mark. */
+  quests: {
+    taskId: string;
+    waveId: string | null;
+    title: string;
+    goal: string;
+    editedTitle?: string | null;
+    movedTo?: { title: string; href: string } | null;
+    status?: CurrentPublishedTaskState['status'];
+  }[];
 }
 
 const STATUS_LABEL: Record<ProjectRoadmapQuarterStatus, string> = {
@@ -191,6 +201,11 @@ export function HumanRoadmap({
                 <ul className="space-y-1">
                   {wave.quests.map((quest) => (
                     <li key={quest.taskId} className="min-w-0 break-words">
+                      {quest.status ? (
+                        <>
+                          <StatusTag kind="task" status={quest.status} />{' '}
+                        </>
+                      ) : null}
                       <Link className="td-link" href={`/p/${projectSlug}/tasks/${quest.taskId}`} prefetch={false}>
                         <InlineCode text={quest.editedTitle ?? quest.title} />
                       </Link>
