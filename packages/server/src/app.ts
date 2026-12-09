@@ -1328,8 +1328,8 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return closeQuest(this, actorId, projectSlug, input);
   }
 
-  setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number) {
-    return taskPlanning.setTaskPlanningRequirements(this, actorId, taskId, requirements, expectedRevision);
+  setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number, expectedModelRequirement?: TaskModelRequirement | null) {
+    return taskPlanning.setTaskPlanningRequirements(this, actorId, taskId, requirements, expectedRevision, expectedModelRequirement);
   }
   getTaskPlanningRequirements(actorId: string, taskId: string) {
     return taskPlanning.getTaskPlanningRequirements(this, actorId, taskId);

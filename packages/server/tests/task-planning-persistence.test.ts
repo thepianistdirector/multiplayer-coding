@@ -368,6 +368,26 @@ describe('persisted task planning requirements', () => {
       });
     },
   );
+  it('refuses a save when the permitted models changed while sources were read', async () => {
+    const shown = (await app.getTaskPlanningRequirements('owner', task.id)).task.modelRequirement;
+    const changed = { allowed: [{ provider: 'fixture-a', model: 'model-a', minEffort: 'high' as const }], note: null };
+    app.adapters.taskPlanningEvidence = {
+      observe: async (id, input) => {
+        await app.setTaskModelRequirement('owner', task.id, changed, shown);
+        return evidence(id, input);
+      },
+    };
+    await expect(
+      app.setTaskPlanningRequirements('owner', task.id, requirements(), task.revision, shown),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    const current = (await app.getTaskPlanningRequirements('owner', task.id)).task;
+    expect(current.revision).toBe(task.revision);
+    expect(current.planningRequirements).toBeNull();
+    expect(current.modelRequirement).toEqual(changed);
+    app.adapters.taskPlanningEvidence = { observe: async (id, input) => evidence(id, input) };
+    const saved = await app.setTaskPlanningRequirements('owner', task.id, requirements(), task.revision, changed);
+    expect(saved.revision).toBe(task.revision + 1);
+  });
   it('rejects stale saves and concurrent edits without overwriting the winning ordered workflow', async () => {
     const revision = task.revision;
     const other = requirements();

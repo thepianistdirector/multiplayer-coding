@@ -194,6 +194,28 @@ describe('MCP task planning through the ordinary AppContract', () => {
       (await app.getTaskPlanningRequirements('owner', task.id)).task.planningRequirements,
     ).toEqual(results.find((r) => !r.isError).structuredContent.task.planningRequirements);
   });
+  it('refuses a save planned from models that are no longer the saved ones', async () => {
+    const { app, task, scope } = await fixture();
+    const { call, saveApp } = transport(app);
+    await app.setTaskModelRequirement('owner', task.id, modelRequirement, null);
+    const stale = await call('tanduna.tasks.set_requirements', {
+      ...scope,
+      requirements,
+      expectedRevision: task.revision,
+      expectedModelRequirement: null,
+    });
+    expect(stale.isError).toBe(true);
+    expect(stale.content[0].text).toContain('CONFLICT');
+    expect(saveApp).not.toHaveBeenCalled();
+    const saved = await call('tanduna.tasks.set_requirements', {
+      ...scope,
+      requirements,
+      expectedRevision: task.revision,
+      expectedModelRequirement: modelRequirement,
+    });
+    expect(saved.isError).toBeFalsy();
+    expect(saved.structuredContent.task.planningRequirements).toEqual(requirements);
+  });
   it('rejects missing revisions, hidden observations and malformed nested requirements before a setter', async () => {
     const setTaskPlanningRequirements = vi.fn();
     const { call, saveApp } = transport({ setTaskPlanningRequirements } as unknown as AppContract);

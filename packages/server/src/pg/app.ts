@@ -426,8 +426,8 @@ export class PgApp implements AppContract, TrustedSeeding {
   createTask(userId: string, projectId: string, fields: TaskRevisionFields) {
     return governance.createTask(this.ctx(), userId, projectId, fields);
   }
-  setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number) {
-    return taskPlanning.setTaskPlanningRequirements(this.ctx(), actorId, taskId, requirements, expectedRevision);
+  setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number, expectedModelRequirement?: TaskModelRequirement | null) {
+    return taskPlanning.setTaskPlanningRequirements(this.ctx(), actorId, taskId, requirements, expectedRevision, expectedModelRequirement);
   }
   getTaskPlanningRequirements(actorId: string, taskId: string) {
     return taskPlanning.getTaskPlanningRequirements(this.ctx(), actorId, taskId);
