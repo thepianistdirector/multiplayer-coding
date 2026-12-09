@@ -6,11 +6,11 @@ Last updated: 2026-12-09 (night).
 
 ## Open
 
-### 0. Deploy PRs #117 and #118 (Cloudflare credentials expired)
+### 0. Choose the repository for the Tanduna project itself
 
-- **Blocked:** #117 (decline a poll still in discussion) and #118 (MCP task lists without planning requirements) are merged on `main` (`fa7c654`) and built, but not deployed. Production runs `main` at `ca5ad66` (#115 and #116). The Cloudflare credential files shared with the root session for deploys were removed after the first deploy of the night.
-- **Why the owner:** only you can share the Cloudflare credentials again.
-- **Action:** share the Cloudflare account ID, email and Global API key again through the T3 secret card when an agent asks, or deploy yourself: in a checkout of `main` at `fa7c654`, in `apps/web`: `pnpm cf:build:production`, then `OPEN_NEXT_DEPLOY=true pnpm exec wrangler deploy --env production -c wrangler.jsonc`. Before deploying, follow the deploy checks in `docs/rethink/memory.md` (item 8 shows why): `env.production` in `wrangler.jsonc` names the Worker `tanduna`, and a dry run (`--dry-run`) targets it; afterwards, `pnpm exec wrangler deployments list --env production -c wrangler.jsonc` shows the new version on `tanduna`. Rollback: `pnpm exec wrangler rollback <previous version ID from that list> --env production -c wrangler.jsonc`.
+- **Blocked:** creating Tanduna as its own project on tanduna.com (roadmap, quests and the four images in `docs/assets/project/`, staged on branch `docs/tanduna-roadmap`). The `tanduna-repositories` App can now see `thepianistdirector/multiplayer-coding`, but `tanduna.projects.create` needs a repository choice made in the browser: `tanduna.repositories.candidates` returned none on 2026-12-09.
+- **Why the owner:** a repository choice is confirmed with GitHub in the owner's own browser session, and it expires after a short while.
+- **Action:** open https://tanduna.com/app/projects/new, choose `thepianistdirector/multiplayer-coding`, and either finish the form there (name "Tanduna", slug `tanduna`, public, open source, category tools) or stop after choosing and tell an agent at once: it then creates the project through MCP while the choice is valid and adds the roadmap, quests and images. `LICENSE` holds the MIT text ("Copyright (c) 2026 MULTIPLAYER Contributors") but GitHub reports no SPDX id for it; the agent records `MIT` unless you say otherwise.
 
 ### 1. Prove the production Gauntlet on a real pull request
 
