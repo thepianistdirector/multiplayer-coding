@@ -31,7 +31,7 @@ describe('MCP connection preparation and recovery', () => {
     const methods: string[] = [];
     const handler = createTandunaMcpHandlers({ getApp: async () => app, resolveActor: async request => request.headers.get('Authorization') === 'Bearer synthetic-access' ? user : null, saveApp });
     const request: typeof fetch = async (url, init) => { expect(init?.redirect).toBe('error'); methods.push(JSON.parse(String(init?.body)).method); return handler.POST(new Request(url, init)); };
-    expect(await verifyMcpConnection(config, 'synthetic-access', request)).toEqual({ toolCount: 52 });
+    expect(await verifyMcpConnection(config, 'synthetic-access', request)).toEqual({ toolCount: 53 });
     expect(methods).toEqual(['initialize', 'notifications/initialized', 'tools/list', 'tools/call']);
     expect(saveApp).not.toHaveBeenCalled();
     await expect(verifyMcpConnection(config, 'rejected-access', request)).rejects.toThrow('did not accept this session');

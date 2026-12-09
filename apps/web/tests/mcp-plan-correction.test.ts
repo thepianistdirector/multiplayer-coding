@@ -7,9 +7,9 @@ import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 const fields: TaskRevisionFields = { title: 'Original quest', goal: 'Keep goal', body: 'Body', acceptanceCriteria: ['First'], repositoryId: null, baseSha: null, allowedPaths: ['src/**'], prohibitedPaths: [], requiredCommands: ['echo fixture'], networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: 'draft_pull_request' };
 const slug = 'mcp-correction';
 
-async function fixture(status: 'CHANGES_REQUESTED' | 'PASSED') {
+async function fixture(reviewed = true) {
   const adapters = defaultAdapters();
-  adapters.taskPublicationReview = { mode: 'responses', async review(request) { return { requestId: request.requestId, snapshotHash: request.snapshotHash, scope: 'TEXTUAL_PREPUBLICATION_REVIEW', status, startedAt: 1, summary: 'Synthetic review, no provider called.', limitations: ['Fixture only'], findings: status === 'PASSED' ? [] : [{ taskId: request.snapshot.tasks[0]!.taskId, category: 'acceptance', severity: 'blocking', detail: 'Add a measurable result.' }], evidence: { kind: 'fixture', responseId: 'local', requestedModel: 'fixture', model: 'fixture', providerCreatedAtSeconds: 1, receivedAt: 2, usage: null } }; } };
+  adapters.taskPublicationReview = { mode: 'responses', async review(request) { return { requestId: request.requestId, snapshotHash: request.snapshotHash, scope: 'TEXTUAL_PREPUBLICATION_REVIEW', status: 'CHANGES_REQUESTED', startedAt: 1, summary: 'Synthetic review, no provider called.', limitations: ['Fixture only'], findings: [{ taskId: request.snapshot.tasks[0]!.taskId, category: 'acceptance', severity: 'blocking', detail: 'Add a measurable result.' }], evidence: { kind: 'fixture', responseId: 'local', requestedModel: 'fixture', model: 'fixture', providerCreatedAtSeconds: 1, receivedAt: 2, usage: null } }; } };
   const app = await createTestApp({ adapters });
   for (const id of ['owner', 'member']) await app.createSeedUser({ id, email: `${id}@mcp-correction.test`, username: `mcpcorr_${id}`, displayName: id, password: 'password123' });
   const project = await app.createSeedProject('owner', { name: 'LOCAL MCP correction', slug, tagline: 'Local fixture', descriptionMarkdown: '', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null });
@@ -17,7 +17,7 @@ async function fixture(status: 'CHANGES_REQUESTED' | 'PASSED') {
   const tasks = [await app.createTask('owner', project.id, fields), await app.createTask('owner', project.id, { ...fields, title: 'Second quest' })];
   const poll = await app.createProposal('owner', project.id, 'Original poll', 'Poll prose');
   const submitted = await app.submitTaskPublication('owner', project.id, { proposalId: poll.id, optionKey: 'yes', taskIds: tasks.map((t) => t.id), waves: [{ id: 'wave-1', name: 'First wave', taskIds: tasks.map((t) => t.id) }], dependencies: [{ taskId: tasks[1]!.id, dependsOnTaskIds: [tasks[0]!.id] }] });
-  const publication = await app.reviewTaskPublication('owner', submitted.id);
+  const publication = reviewed ? await app.reviewTaskPublication('owner', submitted.id) : submitted;
   return { app, publication };
 }
 
@@ -36,7 +36,7 @@ function transport(app: AppContract, actor = 'owner') {
 
 describe('tanduna.task_publications.create_correction', () => {
   it('copies a plan whose review requested changes into one editable draft, the same on retry', async () => {
-    const { app, publication } = await fixture('CHANGES_REQUESTED');
+    const { app, publication } = await fixture();
     const before = await app.getTaskPublication(slug, publication.id, 'owner');
     const { call, saveApp } = transport(app);
     const args = { projectSlug: slug, publicationId: publication.id, title: 'Corrected poll', requestKey: 'ceo-fix-1' };
@@ -56,12 +56,14 @@ describe('tanduna.task_publications.create_correction', () => {
     expect(await app.getTaskPublication(slug, publication.id, 'owner')).toEqual(before);
   });
 
-  it('refuses a plan whose review passed and a non-maintainer, creating nothing', async () => {
-    const passed = await fixture('PASSED');
-    const refused = await transport(passed.app).call({ projectSlug: slug, publicationId: passed.publication.id, title: 'Nope', requestKey: 'k1' });
+  it('refuses a plan without requested changes and a non-maintainer, creating nothing', async () => {
+    const pending = await fixture(false);
+    const owner = transport(pending.app);
+    const refused = await owner.call({ projectSlug: slug, publicationId: pending.publication.id, title: 'Nope', requestKey: 'k1' });
     expect(refused.isError).toBe(true);
-    expect(refused.content[0].text).toContain('PASSED');
-    const changes = await fixture('CHANGES_REQUESTED');
+    expect(refused.content[0].text).toContain('requested changes');
+    expect(owner.saveApp).not.toHaveBeenCalled();
+    const changes = await fixture();
     const member = transport(changes.app, 'member');
     expect((await member.call({ projectSlug: slug, publicationId: changes.publication.id, title: 'Nope', requestKey: 'k1' })).isError).toBe(true);
     expect((await member.call({ projectSlug: slug, publicationId: changes.publication.id, title: 'Nope', requestKey: 'bad key' })).isError).toBe(true);
