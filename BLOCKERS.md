@@ -15,7 +15,7 @@ Last updated: 2026-12-09 13:40 UTC (production database over quota, item 13). Re
   - **Compute hours or data transfer:** these reset each billing month. Waiting is an option only if Neon shows a reset time you accept; otherwise upgrade the plan.
   - **Storage:** it does not reset by itself, so waiting keeps the site down. Choose between upgrading the plan and asking an agent to find what grew and propose how to reduce it.
 - **After it is back:** say "database is back". An agent redelivers the GitHub webhook deliveries that failed since 13:10 UTC (GitHub keeps them for redelivery for three days only), reconciles any older affected pull request against GitHub, including PRs #169 and #170, and verifies production.
-- **Possible contributor (unverified):** the Worker's `*/5 * * * *` cron (Gauntlet reconcile) may keep a scale-to-zero compute awake. Neon's compute history would confirm or rule it out before any change is proposed; checking for pending work could itself wake the database.
+- **Possible contributor (unverified):** the Worker's `*/5 * * * *` cron (Gauntlet reconcile) may keep a scale-to-zero compute awake. Compare Neon's compute history with the Worker's cron logs and other database traffic before proposing a change; checking for pending work could itself wake the database.
 
 ### 0. The repository's default branch is not `main`
 
