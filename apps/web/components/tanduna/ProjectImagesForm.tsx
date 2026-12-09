@@ -646,7 +646,7 @@ export function ProjectImagesForm({
       ) : null}
 
       <div className="grid gap-2">
-        <h2 className="m-0 text-[15px] font-medium">Gallery</h2>
+        <h2 className="td-legend m-0">Gallery</h2>
         <p className="td-hint !mt-0">
           The first image is the cover on the project page. Removing an attached image takes effect when you save.
         </p>
