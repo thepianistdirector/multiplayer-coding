@@ -1,3 +1,4 @@
+import { waveDates } from './wave-dates.js';
 import { emptyPublicationProgress, emptyTaskProgress, fileCurrentPublishedTasks, filePublicationProgress, progressTaskStatus, type TaskProgressCounts, type PublicationProgress, type CurrentPublishedTaskState } from './project-progress.js';
 import { DomainError, hashTaskRevision } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
@@ -111,7 +112,7 @@ export interface PublishedTaskPlanHeader {
   taskCount: number;
   progress: TaskProgressCounts;
   unassignedProgress: TaskProgressCounts;
-  waves: { id: string; name: string; progress: TaskProgressCounts }[];
+  waves: ({ id: string; name: string; progress: TaskProgressCounts } & import('./wave-dates.js').WaveDates)[];
 }
 export interface PublishedTaskPlanHeaderPage {
   plans: PublishedTaskPlanHeader[];
@@ -229,7 +230,7 @@ export function publicationHeader(publication: TaskPublication, progress: Public
     waves:
       snapshot.schemaVersion === 1
         ? []
-        : snapshot.waves.map((wave) => ({ id: wave.id, name: wave.name, progress: progress.waves.get(wave.id) ?? emptyTaskProgress() })),
+        : snapshot.waves.map((wave) => ({ id: wave.id, name: wave.name, ...waveDates(wave), progress: progress.waves.get(wave.id) ?? emptyTaskProgress() })),
   };
 }
 export async function listPublishedTaskPlanHeaders(

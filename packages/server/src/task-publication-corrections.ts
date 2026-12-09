@@ -1,3 +1,4 @@
+import { waveDates } from './wave-dates.js';
 import { canonicalize, DomainError, hashTaskRevision } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
 import type { Proposal, ProposalOption, Task } from './models.js';
@@ -96,7 +97,7 @@ export async function prepareCorrection(publication: TaskPublication, poll: Prop
     review: structuredClone(input.expected.review), createdBy: actorId, requestKey: input.requestKey, requestedTitle: input.title, createdAt, taskIds, waveIds };
   const draft: TaskPublicationDraft = { projectId: publication.projectId, proposalId, revision: 1, updatedBy: actorId, updatedAt: createdAt,
     plan: { optionKey: publication.optionKey,
-      waves: snapshot.schemaVersion !== 1 ? snapshot.waves.map(wave => ({ id: waveIds.find(row => row.sourceId === wave.id)!.draftId, name: wave.name,
+      waves: snapshot.schemaVersion !== 1 ? snapshot.waves.map(wave => ({ id: waveIds.find(row => row.sourceId === wave.id)!.draftId, name: wave.name, ...waveDates(wave),
         taskIds: snapshot.tasks.filter(task => 'waveId' in task && task.waveId === wave.id).map(task => id(task.taskId)) })) : [],
       unassignedTaskIds: snapshot.tasks.filter(task => !('waveId' in task) || task.waveId === null).map(task => id(task.taskId)),
       dependencies: snapshot.tasks.map(task => ({ taskId: id(task.taskId), dependsOnTaskIds: task.dependsOnTaskIds.map(id) })), correctionSource: origin } };

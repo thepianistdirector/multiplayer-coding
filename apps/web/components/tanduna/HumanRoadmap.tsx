@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { roadmapPlanFragment } from '../../lib/published-task-plan-page';
 import type { CurrentPublishedTaskState, ProjectRoadmap, ProjectRoadmapQuarterStatus, PublishedTaskPlanHeader } from '@multiplayer/server';
 import { StatusTag } from './Tag';
+import { waveDateRange } from './wave-dates';
 
 /** One published plan's quests, as plain lines grouped by wave. */
 export interface HumanRoadmapPlan {
@@ -118,6 +119,7 @@ export function HumanRoadmap({
     const waves = header.waves.map((wave) => ({
       key: `${header.id}:${wave.id}`,
       name: wave.name,
+      dates: waveDateRange(wave),
       done: wave.progress.done,
       total: wave.progress.total,
       quests: quests.filter((quest) => quest.waveId === wave.id),
@@ -127,6 +129,7 @@ export function HumanRoadmap({
       waves.push({
         key: `${header.id}:unassigned`,
         name: header.waves.length ? 'More quests' : header.title,
+        dates: null,
         done: header.unassignedProgress.done,
         total: header.unassignedProgress.total,
         quests: loose,
@@ -195,7 +198,7 @@ export function HumanRoadmap({
                 <h3 className="font-medium break-words">
                   {wave.name}{' '}
                   <span className="td-muted text-sm">
-                    · {wave.done} of {wave.total} done
+                    {wave.dates ? `· ${wave.dates} ` : null}· {wave.done} of {wave.total} done
                   </span>
                 </h3>
                 <ul className="space-y-1">

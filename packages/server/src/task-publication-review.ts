@@ -1,3 +1,4 @@
+import { validWaveDates } from './wave-dates.js';
 import { parseTaskPlanningRequirements, parseTaskPlanningSourceEvidence, taskPlanningCompleteness, type TaskPlanningRequirements, type TaskPlanningSourceEvidence } from './task-planning-requirements.js';
 import { canonicalize, sha256Hex, type TaskRevisionFields } from '@multiplayer/domain';
 import type { TaskModelRequirement } from './models.js';
@@ -29,7 +30,8 @@ export interface TaskPublicationSnapshotV1 {
 
 export interface TaskPublicationSnapshotV2 extends Omit<TaskPublicationSnapshotV1, 'schemaVersion' | 'tasks'> {
   schemaVersion: 2;
-  waves: { id: string; name: string }[];
+  /** Optional startsOn/endsOn (TD-107) are present only when saved; older snapshots have neither. */
+  waves: ({ id: string; name: string } & import('./wave-dates.js').WaveDates)[];
   tasks: (TaskPublicationSnapshotV1['tasks'][number] & { waveId: string | null })[];
 }
 export interface TaskPublicationSnapshotV3 extends Omit<TaskPublicationSnapshotV2, 'schemaVersion' | 'tasks'> {
@@ -286,7 +288,9 @@ function validSnapshot(value: unknown): value is TaskPublicationSnapshot {
     if (!Array.isArray(value.waves) || value.waves.length > 32) return false;
     const waveIds = new Set<string>();
     for (const wave of value.waves) {
-      if (!exact(wave, ['id', 'name']) || !text(wave.id) || !text(wave.name) ||
+      const keys = wave && typeof wave === 'object' ? Object.keys(wave) : [];
+      if (!keys.includes('id') || !keys.includes('name') || keys.some((key) => !['id', 'name', 'startsOn', 'endsOn'].includes(key)) ||
+          !validWaveDates(wave) || !text(wave.id) || !text(wave.name) ||
           wave.name.length > 80 || wave.name.trim() !== wave.name || waveIds.has(wave.id)) return false;
       waveIds.add(wave.id);
     }

@@ -1,3 +1,4 @@
+import { validWaveDates, waveDates } from './wave-dates.js';
 import { DomainError } from '@multiplayer/domain';
 import { planningError } from './planning-errors.js';
 import type { MultiplayerApp } from './app.js';
@@ -28,7 +29,9 @@ export function normalizeDraftPlan(input: SaveTaskPublicationDraftInput['plan'],
   const waves = input.waves.map((wave) => {
     if (!object(wave) || typeof wave.name !== 'string' || !wave.name.trim() || wave.name.trim().length > 80 || !ids(wave.taskIds)) invalid('Each wave needs a name of 1–80 characters and a taskIds array', 'plan.waves');
     if (wave.id !== undefined && (typeof wave.id !== 'string' || !known.has(wave.id))) invalid(`Unknown wave id ${String(wave.id)}: keep the ids returned by the saved draft, or leave id out for a new wave`, 'plan.waves[].id', 'tanduna.task_plans.get_draft');
-    return { id: wave.id ?? createId('wave'), name: wave.name.trim(), taskIds: [...wave.taskIds] };
+    const dates = { ...(wave.startsOn == null ? {} : { startsOn: wave.startsOn }), ...(wave.endsOn == null ? {} : { endsOn: wave.endsOn }) };
+    if (!validWaveDates(dates)) invalid('Wave dates are optional calendar days written YYYY-MM-DD, and endsOn is not before startsOn', 'plan.waves[].startsOn');
+    return { id: wave.id ?? createId('wave'), name: wave.name.trim(), taskIds: [...wave.taskIds], ...waveDates(dates) };
   });
   if (new Set(waves.map((wave) => wave.id)).size !== waves.length) invalid('Wave ids must be distinct', 'plan.waves[].id');
   const all = [...waves.flatMap((wave) => wave.taskIds), ...input.unassignedTaskIds];
