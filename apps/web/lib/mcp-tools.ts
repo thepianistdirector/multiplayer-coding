@@ -305,7 +305,7 @@ const tools: RegisteredTool[] = [
         {
           projectSlug: stringSchema('Project slug', 200),
           taskId: stringSchema('Task ID', 300),
-          expectedTaskRevision: { type: 'integer', minimum: 1 },
+          expectedRevision: { type: 'integer', minimum: 1, description: 'The quest revision from your last read.' },
           channelId: stringSchema('Scoped channel ID', 300),
           question: stringSchema('Question', 4000),
           blockedWork: stringSchema('Work waiting on this answer', 2000),
@@ -315,7 +315,7 @@ const tools: RegisteredTool[] = [
         [
           'projectSlug',
           'taskId',
-          'expectedTaskRevision',
+          'expectedRevision',
           'channelId',
           'question',
           'blockedWork',
@@ -330,18 +330,18 @@ const tools: RegisteredTool[] = [
       exactKeys(input, [
         'projectSlug',
         'taskId',
-        'expectedTaskRevision',
+        'expectedRevision',
         'channelId',
         'question',
         'blockedWork',
         'contextUrl',
         'nonce',
       ]);
-      const { projectSlug, ...fields } = input;
+      const { projectSlug, expectedRevision, ...fields } = input;
       return app.createTaskQuestion(
         actorId,
         text(projectSlug, 'projectSlug', 200),
-        parseCreateTaskQuestion(fields),
+        parseCreateTaskQuestion({ ...fields, expectedTaskRevision: expectedRevision }),
       );
     },
   },
@@ -604,17 +604,17 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.set_model_requirement',
       title: 'Save permitted task model instructions',
-      description: 'Replace or clear permitted models and minimum effort on an editable maintainer task. Supply the exact last observed expectedRequirement, including null, to reject conflicting changes. The existing setter normalizes these instructions. Align them with saved planning preferences; this does not attest an executed model or change runner authorization.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), taskId: stringSchema('Task ID.', 300), requirement: taskModelRequirementSchema, expectedRequirement: taskModelRequirementSchema }, ['projectSlug', 'taskId', 'requirement', 'expectedRequirement']),
+      description: 'Replace or clear permitted models and minimum effort on an editable maintainer task. Supply the exact last observed expectedModelRequirement, including null, to reject conflicting changes. The existing setter normalizes these instructions. Align them with saved planning preferences; this does not attest an executed model or change runner authorization.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), taskId: stringSchema('Task ID.', 300), requirement: taskModelRequirementSchema, expectedModelRequirement: taskModelRequirementSchema }, ['projectSlug', 'taskId', 'requirement', 'expectedModelRequirement']),
       annotations: writeAnnotations({ destructive: true }),
     },
     mutates: true,
     async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'requirement', 'expectedRequirement']);
+      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'requirement', 'expectedModelRequirement']);
       let requirement, expectedRequirement;
       try {
         requirement = parseMcpTaskModelRequirement(input.requirement);
-        expectedRequirement = parseMcpTaskModelRequirement(input.expectedRequirement);
+        expectedRequirement = parseMcpTaskModelRequirement(input.expectedModelRequirement);
       } catch (error) {
         throw new ToolInputError((error as Error).message);
       }
@@ -718,7 +718,7 @@ const tools: RegisteredTool[] = [
       inputSchema: objectSchema(
         {
           name: stringSchema('Project name.', 200),
-          slug: stringSchema('Project slug.', 200),
+          projectSlug: stringSchema('Slug for the new project.', 200),
           tagline: stringSchema('Short project promise.', 500),
           descriptionMarkdown: stringSchema('Project description in Markdown.', 100_000),
           visibility: { type: 'string', enum: ['PUBLIC', 'UNLISTED', 'PRIVATE'] },
@@ -734,18 +734,18 @@ const tools: RegisteredTool[] = [
             items: stringSchema('Previously uploaded staged project media ID.', 300),
           },
         },
-        ['name', 'slug', 'tagline', 'descriptionMarkdown', 'visibility', 'kind', 'licenseSpdx', 'category', 'repositoryCandidateId'],
+        ['name', 'projectSlug', 'tagline', 'descriptionMarkdown', 'visibility', 'kind', 'licenseSpdx', 'category', 'repositoryCandidateId'],
       ),
       annotations: writeAnnotations(),
     },
     mutates: true,
     async run({ app, actorId }, value) {
       const input = record(value);
-      exactKeys(input, ['name', 'slug', 'tagline', 'descriptionMarkdown', 'visibility', 'kind', 'licenseSpdx', 'organizationId', 'category', 'repositoryCandidateId', 'orderedMediaIds']);
+      exactKeys(input, ['name', 'projectSlug', 'tagline', 'descriptionMarkdown', 'visibility', 'kind', 'licenseSpdx', 'organizationId', 'category', 'repositoryCandidateId', 'orderedMediaIds']);
       const created = await app.createProjectWithRepository(actorId, {
         project: {
           name: text(input.name, 'name', 200),
-          slug: text(input.slug, 'slug', 200),
+          slug: text(input.projectSlug, 'projectSlug', 200),
           tagline: text(input.tagline, 'tagline', 500),
           descriptionMarkdown: text(input.descriptionMarkdown, 'descriptionMarkdown', 100_000),
           visibility: enumValue(input.visibility, 'visibility', ['PUBLIC', 'UNLISTED', 'PRIVATE'] as const),
@@ -1349,16 +1349,16 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.task_plans.save_draft',
       title: 'Save a poll-bound task plan draft',
-      description: 'Save an editable maintainer plan with ordered named waves, selected draft tasks and dependencies. expectedRevision is required: null creates only when no draft exists; otherwise use the last saved revision. Preserve returned wave IDs. A conflict requires reading the saved draft before retrying. This saves preparation text only; it does not submit, review, execute, vote or publish.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), proposalId: stringSchema('Poll ID.', 300), expectedRevision: { anyOf: [revisionSchema, { type: 'null' }], description: 'Last observed saved revision, or null for create-if-absent.' }, plan: publicationDraftPlanSchema }, ['projectSlug', 'proposalId', 'expectedRevision', 'plan']),
+      description: 'Save an editable maintainer plan with ordered named waves, selected draft tasks and dependencies. expectedDraftRevision is required: null creates only when no draft exists; otherwise use the last saved draft revision. Preserve returned wave IDs. A conflict requires reading the saved draft before retrying. This saves preparation text only; it does not submit, review, execute, vote or publish.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), proposalId: stringSchema('Poll ID.', 300), expectedDraftRevision: { anyOf: [revisionSchema, { type: 'null' }], description: 'Last observed saved draft revision, or null for create-if-absent.' }, plan: publicationDraftPlanSchema }, ['projectSlug', 'proposalId', 'expectedDraftRevision', 'plan']),
       annotations: writeAnnotations({ destructive: true }),
     },
     mutates: true,
     async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'proposalId', 'expectedRevision', 'plan']);
+      const input = record(value); exactKeys(input, ['projectSlug', 'proposalId', 'expectedDraftRevision', 'plan']);
       const slug = text(input.projectSlug, 'projectSlug', 200);
       const proposalId = text(input.proposalId, 'proposalId', 300);
-      const expectedRevision = input.expectedRevision === null ? null : positiveRevision(input.expectedRevision, 'expectedRevision');
+      const expectedRevision = input.expectedDraftRevision === null ? null : positiveRevision(input.expectedDraftRevision, 'expectedDraftRevision');
       const plan = publicationDraftPlan(input.plan);
       const project = await app.getProjectBySlug(slug, actorId);
       return { draft: await app.saveTaskPublicationDraft(actorId, project.id, { proposalId, expectedRevision, plan }) };
@@ -1659,6 +1659,50 @@ const tools: RegisteredTool[] = [
 ];
 
 tools.push(...projectNeedsMcpTools);
+
+/**
+ * One name per concept across tools (TD-106). A project is projectSlug, a quest is taskId and its
+ * revision expectedRevision, a plan draft's revision expectedDraftRevision, a quest's permitted models
+ * expectedModelRequirement, a poll proposalId and a submitted plan publicationId. A tool that used
+ * another name still accepts it for one release: its schema lists the old name as deprecated, and the
+ * call is read as if it had used the canonical name.
+ */
+export const MCP_DEPRECATED_ARGUMENTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'tanduna.projects.create': { slug: 'projectSlug' },
+  'tanduna.task_questions.create': { expectedTaskRevision: 'expectedRevision' },
+  'tanduna.tasks.set_model_requirement': { expectedRequirement: 'expectedModelRequirement' },
+  'tanduna.task_plans.save_draft': { expectedRevision: 'expectedDraftRevision' },
+};
+
+function canonicalArguments(value: unknown, aliases: Readonly<Record<string, string>>): unknown {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+  const input: JsonObject = { ...(value as JsonObject) };
+  for (const [old, canonical] of Object.entries(aliases)) {
+    if (!(old in input)) continue;
+    if (canonical in input) throw new ToolInputError(`Send ${canonical} only; ${old} is its deprecated name`);
+    input[canonical] = input[old];
+    delete input[old];
+  }
+  return input;
+}
+
+for (const tool of tools) {
+  const aliases = MCP_DEPRECATED_ARGUMENTS[tool.definition.name];
+  if (!aliases) continue;
+  const schema = tool.definition.inputSchema as JsonObject & { properties: JsonObject; required: string[] };
+  const exactlyOne: JsonObject[] = [];
+  for (const [old, canonical] of Object.entries(aliases)) {
+    schema.properties[old] = { ...(schema.properties[canonical] as JsonObject), deprecated: true, description: `Deprecated name of ${canonical}; send ${canonical}. Accepted for one release.` };
+    // A client that validates against tools/list must still let a call with only the old name through.
+    if (schema.required.includes(canonical)) {
+      schema.required = schema.required.filter((key) => key !== canonical);
+      exactlyOne.push({ oneOf: [{ required: [canonical] }, { required: [old] }] });
+    }
+  }
+  if (exactlyOne.length) schema.allOf = exactlyOne;
+  const run = tool.run;
+  tool.run = (context, value) => run(context, canonicalArguments(value, aliases));
+}
 
 const byName = new Map(tools.map((tool) => [tool.definition.name, tool]));
 
