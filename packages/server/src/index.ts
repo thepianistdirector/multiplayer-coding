@@ -13,6 +13,8 @@ export type { ProfileSkill, ProfileLink } from './models.js';
 export type { TaskReviewMessage, TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 export { PROJECT_CAMPAIGN_CONTENT_LIMITS, parseProjectCampaignContentSnapshot, parseExpectedProjectCampaignContentSnapshot, parseUpdateProjectCampaignContentInput } from './project-campaign-write.js';
 export type { ProjectCampaignContentSnapshot, UpdateProjectCampaignContentInput } from './project-campaign-write.js';
+export { PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX, parseUpdateProjectIdentityInput } from './project-identity.js';
+export type { ProjectIdentitySnapshot, UpdateProjectIdentityInput } from './project-identity.js';
 export type { TaskPageRequest, ProjectTaskPage, TaskPageFilters, TaskViewCounts } from './task-list-page.js';
 export { PUBLIC_QUEST_LIMIT, type PublicQuest } from './public-quests.js';
 export { MultiplayerApp, defaultAdapters, hashPassword, isFileBackedApp, verifyPassword } from './app.js';
