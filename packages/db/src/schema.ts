@@ -1268,6 +1268,7 @@ export const questGauntletSettings = pgTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     sizeClass: text('size_class').notNull(),
     maxChangedLines: integer('max_changed_lines'),
+    budgetReason: text('budget_reason'),
     updatedBy: text('updated_by')
       .notNull()
       .references(() => users.id),

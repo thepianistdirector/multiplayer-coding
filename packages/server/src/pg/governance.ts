@@ -71,6 +71,7 @@ import {
 import type { PgContext, PoolClient } from './client.js';
 import { createTaskWorkBrief, type TaskWorkBrief } from '../task-work-brief.js';
 import { withActor, withService } from './client.js';
+import { questGauntletSettingsFor } from './gauntlet-settings.js';
 
 function asText(value: unknown, field: string): string {
   if (typeof value === 'string') return value;
@@ -977,12 +978,13 @@ export async function getTaskWorkBrief(
   const names = await withActor(ctx.pool, viewerId, (tx) =>
     loadPublicProfiles(tx, task.claim ? [task.claim.userId] : []),
   );
-  const { publications, reviewedHash } = await withActor(ctx.pool, viewerId, async (tx) => ({
+  const { publications, reviewedHash, gauntletSettings } = await withActor(ctx.pool, viewerId, async (tx) => ({
     publications: await taskPublications.publicationSummaries(tx, project.id),
     reviewedHash: await taskPublications.reviewedTaskHash(tx, task.id),
+    gauntletSettings: await questGauntletSettingsFor(tx, task.id),
   }));
   const repository = await getProjectRepositoryConnection(ctx, projectSlug, viewerId);
-  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id), repository, reviewedHash);
+  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id), repository, reviewedHash, gauntletSettings);
 }
 
 export async function getScopedProposal(

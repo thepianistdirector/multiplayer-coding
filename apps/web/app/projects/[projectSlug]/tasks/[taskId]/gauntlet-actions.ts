@@ -10,7 +10,7 @@ import { loadOrNotFound } from '../../../../../lib/not-found';
 const SLUG = /^[a-z0-9][a-z0-9-]{0,80}$/;
 const TASK = /^tsk_[a-z0-9]{6,64}$/;
 
-/** Maintainer form on the quest page: size class plus an optional line budget, or reset to the default. */
+/** Maintainer form on the quest page: size class plus an optional line budget and its reason, or reset to the default. */
 export async function saveGauntletRulesAction(formData: FormData): Promise<void> {
   const user = await requireActor();
   const slug = String(formData.get('slug') ?? '');
@@ -22,7 +22,11 @@ export async function saveGauntletRulesAction(formData: FormData): Promise<void>
   const budget = rawBudget === '' ? null : Number(rawBudget);
   const settings: GauntletSettings | null = reset
     ? null
-    : { sizeClass: String(formData.get('sizeClass') ?? '') as GauntletSettings['sizeClass'], maxChangedLines: budget };
+    : {
+        sizeClass: String(formData.get('sizeClass') ?? '') as GauntletSettings['sizeClass'],
+        maxChangedLines: budget,
+        budgetReason: String(formData.get('budgetReason') ?? '').trim() || null,
+      };
   const app = await getApp();
   let outcome: 'saved' | 'reset' | 'invalid' | 'forbidden' = reset ? 'reset' : 'saved';
   try {

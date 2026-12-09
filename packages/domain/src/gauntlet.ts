@@ -19,14 +19,21 @@ export const GAUNTLET_SIZE_BUDGETS: Readonly<Record<GauntletSizeClass, number>> 
 export const GAUNTLET_DEFAULT_SIZE_CLASS: GauntletSizeClass = 'M';
 export const GAUNTLET_MAX_OVERRIDE = 20_000;
 
+export const GAUNTLET_REASON_MAX = 200;
+
 export interface GauntletSettings {
   sizeClass: GauntletSizeClass;
   /** Maintainer override of the class budget, in changed lines; null uses the class default. */
   maxChangedLines: number | null;
+  /**
+   * Why the quest may be bigger than its size type, as accepted in plan review ("Large: migration
+   * plus UI"). Required when the override raises the budget above the class (owner decision 2026-12-09).
+   */
+  budgetReason: string | null;
 }
 
 export function defaultGauntletSettings(): GauntletSettings {
-  return { sizeClass: GAUNTLET_DEFAULT_SIZE_CLASS, maxChangedLines: null };
+  return { sizeClass: GAUNTLET_DEFAULT_SIZE_CLASS, maxChangedLines: null, budgetReason: null };
 }
 
 /** Validates untrusted settings input; returns null when it is not a valid settings object. */
@@ -36,7 +43,22 @@ export function normalizeGauntletSettings(value: unknown): GauntletSettings | nu
   if (!GAUNTLET_SIZE_CLASSES.includes(input.sizeClass as GauntletSizeClass)) return null;
   const max = input.maxChangedLines ?? null;
   if (max !== null && (!Number.isInteger(max) || (max as number) < 1 || (max as number) > GAUNTLET_MAX_OVERRIDE)) return null;
-  return { sizeClass: input.sizeClass as GauntletSizeClass, maxChangedLines: max as number | null };
+  const rawReason = input.budgetReason ?? null;
+  if (rawReason !== null && typeof rawReason !== 'string') return null;
+  const reason = rawReason === null ? '' : rawReason.trim();
+  if (reason.length > GAUNTLET_REASON_MAX || /[\r\n]/.test(reason)) return null;
+  return { sizeClass: input.sizeClass as GauntletSizeClass, maxChangedLines: max as number | null, budgetReason: reason === '' ? null : reason };
+}
+
+/** A budget above the size type was accepted for a reason; without one the override is refused. */
+export function sizeBudgetNeedsReason(settings: GauntletSettings): boolean {
+  return settings.maxChangedLines !== null && settings.maxChangedLines > GAUNTLET_SIZE_BUDGETS[settings.sizeClass] && settings.budgetReason === null;
+}
+
+/** The reason line shown wherever the budget is, only when the budget is raised above the size type. */
+export function raisedBudgetReason(settings: GauntletSettings | null | undefined): string | null {
+  if (!settings || settings.maxChangedLines === null || settings.maxChangedLines <= GAUNTLET_SIZE_BUDGETS[settings.sizeClass]) return null;
+  return settings.budgetReason;
 }
 
 export function gauntletBudget(settings: GauntletSettings | null | undefined): number {
@@ -124,10 +146,36 @@ export function isExcludedFromSize(path: string): boolean {
   return LOCKFILES.has(base) || GENERATED.some((pattern) => pattern.test(path));
 }
 
+const JUSTIFICATION_HEADING = /^#{2,3}[ \t]*size justification[ \t]*#*[ \t]*$/im;
+const JUSTIFICATION_LINES = 3;
+
+/**
+ * The contributor's `## Size justification` section of the pull request description (level 2 or 3),
+ * up to the next heading, with HTML comments (template placeholders) removed. Null when absent or empty.
+ * The Gauntlet reports it; it never judges the text.
+ */
+export function parseSizeJustification(body: string | null | undefined): string | null {
+  if (!body) return null;
+  const text = body.replace(/<!--[\s\S]*?-->/g, '').replace(/\r\n?/g, '\n');
+  const heading = JUSTIFICATION_HEADING.exec(text);
+  if (!heading) return null;
+  const rest = text.slice(heading.index + heading[0].length);
+  const next = /^#{1,6}\s/m.exec(rest);
+  const section = (next ? rest.slice(0, next.index) : rest).trim();
+  return section === '' ? null : section;
+}
+
+function justificationDetails(text: string): string[] {
+  const lines = text.split('\n').map((line) => line.trim()).filter((line) => line !== '');
+  const shown = lines.slice(0, JUSTIFICATION_LINES).map((line) => (line.length > GAUNTLET_REASON_MAX ? `${line.slice(0, GAUNTLET_REASON_MAX)}…` : line));
+  return lines.length > JUSTIFICATION_LINES ? [...shown, '…'] : shown;
+}
+
 // Verdict ------------------------------------------------------------------
 
 export type GauntletCheckKey = 'link' | 'claim' | 'fence' | 'size' | 'ci';
-export type GauntletCheckStatus = 'pass' | 'fail' | 'pending' | 'skip';
+/** `warn` informs the reviewer and never changes the overall status (only the size check uses it). */
+export type GauntletCheckStatus = 'pass' | 'fail' | 'pending' | 'skip' | 'warn';
 export type GauntletStatus = 'PASSED' | 'BOUNCED' | 'PENDING';
 
 export interface GauntletCheck {
@@ -135,7 +183,7 @@ export interface GauntletCheck {
   status: GauntletCheckStatus;
   /** One line a contributor can act on. */
   summary: string;
-  /** Offending paths or check names, capped for display. */
+  /** Offending paths or check names, or the size justification's first lines, capped for display. */
   details: string[];
 }
 
@@ -178,6 +226,8 @@ export interface GauntletInput {
     holderName: string;
   } | null;
   authorProviderUserId: string;
+  /** The pull request description, read only for the size justification. */
+  body?: string | null;
   files: readonly GauntletFile[];
   /** The provider stopped listing files, so the fence and size cannot be checked in full. */
   filesTruncated?: boolean;
@@ -241,15 +291,22 @@ export function evaluateGauntlet(input: GauntletInput): GauntletVerdict {
     );
   }
 
-  // Size: changed lines against the budget.
+  // Size: changed lines against the budget. Over budget warns the reviewer and never bounces
+  // (owner decision 2026-12-09): the contributor justifies the size in the description and the
+  // reviewer decides whether it was needed. A truncated list already fails the fence.
   const excluded = input.files.length - counted.length;
   const note = excluded > 0 ? ` (${excluded} lockfile or generated ${excluded === 1 ? 'file' : 'files'} not counted)` : '';
+  const reason = raisedBudgetReason(input.quest?.settings);
+  const raised = reason ? ` Budget raised from ${input.quest!.settings!.sizeClass}: ${reason}.` : '';
+  const justification = parseSizeJustification(input.body);
+  const said = ` Size justification: ${justification ? 'present' : 'missing'}.`;
+  const quoted = justification ? justificationDetails(justification) : [];
   checks.push(
     input.filesTruncated
-      ? { key: 'size', status: 'fail', summary: `Too many files changed to check in full; the budget is ${budget} lines. Split the work.`, details: [] }
+      ? { key: 'size', status: 'warn', summary: `Too many files changed to count in full; the budget is ${budget} lines.${raised}${said}`, details: quoted }
       : changedLines > budget
-      ? { key: 'size', status: 'fail', summary: `${changedLines} changed lines; the budget is ${budget}${note}. Split the work or ask the maintainer.`, details: [] }
-      : { key: 'size', status: 'pass', summary: `${changedLines} of ${budget} changed lines${note}.`, details: [] },
+      ? { key: 'size', status: 'warn', summary: `${changedLines} changed lines; the budget is ${budget}${note}.${raised}${said}`, details: quoted }
+      : { key: 'size', status: 'pass', summary: `${changedLines} of ${budget} changed lines${note}.${raised}`, details: [] },
   );
 
   // CI: the project's own checks decide; none reported is not a failure.

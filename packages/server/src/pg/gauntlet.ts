@@ -1,5 +1,5 @@
 /** Postgres storage for the Gauntlet (migration 0059). Shared logic lives in ../gauntlet.ts. */
-import { DomainError, GAUNTLET_CHECK_NAME, normalizeGauntletSettings, type GauntletCheck, type GauntletSettings } from '@multiplayer/domain';
+import { DomainError, GAUNTLET_CHECK_NAME, type GauntletCheck, type GauntletSettings } from '@multiplayer/domain';
 import { gateTriggerFromWebhook } from '@multiplayer/github';
 import { loadConfig } from '@multiplayer/config';
 import {
@@ -18,6 +18,7 @@ import { requireNotSuperseded } from '../task-supersession.js';
 import { projectOrgCapabilitiesPg } from './authz.js';
 import { withActor, withService, type PgContext, type PoolClient } from './client.js';
 import { getScopedTask } from './governance.js';
+import { questGauntletSettingsFor, settingsFrom } from './gauntlet-settings.js';
 import { connectionRow } from './source-control.js';
 
 const PULL_COLUMNS = `id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, linked_task_ids, title, html_url,
@@ -72,12 +73,6 @@ function mapPull(row: Record<string, unknown>): GauntletPullRecord {
   };
 }
 
-function settingsFrom(value: unknown): GauntletSettings | null {
-  if (value === null || value === undefined) return null;
-  const settings = normalizeGauntletSettings(value);
-  if (!settings) throw new DomainError('INVALID_STATE', 'Invalid stored Gauntlet settings');
-  return settings;
-}
 
 export function pgGauntletStore(ctx: PgContext): GauntletStore {
   const service = <T>(fn: (tx: PoolClient) => Promise<T>) => withService(ctx.servicePool, null, fn);
@@ -271,14 +266,10 @@ export async function reconcileGauntlet(ctx: PgContext, limit = 25): Promise<Gau
   return gate ? reconcileShared(pgGauntletStore(ctx), gate, loadConfig().appUrl, limit) : [];
 }
 
+
 async function readView(tx: PoolClient, taskId: string, canManage: boolean): Promise<QuestGauntletView> {
-  const settingsRow = await tx.query<{ size_class: string; max_changed_lines: number | null }>(
-    'SELECT size_class, max_changed_lines FROM quest_gauntlet_settings WHERE task_id = $1',
-    [taskId],
-  );
+  const settings = await questGauntletSettingsFor(tx, taskId);
   const pulls = await tx.query(`SELECT ${PUBLIC_PULL_COLUMNS} FROM gauntlet_pulls WHERE task_id = $1 ORDER BY updated_at DESC LIMIT 50`, [taskId]);
-  const stored = settingsRow.rows[0];
-  const settings = stored ? settingsFrom({ sizeClass: stored.size_class, maxChangedLines: stored.max_changed_lines }) : null;
   return questGauntletView(taskId, settings, canManage, pulls.rows.map((row) => mapPull(row as Record<string, unknown>)));
 }
 
@@ -308,11 +299,11 @@ export async function setQuestGauntletSettings(
       await tx.query('DELETE FROM quest_gauntlet_settings WHERE task_id = $1', [task.id]);
     } else {
       await tx.query(
-        `INSERT INTO quest_gauntlet_settings (task_id, project_id, size_class, max_changed_lines, updated_by, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6)
+        `INSERT INTO quest_gauntlet_settings (task_id, project_id, size_class, max_changed_lines, budget_reason, updated_by, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)
          ON CONFLICT (task_id) DO UPDATE SET size_class = EXCLUDED.size_class, max_changed_lines = EXCLUDED.max_changed_lines,
-           updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
-        [task.id, project.id, settings.sizeClass, settings.maxChangedLines, actorId, now()],
+           budget_reason = EXCLUDED.budget_reason, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
+        [task.id, project.id, settings.sizeClass, settings.maxChangedLines, settings.budgetReason, actorId, now()],
       );
     }
     return readView(tx, task.id, true);

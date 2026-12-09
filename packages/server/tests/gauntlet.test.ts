@@ -120,7 +120,7 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(gate.published[0]!.summary).toContain('**Claim: pass.**');
 
     const view = await app.getQuestGauntlet(SLUG, taskId, null);
-    expect(view).toMatchObject({ settings: { sizeClass: 'M', maxChangedLines: null }, isDefault: true, budget: 600, canManage: false });
+    expect(view).toMatchObject({ settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, isDefault: true, budget: 600, canManage: false });
     expect(view.pulls).toHaveLength(1);
     expect(view.pulls[0]).toMatchObject({ number: 7, status: 'PASSED', publishState: 'PUBLISHED', changedLines: 24, authorLogin: 'member-gh' });
     expect(Object.keys(view.pulls[0]!)).not.toContain('publishError');
@@ -234,13 +234,38 @@ describe('Gauntlet v0 across storage backends', () => {
     expect((await app.getQuestGauntlet(SLUG, taskId, null)).budget).toBe(20);
     expect((await app.getQuestGauntlet(SLUG, taskId, 'owner')).canManage).toBe(true);
 
+    // Over budget warns the reviewer and never bounces (owner decision 2026-12-09).
     const facts = pull();
     gate.putPullRequest(facts);
     const result = await deliver('pull_request', { ...pullEvent(facts)});
-    expect(result.gauntlet[0]).toMatchObject({ status: 'BOUNCED' });
-    expect(gate.published[0]!.summary).toMatch(/24 changed lines; the budget is 20/);
+    expect(result.gauntlet[0]).toMatchObject({ status: 'PASSED' });
+    expect(gate.published[0]!.summary).toMatch(/\*\*Size: over budget\.\*\* 24 changed lines; the budget is 20\. Size justification: missing\./);
+    expect(gate.published[0]!.summary).toContain('The reviewer checks the "## Size justification" section');
 
     expect(await app.setQuestGauntletSettings('owner', SLUG, taskId, null)).toMatchObject({ isDefault: true, budget: 600 });
+  });
+
+  it('accepts a quest above its size type only with a reason, and shows the reason to readers, the brief and the check run', async () => {
+    await expect(app.setQuestGauntletSettings('owner', SLUG, taskId, { sizeClass: 'S', maxChangedLines: 900, budgetReason: null })).rejects.toMatchObject({
+      code: 'INVALID_INPUT',
+      message: expect.stringContaining('needs a one-line reason'),
+    });
+    const raised = await app.setQuestGauntletSettings('owner', SLUG, taskId, { sizeClass: 'S', maxChangedLines: 900, budgetReason: 'Migration plus UI' });
+    expect(raised).toMatchObject({ budget: 900, settings: { sizeClass: 'S', maxChangedLines: 900, budgetReason: 'Migration plus UI' } });
+    expect((await app.getQuestGauntlet(SLUG, taskId, null)).settings.budgetReason).toBe('Migration plus UI');
+    const brief = await app.getTaskWorkBrief(SLUG, taskId, 'member');
+    expect(brief.markdown).toContain('900 changed lines (raised in plan review above size S: Migration plus UI).');
+    expect(brief.markdown).toContain('add a `## Size justification` section to the description');
+
+    const facts = pull({
+      body: 'Quest work.\n\n## Size justification\n\nThe parser and its fixtures change together.\n\n## Testing\nok',
+      files: [{ path: 'src/parser.ts', previousPath: null, additions: 950, deletions: 0 }],
+    });
+    gate.putPullRequest(facts);
+    expect((await deliver('pull_request', pullEvent(facts))).gauntlet[0]).toMatchObject({ status: 'PASSED' });
+    const summary = gate.published.at(-1)!.summary;
+    expect(summary).toContain('950 changed lines; the budget is 900. Budget raised from S: Migration plus UI. Size justification: present.');
+    expect(summary).toContain('`The parser and its fixtures change together.`');
   });
 
   it('hides a draft quest and its Gauntlet from readers who cannot see it', async () => {
@@ -487,7 +512,7 @@ describe('Gauntlet v0 across storage backends', () => {
       { number: 2, facts: { headRef: `quest/${quests.pass}`, files: parser(1, 1) }, status: 'PASSED', failed: [] },
       { number: 3, facts: { headRef: `quest/${quests.claim}`, files: parser(1) }, status: 'BOUNCED', failed: ['claim'] },
       { number: 4, facts: { headRef: `quest/${quests.fence}`, files: [{ path: 'docs/notes.md', previousPath: null, additions: 1, deletions: 0 }] }, status: 'BOUNCED', failed: ['fence'] },
-      { number: 5, facts: { headRef: `quest/${quests.size}`, files: parser(10) }, status: 'BOUNCED', failed: ['size'] },
+      { number: 5, facts: { headRef: `quest/${quests.size}`, files: parser(10) }, status: 'PASSED', failed: [] },
       { number: 6, facts: { headRef: `quest/${quests.ci}`, files: parser(1), checks: failing }, status: 'BOUNCED', failed: ['ci'] },
       { number: 7, facts: { headRef: `quest/${quests.other}`, body: `Quest: https://tanduna.test/projects/${SLUG}/tasks/${quests.pass}`, files: parser(1) }, status: 'BOUNCED', failed: ['link'] },
       { number: 8, facts: { headRef: 'feature/no-quest', files: parser(1) }, status: null, failed: [] },
@@ -507,7 +532,7 @@ describe('Gauntlet v0 across storage backends', () => {
       expect(failedKeys, `PR #${row.number}`).toEqual(row.failed.map((key) => ({ link: 'Quest link', claim: 'Claim', fence: 'Fence', size: 'Size', ci: 'CI' })[key]));
     }
     expect(gate.published.find((run) => run.summary.includes('is claimed by'))!.summary).toContain('claimed by Other, not by this pull request’s author');
-    expect(gate.published.find((run) => run.summary.includes('Size: FAIL'))!.summary).toContain('10 changed lines; the budget is 5');
+    expect(gate.published.find((run) => run.summary.includes('Size: over budget'))!.summary).toContain('10 changed lines; the budget is 5');
 
     // PR #6: the fix is pushed (same quest, CI green) and the same pull request passes on its new head.
     const fixed = pull({ number: 6, headRef: `quest/${quests.ci}`, headSha: 'c'.repeat(40), files: [] });

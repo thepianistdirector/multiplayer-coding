@@ -1,5 +1,5 @@
 import type { QuestGauntletView, GauntletPullView } from '@multiplayer/server';
-import { GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES, type GauntletCheck } from '@multiplayer/domain';
+import { GAUNTLET_REASON_MAX, GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES, raisedBudgetReason, type GauntletCheck } from '@multiplayer/domain';
 import styles from './QuestGauntlet.module.css';
 
 /**
@@ -52,7 +52,8 @@ export function QuestGauntlet({
           <b>Size</b>
           <span>
             Up to <strong>{view.budget}</strong> changed lines
-            {view.settings.maxChangedLines === null ? ` (size ${view.settings.sizeClass})` : ' (set by a maintainer)'}. Lockfiles and generated files do not count.
+            {sizeOrigin(view)}. Lockfiles and generated files do not count. Going over does not bounce: the reviewer reads the pull request’s
+            “Size justification” section.
           </span>
         </li>
         <li>
@@ -82,12 +83,21 @@ export function QuestGauntlet({
   );
 }
 
+function sizeOrigin(view: QuestGauntletView): string {
+  const reason = raisedBudgetReason(view.settings);
+  if (reason) return ` (raised in plan review above size ${view.settings.sizeClass}: ${reason})`;
+  return view.settings.maxChangedLines === null ? ` (size ${view.settings.sizeClass})` : ' (set by a maintainer)';
+}
+
 export type GauntletNotice = { tone: 'ok' | 'error'; message: string };
 
 const NOTICES: Record<string, GauntletNotice> = {
   saved: { tone: 'ok', message: 'Gauntlet rules saved. They apply from the next push.' },
   reset: { tone: 'ok', message: 'Gauntlet rules reset to size M. They apply from the next push.' },
-  invalid: { tone: 'error', message: 'Choose S, M or L, and a line budget between 1 and 20000, or leave the budget empty.' },
+  invalid: {
+    tone: 'error',
+    message: 'Choose S, M or L, and a line budget between 1 and 20000, or leave the budget empty. A budget above the size class needs a one-line reason.',
+  },
   forbidden: { tone: 'error', message: 'Only maintainers can change the Gauntlet rules.' },
 };
 
@@ -100,7 +110,7 @@ const STAMP: Record<'PASSED' | 'BOUNCED' | 'PENDING', string> = { PASSED: 'Passe
 const CHECK_LABEL: Record<GauntletCheck['key'], string> = { link: 'Link', claim: 'Claim', fence: 'Fence', size: 'Size', ci: 'CI' };
 
 function PullVerdict({ pull }: { pull: GauntletPullView }) {
-  const failing = pull.checks.filter((check) => check.status === 'fail' || check.status === 'pending');
+  const failing = pull.checks.filter((check) => check.status === 'fail' || check.status === 'pending' || check.status === 'warn');
   const state = pull.status ?? 'NONE';
   return (
     <li className={styles.pull} data-status={state}>
@@ -127,7 +137,13 @@ function PullVerdict({ pull }: { pull: GauntletPullView }) {
           {failing.map((check) => (
             <li key={check.key} data-status={check.status}>
               <b>{CHECK_LABEL[check.key]}</b> {check.summary}
-              {check.details.length > 0 ? (
+              {check.status === 'warn' && check.details.length > 0 ? (
+                <span className={styles.justification}>
+                  {check.details.map((line, index) => (
+                    <span key={`${index}-${line}`}>{line}</span>
+                  ))}
+                </span>
+              ) : check.details.length > 0 ? (
                 <span className={styles.details}>
                   {check.details.map((detail) => (
                     <code key={detail}>{detail}</code>
@@ -177,6 +193,17 @@ function GauntletRulesForm({ view, projectSlug, taskId, action }: { view: QuestG
       <label className={styles.override}>
         <span>Line budget override (optional)</span>
         <input type="number" name="maxChangedLines" min={1} max={20000} step={1} inputMode="numeric" defaultValue={view.settings.maxChangedLines ?? ''} className="td-input" />
+      </label>
+      <label className={styles.reason}>
+        <span>Why this quest may be bigger (needed above the size class)</span>
+        <input
+          type="text"
+          name="budgetReason"
+          maxLength={GAUNTLET_REASON_MAX}
+          placeholder="Large: migration plus UI"
+          defaultValue={view.settings.budgetReason ?? ''}
+          className="td-input"
+        />
       </label>
       <div className={styles.formActions}>
         <button type="submit" name="intent" value="save" className="td-btn td-btn-primary">
