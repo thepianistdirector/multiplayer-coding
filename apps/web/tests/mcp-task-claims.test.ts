@@ -63,6 +63,24 @@ describe('ordinary MCP task claim coordination', () => {
     expect(claimTask).not.toHaveBeenCalled(); expect(saveApp).not.toHaveBeenCalled();
   });
 
+  it('tells a claimant without a linked GitHub account to link it before the pull request', async () => {
+    const { app, task } = await fixture();
+    const first = await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: null });
+    expect(first).toMatchObject({ isError: false, structuredContent: { githubAccount: null, nextStep: expect.stringContaining('/app/settings/profile') } });
+    app.db.sourceControlIdentities.push({ id: 'sci_owner', userId: 'owner', provider: 'github', providerUserId: '700', providerNodeId: 'U_700', login: 'owner-gh', createdAt: 1, refreshedAt: 1 });
+    const linked = await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: null });
+    expect(linked).toMatchObject({ isError: false, structuredContent: { githubAccount: { login: 'owner-gh' } } });
+    expect((linked as { structuredContent: Record<string, unknown> }).structuredContent).not.toHaveProperty('nextStep');
+  });
+
+  it('saves no claim when the GitHub account lookup fails', async () => {
+    const claimTask = vi.fn();
+    const getSourceControlIdentity = vi.fn(async () => { throw new Error('lookup failed'); });
+    const { call, saveApp } = transport({ claimTask, getSourceControlIdentity } as unknown as AppContract);
+    expect(await call('tanduna.tasks.claim', { taskId: 'task-1', note: null })).toMatchObject({ isError: true });
+    expect(claimTask).not.toHaveBeenCalled(); expect(saveApp).not.toHaveBeenCalled();
+  });
+
   it('accepts an empty optional note consistently with the declared schema', async () => {
     const { app, task } = await fixture();
     expect(await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: '' })).toMatchObject({ isError: false, structuredContent: { task: { claim: { note: null } } } });
@@ -70,7 +88,7 @@ describe('ordinary MCP task claim coordination', () => {
 
   it('returns an ordinary state conflict without reporting or saving success', async () => {
     const claimTask = vi.fn(async () => { throw new DomainError('INVALID_STATE', 'Task is already claimed'); });
-    const { call, saveApp } = transport({ claimTask } as unknown as AppContract);
+    const { call, saveApp } = transport({ claimTask, getSourceControlIdentity: vi.fn(async () => null) } as unknown as AppContract);
     const result = await call('tanduna.tasks.claim', { taskId: 'task-1' });
     expect(result).toMatchObject({ isError: true });
     expect(result.content[0].text).toContain('Task is already claimed'); expect(saveApp).not.toHaveBeenCalled();

@@ -174,6 +174,8 @@ export default async function TaskPage({
   const claim = task.claim ?? null;
   const claimant = claim ? (members.find((member) => member.userId === claim.userId)?.displayName ?? claim.userId) : null;
   const mine = claim !== null && claim.userId === viewerId;
+  // The Gauntlet bounces a pull request whose author is not the claim holder's linked GitHub account.
+  const needsGitHub = mine && isOpenTask(task.status) && (await app.getSourceControlIdentity(viewerId!)) === null;
   const canRelease = claim !== null && task.status === 'CLAIMED' && (mine || canMaintain);
   const requirement = task.modelRequirement ?? null;
 
@@ -312,7 +314,16 @@ export default async function TaskPage({
                     <TaskClaimForm action={releaseAction} slug={project.slug} taskId={task.id} release />
                   ) : null}
                 </div>
-              ) : canClaim ? (
+              ) : null}
+              {needsGitHub ? (
+                <p className="td-notice mt-3 text-sm" data-tone="warning">
+                  Link your GitHub account before you open the pull request: the Gauntlet bounces one whose author is not you.{' '}
+                  <Link href="/app/settings/profile" className="td-link">
+                    Link GitHub
+                  </Link>
+                </p>
+              ) : null}
+              {claim && claimant ? null : canClaim ? (
                 <TaskClaimForm action={claimAction} slug={project.slug} taskId={task.id} />
               ) : (
                 <p className="td-more !mt-0">
