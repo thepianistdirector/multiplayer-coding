@@ -52,12 +52,12 @@ Last updated: 2026-12-09 (night). Resolved 2026-12-09: the production Gauntlet i
 
 ### 9. Record v1 has no way to hide it
 
-- **Note:** since #142 (live 2026-12-09), a public profile lists the person's merged quest pull requests that passed the Gauntlet, while the project is public and the quest is published. Linking a GitHub account in Profile settings is what makes them appear; the settings section says so. There is no switch to hide the list.
+- **Note:** since #142 (live 2026-12-09), a public profile lists up to 50 of the person's earned records: quest pull requests merged after the Gauntlet passed on GitHub, while the project is public and the quest is published and not superseded. A record is earned only by someone whose GitHub account is linked when the pull request merges; linking later does not add earlier merges. There is no switch to hide the list.
 - **Why the owner:** whether contribution history is opt-out is a product and privacy choice.
 - **Action:** say "keep it" or "add a hide switch" (a small, reviewed PR: one profile setting read by `public_quest_records`).
 
 ### 10. Check the GitHub link button while signed in
 
 - **Note:** #141 added Settings → Profile → GitHub account → "Link GitHub account". Captures on the box show the section, but the box cannot run GitHub's authorization, and production pages need a sign-in, so the live button and its return were not exercised end to end.
-- **Action:** paste this into the Claude with access to your Chrome: "Open https://tanduna.com/app/settings/profile while signed in. In the GitHub account section, if it says Linked as @<login>, report the login and stop. Otherwise click Link GitHub account, approve the Tanduna authorization on GitHub, and report the text the section shows when you are back (expected: Linked as @<your login> and 'GitHub account linked.'), with a screenshot."
+- **Action:** paste this into the Claude with access to your Chrome: "Open https://tanduna.com/app/settings/profile while signed in. In the GitHub account section, if it says Linked as @<login>, report the login and stop. If it says GitHub linking is not configured on this server, report that text and stop. Otherwise click Link GitHub account, approve the Tanduna authorization on GitHub, and report the text the section shows when you are back (expected: Linked as @<your login> and 'GitHub account linked.'), with a screenshot."
 
