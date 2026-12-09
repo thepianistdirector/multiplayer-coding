@@ -180,8 +180,8 @@ export function participationLabel(project: Pick<ProjectFacts, 'visibility'>): s
   return isPublicProject(project) ? 'Free to join, discuss and vote' : 'Members and invited people';
 }
 
-/** Capacity pledging remains in preparation; repository facts are displayed separately. */
-export const CROWDFUNDING_STATE = 'In preparation';
+/** Capacity pledging (Fuel) is not running yet; repository facts are displayed separately. */
+export const CROWDFUNDING_STATE = 'Fuel soon';
 
 /** Campaign eligibility does not imply that capacity pledging is operational. */
 export const CROWDFUNDING_REQUIREMENT =

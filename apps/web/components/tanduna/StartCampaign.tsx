@@ -161,7 +161,7 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
               <h2 id="needs-title" className={styles.h2}>
                 What a campaign needs
               </h2>
-              <p className={styles.sectionLede}>Until then the page reads In preparation.</p>
+              <p className={styles.sectionLede}>Until then the page reads Fuel soon.</p>
             </div>
             <ul className={styles.checks}>
               <li className={styles.check}>

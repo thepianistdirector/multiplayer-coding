@@ -67,7 +67,7 @@ const HERO_COVER_SIZES =
  * layout, whatever its kind or license; those stay separate facts in the hero tags
  * and the fact sheet. Token crowdfunding needs an open-source project with a
  * public GitHub repository. Saved repository and license observations are shown
- * separately; capacity pledging remains "In preparation". Nothing here is inferred from slug, kind, declared license or task
+ * separately; capacity pledging reads "Fuel soon". Nothing here is inferred from slug, kind, declared license or task
  * repository IDs. Unlisted and private projects a member can open use the same
  * layout with plain wording and without the public-only sections.
  *
@@ -189,7 +189,7 @@ export function CampaignProject({
           <div className={styles.tags}>
             {isPublic ? null : <Tag tone="muted">{visibilityLabel(project.visibility)}</Tag>}
             <Tag dot={false}>{kindLabel(project.kind)}</Tag>
-            {isPublic ? <Tag tone="warning">{CROWDFUNDING_STATE}</Tag> : null}
+            {isPublic ? <Tag tone="info">{CROWDFUNDING_STATE}</Tag> : null}
           </div>
           <p className={styles.address}>tanduna / {project.slug}</p>
           <h1>{project.name}</h1>
