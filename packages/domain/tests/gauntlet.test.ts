@@ -165,6 +165,8 @@ describe('size', () => {
     expect(parseSizeJustification('Template:\n```md\n## Size justification\nwhy\n```')).toBeNull();
     expect(parseSizeJustification('##Size justification\nnot a heading')).toBeNull();
     expect(parseSizeJustification('  ## Size justification\nIndented heading counts.')).toBe('Indented heading counts.');
+    // A one-line ```span``` is inline code, not a fence: the heading below it still counts.
+    expect(parseSizeJustification('```example```\n## Size justification\nOne migration.')).toBe('One migration.');
     // A heading inside fenced code within the section does not end it.
     expect(parseSizeJustification('## Size justification\nWhy:\n~~~\n# not a heading\n~~~\nDone.\n## Testing\nok')).toBe('Why:\n~~~\n# not a heading\n~~~\nDone.');
   });

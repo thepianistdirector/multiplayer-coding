@@ -162,7 +162,9 @@ export function parseSizeJustification(body: string | null | undefined): string 
   let fence: string | null = null;
   let section: string[] | null = null;
   for (const line of lines) {
-    const marker = FENCE.exec(line)?.[1] ?? null;
+    const opener = FENCE.exec(line);
+    // A backtick fence's info string has no backtick: ```code``` on one line is an inline span, not a fence.
+    const marker = opener && !(opener[1]![0] === '`' && line.slice(opener[0].length).includes('`')) ? opener[1]! : null;
     if (fence === null && marker === null) {
       if (section === null) {
         if (JUSTIFICATION_HEADING.test(line)) section = [];
