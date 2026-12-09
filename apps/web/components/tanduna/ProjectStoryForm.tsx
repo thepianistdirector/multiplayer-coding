@@ -206,7 +206,7 @@ export function ProjectStoryForm({
       <fieldset disabled={pending} className="grid min-w-0 gap-7">
         <legend className="sr-only">Public project story</legend>
         <div className="grid gap-2">
-          <label className="td-label" htmlFor="story-description">
+          <label className="td-legend" htmlFor="story-description">
             Description
           </label>
           <p className="td-hint">
@@ -238,7 +238,7 @@ export function ProjectStoryForm({
           )}
         </div>
         <fieldset id="story-sections" tabIndex={-1} className="grid min-w-0 gap-4">
-          <legend className="td-label">Story sections</legend>
+          <legend className="td-legend">Story sections</legend>
           <p className="td-hint">
             Add sections to replace the full story while keeping the description above as its
             introduction. Markdown and section order are preserved.
@@ -377,7 +377,7 @@ export function ProjectStoryForm({
           </div>
         </fieldset>
         <fieldset id="story-links" tabIndex={-1} className="grid min-w-0 gap-4">
-          <legend className="td-label">Related links</legend>
+          <legend className="td-legend">Related links</legend>
           <p className="td-hint">Website, documentation or other project resources.</p>
           {links?.map((link, index) => (
             <div
