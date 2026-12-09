@@ -76,7 +76,7 @@ describe('Gauntlet failure texts name the fix (TD-305)', () => {
 
   it('without a quest URL the fixes name Tanduna paths, not a guessed host', () => {
     const text = line({ claim: { holderProviderUserId: null, holderName: 'Ada' } }, 'Claim', null);
-    expect(text).toContain('Profile settings (/app/settings/profile)');
+    expect(text).toContain('Profile settings (/app/settings/profile on Tanduna)');
     expect(line({ link: { kind: 'none' } }, 'Quest link', null)).toContain('/quests on Tanduna');
   });
 
