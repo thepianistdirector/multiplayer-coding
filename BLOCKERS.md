@@ -2,15 +2,20 @@
 
 Decisions and actions only the owner (Lucas) can take. Each entry says what is blocked, why, and the exact action. Agents add entries here and remove them once resolved; history stays in git.
 
-Last updated: 2026-12-09 (night). Resolved 2026-12-09 ~02:00Z: the production Gauntlet is proven on real pull requests (see `docs/operations/gauntlet-prod-check-prompt.md`).
+Last updated: 2026-12-09 (night). Resolved 2026-12-09: the production Gauntlet is proven on real pull requests (see `docs/operations/gauntlet-prod-check-prompt.md`); Tanduna exists as its own project on tanduna.com with its roadmap and 52 published quests.
 
 ## Open
 
-### 0. Choose the repository for the Tanduna project itself
+### 0. The repository's default branch is not `main`
 
-- **Blocked:** creating Tanduna as its own project on tanduna.com (roadmap, quests and the four images in `docs/assets/project/`, staged on branch `docs/tanduna-roadmap`). The `tanduna-repositories` App can now see `thepianistdirector/multiplayer-coding`, but `tanduna.projects.create` needs a repository choice made in the browser: `tanduna.repositories.candidates` returned none on 2026-12-09.
-- **Why the owner:** a repository choice is confirmed with GitHub in the owner's own browser session, and it expires after a short while.
-- **Action:** open https://tanduna.com/app/projects/new, choose `thepianistdirector/multiplayer-coding`, and either finish the form there (name "Tanduna", slug `tanduna`, public, open source, category tools) or stop after choosing and tell an agent at once: it then creates the project through MCP while the choice is valid and adds the roadmap, quests and images. The first quests are then submitted as a plan and self-reviewed by the agent; publishing them needs your approval of the poll (`tanduna.proposals.decide`), which you can give in the same session. `LICENSE` holds the MIT text ("Copyright (c) 2026 MULTIPLAYER Contributors") but GitHub reports no SPDX id for it; the agent records `MIT` unless you say otherwise.
+- **Note:** GitHub reports `codex/tanduna-remote-20260905` as the default branch of `thepianistdirector/multiplayer-coding`. The Tanduna project on tanduna.com (`/projects/tanduna`, created 2026-12-09 with its roadmap and 52 published quests) pins every quest to `main`, which is where work lands, so nothing is blocked today. Tools that follow the default branch (new pull requests opened from GitHub's web page, some integrations) start from the old branch.
+- **Why the owner:** the default branch is a GitHub repository setting.
+- **Action:** in GitHub, Settings → General → Default branch, switch to `main` (or say to leave it).
+
+### 1. Merge or close the Gauntlet proof pull request
+
+- **Note:** [tanduna-gauntlet-prod-check PR #1](https://github.com/thepianistdirector/tanduna-gauntlet-prod-check/pull/1) passed all five Gauntlet checks in production on 2026-12-09 and is still open. The test project on tanduna.com was deleted at your request; the repository stays.
+- **Action:** merge or close it, as you prefer. Nothing depends on it.
 
 ### 2. Cloudflare Web Analytics beacon blocked by the content security policy
 
