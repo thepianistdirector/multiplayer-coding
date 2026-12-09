@@ -292,5 +292,9 @@ describe('campaign discovery helpers', () => {
     expect(firstStoryParagraph('![Banner](https://example.org/banner.png)\n\nThe real story.', 'F')).toBe('The real story.');
     expect(firstStoryParagraph('![Banner](https://example.org/banner.png)', 'Fallback')).toBe('Fallback');
     expect(firstStoryParagraph('Use 2 * 3 * 4 here.', 'F')).toBe('Use 2 * 3 * 4 here.');
+    expect(firstStoryParagraph('Keep é_v2_é intact.', 'F')).toBe('Keep é_v2_é intact.');
+    expect(firstStoryParagraph('*See https://example.org*', 'F')).toBe('See https://example.org');
+    expect(firstStoryParagraph('![Banner](banner.png "Cover")\n\nThe story.', 'F')).toBe('The story.');
+    expect(firstStoryParagraph('Odd \uE0000\uE000 marks.', 'F')).toBe('Odd 0 marks.');
   });
 });

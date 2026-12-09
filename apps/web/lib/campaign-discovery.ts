@@ -127,8 +127,8 @@ export function firstStoryParagraph(source: string, fallback: string): string {
   return fallback;
 }
 
-// A link or image destination may hold one level of balanced parentheses.
-const DESTINATION = String.raw`\((?:[^()\s]|\([^()\s]*\))*\)`;
+// A link or image destination may hold one level of balanced parentheses and an optional "title".
+const DESTINATION = String.raw`\((?:[^()\s]|\([^()\s]*\))*(?:\s+"[^"\n]*")?\)`;
 const IMAGE = new RegExp(String.raw`!\[[^\]\n]*\]` + DESTINATION, 'g');
 const LINK = new RegExp(String.raw`\[([^\]\n]+)\]` + DESTINATION, 'g');
 
@@ -141,14 +141,15 @@ export function plainInline(text: string): string {
   const kept: string[] = [];
   const keep = (value: string) => `\uE000${kept.push(value) - 1}\uE000`;
   return text
+    .replace(/\uE000/g, '')
     .replace(/`([^`\n]+)`/g, (_, code: string) => keep(code))
     .replace(IMAGE, '')
     .replace(LINK, (_, label: string) => label)
-    .replace(/https?:\/\/[^\s<>]+/g, (url) => keep(url))
+    .replace(/https?:\/\/[^\s<>*]+/g, (url) => keep(url))
     .replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '$1')
-    .replace(/(^|[^\w])__(?=\S)([^_\n]*?\S)__(?![\w])/g, '$1$2')
+    .replace(/(^|[^\p{L}\p{N}_])__(?=\S)([^_\n]*?\S)__(?![\p{L}\p{N}_])/gu, '$1$2')
     .replace(/(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?![\w*])/g, '$1$2')
-    .replace(/(^|[^\w])_(?=\S)([^_\n]*?\S)_(?![\w])/g, '$1$2')
+    .replace(/(^|[^\p{L}\p{N}_])_(?=\S)([^_\n]*?\S)_(?![\p{L}\p{N}_])/gu, '$1$2')
     .replace(/\uE000(\d+)\uE000/g, (_, index: string) => kept[Number(index)]!)
     .replace(/\s{2,}/g, ' ')
     .trim();
