@@ -15,6 +15,7 @@ export function QuestGauntlet({
   allowedPaths,
   notice,
   saveAction,
+  rerunAction,
 }: {
   view: QuestGauntletView;
   projectSlug: string;
@@ -23,6 +24,7 @@ export function QuestGauntlet({
   allowedPaths: readonly string[];
   notice: GauntletNotice | null;
   saveAction?: (formData: FormData) => Promise<void>;
+  rerunAction?: (formData: FormData) => Promise<void>;
 }) {
   const fence = allowedPaths.filter((path) => path !== '**');
   return (
@@ -74,7 +76,11 @@ export function QuestGauntlet({
       {view.pulls.length > 0 ? (
         <ul className={styles.pulls} aria-label="Pull requests for this quest">
           {view.pulls.map((pull) => (
-            <PullVerdict key={pull.number} pull={pull} />
+            <PullVerdict
+              key={pull.number}
+              pull={pull}
+              rerun={view.canManage && rerunAction && pull.pullState === 'open' ? { action: rerunAction, projectSlug, taskId } : null}
+            />
           ))}
         </ul>
       ) : (
@@ -102,6 +108,10 @@ const NOTICES: Record<string, GauntletNotice> = {
     message: 'Choose S, M or L, and a line budget between 1 and 20000, or leave the budget empty. A budget above the size class needs a one-line reason.',
   },
   forbidden: { tone: 'error', message: 'Only maintainers can change the Gauntlet rules.' },
+  rerun: { tone: 'ok', message: 'Checked again against the quest as saved now. The verdict below is the new one.' },
+  'rerun-wait': { tone: 'error', message: 'That pull request was checked under a minute ago. Re-run it again in a minute.' },
+  'rerun-closed': { tone: 'error', message: 'Only an open pull request can be checked again.' },
+  'rerun-forbidden': { tone: 'error', message: 'Only maintainers can re-run the Gauntlet.' },
 };
 
 export function gauntletNotice(value: string | string[] | undefined): GauntletNotice | null {
@@ -112,7 +122,9 @@ export function gauntletNotice(value: string | string[] | undefined): GauntletNo
 const STAMP: Record<'PASSED' | 'BOUNCED' | 'PENDING', string> = { PASSED: 'Passed', BOUNCED: 'Bounced', PENDING: 'Waiting for CI' };
 const CHECK_LABEL: Record<GauntletCheck['key'], string> = { link: 'Link', claim: 'Claim', fence: 'Fence', size: 'Size', ci: 'CI' };
 
-function PullVerdict({ pull }: { pull: GauntletPullView }) {
+type RerunControl = { action: (formData: FormData) => Promise<void>; projectSlug: string; taskId: string };
+
+function PullVerdict({ pull, rerun }: { pull: GauntletPullView; rerun: RerunControl | null }) {
   const failing = pull.checks.filter((check) => check.status === 'fail' || check.status === 'pending' || check.status === 'warn');
   const state = pull.status ?? 'NONE';
   return (
@@ -135,6 +147,17 @@ function PullVerdict({ pull }: { pull: GauntletPullView }) {
         <span>{pull.pullState === 'open' ? (pull.draft ? 'Draft' : 'Open') : pull.pullState === 'merged' ? 'Merged' : 'Closed'}</span>
         <span>{publishLabel(pull)}</span>
       </p>
+      {rerun ? (
+        <form action={rerun.action} className={styles.rerun}>
+          <input type="hidden" name="slug" value={rerun.projectSlug} />
+          <input type="hidden" name="taskId" value={rerun.taskId} />
+          <input type="hidden" name="pullNumber" value={pull.number} />
+          <button type="submit" className="td-btn td-btn-sm" aria-label={`Re-run the Gauntlet on pull request #${pull.number}`}>
+            Re-run the Gauntlet
+          </button>
+          <span>Judges the latest commit against the quest as saved now. Once a minute.</span>
+        </form>
+      ) : null}
       {failing.length > 0 ? (
         <ul className={styles.checks}>
           {failing.map((check) => (

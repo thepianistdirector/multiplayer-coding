@@ -237,6 +237,12 @@ export interface AppContract {
   reconcileGauntlet(limit?: number): Promise<import('./gauntlet.js').GauntletOutcome[]>;
   /** The quest's Gauntlet rules and the pull requests judged against it, for anyone who can read the quest. */
   getQuestGauntlet(projectSlug: string, taskId: string, viewerId: string | null): Promise<import('./gauntlet.js').QuestGauntletView>;
+  /**
+   * Maintainers (task.create) re-check one of the quest's open pull requests without a new push: the latest
+   * head is judged against the quest as saved now and the verdict goes to a new GitHub check run. One request
+   * per pull request per minute.
+   */
+  rerunQuestGauntlet(actorId: string, projectSlug: string, taskId: string, pullNumber: number): Promise<import('./gauntlet.js').QuestGauntletView>;
   /** A person's public record: the same rows for every viewer, signed in or not. Unknown people have none. */
   getPublicQuestRecords(username: string): Promise<import('./gauntlet.js').PublicQuestRecord[]>;
   /** Maintainers (task.create) set the quest's size class or line budget; null restores the default. */

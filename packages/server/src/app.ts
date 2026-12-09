@@ -557,6 +557,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return gauntletFile.setQuestGauntletSettings(this, actorId, projectSlug, taskId, settings);
   }
 
+  rerunQuestGauntlet(actorId: string, projectSlug: string, taskId: string, pullNumber: number) {
+    return gauntletFile.rerunQuestGauntlet(this, actorId, projectSlug, taskId, pullNumber);
+  }
+
   async searchProjects(userId: string | null, query = '') {
     const q = query.trim().toLowerCase();
     const viewer = await this.viewer(userId);

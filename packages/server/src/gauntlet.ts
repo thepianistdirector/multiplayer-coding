@@ -780,6 +780,34 @@ async function runPull(
   return outcome;
 }
 
+/** A pull request takes one Tanduna re-run request per this interval, counted from its last request of any kind. */
+export const GAUNTLET_RERUN_INTERVAL_MS = 60_000;
+
+/**
+ * A maintainer's re-run from Tanduna: the same request as GitHub's "Re-run" on our check run. The pull
+ * request is read again from the provider, so the latest head and the quest as saved now are judged, and
+ * the verdict goes to a new check run. The caller has already checked the maintainer and the quest.
+ */
+export async function rerunGauntletPull(
+  store: GauntletStore,
+  gate: PullRequestGatePort,
+  providerRepositoryId: string,
+  pullNumber: number,
+  appUrl: string,
+): Promise<GauntletOutcome> {
+  const current = await store.findPull(providerRepositoryId, pullNumber);
+  if (!current) throw new DomainError('NOT_FOUND', 'Pull request not found for this quest');
+  if (current.pullState !== 'open') throw new DomainError('INVALID_STATE', 'Only an open pull request can be checked again.');
+  const wait = current.requestedAt + GAUNTLET_RERUN_INTERVAL_MS - now();
+  if (wait > 0) {
+    const seconds = Math.ceil(wait / 1000);
+    throw new DomainError('INVALID_STATE', `This pull request was checked moments ago. Re-run it again in ${seconds} second${seconds === 1 ? '' : 's'}.`, { retryAfterMs: wait });
+  }
+  await store.requestPull(current, now(), true);
+  const outcome = await runPull(store, gate, current.providerRepositoryId, current.pullNumber, appUrl);
+  return outcome ?? { pullNumber: current.pullNumber, status: current.status, publishState: current.publishState, deferred: true };
+}
+
 /** Finishes evaluations, publications and re-runs a crash, an outage or a busy row left behind. */
 export async function reconcileGauntlet(store: GauntletStore, gate: PullRequestGatePort, appUrl: string, limit = 25): Promise<GauntletOutcome[]> {
   const outcomes: GauntletOutcome[] = [];

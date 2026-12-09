@@ -8,6 +8,7 @@ import {
   questGauntletView,
   reconcileGauntlet as reconcileShared,
   requireGauntletSettings,
+  rerunGauntletPull,
   type GauntletOutcome,
   type GauntletPullRecord,
   type GauntletStore,
@@ -340,6 +341,30 @@ export async function setQuestGauntletSettings(
     }
     return readView(tx, task.id, true);
   });
+}
+
+/** Maintainers (task.create) re-check one of the quest's pull requests without a new push. */
+export async function rerunQuestGauntlet(
+  ctx: PgContext,
+  actorId: string,
+  projectSlug: string,
+  taskId: string,
+  pullNumber: number,
+): Promise<QuestGauntletView> {
+  const { project, task } = await getScopedTask(ctx, projectSlug, taskId, actorId);
+  const rows = await withActor(ctx.pool, actorId, async (tx) => {
+    if (!(await projectOrgCapabilitiesPg(tx, actorId, project)).has('task.create')) {
+      throw new DomainError('FORBIDDEN', 'Only maintainers can re-run the Gauntlet for a quest');
+    }
+    // Only columns readers may see; the service store reads the full row.
+    const result = await tx.query('SELECT provider_repository_id FROM gauntlet_pulls WHERE task_id = $1 AND pull_number = $2', [task.id, pullNumber]);
+    return result.rows.map((row: Record<string, unknown>) => String(row.provider_repository_id));
+  });
+  if (rows.length !== 1) throw new DomainError('NOT_FOUND', 'Pull request not found for this quest');
+  const gate = ctx.adapters.pullRequestGate;
+  if (!gate) throw new DomainError('INVALID_STATE', 'GitHub checks are not connected here.');
+  await rerunGauntletPull(pgGauntletStore(ctx), gate, rows[0]!, pullNumber, loadConfig().appUrl);
+  return getQuestGauntlet(ctx, projectSlug, taskId, actorId);
 }
 
 /** Read through a definer function that applies the public filter for every viewer. */
