@@ -5,7 +5,7 @@ import { guardFormAction } from '../../lib/conversation-form';
 import type { ProjectCategoryAction, ProjectCategoryState } from '../../lib/project-category-form';
 import { SubmitButton } from './SubmitButton';
 
-/** Category form. The saved value travels unchanged in `expected`; the server owns every limit. */
+/** Category form. The saved value travels JSON-encoded in `expected`, so form submission cannot rewrite its line breaks. */
 export function ProjectCategoryForm({ action, slug, saved }: { action: ProjectCategoryAction; slug: string; saved: string }) {
   const [value, setValue] = useState(saved);
   const guarded = useMemo(
@@ -28,7 +28,7 @@ export function ProjectCategoryForm({ action, slug, saved }: { action: ProjectCa
   return (
     <form action={formAction} noValidate className="td-form mt-4">
       <input type="hidden" name="slug" value={slug} />
-      <input type="hidden" name="expected" value={saved} />
+      <input type="hidden" name="expected" value={JSON.stringify(saved)} />
       {state.status !== 'idle' ? (
         <div ref={alert} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
           <p>{state.message}</p>

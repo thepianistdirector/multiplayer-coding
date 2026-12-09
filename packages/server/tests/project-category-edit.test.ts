@@ -64,7 +64,7 @@ describe('project category edits', () => {
   it('applies the name and tagline text rules to the new category and refuses unstorable text', async () => {
     const fox = '\u{1F98A}';
     await app.updateProjectCategory('owner', 'category-fixture', { expected: 'tools', content: fox.repeat(100) });
-    const refused = [fox.repeat(101), '', ' \t\u00a0\u3000', '\u200b\u2060', 'two\nlines', 'two\u2028lines', 'cut\0here', 'lone \ud800'];
+    const refused = [fox.repeat(101), '', ' \t\u00a0\u3000', '\u200b\u2060', 'two\nlines', 'two\u2028lines', 'cut\0here', 'lone \ud800', '\b', 'a\vb', 'a\fb', 'a\u007fb', 'a\u0085b'];
     for (const content of refused)
       await expect(app.updateProjectCategory('owner', 'category-fixture', { expected: fox.repeat(100), content }), JSON.stringify(content)).rejects.toMatchObject({ code: 'INVALID_INPUT' });
     await expect(app.updateProjectCategory('owner', 'category-fixture', { expected: 'a\0b', content: 'games' })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
@@ -114,8 +114,8 @@ describe('project category edits', () => {
           expect(rows.rowCount, id).toBe(0);
           await client.query('ROLLBACK');
         }
-        // SQL NULL cannot slip past the checks through three-valued logic.
-        for (const args of [[null, 'games'], ['health', null]]) {
+        // SQL NULL cannot slip past the checks through three-valued logic, and a control character alone is not text.
+        for (const args of [[null, 'games'], ['health', null], ['health', '\b'], ['health', 'a\u001fb']]) {
           await client.query('BEGIN');
           await client.query("SELECT set_config('app.user_id','orgowner',true)");
           await expect(client.query('SELECT id FROM public.update_project_category_guarded($1, $2, $3)', [hidden.id, ...args])).rejects.toMatchObject({ code: '22023' });

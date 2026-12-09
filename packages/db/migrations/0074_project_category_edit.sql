@@ -36,6 +36,9 @@ BEGIN
   IF p_content ~ '[\r\n\u0085\u2028\u2029]' OR p_content !~ '[^ \t\u00a0\u00ad\u1680\u180e\u2000-\u200f\u202f\u205f-\u2064\u3000\ufeff]' THEN
     RAISE EXCEPTION 'Invalid project category' USING ERRCODE = '22023';
   END IF;
+  IF p_content ~ '[\u0001-\u001f\u007f-\u009f]' THEN
+    RAISE EXCEPTION 'Project category holds a control character' USING ERRCODE = '22023';
+  END IF;
   IF char_length(p_content) > 100 THEN
     RAISE EXCEPTION 'Project category is too long' USING ERRCODE = '22001';
   END IF;

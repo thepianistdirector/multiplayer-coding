@@ -7,8 +7,10 @@ export interface UpdateProjectCategoryInput {
   content: string;
 }
 
-/** The MCP create limit, in Unicode code points (PostgreSQL's char_length). */
+/** This setter's limit, in Unicode code points (PostgreSQL's char_length). */
 export const PROJECT_CATEGORY_MAX = 100;
+// C0 and C1 control characters (NUL is already unstorable); 0074 refuses the same range.
+const CONTROL = new RegExp('[\\u0001-\\u001f\\u007f-\\u009f]');
 
 /**
  * `expected` is any storable saved value, compared exactly (legacy values may be empty or long);
@@ -23,6 +25,7 @@ export function parseUpdateProjectCategoryInput(input: unknown): UpdateProjectCa
   const { expected, content } = raw as unknown as UpdateProjectCategoryInput;
   if (UNSTORABLE.test(expected) || UNSTORABLE.test(content)) throw new DomainError('INVALID_INPUT', 'The category holds text that cannot be stored');
   if (LINE_BREAK.test(content)) throw new DomainError('INVALID_INPUT', 'The category must be one line of text.');
+  if (CONTROL.test(content)) throw new DomainError('INVALID_INPUT', 'The category cannot contain control characters.');
   if (!VISIBLE.test(content)) throw new DomainError('INVALID_INPUT', 'The category cannot be empty.');
   if ([...content].length > PROJECT_CATEGORY_MAX) throw new DomainError('INVALID_INPUT', `Keep the category to ${PROJECT_CATEGORY_MAX} characters.`);
   return { expected, content };

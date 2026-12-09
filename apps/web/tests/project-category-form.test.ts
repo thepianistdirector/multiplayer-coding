@@ -39,7 +39,7 @@ const deps = (app: MultiplayerApp, actor: string, calls: string[]) => ({
 describe('category form', () => {
   it('carries a legacy category through the rendered form exactly and keeps the entry when another save won', async () => {
     const app = await fixture();
-    expect(submitted(LEGACY, 'games').get('expected')).toBe(LEGACY);
+    expect(submitted(LEGACY, 'games').get('expected')).toBe(JSON.stringify(LEGACY));
     const opened = submitted(LEGACY, '  games ');
     await app.updateProjectCategory('owner', 'category-web', { expected: LEGACY, content: 'science' });
     const stale = await saveProjectCategory(opened, deps(app, 'owner', []));
@@ -49,6 +49,23 @@ describe('category form', () => {
     expect(await saveProjectCategory(submitted('science', '  games '), deps(app, 'owner', calls))).toBeNull();
     expect(calls).toEqual(['persist', 'revalidate']);
     expect((await app.getPublicProject('category-web', null)).category).toBe('games');
+  });
+
+  it('saves over a legacy category with a lone line feed: the hidden field carries no raw line break', async () => {
+    const app = await fixture();
+    const legacy = 'tools\nlegacy';
+    app.db.projects.find((row) => row.slug === 'category-web')!.category = legacy;
+    const data = submitted(legacy, 'games');
+    expect(String(data.get('expected'))).not.toMatch(/[\r\n]/);
+    expect(await saveProjectCategory(data, deps(app, 'owner', []))).toBeNull();
+    expect((await app.getPublicProject('category-web', null)).category).toBe('games');
+  });
+
+  it('asks for a reload when the saved value is not a JSON string', async () => {
+    const app = await fixture();
+    const data = submitted(LEGACY, 'games');
+    data.set('expected', LEGACY);
+    expect(await saveProjectCategory(data, deps(app, 'owner', []))).toMatchObject({ status: 'rejected', value: 'games', message: expect.stringContaining('reload') });
   });
 
   it('keeps the entry when the text is refused or the person cannot edit', async () => {
