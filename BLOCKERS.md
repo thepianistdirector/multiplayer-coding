@@ -10,7 +10,7 @@ Last updated: 2026-12-09 (night).
 
 - **Blocked:** #117 (decline a poll still in discussion) and #118 (MCP task lists without planning requirements) are merged on `main` (`fa7c654`) and built, but not deployed. Production runs `main` at `ca5ad66` (#115 and #116). The Cloudflare credential files shared with the root session for deploys were removed after the first deploy of the night.
 - **Why the owner:** only you can share the Cloudflare credentials again.
-- **Action:** share the Cloudflare account ID, email and Global API key again through the T3 secret card when an agent asks, or deploy yourself: in a checkout of `main` at `fa7c654`, in `apps/web`: `pnpm cf:build:production`, then `OPEN_NEXT_DEPLOY=true wrangler deploy --env production -c wrangler.jsonc`. Rollback: `wrangler rollback` to the version deployed at ~00:45Z on 2026-12-09.
+- **Action:** share the Cloudflare account ID, email and Global API key again through the T3 secret card when an agent asks, or deploy yourself: in a checkout of `main` at `fa7c654`, in `apps/web`: `pnpm cf:build:production`, then `OPEN_NEXT_DEPLOY=true pnpm exec wrangler deploy --env production -c wrangler.jsonc`. Before deploying, follow the deploy checks in `docs/rethink/memory.md` (item 8 shows why): `env.production` in `wrangler.jsonc` names the Worker `tanduna`, and a dry run (`--dry-run`) targets it; afterwards, `pnpm exec wrangler deployments list --env production -c wrangler.jsonc` shows the new version on `tanduna`. Rollback: `pnpm exec wrangler rollback <previous version ID from that list> --env production -c wrangler.jsonc`.
 
 ### 1. Prove the production Gauntlet on a real pull request
 
