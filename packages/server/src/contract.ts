@@ -17,6 +17,7 @@ import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionRes
 import type { TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import type { UpdateProjectIdentityInput } from './project-identity.js';
+import type { UpdateProjectCategoryInput } from './project-category.js';
 import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
 import type { PublicQuest } from './public-quests.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
@@ -647,6 +648,8 @@ export interface AppContract {
   /** Replace a project's name and tagline (#158): project OWNER/ADMIN or owning-org admin; a changed snapshot is a CONFLICT. */
   updateProjectIdentity(actorId: string, projectSlug: string, input: UpdateProjectIdentityInput): Promise<Project>;
   /** Whether the actor may edit the name and tagline of a project it can see (no platform-admin path). */
+  /** Change an existing project's free-text category against the exact saved value (#162). Same editors as the name. */
+  updateProjectCategory(actorId: string, projectSlug: string, input: UpdateProjectCategoryInput): Promise<Project>;
   canEditProjectIdentity(actorId: string, projectSlug: string): Promise<boolean>;
   getProjectCampaignContent(
     projectSlug: string,

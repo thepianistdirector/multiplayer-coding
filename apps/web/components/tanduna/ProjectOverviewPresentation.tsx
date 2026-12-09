@@ -320,7 +320,7 @@ export function ProjectOverviewPresentation({
                 <nav aria-label="Edit presentation" className="td-details-body td-nav">
                   {canEditDetails ? (
                     <Link href={`/p/${project.slug}/details`} className="td-nav-link">
-                      <span className="td-nav-label">Name and tagline</span>
+                      <span className="td-nav-label">Name and category</span>
                     </Link>
                   ) : null}
                   {canEditStory ? (

@@ -70,6 +70,7 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.repositories.candidates` | Read unexpired repository choices authorized through the browser flow. |
 | `tanduna.projects.create` | Create a project atomically with an authorized repository candidate; it does not create or publish a repository. |
 | `tanduna.projects.update_story` | Replace a public campaign description, ordered story sections and related links against its exact previously read content. Requires project.configure. |
+| `tanduna.projects.set_category` | Change a project's free-text category against the exact category previously read. One line, up to 100 characters. Same callers as `update_identity`. |
 | `tanduna.projects.update_identity` | Rename a project or change its tagline against the exact name and tagline previously read. One line each, up to 200 and 500 characters. Requires a project owner or admin, or an owner or admin of the owning organization. |
 | `tanduna.projects.add_image` | Add one PNG, JPEG or WebP image (at most 3 MiB) with alt text, from `imageUrl` (a file in the project's connected public GitHub repository, downloaded by Tanduna) or `imageBase64`, to a project; `cover: true` makes it the first image, which discovery shows as the cover. At most 6 images. Requires project.configure. |
 | `tanduna.projects.update_roadmap` | Save the project's long-term roadmap for people: vision, horizons and quarters. Pass `roadmap.updatedAt` from `tanduna.projects.get` as `expectedUpdatedAt`. Requires project.configure. |
