@@ -1,7 +1,6 @@
 import { capabilitiesForProjectRole, type ProjectRole } from '@multiplayer/domain';
-import type { AppContract } from '@multiplayer/server';
+import type { AppContract, TaskSummary } from '@multiplayer/server';
 import type { PublicQuestClaimState } from '../components/tanduna/PublicQuestClaim';
-import type { TaskSummary } from '@multiplayer/server';
 import { authReturnEntry } from './auth-return';
 import type { TaskPrerequisite } from './task-prerequisites';
 
