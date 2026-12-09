@@ -259,7 +259,7 @@ export function TaskPublicationPanel({
             </p>
           ) : null}
           {publication.review.status === 'PENDING' && !reviewAvailable && reviewMode !== 'remote_codex' ? (
-            <p>No review has been recorded yet. Have your own agent review this plan: tanduna.task_publications.review_brief gives it the instructions and frozen plan, and tanduna.task_publications.submit_review records its verdict as a self-review.</p>
+            <p>No review has been recorded yet. The maintainer who submitted this plan can have their own agent review it: tanduna.task_publications.review_brief gives it the instructions and frozen plan, and tanduna.task_publications.submit_review records its verdict as a self-review.</p>
           ) : null}
           {reviewMode === 'remote_codex' && publication.review.status === 'PENDING' ? (
             <p>Queued for remote review. The scheduled reviewer checks pending work about every five minutes when running; no result is recorded yet.</p>

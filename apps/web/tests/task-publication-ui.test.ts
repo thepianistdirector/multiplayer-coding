@@ -172,7 +172,7 @@ describe('ordinary task publication presentation', () => {
       }),
     );
     expect(html).toContain('Submitted task content and the linked poll are frozen');
-    expect(html).toContain('No review has been recorded yet. Have your own agent review this plan');
+    expect(html).toContain('No review has been recorded yet. The maintainer who submitted this plan can have their own agent review it');
     expect(html).not.toContain('Submit frozen task set');
     expect(html).not.toContain('<form');
     expect(html).not.toContain('Reviewed by Tanduna');
