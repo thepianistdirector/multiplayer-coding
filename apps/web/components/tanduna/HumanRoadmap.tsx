@@ -16,12 +16,38 @@ const STATUS_LABEL: Record<ProjectRoadmapQuarterStatus, string> = {
   later: 'Later',
 };
 
-/** The first sentence of a goal, kept to one readable line. */
+/**
+ * The first sentence of a goal, kept to one readable line: a long sentence ends at a word
+ * boundary, never inside a `code` span, with an ellipsis.
+ */
 export function questLine(goal: string): string {
   const flat = goal.replace(/\s+/g, ' ').trim();
   const sentence = /^(.+?[.!?])(\s|$)/u.exec(flat)?.[1] ?? flat;
   const chars = [...sentence];
-  return chars.length > 200 ? `${chars.slice(0, 199).join('').trimEnd()}…` : sentence;
+  if (chars.length <= 200) return sentence;
+  let cut = chars.slice(0, 199).join('');
+  const space = cut.lastIndexOf(' ');
+  if (space > 120) cut = cut.slice(0, space);
+  if ((cut.match(/`/g) ?? []).length % 2) cut = cut.slice(0, cut.lastIndexOf('`'));
+  return `${cut.trimEnd().replace(/[\s,;:(—-]+$/u, '')}…`;
+}
+
+/** Saved roadmap text with `backtick` spans shown as code instead of literal backticks. */
+export function InlineCode({ text }: { text: string }) {
+  const parts = text.split(/`([^`]+)`/g);
+  return (
+    <>
+      {parts.map((part, index) =>
+        index % 2 ? (
+          <code key={index} className="font-mono text-[0.9em]">
+            {part}
+          </code>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
 }
 
 function Goals({ goals }: { goals: string[] }) {
@@ -139,9 +165,9 @@ export function HumanRoadmap({
                   {wave.quests.map((quest) => (
                     <li key={quest.taskId} className="min-w-0 break-words">
                       <Link className="td-link" href={`/p/${projectSlug}/tasks/${quest.taskId}`} prefetch={false}>
-                        {quest.title}
+                        <InlineCode text={quest.title} />
                       </Link>
-                      {quest.goal ? <span className="td-muted"> — {questLine(quest.goal)}</span> : null}
+                      {quest.goal ? <span className="td-muted"> — <InlineCode text={questLine(quest.goal)} /></span> : null}
                     </li>
                   ))}
                 </ul>
