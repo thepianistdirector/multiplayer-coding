@@ -25,10 +25,31 @@ function selectFeatured(publicProjects: Project[]): { projects: Project[]; state
   return { projects: pick(DEMO_EXAMPLE_SLUGS), state: 'example' };
 }
 
+async function viewerOrNull(): Promise<Viewer> {
+  try {
+    const user = await currentActor();
+    return user ? { displayName: user.displayName, username: user.username } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The landing explains Tanduna even when live data cannot be read (for example, the database
+ * refuses connections): it renders without counts or projects and says so, instead of a 500.
+ */
 export default async function LandingPage() {
+  const viewer = await viewerOrNull();
+  try {
+    return await liveLanding(viewer);
+  } catch (error) {
+    console.error('Landing rendered without live data', error);
+    return <LandingPresentation viewer={viewer} campaigns={[]} state="example" presentation={null} totals={{ projects: 0, quests: null }} unavailable />;
+  }
+}
+
+async function liveLanding(viewer: Viewer) {
   const app = await getApp();
-  const user = await currentActor();
-  const viewer: Viewer = user ? { displayName: user.displayName, username: user.username } : null;
   // Anonymous enumeration on purpose: the landing only ever reads publicly discoverable projects.
   const publicProjects = await app.searchProjects(null);
   const featured = selectFeatured(publicProjects);
