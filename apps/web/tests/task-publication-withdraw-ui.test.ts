@@ -18,6 +18,7 @@ const withdrawn: PublicationView = { ...base, status: 'WITHDRAWN', withdrawn: { 
 
 let container: HTMLDivElement;
 let root: Root;
+let renders = 0;
 beforeEach(() => {
   vi.stubGlobal('React', React);
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -34,7 +35,7 @@ afterEach(() => {
 async function render(publication: PublicationView, actions: Partial<TaskPublicationActions>) {
   const all: TaskPublicationActions = { submit: vi.fn(), review: vi.fn(), get: vi.fn(), ...actions };
   await act(async () => {
-    root.render(createElement(TaskPublicationPanel, { initialTaskId: 'task-1', tasks: [], polls: [], initialPublication: publication, actions: all, onReloadPage: () => undefined }));
+    root.render(createElement(TaskPublicationPanel, { key: `render-${++renders}`, initialTaskId: 'task-1', tasks: [], polls: [], initialPublication: publication, actions: all, onReloadPage: () => undefined }));
   });
   return all;
 }
