@@ -214,3 +214,15 @@ describe('public claim action', () => {
     });
   });
 });
+
+describe('the guide describes the claim the quest page offers', () => {
+  it('points contributors at the quest page box, not only the workspace', async () => {
+    const { findGuideSection } = await import('../components/tanduna/GuideContent');
+    const step = findGuideSection('work-with-your-agent')?.steps.find((item) => item.title === 'Claim the quest');
+    expect(step?.body).toContain('Claim this quest');
+    expect(step?.body).toContain('Join the project and claim');
+    expect(step?.body).toContain('Sign in to claim it');
+    expect(step?.body).toContain('then tries the claim');
+    expect(step?.body).toContain('confirmed done or cancelled');
+  });
+});
