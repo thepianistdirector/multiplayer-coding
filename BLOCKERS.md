@@ -6,6 +6,12 @@ Last updated: 2026-12-09 (night).
 
 ## Open
 
+### 0. Deploy PRs #117 and #118 (Cloudflare credentials expired)
+
+- **Blocked:** #117 (decline a poll still in discussion) and #118 (MCP task lists without planning requirements) are merged on `main` (`fa7c654`) and built, but not deployed. Production runs `main` at `ca5ad66` (#115 and #116). The Cloudflare credential files shared with the root session for deploys were removed after the first deploy of the night.
+- **Why the owner:** only you can share the Cloudflare credentials again.
+- **Action:** share the Cloudflare account ID, email and Global API key again through the T3 secret card when an agent asks, or deploy yourself: in a checkout of `main` at `fa7c654`, `pnpm --filter web exec opennextjs-cloudflare build`, then `OPEN_NEXT_DEPLOY=true wrangler deploy --env production -c apps/web/wrangler.jsonc`. Rollback: `wrangler rollback` to the version deployed at ~00:45Z on 2026-12-09.
+
 ### 1. Prove the production Gauntlet on a real pull request
 
 - **Blocked:** evidence that the "Tanduna Gauntlet" check runs on GitHub against tanduna.com (no Gauntlet pull request recorded in production yet, checked 2026-12-08 ~16:00Z).
