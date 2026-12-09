@@ -39,7 +39,7 @@ describe('ordinary publication UI recovery',()=>{
   const project={id:'project-1',name:'Project',slug:'project'} as Project;
   const task={id:'task-2',title:fields.title,revision:1,status:'READY',fields,modelRequirement:null} as SavedTask;
   const html=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state:'PUBLISHED',roadmapPosition:2,dependsOnTaskIds:['task-1']}}));
-  const facts=html.slice(html.indexOf('<dt>Task ID</dt>'),html.indexOf('<dt>Model instructions</dt>'));
+  const facts=html.slice(html.indexOf('<dt>Quest ID</dt>'),html.indexOf('<dt>Model instructions</dt>'));
   expect(facts).toContain('<dt>Roadmap position</dt><dd>2</dd>');
   expect(facts).toContain('<dt>Prerequisites</dt><dd><ul');
   expect(facts).toContain('task-1');

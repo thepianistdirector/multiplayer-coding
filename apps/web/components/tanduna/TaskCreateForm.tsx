@@ -18,7 +18,7 @@ const FIELDS: { field: TaskCreateField; label: string; hint?: string; rows?: num
   { field: 'acceptanceCriteria', label: 'Acceptance criteria', hint: 'One observable result per line.', rows: 4 },
   { field: 'allowedPaths', label: 'Allowed paths', hint: 'Optional. One path or pattern per line.', rows: 2, optional: true },
   { field: 'prohibitedPaths', label: 'Excluded paths', hint: 'Optional. One path or pattern per line.', rows: 2, optional: true },
-  { field: 'requiredCommands', label: 'Validation commands', hint: 'Optional. One command per line. Commands are saved, not run.', rows: 3, optional: true },
+  { field: 'requiredCommands', label: 'Proof commands', hint: 'Optional. One command per line. Commands are saved, not run.', rows: 3, optional: true },
 ];
 
 export function TaskCreateForm({

@@ -53,7 +53,7 @@ function missingFields(task: SavedTask): string[] {
   if (fields.allowedPaths.length === 0) missing.push('allowed paths');
   if (fields.acceptanceCriteria.length === 0) missing.push('acceptance criteria');
   const automated = task.planningRequirements?.verification?.automated;
-  if (fields.requiredCommands.length === 0 && !automated?.commands.length && !automated?.notApplicableReason?.trim()) missing.push('required commands');
+  if (fields.requiredCommands.length === 0 && !automated?.commands.length && !automated?.notApplicableReason?.trim()) missing.push('proof commands');
   return missing;
 }
 
@@ -409,13 +409,13 @@ export default async function TaskPage({
             ) : null}
 
             <Group id="validation-title" title="Validation">
-              <p className="td-more !mt-0 mb-1">Required commands</p>
+              <p className="td-more !mt-0 mb-1">Proof commands</p>
               <CodeList values={fields.requiredCommands} ordered />
               <dl className="td-rules mt-3">
                 <Fact label="Expected artifact" empty={fields.expectedArtifactType === null}>
                   {fields.expectedArtifactType === null ? NOT_CONFIGURED : humanize(fields.expectedArtifactType)}
                 </Fact>
-                <Fact label="Task ID">
+                <Fact label="Quest ID">
                   <code className={briefStyles.mono}>{task.id}</code>
                 </Fact>
               </dl>

@@ -199,7 +199,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     title: 'Work with your agent',
     short: 'Take a quest, hand its brief to the coding agent you already use, and deliver through GitHub.',
     lede:
-      'Quests are the unit of work. Each has a saved objective, instructions, acceptance criteria, scope and validation commands. You bring the agent and the compute; a maintainer reviews the result on GitHub.',
+      'Quests are the unit of work. Each has a saved objective, instructions, acceptance criteria, scope and proof commands. You bring the agent and the compute; a maintainer reviews the result on GitHub.',
     icon: 'bolt',
     needs: [
       'A coding agent you already use, such as Codex or Claude Code, running in your own environment with your own provider account.',
@@ -215,7 +215,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Read the brief on the quest page',
-        body: 'The public quest page shows the objective, work instructions, acceptance criteria, the recorded repository and base commit, allowed and excluded paths, and the validation commands. Each repository and scope field reads as configured or missing. Where something you need is missing, ask in the project’s channel before starting.',
+        body: 'The public quest page shows the objective, work instructions, acceptance criteria, the recorded repository and base commit, allowed and excluded paths, and the proof commands. Each repository and scope field reads as configured or missing. Where something you need is missing, ask in the project’s channel before starting.',
       },
       {
         title: 'Claim the quest',
@@ -228,7 +228,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Give the brief to your agent',
-        body: 'Check out the repository and base commit the brief records, give your agent the brief, and stay inside the allowed paths. If the brief reports the repository or commit as missing, get them from a maintainer first. Run the required validation commands before you finish. Your provider credentials stay on your machine.',
+        body: 'Check out the repository and base commit the brief records, give your agent the brief, and stay inside the allowed paths. If the brief reports the repository or commit as missing, get them from a maintainer first. Run the proof commands before you finish. Your provider credentials stay on your machine.',
       },
       {
         title: 'Open a pull request on GitHub',
@@ -409,7 +409,7 @@ export const CREATOR_PLAN_QUOTE = [
 export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = [
   { term: 'Project', meaning: 'A living plan: story, people, channels, proposals, quests and review. Public, unlisted or private.' },
   { term: 'Proposal', meaning: 'A decision to make, with options, estimates and risks. When voting opens it is a poll.' },
-  { term: 'Quest', meaning: 'A unit of work with acceptance criteria, scope and validation commands, saved as a numbered revision.' },
+  { term: 'Quest', meaning: 'A unit of work with acceptance criteria, scope and proof commands, saved as a numbered revision.' },
   { term: 'Brief', meaning: 'The saved quest as a Markdown file for your agent. Instructions only: it reserves and proves nothing.' },
   { term: 'Maintainer', meaning: 'A project role that opens votes, records decisions, marks quests ready and reviews pull requests.' },
   { term: 'Member', meaning: 'What joining makes you: you can discuss, propose and vote. Joining is free.' },

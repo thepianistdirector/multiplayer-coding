@@ -97,7 +97,7 @@ export function FrozenTaskDetails({ ordinal, task, dependsOn, briefHref, plannin
           <div><dt className="font-medium">Base commit</dt><dd className="break-all">{task.fields.baseSha ?? 'Not configured'}</dd></div>
           <div><dt className="font-medium">Allowed paths</dt><dd><Values values={task.fields.allowedPaths} /></dd></div>
           <div><dt className="font-medium">Prohibited paths</dt><dd><Values values={task.fields.prohibitedPaths} /></dd></div>
-          <div><dt className="font-medium">Required commands</dt><dd><Values values={task.fields.requiredCommands} /></dd></div>
+          <div><dt className="font-medium">Proof commands</dt><dd><Values values={task.fields.requiredCommands} /></dd></div>
           <div><dt className="font-medium">Network policy</dt><dd>{task.fields.networkPolicy}</dd></div>
           <div><dt className="font-medium">Secret scope</dt><dd><Values values={task.fields.secretScope} /></dd></div>
           <div><dt className="font-medium">Maximum execution permissions</dt><dd><Values values={task.fields.maxExecutionPermissions} /></dd></div>

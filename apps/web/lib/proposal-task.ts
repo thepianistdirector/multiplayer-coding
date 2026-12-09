@@ -30,7 +30,7 @@ export function taskDraftFromProposalDecision(proposal: Decision, options: reado
       chosen
         ? `### Selected alternative\n\n${savedText(`${chosen.key}: ${chosen.label}`)}\n\n### Saved alternative explanation\n\n${savedText(chosen.explanation)}`
         : 'No selected alternative was recorded for this binary poll.',
-      '## Draft preparation\n\nThe maintainer must author acceptance criteria and confirm any repository, paths, validation commands, and expected artifact before submitting this draft for review.',
+      '## Draft preparation\n\nThe maintainer must author acceptance criteria and confirm any repository, paths, proof commands, and expected artifact before submitting this draft for review.',
     ].join('\n\n'),
     acceptanceCriteria: [],
     repositoryId: null,

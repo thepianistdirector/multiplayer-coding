@@ -200,7 +200,7 @@ export function TaskRequirementsForm({
           <h2 id="requirements-models-title" className="td-legend border-t border-[var(--border-subtle)] pt-5 !text-[var(--text-primary)]">Models</h2>
           {saved.models.length === 0 ? (
             <p className="td-hint !mt-0">
-              No permitted models saved. Add them under Model requirement on the{' '}
+              No permitted models saved. Add them under Model instructions on the{' '}
               <Link className="td-link" href={taskPath}>quest page</Link> first.
             </p>
           ) : !showModelControls ? (
@@ -291,7 +291,7 @@ export function TaskRequirementsForm({
         <section aria-labelledby="requirements-checks-title" className="grid min-w-0 gap-5">
           <h2 id="requirements-checks-title" className="td-legend border-t border-[var(--border-subtle)] pt-5 !text-[var(--text-primary)]">Checks</h2>
           <div className="grid gap-1">
-            <p className="td-label">Automated checks</p>
+            <p className="td-label">Proof commands</p>
             {saved.commands.length ? (
               <ol className="grid gap-1">
                 {saved.commands.map((command, index) => (
@@ -300,14 +300,14 @@ export function TaskRequirementsForm({
               </ol>
             ) : (
               <p className="td-hint !mt-0">
-                No validation commands saved on this quest. <Link className="td-link" href={editHref}>Edit quest</Link>
+                No proof commands saved on this quest. <Link className="td-link" href={editHref}>Edit quest</Link>
               </p>
             )}
           </div>
           {/* A reason is only for a quest without commands; a reason saved alongside commands stays visible so it can be cleared. */}
           {saved.commands.length === 0 || initialValues.automatedNotApplicable.trim() ? (
             <div id="requirements-automated" tabIndex={-1} className="grid gap-2">
-              <label htmlFor="requirements-automatedNotApplicable" className="td-label">Why automated checks do not apply</label>
+              <label htmlFor="requirements-automatedNotApplicable" className="td-label">Why no proof command applies</label>
               <p id="requirements-automatedNotApplicable-hint" className="td-hint !mt-0">Only when the quest has no commands.</p>
               <textarea
                 id="requirements-automatedNotApplicable"
