@@ -1,4 +1,4 @@
-import { DomainError, type TaskRevisionFields } from '@multiplayer/domain';
+import type { TaskRevisionFields } from '@multiplayer/domain';
 import { planningError } from './planning-errors.js';
 import type {
   ProjectRepositoryConnection,

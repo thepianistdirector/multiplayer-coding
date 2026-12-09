@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import type { Project, Proposal, Task } from '../src/models.js';
+import type { SaveTaskPublicationDraftInput } from '../src/task-publication-types.js';
 import { createTestApp, type TestApp } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = { title: 'Planning error task', goal: 'Explain', body: 'Write it.', acceptanceCriteria: ['Done'], repositoryId: null, baseSha: null, allowedPaths: ['docs/**'], prohibitedPaths: [], requiredCommands: ['pnpm test'], networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: 'draft_pull_request' };
-const plan = (optionKey: string | null, taskIds: string[]) => ({ optionKey, waves: [{ name: 'First', taskIds }], unassignedTaskIds: [], dependencies: [] });
+type DraftPlan = SaveTaskPublicationDraftInput['plan'];
+const plan = (optionKey: string | null, taskIds: string[]): DraftPlan => ({ optionKey, waves: [{ name: 'First', taskIds }], unassignedTaskIds: [], dependencies: [] });
 const hint = (code: string, argument: string, nextTool?: string) =>
   ({ code, details: expect.objectContaining(nextTool ? { argument, nextTool } : { argument }) });
 
@@ -34,7 +36,7 @@ describe('planning errors name the argument at fault and the tool that supplies 
     await expect(save(null, plan('missing', [task.id]))).rejects.toMatchObject({ ...hint('INVALID_INPUT', 'plan.optionKey', 'tanduna.proposals.get'), message: 'Option missing is not on this poll' });
     const foreign = await app.createTask('owner', other.id, fields);
     await expect(save(null, plan('build', [foreign.id]))).rejects.toMatchObject(hint('NOT_FOUND', 'plan.waves[].taskIds', 'tanduna.tasks.list'));
-    await expect(save(null, { ...plan('build', [task.id]), waves: [{ id: 'wave_unknown', name: 'First', taskIds: [task.id] }] }))
+    await expect(save(null, { ...plan('build', [task.id]), waves: [{ id: 'wave_unknown', name: 'First', taskIds: [task.id] }] } as DraftPlan))
       .rejects.toMatchObject(hint('INVALID_INPUT', 'plan.waves[].id', 'tanduna.task_plans.get_draft'));
     await expect(save(null, { ...plan('build', [task.id]), dependencies: [{ taskId: task.id, dependsOnTaskIds: [task.id] }] }))
       .rejects.toMatchObject(hint('INVALID_INPUT', 'plan.dependencies'));
@@ -42,8 +44,8 @@ describe('planning errors name the argument at fault and the tool that supplies 
   });
 
   it('submission names the poll and the draft tool', async () => {
-    await expect(app.submitTaskPublicationDraft('owner', project.id, { proposalId: poll.id, expectedDraftRevision: null }))
-      .rejects.toMatchObject(hint('NOT_FOUND', 'proposalId', 'tanduna.task_plans.save_draft'));
+    await expect(app.submitTaskPublicationDraft('owner', project.id, { proposalId: poll.id, expectedDraftRevision: 1 }))
+      .rejects.toMatchObject({ ...hint('CONFLICT', 'expectedDraftRevision', 'tanduna.task_plans.get_draft'), message: expect.stringContaining('no draft saved yet') });
     await save(null, plan(null, [task.id]));
     await expect(app.submitTaskPublicationDraft('owner', project.id, { proposalId: poll.id, expectedDraftRevision: 1 }))
       .rejects.toMatchObject(hint('INVALID_INPUT', 'plan', 'tanduna.task_plans.save_draft'));
@@ -60,6 +62,6 @@ describe('planning errors name the argument at fault and the tool that supplies 
   it('planning requirements name the requirement path and the revision tool', async () => {
     await expect(app.setTaskPlanningRequirements('owner', task.id, null, 9)).rejects.toMatchObject({ ...hint('CONFLICT', 'expectedRevision', 'tanduna.tasks.get_requirements'), message: expect.stringContaining('not 9') });
     await expect(app.setTaskPlanningRequirements('owner', task.id, { schemaVersion: 2 } as never, task.revision))
-      .rejects.toMatchObject(hint('INVALID_INPUT', 'requirements.schemaVersion'));
+      .rejects.toMatchObject({ ...hint('INVALID_INPUT', 'requirements'), message: expect.stringMatching(/^planningRequirements: /) });
   });
 });

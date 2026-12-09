@@ -1,6 +1,6 @@
 import { getProjectRepositoryConnection } from './source-control.js';
 import { planningConnectionIdentity } from '../task-planning-source-observer.js';
-import { canonicalize, DomainError } from '@multiplayer/domain';
+import { canonicalize } from '@multiplayer/domain';
 import { planningError } from '../planning-errors.js';
 import { createId } from '../ids.js';
 import type { Task } from '../models.js';

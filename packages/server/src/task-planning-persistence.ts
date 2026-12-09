@@ -3,7 +3,7 @@ import { planningConnectionIdentity } from './task-planning-source-observer.js';
 /** Agents most often pass a repository name or URL here; say where the real ID is. */
 export const PLANNING_CONNECTION_MISMATCH =
   'Choose a repository connected to this project: use repository.connectionId from tanduna.projects.get, not the repository name or URL.';
-import { canonicalize, DomainError } from '@multiplayer/domain';
+import { canonicalize } from '@multiplayer/domain';
 import { planningError } from './planning-errors.js';
 import type { MultiplayerApp } from './app.js';
 import type { Task } from './models.js';
