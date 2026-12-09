@@ -8,7 +8,7 @@ export interface TaskPublicationStatusData {
   state: 'LEGACY_UNREVIEWED' | 'DRAFT' | 'SUBMITTED' | 'PUBLISHED';
   publicationId: string | null;
   reviewStatus: 'PENDING' | 'RUNNING' | 'PASSED' | 'CHANGES_REQUESTED' | 'FAILED' | null;
-  reviewEvidenceKind: 'provider' | 'fixture' | null;
+  reviewEvidenceKind: 'provider' | 'maintainer_agent' | 'fixture' | null;
   snapshotHash: string | null;
   roadmapPosition: number | null;
   dependsOnTaskIds: readonly string[];
@@ -20,26 +20,31 @@ export function hasPublishedProviderReview(value?: TaskPublicationStatusData | n
     value.publicationId &&
     value.snapshotHash &&
     value.reviewStatus === 'PASSED' &&
-    value.reviewEvidenceKind === 'provider',
+    (value.reviewEvidenceKind === 'provider' || value.reviewEvidenceKind === 'maintainer_agent'),
   );
 }
 
 /** The one or two words that describe where a task stands in review. */
 export function publicationLabel(publication?: TaskPublicationStatusData | null): string | null {
   if (!publication) return null;
-  if (hasPublishedProviderReview(publication)) return 'Reviewed';
+  if (hasPublishedProviderReview(publication))
+    return publication.reviewEvidenceKind === 'maintainer_agent' ? 'Self-reviewed' : 'Reviewed';
   if (publication.state === 'LEGACY_UNREVIEWED') return 'Unreviewed';
   if (publication.reviewEvidenceKind === 'fixture') return 'Fixture review';
   switch (publication.reviewStatus) {
     case 'RUNNING':
       return 'Review running';
     case 'CHANGES_REQUESTED':
-      return 'Changes requested';
+      return publication.reviewEvidenceKind === 'maintainer_agent' ? 'Self-review requested changes' : 'Changes requested';
     case 'FAILED':
       return 'Review failed';
     case 'PASSED':
-      return publication.reviewEvidenceKind === 'provider' && publication.publicationId && publication.snapshotHash
-        ? 'Review passed'
+      return publication.publicationId && publication.snapshotHash
+        ? publication.reviewEvidenceKind === 'provider'
+          ? 'Review passed'
+          : publication.reviewEvidenceKind === 'maintainer_agent'
+            ? 'Self-review passed'
+            : 'Review unconfirmed'
         : 'Review unconfirmed';
     case 'PENDING':
       return 'Review pending';

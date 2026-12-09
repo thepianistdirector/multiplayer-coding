@@ -35,7 +35,7 @@ export async function withProgressSnapshot<T>(
 
 /** The same actual provider-pass binding as published-plan reads. */
 export const publishedProgressPredicate = `p.status = 'PUBLISHED' AND p.published_at IS NOT NULL
-  AND p.review->>'status' = 'PASSED' AND p.review->'evidence'->>'kind' = 'provider'
+  AND p.review->>'status' = 'PASSED' AND p.review->'evidence'->>'kind' IN ('provider', 'maintainer_agent')
   AND p.review->>'scope' = 'TEXTUAL_PREPUBLICATION_REVIEW'
   AND p.review->>'requestId' = p.request->>'requestId'
   AND p.review->>'snapshotHash' = p.request->>'snapshotHash'

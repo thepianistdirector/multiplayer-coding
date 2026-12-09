@@ -3,6 +3,7 @@ import { createId, now } from '../ids.js';
 import type { Project, Proposal, Task } from '../models.js';
 import {
   buildPublicationSnapshot,
+  hasFinalSelfReview,
   publicationHasProviderPass,
   requireCurrentPublicationSnapshot,
   requirePublicationReviewBinding,
@@ -71,7 +72,7 @@ export async function publicationForProposal(
   return result.rows[0] ? mapPublication(result.rows[0] as Record<string, unknown>) : undefined;
 }
 
-async function loadPublication(tx: PoolClient, id: string, lock = false): Promise<TaskPublication> {
+export async function loadPublication(tx: PoolClient, id: string, lock = false): Promise<TaskPublication> {
   const result = await tx.query(
     `SELECT * FROM task_publications WHERE id = $1${lock ? ' FOR UPDATE' : ''}`,
     [id],
@@ -323,7 +324,7 @@ export async function reviewTaskPublication(
     if (expectedReviewStatus && record.review.status !== expectedReviewStatus) {
       throw new DomainError('CONFLICT', 'The review changed. Reload its current status before retrying.');
     }
-    if (record.status !== 'SUBMITTED') return record;
+    if (record.status !== 'SUBMITTED' || hasFinalSelfReview(record)) return record;
     const startedAt = recovery.clock();
     requireReviewRetryAvailable(record, startedAt, recovery.timeoutMs + recovery.graceMs);
     record.reviewAttempt =

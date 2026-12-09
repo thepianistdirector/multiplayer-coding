@@ -50,6 +50,7 @@ export interface PublishedPlanPageReview {
   summary: string;
   findings: TaskPlanDisplayFinding[];
   limitations: string[];
+  selfReviewModel: string | null;
 }
 
 export type PublishedPlanPageSnapshot =
@@ -162,6 +163,7 @@ export function publishedTaskPlanPageDisplay(page: PublishedTaskPlanTaskPage): P
       summary: page.display.review.summary,
       findings: page.display.review.findings.map(displayFinding),
       limitations: [...page.display.review.limitations],
+      selfReviewModel: page.display.review.selfReviewModel ?? null,
     },
     references: page.references.map(displayReference),
     snapshot,

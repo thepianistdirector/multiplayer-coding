@@ -37,7 +37,7 @@ export function listPublishedTaskPlans(
     const rows = await tx.query(
       `SELECT * FROM task_publications
       WHERE project_id = $1 AND status = 'PUBLISHED' AND published_at IS NOT NULL
-        AND review->>'status' = 'PASSED' AND review->'evidence'->>'kind' = 'provider'
+        AND review->>'status' = 'PASSED' AND review->'evidence'->>'kind' IN ('provider', 'maintainer_agent')
         AND review->>'scope' = 'TEXTUAL_PREPUBLICATION_REVIEW'
         AND review->>'requestId' = request->>'requestId'
         AND review->>'snapshotHash' = request->>'snapshotHash'
@@ -56,7 +56,7 @@ export function listPublishedTaskPlans(
 
 // Keep the same actual-pass binding as the full getter. These queries never select request/review documents.
 const publishedPredicate = `p.status = 'PUBLISHED' AND p.published_at IS NOT NULL
-  AND p.review->>'status' = 'PASSED' AND p.review->'evidence'->>'kind' = 'provider'
+  AND p.review->>'status' = 'PASSED' AND p.review->'evidence'->>'kind' IN ('provider', 'maintainer_agent')
   AND p.review->>'scope' = 'TEXTUAL_PREPUBLICATION_REVIEW'
   AND p.review->>'requestId' = p.request->>'requestId'
   AND p.review->>'snapshotHash' = p.request->>'snapshotHash'`;
@@ -71,7 +71,8 @@ const displayColumns = `p.request->>'snapshotHash' AS snapshot_hash,
   COALESCE((SELECT jsonb_agg(jsonb_build_object(
     'taskId', f.item->'taskId', 'severity', f.item->'severity', 'detail', f.item->'detail'
   ) ORDER BY f.ordinality)
-  FROM jsonb_array_elements(p.review->'findings') WITH ORDINALITY AS f(item, ordinality)), '[]'::jsonb) AS review_findings`;
+  FROM jsonb_array_elements(p.review->'findings') WITH ORDINALITY AS f(item, ordinality)), '[]'::jsonb) AS review_findings,
+  CASE WHEN p.review->'evidence'->>'kind' = 'maintainer_agent' THEN p.review->'evidence'->>'model' END AS review_self_model`;
 function mapDisplay(row: Record<string, unknown>): PublishedPlanReadDisplay {
   return {
     snapshotHash: String(row.snapshot_hash),
@@ -79,6 +80,7 @@ function mapDisplay(row: Record<string, unknown>): PublishedPlanReadDisplay {
       summary: String(row.review_summary),
       limitations: row.review_limitations as string[],
       findings: row.review_findings as PublishedPlanReadDisplay['review']['findings'],
+      selfReviewModel: row.review_self_model == null ? null : String(row.review_self_model),
     },
   };
 }

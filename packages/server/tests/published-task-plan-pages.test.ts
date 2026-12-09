@@ -299,6 +299,7 @@ describe('bounded frozen published-plan reads', () => {
               severity,
               detail,
             })),
+            selfReviewModel: null,
           },
         });
         const wanted = new Set(page.tasks.flatMap(({ task }) => task.dependsOnTaskIds));
@@ -395,6 +396,7 @@ describe('bounded frozen published-plan reads', () => {
           severity,
           detail,
         })),
+        selfReviewModel: null,
       },
     };
     for (const page of [first, second]) {
@@ -403,6 +405,7 @@ describe('bounded frozen published-plan reads', () => {
       expect(Object.keys(page.display.review).sort()).toEqual([
         'findings',
         'limitations',
+        'selfReviewModel',
         'summary',
       ]);
       expect(page.references).toEqual(
@@ -578,7 +581,7 @@ describe('bounded frozen published-plan reads', () => {
     }
     const fake = await plan(app, project, 1);
     if (fake.review.status !== 'PASSED') throw Error('Expected synthetic pass');
-    fake.review = { ...fake.review, evidence: { ...fake.review.evidence, kind: 'fixture' } };
+    fake.review = { ...fake.review, evidence: { ...fake.review.evidence, kind: 'fixture' } as typeof fake.review.evidence };
     await replacePublication(app, fake);
     await expect(
       app.getPublishedTaskPlanTaskPage(project.slug, fake.id, 'owner'),
@@ -716,6 +719,7 @@ describe('bounded frozen published-plan reads', () => {
           'review_summary',
           'review_limitations',
           'review_findings',
+          'review_self_model',
         ].sort(),
       );
       expect(selected.sql).toContain('jsonb_build_object(');

@@ -1,3 +1,4 @@
+import type { MaintainerReviewBrief, SubmitMaintainerReviewInput } from './task-publication-maintainer-review.js';
 import type { ProjectNeedsQuery, PublicProjectNeedsQuery, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput, NeedPage, ProjectNeedView, PublicProjectNeedView } from './project-needs.js';
 import type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
 import type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
@@ -403,6 +404,8 @@ export interface AppContract {
   submitTaskPublicationDraft(userId: string, projectId: string, input: SubmitTaskPublicationDraftInput): Promise<TaskPublication>;
   submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput): Promise<TaskPublication>;
   reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED'): Promise<TaskPublication>;
+  getMaintainerReviewBrief(actorId: string, projectSlug: string, publicationId: string): Promise<MaintainerReviewBrief>;
+  submitMaintainerReview(actorId: string, projectSlug: string, publicationId: string, input: SubmitMaintainerReviewInput): Promise<TaskPublication>;
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
   setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number): Promise<Task>;

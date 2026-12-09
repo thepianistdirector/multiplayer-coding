@@ -78,6 +78,12 @@ export function publicationForProposal(
   );
 }
 
+/** A verdict the submitting maintainer's agent recorded is final for this frozen content; no other review replaces it. */
+export function hasFinalSelfReview(publication: TaskPublication): boolean {
+  const review = publication.review;
+  return (review.status === 'PASSED' || review.status === 'CHANGES_REQUESTED') && review.evidence.kind === 'maintainer_agent';
+}
+
 export function publicationHasProviderPass(publication: TaskPublication): boolean {
   return (
     publication.review.status === 'PASSED' &&
@@ -521,7 +527,7 @@ export async function reviewTaskPublication(
     if (expectedReviewStatus && record.review.status !== expectedReviewStatus) {
       throw new DomainError('CONFLICT', 'The review changed. Reload its current status before retrying.');
     }
-    if (record.status !== 'SUBMITTED') return structuredClone(record);
+    if (record.status !== 'SUBMITTED' || hasFinalSelfReview(record)) return structuredClone(record);
     const startedAt = recovery.clock();
     requireReviewRetryAvailable(record, startedAt, recovery.timeoutMs + recovery.graceMs);
     const next = structuredClone(record);

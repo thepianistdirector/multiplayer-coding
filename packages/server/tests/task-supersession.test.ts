@@ -150,7 +150,7 @@ describe('ordinary legacy task supersession', () => {
     await expect(app.supersedeLegacyTask('owner', slug, input)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     await planChange({ publishedAt: plan.publishedAt });
     if (plan.review.status !== 'PASSED') throw new Error('Expected transcript fixture pass');
-    for (const review of [{ ...plan.review, evidence: { ...plan.review.evidence, kind: 'fixture' as const } }, { ...plan.review, scope: 'NOT_A_TEXTUAL_REVIEW' as never }]) {
+    for (const review of [{ ...plan.review, evidence: { ...plan.review.evidence, kind: 'fixture' as const } as typeof plan.review.evidence }, { ...plan.review, scope: 'NOT_A_TEXTUAL_REVIEW' as never }]) {
       await planChange({ review });
       await expect(app.supersedeLegacyTask('owner', slug, input)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     }

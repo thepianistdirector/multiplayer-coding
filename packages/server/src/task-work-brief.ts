@@ -62,7 +62,9 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
   const requirement = task.modelRequirement;
   const reviewLabel = publication?.reviewEvidenceKind === 'fixture'
     ? `fixture ${publication.reviewStatus} (not actual provider evidence)`
-    : publication?.reviewStatus ?? 'not submitted for review';
+    : publication?.reviewEvidenceKind === 'maintainer_agent'
+      ? `${publication.reviewStatus} by the submitting maintainer's own agent (self-review, not observed by Tanduna)`
+      : publication?.reviewStatus ?? 'not submitted for review';
   const models = requirement?.allowed.map((option) =>
     `- ${option.provider} / ${option.model}${option.minEffort ? ` · minimum effort ${option.minEffort}` : ''}`,
   ).join('\n');

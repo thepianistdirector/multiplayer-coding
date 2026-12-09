@@ -32,7 +32,7 @@ export function TaskReviewMessages({ page, olderHref, latestHref, continuation =
         {page.items.map((item) => <li key={item.id} className="min-w-0 border-t border-[var(--border-subtle)] pt-3">
           <p className="text-sm">{item.projectName}</p>
           <h3 className="font-medium"><Link className={linkStyle} href={item.targetUrl}>{item.planTitle}</Link></h3>
-          <p className="mt-1 font-medium">{item.status === 'CHANGES_REQUESTED' ? 'Changes requested' : 'Review could not complete'}</p>
+          <p className="mt-1 font-medium">{item.status === 'CHANGES_REQUESTED' ? item.selfReview ? 'Self-review requested changes' : 'Changes requested' : 'Review could not complete'}</p>
           {item.fixture ? <p className="text-sm">Fixture result — no actual provider review.</p> : null}
           <p className="mt-2 whitespace-pre-wrap text-sm">{item.summary}</p>
           {item.findings.length ? <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{item.findings.map((finding, index) => <li key={index} className="whitespace-pre-wrap">{finding.severity === 'blocking' ? 'Required change' : 'Suggestion'}: {finding.detail}</li>)}</ul> : null}
