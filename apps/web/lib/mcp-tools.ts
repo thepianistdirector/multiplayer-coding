@@ -1417,7 +1417,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.task_publications.create_correction',
       title: 'Copy a plan whose review requested changes into a new editable draft',
-      description: 'For a submitted plan whose review requested changes: creates a new poll and a saved draft holding editable copies of every quest, in the same order, waves and dependencies, with their planning requirements. The original submission and its quests stay frozen and private; do not recreate quests by hand. Pass reviewStartedAt from the review you read with tanduna.task_publications.get, so the copy is bound to that review. The returned draft is already saved: fix the copies (tanduna.tasks.update, tanduna.tasks.set_requirements), then tanduna.task_plans.submit_draft on the returned proposalId; call save_draft only to change waves or dependencies, without the server-owned correctionSource. Reusing the same requestKey returns the same draft instead of a second copy. Obtain the user\'s agreement before calling.',
+      description: 'For a submitted plan whose review requested changes (still submitted or already withdrawn): creates a new poll and a saved draft holding editable copies of every quest, in the same order, waves and dependencies, with their planning requirements. The original submission and its quests stay frozen and private; do not recreate quests by hand. Pass reviewStartedAt from the review you read with tanduna.task_publications.get, so the copy is bound to that review. The returned draft is already saved: fix the copies (tanduna.tasks.update, tanduna.tasks.set_requirements), then tanduna.task_plans.submit_draft on the returned proposalId; call save_draft only to change waves or dependencies, without the server-owned correctionSource. Reusing the same requestKey returns the same draft instead of a second copy. Obtain the user\'s agreement before calling.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         publicationId: stringSchema('Publication ID of the submission whose review requested changes.', 300),
@@ -1446,6 +1446,28 @@ const tools: RegisteredTool[] = [
         title: text(input.title, 'title', 200),
       });
       return { proposalId: result.proposalId, created: result.created, draft: result.draft };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.task_publications.withdraw',
+      title: 'Withdraw a plan submission that cannot publish',
+      description: 'Close one submitted plan that cannot publish: its review requested changes or failed, or its poll rejected it. The submission becomes WITHDRAWN with your reason; its poll is cancelled (unless already decided), its quests are cancelled, and it leaves the review messages. Nothing is deleted: it stays readable to maintainers as history. A withdrawn plan whose review requested changes can still be copied with tanduna.task_publications.create_correction. Repeating the call with the same reason returns the same record; another reason is refused. Obtain the user\'s agreement before calling.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        publicationId: stringSchema('Publication ID of the submission to withdraw.', 160),
+        reason: stringSchema('Why it is withdrawn, for the record (1 to 500 characters).', 500),
+      }, ['projectSlug', 'publicationId', 'reason']),
+      annotations: writeAnnotations({ destructive: true, idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'publicationId', 'reason']);
+      const publication = await app.withdrawTaskPublication(actorId, text(input.projectSlug, 'projectSlug', 200), {
+        publicationId: text(input.publicationId, 'publicationId', 160),
+        reason: text(input.reason, 'reason', 500),
+      });
+      return { publication: compactPublication(publication) };
     },
   },
   {

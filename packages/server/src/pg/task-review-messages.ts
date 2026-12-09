@@ -13,7 +13,7 @@ export async function listTaskReviewMessages(ctx: PgContext, userId: string, que
       FROM task_publications publication JOIN projects project ON project.id = publication.project_id
       WHERE publication.created_by = $1 AND project.visibility = 'PUBLIC'
         AND can_manage_task_publication(project.id)
-        AND publication.review->>'status' IN ('CHANGES_REQUESTED', 'FAILED')
+        AND publication.review->>'status' IN ('CHANGES_REQUESTED', 'FAILED') AND publication.status <> 'WITHDRAWN'
         ${cursor ? 'AND (publication.created_at, publication.id COLLATE "C") < ($3::bigint, $4::text COLLATE "C")' : ''}
       ORDER BY publication.created_at DESC, publication.id COLLATE "C" DESC LIMIT $2`,
     [userId, limit + 1, ...(cursor ? [cursor.createdAt, cursor.id] : [])]);

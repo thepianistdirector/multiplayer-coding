@@ -2,13 +2,15 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
+import { canCreateCorrectedDraft } from '../../lib/task-publication-eligibility';
 
 /** Narrow presentation contract; root binds actor/project and the existing server methods. */
 export interface PublicationView {
   id: string;
   proposalId: string;
   optionKey: string;
-  status: 'SUBMITTED' | 'REVIEWED' | 'PUBLISHED' | 'REJECTED';
+  status: 'SUBMITTED' | 'REVIEWED' | 'PUBLISHED' | 'REJECTED' | 'WITHDRAWN';
+  withdrawn?: { reason: string; at: number } | null;
   reviewAttempt?: { id: string; startedAt: number; retryAfter: number } | null;
   request: {
     requestId: string;
@@ -252,6 +254,11 @@ export function TaskPublicationPanel({
             <p>
               The poll rejected this publication. Create a new task set and poll to propose changes.
             </p>
+          ) : publication.status === 'WITHDRAWN' ? (
+            <p>
+              Withdrawn{publication.withdrawn ? `: ${publication.withdrawn.reason}` : ''}. Its poll and
+              tasks are closed and stay as history.
+            </p>
           ) : publication.status === 'REVIEWED' ? (
             <p>
               The written plan passed review. Open the linked poll and record its exact approved
@@ -280,13 +287,13 @@ export function TaskPublicationPanel({
               {publication.review.reason
                 ? ` (${publication.review.reason.replaceAll('_', ' ')})`
                 : ''}
-              . Reload status before retrying.
+              .{publication.status === 'WITHDRAWN' ? '' : ' Reload status before retrying.'}
             </p>
           ) : null}
           {publication.review.status === 'CHANGES_REQUESTED' ? (
             <div className="space-y-3">
               <p>This plan needs changes before it can proceed to voting. Create editable copies, address the required findings, then submit the new plan. This original submission stays frozen.</p>
-              {correctionBase && publication.status === 'SUBMITTED' ? <Link className="td-btn td-btn-primary" href={`${correctionBase}/${publication.proposalId}/revise`}>Create corrected draft</Link> : null}
+              {correctionBase && canCreateCorrectedDraft(publication) ? <Link className="td-btn td-btn-primary" href={`${correctionBase}/${publication.proposalId}/revise`}>Create corrected draft</Link> : null}
               <p><Link className="underline underline-offset-2" href="/guide/task-review-checklist">Task review checklist</Link></p>
             </div>
           ) : null}

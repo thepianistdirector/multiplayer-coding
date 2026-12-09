@@ -22,7 +22,7 @@ import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlan
 import type { GitHubConnectionCompletion } from './source-control.js';
 import type { SupersedeLegacyTaskInput } from './task-supersession.js';
 import type { CreateProjectFields } from './project-create.js';
-import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublication } from './task-publication-types.js';
+import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublication, WithdrawTaskPublicationInput } from './task-publication-types.js';
 import type { BillingEvent } from '@multiplayer/billing';
 import type {
   Capability,
@@ -407,6 +407,7 @@ export interface AppContract {
   getMaintainerReviewBrief(actorId: string, projectSlug: string, publicationId: string): Promise<MaintainerReviewBrief>;
   submitMaintainerReview(actorId: string, projectSlug: string, publicationId: string, input: SubmitMaintainerReviewInput): Promise<TaskPublication>;
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
+  withdrawTaskPublication(actorId: string, projectSlug: string, input: WithdrawTaskPublicationInput): Promise<TaskPublication>;
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
   setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number): Promise<Task>;
   getTaskPlanningRequirements(actorId: string, taskId: string): Promise<{ task: Task; completeness: TaskPlanningCompleteness }>;

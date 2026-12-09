@@ -116,7 +116,7 @@ export async function listTaskReviewMessages(app: MultiplayerApp, userId: string
   }
   const records = publicationStore(app.db).taskPublications
     .filter((record) => record.createdBy === userId && eligible.has(record.projectId)
-      && (record.review.status === 'CHANGES_REQUESTED' || record.review.status === 'FAILED')
+      && (record.review.status === 'CHANGES_REQUESTED' || record.review.status === 'FAILED') && record.status !== 'WITHDRAWN'
       && (!cursor || record.createdAt < cursor.createdAt || (record.createdAt === cursor.createdAt && record.id < cursor.id)))
     .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
     .slice(0, limit + 1)

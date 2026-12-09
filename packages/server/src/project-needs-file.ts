@@ -11,7 +11,7 @@ import { createId, now } from './ids.js';
 import {
   publicationEntry,
   publicationForProposal,
-  publicationHasProviderPass,
+  publicationIsPublic,
 } from './task-publications.js';
 import {
   taskPublicationPersistence,
@@ -95,7 +95,7 @@ function destinationReadable(
   );
   if (!proposal) return false;
   const publication = publicationForProposal(app.db, proposal.id);
-  return planningEditor || !publication || publicationHasProviderPass(publication);
+  return planningEditor || !publication || publicationIsPublic(publication);
 }
 function validateDestination(
   app: MultiplayerApp,

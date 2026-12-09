@@ -6,6 +6,7 @@ import { TaskCorrectionForm } from '../../../../../../components/tanduna/TaskCor
 import { requireActor } from '../../../../../../lib/actor';
 import { getApp } from '../../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../../lib/not-found';
+import { canCreateCorrectedDraft } from '../../../../../../lib/task-publication-eligibility';
 import { createCorrectionAction } from './actions';
 export default async function CorrectedTaskPlanPage({params,searchParams}:{params:Promise<{projectSlug:string;proposalId:string}>;searchParams:Promise<{request?:string|string[]}>}){
   const {projectSlug,proposalId}=await params,query=await searchParams,actor=await requireActor(),app=await getApp();
@@ -18,7 +19,7 @@ export default async function CorrectedTaskPlanPage({params,searchParams}:{param
   if(!requestKey)redirect(`/p/${projectSlug}/proposals/${proposalId}/revise?request=${randomUUID()}`);
   const recovered=await app.getTaskPublicationCorrectionDraft(actor.id,projectSlug,{sourcePublicationId:publication.id,requestKey});
   const recordedReview=recovered?.draft.plan.correctionSource?.review??publication.review;
-  const eligible=publication.status==='SUBMITTED'&&publication.review.status==='CHANGES_REQUESTED';
+  const eligible=canCreateCorrectedDraft(publication);
   return <><Bar crumbs={[{label:view.project.name,href:`/p/${projectSlug}`},{label:view.proposal.title,href:backHref},{label:'Corrected draft'}]}/><main className="td-content space-y-5"><ContentTitle title="Create a corrected task plan" sub={view.proposal.title}/>
     {eligible||recovered?<><section className="space-y-3 text-sm"><p>{'summary' in recordedReview?recordedReview.summary:null}</p>
       {(['blocking','advisory'] as const).map(severity=>{const findings='findings' in recordedReview?recordedReview.findings.filter(f=>f.severity===severity):[];return findings.length?<div key={severity}><h2 className="font-medium">{severity==='blocking'?'Required changes':'Suggestions (optional)'}</h2><ul className="list-disc pl-5 space-y-2">{findings.map((f,index)=><li key={index}>{f.taskId?<strong>{publication.request.snapshot.tasks.find(t=>t.taskId===f.taskId)?.fields.title??f.taskId}: </strong>:null}{f.detail}</li>)}</ul></div>:null;})}
