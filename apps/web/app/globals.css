@@ -1715,6 +1715,17 @@ h3 {
     font-weight: 500;
     color: var(--text-primary);
   }
+  /* A group of repeated fields (criteria, paths, commands): its legend outranks the item labels inside it. */
+  .td-legend-section {
+    margin: 10px 0 2px;
+    padding: 0;
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-stretch: 112%;
+    font-weight: 800;
+    letter-spacing: -0.005em;
+    color: var(--text-primary);
+  }
   .td-hint {
     margin: 4px 0 0;
     font-size: 12px;
