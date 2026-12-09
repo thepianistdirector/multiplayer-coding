@@ -35,7 +35,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
-vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, getProjectProgress: mocks.getProjectProgress, listProjectMedia: mocks.listProjectMedia }) }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, getProjectProgress: mocks.getProjectProgress, listProjectMedia: mocks.listProjectMedia, listPublicQuests: async () => [] }) }));
 vi.mock('../lib/scoped', () => ({
   listProjectTasks: mocks.listProjectTasks,
   listProjectProposals: mocks.listProjectProposals,
