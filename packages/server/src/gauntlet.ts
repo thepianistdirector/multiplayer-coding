@@ -199,6 +199,12 @@ export interface GauntletStore {
    * Nothing else is written.
    */
   requestPull(stub: GauntletPullRecord, at: number, rerun: boolean): Promise<void>;
+  /**
+   * A Tanduna re-run request, in one step: only on an existing open row whose last request is at or before
+   * `notAfter`, raises requestedAt to `at`, adds one to requestSeq and sets rerunSeq to it. False when the row
+   * is missing, closed or was requested more recently, so two simultaneous asks record one re-run.
+   */
+  requestRerun(providerRepositoryId: string, pullNumber: number, at: number, notAfter: number): Promise<boolean>;
   /** Takes the row's lease when it is free or expired and returns the row; null when another worker holds it. */
   acquirePull(providerRepositoryId: string, pullNumber: number, holder: string, at: number, leaseMs: number): Promise<GauntletPullRecord | null>;
   /**
@@ -778,6 +784,36 @@ async function runPull(
     if (!newerRequest && !newerRerun) break;
   }
   return outcome;
+}
+
+/** A pull request takes one Tanduna re-run request per this interval, counted from its last request of any kind. */
+export const GAUNTLET_RERUN_INTERVAL_MS = 60_000;
+
+/**
+ * A maintainer's re-run from Tanduna: the same request as GitHub's "Re-run" on our check run. The pull
+ * request is read again from the provider, so the latest head and the quest as saved now are judged, and
+ * the verdict goes to a new check run. The caller has already checked the maintainer and the quest.
+ */
+export async function rerunGauntletPull(
+  store: GauntletStore,
+  gate: PullRequestGatePort,
+  providerRepositoryId: string,
+  pullNumber: number,
+  appUrl: string,
+): Promise<GauntletOutcome> {
+  const at = now();
+  if (!(await store.requestRerun(providerRepositoryId, pullNumber, at, at - GAUNTLET_RERUN_INTERVAL_MS))) {
+    // Refused in the store; read the row only to say why.
+    const row = await store.findPull(providerRepositoryId, pullNumber);
+    if (!row) throw new DomainError('NOT_FOUND', 'Pull request not found for this quest');
+    if (row.pullState !== 'open') throw new DomainError('INVALID_STATE', 'Only an open pull request can be checked again.');
+    const wait = Math.max(1, row.requestedAt + GAUNTLET_RERUN_INTERVAL_MS - at);
+    const seconds = Math.ceil(wait / 1000);
+    throw new DomainError('INVALID_STATE', `This pull request was checked moments ago. Re-run it again in ${seconds} second${seconds === 1 ? '' : 's'}.`, { retryAfterMs: wait });
+  }
+  const current = (await store.findPull(providerRepositoryId, pullNumber))!;
+  const outcome = await runPull(store, gate, current.providerRepositoryId, current.pullNumber, appUrl);
+  return outcome ?? { pullNumber: current.pullNumber, status: current.status, publishState: current.publishState, deferred: true };
 }
 
 /** Finishes evaluations, publications and re-runs a crash, an outage or a busy row left behind. */

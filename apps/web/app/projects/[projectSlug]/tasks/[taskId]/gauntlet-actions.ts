@@ -41,3 +41,28 @@ export async function saveGauntletRulesAction(formData: FormData): Promise<void>
   }
   redirect(`${path}?gauntlet=${outcome}#gauntlet-title`);
 }
+
+/** Maintainer control on each open pull request: judge its latest head again without a new push. */
+export async function rerunGauntletAction(formData: FormData): Promise<void> {
+  const user = await requireActor();
+  const slug = String(formData.get('slug') ?? '');
+  const taskId = String(formData.get('taskId') ?? '');
+  const pullNumber = Number(formData.get('pullNumber'));
+  if (!SLUG.test(slug) || !TASK.test(taskId) || !Number.isSafeInteger(pullNumber) || pullNumber < 1) redirect('/quests');
+  const path = `/projects/${slug}/tasks/${taskId}`;
+  const app = await getApp();
+  let outcome: 'rerun' | 'rerun-wait' | 'rerun-closed' | 'rerun-forbidden' | 'rerun-unavailable' = 'rerun';
+  try {
+    await loadOrNotFound(() => app.rerunQuestGauntlet(user.id, slug, taskId, pullNumber));
+  } catch (error) {
+    if (!isDomainError(error)) throw error;
+    if (error.code === 'FORBIDDEN') outcome = 'rerun-forbidden';
+    else if (error.code === 'INVALID_STATE' && typeof error.details.retryAfterMs === 'number') outcome = 'rerun-wait';
+    else if (error.code === 'INVALID_STATE' && error.details.reason === 'gate-unavailable') outcome = 'rerun-unavailable';
+    else if (error.code === 'INVALID_STATE') outcome = 'rerun-closed';
+    else throw error;
+  }
+  if (outcome === 'rerun') await saveApp(app);
+  revalidatePath(path);
+  redirect(`${path}?gauntlet=${outcome}#gauntlet-title`);
+}

@@ -5,7 +5,7 @@ import { currentActor } from '../../../../../lib/actor';
 import { getApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../lib/not-found';
 import { QuestGauntlet, gauntletNotice } from '../../../../../components/tanduna/QuestGauntlet';
-import { saveGauntletRulesAction } from './gauntlet-actions';
+import { rerunGauntletAction, saveGauntletRulesAction } from './gauntlet-actions';
 
 /**
  * Public task detail: /projects/:projectSlug/tasks/:taskId. Reads the saved project
@@ -48,6 +48,7 @@ export default async function PublicTaskPage({
             allowedPaths={task.fields.allowedPaths}
             notice={gauntletNotice(query.gauntlet)}
             saveAction={saveGauntletRulesAction}
+            rerunAction={rerunGauntletAction}
           />
         }
       />

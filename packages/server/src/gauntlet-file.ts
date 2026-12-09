@@ -7,6 +7,7 @@ import {
   isUnfinishedPull,
   questGauntletView,
   requireGauntletSettings,
+  rerunGauntletPull,
   type GauntletPullRecord,
   type GauntletStore,
   type PublicQuestRecord,
@@ -16,6 +17,7 @@ import { now } from './ids.js';
 import { publicationEntry } from './task-publications.js';
 import { requireNotSuperseded } from './task-supersession.js';
 import { QUEST_DONE_FROM } from './models.js';
+import { loadConfig } from '@multiplayer/config';
 
 /**
  * The file fixture runs in one process, so leases live in memory beside the database and are not
@@ -122,6 +124,16 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
       current.updatedAt = Math.max(current.updatedAt, at);
       if (rerun) current.rerunSeq = current.requestSeq;
     },
+    async requestRerun(providerRepositoryId, pullNumber, at, notAfter) {
+      // No await between the check and the write: one process, so this is atomic.
+      const current = row(providerRepositoryId, pullNumber);
+      if (!current || current.pullState !== 'open' || current.requestedAt > notAfter) return false;
+      current.requestedAt = Math.max(current.requestedAt, at);
+      current.requestSeq += 1;
+      current.updatedAt = Math.max(current.updatedAt, at);
+      current.rerunSeq = current.requestSeq;
+      return true;
+    },
     async acquirePull(providerRepositoryId, pullNumber, holder, at, leaseMs) {
       if (!row(providerRepositoryId, pullNumber)) return null;
       const key = pullKey(providerRepositoryId, pullNumber);
@@ -184,6 +196,26 @@ export async function setQuestGauntletSettings(
     else app.db.questGauntletSettings[index] = record;
   }
   return questGauntletView(task.id, settings, true, pullsForTask(app, task.id));
+}
+
+/** Maintainers (task.create) re-check one of the quest's pull requests without a new push. */
+export async function rerunQuestGauntlet(
+  app: MultiplayerApp,
+  actorId: string,
+  projectSlug: string,
+  taskId: string,
+  pullNumber: number,
+): Promise<QuestGauntletView> {
+  const { project, task } = await app.getScopedTask(projectSlug, taskId, actorId);
+  if (!(await app.capabilitiesFor(actorId, project)).has('task.create')) {
+    throw new DomainError('FORBIDDEN', 'Only maintainers can re-run the Gauntlet for a quest');
+  }
+  const matches = pullsForTask(app, task.id).filter((record) => record.pullNumber === pullNumber);
+  if (matches.length !== 1) throw new DomainError('NOT_FOUND', 'Pull request not found for this quest');
+  const gate = app.adapters.pullRequestGate;
+  if (!gate) throw new DomainError('INVALID_STATE', 'GitHub checks are not connected here.', { reason: 'gate-unavailable' });
+  await rerunGauntletPull(fileGauntletStore(app), gate, matches[0]!.providerRepositoryId, pullNumber, loadConfig().appUrl);
+  return getQuestGauntlet(app, projectSlug, taskId, actorId);
 }
 
 /** Rows of PUBLIC projects whose quest is PUBLISHED through review and not superseded, newest first. */
