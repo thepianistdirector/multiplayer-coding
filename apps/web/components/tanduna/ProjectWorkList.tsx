@@ -151,7 +151,7 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
                     <code className="td-row-fence">{task.allowedPaths.filter((path) => path !== '**')[0]}</code>
                   </span>
                 ) : null}
-                <span>rev {task.revision}</span>
+                <span className="whitespace-nowrap">rev {task.revision}</span>
               </p>
             </div>
             <div className="td-row-meta">
