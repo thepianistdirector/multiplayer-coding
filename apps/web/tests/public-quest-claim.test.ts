@@ -221,6 +221,8 @@ describe('the guide describes the claim the quest page offers', () => {
     const step = findGuideSection('work-with-your-agent')?.steps.find((item) => item.title === 'Claim the quest');
     expect(step?.body).toContain('Claim this quest');
     expect(step?.body).toContain('Join the project and claim');
-    expect(step?.body).toContain('sign in and back to the quest');
+    expect(step?.body).toContain('Sign in to claim it');
+    expect(step?.body).toContain('then tries the claim');
+    expect(step?.body).toContain('confirmed done or cancelled');
   });
 });

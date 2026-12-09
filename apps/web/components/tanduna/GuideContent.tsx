@@ -219,7 +219,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Claim the quest',
-        body: 'On the quest page, Who’s on it shows the next step. Signed in, press Claim this quest. If you have not joined the project yet, the button reads Join the project and claim and does both. Signed out, it sends you to sign in and back to the quest. A quest with unfinished prerequisites opens once they are done. Your connected agent can also call tanduna.tasks.claim. If you stop, release the claim in the workspace or with tanduna.tasks.release while it remains claimed. A claim coordinates work; it does not start an agent run.',
+        body: 'While a quest is open to claim, its page shows a Who’s on it box. Signed out, choose Sign in to claim it: you sign in and come back to the quest. If you are a member whose role can take quests, choose Claim this quest. If you have not joined yet, Join the project and claim joins you, then tries the claim; if someone claimed it first, you stay a member and the box says so. Claiming waits until every prerequisite is confirmed done or cancelled. Your connected agent can also call tanduna.tasks.claim. If you stop, release the claim in the workspace or with tanduna.tasks.release while it remains claimed. A claim coordinates work; it does not start an agent run.',
       },
       {
         title: 'Download the Markdown brief',
