@@ -3,7 +3,8 @@ import { planningConnectionIdentity } from './task-planning-source-observer.js';
 /** Agents most often pass a repository name or URL here; say where the real ID is. */
 export const PLANNING_CONNECTION_MISMATCH =
   'Choose a repository connected to this project: use repository.connectionId from tanduna.projects.get, not the repository name or URL.';
-import { canonicalize, DomainError } from '@multiplayer/domain';
+import { canonicalize } from '@multiplayer/domain';
+import { planningError } from './planning-errors.js';
 import type { MultiplayerApp } from './app.js';
 import type { Task } from './models.js';
 import { createId } from './ids.js';
@@ -24,11 +25,13 @@ export const PLANNING_EDIT_BOUNDARY =
   'Planning requirements can change only on unclaimed drafts without pledge, execution, manifest or build-slot history. Create a new draft task version.';
 export function requirePlanningRevision(task: Task, expected: number): void {
   if (!Number.isSafeInteger(expected) || expected < 1)
-    throw new DomainError('INVALID_INPUT', 'Supply the saved task revision.');
+    throw planningError('INVALID_INPUT', 'expectedRevision must be the task revision you read.', 'expectedRevision', 'tanduna.tasks.get_requirements');
   if (task.revision !== expected)
-    throw new DomainError(
+    throw planningError(
       'CONFLICT',
-      'The task changed. Reload its saved revision before editing planning requirements.',
+      `The task is at revision ${task.revision}, not ${expected}. Read it again before editing planning requirements.`,
+      'expectedRevision',
+      'tanduna.tasks.get_requirements',
     );
 }
 export function planningView(task: Task) {
@@ -50,7 +53,7 @@ export async function getTaskPlanningRequirements(
   taskId: string,
 ) {
   const task = app.db.tasks.find((row) => row.id === taskId);
-  if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+  if (!task) throw planningError('NOT_FOUND', 'Task not found', 'taskId', 'tanduna.tasks.list');
   const project = app.db.projects.find((row) => row.id === task.projectId)!;
   await app.getScopedTask(project.slug, taskId, actorId);
   await app.requireCap(actorId, project, 'task.create');
@@ -75,7 +78,7 @@ export async function setTaskPlanningRequirements(
       ) ?? null)
     : null;
   if (requirements?.repository?.connectionId && !connection)
-    throw new DomainError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH);
+    throw planningError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH, 'requirements.repository.connectionId', 'tanduna.projects.get');
   const savedConnection = structuredClone(connection);
   const sourceEvidence =
     requirements && app.adapters.taskPlanningEvidence
@@ -89,7 +92,7 @@ export async function setTaskPlanningRequirements(
       : null;
   return withTaskPublicationWrite(app, async () => {
     const task = app.db.tasks.find((row) => row.id === taskId);
-    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    if (!task) throw planningError('NOT_FOUND', 'Task not found', 'taskId', 'tanduna.tasks.list');
     await app.requireCap(
       actorId,
       app.db.projects.find((row) => row.id === task.projectId)!,
@@ -107,7 +110,7 @@ export async function setTaskPlanningRequirements(
       app.db.buildSlots.some((row) => row.taskId === taskId) ||
       app.db.manifests.some((row) => row.manifest.taskId === taskId)
     )
-      throw new DomainError('INVALID_STATE', PLANNING_EDIT_BOUNDARY);
+      throw planningError('INVALID_STATE', PLANNING_EDIT_BOUNDARY, 'taskId', 'tanduna.tasks.create');
     if (
       requirements?.repository?.connectionId &&
       !app.db.repositories.some(
@@ -117,7 +120,7 @@ export async function setTaskPlanningRequirements(
           Boolean(row.providerRepositoryId),
       )
     )
-      throw new DomainError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH);
+      throw planningError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH, 'requirements.repository.connectionId', 'tanduna.projects.get');
     const currentConnection = requirements?.repository?.connectionId
       ? (app.db.repositories.find(
           (row) =>
@@ -128,9 +131,11 @@ export async function setTaskPlanningRequirements(
       canonicalize(planningConnectionIdentity(currentConnection)) !==
       canonicalize(planningConnectionIdentity(savedConnection))
     )
-      throw new DomainError(
+      throw planningError(
         'CONFLICT',
-        'The connected repository changed while sources were read. Reload and retry.',
+        'The connected repository changed while sources were read. Read the project again and retry.',
+        'requirements.repository.connectionId',
+        'tanduna.projects.get',
       );
     if (
       canonicalize(requirements) === canonicalize(task.planningRequirements ?? null) &&

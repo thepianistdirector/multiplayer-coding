@@ -1,6 +1,7 @@
 import { getProjectRepositoryConnection } from './source-control.js';
 import { planningConnectionIdentity } from '../task-planning-source-observer.js';
-import { canonicalize, DomainError } from '@multiplayer/domain';
+import { canonicalize } from '@multiplayer/domain';
+import { planningError } from '../planning-errors.js';
 import { createId } from '../ids.js';
 import type { Task } from '../models.js';
 import {
@@ -23,7 +24,7 @@ async function load(tx: PoolClient, actorId: string, taskId: string, lock = fals
   const result = await tx.query(`SELECT * FROM tasks WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [
     taskId,
   ]);
-  if (!result.rows[0]) throw new DomainError('NOT_FOUND', 'Task not found');
+  if (!result.rows[0]) throw planningError('NOT_FOUND', 'Task not found', 'taskId', 'tanduna.tasks.list');
   const task = mapTask(result.rows[0]);
   await requireCapPg(tx, actorId, task.projectId, 'task.create');
   return task;
@@ -51,7 +52,7 @@ export async function setTaskPlanningRequirements(
     requirements?.repository?.connectionId &&
     (!savedConnection || savedConnection.id !== requirements.repository.connectionId)
   )
-    throw new DomainError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH);
+    throw planningError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH, 'requirements.repository.connectionId', 'tanduna.projects.get');
   const sourceEvidence =
     requirements && ctx.adapters.taskPlanningEvidence
       ? parseTaskPlanningSourceEvidence(
@@ -77,14 +78,14 @@ export async function setTaskPlanningRequirements(
       [taskId],
     );
     if (!eligibility.rows[0]?.eligible || task.claim || !['READY', 'BACKLOG'].includes(task.status))
-      throw new DomainError('INVALID_STATE', PLANNING_EDIT_BOUNDARY);
+      throw planningError('INVALID_STATE', PLANNING_EDIT_BOUNDARY, 'taskId', 'tanduna.tasks.create');
     if (requirements?.repository?.connectionId) {
       const connection = await tx.query(
         'SELECT id FROM repositories WHERE id=$1 AND project_id=$2 AND provider IS NOT NULL AND provider_repository_id IS NOT NULL',
         [requirements.repository.connectionId, task.projectId],
       );
       if (!connection.rows.length)
-        throw new DomainError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH);
+        throw planningError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH, 'requirements.repository.connectionId', 'tanduna.projects.get');
     }
     const currentConnection = savedConnection
       ? await tx.query(
@@ -114,9 +115,11 @@ export async function setTaskPlanningRequirements(
         ]
       : null;
     if (canonicalize(currentIdentity) !== canonicalize(planningConnectionIdentity(savedConnection)))
-      throw new DomainError(
+      throw planningError(
         'CONFLICT',
-        'The connected repository changed while sources were read. Reload and retry.',
+        'The connected repository changed while sources were read. Read the project again and retry.',
+        'requirements.repository.connectionId',
+        'tanduna.projects.get',
       );
     if (
       canonicalize(requirements) === canonicalize(task.planningRequirements ?? null) &&

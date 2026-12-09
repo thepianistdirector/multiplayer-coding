@@ -1,4 +1,5 @@
 import { canonicalize, DomainError } from '@multiplayer/domain';
+import { planningError } from '../planning-errors.js';
 import { createId, now } from '../ids.js';
 import type { Project, Proposal, Task } from '../models.js';
 import {
@@ -95,9 +96,11 @@ export async function requireEditableTaskPublication(
     [taskId],
   );
   if (result.rows[0]?.publication_id != null)
-    throw new DomainError(
+    throw planningError(
       'INVALID_STATE',
       'Submitted task content is immutable. Create a new task version and poll.',
+      'taskId',
+      'tanduna.tasks.create',
     );
 }
 
@@ -110,9 +113,11 @@ export async function requireEditablePublicationProposal(
     [proposalId],
   );
   if (result.rowCount)
-    throw new DomainError(
+    throw planningError(
       'INVALID_STATE',
       'This poll is bound to an immutable task publication. Create a new poll.',
+      'proposalId',
+      'tanduna.proposals.create',
     );
 }
 
@@ -229,14 +234,16 @@ export async function submitTaskPublication(
     );
     if (existing) {
       if (canonicalize(snapshot) !== canonicalize(existing.request.snapshot))
-        throw new DomainError(
+        throw planningError(
           'CONFLICT',
-          'This poll already has a different immutable task publication',
+          'This poll already has a different immutable task publication. Plan the changed set on a new poll.',
+          'proposalId',
+          'tanduna.proposals.create',
         );
       return existing;
     }
     if (proposal.status !== 'DISCUSSION' || proposal.voteOpenedAt !== null)
-      throw new DomainError('INVALID_STATE', 'Submit tasks before this poll opens for voting');
+      throw planningError('INVALID_STATE', 'Submit tasks before this poll opens for voting. Plan them on a new poll.', 'proposalId', 'tanduna.proposals.create');
     const entries = await tx.query(
       'SELECT * FROM task_publication_entries WHERE task_id = ANY($1::text[]) FOR UPDATE',
       [input.taskIds],
@@ -246,7 +253,7 @@ export async function submitTaskPublication(
       entries.rows.some((entry) => entry.state !== 'DRAFT' || entry.publication_id != null) ||
       selected.some((task) => task.claim !== null)
     )
-      throw new DomainError('INVALID_STATE', 'Only unclaimed draft tasks can be submitted');
+      throw planningError('INVALID_STATE', 'Only unclaimed draft tasks can be submitted', 'plan.waves[].taskIds', 'tanduna.tasks.create');
     const request = await createTaskPublicationReviewRequest(createId('tpr'), snapshot);
     const publication: TaskPublication = {
       id: createId('tpub'),
@@ -328,7 +335,7 @@ export async function reviewTaskPublication(
     const record = await loadPublication(tx, publicationId, true);
     await requireCapPg(tx, userId, record.projectId, 'task.create');
     if (expectedReviewStatus && record.review.status !== expectedReviewStatus) {
-      throw new DomainError('CONFLICT', 'The review changed. Reload its current status before retrying.');
+      throw planningError('CONFLICT', 'The review changed. Read its current status before retrying.', 'publicationId', 'tanduna.task_publications.get');
     }
     if (record.status !== 'SUBMITTED' || hasFinalSelfReview(record)) return record;
     const startedAt = recovery.clock();
@@ -424,7 +431,7 @@ export async function requirePublicationReadyForVote(
   if (!publicationHasProviderPass(record))
     throw new DomainError(
       'INVALID_STATE',
-      'The linked task plan needs an actual passed review before voting',
+      'The linked task plan needs an actual passed review before voting. Review it (tanduna.task_publications.review_brief, then submit_review), then retry with the same proposal.',
     );
   await currentContent(tx, record);
 }
@@ -445,13 +452,15 @@ export async function decideTaskPublication(
   )
     return;
   if (proposal.status !== 'VOTING')
-    throw new DomainError('INVALID_STATE', 'The linked poll must be voting before a decision');
+    throw new DomainError('INVALID_STATE', 'The linked poll must be voting before a decision. Open its vote with tanduna.proposals.open_vote, then retry with the same proposal.');
   if (!publicationHasProviderPass(record))
-    throw new DomainError('INVALID_STATE', 'An actual passed review is required');
+    throw new DomainError('INVALID_STATE', 'The linked task plan needs an actual passed review before a decision. Review it (tanduna.task_publications.review_brief, then submit_review), then retry with the same proposal.');
   if (approved && optionKey !== record.optionKey)
-    throw new DomainError(
+    throw planningError(
       'INVALID_INPUT',
-      'Choose the reviewed poll option to publish this exact task set',
+      `Approve option ${record.optionKey}, the poll option this task set was reviewed for`,
+      'approvedOptionKey',
+      'tanduna.task_publications.get',
     );
   await currentContent(tx, record);
   await tx.query('UPDATE task_publications SET status = $2, published_at = $3 WHERE id = $1', [

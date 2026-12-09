@@ -251,7 +251,7 @@ describe('persisted task planning requirements', () => {
     release();
     await expect(pending).rejects.toMatchObject({
       code: 'CONFLICT',
-      message: 'The connected repository changed while sources were read. Reload and retry.',
+      message: 'The connected repository changed while sources were read. Read the project again and retry.',
     });
     const current = (await app.getTaskPlanningRequirements('owner', task.id)).task;
     expect(current.revision).toBe(task.revision);

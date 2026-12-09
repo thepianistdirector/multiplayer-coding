@@ -258,9 +258,9 @@ describe('ordinary task publication lifecycle', () => {
     expect((await app.listProjectTasks(project.slug, 'member')).tasks).toEqual([]);
     await requirePublicationReadyForVote(app, poll);
     await app.openVote('owner', poll.id);
-    expect(() => decideTaskPublication(app, poll, true)).toThrow('Choose the reviewed poll option');
+    expect(() => decideTaskPublication(app, poll, true)).toThrow(`Approve option ${input.optionKey}, the poll option`);
     expect(() => decideTaskPublication(app, poll, true, 'unrelated')).toThrow(
-      'Choose the reviewed poll option',
+      `Approve option ${input.optionKey}, the poll option`,
     );
     const decided = await app.decideProposal('owner', poll.id, true, input.optionKey);
     expect(decided.approvedOptionKey).toBe(input.optionKey);

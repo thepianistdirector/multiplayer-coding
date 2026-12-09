@@ -1639,8 +1639,20 @@ function success(value: object): McpToolResult {
   };
 }
 
-function failure(message: string, code: string, recovery: string): McpToolResult {
-  return { content: [{ type: 'text', text: message }], structuredContent: { error: { code, message, recovery } }, isError: true };
+function failure(message: string, code: string, recovery: string, hint: { argument?: string; nextTool?: string } = {}): McpToolResult {
+  return { content: [{ type: 'text', text: message }], structuredContent: { error: { code, message, recovery, ...hint } }, isError: true };
+}
+
+/** The argument at fault and the tool that supplies a valid value, when the server named them. */
+export function domainErrorHint(details: Record<string, unknown>): { argument?: string; nextTool?: string } {
+  const argument = typeof details.argument === 'string' ? details.argument : undefined;
+  const nextTool = typeof details.nextTool === 'string' && byName.has(details.nextTool) ? details.nextTool : undefined;
+  return { ...(argument ? { argument } : {}), ...(argument && nextTool ? { nextTool } : {}) };
+}
+
+function hintText(hint: { argument?: string; nextTool?: string }): string {
+  if (!hint.argument) return '';
+  return hint.nextTool ? ` Argument: ${hint.argument}; ${hint.nextTool} gives a valid value.` : ` Argument: ${hint.argument}.`;
 }
 
 export async function callTandunaMcpTool(
@@ -1662,7 +1674,12 @@ export async function callTandunaMcpTool(
       const message = error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN'
         ? 'The requested project or item is unavailable to this Tanduna user.'
         : error.message;
-      return failure(`${error.code}: ${message}`, error.code, error.code === 'CONFLICT' ? 'Read the current saved record and compare it with your intended changes. Do not replace its revision or creation key blindly.' : 'Check the tool arguments and your current project access. Read current state before another mutation.');
+      // Hidden or missing items get no hint: which lookup failed would tell a private project from a missing one.
+      const hint = error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN' ? {} : domainErrorHint(error.details);
+      const recovery = hint.argument
+        ? `Fix ${hint.argument}${hint.nextTool ? ` with a value from ${hint.nextTool}` : ''}, then retry.${error.code === 'CONFLICT' ? ' Compare the saved record with your intended changes first.' : ''}`
+        : error.code === 'CONFLICT' ? 'Read the current saved record and compare it with your intended changes. Do not replace its revision or creation key blindly.' : 'Check the tool arguments and your current project access. Read current state before another mutation.';
+      return failure(`${error.code}: ${message}${hintText(hint)}`, error.code, recovery, hint);
     }
     return failure(tool.mutates ? 'The result could not be confirmed. This operation may already have been saved. Read current state before retrying; keep the same nonce or requestKey when the tool supports one.' : 'Tanduna could not complete this read. Retry the same read when the service is available.', tool.mutates ? 'OUTCOME_UNKNOWN' : 'UNAVAILABLE', tool.mutates ? 'Read saved state first. Never generate a replacement nonce/requestKey to retry the same operation. For a tool without a replay key, verify whether the record already exists before creating another.' : 'Retry the same read; no mutation was requested.');
   }
