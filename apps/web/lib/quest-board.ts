@@ -1,4 +1,5 @@
 import { PUBLIC_QUEST_LIMIT, type AppContract, type PublicQuest } from '@multiplayer/server';
+import { cachedPublicRead } from './public-read-cache';
 
 /** One quest on the board: an open, publicly readable task, its project and its saved size class. */
 export type QuestBoardEntry = PublicQuest;
@@ -37,11 +38,16 @@ export function openQuestCount(total: number, capped: boolean): string {
 
 /** Open quests across every public project, for counts outside the board. */
 export async function countOpenQuests(app: AppContract): Promise<{ total: number; capped: boolean }> {
-  const rows = await app.listPublicQuests();
+  const rows = await publicQuestRows(app);
   return { total: rows.filter(({ task }) => !CLOSED.has(task.status)).length, capped: rows.length >= PUBLIC_QUEST_LIMIT };
 }
 
 const CLOSED = new Set(['DONE', 'CANCELLED']);
+
+/** The board and the landing count share one public read, cached briefly (see public-read-cache). */
+function publicQuestRows(app: AppContract) {
+  return cachedPublicRead('public-quests', () => app.listPublicQuests());
+}
 
 export function readQuestFilters(params: Record<string, string | string[] | undefined>): QuestBoardFilters {
   const first = (value: string | string[] | undefined) => (Array.isArray(value) ? (value[0] ?? '') : (value ?? ''));
@@ -99,7 +105,7 @@ export function filterQuests(entries: readonly QuestBoardEntry[], filters: Quest
  * the former per-project paged reads; visibility and publication rules stay the server's.
  */
 export async function loadQuestBoard(app: AppContract, filters: QuestBoardFilters): Promise<QuestBoard> {
-  const rows = await app.listPublicQuests();
+  const rows = await publicQuestRows(app);
   const all = rows.filter(({ task }) => !CLOSED.has(task.status));
   const categories = [...new Set(all.map(({ project }) => project.category).filter(Boolean))].sort();
   return { quests: filterQuests(all, filters), categories, total: all.length, capped: rows.length >= PUBLIC_QUEST_LIMIT };
