@@ -174,6 +174,16 @@ export interface PublicQuestRecord {
   recordedAt: number;
 }
 
+/** A quest the person holds or held, for their own My quests page. */
+export interface ClaimedQuest {
+  taskId: string;
+  title: string;
+  status: string;
+  claimedAt: number;
+  projectSlug: string;
+  projectName: string;
+}
+
 /** Service-level storage the evaluation needs. Implemented by the file fixture and Postgres. */
 export interface GauntletStore {
   connections(providerRepositoryId: string): Promise<ProjectRepositoryConnection[]>;

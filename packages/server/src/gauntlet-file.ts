@@ -10,6 +10,7 @@ import {
   rerunGauntletPull,
   type GauntletPullRecord,
   type GauntletStore,
+  type ClaimedQuest,
   type PublicQuestRecord,
   type QuestGauntletView,
 } from './gauntlet.js';
@@ -219,6 +220,22 @@ export async function rerunQuestGauntlet(
 }
 
 /** Rows of PUBLIC projects whose quest is PUBLISHED through review and not superseded, newest first. */
+const CLOSED_QUEST_STATUSES = ['DONE', 'CANCELLED'];
+
+export async function claimedQuests(app: MultiplayerApp, userId: string): Promise<ClaimedQuest[]> {
+  const rows: ClaimedQuest[] = [];
+  for (const task of app.db.tasks) {
+    if (task.claim?.userId !== userId || task.supersession) continue;
+    const project = app.db.projects.find((item) => item.id === task.projectId);
+    if (!project) continue;
+    // The same read rule as the quest page: a quest the person can no longer read is not listed.
+    if (!(await app.getScopedTask(project.slug, task.id, userId).then(() => true, () => false))) continue;
+    rows.push({ taskId: task.id, title: task.title, status: task.status, claimedAt: task.claim.claimedAt, projectSlug: project.slug, projectName: project.name });
+  }
+  const closed = (row: ClaimedQuest) => (CLOSED_QUEST_STATUSES.includes(row.status) ? 1 : 0);
+  return rows.sort((a, b) => closed(a) - closed(b) || b.claimedAt - a.claimedAt).slice(0, 50);
+}
+
 export async function publicQuestRecords(app: MultiplayerApp, username: string): Promise<PublicQuestRecord[]> {
   const db = app.db;
   const user = db.users.find((item) => item.username === username);
