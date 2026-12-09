@@ -42,14 +42,16 @@ export default async function TaskRequirementsPage({
     (task.status === 'BACKLOG' || task.status === 'READY');
   let body;
   if (!canMaintain) {
-    body = <Empty title="A maintainer sets planning requirements." body="Ask a project maintainer to complete them." actions={back} />;
+    body = <div className="mt-6"><Empty title="A maintainer sets planning requirements." body="Ask a project maintainer to complete them." actions={back} /></div>;
   } else if (!editable) {
     body = (
-      <Empty
-        title="These requirements are fixed."
-        body="Planning requirements change only on an unclaimed draft quest. Create a new quest version to change them."
-        actions={back}
-      />
+      <div className="mt-6">
+        <Empty
+          title="These requirements are fixed."
+          body="Planning requirements change only on an unclaimed draft quest. Create a new quest version to change them."
+          actions={back}
+        />
+      </div>
     );
   } else {
     const [{ completeness }, connection] = await Promise.all([

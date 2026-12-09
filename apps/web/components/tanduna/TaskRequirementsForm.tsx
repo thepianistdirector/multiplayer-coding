@@ -267,21 +267,24 @@ export function TaskRequirementsForm({
               </p>
             )}
           </div>
-          <div id="requirements-automated" tabIndex={-1} className="grid gap-2">
-            <label htmlFor="requirements-automatedNotApplicable" className="td-label">Why automated checks do not apply</label>
-            <p id="requirements-automatedNotApplicable-hint" className="td-hint !mt-0">Only when the quest has no commands.</p>
-            <textarea
-              id="requirements-automatedNotApplicable"
-              name="automatedNotApplicable"
-              rows={2}
-              value={values.automatedNotApplicable}
-              maxLength={2000}
-              className="td-input w-full"
-              aria-invalid={invalid('automated')}
-              aria-describedby="requirements-automatedNotApplicable-hint"
-              onChange={(event) => set('automatedNotApplicable', event.currentTarget.value)}
-            />
-          </div>
+          {/* A reason is only for a quest without commands; a reason saved alongside commands stays visible so it can be cleared. */}
+          {saved.commands.length === 0 || initialValues.automatedNotApplicable.trim() ? (
+            <div id="requirements-automated" tabIndex={-1} className="grid gap-2">
+              <label htmlFor="requirements-automatedNotApplicable" className="td-label">Why automated checks do not apply</label>
+              <p id="requirements-automatedNotApplicable-hint" className="td-hint !mt-0">Only when the quest has no commands.</p>
+              <textarea
+                id="requirements-automatedNotApplicable"
+                name="automatedNotApplicable"
+                rows={2}
+                value={values.automatedNotApplicable}
+                maxLength={2000}
+                className="td-input w-full"
+                aria-invalid={invalid('automated')}
+                aria-describedby="requirements-automatedNotApplicable-hint"
+                onChange={(event) => set('automatedNotApplicable', event.currentTarget.value)}
+              />
+            </div>
+          ) : null}
           <div id="requirements-manual" tabIndex={-1} className="grid min-w-0 gap-5">
             {list('manualSteps', 'Manual checks', 'Manual check', 'Steps a person runs by hand, in order.')}
             {list('manualEvidence', 'Evidence', 'Evidence item', 'What the contributor attaches for the manual checks.')}
