@@ -137,6 +137,7 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.projects.create',
       'tanduna.projects.update_story',
       'tanduna.projects.update_identity',
+      'tanduna.projects.set_category',
       'tanduna.projects.update_roadmap',
       'tanduna.projects.add_image',
       'tanduna.projects.remove_image',

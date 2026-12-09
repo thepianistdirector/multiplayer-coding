@@ -2,7 +2,7 @@ import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, isDomainError,
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import { projectNeedsMcpTools } from './mcp-project-needs';
 import type { AppContract, InboxQuery, MessageThreadQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput, TaskPublication } from '@multiplayer/server';
-import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
+import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
 import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
 
 /** Outline caps: a plan may hold 1000 tasks, each depending on all the others. */
@@ -813,6 +813,27 @@ const tools: RegisteredTool[] = [
       const parsed = parseUpdateProjectIdentityInput({ expected: input.expected, content: input.content });
       const project = await app.updateProjectIdentity(actorId, text(input.projectSlug, 'projectSlug', 200), parsed);
       return { project: { slug: project.slug, name: project.name, tagline: project.tagline } };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.projects.set_category',
+      title: 'Change a project category',
+      description: 'Project owners and admins (or admins of the owning organization) replace the project\'s free-text category, which Explore and the quest board filter by. Read tanduna.projects.get first and pass project.category exactly as expectedCategory; a changed value rejects the save. category is the agreed replacement: one line, not blank, up to 100 characters (Unicode code points). Short lowercase words read best, such as games, science or developer tools. Nothing else about the project changes.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        expectedCategory: { type: 'string', description: 'project.category from the latest tanduna.projects.get, byte for byte.' },
+        category: stringSchema('New project category.', PROJECT_CATEGORY_MAX),
+      }, ['projectSlug', 'expectedCategory', 'category']),
+      annotations: writeAnnotations({ destructive: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['projectSlug', 'expectedCategory', 'category']);
+      const parsed = parseUpdateProjectCategoryInput({ expected: input.expectedCategory, content: input.category });
+      const project = await app.updateProjectCategory(actorId, text(input.projectSlug, 'projectSlug', 200), parsed);
+      return { project: { slug: project.slug, category: project.category } };
     },
   },
   {

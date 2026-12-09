@@ -29,6 +29,7 @@ import type { TaskReviewMessageQuery, TaskReviewMessagePage } from '../task-revi
 import { updateProjectCampaignContent } from './project-campaign-write.js';
 import * as projectIdentity from './project-identity.js';
 import type { UpdateProjectIdentityInput } from '../project-identity.js';
+import type { UpdateProjectCategoryInput } from '../project-category.js';
 import type { UpdateProjectCampaignContentInput } from '../project-campaign-write.js';
 import * as taskListPage from './task-list-page.js';
 import type { TaskPageRequest } from '../task-list-page.js';
@@ -735,6 +736,9 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   updateProjectIdentity(actorId: string, projectSlug: string, input: UpdateProjectIdentityInput) {
     return projectIdentity.updateProjectIdentity(this.ctx(), actorId, projectSlug, input);
+  }
+  updateProjectCategory(actorId: string, projectSlug: string, input: UpdateProjectCategoryInput) {
+    return projectIdentity.updateProjectCategory(this.ctx(), actorId, projectSlug, input);
   }
   canEditProjectIdentity(actorId: string, projectSlug: string) {
     return projectIdentity.canEditProjectIdentity(this.ctx(), actorId, projectSlug);
