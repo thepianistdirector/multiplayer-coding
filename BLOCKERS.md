@@ -10,9 +10,12 @@ Last updated: 2026-12-09 13:40 UTC (production database over quota, item 13). Re
 
 - **Since:** 2026-12-09 about 13:10 UTC. Every connection to the production Postgres (Neon endpoint `ep-proud-thunder-aw8i9zzm`, us-east-1) is refused with `ERROR: Your account or project has exceeded the quota. Upgrade your plan to increase limits.` No deploy happened then; the last one (Worker d2c618f0, 12:58 UTC) was verified at 13:00.
 - **Down:** every page that reads data returns 500: the landing (`/`), `/quests`, `/explore`, project and quest pages, the app and MCP. GitHub App webhooks return 500 too, so the Gauntlet cannot check new pull requests (PR #169's check is stuck on "Waiting for CI", PR #170 has none). **Still up:** `/how-it-works`, `/pricing`, `/guide` and `/api/v1/health`.
-- **Why the owner:** raising the limit is a Neon plan change (spend), or a wait for the quota to reset; both are your decision. Agents have no Neon account access.
-- **Action:** open the Neon console for that project → Billing / Usage, see which limit was hit (compute hours, data transfer or storage), then either upgrade the plan or tell the agent to wait for the reset. Once connections work again, say "database is back": an agent redelivers the GitHub webhook deliveries that failed since 13:10 UTC (the App's delivery log keeps them), re-checks PRs #169 and #170, and verifies production.
-- **Likely contributor (unverified):** the Worker's `*/5 * * * *` cron (Gauntlet reconcile) wakes the database every five minutes, which keeps a scale-to-zero compute from ever sleeping. Making that cron skip when there is nothing pending would cut compute hours; it is a reviewed code change an agent can make once you choose.
+- **Why the owner:** raising the limit is a Neon plan change (spend), or a wait for a monthly reset; both are your decision. Agents have no Neon account access.
+- **Action:** open the Neon console for that project → Billing / Usage and see which limit was hit:
+  - **Compute hours or data transfer:** these reset each billing month. Waiting is an option only if Neon shows a reset time you accept; otherwise upgrade the plan.
+  - **Storage:** it does not reset by itself, so waiting keeps the site down. Choose between upgrading the plan and asking an agent to find what grew and propose how to reduce it.
+- **After it is back:** say "database is back". An agent redelivers the GitHub webhook deliveries that failed since 13:10 UTC (GitHub keeps them for redelivery for three days only), reconciles any older affected pull request against GitHub, including PRs #169 and #170, and verifies production.
+- **Possible contributor (unverified):** the Worker's `*/5 * * * *` cron (Gauntlet reconcile) may keep a scale-to-zero compute awake. Neon's compute history would confirm or rule it out before any change is proposed; checking for pending work could itself wake the database.
 
 ### 0. The repository's default branch is not `main`
 
