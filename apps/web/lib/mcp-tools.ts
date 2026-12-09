@@ -1243,7 +1243,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.update',
       title: 'Replace a task revision',
-      description: 'Replace all saved fields of an editable scoped task. Submitted and published task plans are immutable; create a new draft for a different plan. This creates a new revision and can invalidate existing execution pledges. New clients should supply expectedRevision from their last read to reject stale replacements; omission retains the older update behavior.',
+      description: 'Replace all saved fields of an editable scoped task. A published quest nobody has claimed or started may be edited; its reviewed plan record keeps the original text and marks the quest as edited after review. Submitted (under review), claimed or started quests are immutable; create a new quest for different work. This creates a new revision and can invalidate existing execution pledges. New clients should supply expectedRevision from their last read to reject stale replacements; omission retains the older update behavior.',
       inputSchema: objectSchema(
         {
           projectSlug: stringSchema('Project slug.', 200),

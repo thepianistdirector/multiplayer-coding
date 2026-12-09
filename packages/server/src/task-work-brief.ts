@@ -120,6 +120,9 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     fenced(String(task.revision)),
     '',
+    ...(publication?.state === 'PUBLISHED' && publication.reviewedRevision !== null && publication.reviewedRevision !== task.revision
+      ? [`Edited after review: the reviewed plan record holds revision ${publication.reviewedRevision}; these instructions are revision ${task.revision}, edited by a maintainer before anyone claimed the quest.`, '']
+      : []),
     '### Publication',
     '',
     publication?.state === 'PUBLISHED'

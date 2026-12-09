@@ -68,6 +68,7 @@ export function PublishedTaskPlanPageView({
   const currentStatus = new Map(plan.currentTasks.map((item): [string, string | null] => [item.taskId, item.status]));
   const statusOf = (taskId: string): { currentStatus: string | null } | Record<string, never> =>
     currentStatus.has(taskId) ? { currentStatus: currentStatus.get(taskId) ?? null } : {};
+  const editedTitle = new Map(plan.currentTasks.map((item): [string, string | null] => [item.taskId, item.editedTitle]));
   // One publication has no original plan of its own: the original plan is the
   // project-wide count the admin confirmed, shown in the roadmap's project summary.
   // This summary is current-scope only.
@@ -112,6 +113,7 @@ export function PublishedTaskPlanPageView({
         briefHref={projectSlug ? `/projects/${projectSlug}/tasks/${task.taskId}` : null}
         planning={planning?.get(task.taskId) ?? null}
         {...statusOf(task.taskId)}
+        editedTitle={editedTitle.get(task.taskId) ?? null}
       />
     ))}</section>)}
     {nextHref || firstHref ? (

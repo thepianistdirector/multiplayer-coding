@@ -7,6 +7,7 @@ import {
   hasFinalSelfReview,
   publicationHasProviderPass,
   publicationIsPublic,
+  QUEST_STARTED,
   requireCurrentPublicationSnapshot,
   requireNotWithdrawn,
   requirePublicationReviewBinding,
@@ -102,6 +103,20 @@ export async function requireEditableTaskPublication(
       'taskId',
       'tanduna.tasks.create',
     );
+}
+
+/** Text edits: an unclaimed, unstarted published quest may change. Call with the task row locked FOR UPDATE. */
+export async function requireEditableTaskText(tx: PoolClient, task: Task): Promise<void> {
+  const result = await tx.query(
+    `SELECT e.state,
+       EXISTS (SELECT 1 FROM runs WHERE task_id = $1) OR EXISTS (SELECT 1 FROM build_slots WHERE task_id = $1) AS started
+     FROM task_publication_entries e WHERE e.task_id = $1`,
+    [task.id],
+  );
+  const row = result.rows[0] as { state: string; started: boolean } | undefined;
+  if (row?.state !== 'PUBLISHED') return requireEditableTaskPublication(tx, task.id);
+  if (task.claim || (task.status !== 'BACKLOG' && task.status !== 'READY') || row.started)
+    throw new DomainError('INVALID_STATE', QUEST_STARTED);
 }
 
 export async function requireEditablePublicationProposal(

@@ -1333,7 +1333,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
         throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
       }
       requireNotSuperseded(task);
-      taskPublications.requireEditableTaskPublication(this.db, taskId);
+      taskPublications.requireEditableTaskText(this.db, task);
       task.revision += 1;
       task.revisionId = createId('trev');
       task.revisionHash = nextHash;

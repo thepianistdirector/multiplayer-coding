@@ -749,7 +749,7 @@ export async function updateTask(
     await requireCapPg(tx, userId, initial.projectId, 'task.create');
     const task = await lockTask(tx, taskId);
     requireNotSuperseded(task);
-    await taskPublications.requireEditableTaskPublication(tx, taskId);
+    await taskPublications.requireEditableTaskText(tx, task);
     if (expectedRevision !== undefined && expectedRevision !== task.revision) {
       throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
     }

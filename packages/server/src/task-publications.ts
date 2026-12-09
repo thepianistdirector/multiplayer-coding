@@ -135,6 +135,7 @@ export function taskPublicationSummary(
     roadmapPosition: index < 0 ? null : index + 1,
     dependsOnTaskIds:
       index < 0 ? [] : [...publication!.request.snapshot.tasks[index]!.dependsOnTaskIds],
+    reviewedRevision: task?.revision ?? null,
   };
 }
 
@@ -154,6 +155,8 @@ export function openPrerequisites(db: AppDatabase, task: Task): string[] {
   });
 }
 
+export const QUEST_STARTED = 'Claimed or started quests cannot be edited. Create a new quest instead.';
+
 export function requireEditableTaskPublication(db: AppDatabase, taskId: string): void {
   const entry = publicationStore(db).taskPublicationEntries.find((item) => item.taskId === taskId);
   if (entry?.publicationId || entry?.state === 'SUBMITTED' || entry?.state === 'PUBLISHED') {
@@ -164,6 +167,19 @@ export function requireEditableTaskPublication(db: AppDatabase, taskId: string):
       'tanduna.tasks.create',
     );
   }
+}
+
+/** Text edits: an unclaimed, unstarted published quest may change; everything else follows requireEditableTaskPublication. */
+export function requireEditableTaskText(db: AppDatabase, task: Task): void {
+  const entry = publicationStore(db).taskPublicationEntries.find((item) => item.taskId === task.id);
+  if (entry?.state !== 'PUBLISHED') return requireEditableTaskPublication(db, task.id);
+  if (
+    task.claim ||
+    (task.status !== 'BACKLOG' && task.status !== 'READY') ||
+    db.runs.some((run) => run.taskId === task.id) ||
+    db.buildSlots.some((slot) => slot.taskId === task.id)
+  )
+    throw new DomainError('INVALID_STATE', QUEST_STARTED);
 }
 
 export function requireEditablePublicationProposal(db: AppDatabase, proposalId: string): void {

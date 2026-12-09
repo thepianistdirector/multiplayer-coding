@@ -378,3 +378,15 @@ test('the view prints First and Next as plain links only when they apply', () =>
   const none = view(page);
   assert.ok(!none.includes('<nav') && none.includes('51–100 / 1000'), 'range prints even when no link applies');
 });
+
+test('a quest edited after review keeps its reviewed text and shows the stamp with its current title', () => {
+  const backend = pageOf(small, 0, 50);
+  const [first, ...rest] = backend.currentTasks;
+  const page = publishedTaskPlanPageDisplay({ ...backend, currentTasks: [{ ...first!, editedTitle: 'Current & edited title' }, ...rest] });
+  const html = view(page);
+  const reviewedTitle = backend.tasks[0]!.task.fields.title;
+  assert.equal(html.split('Edited after review').length - 1, 1, 'only the edited quest is stamped');
+  assert.ok(html.includes('Current title: <span class="break-words">Current &amp; edited title</span>'));
+  assert.ok(html.includes(reviewedTitle), 'the reviewed title stays');
+  assert.ok(!view(publishedTaskPlanPageDisplay(backend)).includes('Edited after review'), 'no stamp without an edit');
+});

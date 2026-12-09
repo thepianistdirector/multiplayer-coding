@@ -142,9 +142,13 @@ export interface FrozenTaskReference {
   /** Absolute one-based position in this publication, never the current task order. */
   position: number;
 }
+/** Live state of one frozen quest. editedTitle is the current title when the quest was edited after review, else null. */
+export interface PublishedPlanCurrentTask extends CurrentPublishedTaskState {
+  editedTitle: string | null;
+}
 export interface PublishedTaskPlanTaskPage {
   /** Live current binding only; null never implies completion of a frozen historical item. */
-  currentTasks: CurrentPublishedTaskState[];
+  currentTasks: PublishedPlanCurrentTask[];
   plan: PublishedTaskPlanHeader;
   display: PublishedPlanReadDisplay;
   /** Only page prerequisites and review-finding task IDs that exist in this snapshot. */
@@ -344,7 +348,14 @@ export async function getPublishedTaskPlanTaskPage(
         references.push({ taskId: task.taskId, title: task.fields.title, position: index + 1 });
     });
   return {
-    currentTasks: tasks.map(({task}) => ({taskId:task.taskId,status:current?.has(task.taskId) ? progressTaskStatus(current.get(task.taskId)!.task.status) : null})),
+    currentTasks: tasks.map(({ task }) => {
+      const live = current?.get(task.taskId)?.task;
+      return {
+        taskId: task.taskId,
+        status: live ? progressTaskStatus(live.status) : null,
+        editedTitle: live && live.revision !== task.revision ? live.title : null,
+      };
+    }),
     plan,
     display,
     references,
