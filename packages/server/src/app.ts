@@ -41,7 +41,7 @@ import * as publicationPlans from './task-publication-plans.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
 import { supersedeLegacyTask, requireNotSuperseded, type SupersedeLegacyTaskInput } from './task-supersession.js';
-import { approvedOptionForDecision } from './proposal-decision.js';
+import { approvedOptionForDecision, decidedStatus } from './proposal-decision.js';
 import * as sourceControl from './source-control.js';
 import {
   applyFileProjectCreation,
@@ -1213,11 +1213,9 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     await this.requireCap(userId, this.project(proposal.projectId), 'proposal.decide');
     const selected = approvedOptionForDecision(approved, approvedOptionKey, this.db.proposalOptions.filter((option) => option.proposalId === proposal.id));
     taskPublications.decideTaskPublication(this, proposal, approved, approvedOptionKey);
-    if (taskPublications.publicationForProposal(this.db, proposal.id) && proposal.status === (approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED')) return proposal;
-    proposal.status = transitionProposal(
-      proposal.status,
-      approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED',
-    );
+    const linked = taskPublications.publicationForProposal(this.db, proposal.id);
+    if (linked && proposal.status === (approved ? 'DECIDED_APPROVED' : 'DECIDED_REJECTED')) return proposal;
+    proposal.status = transitionProposal(proposal.status, decidedStatus(proposal.status, approved, Boolean(linked)));
     proposal.approvedOptionKey = selected;
     await capturePollAnalytics(this.adapters.analytics, {
       event: 'proposal decided',

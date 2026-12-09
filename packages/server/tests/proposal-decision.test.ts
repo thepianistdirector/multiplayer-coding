@@ -53,6 +53,15 @@ describe('ordinary recorded poll decision', () => {
     expect((await app.decideProposal('owner', binary.id, true)).approvedOptionKey).toBeNull();
   });
 
+  it('withdraws a poll still in discussion when the maintainer declines it, and never approves one', async () => {
+    const { app, project } = await fixture();
+    const open = await app.createProposal('owner', project.id, 'Never voted', 'Context', comparison);
+    await expect(app.decideProposal('owner', open.id, true, 'small')).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    const withdrawn = await app.decideProposal('owner', open.id, false);
+    expect(withdrawn).toMatchObject({ status: 'CANCELLED', approvedOptionKey: null });
+    await expect(app.openVote('owner', open.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+  });
+
   it('hydrates old approved comparison data as unknown without inferring from ballots or advisory', async () => {
     const { app, project } = await fixture();
     const proposal: Proposal = await app.createProposal('owner', project.id, 'Old choice', 'Context', comparison);
