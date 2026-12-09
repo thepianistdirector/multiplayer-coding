@@ -33,7 +33,7 @@ export async function closeQuest(ctx: PgContext, actorId: string, slug: string, 
     const project = await loadVisibleProjectBySlug(tx, slug, actorId);
     await requireCapPg(tx, actorId, project.id, 'task.create');
     try {
-      const result = await tx.query('SELECT * FROM public.close_open_quest_guarded($1, $2, $3::jsonb, $4, $5)', [project.id, input.taskId, JSON.stringify(input.expected), input.reason, now()]);
+      const result = await tx.query('SELECT * FROM public.close_open_quest_guarded($1, $2, $3::jsonb, $4)', [project.id, input.taskId, JSON.stringify(input.expected), input.reason]);
       if (!result.rows[0]) throw new DomainError('NOT_FOUND', 'Task not found');
       return mapTask(result.rows[0] as Record<string, unknown>);
     } catch (error) {
