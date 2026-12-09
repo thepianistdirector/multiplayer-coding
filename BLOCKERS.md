@@ -2,7 +2,7 @@
 
 Decisions and actions only the owner (Lucas) can take. Each entry says what is blocked, why, and the exact action. Agents add entries here and remove them once resolved; history stays in git.
 
-Last updated: 2026-12-09 23:05 UTC (items 13 and 14 added). Resolved 2026-12-09: the production Gauntlet is proven on real pull requests (see `docs/operations/gauntlet-prod-check-prompt.md`); Tanduna exists as its own project on tanduna.com with its roadmap and 52 published quests. Shipped later that night: contributors link GitHub from Profile settings (#141), and Record v1 shows merged quest pull requests that passed the Gauntlet on public profiles (#142, migration 0070).
+Last updated: 2026-12-09 23:05 UTC (items 15 and 16 added). Resolved 2026-12-09: the production Gauntlet is proven on real pull requests (see `docs/operations/gauntlet-prod-check-prompt.md`); Tanduna exists as its own project on tanduna.com with its roadmap and 52 published quests. Shipped later that night: contributors link GitHub from Profile settings (#141), and Record v1 shows merged quest pull requests that passed the Gauntlet on public profiles (#142, migration 0070).
 
 ## Open
 
@@ -73,12 +73,12 @@ Last updated: 2026-12-09 23:05 UTC (items 13 and 14 added). Resolved 2026-12-09:
 - **Why the owner:** they are your projects' public labels. Design review #162 asked for bulk recategorization to be a separate, owner-approved data change.
 - **Action:** say "propose them". An agent then shows you a table of the 22 projects with each current category and a proposed one (such as games, science, climate or developer tools) and changes nothing yet. You approve or amend the table; only then does it apply the approved rows with compare-and-swap, using the current values shown in the table as the expected values, and list each change in the morning summary. Or set them yourself.
 
-### 13. Close TD-202 as built
+### 15. Close TD-202 as built
 - **Note:** TD-202 (claim button on the public quest page) shipped as maintainer PR #190 on 2026-12-09 (Worker 94d586c7). It was not a quest pull request because the quest's fence lacks `apps/web/lib/auth-return.ts`, which the sign-in return needs. #192 and #194 followed up on mobile and in the guide. The quest is still Ready on the board.
 - **Why the owner:** closing a quest changes project data; the Tanduna MCP asks for your agreement before any write.
 - **Action:** say "close TD-202", or paste into a Claude session connected to Tanduna's MCP: "Read tanduna.tasks.get for projectSlug tanduna, taskId tsk_b0e10d9aaf81abf5a34c25d17033abd4. If its revision is 1 and it is unclaimed, call tanduna.tasks.close with expectedRevision 1 and reason 'Built in #190 (maintainer PR: the fence lacked apps/web/lib/auth-return.ts).'"
 
-### 14. Project covers weigh 13 MB on Explore
+### 16. Project covers weigh 13 MB on Explore
 - **Note:** measured on 2026-12-09, the 22 covers on Explore and the landing add up to 13.0 MB; the largest is a 3.1 MB PNG. Each page view downloads them, which hurts phones and counts against the database's network transfer (the likely cause of the 2026-12-09 suspension, see #173).
 - **Why the owner:** shrinking existing covers rewrites your projects' stored images. A code change that resizes new uploads in the browser is ordinary work and can go ahead without you.
 - **Action:** say "re-encode the covers" (an agent downloads each cover, re-encodes it to WebP at most 1600 px wide, shows you a before/after table and replaces it only after you approve the table), or "leave them".
