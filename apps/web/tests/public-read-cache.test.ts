@@ -4,13 +4,14 @@ import { cachedPublicRead, PUBLIC_READ_TTL_MS } from '../lib/public-read-cache';
 import { countOpenQuests, loadQuestBoard, readQuestFilters } from '../lib/quest-board';
 
 describe('public read cache', () => {
-  it('serves one database answer to the board and the landing count within the window', async () => {
+  it('serves one database answer to the board and the landing count across requests', async () => {
+    // With Hyperdrive every request builds its own app, so the cache must not be per app.
     const listPublicQuests = vi.fn(async () => []);
-    const app = { listPublicQuests } as unknown as AppContract;
+    const requestApp = () => ({ listPublicQuests }) as unknown as AppContract;
 
-    await loadQuestBoard(app, readQuestFilters({}));
-    await loadQuestBoard(app, readQuestFilters({ q: 'parser' }));
-    await countOpenQuests(app);
+    await loadQuestBoard(requestApp(), readQuestFilters({}));
+    await loadQuestBoard(requestApp(), readQuestFilters({ q: 'parser' }));
+    await countOpenQuests(requestApp());
 
     expect(listPublicQuests).toHaveBeenCalledTimes(1);
   });
@@ -18,25 +19,18 @@ describe('public read cache', () => {
   it('reads again after the window and never stores a failure', async () => {
     let clock = 0;
     const now = () => clock;
-    const owner = {};
     const load = vi
       .fn<() => Promise<string>>()
       .mockRejectedValueOnce(new Error('database refused the connection'))
       .mockResolvedValueOnce('first')
       .mockResolvedValueOnce('second');
 
-    await expect(cachedPublicRead(owner, 'k', load, now)).rejects.toThrow('refused');
-    await expect(cachedPublicRead(owner, 'k', load, now)).resolves.toBe('first');
+    await expect(cachedPublicRead('k', load, now)).rejects.toThrow('refused');
+    await expect(cachedPublicRead('k', load, now)).resolves.toBe('first');
     clock = PUBLIC_READ_TTL_MS - 1;
-    await expect(cachedPublicRead(owner, 'k', load, now)).resolves.toBe('first');
+    await expect(cachedPublicRead('k', load, now)).resolves.toBe('first');
     clock = PUBLIC_READ_TTL_MS + 1;
-    await expect(cachedPublicRead(owner, 'k', load, now)).resolves.toBe('second');
+    await expect(cachedPublicRead('k', load, now)).resolves.toBe('second');
     expect(load).toHaveBeenCalledTimes(3);
-  });
-
-  it('keeps each app instance separate', async () => {
-    const a = await cachedPublicRead({}, 'k', async () => 'a');
-    const b = await cachedPublicRead({}, 'k', async () => 'b');
-    expect([a, b]).toEqual(['a', 'b']);
   });
 });

@@ -46,7 +46,7 @@ const CLOSED = new Set(['DONE', 'CANCELLED']);
 
 /** The board and the landing count share one public read, cached briefly (see public-read-cache). */
 function publicQuestRows(app: AppContract) {
-  return cachedPublicRead(app, 'public-quests', () => app.listPublicQuests());
+  return cachedPublicRead('public-quests', () => app.listPublicQuests());
 }
 
 export function readQuestFilters(params: Record<string, string | string[] | undefined>): QuestBoardFilters {

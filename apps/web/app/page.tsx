@@ -57,8 +57,13 @@ async function liveLanding(viewer: Viewer) {
   const app = await getApp();
   // Anonymous data only (the viewer is applied below), so one answer can serve every visitor
   // for a few seconds instead of each visit reading every featured project from Postgres.
-  const data = await cachedPublicRead(app, 'landing', () => loadLandingData(app));
-  return <LandingPresentation viewer={viewer} {...data} />;
+  // The open-quest count has its own cached read, shared with /quests, so it ages only once.
+  const [{ projects, ...data }, quests] = await Promise.all([
+    cachedPublicRead('landing', () => loadLandingData(app)),
+    countOpenQuests(app),
+  ]);
+  const count = projects > 0 && quests.total > 0 ? openQuestCount(quests.total, quests.capped) : null;
+  return <LandingPresentation viewer={viewer} {...data} totals={{ projects, quests: count }} />;
 }
 
 async function loadLandingData(app: AppContract) {
@@ -69,10 +74,7 @@ async function loadLandingData(app: AppContract) {
   // project's rows are still checked against that project before they are kept,
   // and the result keeps the featured order, so no entry can carry another
   // project's tasks, polls or links.
-  const [loaded, quests] = await Promise.all([
-    loadFeaturedCampaigns(app, featured.projects),
-    publicProjects.length > 0 ? countOpenQuests(app) : Promise.resolve({ total: 0, capped: false }),
-  ]);
+  const loaded = await loadFeaturedCampaigns(app, featured.projects);
   const campaigns = loaded.map((entry) => toCampaign(entry, featured.state));
   const presentation = await choosePresentation(app, loaded);
 
@@ -80,10 +82,7 @@ async function loadLandingData(app: AppContract) {
     campaigns,
     state: featured.state,
     presentation,
-    totals: {
-      projects: publicProjects.length,
-      quests: quests.total > 0 ? openQuestCount(quests.total, quests.capped) : null,
-    },
+    projects: publicProjects.length,
   };
 }
 
