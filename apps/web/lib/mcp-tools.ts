@@ -2,7 +2,7 @@ import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, isDomainError,
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import { projectNeedsMcpTools } from './mcp-project-needs';
 import type { AppContract, InboxQuery, MessageThreadQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput, TaskPublication } from '@multiplayer/server';
-import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS } from '@multiplayer/server';
+import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
 import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
 
 /** Outline caps: a plan may hold 1000 tasks, each depending on all the others. */
@@ -786,6 +786,27 @@ const tools: RegisteredTool[] = [
       exactKeys(input, ['projectSlug', 'expected', 'content']);
       const parsed = parseUpdateProjectCampaignContentInput({ expected: input.expected, content: input.content });
       return { campaign: await app.updateProjectCampaignContent(actorId, text(input.projectSlug, 'projectSlug', 200), parsed) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.projects.update_identity',
+      title: 'Correct a project name and tagline',
+      description: 'Project owners and admins (or admins of the owning organization) replace the project\'s name and tagline. Read tanduna.projects.get first and pass project.name and project.tagline exactly as expected; a changed value rejects the save. content is the agreed replacement: one line each, not blank, name up to 200 and tagline up to 500 characters (Unicode code points). The slug, visibility, story, repository and tasks do not change.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        expected: { ...objectSchema({ name: { type: 'string' }, tagline: { type: 'string' } }, ['name', 'tagline']), description: 'project.name and project.tagline from the latest tanduna.projects.get, byte for byte.' },
+        content: { ...objectSchema({ name: stringSchema('New project name.', PROJECT_NAME_MAX), tagline: stringSchema('New one-line tagline.', PROJECT_TAGLINE_MAX) }, ['name', 'tagline']), description: 'The replacement the person agreed to.' },
+      }, ['projectSlug', 'expected', 'content']),
+      annotations: writeAnnotations({ destructive: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['projectSlug', 'expected', 'content']);
+      const parsed = parseUpdateProjectIdentityInput({ expected: input.expected, content: input.content });
+      const project = await app.updateProjectIdentity(actorId, text(input.projectSlug, 'projectSlug', 200), parsed);
+      return { project: { slug: project.slug, name: project.name, tagline: project.tagline } };
     },
   },
   {

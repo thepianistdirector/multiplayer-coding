@@ -68,17 +68,17 @@ describe('project name and tagline edits', () => {
   });
 
   it('applies one set of text rules on both stores', async () => {
-    const fox = '🦊';
+    const fox = '\u{1F98A}';
     await app.updateProjectIdentity('owner', 'identity-fixture', { expected: OLD, content: { name: fox.repeat(200), tagline: 'x'.repeat(500) } });
     const accepted = { name: fox.repeat(200), tagline: 'x'.repeat(500) };
     expect(await identity(app, 'identity-fixture', null)).toEqual(accepted);
     const refused: ProjectIdentitySnapshot[] = [
       { ...NEW, name: fox.repeat(201) },
       { ...NEW, tagline: 'x'.repeat(501) },
-      { ...NEW, name: ' \t 　' },
+      { ...NEW, name: ' \t\u00a0\u3000' },
       { ...NEW, tagline: 'Cut\0here' },
       { ...NEW, tagline: 'Lone \ud800 surrogate' },
-      ...['\r', '\n', '\u0085', ' ', ' '].map((brk) => ({ ...NEW, tagline: `Two${brk}lines` })),
+      ...['\r', '\n', '\u0085', '\u2028', '\u2029'].map((brk) => ({ ...NEW, tagline: `Two${brk}lines` })),
     ];
     for (const content of refused)
       await expect(app.updateProjectIdentity('owner', 'identity-fixture', { expected: accepted, content }), JSON.stringify(content)).rejects.toMatchObject({ code: 'INVALID_INPUT' });

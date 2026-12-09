@@ -42,7 +42,7 @@ BEGIN
   FOREACH v_field IN ARRAY ARRAY['name', 'tagline'] LOOP
     v_text := p_content->>v_field;
     -- One line; at least one character outside ASCII space, tab and the Unicode space separators (Zs).
-    IF v_text ~ '[\r\n\u0085  ]' OR v_text !~ '[^ \t   -   　]' THEN
+    IF v_text ~ '[\r\n\u0085\u2028\u2029]' OR v_text !~ '[^ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]' THEN
       RAISE EXCEPTION 'Invalid project %', v_field USING ERRCODE = '22023';
     END IF;
     IF char_length(v_text) > CASE v_field WHEN 'name' THEN 200 ELSE 500 END THEN
