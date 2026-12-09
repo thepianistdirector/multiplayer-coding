@@ -316,6 +316,23 @@ describe('ordinary MCP poll-bound task plans', () => {
     },
   );
 
+  it('lists task summaries without their planning requirements, flagging which have them', async () => {
+    const page = {
+      project: { slug: 'mcp-plans' },
+      tasks: [
+        { id: 'with', title: 'Has requirements', planningRequirements: { schemaVersion: 1, models: { recommended: 'x' } } },
+        { id: 'without', title: 'No requirements', planningRequirements: null },
+      ],
+      page: { size: 25, total: 2, nextCursor: null, previousCursor: null, reset: false },
+    };
+    const app = { listProjectTaskPage: vi.fn(async () => page) };
+    const result = await transport(app as unknown as AppContract)('tanduna.tasks.list', { projectSlug: 'mcp-plans' });
+    const tasks = result.structuredContent.tasks as Record<string, unknown>[];
+    expect(tasks.find((task) => task.id === 'with')).toMatchObject({ hasPlanningRequirements: true });
+    expect(tasks.find((task) => task.id === 'without')).toMatchObject({ hasPlanningRequirements: false });
+    for (const task of tasks) expect(task).not.toHaveProperty('planningRequirements');
+  });
+
   it('bounds the outline of the largest valid plan and keeps its counts', () => {
     const id = (n: number) => `tsk_${String(n).padStart(32, '0')}`;
     const first = Array.from({ length: 100 }, (_, i) => id(i));

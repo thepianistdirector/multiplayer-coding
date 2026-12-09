@@ -76,6 +76,8 @@ for (const backend of ['file', 'PostgreSQL'] as const) describe.skipIf(backend =
     const bare = (await call('tanduna.tasks.list', { projectSlug: 'mcp-quality' })).structuredContent!;
     expect((bare.tasks as unknown[]).length).toBe(25);
     expect(bare.page).toMatchObject({ size: 25, total: 31, nextCursor: expect.any(String) });
+    expect((bare.tasks as Record<string, unknown>[])[0]).toMatchObject({ hasPlanningRequirements: false });
+    expect((bare.tasks as Record<string, unknown>[])[0]).not.toHaveProperty('planningRequirements');
     expect(((await call('tanduna.tasks.list', { projectSlug: 'mcp-quality', limit: 7, query: 'task 30' })).structuredContent!.tasks as unknown[]).length).toBe(1);
     expect((await call('tanduna.tasks.list', { projectSlug: 'mcp-quality', limit: 101 })).structuredContent).toMatchObject({ error: { code: 'INVALID_INPUT' } });
   });
