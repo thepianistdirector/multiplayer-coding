@@ -57,7 +57,7 @@ describe('editing the text of a published quest', () => {
 
   /** Direct SQL as the table owner (no app user) or, with an actor, through the app role under RLS. */
   async function sqlRetitle(taskId: string, actor?: string) {
-    const sql = "UPDATE tasks SET title = 'Direct edit', fields = fields || '{\"title\":\"Direct edit\"}'::jsonb, revision = revision + 1 WHERE id = $1";
+    const sql = "UPDATE tasks SET title = 'Direct edit', fields = fields || '{\"title\":\"Direct edit\"}'::jsonb, revision = revision + 1, revision_id = revision_id || '-direct', revision_hash = md5(revision_hash) WHERE id = $1";
     if (!actor) return ownerTestPool()!.query(sql, [taskId]);
     return withActor((app as unknown as { pool: Pool }).pool, actor, (tx) => tx.query(sql, [taskId]));
   }
@@ -85,14 +85,22 @@ describe('editing the text of a published quest', () => {
   });
 
   it('lets only the text change, and only a maintainer change it', async () => {
-    const { task } = await publish();
+    const { task, publication } = await publish();
+    const same = await app.updateTask('owner', task.id, structuredClone(task.fields), task.revision);
+    expect(same).toMatchObject({ revision: task.revision, revisionHash: task.revisionHash });
     for (const change of [{ allowedPaths: ['src/'] }, { requiredCommands: ['npm test'] }, { networkPolicy: 'restricted' as const }]) {
       await expect(app.updateTask('owner', task.id, { ...textEdit(task.fields), ...change })).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('only its title, goal, body and acceptance criteria') });
     }
     if (!(app instanceof MultiplayerApp)) {
       await expect(sqlRetitle(task.id, 'member')).rejects.toMatchObject({ code: '22023' });
       await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
+      const pool = (app as unknown as { pool: Pool }).pool;
+      // A text change that keeps the old hash, id or revision would hide the edit from readers.
+      for (const stale of ["revision = revision + 1, revision_id = revision_id || '-x'", "revision = revision + 1, revision_hash = md5(revision_hash)", "revision_id = revision_id || '-x', revision_hash = md5(revision_hash)"])
+        await expect(withActor(pool, 'owner', (tx) => tx.query(`UPDATE tasks SET title = 'Stale', fields = fields || '{"title":"Stale"}'::jsonb, ${stale} WHERE id = $1`, [task.id]))).rejects.toMatchObject({ code: '22023' });
+      await expect(withActor(pool, 'owner', (tx) => tx.query(`UPDATE tasks SET title = 'Mismatch', revision = revision + 1, revision_id = revision_id || '-m', revision_hash = md5(revision_hash) WHERE id = $1`, [task.id]))).rejects.toMatchObject({ code: '22023' });
       await expect(sqlRetitle(task.id, 'owner')).resolves.toMatchObject({ rowCount: 1 });
+      expect((await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member')).currentTasks[0]!.editedTitle).toBe('Direct edit');
       await expect(withActor((app as unknown as { pool: Pool }).pool, 'owner', (tx) => tx.query(`UPDATE tasks SET fields = fields || '{"allowedPaths":["src/"]}'::jsonb WHERE id = $1`, [task.id]))).rejects.toMatchObject({ code: '22023' });
     }
   });

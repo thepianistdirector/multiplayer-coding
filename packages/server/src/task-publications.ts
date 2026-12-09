@@ -190,9 +190,13 @@ export function requireEditableTaskPublication(db: AppDatabase, taskId: string):
 }
 
 /** Text edits: an unclaimed, unstarted published quest may change; everything else follows requireEditableTaskPublication. */
-export function requireEditableTaskText(db: AppDatabase, task: Task, next: TaskRevisionFields): void {
+/** Returns true when the task is a published quest (text-only edit allowed). */
+export function requireEditableTaskText(db: AppDatabase, task: Task, next: TaskRevisionFields): boolean {
   const entry = publicationStore(db).taskPublicationEntries.find((item) => item.taskId === task.id);
-  if (entry?.state !== 'PUBLISHED') return requireEditableTaskPublication(db, task.id);
+  if (entry?.state !== 'PUBLISHED') {
+    requireEditableTaskPublication(db, task.id);
+    return false;
+  }
   if (
     task.claim ||
     (task.status !== 'BACKLOG' && task.status !== 'READY') ||
@@ -201,6 +205,7 @@ export function requireEditableTaskText(db: AppDatabase, task: Task, next: TaskR
   )
     throw new DomainError('INVALID_STATE', QUEST_STARTED);
   requirePublishedTextOnly(task.fields, next);
+  return true;
 }
 
 export function requireEditablePublicationProposal(db: AppDatabase, proposalId: string): void {

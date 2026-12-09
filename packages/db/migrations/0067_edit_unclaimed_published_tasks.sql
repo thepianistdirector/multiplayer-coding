@@ -21,6 +21,12 @@ BEGIN
   IF entry.state = 'PUBLISHED'
      AND public.can_manage_task_publication(OLD.project_id)
      AND (NEW.fields - ARRAY['title','goal','body','acceptanceCriteria']) IS NOT DISTINCT FROM (OLD.fields - ARRAY['title','goal','body','acceptanceCriteria'])
+     -- A real edit is one new revision: new id, new content hash, title kept equal to the saved fields, so readers
+     -- comparing the hash with the reviewed one always see it. A save that changes nothing material is a server no-op.
+     AND NEW.title = NEW.fields->>'title'
+     AND NEW.revision = OLD.revision + 1
+     AND NEW.revision_id IS DISTINCT FROM OLD.revision_id
+     AND NEW.revision_hash IS DISTINCT FROM OLD.revision_hash
      AND OLD.claim IS NULL AND NEW.claim IS NULL
      AND OLD.status IN ('BACKLOG', 'READY') AND NEW.status = OLD.status
      AND OLD.supersession IS NULL AND NEW.supersession IS NULL

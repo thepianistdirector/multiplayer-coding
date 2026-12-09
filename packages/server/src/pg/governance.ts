@@ -749,11 +749,13 @@ export async function updateTask(
     await requireCapPg(tx, userId, initial.projectId, 'task.create');
     const task = await lockTask(tx, taskId);
     requireNotSuperseded(task);
-    await taskPublications.requireEditableTaskText(tx, task, fields);
+    const published = await taskPublications.requireEditableTaskText(tx, task, fields);
     if (expectedRevision !== undefined && expectedRevision !== task.revision) {
       throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
     }
     const nextHash = await hashTaskRevision(fields);
+    // A published quest saved with unchanged content keeps its revision: nothing to stamp or invalidate.
+    if (published && nextHash === task.revisionHash) return task;
     task.revision += 1;
     task.revisionId = createId('trev');
     task.revisionHash = nextHash;
