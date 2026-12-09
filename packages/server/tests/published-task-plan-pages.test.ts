@@ -774,7 +774,9 @@ describe('bounded frozen published-plan reads', () => {
         expect(sql).not.toMatch(/\b(?:FROM|JOIN)\s+(?:public\.)?task_revisions\b/i);
         if (/\b(?:FROM|JOIN)\s+(?:public\.)?tasks\b/i.test(sql)) {
           expect(sql.includes('FROM current_tasks GROUP BY') || sql.includes('SELECT t.id,t.status')).toBe(true);
-          expect(sql).not.toMatch(/\bt\.(?:fields|title|body|revision_id|revision_hash)\b/i);
+          expect(sql).not.toMatch(/\bt\.(?:fields|body|revision_id|revision_hash)\b/i);
+          // Only the live-status query reads the current title, for the "edited after review" stamp (#129 A).
+          if (!sql.startsWith('SELECT t.id,t.status,t.title,t.revision\n')) expect(sql).not.toMatch(/\bt\.title\b/i);
         }
       }
     },
