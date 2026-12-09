@@ -7,6 +7,8 @@ import { confirmOriginalPlan } from './actions';
 import { SiteFrame } from '../../../../components/tanduna/Frame';
 import { PublishedTaskPlanPage } from '../../../../components/tanduna/PublishedTaskPlanPage';
 import { HumanRoadmap, type HumanRoadmapPlan } from '../../../../components/tanduna/HumanRoadmap';
+import roadmapStyles from '../../../../components/tanduna/HumanRoadmap.module.css';
+import { Icon } from '../../../../components/tanduna/Icon';
 import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
@@ -100,13 +102,15 @@ export default async function PublishedRoadmapPage({
   const plansHref = `${base}?${new URLSearchParams([...(headerCursor ? [['cursor', headerCursor]] : []), ['plans', '1']]).toString()}`;
   return (
     <SiteFrame viewer={actor ? { displayName: actor.displayName, username: actor.username } : null}>
-      <main className="td-content td-content-wide mx-auto min-w-0 space-y-6">
-        <p>
-          <Link className="td-link" href={`/projects/${projectSlug}`}>
-            {project.name}
-          </Link>
-        </p>
-        <h1 className="text-2xl font-medium">{project.name} roadmap</h1>
+      <main className={`${roadmapStyles.page} min-w-0`}>
+        <nav aria-label="Breadcrumb" className={roadmapStyles.crumbs}>
+          <Link href="/explore">Explore</Link>
+          <Icon name="chevron-right" size={12} />
+          <Link href={`/projects/${projectSlug}`}>{project.name}</Link>
+          <Icon name="chevron-right" size={12} />
+          <span aria-current="page">Roadmap</span>
+        </nav>
+        <h1 className={roadmapStyles.title}>{project.name} roadmap</h1>
         <HumanRoadmap roadmap={roadmap.roadmap} plans={humanPlans} projectSlug={projectSlug} plansHref={plansHref} />
         {!showPlans && !result.plans.length ? (
           <p className="td-notice">No quest plan has been published yet.</p>
