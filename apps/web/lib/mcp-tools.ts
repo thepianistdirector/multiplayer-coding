@@ -2,7 +2,7 @@ import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, isDomainError,
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import { projectNeedsMcpTools } from './mcp-project-needs';
 import type { AppContract, InboxQuery, MessageThreadQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput, TaskPublication } from '@multiplayer/server';
-import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
+import { isCalendarDay, parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
 import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
 
 /** Outline caps: a plan may hold 1000 tasks, each depending on all the others. */
@@ -230,11 +230,21 @@ function publicationDraftPlan(value: unknown): SaveTaskPublicationDraftInput['pl
   exactKeys(plan, ['optionKey', 'waves', 'unassignedTaskIds', 'dependencies']);
   const waves = boundedArray(plan.waves, 'plan.waves', 32, (value, index) => {
     const wave = record(value, `plan.waves[${index}]`);
-    exactKeys(wave, ['id', 'name', 'taskIds']);
+    exactKeys(wave, ['id', 'name', 'taskIds', 'startsOn', 'endsOn']);
+    const day = (key: 'startsOn' | 'endsOn'): string | undefined => {
+      const value = wave[key];
+      if (value === undefined || value === null) return undefined;
+      if (!isCalendarDay(value)) throw new ToolInputError(`plan.waves[${index}].${key} must be a calendar day written YYYY-MM-DD, or null`);
+      return value;
+    };
+    const startsOn = day('startsOn');
+    const endsOn = day('endsOn');
     return {
       ...(wave.id === undefined ? {} : { id: text(wave.id, `plan.waves[${index}].id`, 160) }),
       name: text(wave.name, `plan.waves[${index}].name`, 80),
       taskIds: planTaskIds(wave.taskIds, `plan.waves[${index}].taskIds`),
+      ...(startsOn === undefined ? {} : { startsOn }),
+      ...(endsOn === undefined ? {} : { endsOn }),
     };
   });
   const unassignedTaskIds = planTaskIds(plan.unassignedTaskIds, 'plan.unassignedTaskIds');
@@ -255,12 +265,19 @@ function publicationDraftPlan(value: unknown): SaveTaskPublicationDraftInput['pl
 
 const revisionSchema: JsonObject = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
 const planTaskIdsSchema: JsonObject = { type: 'array', maxItems: 1000, uniqueItems: true, items: stringSchema('Selected draft task ID.', 160) };
+const waveDateSchema = (description: string): JsonObject => ({
+  description: `${description}, as a calendar day YYYY-MM-DD; omit or null when the wave has no date.`,
+  anyOf: [{ type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' }, { type: 'null' }],
+});
+
 const publicationDraftPlanSchema = objectSchema({
   optionKey: { anyOf: [stringSchema('Proposed poll option key from tanduna.proposals.get.', 160), { type: 'null' }], description: 'Null while preparing; a saved option is required before submission.' },
   waves: { type: 'array', maxItems: 32, items: objectSchema({
     id: stringSchema('Existing server-issued wave ID from the saved draft; omit for a new wave.', 160),
-    name: stringSchema('Human wave name, in the intended wave order.', 80),
+    name: stringSchema('Human wave name, in the intended wave order. Put dates in startsOn/endsOn, not in the name.', 80),
     taskIds: planTaskIdsSchema,
+    startsOn: waveDateSchema('First day of the wave'),
+    endsOn: waveDateSchema('Last day of the wave, not before startsOn'),
   }, ['name', 'taskIds']) },
   unassignedTaskIds: { ...planTaskIdsSchema, description: 'Selected tasks not assigned to a named wave; placed after named waves.' },
   dependencies: { type: 'array', maxItems: 1000, items: objectSchema({ taskId: stringSchema('Selected task ID.', 160), dependsOnTaskIds: planTaskIdsSchema }, ['taskId', 'dependsOnTaskIds']) },
@@ -1349,7 +1366,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.task_plans.save_draft',
       title: 'Save a poll-bound task plan draft',
-      description: 'Save an editable maintainer plan with ordered named waves, selected draft tasks and dependencies. expectedRevision is required: null creates only when no draft exists; otherwise use the last saved revision. Preserve returned wave IDs. A conflict requires reading the saved draft before retrying. This saves preparation text only; it does not submit, review, execute, vote or publish.',
+      description: 'Save an editable maintainer plan with ordered named waves (each with optional startsOn/endsOn calendar days), selected draft tasks and dependencies. expectedRevision is required: null creates only when no draft exists; otherwise use the last saved revision. Preserve returned wave IDs. A conflict requires reading the saved draft before retrying. This saves preparation text only; it does not submit, review, execute, vote or publish.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), proposalId: stringSchema('Poll ID.', 300), expectedRevision: { anyOf: [revisionSchema, { type: 'null' }], description: 'Last observed saved revision, or null for create-if-absent.' }, plan: publicationDraftPlanSchema }, ['projectSlug', 'proposalId', 'expectedRevision', 'plan']),
       annotations: writeAnnotations({ destructive: true }),
     },

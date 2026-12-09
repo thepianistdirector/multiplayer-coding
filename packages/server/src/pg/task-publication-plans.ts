@@ -1,3 +1,4 @@
+import { waveDates, type WaveDates } from '../wave-dates.js';
 import { loadPublicationProgress, publishedProgressPredicate, withProgressSnapshot } from './project-progress.js';
 import { emptyPublicationProgress, emptyTaskProgress, progressTaskStatus, type PublicationProgress } from '../project-progress.js';
 import { DomainError, hashTaskRevision } from '@multiplayer/domain';
@@ -96,7 +97,7 @@ function mapHeader(row: Record<string, unknown>, progress: PublicationProgress =
     taskCount: Number(row.task_count),
     progress: progress.progress,
     unassignedProgress: progress.unassignedProgress,
-    waves: (row.waves as { id:string;name:string }[]).map(wave => ({...wave,progress:progress.waves.get(wave.id) ?? emptyTaskProgress()})),
+    waves: (row.waves as ({ id:string;name:string } & WaveDates)[]).map(wave => ({ id: wave.id, name: wave.name, ...waveDates(wave), progress: progress.waves.get(wave.id) ?? emptyTaskProgress() })),
   };
 }
 export function listPublishedTaskPlanHeaders(

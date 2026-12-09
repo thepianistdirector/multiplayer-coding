@@ -69,7 +69,7 @@ export interface SubmitTaskPublicationInput {
   taskIds: readonly string[];
   dependencies?: readonly { taskId: string; dependsOnTaskIds: readonly string[] }[];
   /** Present only for version2 plans; omitted preserves version1 exactly. */
-  waves?: readonly { id: string; name: string; taskIds: readonly string[] }[];
+  waves?: readonly ({ id: string; name: string; taskIds: readonly string[] } & import('./wave-dates.js').WaveDates)[];
 }
 
 export interface TaskPublicationSummary {
@@ -88,7 +88,7 @@ export interface TaskPublicationSummary {
 export interface TaskPublicationDraftPlan {
   correctionSource?: import('./task-publication-corrections.js').TaskPublicationCorrectionSource;
   optionKey: string | null;
-  waves: { id: string; name: string; taskIds: string[] }[];
+  waves: ({ id: string; name: string; taskIds: string[] } & import('./wave-dates.js').WaveDates)[];
   unassignedTaskIds: string[];
   dependencies: { taskId: string; dependsOnTaskIds: string[] }[];
 }
@@ -105,7 +105,7 @@ export interface SaveTaskPublicationDraftInput {
   expectedRevision: number | null;
   plan: Omit<TaskPublicationDraftPlan, 'waves' | 'correctionSource'> & {
     /** Omit id for a newly authored wave; use the returned server id on subsequent saves. */
-    waves: { id?: string; name: string; taskIds: string[] }[];
+    waves: ({ id?: string; name: string; taskIds: string[] } & { startsOn?: string | null; endsOn?: string | null })[];
   };
 }
 export interface SubmitTaskPublicationDraftInput {

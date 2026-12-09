@@ -1,3 +1,4 @@
+import { waveDates } from './wave-dates.js';
 import {
   taskPublicationPersistence,
   withTaskPublicationWrite,
@@ -333,7 +334,7 @@ export function buildPublicationSnapshot(
     throw planningError('INVALID_INPUT', 'Wave assignments must match the selected task order', 'plan.waves', 'tanduna.task_plans.save_draft');
   }
   const named = { ...snapshot, schemaVersion: 2 as const,
-    waves: waves.map(({ id, name }) => ({ id, name })),
+    waves: waves.map((wave) => ({ id: wave.id, name: wave.name, ...waveDates(wave) })),
     tasks: snapshot.tasks.map((task) => ({ ...task, waveId: waves.find((wave) => wave.taskIds.includes(task.taskId))?.id ?? null })),
   };
   if (version === 2) return named;

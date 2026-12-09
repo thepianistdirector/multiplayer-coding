@@ -147,6 +147,7 @@ export type {
 export { persistDatabase, loadDatabase, createFileBackedApp, migrateLegacyPasswordHashes } from './persist.js';
 
 export * from './task-publication-types.js';
+export { isCalendarDay, type WaveDates } from './wave-dates.js';
 export * from './task-publication-review.js';
 export type { MaintainerAgentReviewEvidence, MaintainerReviewBrief, SubmitMaintainerReviewInput } from './task-publication-maintainer-review.js';
 
