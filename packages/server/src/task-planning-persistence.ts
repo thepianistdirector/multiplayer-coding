@@ -1,4 +1,8 @@
 import { planningConnectionIdentity } from './task-planning-source-observer.js';
+
+/** Agents most often pass a repository name or URL here; say where the real ID is. */
+export const PLANNING_CONNECTION_MISMATCH =
+  'Choose a repository connected to this project: use repository.connectionId from tanduna.projects.get, not the repository name or URL.';
 import { canonicalize, DomainError } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
 import type { Task } from './models.js';
@@ -71,7 +75,7 @@ export async function setTaskPlanningRequirements(
       ) ?? null)
     : null;
   if (requirements?.repository?.connectionId && !connection)
-    throw new DomainError('INVALID_INPUT', 'Choose a repository connected to this project.');
+    throw new DomainError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH);
   const savedConnection = structuredClone(connection);
   const sourceEvidence =
     requirements && app.adapters.taskPlanningEvidence
@@ -113,7 +117,7 @@ export async function setTaskPlanningRequirements(
           Boolean(row.providerRepositoryId),
       )
     )
-      throw new DomainError('INVALID_INPUT', 'Choose a repository connected to this project.');
+      throw new DomainError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH);
     const currentConnection = requirements?.repository?.connectionId
       ? (app.db.repositories.find(
           (row) =>

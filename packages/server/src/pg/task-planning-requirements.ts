@@ -9,6 +9,7 @@ import {
   type TaskPlanningRequirements,
 } from '../task-planning-requirements.js';
 import {
+  PLANNING_CONNECTION_MISMATCH,
   PLANNING_EDIT_BOUNDARY,
   planningView,
   requirePlanningRevision,
@@ -50,7 +51,7 @@ export async function setTaskPlanningRequirements(
     requirements?.repository?.connectionId &&
     (!savedConnection || savedConnection.id !== requirements.repository.connectionId)
   )
-    throw new DomainError('INVALID_INPUT', 'Choose a repository connected to this project.');
+    throw new DomainError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH);
   const sourceEvidence =
     requirements && ctx.adapters.taskPlanningEvidence
       ? parseTaskPlanningSourceEvidence(
@@ -83,7 +84,7 @@ export async function setTaskPlanningRequirements(
         [requirements.repository.connectionId, task.projectId],
       );
       if (!connection.rows.length)
-        throw new DomainError('INVALID_INPUT', 'Choose a repository connected to this project.');
+        throw new DomainError('INVALID_INPUT', PLANNING_CONNECTION_MISMATCH);
     }
     const currentConnection = savedConnection
       ? await tx.query(
