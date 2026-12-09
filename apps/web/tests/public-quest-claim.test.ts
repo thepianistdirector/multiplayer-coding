@@ -130,7 +130,9 @@ describe('public quest claim box', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
   const render = (claim: PublicQuestClaimState) =>
-    renderToStaticMarkup(createElement(PublicQuestClaim, { state: claim, slug: 'demo', taskId: 'tsk_1', action: async () => ({ status: 'idle' }) }));
+    renderToStaticMarkup(
+      createElement(PublicQuestClaim, { state: claim, slug: 'demo', taskId: 'tsk_1', action: async () => ({ status: 'idle' }), releaseAction: async () => ({ status: 'idle' }) }),
+    );
 
   it('renders each next step with its own words', () => {
     expect(render({ kind: 'sign-in', href: '/auth/sign-in?next=x' })).toContain('href="/auth/sign-in?next=x"');
@@ -141,7 +143,7 @@ describe('public quest claim box', () => {
     expect(render({ kind: 'waiting' })).toContain('prerequisites are done');
     expect(render({ kind: 'unavailable' })).toContain('reload the page');
     expect(render({ kind: 'unavailable' })).not.toContain('<form');
-    const claimed = render({ kind: 'claimed', name: 'Bea', mine: false, since: '2026-12-09', note: null, needsGitHub: false, justClaimed: false });
+    const claimed = render({ kind: 'claimed', name: 'Bea', mine: false, since: '2026-12-09', note: null, needsGitHub: false, justClaimed: false, canRelease: false });
     expect(claimed).toContain('<b>Bea</b>');
     expect(claimed).not.toContain('<form');
   });

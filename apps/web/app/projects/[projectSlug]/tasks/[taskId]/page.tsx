@@ -8,7 +8,7 @@ import { QuestGauntlet, gauntletNotice } from '../../../../../components/tanduna
 import { rerunGauntletAction, saveGauntletRulesAction } from './gauntlet-actions';
 import { PublicQuestClaim } from '../../../../../components/tanduna/PublicQuestClaim';
 import { publicClaimState } from '../../../../../lib/public-quest-claim';
-import { publicClaimAction } from './claim-action';
+import { publicClaimAction, publicReleaseAction } from './claim-action';
 
 /**
  * Public task detail: /projects/:projectSlug/tasks/:taskId. Reads the saved project
@@ -54,7 +54,14 @@ export default async function PublicTaskPage({
         prerequisites={prerequisites}
         claim={
           claimState ? (
-            <PublicQuestClaim state={claimState} slug={project.slug} taskId={task.id} action={publicClaimAction} />
+            <PublicQuestClaim
+              state={claimState}
+              slug={project.slug}
+              taskId={task.id}
+              action={publicClaimAction}
+              releaseAction={publicReleaseAction}
+              justReleased={query.claim === 'released'}
+            />
           ) : null
         }
         gauntlet={
