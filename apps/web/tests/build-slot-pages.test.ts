@@ -33,6 +33,8 @@ it('says so when the project has no Build Slots', async () => {
   mocks.listProjectBuildSlots.mockResolvedValue({ project, slots: [], activeCount: 0, max: 5 });
   const out = await html(BuildsPage({ params }));
   expect(out).toContain('No Build Slots yet.');
+  expect(out).toContain("accepts a runner&#x27;s pledge on a quest");
+  expect(out).toMatch(/href="\/p\/neon-colony\/tasks"[^>]*>See quests</);
   expect(out).not.toContain('td-list');
 });
 

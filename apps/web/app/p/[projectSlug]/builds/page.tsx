@@ -39,7 +39,15 @@ export default async function BuildsPage({ params }: { params: Promise<{ project
           </Group>
         ) : (
           <div className="mt-6">
-            <Empty title="No Build Slots yet." />
+            <Empty
+              title="No Build Slots yet."
+              body="A slot opens when a maintainer accepts a runner's pledge on a quest."
+              actions={
+                <Link href={`/p/${project.slug}/tasks`} className="td-btn">
+                  See quests
+                </Link>
+              }
+            />
           </div>
         )}
       </main>
