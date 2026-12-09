@@ -109,12 +109,15 @@ export function HumanRoadmap({
   plans,
   projectSlug,
   plansHref = `/projects/${projectSlug}/roadmap?plans=1`,
+  emptyNotice = 'No quests have been published yet.',
 }: {
   roadmap: ProjectRoadmap | null;
   plans: HumanRoadmapPlan[];
   projectSlug: string;
   /** Where the full technical plan list opens, without a fragment; each plan's link adds its own. */
   plansHref?: string;
+  /** What Next waves says with no wave to show; the page knows whether this is the first plan page. */
+  emptyNotice?: string;
 }) {
   const groups = plans.map(({ header, quests }) => {
     const waves = header.waves.map((wave) => ({
@@ -244,7 +247,7 @@ export function HumanRoadmap({
             ])}
           </ol>
         ) : (
-          <p className="td-notice">No quests have been published yet.</p>
+          <p className="td-notice">{emptyNotice}</p>
         )}
       </section>
     </div>

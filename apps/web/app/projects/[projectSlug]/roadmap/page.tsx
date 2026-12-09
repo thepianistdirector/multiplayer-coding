@@ -99,6 +99,9 @@ export default async function PublishedRoadmapPage({
     }),
   }));
   const base = `/projects/${projectSlug}/roadmap`;
+  // Only an accepted later page differs: the plan list below explains it. On the first page,
+  // including a reset one, Next waves carries the only empty notice.
+  const emptyWaves = headerCursor ? 'No waves on this page.' : 'No quest plan has been published yet.';
   const plansHref = `${base}?${new URLSearchParams([...(headerCursor ? [['cursor', headerCursor]] : []), ['plans', '1']]).toString()}`;
   return (
     <SiteFrame viewer={actor ? { displayName: actor.displayName, username: actor.username } : null}>
@@ -111,10 +114,14 @@ export default async function PublishedRoadmapPage({
           <span aria-current="page">Roadmap</span>
         </nav>
         <h1 className={roadmapStyles.title}>{project.name} roadmap</h1>
-        <HumanRoadmap roadmap={roadmap.roadmap} plans={humanPlans} projectSlug={projectSlug} plansHref={plansHref} />
-        {!showPlans && !result.plans.length ? (
-          <p className="td-notice">No quest plan has been published yet.</p>
-        ) : !showPlans ? (
+        <HumanRoadmap
+          roadmap={roadmap.roadmap}
+          plans={humanPlans}
+          projectSlug={projectSlug}
+          plansHref={plansHref}
+          emptyNotice={emptyWaves}
+        />
+        {!showPlans && !result.plans.length ? null : !showPlans ? (
           <p className="border-t border-[var(--border-subtle)] pt-6">
             <Link className="td-link" href={`${base}?plans=1#published-plans`} prefetch={false}>
               Show the published quest plans
@@ -140,12 +147,8 @@ export default async function PublishedRoadmapPage({
             That page no longer matches this roadmap. Showing the latest published plans.
           </p>
         ) : null}
-        {!result.plans.length ? (
-          <p className="td-notice">
-            {raw
-              ? 'No published plans are on this page. Return to the latest plans to continue.'
-              : 'No quest plan has been published yet.'}
-          </p>
+        {!result.plans.length && headerCursor ? (
+          <p className="td-notice">No published plans are on this page. Return to the latest plans to continue.</p>
         ) : null}
         {listed.map(({ plan, request, page }) => (
           <article
