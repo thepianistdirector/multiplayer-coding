@@ -17,6 +17,7 @@ DECLARE
   v_snapshot jsonb;
   v_field text;
   v_text text;
+  v_max integer;
 BEGIN
   SELECT * INTO v_project FROM public.projects WHERE id = p_project_id AND public.can_view_project(id) FOR UPDATE;
   IF NOT FOUND THEN RETURN; END IF;
@@ -45,7 +46,8 @@ BEGIN
     IF v_text ~ '[\r\n\u0085\u2028\u2029]' OR v_text !~ '[^ \t\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]' THEN
       RAISE EXCEPTION 'Invalid project %', v_field USING ERRCODE = '22023';
     END IF;
-    IF char_length(v_text) > CASE v_field WHEN 'name' THEN 200 ELSE 500 END THEN
+    v_max := CASE v_field WHEN 'name' THEN 200 ELSE 500 END;
+    IF char_length(v_text) > v_max THEN
       RAISE EXCEPTION 'Project % is too long', v_field USING ERRCODE = '22001';
     END IF;
   END LOOP;
