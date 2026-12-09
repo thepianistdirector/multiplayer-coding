@@ -99,8 +99,9 @@ export default async function PublishedRoadmapPage({
     }),
   }));
   const base = `/projects/${projectSlug}/roadmap`;
-  // The plan list below explains an empty later page; on the first page this is the only notice.
-  const emptyWaves = raw ? 'No waves on this page.' : 'No quest plan has been published yet.';
+  // Only an accepted later page differs: the plan list below explains it. On the first page,
+  // including a reset one, Next waves carries the only empty notice.
+  const emptyWaves = headerCursor ? 'No waves on this page.' : 'No quest plan has been published yet.';
   const plansHref = `${base}?${new URLSearchParams([...(headerCursor ? [['cursor', headerCursor]] : []), ['plans', '1']]).toString()}`;
   return (
     <SiteFrame viewer={actor ? { displayName: actor.displayName, username: actor.username } : null}>
@@ -146,12 +147,8 @@ export default async function PublishedRoadmapPage({
             That page no longer matches this roadmap. Showing the latest published plans.
           </p>
         ) : null}
-        {!result.plans.length ? (
-          <p className="td-notice">
-            {raw
-              ? 'No published plans are on this page. Return to the latest plans to continue.'
-              : 'No quest plan has been published yet.'}
-          </p>
+        {!result.plans.length && headerCursor ? (
+          <p className="td-notice">No published plans are on this page. Return to the latest plans to continue.</p>
         ) : null}
         {listed.map(({ plan, request, page }) => (
           <article
