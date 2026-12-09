@@ -393,7 +393,7 @@ describe('persisted task planning requirements', () => {
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     const input = requirements();
     input.repository!.connectionId = 'unconnected';
-    await expect(save(input)).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+    await expect(save(input)).rejects.toMatchObject({ code: 'INVALID_INPUT', message: expect.stringContaining('repository.connectionId from tanduna.projects.get') });
   });
   it('preserves an unchanged save as a no-op and requires an explicit expected revision', async () => {
     const saved = await save();
