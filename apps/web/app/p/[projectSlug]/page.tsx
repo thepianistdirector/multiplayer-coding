@@ -51,6 +51,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
   const capabilities = viewerId ? await app.capabilitiesFor(viewerId, project) : null;
   const canConnect = capabilities?.has('repo.connect') ?? false;
   const canEditStory = isPublic && Boolean(capabilities?.has('project.configure'));
+  const canEditDetails = viewerId ? await app.canEditProjectIdentity(viewerId, project.slug) : false;
   const callbackStatus = (await searchParams).github;
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   // Readiness comes from saved task status only; no repository or license fact is read here.
@@ -77,7 +78,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
     shownPulls={shownPulls} pullCount={pulls.length} openPullCount={openPullCount} shownReleases={shownReleases} releaseCount={releases.length}
     buildSlots={{ activeCount: buildSlots.activeCount, max: buildSlots.max }}
     connection={publicRepositoryConnection(connection)} canConnect={canConnect} canEditStory={canEditStory}
-    images={images} canEditImages={Boolean(capabilities?.has('project.configure'))}
+    images={images} canEditImages={Boolean(capabilities?.has('project.configure'))} canEditDetails={canEditDetails}
     connectionEnabled={process.env.GITHUB_CONNECTION_MODE === 'live'} callbackStatus={callbackStatus ?? null}
   />;
 }

@@ -16,6 +16,7 @@ import type { CreateStagedProjectMediaInput, ProjectMedia, ProjectMediaSelection
 import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionResult, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';
 import type { TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
+import type { UpdateProjectIdentityInput } from './project-identity.js';
 import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
 import type { PublicQuest } from './public-quests.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
@@ -642,6 +643,10 @@ export interface AppContract {
   listPublicProjectNeeds(query?: PublicProjectNeedsQuery): Promise<NeedPage<PublicProjectNeedView>>;
 
   updateProjectCampaignContent(actorId: string, projectSlug: string, input: UpdateProjectCampaignContentInput): Promise<ProjectCampaignContentView>;
+  /** Replace a project's name and tagline (#158): project OWNER/ADMIN or owning-org admin; a changed snapshot is a CONFLICT. */
+  updateProjectIdentity(actorId: string, projectSlug: string, input: UpdateProjectIdentityInput): Promise<Project>;
+  /** Whether the actor may edit the name and tagline of a project it can see (no platform-admin path). */
+  canEditProjectIdentity(actorId: string, projectSlug: string): Promise<boolean>;
   getProjectCampaignContent(
     projectSlug: string,
     viewerId: string | null,

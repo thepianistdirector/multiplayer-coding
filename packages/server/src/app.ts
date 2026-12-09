@@ -35,6 +35,8 @@ import * as publicationCorrections from './task-publication-corrections.js';
 import * as taskReviewMessages from './task-review-messages.js';
 import type { TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 import { updateProjectCampaignContent } from './project-campaign-mutation.js';
+import * as projectIdentity from './project-identity-file.js';
+import type { UpdateProjectIdentityInput } from './project-identity.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import * as taskListPage from './task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
@@ -2215,6 +2217,12 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   updateProjectCampaignContent(actorId: string, projectSlug: string, input: UpdateProjectCampaignContentInput) {
     return updateProjectCampaignContent(this, actorId, projectSlug, input);
+  }
+  updateProjectIdentity(actorId: string, projectSlug: string, input: UpdateProjectIdentityInput) {
+    return projectIdentity.updateProjectIdentity(this, actorId, projectSlug, input);
+  }
+  canEditProjectIdentity(actorId: string, projectSlug: string) {
+    return projectIdentity.canEditProjectIdentity(this, actorId, projectSlug);
   }
   getProjectCampaignContent(projectSlug: string, viewerId: string | null) {
     return queries.getProjectCampaignContent(this, projectSlug, viewerId);

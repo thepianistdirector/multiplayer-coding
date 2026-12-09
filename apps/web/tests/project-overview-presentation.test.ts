@@ -12,7 +12,7 @@ import { ProjectOverviewPresentation } from '../components/tanduna/ProjectOvervi
 const fixture = vi.hoisted(() => ({
   actor: vi.fn(),
   app: {
-    getProjectProgress: vi.fn(), listProjectHome: vi.fn(), listProjectTasks: vi.fn(), listProjectProposals: vi.fn(), listProjectPulls: vi.fn(), listProjectReleases: vi.fn(), listProjectBuildSlots: vi.fn(), loadProjectWorkspace: vi.fn(), getProjectRepositoryConnection: vi.fn(), listProjectMedia: vi.fn(), capabilitiesFor: vi.fn(), listPublishedTaskPlanHeaders: vi.fn(), getPublishedTaskPlanTaskPage: vi.fn(), listPublishedTaskPlans: vi.fn(),
+    getProjectProgress: vi.fn(), listProjectHome: vi.fn(), listProjectTasks: vi.fn(), listProjectProposals: vi.fn(), listProjectPulls: vi.fn(), listProjectReleases: vi.fn(), listProjectBuildSlots: vi.fn(), loadProjectWorkspace: vi.fn(), getProjectRepositoryConnection: vi.fn(), listProjectMedia: vi.fn(), capabilitiesFor: vi.fn(), listPublishedTaskPlanHeaders: vi.fn(), getPublishedTaskPlanTaskPage: vi.fn(), listPublishedTaskPlans: vi.fn(), canEditProjectIdentity: vi.fn(),
   },
 }));
 vi.mock('../lib/actor', () => ({ currentActor: fixture.actor }));
@@ -28,7 +28,7 @@ describe('ordinary project overview presentation boundary', () => {
     fixture.app.listProjectHome.mockResolvedValue({ project, memberCount: 0, runs: [] });
     fixture.app.getProjectProgress.mockResolvedValue({ project, progress: { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 0, done: 0 }, originalBaseline: null });
     fixture.app.listProjectTasks.mockResolvedValue({ tasks: [] }); fixture.app.listProjectProposals.mockResolvedValue({ proposals: [] }); fixture.app.listProjectPulls.mockResolvedValue({ pulls: [] }); fixture.app.listProjectReleases.mockResolvedValue({ releases: [] });
-    fixture.app.listProjectBuildSlots.mockResolvedValue({ activeCount: 0, max: 3 }); fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [], channels: [] }); fixture.app.getProjectRepositoryConnection.mockResolvedValue(null); fixture.app.listProjectMedia.mockResolvedValue([]); fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect'])); fixture.app.listPublishedTaskPlanHeaders.mockResolvedValue({ plans: [], nextCursor: null, reset: false });
+    fixture.app.listProjectBuildSlots.mockResolvedValue({ activeCount: 0, max: 3 }); fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [], channels: [] }); fixture.app.getProjectRepositoryConnection.mockResolvedValue(null); fixture.app.listProjectMedia.mockResolvedValue([]); fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect'])); fixture.app.listPublishedTaskPlanHeaders.mockResolvedValue({ plans: [], nextCursor: null, reset: false }); fixture.app.canEditProjectIdentity.mockResolvedValue(false);
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -147,6 +147,8 @@ describe('ordinary project overview presentation boundary', () => {
     expect(publicHtml).toContain('Saved cover');
     expect(publicHtml).toContain('Concept sketch');
     expect(publicHtml).not.toContain('Edit images');
+    expect(fixture.app.canEditProjectIdentity).not.toHaveBeenCalled();
+    expect(publicHtml).not.toContain('href="/p/fixture/details"');
     fixture.actor.mockResolvedValue({ id: 'member' });
     fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect']));
     expect((await page()).props.canEditImages).toBe(false);
@@ -158,6 +160,12 @@ describe('ordinary project overview presentation boundary', () => {
     expect(configuredHtml.split('href="/p/fixture/images"')).toHaveLength(2);
     expect(configuredHtml).toContain('<summary>Presentation</summary>');
     expect(configuredHtml.indexOf('<summary>Presentation</summary>')).toBeLessThan(configuredHtml.indexOf('href="/p/fixture/images"'));
+    expect(configuredHtml).not.toContain('href="/p/fixture/details"');
+    fixture.app.canEditProjectIdentity.mockResolvedValue(true);
+    const identityEditor = await page();
+    expect(fixture.app.canEditProjectIdentity).toHaveBeenLastCalledWith('member', 'fixture');
+    expect(identityEditor.props.canEditDetails).toBe(true);
+    expect(renderToStaticMarkup(identityEditor).split('href="/p/fixture/details"')).toHaveLength(2);
   });
 
   it('collapses a denied gallery read before any public presentation is returned', async () => {
