@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
-import { canCreateCorrectedDraft } from '../../lib/task-publication-eligibility';
+import { canCreateCorrectedDraft, canWithdrawSubmission } from '../../lib/task-publication-eligibility';
 
 /** Narrow presentation contract; root binds actor/project and the existing server methods. */
 export interface PublicationView {
@@ -50,6 +50,8 @@ export interface TaskPublicationActions {
   submit: (input: PublicationSubmitInput) => Promise<PublicationView>;
   review: (publicationId: string) => Promise<PublicationView>;
   get: (publicationId: string) => Promise<PublicationView>;
+  /** Present only where the page lets a maintainer withdraw a submission that cannot publish. */
+  withdraw?: (publicationId: string, reason: string) => Promise<PublicationView>;
 }
 export interface PublicationPollChoice {
   id: string;
@@ -130,6 +132,9 @@ export function TaskPublicationPanel({
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [needsReload, setNeedsReload] = useState(false);
+  const [withdrawOpen, setWithdrawOpen] = useState(false);
+  const [withdrawReason, setWithdrawReason] = useState('');
+  const [withdrawConfirmed, setWithdrawConfirmed] = useState(false);
   const busy = useRef(false);
   const mounted = useRef(true);
   const errorRef = useRef<HTMLParagraphElement>(null);
@@ -169,7 +174,7 @@ export function TaskPublicationPanel({
     });
     setConfirmed(false);
   };
-  const run = async (operation: 'submit' | 'review' | 'reload') => {
+  const run = async (operation: 'submit' | 'review' | 'reload' | 'withdraw') => {
     if (busy.current) return;
     busy.current = true;
     setPending(operation);
@@ -194,6 +199,15 @@ export function TaskPublicationPanel({
         // Acknowledged submission already froze the set, even if a following read fails.
         setPublication(result);
         setNeedsReload(true);
+      } else if (operation === 'withdraw') {
+        if (!publication || !actions.withdraw) return;
+        const reason = withdrawReason.trim();
+        if (!reason || reason.length > 500 || !withdrawConfirmed)
+          throw new Error('Give a reason of 1 to 500 characters and confirm before withdrawing.');
+        result = await actions.withdraw(publication.id, reason);
+        if (!mounted.current) return;
+        setPublication(result);
+        setWithdrawOpen(false);
       } else {
         if (!publication) return;
         result = operation === 'review' ? await actions.review(publication.id) : publication;
@@ -233,7 +247,7 @@ export function TaskPublicationPanel({
           className="td-notice text-sm"
           data-tone="danger"
         >
-          {error} Your task choices remain here.
+          {error} {pending === null && withdrawOpen ? 'Your reason remains here.' : 'Your task choices remain here.'}
         </p>
       ) : null}
       {pending === 'review' ? (
@@ -365,7 +379,50 @@ export function TaskPublicationPanel({
                     : 'Request Tanduna review'}
               </button>
             ) : null}
+            {actions.withdraw && canWithdrawSubmission(publication) && !withdrawOpen ? (
+              <button type="button" className="td-btn td-btn-sm" disabled={pending !== null} onClick={() => setWithdrawOpen(true)}>
+                Withdraw submission…
+              </button>
+            ) : null}
           </div>
+          {actions.withdraw && canWithdrawSubmission(publication) && withdrawOpen ? (
+            <form
+              className="space-y-3 td-notice"
+              aria-label="Withdraw this submission"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void run('withdraw');
+              }}
+            >
+              <p>
+                Withdrawing closes this submission for good: its poll is cancelled unless already decided, and its
+                tasks are cancelled. Nothing is deleted; it stays here as history.
+                {publication.review.status === 'CHANGES_REQUESTED' ? ' You can still create a corrected draft from it.' : ''}
+              </p>
+              <fieldset disabled={pending !== null} className="min-w-0 space-y-3">
+                <label className="block" htmlFor={`${formId}-withdraw-reason`}>Reason, kept on the record</label>
+                <textarea
+                  id={`${formId}-withdraw-reason`}
+                  className="td-input w-full min-w-0"
+                  rows={2}
+                  maxLength={500}
+                  required
+                  value={withdrawReason}
+                  onChange={(event) => setWithdrawReason(event.target.value)}
+                />
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" checked={withdrawConfirmed} onChange={(event) => setWithdrawConfirmed(event.target.checked)} />
+                  <span>I understand the poll and these tasks are cancelled.</span>
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <button type="submit" className="td-btn td-btn-sm td-btn-danger" disabled={!withdrawReason.trim() || !withdrawConfirmed}>
+                    {pending === 'withdraw' ? 'Withdrawing…' : 'Withdraw submission'}
+                  </button>
+                  <button type="button" className="td-btn td-btn-sm" onClick={() => setWithdrawOpen(false)}>Keep it</button>
+                </div>
+              </fieldset>
+            </form>
+          ) : null}
         </div>
       ) : (
         <form

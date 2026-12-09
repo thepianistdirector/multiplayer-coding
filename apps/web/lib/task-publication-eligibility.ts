@@ -5,3 +5,12 @@ export function canCreateCorrectedDraft(publication: { status: string; review: {
     publication.review.status === 'CHANGES_REQUESTED'
   );
 }
+
+/** Mirrors the server rule: a submission whose review requested changes or failed, or a rejected plan. */
+export function canWithdrawSubmission(publication: { status: string; review: { status: string } }): boolean {
+  return (
+    (publication.status === 'SUBMITTED' &&
+      (publication.review.status === 'CHANGES_REQUESTED' || publication.review.status === 'FAILED')) ||
+    publication.status === 'REJECTED'
+  );
+}
