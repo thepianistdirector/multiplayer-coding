@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
 import { plural } from './labels';
-import { QUEST_PAGE_SIZE, categoryLabel, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
+import { QUEST_PAGE_SIZE, categoryLabel, openQuestCount, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
 import styles from './QuestBoard.module.css';
 
 /**
@@ -61,7 +61,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
         <section className={styles.board} aria-labelledby="quest-count">
           <div className="td-wrap">
             <p id="quest-count" className={styles.count} aria-live="polite">
-              {filtered ? `${board.quests.length} of ${plural(board.total, 'open quest')}` : plural(board.total, 'open quest')}
+              {filtered ? `${board.quests.length} of ${openQuestCount(board.total, board.capped)}` : openQuestCount(board.total, board.capped)}
               {filtered ? (
                 <Link href="/quests" className={styles.clear}>
                   Clear filters

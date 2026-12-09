@@ -279,5 +279,22 @@ describe('campaign discovery helpers', () => {
     expect(firstStoryParagraph('# Project', 'Fallback')).toBe('Fallback');
     expect(firstStoryParagraph('![Image](/api/v1/project-media/pim_one)\n\nActual story.', 'Fallback')).toBe('Actual story.');
     expect(firstStoryParagraph('![Image](/api/v1/project-media/pim_one)', 'Fallback')).toBe('Fallback');
+    expect(firstStoryParagraph('**Coding agents should not start from a blank page.** build-commons is *open*.', 'F')).toBe(
+      'Coding agents should not start from a blank page. build-commons is open.',
+    );
+    expect(firstStoryParagraph('> Build a village together. See [the plan](https://x.test) and `npm start`.', 'F')).toBe(
+      'Build a village together. See the plan and npm start.',
+    );
+    expect(firstStoryParagraph('1. First step\n2. snake_case_name stays', 'F')).toBe('First step snake_case_name stays');
+    expect(firstStoryParagraph('An _important_ word and __strong__ text.', 'F')).toBe('An important word and strong text.');
+    expect(firstStoryParagraph('See https://example.org/api__v2__docs and `__init__`.', 'F')).toBe('See https://example.org/api__v2__docs and __init__.');
+    expect(firstStoryParagraph('Read the [guide](https://example.org/wiki/Guide_(v2)) first.', 'F')).toBe('Read the guide first.');
+    expect(firstStoryParagraph('![Banner](https://example.org/banner.png)\n\nThe real story.', 'F')).toBe('The real story.');
+    expect(firstStoryParagraph('![Banner](https://example.org/banner.png)', 'Fallback')).toBe('Fallback');
+    expect(firstStoryParagraph('Use 2 * 3 * 4 here.', 'F')).toBe('Use 2 * 3 * 4 here.');
+    expect(firstStoryParagraph('Keep é_v2_é intact.', 'F')).toBe('Keep é_v2_é intact.');
+    expect(firstStoryParagraph('*See https://example.org*', 'F')).toBe('See https://example.org');
+    expect(firstStoryParagraph('![Banner](banner.png "Cover")\n\nThe story.', 'F')).toBe('The story.');
+    expect(firstStoryParagraph('Odd \uE0000\uE000 marks.', 'F')).toBe('Odd 0 marks.');
   });
 });

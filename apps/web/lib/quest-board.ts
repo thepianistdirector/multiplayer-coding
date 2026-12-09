@@ -1,4 +1,4 @@
-import type { AppContract, TaskSummary } from '@multiplayer/server';
+import { PUBLIC_QUEST_LIMIT, type AppContract, type TaskSummary } from '@multiplayer/server';
 
 /** One quest on the board: an open, publicly readable task and the project it belongs to. */
 export type QuestBoardEntry = {
@@ -22,7 +22,21 @@ export type QuestBoard = {
   categories: string[];
   /** Open quests before filters, so the page can tell "none match" from "none exist". */
   total: number;
+  /** The server read stopped at its limit, so more open quests exist than `total`. */
+  capped: boolean;
 };
+
+/** "12 open quests", or "500+ open quests" when the server read stopped at its limit. */
+export function openQuestCount(total: number, capped: boolean): string {
+  if (capped) return `${PUBLIC_QUEST_LIMIT}+ open quests`;
+  return `${total} open ${total === 1 ? 'quest' : 'quests'}`;
+}
+
+/** Open quests across every public project, for counts outside the board. */
+export async function countOpenQuests(app: AppContract): Promise<{ total: number; capped: boolean }> {
+  const rows = await app.listPublicQuests();
+  return { total: rows.filter(({ task }) => !CLOSED.has(task.status)).length, capped: rows.length >= PUBLIC_QUEST_LIMIT };
+}
 
 const CLOSED = new Set(['DONE', 'CANCELLED']);
 
@@ -79,9 +93,10 @@ export function filterQuests(entries: readonly QuestBoardEntry[], filters: Quest
  * the former per-project paged reads; visibility and publication rules stay the server's.
  */
 export async function loadQuestBoard(app: AppContract, filters: QuestBoardFilters): Promise<QuestBoard> {
-  const all = (await app.listPublicQuests()).filter(({ task }) => !CLOSED.has(task.status));
+  const rows = await app.listPublicQuests();
+  const all = rows.filter(({ task }) => !CLOSED.has(task.status));
   const categories = [...new Set(all.map(({ project }) => project.category).filter(Boolean))].sort();
-  return { quests: filterQuests(all, filters), categories, total: all.length };
+  return { quests: filterQuests(all, filters), categories, total: all.length, capped: rows.length >= PUBLIC_QUEST_LIMIT };
 }
 
 /** "creative-tools" → "Creative tools". */

@@ -44,7 +44,8 @@ export function LandingPresentation({
   campaigns: LandingCampaign[];
   state: LandingState;
   presentation: Presentation | null;
-  totals: { projects: number; tasks: number; decisions: number };
+  /** Site-wide public counts, not only the featured projects. */
+  totals: { projects: number; quests: string | null };
 }) {
   const [lead, ...rest] = campaigns;
   const liveQuest = lead?.nextTasks[0] ?? null;
@@ -100,11 +101,10 @@ export function LandingPresentation({
                 <span>on every quest pull request, before a maintainer spends a minute on it.</span>
               </li>
             </ul>
-            {campaigns.length > 0 ? (
+            {totals.projects > 0 ? (
               <p className={styles.heroFacts}>
-                <span>{plural(campaigns.length, 'project')}</span>
-                {totals.tasks > 0 ? <span>{plural(totals.tasks, 'open quest')}</span> : null}
-                {totals.decisions > 0 ? <span>{plural(totals.decisions, 'open decision')}</span> : null}
+                <span>{plural(totals.projects, 'public project')}</span>
+                {totals.quests ? <span>{totals.quests}</span> : null}
               </p>
             ) : null}
           </div>
@@ -780,6 +780,12 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
             <dt>Open tasks</dt>
             <dd>{campaign.plan.open + campaign.plan.active}</dd>
           </div>
+          {campaign.openDecisions > 0 ? (
+            <div>
+              <dt>Open decisions</dt>
+              <dd>{campaign.openDecisions}</dd>
+            </div>
+          ) : null}
         </dl>
         {campaign.nextDecision ? (
           <p className={styles.next}>

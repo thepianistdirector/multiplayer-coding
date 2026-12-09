@@ -112,15 +112,45 @@ export function formatDeveloperRange(estimate: ResourceEstimate | null): string 
 }
 
 export function firstStoryParagraph(source: string, fallback: string): string {
-  const paragraph = source
-    .replace(/\r\n/g, '\n')
-    .split(/\n\s*\n/)
-    .map((block) => block.trim())
-    .find((block) => block.length > 0 && !/^#{1,6}\s+/.test(block) && !/^!\[[^\]\n]*\]\(\/api\/v1\/project-media\/[A-Za-z0-9_-]+\)$/.test(block));
-  if (!paragraph) return fallback;
-  return paragraph
-    .split('\n')
-    .map((line) => line.replace(/^[-*]\s+/, '').trim())
-    .filter(Boolean)
-    .join(' ');
+  for (const block of source.replace(/\r\n/g, '\n').split(/\n\s*\n/)) {
+    const trimmed = block.trim();
+    if (!trimmed || /^#{1,6}\s+/.test(trimmed)) continue;
+    const text = plainInline(
+      trimmed
+        .split('\n')
+        .map((line) => line.replace(/^(?:>\s?)+/, '').replace(/^(?:[-*+]|\d+[.)])\s+/, '').trim())
+        .filter(Boolean)
+        .join(' '),
+    );
+    if (text) return text;
+  }
+  return fallback;
+}
+
+// A link or image destination may hold one level of balanced parentheses and an optional "title".
+const DESTINATION = String.raw`\((?:[^()\s]|\([^()\s]*\))*(?:\s+"[^"\n]*")?\)`;
+const IMAGE = new RegExp(String.raw`!\[[^\]\n]*\]` + DESTINATION, 'g');
+const LINK = new RegExp(String.raw`\[([^\]\n]+)\]` + DESTINATION, 'g');
+
+/**
+ * Inline Markdown as reading text: emphasis, code and link markers removed, link text kept.
+ * Code spans and bare URLs are set aside first so their contents stay exactly as written, and
+ * underscores count as emphasis only at word boundaries (snake_case and __init__ in code stay).
+ */
+export function plainInline(text: string): string {
+  const kept: string[] = [];
+  const keep = (value: string) => `\uE000${kept.push(value) - 1}\uE000`;
+  return text
+    .replace(/\uE000/g, '')
+    .replace(/`([^`\n]+)`/g, (_, code: string) => keep(code))
+    .replace(IMAGE, '')
+    .replace(LINK, (_, label: string) => label)
+    .replace(/https?:\/\/[^\s<>*]+/g, (url) => keep(url))
+    .replace(/\*\*(?=\S)([^*\n]*?\S)\*\*/g, '$1')
+    .replace(/(^|[^\p{L}\p{N}_])__(?=\S)([^_\n]*?\S)__(?![\p{L}\p{N}_])/gu, '$1$2')
+    .replace(/(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?![\w*])/g, '$1$2')
+    .replace(/(^|[^\p{L}\p{N}_])_(?=\S)([^_\n]*?\S)_(?![\p{L}\p{N}_])/gu, '$1$2')
+    .replace(/\uE000(\d+)\uE000/g, (_, index: string) => kept[Number(index)]!)
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
