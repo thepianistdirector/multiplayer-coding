@@ -131,6 +131,10 @@
   margin-top: 22px;
 }
 
+.claimJump {
+  display: none;
+}
+
 .hint {
   max-width: 64ch;
   margin: 10px 0 0;
@@ -448,6 +452,10 @@
   .layout {
     grid-template-columns: 1fr;
     gap: 40px;
+  }
+
+  .claimJump {
+    display: inline-flex;
   }
 }
 

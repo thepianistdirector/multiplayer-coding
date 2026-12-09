@@ -139,4 +139,10 @@ describe('public task brief roadmap navigation',()=>{
       expect(html,label).toContain('Claim this quest');
     }
   });
+
+  it('links to the claim box from the header only when the page has one',()=>{
+    const jump='href="#quest-claim-title"';
+    expect(renderToStaticMarkup(createElement(PublicTaskBrief,{project,task:active,publication:bound,claim:createElement('section',null,'box')}))).toContain(jump);
+    expect(render(active,bound)).not.toContain(jump);
+  });
 });
