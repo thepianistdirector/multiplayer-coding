@@ -6,11 +6,12 @@ import {
   loadDatabase,
   persistDatabase,
   type AppContract,
+  type TaskPublication,
   type User,
 } from '@multiplayer/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
-import { TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
+import { compactPublication, OUTLINE_TASKS, TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
 import { AGENT_SETUP_BRIEF } from '../lib/agent-setup-brief';
 import { docsFullMarkdown } from '../lib/docs-reference';
 
@@ -172,18 +173,21 @@ describe('ordinary MCP poll-bound task plans', () => {
           publication: {
             status: 'SUBMITTED',
             review: { status: 'PENDING' },
-            request: { snapshot: { schemaVersion: 3, tasks: expect.arrayContaining([expect.objectContaining({ planningRequirements: null, planningSourceEvidence: null })]) } },
+            request: { plan: { schemaVersion: 3, tasks: [expect.objectContaining({ title: 'First task', dependsOnTaskIds: [] }), expect.objectContaining({ title: 'Second task', waveId: null })] } },
           },
         },
       });
-      expect(submitted.structuredContent.publication.request.snapshot.waves[0].name).toBe(
+      expect(submitted.structuredContent.publication.request.plan.waves[0].name).toBe(
         'Confirmed foundation',
       );
+      // The outline replaces the frozen snapshot: no task body or instructions in the response.
+      expect(submitted.structuredContent.publication.request.snapshot).toBeUndefined();
+      expect(JSON.stringify(submitted.structuredContent)).not.toContain('Saved instructions');
       expect(save).toHaveBeenCalledTimes(3);
       const disk = new MultiplayerApp(await loadDatabase(file));
-      expect(disk.db.taskPublications[0]?.request).toEqual(
-        submitted.structuredContent.publication.request,
-      );
+      const { snapshot: frozen, ...binding } = disk.db.taskPublications[0]!.request;
+      expect(submitted.structuredContent.publication.request).toMatchObject(binding);
+      expect(frozen.tasks[0]!.fields.body).toBe('Saved instructions');
       expect(
         (await call(names[3]!, { projectSlug: project.slug, limit: 1 })).structuredContent,
       ).toEqual({ plans: [], nextCursor: null, reset: false });
@@ -272,6 +276,11 @@ describe('ordinary MCP poll-bound task plans', () => {
         submitTaskPublicationDraft: vi.fn(async () => ({
           id: 'publication1',
           review: { status: 'PENDING' },
+          request: {
+            requestId: 'request1',
+            snapshotHash: 'hash1',
+            snapshot: { schemaVersion: 3, approval: { proposalId: 'poll1', optionKey: 'yes', title: 'Plan', body: '' }, waves: [], tasks: [] },
+          },
         })),
       };
       const args =
@@ -307,9 +316,36 @@ describe('ordinary MCP poll-bound task plans', () => {
     },
   );
 
-  it('forwards scoped bounded plan pagination unchanged and never saves a read', async () => {
+  it('bounds the outline of the largest valid plan and keeps its counts', () => {
+    const id = (n: number) => `tsk_${String(n).padStart(32, '0')}`;
+    const first = Array.from({ length: 100 }, (_, i) => id(i));
+    const tasks = Array.from({ length: 1000 }, (_, i) => ({
+      taskId: id(i), revision: 1, revisionId: `r${i}`, waveId: i < 100 ? 'w1' : 'w2', modelRequirement: null,
+      dependsOnTaskIds: i < 100 ? [] : first, fields: { title: 'T'.repeat(200), body: 'Full instructions' },
+    }));
+    const publication = { id: 'p', request: { requestId: 'r', snapshotHash: 'h', snapshot: { schemaVersion: 2, approval: { proposalId: 'poll', optionKey: 'yes', title: 'Plan', body: '' }, waves: [{ id: 'w1', name: 'One' }, { id: 'w2', name: 'Two' }], tasks } } } as unknown as TaskPublication;
+    const one = compactPublication(publication);
+    expect(JSON.stringify(one).length).toBeLessThan(30_000);
+    expect(one.request.plan).toMatchObject({ taskCount: 1000, moreTasks: 950 });
+    expect(compactPublication(publication, OUTLINE_TASKS.list).request.plan.tasks).toHaveLength(10);
+    const late = compactPublication({ ...publication, request: { ...publication.request, snapshot: { ...publication.request.snapshot, tasks: tasks.slice(100) } } } as unknown as TaskPublication).request.plan.tasks[0]!;
+    expect(late).toMatchObject({ dependencyCount: 100, dependsOnTaskIds: first.slice(0, 5) });
+  });
+
+  it('forwards scoped bounded plan pagination with plan outlines and never saves a read', async () => {
+    const snapshot = {
+      schemaVersion: 2,
+      approval: { proposalId: 'poll', optionKey: 'yes', title: 'Plan', body: 'Long poll body' },
+      waves: [{ id: 'w1', name: 'Foundation' }],
+      tasks: [{ taskId: 't1', revision: 1, revisionId: 'r1', waveId: 'w1', dependsOnTaskIds: [], modelRequirement: null, fields: { title: 'First quest', body: 'Full instructions' } }],
+    };
     const result = {
-      plans: [{ id: 'published-fixture', request: { snapshot: { waves: [] } } }],
+      plans: [{ id: 'published-fixture', request: { requestId: 'req', snapshotHash: 'hash', snapshot } }],
+      nextCursor: 'next-page',
+      reset: false,
+    };
+    const outline = {
+      plans: [{ id: 'published-fixture', request: { requestId: 'req', snapshotHash: 'hash', plan: { schemaVersion: 2, proposalId: 'poll', optionKey: 'yes', title: 'Plan', waves: [{ id: 'w1', name: 'Foundation' }], taskCount: 1, tasks: [{ taskId: 't1', revision: 1, title: 'First quest', waveId: 'w1', dependsOnTaskIds: [], dependencyCount: 0 }], moreTasks: 0 } } }],
       nextCursor: 'next-page',
       reset: false,
     };
@@ -321,7 +357,7 @@ describe('ordinary MCP poll-bound task plans', () => {
         limit: 2,
         cursor: 'saved-cursor',
       }),
-    ).toMatchObject({ isError: false, structuredContent: result });
+    ).toMatchObject({ isError: false, structuredContent: outline });
     expect(app.listPublishedTaskPlans).toHaveBeenCalledExactlyOnceWith('mcp-plans', 'owner', {
       limit: 2,
       cursor: 'saved-cursor',

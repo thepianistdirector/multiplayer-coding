@@ -1,9 +1,46 @@
 import { DomainError, GAUNTLET_MAX_OVERRIDE, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import { projectNeedsMcpTools } from './mcp-project-needs';
-import type { AppContract, InboxQuery, MessageThreadQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput } from '@multiplayer/server';
+import type { AppContract, InboxQuery, MessageThreadQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput, TaskPublication } from '@multiplayer/server';
 import { parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS } from '@multiplayer/server';
 import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
+
+/** Outline caps: a plan may hold 1000 tasks, each depending on all the others. */
+const OUTLINE_DEPENDENCIES = 5;
+export const OUTLINE_TASKS = { one: 50, list: 10 } as const;
+
+/**
+ * A submitted plan as agents read it: the frozen snapshot holds every task's full text, which
+ * made one plan tens of thousands of characters. Agents get its binding and a bounded outline
+ * (the first tasks in roadmap order, each with its first dependencies and the counts); each
+ * task stays readable with tanduna.tasks.get or tanduna.tasks.brief.
+ */
+export function compactPublication(publication: TaskPublication, taskLimit: number = OUTLINE_TASKS.one) {
+  const { snapshot, ...binding } = publication.request;
+  return {
+    ...publication,
+    request: {
+      ...binding,
+      plan: {
+        schemaVersion: snapshot.schemaVersion,
+        proposalId: snapshot.approval.proposalId,
+        optionKey: snapshot.approval.optionKey,
+        title: snapshot.approval.title,
+        waves: 'waves' in snapshot ? snapshot.waves : [],
+        taskCount: snapshot.tasks.length,
+        tasks: snapshot.tasks.slice(0, taskLimit).map((task) => ({
+          taskId: task.taskId,
+          revision: task.revision,
+          title: task.fields.title,
+          waveId: 'waveId' in task ? task.waveId : null,
+          dependsOnTaskIds: task.dependsOnTaskIds.slice(0, OUTLINE_DEPENDENCIES),
+          dependencyCount: task.dependsOnTaskIds.length,
+        })),
+        moreTasks: Math.max(0, snapshot.tasks.length - taskLimit),
+      },
+    },
+  };
+}
 
 type JsonObject = Record<string, unknown>;
 
@@ -477,7 +514,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.list',
       title: 'List project tasks',
-      description: 'List visible saved task summaries. Prefer limit:25 for bounded results, with optional query, view, status and available filters. Follow page.nextCursor with the same filters and limit; page.reset means a stale cursor restarted at the first page. Omitting every paging/filter argument preserves the legacy complete list.',
+      description: 'List visible saved task summaries, 25 per page by default (limit up to 100), with optional query, view (open by default, closed or all), status and available filters. Follow page.nextCursor with the same filters and limit; page.reset means a stale cursor restarted at the first page. page.total and totals give the full counts.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), limit: { type: 'integer', minimum: 1, maximum: 100 }, cursor: stringSchema('Opaque page.nextCursor; keep all filters and limit unchanged.', 16000), query: { type: 'string', maxLength: 200 }, view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES }, available: { type: 'boolean' } }, ['projectSlug']),
       annotations: readAnnotations,
     },
@@ -486,7 +523,6 @@ const tools: RegisteredTool[] = [
       const input = record(value);
       exactKeys(input, ['projectSlug', 'limit', 'cursor', 'query', 'view', 'status', 'available']);
       const slug = nonNulText(input.projectSlug, 'projectSlug', 200);
-      if (Object.keys(input).every(key => key === 'projectSlug')) return app.listProjectTasks(slug, actorId);
       if (input.available !== undefined && typeof input.available !== 'boolean') throw new ToolInputError('available must be a boolean');
       return app.listProjectTaskPage(slug, actorId, {
         pageSize: input.limit === undefined ? 25 : conversationLimit(input.limit),
@@ -1278,14 +1314,14 @@ const tools: RegisteredTool[] = [
       const proposalId = text(input.proposalId, 'proposalId', 300);
       const expectedDraftRevision = positiveRevision(input.expectedDraftRevision, 'expectedDraftRevision');
       const project = await app.getProjectBySlug(slug, actorId);
-      return { publication: await app.submitTaskPublicationDraft(actorId, project.id, { proposalId, expectedDraftRevision }) };
+      return { publication: compactPublication(await app.submitTaskPublicationDraft(actorId, project.id, { proposalId, expectedDraftRevision })) };
     },
   },
   {
     definition: {
       name: 'tanduna.task_plans.list_published',
       title: 'List published task plans',
-      description: 'Read separate immutable published plans for one visible project, newest publication first. Only plans with a bound actual passing review and recorded approval appear. Each poll keeps its own wave order; do not merge them into a global wave registry or infer executed/completed work. Follow nextCursor with the same limit; reset means an invalid or changed cursor restarted the first page.',
+      description: 'Read separate immutable published plans for one visible project, newest publication first. Only plans with a bound actual passing review and recorded approval appear. Each poll keeps its own wave order; do not merge them into a global wave registry or infer executed/completed work. Each plan carries request.plan, a bounded outline: waves, taskCount, the first 10 tasks in roadmap order (ID, title, wave, first 5 dependencies and dependencyCount) and moreTasks; read any task with tanduna.tasks.get. Follow nextCursor with the same limit; reset means an invalid or changed cursor restarted the first page.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), limit: { type: 'integer', minimum: 1, maximum: 25, default: 10 }, cursor: stringSchema('Opaque nextCursor from the previous page using the same project and limit.', 4096) }, ['projectSlug']),
       annotations: readAnnotations,
     },
@@ -1296,21 +1332,22 @@ const tools: RegisteredTool[] = [
       const limit = input.limit === undefined ? undefined : positiveRevision(input.limit, 'limit');
       if (limit !== undefined && limit > 25) throw new ToolInputError('limit must be at most 25');
       const cursor = input.cursor === undefined ? undefined : text(input.cursor, 'cursor', 4096);
-      return app.listPublishedTaskPlans(slug, actorId, { ...(limit === undefined ? {} : { limit }), ...(cursor === undefined ? {} : { cursor }) });
+      const page = await app.listPublishedTaskPlans(slug, actorId, { ...(limit === undefined ? {} : { limit }), ...(cursor === undefined ? {} : { cursor }) });
+      return { ...page, plans: page.plans.map((plan) => compactPublication(plan, OUTLINE_TASKS.list)) };
     },
   },
   {
     definition: {
       name: 'tanduna.task_publications.get',
       title: 'Read a submitted task plan',
-      description: 'Read the saved status of one submitted plan: its review (PENDING, RUNNING, PASSED, FAILED with findings) and whether it is published. tanduna.task_plans.submit_draft returns the publication ID. Report the saved status; never infer a pass.',
+      description: 'Read the saved status of one submitted plan: its review (PENDING, RUNNING, PASSED, FAILED with findings) and whether it is published. tanduna.task_plans.submit_draft returns the publication ID. request.plan outlines the frozen plan: waves, taskCount, the first 50 tasks (ID, title, wave, first 5 dependencies and dependencyCount) and moreTasks; read any task with tanduna.tasks.get. Report the saved status; never infer a pass.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), publicationId: stringSchema('Publication ID returned by submit_draft.', 300) }, ['projectSlug', 'publicationId']),
       annotations: readAnnotations,
     },
     mutates: false,
     async run({ app, actorId }, value) {
       const input = record(value); exactKeys(input, ['projectSlug', 'publicationId']);
-      return { publication: await app.getTaskPublication(text(input.projectSlug, 'projectSlug', 200), text(input.publicationId, 'publicationId', 300), actorId) };
+      return { publication: compactPublication(await app.getTaskPublication(text(input.projectSlug, 'projectSlug', 200), text(input.publicationId, 'publicationId', 300), actorId)) };
     },
   },
   {
@@ -1332,9 +1369,9 @@ const tools: RegisteredTool[] = [
       if (mode === 'remote_codex') {
         if (current.review.status !== 'FAILED') throw new ToolInputError('This review is not awaiting a retry; the remote reviewer runs it. Read its saved status with tanduna.task_publications.get.');
         if (!publicationWebAdapterIsDisabled(app)) throw new ToolInputError('The web review adapter must be disabled before queueing a remote retry. This saved review is unchanged.');
-        return { publication: await app.reviewTaskPublication(actorId, publicationId, 'FAILED') };
+        return { publication: compactPublication(await app.reviewTaskPublication(actorId, publicationId, 'FAILED')) };
       }
-      return { publication: await app.reviewTaskPublication(actorId, publicationId) };
+      return { publication: compactPublication(await app.reviewTaskPublication(actorId, publicationId)) };
     },
   },
   {

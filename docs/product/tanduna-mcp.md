@@ -59,7 +59,7 @@ The current inventory contains 47 tools. The rendered/Markdown reference derives
 | --- | --- |
 | `tanduna.projects.search` | Search projects visible to the actor. Empty query returns the visible discovery set. |
 | `tanduna.projects.get` | Read a visible project's saved campaign story, channels, members and connected repository; `repository.connectionId` is what tasks use as their repository. |
-| `tanduna.tasks.list` | List visible task summaries with optional bounded pages/filters; no-option calls retain the legacy complete list. |
+| `tanduna.tasks.list` | List visible task summaries in bounded pages (25 by default) with optional filters. |
 | `tanduna.tasks.get` | Read a scoped task and its complete current revision fields. |
 | `tanduna.tasks.get_requirements` | Read saved structured planning requirements and completeness. |
 | `tanduna.tasks.set_requirements` | Save planning requirements against the expected task revision, within existing draft guards. |
@@ -94,7 +94,7 @@ The current inventory contains 47 tools. The rendered/Markdown reference derives
 | `tanduna.task_plans.get_draft` | Read a maintainer's saved poll-bound plan and revision. |
 | `tanduna.task_plans.save_draft` | Save named waves, task assignments and dependencies against the expected draft revision. |
 | `tanduna.task_plans.submit_draft` | Freeze the exact saved revision with the person's agreement and queue textual review. Submission does not publish the tasks. |
-| `tanduna.task_plans.list_published` | Read a bounded page of published plans with their frozen waves and tasks. |
+| `tanduna.task_plans.list_published` | Read a bounded page of published plans, each with an outline of its frozen waves and tasks (task text via `tanduna.tasks.get`). |
 | `tanduna.task_publications.get` | Read a submitted plan's saved review status, findings and publication state. |
 | `tanduna.task_publications.review` | Start the textual review of a submitted plan, with the person's agreement; it does not vote, approve or publish. |
 | `tanduna.proposals.decide` | Record the maintainer's approval of one poll option, or a decline, with the person's agreement; approving a plan's linked option publishes it once its review passed. |
@@ -114,7 +114,7 @@ The adapter does not expose invitations, member-role administration, organizatio
 
 Start with `tanduna.projects.search`, then `tanduna.projects.get` for a real project slug and channel IDs. Read separate approved plans using `tanduna.task_plans.list_published`; a plan is not proof of executed work.
 
-For `tanduna.tasks.list`, prefer `limit:25`. Sending any paging/filter argument selects the bounded result: `tasks`, `totals`, `filteredCounts` and `page`. Limit is 1–100; the default paged limit is 25. Optional `query` searches text; `view` is `open` (default), `closed` or `all`; `status` must match the current tool enum; `available:true` narrows to available work. A call with only `projectSlug` preserves the legacy complete list, so do not assume every call is bounded.
+Every `tanduna.tasks.list` call returns one bounded page: `tasks`, `totals`, `filteredCounts` and `page`. Limit is 1–100; the default is 25. Optional `query` searches text; `view` is `open` (default), `closed` or `all`; `status` must match the current tool enum; `available:true` narrows to available work.
 
 Follow `page.nextCursor` or `page.previousCursor` as `cursor` with the same filters and limit. A stale, malformed or mismatched cursor may restart the list with `page.reset:true`; deduplicate stable task IDs. Cursors are not authorization. Read `tasks.get` and `tasks.brief` before agreeing to `tasks.claim`. Claiming coordinates work and does not execute or accept it; use `tasks.release` when stopping and read back after an uncertain release.
 

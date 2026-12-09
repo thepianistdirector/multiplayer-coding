@@ -59,7 +59,7 @@ for (const backend of ['file', 'PostgreSQL'] as const) describe.skipIf(backend =
     expect((await call('tanduna.needs.publish', { projectSlug: 'mcp-quality', requestKey: 'member-original-key', content }, 'member')).structuredContent).toMatchObject({ error: { code: 'FORBIDDEN' } });
     expect((await call('tanduna.needs.publish', { projectSlug: 'mcp-quality', requestKey: 'invalid-target-key', content: { ...content, destination: { kind: 'TASK', id: 'missing' } } })).isError).toBe(true);
   });
-  it('pages all tasks exactly once, preserves legacy list, filters and rejects invalid bounds', async () => {
+  it('pages all tasks exactly once, bounds a bare call, filters and rejects invalid bounds', async () => {
     const project = await app.getPublicProject('mcp-quality', 'owner');
     const fields = { title: 'MCP task', goal: 'Complete a bounded task', body: 'Saved planning text', acceptanceCriteria: ['A verified result'], repositoryId: null, baseSha: null, allowedPaths: ['src/a.ts'], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none' as const, secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null };
     for (let i=0; i<31; i++) await app.createTask('owner', project.id, { ...fields, title: `MCP task ${i}` });
@@ -73,7 +73,9 @@ for (const backend of ['file', 'PostgreSQL'] as const) describe.skipIf(backend =
       cursor = (r.structuredContent!.page as { nextCursor: string | null }).nextCursor ?? undefined;
     } while(cursor);
     expect(seen.size).toBe(31);
-    expect(((await call('tanduna.tasks.list', { projectSlug: 'mcp-quality' })).structuredContent!.tasks as unknown[]).length).toBe(31);
+    const bare = (await call('tanduna.tasks.list', { projectSlug: 'mcp-quality' })).structuredContent!;
+    expect((bare.tasks as unknown[]).length).toBe(25);
+    expect(bare.page).toMatchObject({ size: 25, total: 31, nextCursor: expect.any(String) });
     expect(((await call('tanduna.tasks.list', { projectSlug: 'mcp-quality', limit: 7, query: 'task 30' })).structuredContent!.tasks as unknown[]).length).toBe(1);
     expect((await call('tanduna.tasks.list', { projectSlug: 'mcp-quality', limit: 101 })).structuredContent).toMatchObject({ error: { code: 'INVALID_INPUT' } });
   });
