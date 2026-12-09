@@ -393,6 +393,9 @@ function checkRunBody(input: WriteGitHubCheckRunInput): Record<string, unknown> 
     name: input.name,
     status: input.status,
     ...(input.conclusion === null ? {} : { conclusion: input.conclusion }),
+    // Every completed write states its own time: an update of an already completed run would otherwise
+    // keep the earlier completion time, and the Record compares this time with the merge.
+    ...(input.status === 'completed' ? { completed_at: new Date().toISOString() } : {}),
     ...(input.detailsUrl === null ? {} : { details_url: input.detailsUrl }),
     ...(input.externalId === null ? {} : { external_id: input.externalId }),
     output: {

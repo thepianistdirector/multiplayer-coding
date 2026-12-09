@@ -234,6 +234,9 @@ describe('live pull request gate', () => {
       output: { title: 'Waiting for CI', summary: 's', text: 't' },
     });
     expect(JSON.parse(writes[1]!.body!)).toMatchObject({ status: 'completed', conclusion: 'failure' });
+    // An update of a completed run carries its own completion time, so it never inherits an older one.
+    expect(Date.parse(JSON.parse(writes[1]!.body!).completed_at)).toBeGreaterThan(Date.now() - 60_000);
+    expect(JSON.parse(writes[0]!.body!)).not.toHaveProperty('completed_at');
     expect(JSON.parse(writes[1]!.body!)).not.toHaveProperty('head_sha');
   });
 
