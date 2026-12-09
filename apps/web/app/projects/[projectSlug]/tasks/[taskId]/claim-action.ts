@@ -65,16 +65,19 @@ export async function publicReleaseAction(_state: TaskActionState, formData: For
   if (!user) redirect(authReturnEntry('/auth/sign-in', questPath));
   const app = await getApp();
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(slug, taskId, user.id));
-  if (task.status === 'CLAIMED' && task.claim?.userId === user.id) {
-    try {
-      await app.releaseTaskClaim(user.id, task.id);
-    } catch (error) {
-      if (!isDomainError(error) || error.code !== 'INVALID_STATE') throwNotFoundOnAuthError(error);
-      return {
-        status: 'error',
-        message: 'An agent run for this quest is still active. Stop it in the workspace, then release the quest.',
-      };
-    }
+  let released: boolean;
+  try {
+    // The holder check and the release happen together on the server: a claim someone else
+    // made in between is never released, and a second press is a no-op.
+    released = await app.releaseOwnTaskClaim(user.id, task.id);
+  } catch (error) {
+    if (!isDomainError(error) || error.code !== 'INVALID_STATE') throwNotFoundOnAuthError(error);
+    return {
+      status: 'error',
+      message: 'An agent run for this quest is still active. Stop it in the workspace, then release the quest.',
+    };
+  }
+  if (released) {
     await saveApp(app);
     revalidatePath(`/p/${project.slug}/tasks/${task.id}`);
     revalidatePath(`/projects/${project.slug}`);

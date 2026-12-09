@@ -859,6 +859,20 @@ export async function releaseTaskClaim(
   });
 }
 
+export async function releaseOwnTaskClaim(ctx: PgContext, userId: string, taskId: string): Promise<boolean> {
+  return withActor(ctx.pool, userId, async (tx) => {
+    // The row lock holds from this check through the guarded release, so a claim made in between waits.
+    const task = await lockTask(tx, taskId);
+    if (task.status !== 'CLAIMED' || task.claim?.userId !== userId) return false;
+    try {
+      await tx.query('SELECT release_task_claim_guarded($1)', [taskId]);
+    } catch (error) {
+      throwTaskClaimError(error);
+    }
+    return true;
+  });
+}
+
 export async function setTaskModelRequirement(
   ctx: PgContext,
   userId: string,

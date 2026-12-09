@@ -1416,6 +1416,14 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return canRead ? task : { id: task.id, status: task.status, claim: null, released: true };
   }
 
+  async releaseOwnTaskClaim(userId: string, taskId: string): Promise<boolean> {
+    const task = this.db.tasks.find((item) => item.id === taskId);
+    if (!task || task.status !== 'CLAIMED' || task.claim?.userId !== userId) return false;
+    // No await runs between this check and the release's write, so nothing can claim in between.
+    await this.releaseTaskClaim(userId, taskId);
+    return true;
+  }
+
   async setTaskModelRequirement(userId: string, taskId: string, requirement: TaskModelRequirement | null, expectedRequirement?: TaskModelRequirement | null): Promise<Task> {
     return withTaskPublicationWrite(this, async () => {
       const task = this.db.tasks.find((item) => item.id === taskId);

@@ -266,6 +266,29 @@ describe('task claims and model requirements', () => {
     expect(await savedTask()).toEqual(original);
   });
 
+  it('releases only the caller’s own plain claim, once, with the holder checked in the same step', async () => {
+    await app.claimTask('usr_alice', task.id, null);
+    expect(await app.releaseOwnTaskClaim('usr_owner', task.id)).toBe(false);
+    expect((await savedTask()).claim?.userId).toBe('usr_alice');
+    expect(await app.releaseOwnTaskClaim('usr_alice', task.id)).toBe(true);
+    const released = await savedTask();
+    expect(released.claim).toBeNull();
+    expect(released.status).not.toBe('CLAIMED');
+    expect(await app.releaseOwnTaskClaim('usr_alice', task.id)).toBe(false);
+    await app.claimTask('usr_bob', task.id, null);
+    // A stale second press by the earlier holder leaves the new claim alone.
+    expect(await app.releaseOwnTaskClaim('usr_alice', task.id)).toBe(false);
+    expect((await savedTask()).claim?.userId).toBe('usr_bob');
+  });
+
+  it('refuses the caller’s own release during a real running execution', async () => {
+    const accepted = await acceptExecution();
+    await app.claimLease(accepted.run.runnerId, accepted.token, accepted.manifest.digest);
+    await app.markRunRunning(accepted.run.id, accepted.token);
+    await expect(app.releaseOwnTaskClaim('usr_alice', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    expect((await savedTask()).claim?.userId).toBe('usr_alice');
+  });
+
   it('blocks every non-terminal run even when its lease is already revoked', async () => {
     const accepted = await acceptExecution();
     await disableLease(accepted.lease.id, 'revoked');

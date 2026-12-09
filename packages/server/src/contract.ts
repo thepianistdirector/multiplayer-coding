@@ -428,6 +428,11 @@ export interface AppContract {
   closeQuest(actorId: string, projectSlug: string, input: CloseQuestInput): Promise<Task>;
   claimTask(userId: string, taskId: string, note?: string | null): Promise<Task>;
   releaseTaskClaim(userId: string, taskId: string): Promise<Task | TaskReleaseReceipt>;
+  /**
+   * Releases the caller's own plain claim, checking the holder and the release in one step.
+   * Resolves false, changing nothing, when the caller holds no plain claim on the task.
+   */
+  releaseOwnTaskClaim(userId: string, taskId: string): Promise<boolean>;
   setTaskModelRequirement(
     userId: string,
     taskId: string,
