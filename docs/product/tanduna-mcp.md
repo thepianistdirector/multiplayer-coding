@@ -62,7 +62,7 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.tasks.list` | List visible task summaries in bounded pages (25 by default) with optional filters. |
 | `tanduna.tasks.get` | Read a scoped task and its complete current revision fields. |
 | `tanduna.tasks.get_requirements` | Read saved structured planning requirements and completeness. |
-| `tanduna.tasks.set_requirements` | Save planning requirements against the expected task revision, within existing draft guards. |
+| `tanduna.tasks.set_requirements` | Save planning requirements against the expected task revision, within existing draft guards. An optional `expectedModelRequirement` refuses the save if the permitted models changed since the read. |
 | `tanduna.tasks.set_model_requirement` | Set permitted model metadata against the exact observed previous requirement; this is not model attestation. |
 | `tanduna.tasks.brief` | Return the exact saved Markdown work brief. |
 | `tanduna.proposals.list` | List proposal summaries and poll states. |

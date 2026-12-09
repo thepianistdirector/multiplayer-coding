@@ -45,7 +45,8 @@ export async function saveRequirementsAction(
   });
   if (!built.ok) return { status: 'rejected', message: built.message, ...(built.field ? { field: built.field } : {}) };
   try {
-    await app.setTaskPlanningRequirements(user.id, task.id, built.requirements, built.expectedRevision);
+    // The models the form showed must still be the saved ones when the server writes.
+    await app.setTaskPlanningRequirements(user.id, task.id, built.requirements, built.expectedRevision, task.modelRequirement ?? null);
   } catch (error) {
     if (!isDomainError(error)) throw error;
     const argument = error.details.argument;

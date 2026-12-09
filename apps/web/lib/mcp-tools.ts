@@ -580,17 +580,23 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.set_requirements',
       title: 'Save task planning requirements',
-      description: 'Replace or clear planning requirements for an editable maintainer draft without claim, frozen publication or execution history. expectedRevision is mandatory; read again after a conflict. Incomplete drafts save with specific feedback. The host supplies source observations; callers cannot submit them. This does not attest a model, execute work or approve publication.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), taskId: stringSchema('Task ID.', 300), expectedRevision: revisionSchema, requirements: taskPlanningRequirementsSchema }, ['projectSlug', 'taskId', 'expectedRevision', 'requirements']),
+      description: 'Replace or clear planning requirements for an editable maintainer draft without claim, frozen publication or execution history. expectedRevision is mandatory; read again after a conflict. Pass expectedModelRequirement (task.modelRequirement from the same read, including null) to refuse the save if the permitted models changed meanwhile. Incomplete drafts save with specific feedback. The host supplies source observations; callers cannot submit them. This does not attest a model, execute work or approve publication.',
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), taskId: stringSchema('Task ID.', 300), expectedRevision: revisionSchema, requirements: taskPlanningRequirementsSchema, expectedModelRequirement: taskModelRequirementSchema }, ['projectSlug', 'taskId', 'expectedRevision', 'requirements']),
       annotations: writeAnnotations({ destructive: true }),
     },
     mutates: true,
     async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'expectedRevision', 'requirements']);
+      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'expectedRevision', 'requirements', 'expectedModelRequirement']);
       const expectedRevision = positiveRevision(input.expectedRevision, 'expectedRevision');
       const requirements = parseTaskPlanningRequirements(input.requirements);
+      let expectedModelRequirement;
+      try {
+        expectedModelRequirement = 'expectedModelRequirement' in input ? parseMcpTaskModelRequirement(input.expectedModelRequirement) : undefined;
+      } catch (error) {
+        throw new ToolInputError((error as Error).message);
+      }
       const scoped = await app.getScopedTask(text(input.projectSlug, 'projectSlug', 200), text(input.taskId, 'taskId', 300), actorId);
-      await app.setTaskPlanningRequirements(actorId, scoped.task.id, requirements, expectedRevision);
+      await app.setTaskPlanningRequirements(actorId, scoped.task.id, requirements, expectedRevision, expectedModelRequirement);
       return app.getTaskPlanningRequirements(actorId, scoped.task.id);
     },
   },

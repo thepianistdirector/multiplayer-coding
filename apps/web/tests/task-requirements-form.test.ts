@@ -214,7 +214,7 @@ describe('saving planning requirements', () => {
 
   it('saves through the server path with the read revision, persists, then returns to the quest', async () => {
     await expect(saveRequirementsAction(idle, formData(initial()))).rejects.toThrow('/p/tanduna/tasks/tsk_1?notice=requirements-saved');
-    expect(mocks.setTaskPlanningRequirements).toHaveBeenCalledWith('owner', 'tsk_1', saved, 3);
+    expect(mocks.setTaskPlanningRequirements).toHaveBeenCalledWith('owner', 'tsk_1', saved, 3, modelRequirement);
     expect(mocks.persist).toHaveBeenCalledOnce();
     expect(mocks.persist.mock.invocationCallOrder[0]).toBeLessThan(mocks.revalidate.mock.invocationCallOrder[0]!);
   });

@@ -3,7 +3,8 @@ import { planningConnectionIdentity } from '../task-planning-source-observer.js'
 import { canonicalize } from '@multiplayer/domain';
 import { planningError } from '../planning-errors.js';
 import { createId } from '../ids.js';
-import type { Task } from '../models.js';
+import type { Task, TaskModelRequirement } from '../models.js';
+import { requireCurrentTaskModelRequirement } from '../task-claims.js';
 import {
   parseTaskPlanningRequirements,
   parseTaskPlanningSourceEvidence,
@@ -38,6 +39,7 @@ export async function setTaskPlanningRequirements(
   taskId: string,
   supplied: TaskPlanningRequirements | null,
   expectedRevision: number,
+  expectedModelRequirement?: TaskModelRequirement | null,
 ): Promise<Task> {
   const requirements = parseTaskPlanningRequirements(supplied);
   const initial = await getTaskPlanningRequirements(ctx, actorId, taskId);
@@ -66,6 +68,7 @@ export async function setTaskPlanningRequirements(
   return withActor(ctx.pool, actorId, async (tx) => {
     const task = await load(tx, actorId, taskId, true);
     requirePlanningRevision(task, expectedRevision);
+    requireCurrentTaskModelRequirement(task.modelRequirement ?? null, expectedModelRequirement);
     requireNotSuperseded(task);
     await requireEditableTaskPublication(tx, taskId);
     const eligibility = await tx.query<{ eligible: boolean }>(

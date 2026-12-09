@@ -6,7 +6,8 @@ export const PLANNING_CONNECTION_MISMATCH =
 import { canonicalize } from '@multiplayer/domain';
 import { planningError } from './planning-errors.js';
 import type { MultiplayerApp } from './app.js';
-import type { Task } from './models.js';
+import type { Task, TaskModelRequirement } from './models.js';
+import { requireCurrentTaskModelRequirement } from './task-claims.js';
 import { createId } from './ids.js';
 import {
   parseTaskPlanningRequirements,
@@ -65,6 +66,7 @@ export async function setTaskPlanningRequirements(
   taskId: string,
   supplied: TaskPlanningRequirements | null,
   expectedRevision: number,
+  expectedModelRequirement?: TaskModelRequirement | null,
 ): Promise<Task> {
   const requirements = parseTaskPlanningRequirements(supplied);
   const initial = await getTaskPlanningRequirements(app, actorId, taskId);
@@ -99,6 +101,7 @@ export async function setTaskPlanningRequirements(
       'task.create',
     );
     requirePlanningRevision(task, expectedRevision);
+    requireCurrentTaskModelRequirement(task.modelRequirement ?? null, expectedModelRequirement);
     requireNotSuperseded(task);
     requireEditableTaskPublication(app.db, taskId);
     if (
