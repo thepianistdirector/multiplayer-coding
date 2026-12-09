@@ -61,3 +61,14 @@ Last updated: 2026-12-09 (night). Resolved 2026-12-09: the production Gauntlet i
 - **Note:** #141 added Settings → Profile → GitHub account → "Link GitHub account". Captures on the box show the section, but the box cannot run GitHub's authorization, and production pages need a sign-in, so the live button and its return were not exercised end to end.
 - **Action:** paste this into the Claude with access to your Chrome: "Open https://tanduna.com/app/settings/profile while signed in. In the GitHub account section, if it says Linked as @<login>, report the login and stop. If it says GitHub linking is not configured on this server, report that text and stop. Otherwise click Link GitHub account, approve the Tanduna authorization on GitHub, and report the text the section shows when you are back (expected: Linked as @<your login> and 'GitHub account linked.'), with a screenshot."
 
+
+### 11. Check the category setter through MCP once
+- **Note:** #163 shipped on 2026-12-09 (Worker 9d093fb7). It adds `tanduna.projects.set_category` and a Category form at `/p/<slug>/details`.
+  - Migration 0074 was checked in production as the owner inside a rolled-back transaction: a set works, a stale expected value conflicts, and nothing was kept.
+  - The agent's MCP client loaded its tool list before the deploy, so the authenticated MCP call was not exercised.
+- **Action:** paste this into a Claude session connected to Tanduna's MCP: "Read tanduna.projects.get for projectSlug tanduna. If project.category is not exactly `tools`, report it and stop. Call tanduna.projects.set_category with expectedCategory `tools` and category `developer tools`; on CONFLICT, report it and stop. Read the project again and report its category. Then call set_category with expectedCategory `developer tools` and category `tools`, and read again (expected: `tools`). Finally repeat that last call unchanged and report the result (expected: CONFLICT)."
+
+### 12. Choose categories for your 22 projects
+- **Note:** every production project was saved with the fallback category `tools`. Explore labels each card "Open source · tools", and card art leans toward the workshop picture. Since #163 an owner can change it at `/p/<slug>/details` or with `tanduna.projects.set_category`.
+- **Why the owner:** they are your projects' public labels. Design review #162 asked for bulk recategorization to be a separate, owner-approved data change.
+- **Action:** say "set them" (an agent proposes one category per project, such as games, science, climate or developer tools, applies them with compare-and-swap, and lists each change in the morning summary), or set them yourself.
