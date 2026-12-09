@@ -355,7 +355,7 @@ export function DiscoveryCampaigns({
               name="q"
               type="search"
               defaultValue={filters.q}
-              placeholder="Search names, taglines, or slugs"
+              placeholder="Name, tagline or slug"
               autoComplete="off"
               className="td-input"
             />
