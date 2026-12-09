@@ -145,9 +145,12 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
                     ? plural(task.acceptanceCriteria.length, 'criterion', 'criteria')
                     : 'No acceptance criteria'}
                 </span>
+                {/* JSX leaves no space between facts; <wbr /> gives each boundary a line-break opportunity. */}
+                <wbr />
                 <span className="whitespace-nowrap">
                   {task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual proof'}
                 </span>
+                <wbr />
                 {task.allowedPaths.some((path) => path !== '**') ? (
                   <span>
                     <code className="td-row-fence">{task.allowedPaths.filter((path) => path !== '**')[0]}</code>
