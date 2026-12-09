@@ -204,8 +204,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
               questRecord.recordedAt,
             ],
           );
-          // The Record closes its quest (TD-306), in the same transaction; a replay finds it DONE already.
-          await tx.query('SELECT public.complete_recorded_quest($1)', [questRecord.id]);
+          // The insert's trigger (0072) closes the quest in this transaction; a replay inserts nothing.
         }
         return true;
       }),

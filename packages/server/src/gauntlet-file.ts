@@ -14,10 +14,8 @@ import {
 } from './gauntlet.js';
 import { now } from './ids.js';
 import { publicationEntry } from './task-publications.js';
-
-/** Statuses a Record moves to DONE: every open one (0072). */
-const QUEST_DONE_FROM = new Set(['BACKLOG', 'READY', 'CLAIMED', 'IN_PROGRESS', 'IN_REVIEW', 'BLOCKED']);
 import { requireNotSuperseded } from './task-supersession.js';
+import { QUEST_DONE_FROM } from './models.js';
 
 /**
  * The file fixture runs in one process, so leases live in memory beside the database and are not

@@ -1085,6 +1085,9 @@ export type PersistedDatabase = Omit<
   githubRepositoryCandidates: PersistedGitHubRepositoryCandidate[];
 };
 
+/** Open statuses a quest's Record moves to DONE (TD-306, migration 0072). */
+export const QUEST_DONE_FROM: ReadonlySet<string> = new Set(['BACKLOG', 'READY', 'CLAIMED', 'IN_PROGRESS', 'IN_REVIEW', 'BLOCKED']);
+
 export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDatabase {
   const base = emptyDatabase();
   const proposals = (partial.proposals ?? base.proposals).map(hydrateProposal);
@@ -1154,6 +1157,11 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     })),
     tasks: (partial.tasks ?? base.tasks).map((task) => ({
       ...task,
+      // A Record saved before merged quests closed (TD-306) closes its quest on load, like migration 0072.
+      status:
+        !task.supersession && QUEST_DONE_FROM.has(task.status) && (partial.questRecords ?? []).some((row) => row.taskId === task.id && row.projectId === task.projectId)
+          ? ('DONE' as const)
+          : task.status,
       claim: task.claim ?? null,
       modelRequirement: task.modelRequirement ?? null,
       supersession: task.supersession ?? null,
