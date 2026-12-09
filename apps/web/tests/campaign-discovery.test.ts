@@ -286,5 +286,11 @@ describe('campaign discovery helpers', () => {
       'Build a village together. See the plan and npm start.',
     );
     expect(firstStoryParagraph('1. First step\n2. snake_case_name stays', 'F')).toBe('First step snake_case_name stays');
+    expect(firstStoryParagraph('An _important_ word and __strong__ text.', 'F')).toBe('An important word and strong text.');
+    expect(firstStoryParagraph('See https://example.org/api__v2__docs and `__init__`.', 'F')).toBe('See https://example.org/api__v2__docs and __init__.');
+    expect(firstStoryParagraph('Read the [guide](https://example.org/wiki/Guide_(v2)) first.', 'F')).toBe('Read the guide first.');
+    expect(firstStoryParagraph('![Banner](https://example.org/banner.png)\n\nThe real story.', 'F')).toBe('The real story.');
+    expect(firstStoryParagraph('![Banner](https://example.org/banner.png)', 'Fallback')).toBe('Fallback');
+    expect(firstStoryParagraph('Use 2 * 3 * 4 here.', 'F')).toBe('Use 2 * 3 * 4 here.');
   });
 });

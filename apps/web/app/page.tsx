@@ -36,7 +36,10 @@ export default async function LandingPage() {
   // project's rows are still checked against that project before they are kept,
   // and the result keeps the featured order, so no entry can carry another
   // project's tasks, polls or links.
-  const [loaded, quests] = await Promise.all([loadFeaturedCampaigns(app, featured.projects), countOpenQuests(app)]);
+  const [loaded, quests] = await Promise.all([
+    loadFeaturedCampaigns(app, featured.projects),
+    publicProjects.length > 0 ? countOpenQuests(app) : Promise.resolve({ total: 0, capped: false }),
+  ]);
   const campaigns = loaded.map((entry) => toCampaign(entry, featured.state));
   const presentation = await choosePresentation(app, loaded);
 

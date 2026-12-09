@@ -101,7 +101,7 @@ export function LandingPresentation({
                 <span>on every quest pull request, before a maintainer spends a minute on it.</span>
               </li>
             </ul>
-            {campaigns.length > 0 ? (
+            {totals.projects > 0 ? (
               <p className={styles.heroFacts}>
                 <span>{plural(totals.projects, 'public project')}</span>
                 {totals.quests ? <span>{totals.quests}</span> : null}

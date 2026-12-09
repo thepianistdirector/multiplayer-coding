@@ -88,11 +88,14 @@ describe('landing copy and audiences', () => {
         campaigns: [],
         state: 'preparing',
         presentation: null,
-        totals: { projects: 3, quests: null },
+        totals: { projects: 3, quests: '42 open quests' },
       }),
     );
     expect(html).not.toContain('first public roadmap');
     expect(html).toContain('Your roadmap could be next.');
+    // Site-wide counts show even when no featured project is public.
+    expect(html).toContain('3 public projects');
+    expect(html).toContain('42 open quests');
   });
 
   it('names the featured project’s quest by the project’s state, never as open', () => {
