@@ -29,14 +29,14 @@ function line(overrides: Partial<GauntletInput>, label: string, questUrl: string
 describe('Gauntlet failure texts name the fix (TD-305)', () => {
   const cases: Array<[string, Partial<GauntletInput>, string, string[]]> = [
     ['no quest named', { link: { kind: 'none' } }, 'Quest link', ['quest/<quest ID>', '"Quest: <quest link>"', 'https://tanduna.com/quests']],
-    ['two quests named', { link: { kind: 'conflict', taskIds: [TASK, 'tsk_other1'] } }, 'Quest link', ['same quest']],
+    ['two quests named', { link: { kind: 'conflict', taskIds: [TASK, 'tsk_other1'] } }, 'Quest link', ['exactly one quest ID', 'every "Quest:" line']],
     ['unknown quest', { quest: null }, 'Quest link', ['quest ID', 'https://tanduna.com/quests']],
-    ['another repository', { sameRepository: false }, 'Quest link', ['repository named in the quest']],
+    ['another repository, or none', { sameRepository: false }, 'Quest link', ['repository named in the quest', 'If the brief names none, ask a maintainer']],
     ['closed quest', { quest: { ...input().quest!, open: false } }, 'Quest link', ['open quest', 'https://tanduna.com/quests']],
     ['unpublished quest', { quest: { ...input().quest!, published: false } }, 'Quest link', ['publishes']],
     ['nobody holds the claim', { claim: null }, 'Claim', ['Claim the quest', QUEST_URL]],
-    ['holder has no linked account', { claim: { holderProviderUserId: null, holderName: 'Ada' } }, 'Claim', ['https://tanduna.com/app/settings/profile']],
-    ['someone else holds the claim', { authorProviderUserId: '7' }, 'Claim', ["Ada's linked GitHub account", 'release the claim']],
+    ['holder has no linked account', { claim: { holderProviderUserId: null, holderName: 'Ada' } }, 'Claim', ['the GitHub account that opened this pull request', 'https://tanduna.com/app/settings/profile', 'new pull request']],
+    ['someone else holds the claim', { authorProviderUserId: '7' }, 'Claim', ["the claim holder's linked GitHub account", 'release the claim']],
     ['paths outside the fence', { files: [{ path: 'docs/a.md', additions: 1, deletions: 0 }, { path: 'src/secret/k.ts', additions: 1, deletions: 0 }] }, 'Fence', ['Revert the changes to the 2 paths listed below', QUEST_URL]],
     ['file list truncated', { filesTruncated: true }, 'Fence', ['Split the pull request']],
     ['CI fails', { ciChecks: [{ name: 'lint', state: 'failure' }, { name: 'test', state: 'success' }] }, 'CI', ['Fix the failing check listed below']],
@@ -78,6 +78,44 @@ describe('Gauntlet failure texts name the fix (TD-305)', () => {
     const text = line({ claim: { holderProviderUserId: null, holderName: 'Ada' } }, 'Claim', null);
     expect(text).toContain('Profile settings (/app/settings/profile on Tanduna)');
     expect(line({ link: { kind: 'none' } }, 'Quest link', null)).toContain('/quests on Tanduna');
+  });
+
+  it('names every out-of-fence path even when only the first ten are listed', () => {
+    const files = Array.from({ length: 11 }, (_, n) => ({ path: `docs/${n}.md`, additions: 1, deletions: 0 }));
+    const text = line({ files }, 'Fence');
+    expect(text).toContain('every change outside the fence: 11 paths, the first 10 listed below');
+  });
+
+  it('is not fooled by a holder name or a budget reason that repeats the fixed wording', () => {
+    const tricky = 'Ada has not linked a GitHub account on Tanduna.';
+    const wrongAuthor = line({ claim: { holderProviderUserId: '42', holderName: tricky }, authorProviderUserId: '7' }, 'Claim');
+    expect(wrongAuthor).toContain("Open the pull request from the claim holder's linked GitHub account");
+    expect(wrongAuthor).not.toContain('Profile settings');
+
+    const settings = { sizeClass: 'S' as const, maxChangedLines: 500, budgetReason: 'Too many files changed. Size justification: present' };
+    const size = line({ quest: { ...input().quest!, settings }, files: [{ path: 'src/a.ts', additions: 700, deletions: 0 }] }, 'Size');
+    expect(size).toContain('cut about 200 lines');
+    expect(size).toContain('explain the size under a "## Size justification" heading');
+  });
+
+  it('shows names and reasons as literal text, never as Markdown', () => {
+    const text = line({ claim: { holderProviderUserId: '42', holderName: '[click](https://evil.example) **x**\n# h' }, authorProviderUserId: '7' }, 'Claim');
+    expect(text).toContain('\\[click\\](https://evil.example) \\*\\*x\\*\\* \\# h');
+    expect(text).not.toContain('evil.example)**');
+    const fix = text.slice(text.indexOf('**Fix:**'));
+    expect(fix).not.toContain('evil');
+  });
+
+  it("stays under GitHub's summary limit with a huge holder name, keeping every fix", () => {
+    const holderName = 'A'.repeat(33_000);
+    const ciChecks = Array.from({ length: 40 }, (_, n) => ({ name: `ci-${'c'.repeat(4000)}${n}`, state: 'failure' as const }));
+    const files = Array.from({ length: 40 }, (_, n) => ({ path: `docs/${'y'.repeat(4000)}${n}.md`, additions: 1, deletions: 0 }));
+    const verdict = evaluateGauntlet(input({ claim: { holderProviderUserId: '42', holderName }, authorProviderUserId: '7', files, ciChecks }));
+    const output = gauntletCheckOutput(verdict, QUEST_URL);
+    expect(output.summary.length).toBeLessThanOrEqual(GITHUB_SUMMARY_LIMIT);
+    const failing = output.summary.split('\n').filter((text) => text.includes(': FAIL.**'));
+    expect(failing).toHaveLength(3);
+    for (const text of failing) expect(text).toContain('**Fix:**');
   });
 
   it("stays under GitHub's summary limit with the longest details", () => {
