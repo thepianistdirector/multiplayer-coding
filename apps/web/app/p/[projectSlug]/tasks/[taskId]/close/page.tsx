@@ -43,7 +43,12 @@ export default async function CloseQuestPage({ params }: { params: Promise<{ pro
           <li>It never counts as done or shows on anyone&apos;s Record.</li>
         </ul>
         <p className="td-hint mt-3">
-          Moving the work into a newer plan instead? Use <code>tanduna.tasks.supersede</code> through MCP.
+          Moving the work into a newer plan instead?{' '}
+          {summary.publication?.state === 'LEGACY_UNREVIEWED' && project.visibility === 'PUBLIC' ? (
+            <Link className="td-link" href={`${taskPath}/supersede`}>Mark it superseded</Link>
+          ) : (
+            <>Use <code>tanduna.tasks.supersede</code> through MCP.</>
+          )}
         </p>
         <TaskCloseForm action={closeQuestAction} slug={project.slug} taskId={task.id} expected={closeExpectedFields(task)} />
       </>
