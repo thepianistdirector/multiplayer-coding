@@ -153,4 +153,28 @@ describe('withdrawing a plan submission that cannot publish', () => {
     await expect(ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'SUBMITTED', publication_id = $2, proposal_id = $3 WHERE task_id = $1", [draft.id, publication.id, publication.proposalId])).rejects.toMatchObject({ code: '22023' });
     await expect(withActor(pg.pool, 'owner', (tx) => tx.query('SELECT * FROM withdraw_task_publication_guarded($1, $2, $3)', [other.id, publication.id, 'Wrong project']))).rejects.toMatchObject({ code: 'P0002' });
   });
+
+  it.skipIf(process.env.TEST_PG !== '1')('makes a binding that overlaps a withdrawal wait for it and then refuses', async () => {
+    const { publication } = await submit('CHANGES_REQUESTED');
+    const late = await app.createTask('owner', project.id, { ...fields, title: 'Concurrent task' });
+    const withdrawal = await ownerTestPool()!.connect();
+    const binding = await ownerTestPool()!.connect();
+    try {
+      // The table owner stands in for the definer function: it holds the publication row lock while withdrawing.
+      await withdrawal.query('BEGIN');
+      await withdrawal.query("UPDATE task_publications SET status = 'WITHDRAWN', withdrawn = $2::jsonb WHERE id = $1", [publication.id, JSON.stringify({ by: 'owner', at: 1, reason: 'Concurrent' })]);
+      let settled = false;
+      const bind = binding.query("UPDATE task_publication_entries SET state = 'SUBMITTED', publication_id = $2, proposal_id = $3 WHERE task_id = $1", [late.id, publication.id, publication.proposalId])
+        .finally(() => { settled = true; });
+      bind.catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(settled).toBe(false);
+      await withdrawal.query('COMMIT');
+      await expect(bind).rejects.toMatchObject({ code: '22023' });
+    } finally {
+      await withdrawal.query('ROLLBACK').catch(() => undefined);
+      withdrawal.release();
+      binding.release();
+    }
+  });
 });

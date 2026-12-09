@@ -36,15 +36,20 @@ CREATE TRIGGER task_publication_withdrawal BEFORE INSERT OR UPDATE ON public.tas
 FOR EACH ROW EXECUTE FUNCTION public.guard_task_publication_withdrawal();
 
 -- Y1: entries bound to a withdrawn publication keep their identity, state, visibility and bindings,
--- and no entry can be bound to a withdrawn publication afterwards.
+-- and no entry can be bound to a withdrawn publication afterwards. The referenced publications are
+-- share-locked first, so a binding that overlaps a withdrawal waits for it and then sees WITHDRAWN, and a
+-- withdrawal that starts after the binding sees the extra entry. Definer so row security cannot skip the lock.
 CREATE FUNCTION public.guard_withdrawn_publication_entry() RETURNS trigger
-LANGUAGE plpgsql SECURITY INVOKER
+LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
 AS $$ BEGIN
   IF TG_OP = 'UPDATE' AND (NEW.task_id, NEW.project_id, NEW.state, NEW.poll_visible, NEW.publication_id, NEW.proposal_id)
        IS NOT DISTINCT FROM (OLD.task_id, OLD.project_id, OLD.state, OLD.poll_visible, OLD.publication_id, OLD.proposal_id) THEN
     RETURN NEW;
   END IF;
+  PERFORM 1 FROM public.task_publications
+    WHERE id = NEW.publication_id OR (TG_OP = 'UPDATE' AND id = OLD.publication_id)
+    ORDER BY id FOR SHARE;
   IF EXISTS (SELECT 1 FROM public.task_publications WHERE status = 'WITHDRAWN'
              AND (id = NEW.publication_id OR (TG_OP = 'UPDATE' AND id = OLD.publication_id))) THEN
     RAISE EXCEPTION 'Entries of a withdrawn task publication are final' USING ERRCODE = '22023';
