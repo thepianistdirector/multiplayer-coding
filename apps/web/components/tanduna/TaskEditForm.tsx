@@ -77,7 +77,7 @@ export function TaskEditForm({ action, slug, taskId, initialValues }: {
         {([
           { field: 'allowedPaths', label: 'Allowed paths', item: 'Allowed path' },
           { field: 'prohibitedPaths', label: 'Excluded paths', item: 'Excluded path' },
-          { field: 'requiredCommands', label: 'Validation commands', item: 'Validation command' },
+          { field: 'requiredCommands', label: 'Proof commands', item: 'Proof command' },
         ] as const).map(({ field, label, item }) => {
           const error = errors.find((entry) => entry.field === field)?.message;
           return <fieldset key={field} id={`task-edit-${field}`} tabIndex={-1} className="grid min-w-0 gap-3" aria-describedby={`task-edit-${field}-hint${error ? ` task-edit-${field}-error` : ''}`}>

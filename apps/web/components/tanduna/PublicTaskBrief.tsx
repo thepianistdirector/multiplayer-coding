@@ -231,7 +231,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           <section className={styles.group} aria-labelledby="task-title">
             <h2 id="task-title">Quest</h2>
             <dl className={styles.facts}>
-              <Fact label="Task ID">
+              <Fact label="Quest ID">
                 <code className={styles.mono}>{task.id}</code>
               </Fact>
               <Fact label="Wave" empty={!publication?.wave}>
@@ -280,7 +280,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
 
           <section className={styles.group} aria-labelledby="validation-title">
             <h2 id="validation-title">Validation</h2>
-            <h3>Required commands</h3>
+            <h3>Proof commands</h3>
             <CodeList values={fields.requiredCommands} ordered />
             <h3>Expected artifact</h3>
             <p className={styles.value} data-empty={fields.expectedArtifactType === null ? 'true' : undefined}>

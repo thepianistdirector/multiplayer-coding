@@ -36,7 +36,7 @@ export function TaskFilters({ base, filters }: { base: string; filters: SavedTas
               type="search"
               className="td-input min-w-0"
               defaultValue={filters.q}
-              placeholder="Title or task ID"
+              placeholder="Title or quest ID"
             />
           </div>
           <div className="td-field min-w-0">

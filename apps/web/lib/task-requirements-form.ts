@@ -15,7 +15,7 @@ export const REQUIREMENT_SKILLS_MAX = 8;
 /**
  * The web form for a draft quest's planning requirements. It writes the same object
  * `tanduna.tasks.set_requirements` writes. Fields the quest already saves (repository,
- * base commit, deliverable kind, validation commands, permitted models) come from the
+ * base commit, deliverable kind, proof commands, permitted models) come from the
  * saved quest, never from the form, so the plan always agrees with them.
  */
 export type RequirementsSkillValues = Record<keyof TaskPlanningSkill, string>;
@@ -313,7 +313,7 @@ const SKILL_LABELS: Record<string, string> = {
 const PATH_LABELS: [RegExp, (match: RegExpMatchArray) => string][] = [
   [/^repository\.baseBranch$/, () => 'Base branch'],
   [/^deliverable\.description$/, () => 'Deliverable'],
-  [/^verification\.automated\.notApplicableReason$/, () => 'Why automated checks do not apply'],
+  [/^verification\.automated\.notApplicableReason$/, () => 'Why no proof command applies'],
   [/^verification\.manual\.notApplicableReason$/, () => 'Why manual checks do not apply'],
   [/^verification\.manual\.steps(?:\[(\d+)\])?$/, (m) => (m[1] ? `Manual check ${Number(m[1]) + 1}` : 'Manual checks')],
   [/^verification\.manual\.evidence(?:\[(\d+)\])?$/, (m) => (m[1] ? `Evidence ${Number(m[1]) + 1}` : 'Evidence')],

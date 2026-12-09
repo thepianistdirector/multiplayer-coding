@@ -200,7 +200,7 @@ export function TaskPlanningRequirementsView({
         )}
       </Part>
 
-      <Part title="Automated checks">
+      <Part title="Proof commands">
         {verification ? (
           verification.automated.commands.length > 0 ? (
             <Ordered values={verification.automated.commands} mono empty="No commands saved." />
