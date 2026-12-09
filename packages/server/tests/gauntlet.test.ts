@@ -189,6 +189,27 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(gate.published[1]).toMatchObject({ existingCheckRunId: gate.published[0]!.checkRunId, status: 'completed', conclusion: 'success' });
   });
 
+  it('opens a new run when a passed pull request goes back to waiting for CI, since GitHub never reopens a completed run', async () => {
+    // Opened before the repository's CI registered any check: nothing to wait for, so it passes.
+    const early = pull({ checks: [] });
+    gate.putPullRequest(early);
+    expect((await deliver('pull_request', { ...pullEvent(early) })).gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published[0]).toMatchObject({ status: 'completed', conclusion: 'success', existingCheckRunId: null });
+
+    // One CI job finishes while another still runs: the verdict waits, on a new in-progress run readers can see.
+    gate.putPullRequest(pull({ checks: [{ name: 'lint', status: 'completed', conclusion: 'success' }, { name: 'test', status: 'in_progress', conclusion: null }] }));
+    const waiting = await deliver('check_run', { action: 'completed', check_run: { name: 'lint', head_sha: HEAD_A, pull_requests: [{ number: 7 }] } });
+    expect(waiting.gauntlet).toEqual([{ pullNumber: 7, status: 'PENDING', publishState: 'PUBLISHED' }]);
+    expect(gate.published[1]).toMatchObject({ existingCheckRunId: null, status: 'in_progress', conclusion: null });
+    expect(gate.published[1]!.checkRunId).not.toBe(gate.published[0]!.checkRunId);
+
+    // The suite finishes: the new run completes in place.
+    gate.putPullRequest(pull({ checks: [{ name: 'lint', status: 'completed', conclusion: 'success' }, { name: 'test', status: 'completed', conclusion: 'success' }] }));
+    const done = await deliver('check_run', { action: 'completed', check_run: { name: 'test', head_sha: HEAD_A, pull_requests: [{ number: 7 }] } });
+    expect(done.gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
+    expect(gate.published[2]).toMatchObject({ existingCheckRunId: gate.published[1]!.checkRunId, status: 'completed', conclusion: 'success' });
+  });
+
   it('keeps a verdict pending when GitHub refuses the check run and reconciles it later', async () => {
     const facts = pull();
     gate.putPullRequest(facts);

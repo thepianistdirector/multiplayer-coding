@@ -456,8 +456,11 @@ export async function evaluateGauntletPull(
   const existingCheckRunId = rerun ? (lostRerunWrite ? latest : null) : (latest ?? stored);
   // A re-run always writes: the maintainer asked GitHub for a new run and must see one.
   // The run's details link names the quest, so a pull request that now names another quest is a new write.
+  // GitHub never reopens a completed run: when a verdict goes back to waiting (the CI started after a pass or a
+  // bounce), only a new in-progress run shows it. Until then readers would keep seeing the old conclusion.
+  const reopens = verdict.status === 'PENDING' && existingCheckRunId !== null && facts.ownCheckRun?.id === existingCheckRunId && facts.ownCheckRun.status === 'completed';
   const unchanged =
-    !rerun && !drifted && sameVerdict(record, verdict, facts.headSha) && record.taskId === (quest?.taskId ?? null) && record.publishState === 'PUBLISHED';
+    !rerun && !drifted && !reopens && sameVerdict(record, verdict, facts.headSha) && record.taskId === (quest?.taskId ?? null) && record.publishState === 'PUBLISHED';
   const createsRerun = rerun && existingCheckRunId === null;
   const next: GauntletPullRecord = {
     ...record,
@@ -506,7 +509,7 @@ export async function evaluateGauntletPull(
     gate,
     owner,
     next,
-    existingCheckRunId,
+    reopens ? null : existingCheckRunId,
     quest ? `${appUrl.replace(/\/$/, '')}/projects/${quest.projectSlug}/tasks/${quest.taskId}` : null,
     verdict,
     clearRerunUpTo,
