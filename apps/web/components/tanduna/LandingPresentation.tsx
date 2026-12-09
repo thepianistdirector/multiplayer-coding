@@ -44,7 +44,8 @@ export function LandingPresentation({
   campaigns: LandingCampaign[];
   state: LandingState;
   presentation: Presentation | null;
-  totals: { projects: number; tasks: number; decisions: number };
+  /** Site-wide public counts, not only the featured projects. */
+  totals: { projects: number; quests: string | null };
 }) {
   const [lead, ...rest] = campaigns;
   const liveQuest = lead?.nextTasks[0] ?? null;
@@ -102,9 +103,8 @@ export function LandingPresentation({
             </ul>
             {campaigns.length > 0 ? (
               <p className={styles.heroFacts}>
-                <span>{plural(campaigns.length, 'project')}</span>
-                {totals.tasks > 0 ? <span>{plural(totals.tasks, 'open quest')}</span> : null}
-                {totals.decisions > 0 ? <span>{plural(totals.decisions, 'open decision')}</span> : null}
+                <span>{plural(totals.projects, 'public project')}</span>
+                {totals.quests ? <span>{totals.quests}</span> : null}
               </p>
             ) : null}
           </div>

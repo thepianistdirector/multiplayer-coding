@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TaskSummary } from '@multiplayer/server';
 import { QuestBoard } from '../components/tanduna/QuestBoard';
-import { QUEST_PAGE_SIZE, categoryLabel, filterQuests, loadQuestBoard, questFilterHref, readQuestFilters, type QuestBoardEntry } from '../lib/quest-board';
+import { QUEST_PAGE_SIZE, categoryLabel, countOpenQuests, filterQuests, loadQuestBoard, openQuestCount, questFilterHref, readQuestFilters, type QuestBoardEntry } from '../lib/quest-board';
 
 function task(over: Partial<TaskSummary> & { id: string; title: string }): TaskSummary {
   return {
@@ -54,7 +54,7 @@ describe('quest board markup', () => {
   // Components compile to classic React.createElement calls under this config.
   beforeAll(() => vi.stubGlobal('React', React));
   const render = (quests: QuestBoardEntry[], total: number, filters = { q: '', category: '', unclaimed: false, all: false }) =>
-    renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: { quests, categories: ['creative-tools', 'science'], total }, filters }));
+    renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: { quests, categories: ['creative-tools', 'science'], total, capped: false }, filters }));
 
   it('shows each quest contract from saved fields and links to the public quest and its brief', () => {
     const html = render(filterQuests(entries, { q: '', category: '', unclaimed: false, all: false }), 3);
@@ -76,7 +76,7 @@ describe('quest board markup', () => {
     expect(html.match(/href="\/projects\/p\/tasks\/m\d+"/g)).toHaveLength(QUEST_PAGE_SIZE);
     expect(html).toContain(`Show all ${QUEST_PAGE_SIZE + 2}`);
     expect(html).toContain('href="/quests?all=1"');
-    const all = renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: { quests: many, categories: [], total: many.length }, filters: { q: '', category: '', unclaimed: false, all: true } }));
+    const all = renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: { quests: many, categories: [], total: many.length, capped: false }, filters: { q: '', category: '', unclaimed: false, all: true } }));
     expect(all.match(/href="\/projects\/p\/tasks\/m\d+"/g)).toHaveLength(QUEST_PAGE_SIZE + 2);
     expect(all).not.toContain('Show all');
   });
@@ -102,6 +102,19 @@ describe('quest board loader', () => {
     expect(listPublicQuests).toHaveBeenCalledWith();
     expect(board.quests.map((entry) => entry.task.id).sort()).toEqual(['t1', 't2']);
     expect(board.total).toBe(2);
+    expect(board.capped).toBe(false);
     expect(board.categories).toEqual(['creative-tools']);
+  });
+
+  it('says 500+ when the server read stopped at its limit, and counts site-wide quests', async () => {
+    const project = { slug: 'p', name: 'P', category: 'tools' };
+    const rows = Array.from({ length: 500 }, (_, i) => ({ project, task: task({ id: `t${i}`, title: `Q${i}`, ...(i < 3 ? { status: 'DONE' } : {}) }) }));
+    const app = { listPublicQuests: vi.fn(async () => rows) } as never;
+    const board = await loadQuestBoard(app, { q: '', category: '', unclaimed: false, all: true });
+    expect(board).toMatchObject({ total: 497, capped: true });
+    expect(openQuestCount(board.total, board.capped)).toBe('500+ open quests');
+    expect(await countOpenQuests(app)).toEqual({ total: 497, capped: true });
+    expect(openQuestCount(1, false)).toBe('1 open quest');
+    expect(openQuestCount(12, false)).toBe('12 open quests');
   });
 });

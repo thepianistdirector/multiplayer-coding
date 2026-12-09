@@ -13,6 +13,7 @@ import {
   type LandingState,
 } from '../lib/landing-campaigns';
 import { compareProposals, loadFeaturedCampaigns, readBusiestThread, type LoadedCampaign } from '../lib/landing-featured';
+import { countOpenQuests, openQuestCount } from '../lib/quest-board';
 import { listProjectPulls, listProjectReleases } from '../lib/scoped';
 
 function selectFeatured(publicProjects: Project[]): { projects: Project[]; state: LandingState } {
@@ -35,7 +36,7 @@ export default async function LandingPage() {
   // project's rows are still checked against that project before they are kept,
   // and the result keeps the featured order, so no entry can carry another
   // project's tasks, polls or links.
-  const loaded = await loadFeaturedCampaigns(app, featured.projects);
+  const [loaded, quests] = await Promise.all([loadFeaturedCampaigns(app, featured.projects), countOpenQuests(app)]);
   const campaigns = loaded.map((entry) => toCampaign(entry, featured.state));
   const presentation = await choosePresentation(app, loaded);
 
@@ -47,8 +48,7 @@ export default async function LandingPage() {
       presentation={presentation}
       totals={{
         projects: publicProjects.length,
-        tasks: campaigns.reduce((sum, campaign) => sum + campaign.plan.open + campaign.plan.active, 0),
-        decisions: campaigns.reduce((sum, campaign) => sum + campaign.openDecisions, 0),
+        quests: quests.total > 0 ? openQuestCount(quests.total, quests.capped) : null,
       }}
     />
   );

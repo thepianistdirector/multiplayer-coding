@@ -279,5 +279,12 @@ describe('campaign discovery helpers', () => {
     expect(firstStoryParagraph('# Project', 'Fallback')).toBe('Fallback');
     expect(firstStoryParagraph('![Image](/api/v1/project-media/pim_one)\n\nActual story.', 'Fallback')).toBe('Actual story.');
     expect(firstStoryParagraph('![Image](/api/v1/project-media/pim_one)', 'Fallback')).toBe('Fallback');
+    expect(firstStoryParagraph('**Coding agents should not start from a blank page.** build-commons is *open*.', 'F')).toBe(
+      'Coding agents should not start from a blank page. build-commons is open.',
+    );
+    expect(firstStoryParagraph('> Build a village together. See [the plan](https://x.test) and `npm start`.', 'F')).toBe(
+      'Build a village together. See the plan and npm start.',
+    );
+    expect(firstStoryParagraph('1. First step\n2. snake_case_name stays', 'F')).toBe('First step snake_case_name stays');
   });
 });

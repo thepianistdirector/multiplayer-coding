@@ -25,7 +25,7 @@ beforeEach(async () => {
         campaigns: [],
         state: 'example',
         presentation: null,
-        totals: { projects: 0, tasks: 0, decisions: 0 },
+        totals: { projects: 0, quests: null },
       }),
     );
   });

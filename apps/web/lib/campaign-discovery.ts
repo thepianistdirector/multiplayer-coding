@@ -118,9 +118,24 @@ export function firstStoryParagraph(source: string, fallback: string): string {
     .map((block) => block.trim())
     .find((block) => block.length > 0 && !/^#{1,6}\s+/.test(block) && !/^!\[[^\]\n]*\]\(\/api\/v1\/project-media\/[A-Za-z0-9_-]+\)$/.test(block));
   if (!paragraph) return fallback;
-  return paragraph
-    .split('\n')
-    .map((line) => line.replace(/^[-*]\s+/, '').trim())
-    .filter(Boolean)
-    .join(' ');
+  return plainInline(
+    paragraph
+      .split('\n')
+      .map((line) => line.replace(/^(?:>\s?)+/, '').replace(/^(?:[-*+]|\d+[.)])\s+/, '').trim())
+      .filter(Boolean)
+      .join(' '),
+  );
+}
+
+/** Inline Markdown as reading text: emphasis, code and link markers removed, link text kept. */
+export function plainInline(text: string): string {
+  return text
+    .replace(/!\[[^\]\n]*\]\([^)\n]*\)/g, '')
+    .replace(/\[([^\]\n]+)\]\([^)\n]*\)/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+    .replace(/__([^_\n]+)__/g, '$1')
+    .replace(/(^|[\s(])\*([^*\s][^*\n]*?)\*(?=[\s.,;:!?)]|$)/g, '$1$2')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }

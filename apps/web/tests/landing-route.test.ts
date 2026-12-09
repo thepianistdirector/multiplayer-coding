@@ -18,7 +18,7 @@ function landing(): string {
       campaigns: [],
       state: 'example',
       presentation: null,
-      totals: { projects: 0, tasks: 0, decisions: 0 },
+      totals: { projects: 0, quests: null },
     }),
   );
 }
@@ -88,7 +88,7 @@ describe('landing copy and audiences', () => {
         campaigns: [],
         state: 'preparing',
         presentation: null,
-        totals: { projects: 3, tasks: 0, decisions: 0 },
+        totals: { projects: 3, quests: null },
       }),
     );
     expect(html).not.toContain('first public roadmap');
@@ -121,7 +121,7 @@ describe('landing copy and audiences', () => {
           ],
           state,
           presentation: null,
-          totals: { projects: 1, tasks: 1, decisions: 0 },
+          totals: { projects: 1, quests: '1 open quest' },
         }),
       );
     for (const state of ['example', 'preparing'] as const) expect(render(state)).not.toContain('Open now');
