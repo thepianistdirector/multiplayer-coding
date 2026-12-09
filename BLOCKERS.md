@@ -74,10 +74,10 @@ Last updated: 2026-12-09 22:00 UTC (item 15 now covers TD-202, TD-203 and TD-204
 - **Action:** say "propose them". An agent then shows you a table of the 22 projects with each current category and a proposed one (such as games, science, climate or developer tools) and changes nothing yet. You approve or amend the table; only then does it apply the approved rows with compare-and-swap, using the current values shown in the table as the expected values, and list each change in the morning summary. Or set them yourself.
 
 ### 15. Close TD-202, TD-203 and TD-204 as built
-- **Note:** all three shipped as maintainer PRs on 2026-12-09 and are live on tanduna.com. Each touched files outside its quest's fence, so none could be a quest pull request:
-  - TD-202, claim from the public quest page: #190 (fence lacks `apps/web/lib/auth-return.ts`), with follow-ups #192 and #194.
-  - TD-203, release a claim from the quest page: #198, with migration 0076 (fence lacks `apps/web/lib/` and `packages/`).
-  - TD-204, My quests page: #199 (fence lacks `packages/server/`).
+- **Note:** all three merged as maintainer PRs on 2026-12-09 and were deployed, each with the public pages and /api/v1/health returning 200 afterwards. Each touched files outside its quest's fence, so none could be a quest pull request:
+  - TD-202, claim from the public quest page: #190 (fence lacks `apps/web/lib/auth-return.ts`), with follow-ups #192 and #194. Deployed as Worker 94d586c7.
+  - TD-203, release a claim from the quest page: #198, with migration 0076 (fence lacks `apps/web/lib/` and `packages/`). Deployed as Worker 79231d08.
+  - TD-204, My quests page: #199 (fence lacks `packages/server/`). Deployed as Worker f30b23b4; `/app/quests` returns 200.
 - At about 22:00 UTC on 2026-12-09 (tanduna.tasks.list) all three were Ready, unclaimed and at revision 1 on the board. TD-203 and TD-204 depend on TD-202, so close TD-202 first.
 - **Blocked:** closing a quest is a write that needs the owner's agreement.
 - **Action:** say "close TD-202, TD-203 and TD-204", or paste into a Claude session connected to Tanduna's MCP: "For each of these, in order, call tanduna.tasks.get with projectSlug tanduna and the taskId. Continue only if its title starts with the label shown, it is unclaimed and its revision is 1; otherwise report what you see and stop. Then call tanduna.tasks.close with projectSlug tanduna, that taskId, expectedRevision 1 and the reason shown. [TD-202] tsk_b0e10d9aaf81abf5a34c25d17033abd4, reason 'Built in #190 (maintainer PR: the fence lacked apps/web/lib/auth-return.ts).' [TD-203] tsk_ac737242fe9a6920d29fe0b4edae9a4e, reason 'Built in #198 (maintainer PR with migration 0076: the fence lacked apps/web/lib and packages).' [TD-204] tsk_d685cd2801784f1cac020f6ee5461401, reason 'Built in #199 (maintainer PR: the fence lacked packages/server).'"
