@@ -719,6 +719,7 @@ describe('bounded frozen published-plan reads', () => {
           'review_summary',
           'review_limitations',
           'review_findings',
+          'review_self_model',
         ].sort(),
       );
       expect(selected.sql).toContain('jsonb_build_object(');
