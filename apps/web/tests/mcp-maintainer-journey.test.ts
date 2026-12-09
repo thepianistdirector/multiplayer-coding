@@ -98,9 +98,12 @@ describe('MCP covers the maintainer journey to published quests', () => {
     expect(set).toMatchObject({ isError: false, structuredContent: { gauntlet: { settings: { sizeClass: 'S', maxChangedLines: 120 } } } });
     const classDefault = await call('tanduna.tasks.set_gauntlet', { ...scoped, settings: { sizeClass: 'M' } });
     expect(classDefault).toMatchObject({ isError: false, structuredContent: { gauntlet: { settings: { sizeClass: 'M', maxChangedLines: null } } } });
-    for (const settings of [{ sizeClass: 'XL', maxChangedLines: null }, { sizeClass: 'S', maxChangedLines: 20_001 }]) {
+    for (const settings of [{ sizeClass: 'XL', maxChangedLines: null }, { sizeClass: 'S', maxChangedLines: 20_001 }, { sizeClass: 'S', maxChangedLines: 900 }]) {
       expect((await call('tanduna.tasks.set_gauntlet', { ...scoped, settings })).isError).toBe(true);
     }
+    // A budget above the size class is how plan review accepts a bigger quest: it carries its reason.
+    const raised = await call('tanduna.tasks.set_gauntlet', { ...scoped, settings: { sizeClass: 'S', maxChangedLines: 900, budgetReason: 'Migration plus UI' } });
+    expect(raised).toMatchObject({ isError: false, structuredContent: { gauntlet: { budget: 900, settings: { budgetReason: 'Migration plus UI' } } } });
     const reset = await call('tanduna.tasks.set_gauntlet', { ...scoped, settings: null });
     expect(reset.isError).toBe(false);
     expect(reset.structuredContent.gauntlet.settings).not.toEqual({ sizeClass: 'S', maxChangedLines: 120 });

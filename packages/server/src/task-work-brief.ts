@@ -1,3 +1,4 @@
+import { defaultGauntletSettings, gauntletBudget, raisedBudgetReason, type GauntletSettings } from '@multiplayer/domain';
 import type { Project, Task } from './models.js';
 import type { TaskPublicationSummary } from './task-publication-types.js';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from './task-planning-requirements.js';
@@ -52,7 +53,14 @@ function acceptanceCriteria(values: readonly string[]): string {
     .join('\n\n');
 }
 
-export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string, publication?: TaskPublicationSummary, repository?: TaskWorkBriefRepository | null, reviewedHash: string | null = null): TaskWorkBrief {
+function sizeBudgetLine(settings: GauntletSettings | null): string {
+  const resolved = settings ?? defaultGauntletSettings();
+  const reason = raisedBudgetReason(resolved);
+  const origin = reason ? `raised in plan review above size ${resolved.sizeClass}: ${reason}` : resolved.maxChangedLines === null ? `size ${resolved.sizeClass}` : 'set by a maintainer';
+  return `${gauntletBudget(resolved)} changed lines (${origin}). Lockfiles and generated files do not count.`;
+}
+
+export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string, publication?: TaskPublicationSummary, repository?: TaskWorkBriefRepository | null, reviewedHash: string | null = null, gauntletSettings: GauntletSettings | null = null): TaskWorkBrief {
   const fields = task.fields;
   const planning: TaskWorkBrief['planning'] = task.planningRequirements == null ? undefined : {
     requirements: structuredClone(task.planningRequirements),
@@ -226,10 +234,15 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     `- does not name this quest: push branch \`quest/${task.id}\` (a suffix such as \`quest/${task.id}-short-name\` is fine) or add the line \`Quest: ${task.id}\` to the description;`,
     '- is not opened by the GitHub account linked on Tanduna to the person holding the claim;',
     '- changes any path outside the allowed work paths, or any excluded path;',
-    '- changes more lines than the line budget on the quest page (lockfiles and generated files do not count);',
     "- fails the repository's own CI.",
     '',
     'The Gauntlet never merges and never runs code. A pull request that passes still needs a maintainer review.',
+    '',
+    '## Size budget',
+    '',
+    sizeBudgetLine(gauntletSettings),
+    '',
+    'Size honestly. Going over the budget never bounces the pull request: the Gauntlet reports it to the reviewer. When you go over, add a `## Size justification` section to the description: why the extra lines are needed for this quest, and what could not be split. The reviewer checks it against the quest\'s goal. Do not split work only to fit the budget.',
     '',
     ...(planning ? [
       '## Saved structured planning requirements',

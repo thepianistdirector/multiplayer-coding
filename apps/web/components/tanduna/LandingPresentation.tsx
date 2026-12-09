@@ -352,7 +352,7 @@ const GATES = ['Quest link', 'Claim', 'Fence', 'Size', 'CI'] as const;
 /** Example pull requests at the door. Labeled as examples; the reasons are the kinds the Gauntlet reports. */
 const DOOR_EXAMPLES: { pr: string; title: string; failed: (typeof GATES)[number][]; reason: string }[] = [
   { pr: '#215', title: 'Refactor the timeline store', failed: ['Claim', 'Fence'], reason: 'Opened without the claim, and edits src/timeline/** outside the fence.' },
-  { pr: '#219', title: 'Add every export format at once', failed: ['Size'], reason: '1,240 changed lines against a 400-line limit.' },
+  { pr: '#219', title: 'Add every export format at once', failed: ['CI'], reason: 'The export tests fail. It is also over its 400-line budget, so the reviewer reads its size justification.' },
   { pr: '#221', title: 'Export the timeline to WebM', failed: [], reason: 'Inside the fence, 312 lines, CI green. A maintainer reviews it next.' },
 ];
 

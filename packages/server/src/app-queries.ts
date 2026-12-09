@@ -349,7 +349,7 @@ export async function getTaskWorkBrief(
   const { project, task } = await app.getScopedTask(projectSlug, taskId, viewerId);
   await requireTaskPublicationVisible(app, project, task, viewerId);
   const repository = await app.getProjectRepositoryConnection(projectSlug, viewerId);
-  return createTaskWorkBrief(project, task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName, getTaskPublicationSummary(app.db, task), repository, await reviewedTaskHash(app.db, task));
+  return createTaskWorkBrief(project, task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName, getTaskPublicationSummary(app.db, task), repository, await reviewedTaskHash(app.db, task), app.db.questGauntletSettings.find((item) => item.taskId === task.id)?.settings ?? null);
 }
 
 export async function getScopedRunView(

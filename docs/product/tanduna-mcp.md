@@ -104,7 +104,7 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.tasks.supersede` | Re-plan: close an unclaimed, unstarted quest because a different published plan replaces it. The quest becomes CANCELLED with a record naming the new plan, and the old plan shows it as moved. Claimed or started quests never change. |
 | `tanduna.proposals.decide` | Record the maintainer's approval of one poll option, or a decline, with the person's agreement; approving a plan's linked option publishes it once its review passed. |
 | `tanduna.tasks.get_gauntlet` | Read a quest's Gauntlet rules and recent pull request verdicts. |
-| `tanduna.tasks.set_gauntlet` | Set or reset a quest's Gauntlet size class and changed-line budget. |
+| `tanduna.tasks.set_gauntlet` | Set or reset a quest's Gauntlet size class and changed-line budget. A budget above the size class needs `budgetReason`, one line saying why the quest is bigger. |
 | `tanduna.needs.list_public` | Read paged public open needs, filtered by kind and skill. |
 | `tanduna.needs.list` | Read needs in an accessible project; status ALL retains history. |
 | `tanduna.needs.get` | Read an exact saved need and its current revision. |
@@ -158,6 +158,12 @@ A concurrent change rejects the stale save. After a conflict or uncertain result
 New tasks are saved as maintainer drafts. Prepare a plan in the poll’s task-plan editor or through the four `tanduna.task_plans` tools above. A saved plan records named waves, selected tasks, dependencies and the exact approval option for a poll still in discussion. Use the returned draft revision when saving or submitting; an uncertain response requires a fresh read before retrying. Submission freezes that saved content with the person's explicit agreement and queues textual review. It does not immediately publish tasks.
 
 A real passing recorded review permits voting. The maintainer then approves the exact reviewed option in the web workspace to publish the plan. Published plans appear on `/projects/{projectSlug}/roadmap` and through `tanduna.task_plans.list_published`. Changes to submitted content require new task versions and a new poll. Legacy tasks remain explicitly unreviewed; textual review does not execute code or confirm accepted contributions. Current worker/deployment evidence is recorded in `.planning/STATE.md`; pending status alone does not prove a review has run.
+
+## Gauntlet size budget
+
+Each quest has a changed-line budget: its size class (S 300, M 600, L 1200) or a maintainer override. Lockfiles and generated files do not count. Going over the budget never bounces a pull request (owner decision 2026-12-09): the Gauntlet reports a size warning, says whether the description has a `## Size justification` section and quotes its first lines. The reviewer checks that justification against the quest's goal: was the size needed, or could the work be trimmed or split? Contributors size honestly and do not split work only to fit a budget.
+
+A quest bigger than its size type is accepted in plan review by raising its budget with `tanduna.tasks.set_gauntlet` and a one-line `budgetReason`. A raised budget without a reason is refused. The quest page, the work brief and the Gauntlet check show the budget and the reason. The automatic textual plan review does not read the budget; the maintainer who approves the plan does.
 
 ## Durable task questions
 

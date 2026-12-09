@@ -22,6 +22,7 @@
  */
 import {
   GAUNTLET_CHECK_NAME,
+  GAUNTLET_SIZE_BUDGETS,
   DomainError,
   canonicalize,
   defaultGauntletSettings,
@@ -30,6 +31,7 @@ import {
   normalizeGauntletSettings,
   parseQuestLink,
   providerCheckState,
+  sizeBudgetNeedsReason,
   type GauntletCheck,
   type GauntletSettings,
   type GauntletStatus,
@@ -237,7 +239,13 @@ export function questGauntletView(
 export function requireGauntletSettings(value: unknown): GauntletSettings | null {
   if (value === null) return null;
   const settings = normalizeGauntletSettings(value);
-  if (!settings) throw new DomainError('INVALID_INPUT', 'Choose S, M or L, and an optional line budget between 1 and 20000.');
+  if (!settings) throw new DomainError('INVALID_INPUT', 'Choose S, M or L, an optional line budget between 1 and 20000, and an optional one-line reason of up to 200 characters.');
+  if (sizeBudgetNeedsReason(settings)) {
+    throw new DomainError(
+      'INVALID_INPUT',
+      `A budget above the ${settings.sizeClass} size type (${GAUNTLET_SIZE_BUDGETS[settings.sizeClass]} lines) needs a one-line reason, for example "Large: migration plus UI".`,
+    );
+  }
   return settings;
 }
 
@@ -296,17 +304,28 @@ const STATUS_TITLE: Record<GauntletStatus, string> = {
   PENDING: 'Waiting for CI',
 };
 const KEY_LABEL: Record<GauntletCheck['key'], string> = { link: 'Quest link', claim: 'Claim', fence: 'Fence', size: 'Size', ci: 'CI' };
-const STATUS_WORD: Record<GauntletCheck['status'], string> = { pass: 'pass', fail: 'FAIL', pending: 'waiting', skip: 'skipped' };
+const STATUS_WORD: Record<GauntletCheck['status'], string> = { pass: 'pass', fail: 'FAIL', pending: 'waiting', skip: 'skipped', warn: 'warning' };
+
+/** A Markdown code span that shows `text` literally: its delimiter is longer than any backtick run inside. */
+function codeSpan(text: string): string {
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  const fence = '`'.repeat(longest + 1);
+  const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
 
 /** The check run text. Plain Markdown, no markup from the pull request itself. */
 export function gauntletCheckOutput(verdict: GauntletVerdict, questUrl: string | null): { title: string; summary: string; text: string } {
   const failed = verdict.checks.filter((check) => check.status === 'fail').length;
   const lines = verdict.checks.map((check) => {
-    const details = check.details.map((detail) => `  - \`${detail.replace(/`/g, "'")}\``).join('\n');
+    const details = check.details.map((detail) => `  - ${codeSpan(detail)}`).join('\n');
     return `- **${KEY_LABEL[check.key]}: ${STATUS_WORD[check.status]}.** ${check.summary}${details ? `\n${details}` : ''}`;
   });
   const summary = [
     verdict.status === 'BOUNCED' ? `${failed} of ${verdict.checks.length} checks failed. Fix them and push; the Gauntlet runs again on every push.` : verdict.status === 'PENDING' ? 'The quest contract holds. Waiting for this repository’s CI.' : 'The quest contract holds and CI is green. A maintainer reviews it next.',
+    ...(verdict.changedLines > verdict.budget
+      ? ['', 'Over the size budget does not bounce. The reviewer checks the "## Size justification" section of the description: is the size needed for the quest, or could it be trimmed or split?']
+      : []),
     '',
     ...lines,
   ].join('\n');
@@ -378,6 +397,7 @@ export async function evaluateGauntletPull(
     sameRepository: quest !== null,
     claim: quest?.claim ? { holderProviderUserId: quest.claim.holderProviderUserId, holderName: quest.claim.holderName } : null,
     authorProviderUserId: facts.author?.providerUserId ?? '',
+    body: facts.body,
     files: facts.files,
     filesTruncated: facts.filesTruncated,
     ciChecks: facts.checks.map((check) => ({ name: check.name, state: providerCheckState(check.status, check.conclusion) })),

@@ -1,4 +1,4 @@
-import { DomainError, GAUNTLET_MAX_OVERRIDE, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
+import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import { projectNeedsMcpTools } from './mcp-project-needs';
 import type { AppContract, InboxQuery, MessageThreadQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput, TaskPublication } from '@multiplayer/server';
@@ -1541,13 +1541,13 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.set_gauntlet',
       title: 'Set a quest\'s Gauntlet rules',
-      description: 'Maintainers set the Gauntlet size class for one quest (S, M or L) and an optional changed-line budget, or pass settings null to reset to the default. The Gauntlet checks every pull request that names the quest against these rules.',
+      description: 'Maintainers set the Gauntlet size class for one quest (S 300, M 600 or L 1200 changed lines) and an optional changed-line budget, or pass settings null to reset to the default. A budget above the size class is how plan review accepts a bigger quest: it needs budgetReason, one line saying why. Going over the budget never bounces a pull request; the Gauntlet warns the reviewer and quotes the pull request\'s "## Size justification" section.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         taskId: stringSchema('Task ID.', 300),
         settings: {
           anyOf: [
-            { type: 'object', additionalProperties: false, required: ['sizeClass'], properties: { sizeClass: { type: 'string', enum: ['S', 'M', 'L'] }, maxChangedLines: { anyOf: [{ type: 'integer', minimum: 1, maximum: GAUNTLET_MAX_OVERRIDE }, { type: 'null' }], description: 'Changed-line budget; omit or null for the size class default.' } } },
+            { type: 'object', additionalProperties: false, required: ['sizeClass'], properties: { sizeClass: { type: 'string', enum: ['S', 'M', 'L'] }, maxChangedLines: { anyOf: [{ type: 'integer', minimum: 1, maximum: GAUNTLET_MAX_OVERRIDE }, { type: 'null' }], description: 'Changed-line budget; omit or null for the size class default.' }, budgetReason: { anyOf: [{ type: 'string', minLength: 1, maxLength: GAUNTLET_REASON_MAX }, { type: 'null' }], description: 'One line: why this quest may be bigger than its size class. Required when maxChangedLines is above the class budget.' } } },
             { type: 'null' },
           ],
           description: 'New rules, or null to reset to the default.',
@@ -1560,9 +1560,9 @@ const tools: RegisteredTool[] = [
       const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'settings']);
       let settings: GauntletSettings | null = null;
       if (input.settings !== null) {
-        const raw = record(input.settings); exactKeys(raw, ['sizeClass', 'maxChangedLines']);
+        const raw = record(input.settings); exactKeys(raw, ['sizeClass', 'maxChangedLines', 'budgetReason']);
         settings = normalizeGauntletSettings(raw);
-        if (!settings) throw new ToolInputError(`settings needs sizeClass S, M or L and maxChangedLines omitted, null or an integer from 1 to ${GAUNTLET_MAX_OVERRIDE}`);
+        if (!settings) throw new ToolInputError(`settings needs sizeClass S, M or L, maxChangedLines omitted, null or an integer from 1 to ${GAUNTLET_MAX_OVERRIDE}, and budgetReason omitted, null or one line of up to ${GAUNTLET_REASON_MAX} characters`);
       }
       return { gauntlet: await app.setQuestGauntletSettings(actorId, text(input.projectSlug, 'projectSlug', 200), text(input.taskId, 'taskId', 300), settings) };
     },

@@ -27,7 +27,7 @@ function pull(over: Partial<GauntletPullView> = {}): GauntletPullView {
 }
 
 function view(over: Partial<QuestGauntletView> = {}): QuestGauntletView {
-  return { taskId: TASK, settings: { sizeClass: 'M', maxChangedLines: null }, isDefault: true, budget: 600, canManage: false, pulls: [], ...over };
+  return { taskId: TASK, settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, isDefault: true, budget: 600, canManage: false, pulls: [], ...over };
 }
 
 const action = async () => {};
@@ -88,12 +88,34 @@ describe('quest Gauntlet section', () => {
 
   it('shows the size form to maintainers only, with the saved rule selected', () => {
     expect(render(view({ canManage: true }), null, false)).not.toContain('Size rule');
-    const html = render(view({ canManage: true, isDefault: false, settings: { sizeClass: 'S', maxChangedLines: 120 }, budget: 120 }));
+    const html = render(view({ canManage: true, isDefault: false, settings: { sizeClass: 'S', maxChangedLines: 120, budgetReason: null }, budget: 120 }));
     expect(html).toContain('Size rule');
     expect(html).toMatch(/checked="" value="S"/);
     expect(html).toContain('value="120"');
     expect(html).toContain('Reset to M');
     expect(html).toContain('(set by a maintainer)');
+  });
+
+  it('names a budget raised in plan review with its reason, and quotes an over-budget justification as text', () => {
+    const html = render(
+      view({
+        isDefault: false,
+        settings: { sizeClass: 'S', maxChangedLines: 900, budgetReason: 'Migration plus UI' },
+        budget: 900,
+        pulls: [
+          pull({
+            status: 'PASSED',
+            checks: [
+              { key: 'size', status: 'warn', summary: '950 changed lines; the budget is 900. Size justification: present.', details: ['<b>Parser</b> and fixtures change together.'] },
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(html).toContain('(raised in plan review above size S: Migration plus UI)');
+    expect(html).toContain('Size justification: present.');
+    expect(html).toContain('&lt;b&gt;Parser&lt;/b&gt; and fixtures change together.');
+    expect(html).not.toContain('<code>&lt;b&gt;');
   });
 
   it('maps only known notices', () => {

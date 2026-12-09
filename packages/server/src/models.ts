@@ -1133,7 +1133,8 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
       rerunAttemptSeq: row.rerunAttemptSeq ?? null,
       rerunAttemptBase: row.rerunAttemptBase ?? null,
     })),
-    questGauntletSettings: partial.questGauntletSettings ?? [],
+    // Settings saved before the budget reason existed (migration 0069 on Postgres) have none.
+    questGauntletSettings: (partial.questGauntletSettings ?? []).map((row) => ({ ...row, settings: { ...row.settings, budgetReason: row.settings.budgetReason ?? null } })),
     externalSessionEnds: partial.externalSessionEnds ?? [],
     projectMedia: partial.projectMedia ?? [],
     projectProgressBaselines: partial.projectProgressBaselines ?? [],

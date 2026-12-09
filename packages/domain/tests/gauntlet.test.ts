@@ -5,6 +5,8 @@ import {
   evaluateGauntlet,
   gauntletBudget,
   isExcludedFromSize,
+  parseSizeJustification,
+  sizeBudgetNeedsReason,
   normalizeGauntletSettings,
   parseQuestLink,
   pathMatchesAny,
@@ -77,12 +79,19 @@ describe('size', () => {
   it('uses the class budget, or the maintainer override', () => {
     expect(GAUNTLET_SIZE_BUDGETS).toEqual({ S: 300, M: 600, L: 1200 });
     expect(gauntletBudget(null)).toBe(600);
-    expect(gauntletBudget({ sizeClass: 'S', maxChangedLines: null })).toBe(300);
-    expect(gauntletBudget({ sizeClass: 'S', maxChangedLines: 900 })).toBe(900);
+    expect(gauntletBudget({ sizeClass: 'S', maxChangedLines: null, budgetReason: null })).toBe(300);
+    expect(gauntletBudget({ sizeClass: 'S', maxChangedLines: 900, budgetReason: 'Large migration' })).toBe(900);
   });
 
   it('rejects malformed settings', () => {
-    expect(normalizeGauntletSettings({ sizeClass: 'L' })).toEqual({ sizeClass: 'L', maxChangedLines: null });
+    expect(normalizeGauntletSettings({ sizeClass: 'L' })).toEqual({ sizeClass: 'L', maxChangedLines: null, budgetReason: null });
+    expect(normalizeGauntletSettings({ sizeClass: 'S', maxChangedLines: 900, budgetReason: '  Migration plus UI ' })).toEqual({
+      sizeClass: 'S',
+      maxChangedLines: 900,
+      budgetReason: 'Migration plus UI',
+    });
+    expect(normalizeGauntletSettings({ sizeClass: 'S', budgetReason: 'x'.repeat(201) })).toBeNull();
+    expect(normalizeGauntletSettings({ sizeClass: 'S', budgetReason: 'two\nlines' })).toBeNull();
     expect(normalizeGauntletSettings({ sizeClass: 'XL' })).toBeNull();
     expect(normalizeGauntletSettings({ sizeClass: 'M', maxChangedLines: 0 })).toBeNull();
     expect(normalizeGauntletSettings({ sizeClass: 'M', maxChangedLines: 1.5 })).toBeNull();
@@ -111,20 +120,75 @@ describe('size', () => {
     expect(check(verdict, 'size').summary).toContain('1 lockfile or generated file not counted');
   });
 
-  it('bounces a file list the provider truncated', () => {
+  it('bounces a file list the provider truncated through the fence, never through size', () => {
     const verdict = evaluateGauntlet(input({ filesTruncated: true }));
     expect(verdict.status).toBe('BOUNCED');
+    expect(check(verdict, 'size')).toMatchObject({ status: 'warn' });
     expect(check(verdict, 'size').summary).toMatch(/Too many files/);
     // Paths past the list were never seen, so the fence cannot claim every change is inside it.
     expect(check(verdict, 'fence')).toMatchObject({ status: 'fail', summary: 'Too many files changed to check the fence in full.' });
   });
 
-  it('bounces one line over the budget and passes exactly at it', () => {
+  it('warns one line over the budget, never bounces, and passes exactly at it', () => {
     const at = evaluateGauntlet(input({ files: [{ path: 'src/a.ts', additions: 600, deletions: 0 }] }));
     const over = evaluateGauntlet(input({ files: [{ path: 'src/a.ts', additions: 600, deletions: 1 }] }));
     expect(at.status).toBe('PASSED');
-    expect(over.status).toBe('BOUNCED');
-    expect(check(over, 'size').summary).toMatch(/601 changed lines; the budget is 600/);
+    expect(check(at, 'size').status).toBe('pass');
+    // Over budget is a warning for the reviewer (owner decision 2026-12-09): the other checks decide.
+    expect(over.status).toBe('PASSED');
+    expect(check(over, 'size')).toMatchObject({ status: 'warn', details: [] });
+    expect(check(over, 'size').summary).toMatch(/601 changed lines; the budget is 600\. Size justification: missing\./);
+    const pending = evaluateGauntlet(input({ files: [{ path: 'src/a.ts', additions: 601, deletions: 0 }], ciChecks: [{ name: 'test', state: 'pending' }] }));
+    expect(pending.status).toBe('PENDING');
+  });
+
+  it('quotes the size justification from the pull request description', () => {
+    const body = 'Quest: tsk_abcdef1\n\n## Size justification\n\nThe migration and its readers must land together.\nSplitting leaves a column nobody writes.\nThird line.\nFourth line.\n\n## Testing\npnpm test';
+    const verdict = evaluateGauntlet(input({ body, files: [{ path: 'src/a.ts', additions: 900, deletions: 0 }] }));
+    expect(verdict.status).toBe('PASSED');
+    expect(check(verdict, 'size').summary).toMatch(/Size justification: present\.$/);
+    expect(check(verdict, 'size').details).toEqual([
+      'The migration and its readers must land together.',
+      'Splitting leaves a column nobody writes.',
+      'Third line.',
+      '…',
+    ]);
+  });
+
+  it('finds the justification heading at level 2 or 3, ignoring case, and treats an empty section as missing', () => {
+    expect(parseSizeJustification('### size Justification\nWhy: one migration.')).toBe('Why: one migration.');
+    expect(parseSizeJustification('## Size justification\n\n## Testing\nok')).toBeNull();
+    expect(parseSizeJustification('# Size justification\nnot a section heading level we read')).toBeNull();
+    expect(parseSizeJustification(null)).toBeNull();
+    expect(parseSizeJustification('Size justification: inline text')).toBeNull();
+    // A heading shown inside fenced code is an example, not the section; ATX needs a space after the hashes.
+    expect(parseSizeJustification('Template:\n```md\n## Size justification\nwhy\n```')).toBeNull();
+    expect(parseSizeJustification('##Size justification\nnot a heading')).toBeNull();
+    expect(parseSizeJustification('  ## Size justification\nIndented heading counts.')).toBe('Indented heading counts.');
+    // A one-line ```span``` is inline code, not a fence: the heading below it still counts.
+    expect(parseSizeJustification('```example```\n## Size justification\nOne migration.')).toBe('One migration.');
+    // A heading inside fenced code within the section does not end it.
+    expect(parseSizeJustification('## Size justification\nWhy:\n~~~\n# not a heading\n~~~\nDone.\n## Testing\nok')).toBe('Why:\n~~~\n# not a heading\n~~~\nDone.');
+  });
+
+  it('names the budget raised in plan review and its reason', () => {
+    const verdict = evaluateGauntlet(
+      input({
+        quest: { ...input().quest!, settings: { sizeClass: 'M', maxChangedLines: 900, budgetReason: 'Migration plus UI' } },
+        files: [{ path: 'src/a.ts', additions: 400, deletions: 0 }],
+      }),
+    );
+    expect(check(verdict, 'size').summary).toBe('400 of 900 changed lines. Budget raised from M: Migration plus UI.');
+  });
+});
+
+describe('budget reason', () => {
+  it('is required only when the budget is raised above the size type', () => {
+    expect(sizeBudgetNeedsReason({ sizeClass: 'S', maxChangedLines: 301, budgetReason: null })).toBe(true);
+    expect(sizeBudgetNeedsReason({ sizeClass: 'S', maxChangedLines: 301, budgetReason: 'Migration plus UI' })).toBe(false);
+    expect(sizeBudgetNeedsReason({ sizeClass: 'S', maxChangedLines: 300, budgetReason: null })).toBe(false);
+    expect(sizeBudgetNeedsReason({ sizeClass: 'L', maxChangedLines: 200, budgetReason: null })).toBe(false);
+    expect(sizeBudgetNeedsReason({ sizeClass: 'M', maxChangedLines: null, budgetReason: null })).toBe(false);
   });
 });
 
@@ -225,7 +289,9 @@ describe('verdict', () => {
           );
           const fails = verdict.checks.some((item) => item.status === 'fail');
           expect(verdict.status === 'BOUNCED').toBe(fails);
-          expect(fails).toBe(!sameAuthor || !inFence || lines > 600 || ciChecks.some((item) => item.state === 'failure'));
+          // Size never bounces (owner decision 2026-12-09): over the budget is a warning for the reviewer.
+          expect(fails).toBe(!sameAuthor || !inFence || ciChecks.some((item) => item.state === 'failure'));
+          expect(verdict.checks.find((item) => item.key === 'size')!.status).toBe(lines > 600 ? 'warn' : 'pass');
         },
       ),
     );
