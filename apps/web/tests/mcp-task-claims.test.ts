@@ -63,6 +63,16 @@ describe('ordinary MCP task claim coordination', () => {
     expect(claimTask).not.toHaveBeenCalled(); expect(saveApp).not.toHaveBeenCalled();
   });
 
+  it('tells a claimant without a linked GitHub account to link it before the pull request', async () => {
+    const { app, task } = await fixture();
+    const first = await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: null });
+    expect(first).toMatchObject({ isError: false, structuredContent: { githubAccount: null, nextStep: expect.stringContaining('/app/settings/profile') } });
+    app.db.sourceControlIdentities.push({ id: 'sci_owner', userId: 'owner', provider: 'github', providerUserId: '700', providerNodeId: 'U_700', login: 'owner-gh', createdAt: 1, refreshedAt: 1 });
+    const linked = await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: null });
+    expect(linked).toMatchObject({ isError: false, structuredContent: { githubAccount: { login: 'owner-gh' } } });
+    expect((linked as { structuredContent: Record<string, unknown> }).structuredContent).not.toHaveProperty('nextStep');
+  });
+
   it('accepts an empty optional note consistently with the declared schema', async () => {
     const { app, task } = await fixture();
     expect(await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: '' })).toMatchObject({ isError: false, structuredContent: { task: { claim: { note: null } } } });

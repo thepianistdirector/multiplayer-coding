@@ -1203,7 +1203,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.claim',
       title: 'Claim a task',
-      description: 'Claim an available published or legacy-unreviewed task as the signed-in member, with an optional coordination note. A quest opens once every prerequisite in its plan is done or cancelled. This records who is working; it does not execute work or prove a model was used.',
+      description: 'Claim an available published or legacy-unreviewed task as the signed-in member, with an optional coordination note. A quest opens once every prerequisite in its plan is done or cancelled. This records who is working; it does not execute work or prove a model was used. The result says whether the claimant has a linked GitHub account, which the Gauntlet requires on the pull request.',
       inputSchema: objectSchema(
         { taskId: stringSchema('Task ID returned by a task read.', 300), note: nullableStringSchema('Optional coordination note, or null.', 280) },
         ['taskId'],
@@ -1221,7 +1221,17 @@ const tools: RegisteredTool[] = [
         }
         note = input.note;
       }
-      return { task: await app.claimTask(actorId, text(input.taskId, 'taskId', 300), note) };
+      const task = await app.claimTask(actorId, text(input.taskId, 'taskId', 300), note);
+      // The Gauntlet bounces a pull request whose author is not the claim holder's linked GitHub account.
+      const identity = await app.getSourceControlIdentity(actorId);
+      return identity
+        ? { task, githubAccount: { login: identity.login } }
+        : {
+            task,
+            githubAccount: null,
+            nextStep:
+              'Link your GitHub account in Profile settings (/app/settings/profile on this Tanduna site) before opening the pull request. The Gauntlet bounces a pull request whose author is not the GitHub account linked by the claim holder.',
+          };
     },
   },
   {

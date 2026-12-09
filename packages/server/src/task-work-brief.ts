@@ -232,7 +232,7 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     'Before a maintainer reads it, the Tanduna Gauntlet checks the pull request against this quest and reports a check run on it. It bounces a pull request that:',
     '',
     `- does not name this quest: push branch \`quest/${task.id}\` (a suffix such as \`quest/${task.id}-short-name\` is fine) or add the line \`Quest: ${task.id}\` to the description;`,
-    '- is not opened by the GitHub account linked on Tanduna to the person holding the claim;',
+    '- is not opened by the GitHub account linked on Tanduna to the person holding the claim (link it in Profile settings, `/app/settings/profile`);',
     '- changes any path outside the allowed work paths, or any excluded path;',
     "- fails the repository's own CI.",
     '',
