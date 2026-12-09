@@ -24,6 +24,7 @@ import {
 } from '@multiplayer/domain';
 import type { DraftPullRequest } from '@multiplayer/github';
 import { createId, now } from '../ids.js';
+import { requireTaskTakesPledges } from '../task-supersession.js';
 import type {
   AgentPledge,
   ExecutionRun,
@@ -313,6 +314,14 @@ async function lookupPledgeById(tx: PoolClient, pledgeId: string): Promise<Agent
     return null;
   }
   return mapPledge(row);
+}
+
+/** Locks the task row (closeQuest and supersede lock it FOR UPDATE) and refuses a closed, superseded or finished task. */
+async function lockTaskTakingPledges(tx: PoolClient, taskId: string): Promise<void> {
+  const locked = await tx.query('SELECT status, supersession FROM tasks WHERE id = $1 FOR SHARE', [taskId]);
+  const row = locked.rows[0] as { status: Task['status']; supersession: Task['supersession'] } | undefined;
+  if (!row) throw new DomainError('NOT_FOUND', 'Task not found');
+  requireTaskTakesPledges({ status: row.status, supersession: row.supersession ?? null });
 }
 
 async function lookupTaskById(tx: PoolClient, taskId: string): Promise<Task | null> {
@@ -666,6 +675,7 @@ export async function offerPledge(
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
     const project = await loadProjectById(tx, task.projectId);
     await requireCapPg(tx, userId, project.id, 'run.start');
+    await lockTaskTakingPledges(tx, task.id);
     const runner = await lookupRunnerById(tx, input.runnerId);
     if (!runner) throw new DomainError('NOT_FOUND', 'Runner not found');
     if (runner.status === 'REVOKED') throw new DomainError('FORBIDDEN', 'Runner revoked');
@@ -747,6 +757,7 @@ export async function acceptPledge(
     }
     const task = await lookupTaskById(tx, pledge.taskId);
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    await lockTaskTakingPledges(tx, task.id);
     if (pledge.taskRevisionHash !== task.revisionHash) {
       const next = invalidatePledgeOnRevisionChange(
         pledge.status,

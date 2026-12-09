@@ -77,6 +77,10 @@ export function parseCloseQuestInput(value: unknown): CloseQuestInput {
   const input = object(value, ['taskId', 'expected', 'reason']);
   return structuredClone({ taskId: text(input.taskId, 160), expected: parseExpected(input.expected), reason: text(input.reason, 2000) });
 }
+/** A closed, superseded or finished task takes no new pledge and starts no run from an offered one. */
+export function requireTaskTakesPledges(task: Pick<Task, 'supersession' | 'status'>): void {
+  if (task.supersession || task.status === 'DONE' || task.status === 'CANCELLED') throw new DomainError('INVALID_STATE', 'This quest is closed, superseded or finished; it takes no pledges.');
+}
 export function requireNotSuperseded(task: Pick<Task, 'supersession'>): void {
   if (task.supersession) throw new DomainError('INVALID_STATE', 'Superseded task instructions are preserved. Create a new task instead.');
 }

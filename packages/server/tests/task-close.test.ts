@@ -56,6 +56,10 @@ describe('closing an open quest without a replacement plan', () => {
     for (const task of tasks) saved.push(structuredClone((await app.getScopedTask('close-quests', task.id, 'owner')).task));
     return { poll, publication, tasks: saved };
   }
+  const pledge = (taskId: string, runnerId: string) => ({
+    taskId, runnerId, adapter: 'simulated' as const, capabilityLabel: 'close-test', maxDurationMs: 60_000, maxAttempts: 1,
+    autoStart: true, workspaceWrite: true, networkPolicy: 'none' as const, signature: 'fixture-signature',
+  });
   const expected = (task: Task) => ({ revisionId: task.revisionId, revisionHash: task.revisionHash, status: task.status as 'BACKLOG' | 'READY', modelRequirement: task.modelRequirement });
 
   it('closes an open published quest with a reason; it leaves the board and can never be claimed, edited or moved', async () => {
@@ -72,6 +76,9 @@ describe('closing an open quest without a replacement plan', () => {
     await expect(app.supersedeLegacyTask('owner', 'close-quests', { taskId: quest.id, expected: expected(quest), replacementPublicationId: next.publication.id, reason: 'Move it' }))
       .rejects.toMatchObject({ code: 'CONFLICT' });
     await expect(app.claimTask('member', quest.id, 'Starting')).rejects.toThrow();
+    await app.grantBuilder('owner', projectId, 'member');
+    const runner = await app.pairRunner('member', { name: 'Close runner', ownership: 'PERSONAL', publicKey: 'public-key' });
+    await expect(app.offerPledge('member', pledge(quest.id, runner.id))).rejects.toMatchObject({ code: 'INVALID_STATE' });
     await expect(app.updateTask('owner', quest.id, { ...quest.fields, title: 'Reopened' }, closed.revision)).rejects.toThrow();
 
     const stored = (await app.getScopedTask('close-quests', quest.id, 'member')).task;
@@ -116,6 +123,14 @@ describe('closing an open quest without a replacement plan', () => {
     await app.supersedeLegacyTask('owner', 'close-quests', { taskId: movedQuest.id, expected: expected(movedQuest), replacementPublicationId: next.publication.id, reason: 'Moved' });
     await expect(app.closeQuest('owner', 'close-quests', { taskId: movedQuest.id, expected: expected(movedQuest), reason: 'Close it' }))
       .rejects.toMatchObject({ code: 'CONFLICT' });
+
+    // A pledge offered first blocks the close; a close first blocks the pledge (above).
+    const pledged = (await publish('Pledged plan', ['Pledged quest'])).tasks[0]!;
+    await app.grantBuilder('owner', projectId, 'member');
+    const runner = await app.pairRunner('member', { name: 'Close runner', ownership: 'PERSONAL', publicKey: 'public-key' });
+    await app.offerPledge('member', pledge(pledged.id, runner.id));
+    await expect(app.closeQuest('owner', 'close-quests', { taskId: pledged.id, expected: expected(pledged), reason: 'Pledged' }))
+      .rejects.toMatchObject({ code: 'INVALID_STATE' });
 
     const pending = await submit('Pending plan', ['Under review']);
     const underReview = (await app.getScopedTask('close-quests', pending.tasks[0]!.id, 'owner')).task;

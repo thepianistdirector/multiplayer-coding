@@ -44,6 +44,10 @@ describe.skipIf(!PG_ENABLED)('close_open_quest_guarded boundaries (0071)', () =>
       expect((await close(actor, privateProject, task.id, expected)).rows).toEqual([]);
       expect((await close(actor, 'prj_missing', task.id, expected)).rows).toEqual([]);
     }
+    const draftProject = (await h.app.createSeedProject('owner', projectInput('close-draft'))).id;
+    await h.owner.query("UPDATE projects SET status = 'DRAFT' WHERE id = $1", [draftProject]);
+    const draftTask = await h.app.createTask('owner', draftProject, fields);
+    expect((await close('outsider', draftProject, draftTask.id, { ...expected, revisionId: draftTask.revisionId, revisionHash: draftTask.revisionHash })).rows).toEqual([]);
     const untouched = await h.owner.query('SELECT status, supersession FROM tasks WHERE id = $1', [task.id]);
     expect(untouched.rows[0]).toEqual({ status: task.status, supersession: null });
 

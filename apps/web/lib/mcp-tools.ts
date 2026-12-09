@@ -1517,7 +1517,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.close',
       title: 'Close an open quest without a replacement',
-      description: 'Take one unclaimed, unstarted quest (Backlog or Ready, no pledges, runs or build slots) off the board when no newer plan replaces it: it was built another way, or it is no longer wanted. The quest becomes CANCELLED with a closure record holding your reason; its text stays as history, nobody can claim it, and it is never counted as done or shown on a profile Record. To move a quest into a newer plan, use tanduna.tasks.supersede instead. A claimed or started quest is never changed. Pass expectedRevision from your last read (tanduna.tasks.get); a changed quest is refused. Repeating the call with the same reason returns the same record. Obtain the user\'s agreement before calling.',
+      description: 'Take one unclaimed, unstarted quest (Backlog or Ready, no pledges, runs or build slots) off the board when no newer plan replaces it: it was built another way, or it is no longer wanted. The quest becomes CANCELLED with a closure record holding your reason; its text stays as history, nobody can claim it, and it is never counted as done or shown on a profile Record. To move a quest into a newer plan, use tanduna.tasks.supersede instead. A claimed or started quest is never changed. Pass expectedRevision from your last read (tanduna.tasks.get); a quest whose revision changed is refused. Repeating the call with the same reason returns the same record. Obtain the user\'s agreement before calling.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         taskId: stringSchema('Quest (task) ID to close.', 160),

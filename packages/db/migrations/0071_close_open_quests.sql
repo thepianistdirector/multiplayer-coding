@@ -2,6 +2,8 @@
 -- {"kind":"closed", ...}, so every guard and reader that already treats a superseded quest as closed applies
 -- unchanged: guard_task_supersession (0040) freezes it, claims and requirement edits refuse it, the board, progress
 -- counts and public_quest_records (0070) skip it. A closure is planning closure only, never completion evidence.
+-- Pledges: offerPledge and acceptPledge lock the task row and refuse a closed, superseded or finished task, so a
+-- close and a pledge serialize on the task row and never both succeed.
 CREATE FUNCTION public.close_open_quest_guarded(
   p_project_id text, p_task_id text, p_expected jsonb, p_reason text
 ) RETURNS SETOF public.tasks
@@ -16,15 +18,14 @@ DECLARE
   v_org_role text;
   v_entry public.task_publication_entries;
 BEGIN
-  SELECT * INTO v_project FROM public.projects WHERE id = p_project_id FOR SHARE;
+  -- A project the caller cannot see answers like a missing one, and is never locked.
+  SELECT * INTO v_project FROM public.projects WHERE id = p_project_id AND public.can_view_project(id) FOR SHARE;
   IF NOT FOUND THEN RETURN; END IF;
   SELECT role INTO v_project_role FROM public.project_members WHERE project_id = v_project.id AND user_id = v_actor FOR SHARE;
   IF v_project.organization_id IS NOT NULL THEN
     SELECT role INTO v_org_role FROM public.org_members WHERE organization_id = v_project.organization_id AND user_id = v_actor FOR SHARE;
   END IF;
   IF NOT (COALESCE(v_project_role IN ('OWNER','ADMIN','MAINTAINER'), false) OR COALESCE(v_org_role IN ('ORG_OWNER','ORG_ADMIN'), false)) THEN
-    -- A private project's existence is not revealed to a caller who cannot read it: same answer as a missing one.
-    IF v_project.visibility <> 'PUBLIC' AND v_project_role IS NULL AND v_org_role IS NULL THEN RETURN; END IF;
     RAISE EXCEPTION 'Task create capability is required' USING ERRCODE = '42501';
   END IF;
   IF p_expected IS NULL OR jsonb_typeof(p_expected) <> 'object' THEN
