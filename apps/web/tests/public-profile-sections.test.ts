@@ -62,6 +62,6 @@ it('shows the Record to every visitor, and the empty Record only on your own pro
   const shown = await render();
   expect(shown).toContain('href="/projects/neon/tasks/tsk_abcdef12"');
   expect(shown).toContain('href="https://github.com/o/r/pull/42"');
-  expect(shown).toContain('Merged · Gauntlet passed · PR #<!-- -->42');
+  expect(shown).toContain('Merged · Gauntlet passed · PR #42');
   expect(mocks.getPublicQuestRecords).toHaveBeenLastCalledWith('alice');
 });
