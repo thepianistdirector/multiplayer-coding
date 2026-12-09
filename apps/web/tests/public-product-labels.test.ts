@@ -73,7 +73,7 @@ test('the declared license is shown exactly as saved, and its absence is stated 
 });
 
 test('token crowdfunding reads as in preparation with the open-source and public-GitHub requirement, never as ready', () => {
-  expect(CROWDFUNDING_STATE).toBe('In preparation');
+  expect(CROWDFUNDING_STATE).toBe('Fuel soon');
   expect(CROWDFUNDING_REQUIREMENT).toMatch(/open-source license/);
   expect(CROWDFUNDING_REQUIREMENT).toMatch(/public GitHub repository/);
   // Real connected-repository facts are shown separately; eligibility never implies live pledging.

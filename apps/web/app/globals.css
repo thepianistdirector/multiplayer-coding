@@ -75,6 +75,8 @@ h3 {
 h3 {
   font-weight: 750;
   font-stretch: 100%;
+  /* Archivo's space is narrow at heading-3 sizes ("Workwith your agent"). */
+  word-spacing: 0.12em;
 }
 
 :focus-visible {
@@ -1440,7 +1442,7 @@ h3 {
     color: var(--text-muted);
     overflow-wrap: anywhere;
   }
-  .td-row-facts > span + span::before {
+  .td-row-facts > span:not(:last-child)::after {
     content: '·';
     margin: 0 6px;
     color: var(--border-strong);

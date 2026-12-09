@@ -72,7 +72,9 @@
 }
 
 .navLink[aria-current='page'] {
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--bg-surface);
+  box-shadow: inset 2px 0 0 var(--accent-primary);
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -257,9 +259,10 @@
   gap: 8px;
   min-width: 0;
   padding: 16px 18px 18px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.02);
+  border: 1.5px solid var(--text-primary);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  box-shadow: var(--ticket-shadow);
 }
 
 .pathHead {
@@ -399,7 +402,7 @@
 }
 
 .step[data-upcoming='true'] {
-  background: rgba(255, 255, 255, 0.015);
+  background: var(--bg-elevated);
 }
 
 .stepNumber {
@@ -633,7 +636,7 @@
   grid-template-columns: 140px minmax(0, 1fr);
   gap: 4px 16px;
   padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg-surface);
 }
 
 .setupRow + .setupRow {
@@ -737,7 +740,7 @@
   grid-template-columns: 110px minmax(0, 1fr);
   gap: 4px 16px;
   padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--bg-surface);
 }
 
 .toolGroup + .toolGroup {

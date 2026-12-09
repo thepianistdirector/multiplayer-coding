@@ -150,12 +150,15 @@
   display: grid;
   gap: 8px;
   padding: 16px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(76, 201, 162, 0.05), transparent 60%),
-    var(--bg-surface);
+  /* A ticket: white stock, ink border, hard offset shadow. */
+  border: 1.5px solid var(--text-primary);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  box-shadow: var(--ticket-shadow);
   min-width: 0;
+}
+.panelNarrow {
+  max-width: 680px;
 }
 .row {
   display: flex;

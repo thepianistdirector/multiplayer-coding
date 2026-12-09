@@ -138,9 +138,11 @@
 .snapshot {
   grid-area: snapshot;
   padding: 14px 16px 16px;
-  border: 1px solid color-mix(in srgb, var(--accent-primary) 30%, var(--border-strong));
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--bg-surface) 86%, var(--accent-primary) 5%);
+  /* A ticket, like the quest cards: white stock, ink border, hard shadow. */
+  border: 1.5px solid var(--text-primary);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  box-shadow: var(--ticket-shadow);
 }
 
 .snapshotLabel {

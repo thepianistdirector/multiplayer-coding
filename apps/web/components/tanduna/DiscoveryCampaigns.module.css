@@ -374,9 +374,10 @@
   list-style: none;
 }
 
-.stageFacts li + li::before {
+.stageFacts li:not(:last-child)::after {
+  /* Trailing separator: when the facts wrap, no line starts with a dot. */
   content: '·';
-  margin-right: 14px;
+  margin-left: 14px;
   color: var(--border-strong);
 }
 

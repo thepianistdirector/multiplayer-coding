@@ -125,9 +125,10 @@
   box-shadow: none;
 }
 .kicker {
+  /* Project, then its wave on its own line: a wrapped separator never starts a line. */
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
+  flex-direction: column;
+  gap: 2px;
   margin: 0;
   font-family: var(--font-display);
   font-stretch: 112%;

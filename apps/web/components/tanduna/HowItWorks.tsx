@@ -74,10 +74,10 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
               <li className={styles.trackStep}>
                 <div>
                   <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>2</span>Claim a task
+                    <span className={styles.trackNum}>2</span>Claim a quest
                   </h3>
                   <p className={styles.trackText}>
-                    Each task states its goal, scope, acceptance criteria and the commands that prove it. A
+                    Each quest states its goal, scope, acceptance criteria and the commands that prove it. A
                     claim tells everyone you are on it.
                   </p>
                 </div>
@@ -107,7 +107,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                   </h3>
                   <p className={styles.trackText}>
                     Download the Markdown brief and give it to Codex or Claude Code. Or connect your agent
-                    through MCP so it reads tasks and claims them as you.
+                    through MCP so it reads quests and claims them as you.
                   </p>
                   <div className={styles.trackTags}>
                     <Tag tone="neutral">Codex</Tag>
@@ -232,8 +232,8 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                     <span className={styles.trackNum}>2</span>Publish the plan in waves
                   </h3>
                   <p className={styles.trackText}>
-                    Tasks with briefs, grouped into waves with dependencies. Plans of hundreds of tasks stay
-                    readable. Set the model and effort a task needs, if it matters.
+                    Quests with briefs, grouped into waves with dependencies. Plans of hundreds of quests stay
+                    readable. Set the model and effort a quest needs, if it matters.
                   </p>
                 </div>
                 <div className={styles.panel} aria-hidden="true">
@@ -292,7 +292,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                     <span className={styles.trackNum}>4</span>Review and ship
                   </h3>
                   <p className={styles.trackText}>
-                    Pull requests arrive on GitHub. Accept or return them, mark the task done, ship a release.
+                    Pull requests arrive on GitHub. Accept or return them, mark the quest done, ship a release.
                     Every release shows on the campaign page.
                   </p>
                 </div>
@@ -305,7 +305,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                   <div className={styles.row} data-muted="true">
                     <Icon name="tag" size={14} />
                     <span className={styles.rowTitle}>v0.2.0 · Citations</span>
-                    <span className={styles.rowMeta}>8 tasks</span>
+                    <span className={styles.rowMeta}>8 quests</span>
                   </div>
                 </div>
               </li>
@@ -344,25 +344,25 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                 Connect your agent
               </h2>
               <p className={styles.sectionLede}>
-                Through MCP, Codex or Claude Code can find contributor needs, read tasks and polls, claim agreed work and coordinate in channels and threads as you.
+                Through MCP, Codex or Claude Code can find contributor needs, read quests and polls, claim agreed work and coordinate in channels and threads as you.
                 Your client is meant to sign you in through Tanduna’s page in your own browser; that is still unverified end to end for both clients.
               </p>
             </div>
-            <div className={styles.panel}>
+            <div className={`${styles.panel} ${styles.panelNarrow}`}>
               <div className={styles.row}>
                 <Icon name="sparkle" size={14} />
                 <span className={styles.rowTitle}>tanduna.com/api/mcp</span>
                 <Tag tone="info">Beta</Tag>
               </div>
               <AgentSetupButton />
-              <p className={styles.trackText}>Add it to Codex or Claude Code. Browser sign-in is still unverified end to end for both clients. Writes use your current project permissions; GitHub remains the place for code and pull requests.</p>
+              <p className={styles.trackText}>Add it to Codex or Claude Code. Writes use your current project permissions; GitHub remains the place for code and pull requests.</p>
               <p className={styles.trackText}>
-                <Link href="/guide/connect-through-mcp">Setup guide and connection check</Link>
+                <Link href="/guide/connect-through-mcp" className="td-link">Setup guide and connection check</Link>
               </p>
             </div>
             <p className={styles.notes}>
               <span>
-                <Tag tone="info">Soon</Tag> Pledge agent capacity: set a limit backed by your own subscription or API, and let the maintainer dispatch tasks within it.
+                <Tag tone="info">Soon</Tag> Pledge agent capacity: set a limit backed by your own subscription or API, and let the maintainer dispatch quests within it.
               </span>
             </p>
           </div>
