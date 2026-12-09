@@ -2,7 +2,7 @@
 
 Decisions and actions only the owner (Lucas) can take. Each entry says what is blocked, why, and the exact action. Agents add entries here and remove them once resolved; history stays in git.
 
-Last updated: 2026-12-08 (afternoon).
+Last updated: 2026-12-09 (night).
 
 ## Open
 
@@ -11,7 +11,8 @@ Last updated: 2026-12-08 (afternoon).
 - **Blocked:** evidence that the "Tanduna Gauntlet" check runs on GitHub against tanduna.com (no Gauntlet pull request recorded in production yet, checked 2026-12-08 ~16:00Z).
 - **Done since the last update:** plan review runs on the Claude API (PR #100); the MCP can save, review, vote and publish a plan (PR #104); the repository observation that every review required now works on Workers (PR #105, verified in production). The `tanduna-repositories` App is installed on `thepianistdirector/tanduna-gauntlet-prod-check`, and its project `gauntlet-prod-check` exists with one draft quest ("Handle empty input in the parser").
 - **Why the owner:** the quest must be published from the owner's account (the project belongs to it), and the test pull requests come from the Chrome agent's browser session.
-- **Action:** have your coding agent, connected to tanduna.com through MCP with your account, publish the quest: `tanduna.tasks.set_requirements` until `tanduna.tasks.get_requirements` reports it complete; `tanduna.proposals.create` (a Yes or No poll, "Publish the parser quest?"); `tanduna.task_plans.save_draft` with that poll's `proposalId`, option `yes` and the task; `tanduna.task_plans.submit_draft`; `tanduna.task_publications.review` until it passes; `tanduna.proposals.open_vote`; `tanduna.proposals.vote` Yes; `tanduna.proposals.decide` approving `yes`. Then give your Chrome agent the prompt in [docs/operations/gauntlet-prod-check-prompt.md](docs/operations/gauntlet-prod-check-prompt.md) from step 5: it claims the task and reports both pull request results.
+- **Done since the last update (2026-12-09 ~01:00Z):** the quest now has complete planning requirements (base commit `3f71fdd`, a `node` check command, models) and is submitted for publication as `tpub_d67585ae7fe18126f2400d9cea1a18b9` on the poll `prp_90007f1ed1833230c25c454cc6582f48` ("Publish the parser quest?", option `yes`). Tanduna's paid plan review is off since PR #115; plans are now reviewed by the submitting maintainer's own agent. The root's MCP client could not see the two new review tools in its already-running session, so the review step is left to a fresh session.
+- **Action:** start a new coding-agent session connected to tanduna.com through MCP with your account (a new session loads the new tools), and have it: `tanduna.task_publications.review_brief {projectSlug: "gauntlet-prod-check", publicationId: "tpub_d67585ae7fe18126f2400d9cea1a18b9"}`; review the plan itself following `instructions`; `tanduna.task_publications.submit_review` with its model and the `outputSchema` object; if PASSED, `tanduna.proposals.open_vote`, `tanduna.proposals.vote` with `yes`, and `tanduna.proposals.decide` approving `yes`. Then give your Chrome agent the prompt in [docs/operations/gauntlet-prod-check-prompt.md](docs/operations/gauntlet-prod-check-prompt.md) from step 5: it claims the task and reports both pull request results.
 
 ### 2. Cloudflare Web Analytics beacon blocked by the content security policy
 
