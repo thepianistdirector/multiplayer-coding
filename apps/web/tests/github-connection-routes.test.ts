@@ -307,7 +307,7 @@ describe('GitHub connection route handlers', () => {
       { GITHUB_APP_SLUG: 'tanduna-connect' },
     );
     expect(browser.status).toBe(303);
-    expect(browser.headers.get('location')).toBe('/app?github=connected');
+    expect(browser.headers.get('location')).toBe('/app/settings/profile?github=connected');
 
     const jsonState = await beginIdentity();
     const json = await handleGitHubConnectionCallback(

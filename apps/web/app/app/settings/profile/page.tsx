@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { PROFILE_DETAILS_LIMITS } from '@multiplayer/server';
 import { AppNavLinks } from '../../../../components/tanduna/AppNav';
 import { AppFrame } from '../../../../components/tanduna/Frame';
-import { Bar, ContentTitle } from '../../../../components/tanduna/LocationBar';
+import { GitHubAccountLink } from '../../../../components/tanduna/GitHubAccountLink';
+import { Bar, ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
 import { ProfileSettingsForm } from '../../../../components/tanduna/ProfileSettingsForm';
 import { requireActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
@@ -11,12 +12,18 @@ import { fromPublicProfile, publicProfilePath } from '../../../../lib/profile-fo
 import { getPublicProfile, listActorProjects } from '../../../../lib/scoped';
 import { readProfileAction, saveProfileAction } from './actions';
 
-export default async function ProfileSettingsPage() {
+export default async function ProfileSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ github?: string | string[] }>;
+}) {
   const user = await requireActor();
   const app = await getApp();
-  const [projects, profile] = await Promise.all([
+  const { github } = await searchParams;
+  const [projects, profile, identity] = await Promise.all([
     loadOrNotFound(() => listActorProjects(app, user.id)),
     loadOrNotFound(() => getPublicProfile(app, user.username)),
+    app.getSourceControlIdentity(user.id),
   ]);
   const viewer = { displayName: user.displayName, username: user.username };
   const profileHref = publicProfilePath(profile.username);
@@ -46,6 +53,13 @@ export default async function ProfileSettingsPage() {
           initial={fromPublicProfile(profile)}
           limits={{ ...PROFILE_DETAILS_LIMITS }}
         />
+        <Group id="github-account-title" title="GitHub account">
+          <GitHubAccountLink
+            login={identity?.login ?? null}
+            enabled={process.env.GITHUB_CONNECTION_MODE === 'live'}
+            callbackStatus={typeof github === 'string' ? github : null}
+          />
+        </Group>
       </main>
     </AppFrame>
   );

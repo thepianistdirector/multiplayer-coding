@@ -137,6 +137,8 @@ function returnPath(
     if (!attempt) return connectionErrorPath(null);
     return `/app/projects/new?github=${status}&attempt=${encodeURIComponent(attempt)}`;
   }
+  // Linking an account alone starts from profile settings, so it returns there.
+  if (purpose === 'identity') return `/app/settings/profile?github=${status}`;
   const path = projectSlug ? `/p/${encodeURIComponent(projectSlug)}` : '/app';
   return `${path}?github=${status}`;
 }

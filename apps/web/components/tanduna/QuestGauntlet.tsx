@@ -42,7 +42,10 @@ export function QuestGauntlet({
         </li>
         <li>
           <b>Claim</b>
-          <span>Opened by the person who holds the claim, with their GitHub account linked on Tanduna.</span>
+          <span>
+            Opened by the person who holds the claim, with their GitHub account{' '}
+            <a href="/app/settings/profile" className="td-link">linked on Tanduna</a>.
+          </span>
         </li>
         <li>
           <b>Fence</b>
