@@ -3,9 +3,9 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
 import ProfilePage from '../app/u/[username]/page';
 
-const mocks = vi.hoisted(() => ({ getPublicProfile: vi.fn(), currentActor: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getPublicProfile: vi.fn(), getPublicQuestRecords: vi.fn(async () => []), currentActor: vi.fn() }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.currentActor }));
-vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ getPublicProfile: mocks.getPublicProfile }) }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ getPublicProfile: mocks.getPublicProfile, getPublicQuestRecords: mocks.getPublicQuestRecords }) }));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));
 
 const profile = { username: 'alice', displayName: 'Original account', bio: '', skills: [], links: [], projects: [] };

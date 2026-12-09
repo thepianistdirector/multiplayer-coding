@@ -121,6 +121,8 @@ describe('live pull request gate', () => {
       token,
       { status: 200, body: { check_runs: [checkRun(1, 'test'), checkRun(2, OWN, 'completed', 'failure', OWN_APP, gateCheckExternalId('42', 4)), checkRun(3, 'lint', 'in_progress', null)] } },
       token,
+      { status: 200, body: { check_runs: [checkRun(2, OWN, 'completed', 'failure', OWN_APP, gateCheckExternalId('42', 4))] } },
+      token,
       { status: 200, body: { state: 'failure', sha: HEAD, total_count: 1, statuses: [{ id: 5, node_id: 'S_5', state: 'error', context: 'ci/legacy', description: null, target_url: null }] } },
     );
     const gate = createGitHubPullRequestGate(fake.client, OWN_APP);
@@ -136,6 +138,8 @@ describe('live pull request gate', () => {
       filesTruncated: false,
       // Run 2 is ours but written for another pull request on this commit: left out of CI, never adopted.
       ownCheckRunId: null,
+      ownCheckRun: null,
+      mergedAt: null,
     });
     expect(facts.checks).toEqual([
       { name: 'test', status: 'completed', conclusion: 'success' },
@@ -147,8 +151,12 @@ describe('live pull request gate', () => {
       '/repos/octo/project/pulls/3',
       '/repos/octo/project/pulls/3/files',
       `/repos/octo/project/commits/${HEAD}/check-runs`,
+      `/repos/octo/project/commits/${HEAD}/check-runs`,
       `/repos/octo/project/commits/${HEAD}/status`,
     ]);
+    // The second listing asks GitHub for every run of this App's check, not only the newest per name.
+    const own = new URL(fake.requests.filter((request) => request.url.includes('check-runs'))[1]!.url).searchParams;
+    expect(Object.fromEntries(own)).toEqual({ per_page: '100', check_name: OWN, app_id: String(OWN_APP), filter: 'all' });
   });
 
   it('adopts only the latest run GitHub reports as this App\'s own', async () => {
@@ -158,6 +166,8 @@ describe('live pull request gate', () => {
         { status: 200, body: pull },
         token,
         { status: 200, body: [] },
+        token,
+        { status: 200, body: { check_runs: runs } },
         token,
         { status: 200, body: { check_runs: runs } },
         token,
@@ -188,6 +198,8 @@ describe('live pull request gate', () => {
       token,
       { status: 200, body: { check_runs: [checkRun(20, OWN, 'completed', 'success', OWN_APP, gateCheckExternalId('42', 3)), checkRun(21, OWN, 'completed', 'failure', 999)] } },
       token,
+      { status: 200, body: { check_runs: [checkRun(20, OWN, 'completed', 'success', OWN_APP, gateCheckExternalId('42', 3))] } },
+      token,
       { status: 200, body: { state: 'failure', sha: HEAD, total_count: 1, statuses: [{ id: 6, node_id: 'S_6', state: 'failure', context: OWN, description: null, target_url: null }] } },
     );
     const facts = await createGitHubPullRequestGate(fake.client, OWN_APP).readPullRequest(repo, 3, OWN);
@@ -207,7 +219,8 @@ describe('live pull request gate', () => {
     const gate = createGitHubPullRequestGate(fake.client, OWN_APP);
     const base = { name: OWN, headSha: HEAD, title: 'Waiting for CI', summary: 's', text: 't', detailsUrl: 'https://tanduna.test/q', externalId: 'gpr_1' };
     expect(await gate.publishCheck(repo, { ...base, existingCheckRunId: null, status: 'in_progress', conclusion: null })).toEqual({ checkRunId: '77' });
-    expect(await gate.publishCheck(repo, { ...base, existingCheckRunId: '77', status: 'completed', conclusion: 'failure' })).toEqual({ checkRunId: '77' });
+    const readAt = Date.parse('2026-12-09T08:00:00.000Z');
+    expect(await gate.publishCheck(repo, { ...base, existingCheckRunId: '77', status: 'completed', conclusion: 'failure', factsReadAt: readAt })).toEqual({ checkRunId: '77' });
     const writes = fake.requests.filter((request) => !request.url.includes('access_tokens'));
     expect(writes.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
       ['POST', '/repos/octo/project/check-runs'],
@@ -222,6 +235,9 @@ describe('live pull request gate', () => {
       output: { title: 'Waiting for CI', summary: 's', text: 't' },
     });
     expect(JSON.parse(writes[1]!.body!)).toMatchObject({ status: 'completed', conclusion: 'failure' });
+    // A completed write states when its verdict's facts were read, never the later time it was sent.
+    expect(JSON.parse(writes[1]!.body!).completed_at).toBe('2026-12-09T08:00:00.000Z');
+    expect(JSON.parse(writes[0]!.body!)).not.toHaveProperty('completed_at');
     expect(JSON.parse(writes[1]!.body!)).not.toHaveProperty('head_sha');
   });
 
@@ -233,6 +249,28 @@ describe('live pull request gate', () => {
     await expect(api.createCheckRun({ ...write, headSha: HEAD, status: 'in_progress', conclusion: 'success' })).rejects.toThrow(/Only a completed/);
     await expect(api.createCheckRun({ ...write, headSha: 'main', status: 'in_progress', conclusion: null })).rejects.toThrow(/full commit id/);
     expect(fake.requests).toHaveLength(0);
+  });
+
+  it('finds this pull request\'s own run when another pull request\'s newer run on the same commit hides it from the default listing', async () => {
+    const mine = { ...checkRun(30, OWN, 'completed', 'success', OWN_APP, gateCheckExternalId('42', 3)), completed_at: '2026-12-09T08:00:00Z', details_url: 'https://tanduna.test/projects/p/tasks/tsk_abcdef12' };
+    const theirs = checkRun(31, OWN, 'completed', 'failure', OWN_APP, gateCheckExternalId('42', 4));
+    const fake = queued(
+      token,
+      { status: 200, body: { ...pull, state: 'closed', merged: true, merged_at: '2026-12-09T08:00:05Z' } },
+      token,
+      { status: 200, body: [] },
+      token,
+      // GitHub's default listing keeps only the newest run per name: the other pull request's.
+      { status: 200, body: { check_runs: [theirs] } },
+      token,
+      { status: 200, body: { check_runs: [mine, theirs] } },
+      token,
+      { status: 200, body: { state: 'success', sha: HEAD, total_count: 0, statuses: [] } },
+    );
+    const facts = await createGitHubPullRequestGate(fake.client, OWN_APP).readPullRequest(repo, 3, OWN);
+    expect(facts.state).toBe('merged');
+    expect(facts.mergedAt).toBe(Date.parse('2026-12-09T08:00:05Z'));
+    expect(facts.ownCheckRun).toEqual({ id: '30', status: 'completed', conclusion: 'success', completedAt: Date.parse('2026-12-09T08:00:00Z'), detailsUrl: 'https://tanduna.test/projects/p/tasks/tsk_abcdef12' });
   });
 
   it('flags a file list that reached the provider cap', async () => {

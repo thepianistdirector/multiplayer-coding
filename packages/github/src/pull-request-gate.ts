@@ -50,6 +50,29 @@ export interface PullRequestFacts {
    * head commit, so the external id, not the commit, decides which run belongs to which.
    */
   ownCheckRunId: string | null;
+  /** That same run as GitHub shows it now: what it concluded, when, and the quest link it carries. */
+  ownCheckRun: OwnCheckRunFact | null;
+  /** When GitHub merged the pull request (epoch ms), or null while it is not merged. */
+  mergedAt: number | null;
+}
+
+export interface OwnCheckRunFact {
+  id: string;
+  status: string;
+  conclusion: string | null;
+  /** Epoch ms, or null while the run is not completed. */
+  completedAt: number | null;
+  detailsUrl: string | null;
+}
+
+/** Facts a test or fixture supplies; the run fields are derived from the gate's own writes. */
+export type PullRequestFactsInput = Omit<PullRequestFacts, 'ownCheckRunId' | 'ownCheckRun' | 'mergedAt'> & { mergedAt?: number | null };
+
+function epochMs(value: string | null): number | null {
+  if (value === null) return null;
+  const ms = Date.parse(value);
+  if (!Number.isFinite(ms)) throw new Error('Malformed GitHub timestamp');
+  return ms;
 }
 
 export interface GateCheckPublication {
@@ -64,6 +87,12 @@ export interface GateCheckPublication {
   text: string;
   detailsUrl: string | null;
   externalId: string;
+  /**
+   * When the facts behind this verdict were read (epoch ms). A completed run carries it as its completion
+   * time, so the time never follows a token wait or a slow write: a verdict read after a merge never
+   * publishes, and one read before it describes the commit as it was merged.
+   */
+  factsReadAt?: number;
 }
 
 export interface PullRequestGatePort {
@@ -151,10 +180,10 @@ export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheck
   return null;
 }
 
-function latestOwnRun(runs: readonly GitHubCheckRun[], ownCheckName: string, ownAppId: number, externalId: string): string | null {
+function latestOwnRun(runs: readonly GitHubCheckRun[], ownCheckName: string, ownAppId: number, externalId: string): GitHubCheckRun | null {
   const own = runs.filter((run) => run.name === ownCheckName && run.appId === ownAppId && run.externalId === externalId);
   if (own.length === 0) return null;
-  return String(own.reduce((latest, run) => (run.id > latest.id ? run : latest)).id);
+  return own.reduce((latest, run) => (run.id > latest.id ? run : latest));
 }
 
 function splitFullName(fullName: string): [string, string] {
@@ -177,7 +206,15 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
       // Sequential on purpose: one installation's rate limit, and a stable order for replay.
       const { files, truncated } = await client.listPullRequestFiles(repository.installationId, owner, name, number);
       const runs = await client.listCheckRuns(repository.installationId, owner, name, pull.head.sha);
+      // Every run of this App's check on the commit: the default listing keeps only the newest per name, so
+      // another pull request's run on a shared commit could hide this pull request's own.
+      const ownRuns = await client.listCheckRuns(repository.installationId, owner, name, pull.head.sha, {
+        checkName: ownCheckName,
+        appId: ownAppId,
+        filter: 'all',
+      });
       const combined = await client.getCombinedStatus(repository.installationId, owner, name, pull.head.sha);
+      const own = latestOwnRun(ownRuns, ownCheckName, ownAppId, gateCheckExternalId(repository.providerRepositoryId, pull.number));
       return {
         providerRepositoryId: repository.providerRepositoryId,
         number: pull.number,
@@ -191,7 +228,11 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
         author: pull.author ? { providerUserId: String(pull.author.id), login: pull.author.login } : null,
         files: files.map((file) => ({ path: file.filename, previousPath: file.previousFilename, additions: file.additions, deletions: file.deletions })),
         filesTruncated: truncated,
-        ownCheckRunId: latestOwnRun(runs, ownCheckName, ownAppId, gateCheckExternalId(repository.providerRepositoryId, pull.number)),
+        ownCheckRunId: own ? String(own.id) : null,
+        ownCheckRun: own
+          ? { id: String(own.id), status: own.status, conclusion: own.conclusion, completedAt: epochMs(own.completedAt), detailsUrl: own.detailsUrl }
+          : null,
+        mergedAt: pull.merged ? epochMs(pull.mergedAt) : null,
         // Only this App's own runs are left out of CI. Another App's run, or a commit status, that borrows the
         // Gauntlet's name still counts, so a failing impostor cannot be dropped. The Gauntlet never writes statuses.
         checks: [
@@ -218,6 +259,7 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
         detailsUrl: publication.detailsUrl,
         externalId: publication.externalId,
         output: { title: publication.title, summary: publication.summary, text: publication.text },
+        ...(publication.factsReadAt === undefined ? {} : { completedAt: new Date(publication.factsReadAt).toISOString() }),
       };
       const run = publication.existingCheckRunId
         ? await client.updateCheckRun({ ...write, checkRunId: Number(publication.existingCheckRunId) })
@@ -231,11 +273,13 @@ export interface MockPullRequestGate extends PullRequestGatePort {
   /** Pull requests the mock serves, keyed by `${providerRepositoryId}#${number}`. */
   pulls: Map<string, PullRequestFacts>;
   /** Every check run write, in order, as GitHub would have received it. */
-  published: Array<GateCheckPublication & { providerRepositoryId: string; checkRunId: string }>;
+  published: Array<GateCheckPublication & { providerRepositoryId: string; checkRunId: string; writtenAt: number }>;
+  /** The mock's clock for write times; tests move it to order writes against a merge. */
+  clock: () => number;
   /** The next read or publish fails with this error, once. */
   failNext: { read?: Error; publish?: Error };
   /** `ownCheckRunId` is derived from the mock's own writes, as GitHub would report it. */
-  putPullRequest(facts: Omit<PullRequestFacts, 'ownCheckRunId'>): void;
+  putPullRequest(facts: PullRequestFactsInput): void;
 }
 
 /** In-memory port used by the local fixture and tests. It never touches the network. */
@@ -245,8 +289,9 @@ export function createMockPullRequestGate(): MockPullRequestGate {
     pulls: new Map(),
     published: [],
     failNext: {},
+    clock: () => Date.now(),
     putPullRequest(facts) {
-      gate.pulls.set(`${facts.providerRepositoryId}#${facts.number}`, { ...structuredClone(facts), ownCheckRunId: null });
+      gate.pulls.set(`${facts.providerRepositoryId}#${facts.number}`, { ...structuredClone(facts), mergedAt: facts.mergedAt ?? null, ownCheckRunId: null, ownCheckRun: null });
     },
     async readPullRequest(repository, number, ownCheckName) {
       if (gate.failNext.read) {
@@ -262,6 +307,17 @@ export function createMockPullRequestGate(): MockPullRequestGate {
       const externalId = gateCheckExternalId(repository.providerRepositoryId, number);
       const own = gate.published.filter((run) => run.providerRepositoryId === repository.providerRepositoryId && run.headSha === copy.headSha && run.name === ownCheckName && run.externalId === externalId);
       copy.ownCheckRunId = own.length > 0 ? String(Math.max(...own.map((run) => Number(run.checkRunId)))) : null;
+      // GitHub shows a run's latest write: an update replaces its conclusion and completion time.
+      const last = copy.ownCheckRunId === null ? undefined : own.filter((run) => run.checkRunId === copy.ownCheckRunId).at(-1);
+      copy.ownCheckRun = last
+        ? {
+            id: last.checkRunId,
+            status: last.status,
+            conclusion: last.conclusion,
+            completedAt: last.status === 'completed' ? last.writtenAt : null,
+            detailsUrl: last.detailsUrl,
+          }
+        : null;
       return copy;
     },
     async publishCheck(repository, publication) {
@@ -271,7 +327,8 @@ export function createMockPullRequestGate(): MockPullRequestGate {
         throw error;
       }
       const checkRunId = publication.existingCheckRunId ?? String(nextRun++);
-      gate.published.push({ ...structuredClone(publication), providerRepositoryId: repository.providerRepositoryId, checkRunId });
+      // Like GitHub, a completed run keeps the completion time the write states, else the write's own time.
+      gate.published.push({ ...structuredClone(publication), providerRepositoryId: repository.providerRepositoryId, checkRunId, writtenAt: publication.factsReadAt ?? gate.clock() });
       return { checkRunId };
     },
   };

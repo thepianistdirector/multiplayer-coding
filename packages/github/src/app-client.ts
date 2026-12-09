@@ -87,6 +87,8 @@ export interface GitHubPullRequest {
   body: string;
   state: 'open' | 'closed';
   merged: boolean;
+  /** When GitHub merged it, as GitHub reports it (ISO 8601), or null. */
+  mergedAt: string | null;
   draft: boolean;
   htmlUrl: string;
   author: GitHubActor | null;
@@ -114,6 +116,8 @@ export interface GitHubCheckRun {
   htmlUrl: string | null;
   startedAt: string | null;
   completedAt: string | null;
+  /** The link the writing App attached to the run. */
+  detailsUrl: string | null;
   /** The GitHub App that owns the run, when GitHub reports it. */
   appId: number | null;
   /** The id the writing App attached to the run. */
@@ -163,6 +167,8 @@ export interface WriteGitHubCheckRunInput {
   detailsUrl: string | null;
   externalId: string | null;
   output: GitHubCheckRunOutput;
+  /** ISO 8601 completion time for a completed run; defaults to the time the body is built. */
+  completedAt?: string;
 }
 
 export interface CreateGitHubDraftPullRequestInput {
@@ -192,7 +198,17 @@ export interface GitHubAppClient {
     repository: string,
     pullNumber: number,
   ): Promise<GitHubPullRequestReview[]>;
-  listCheckRuns(installationId: number, owner: string, repository: string, ref: string): Promise<GitHubCheckRun[]>;
+  /**
+   * GitHub lists only each name's latest run by default (`filter=latest`). `filter: 'all'` with a check name
+   * and App id returns every run of that App's check, so runs that share a commit cannot hide each other.
+   */
+  listCheckRuns(
+    installationId: number,
+    owner: string,
+    repository: string,
+    ref: string,
+    options?: { checkName?: string; appId?: number; filter?: 'latest' | 'all' },
+  ): Promise<GitHubCheckRun[]>;
   getCombinedStatus(installationId: number, owner: string, repository: string, ref: string): Promise<GitHubCombinedStatus>;
   createDraftPullRequest(input: CreateGitHubDraftPullRequestInput): Promise<GitHubPullRequest>;
   getPullRequest(installationId: number, owner: string, repository: string, pullNumber: number): Promise<GitHubPullRequest>;
@@ -348,6 +364,7 @@ function pullRequest(value: unknown): GitHubPullRequest {
     body: item.body === null ? '' : text(item.body, 'pull request body'),
     state,
     merged: item.merged === true || item.merged_at !== null && item.merged_at !== undefined,
+    mergedAt: nullableText(item.merged_at ?? null, 'pull request merged at'),
     draft: item.draft === true,
     htmlUrl: text(item.html_url, 'pull request html url'),
     author: actor(item.user),
@@ -378,6 +395,9 @@ function checkRunBody(input: WriteGitHubCheckRunInput): Record<string, unknown> 
     name: input.name,
     status: input.status,
     ...(input.conclusion === null ? {} : { conclusion: input.conclusion }),
+    // Every completed write states its own time: an update of an already completed run would otherwise
+    // keep the earlier completion time, and the Record compares this time with the merge.
+    ...(input.status === 'completed' ? { completed_at: input.completedAt ?? new Date().toISOString() } : {}),
     ...(input.detailsUrl === null ? {} : { details_url: input.detailsUrl }),
     ...(input.externalId === null ? {} : { external_id: input.externalId }),
     output: {
@@ -424,6 +444,7 @@ function checkRun(value: unknown): GitHubCheckRun {
     htmlUrl: nullableText(item.html_url, 'check run html url'),
     startedAt: nullableText(item.started_at, 'check run started at'),
     completedAt: nullableText(item.completed_at, 'check run completed at'),
+    detailsUrl: nullableText(item.details_url ?? null, 'check run details url'),
     appId: checkRunAppId(item.app),
     externalId: typeof item.external_id === 'string' && item.external_id !== '' ? item.external_id : null,
   };
@@ -626,10 +647,14 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
       return values.map(review);
     },
 
-    async listCheckRuns(installationId, owner, repositoryName, ref) {
+    async listCheckRuns(installationId, owner, repositoryName, ref, options = {}) {
+      const query = new URLSearchParams({ per_page: '100' });
+      if (options.checkName !== undefined) query.set('check_name', options.checkName);
+      if (options.appId !== undefined) query.set('app_id', String(options.appId));
+      if (options.filter !== undefined) query.set('filter', options.filter);
       const values = await installationPages(
         installationId,
-        `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}/commits/${segment(ref, 'GitHub ref')}/check-runs?per_page=100`,
+        `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}/commits/${segment(ref, 'GitHub ref')}/check-runs?${query.toString()}`,
         'check_runs',
       );
       return values.map(checkRun);

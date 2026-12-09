@@ -135,11 +135,43 @@ export interface GauntletQuestContext {
   allowedPaths: readonly string[];
   prohibitedPaths: readonly string[];
   published: boolean;
+  /** Published through review (PUBLISHED), not a legacy quest that never had one. Only these earn a record. */
+  publishedReviewed: boolean;
   /** The quest's project is PUBLIC; GitHub readers never learn about private projects' quests. */
   projectPublic: boolean;
   open: boolean;
   settings: GauntletSettings | null;
   claim: { userId: string; holderName: string; holderProviderUserId: string | null } | null;
+}
+
+/**
+ * One merged pull request that earned a quest its public record: GitHub showed this App's passing
+ * check run on the merged commit before the merge. Append-only; never updated.
+ */
+export interface QuestRecordRow {
+  id: string;
+  userId: string;
+  projectId: string;
+  taskId: string;
+  provider: 'github';
+  providerRepositoryId: string;
+  pullNumber: number;
+  htmlUrl: string;
+  mergedSha: string;
+  mergedAt: number;
+  recordedAt: number;
+}
+
+/** What a public profile shows for one record: only rows of public projects and published, current quests. */
+export interface PublicQuestRecord {
+  taskId: string;
+  questTitle: string;
+  projectSlug: string;
+  projectName: string;
+  pullNumber: number;
+  htmlUrl: string;
+  mergedAt: number;
+  recordedAt: number;
 }
 
 /** Service-level storage the evaluation needs. Implemented by the file fixture and Postgres. */
@@ -155,7 +187,12 @@ export interface GauntletStore {
    * successor. The re-run request is only cleared through `clearRerunUpTo` (a requestSeq), in the same
    * write that records the new check run, so a crash between the two never makes recovery write twice.
    */
-  savePull(record: GauntletPullRecord, options?: { holder?: string; clearRerunUpTo?: number | null }): Promise<boolean>;
+  savePull(
+    record: GauntletPullRecord,
+    options?: { holder?: string; clearRerunUpTo?: number | null; questRecord?: QuestRecordRow | null },
+  ): Promise<boolean>;
+  /** The Tanduna user whose linked GitHub account has this numeric id, or null. */
+  linkedUser(providerUserId: string): Promise<string | null>;
   /**
    * Records that a pull request needs judging. Inserts `stub` when there is no row; otherwise only
    * raises requestedAt to `at`, adds one to requestSeq and, for a re-run, sets rerunSeq to that new requestSeq.
@@ -376,6 +413,9 @@ export async function evaluateGauntletPull(
     if (!(await store.savePull(failed, { holder: lease.holder }))) return null;
     return { pullNumber: record.pullNumber, status: record.status, publishState: record.publishState };
   }
+  // Every fact behind the verdict (state, files, CI) was read by now: a published run carries this time,
+  // which the Record compares with the merge. A read that saw the merge never publishes.
+  const factsAt = now();
 
   const link = parseQuestLink({ branch: facts.headRef, body: facts.body });
   const linkedTaskIds = link.kind === 'linked' ? [link.taskId] : link.kind === 'conflict' ? link.taskIds : [];
@@ -415,7 +455,9 @@ export async function evaluateGauntletPull(
   const lostRerunWrite = rerun && drifted && record.rerunAttemptSeq !== null && latest !== record.rerunAttemptBase;
   const existingCheckRunId = rerun ? (lostRerunWrite ? latest : null) : (latest ?? stored);
   // A re-run always writes: the maintainer asked GitHub for a new run and must see one.
-  const unchanged = !rerun && !drifted && sameVerdict(record, verdict, facts.headSha) && record.publishState === 'PUBLISHED';
+  // The run's details link names the quest, so a pull request that now names another quest is a new write.
+  const unchanged =
+    !rerun && !drifted && sameVerdict(record, verdict, facts.headSha) && record.taskId === (quest?.taskId ?? null) && record.publishState === 'PUBLISHED';
   const createsRerun = rerun && existingCheckRunId === null;
   const next: GauntletPullRecord = {
     ...record,
@@ -447,9 +489,13 @@ export async function evaluateGauntletPull(
     rerunAttemptBase: createsRerun ? latest : record.rerunAttemptBase,
     updatedAt: at,
   };
+  const questRecord = facts.state === 'merged' ? await questRecordFor(store, connections, facts, appUrl, at) : null;
   // A worker that outlived its lease must not write over the one that took the row.
-  if (!(await store.savePull(next, { holder: lease.holder }))) return null;
-  if (next.publishState !== 'PENDING') return { pullNumber: next.pullNumber, status: next.status, publishState: next.publishState };
+  if (!(await store.savePull(next, { holder: lease.holder, questRecord }))) return null;
+  // Nothing is written to GitHub once a pull request is closed or merged, even for a row left PENDING.
+  if (facts.state !== 'open' || next.publishState !== 'PENDING') {
+    return { pullNumber: next.pullNumber, status: next.status, publishState: next.publishState };
+  }
   // Renewed right before the provider write, so only that bounded call runs outside a fresh lease.
   if (!(await lease.renew())) return null;
   // A new re-run run answers every re-run this pass knew of; an adopted one only the re-run it was written for.
@@ -464,7 +510,58 @@ export async function evaluateGauntletPull(
     quest ? `${appUrl.replace(/\/$/, '')}/projects/${quest.projectSlug}/tasks/${quest.taskId}` : null,
     verdict,
     clearRerunUpTo,
+    factsAt,
   );
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** The quest id in a details link this app wrote (`<app>/projects/<slug>/tasks/<id>`), or null. */
+export function questIdFromDetailsUrl(detailsUrl: string | null, appUrl: string): string | null {
+  if (!detailsUrl) return null;
+  const base = escapeRegExp(appUrl.replace(/\/$/, ''));
+  return new RegExp(`^${base}/projects/[^/?#]+/tasks/(tsk_[a-z0-9]{6,64})$`).exec(detailsUrl)?.[1] ?? null;
+}
+
+/**
+ * A merged pull request earns a record only from what GitHub shows: this App's latest run for it on the
+ * merged commit, completed with success strictly before the merge, linking a published quest of the
+ * project that owns this repository, opened by a person whose GitHub account is linked. A pass covers the
+ * Claim check, so that person held the claim when the run was written. A tie with the merge earns nothing.
+ */
+async function questRecordFor(
+  store: GauntletStore,
+  connections: readonly ProjectRepositoryConnection[],
+  facts: PullRequestFacts,
+  appUrl: string,
+  at: number,
+): Promise<QuestRecordRow | null> {
+  const run = facts.ownCheckRun;
+  if (facts.mergedAt === null || !run || run.status !== 'completed' || run.conclusion !== 'success') return null;
+  if (run.completedAt === null || !(run.completedAt < facts.mergedAt)) return null;
+  const taskId = questIdFromDetailsUrl(run.detailsUrl, appUrl);
+  if (!taskId) return null;
+  const quest = await store.quest(taskId);
+  if (!quest || !quest.publishedReviewed || !connections.some((item) => item.id === quest.repositoryId && item.projectId === quest.projectId)) return null;
+  const providerUserId = facts.author?.providerUserId;
+  if (!providerUserId) return null;
+  const userId = await store.linkedUser(providerUserId);
+  if (!userId) return null;
+  return {
+    id: createId('qrec'),
+    userId,
+    projectId: quest.projectId,
+    taskId: quest.taskId,
+    provider: 'github',
+    providerRepositoryId: facts.providerRepositoryId,
+    pullNumber: facts.number,
+    htmlUrl: facts.htmlUrl,
+    mergedSha: facts.headSha,
+    mergedAt: facts.mergedAt,
+    recordedAt: at,
+  };
 }
 
 /** Outcomes of a pass that wrote a check run now, as opposed to reporting an earlier publication. */
@@ -480,6 +577,7 @@ async function publishGauntletCheck(
   questUrl: string | null,
   verdict: GauntletVerdict,
   clearRerunUpTo: number | null,
+  factsAt: number,
 ): Promise<GauntletOutcome | null> {
   const output = gauntletCheckOutput(verdict, questUrl);
   try {
@@ -492,6 +590,7 @@ async function publishGauntletCheck(
       ...output,
       detailsUrl: questUrl,
       externalId: gateCheckExternalId(record.providerRepositoryId, record.pullNumber),
+      factsReadAt: factsAt,
     });
     const published: GauntletPullRecord = {
       ...record,

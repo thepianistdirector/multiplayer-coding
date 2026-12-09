@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GAUNTLET_CHECK_NAME, type TaskRevisionFields } from '@multiplayer/domain';
-import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFacts } from '@multiplayer/github';
+import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFactsInput } from '@multiplayer/github';
 import { defaultAdapters, MultiplayerApp } from '../src/app.js';
 import { fileGauntletStore } from '../src/gauntlet-file.js';
 import { GAUNTLET_LEASE_MS, type GauntletStore } from '../src/gauntlet.js';
@@ -47,7 +47,7 @@ describe('Gauntlet v0 across storage backends', () => {
     return app.applyGitHubWebhook(sign(body), event, body, deliveryId);
   }
 
-  type Facts = Omit<PullRequestFacts, 'ownCheckRunId'>;
+  type Facts = PullRequestFactsInput;
   function pull(overrides: Partial<Facts> = {}): Facts {
     return {
       providerRepositoryId: REPO,

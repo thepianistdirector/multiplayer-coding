@@ -3,9 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import ProfilePage from '../app/u/[username]/page';
 
-const mocks = vi.hoisted(() => ({ getPublicProfile: vi.fn(), currentActor: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getPublicProfile: vi.fn(), getPublicQuestRecords: vi.fn(async () => []), currentActor: vi.fn() }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.currentActor }));
-vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ getPublicProfile: mocks.getPublicProfile }) }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ getPublicProfile: mocks.getPublicProfile, getPublicQuestRecords: mocks.getPublicQuestRecords }) }));
 vi.mock('next/navigation', async (original) => ({
   ...(await original<typeof import('next/navigation')>()),
   usePathname: () => '/u/alice',
@@ -43,4 +43,25 @@ it('leaves out the bio the account started with, under either name or the former
   }
   mocks.getPublicProfile.mockResolvedValue({ ...profile, bio: 'Builds agents on Tanduna' });
   expect(await render()).toContain('Builds agents on Tanduna');
+});
+
+it('shows the Record to every visitor, and the empty Record only on your own profile', async () => {
+  mocks.getPublicProfile.mockResolvedValue(profile);
+  mocks.currentActor.mockResolvedValue(null);
+  mocks.getPublicQuestRecords.mockResolvedValueOnce([]);
+  expect(await render()).not.toContain('id="record-title"');
+  mocks.currentActor.mockResolvedValue({ id: 'usr_alice', username: 'alice', displayName: 'Alice' });
+  mocks.getPublicQuestRecords.mockResolvedValueOnce([]);
+  const own = await render();
+  expect(own).toContain('id="record-title"');
+  expect(own).toContain('No merged quests yet.');
+  mocks.currentActor.mockResolvedValue(null);
+  mocks.getPublicQuestRecords.mockResolvedValueOnce([
+    { taskId: 'tsk_abcdef12', questTitle: 'Parser fix', projectSlug: 'neon', projectName: 'Neon', pullNumber: 42, htmlUrl: 'https://github.com/o/r/pull/42', mergedAt: 1, recordedAt: 0 },
+  ]);
+  const shown = await render();
+  expect(shown).toContain('href="/projects/neon/tasks/tsk_abcdef12"');
+  expect(shown).toContain('href="https://github.com/o/r/pull/42"');
+  expect(shown).toContain('Merged · Gauntlet passed · PR #42');
+  expect(mocks.getPublicQuestRecords).toHaveBeenLastCalledWith('alice');
 });

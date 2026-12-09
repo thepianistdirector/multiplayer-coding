@@ -9,6 +9,7 @@ import {
   requireGauntletSettings,
   type GauntletPullRecord,
   type GauntletStore,
+  type PublicQuestRecord,
   type QuestGauntletView,
 } from './gauntlet.js';
 import { now } from './ids.js';
@@ -59,6 +60,7 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
         allowedPaths: [...task.fields.allowedPaths],
         prohibitedPaths: [...task.fields.prohibitedPaths],
         published: state === 'PUBLISHED' || state === 'LEGACY_UNREVIEWED',
+        publishedReviewed: state === 'PUBLISHED',
         projectPublic: project.visibility === 'PUBLIC',
         open: isQuestOpen(task),
         settings: db.questGauntletSettings.find((item) => item.taskId === task.id)?.settings ?? null,
@@ -71,8 +73,18 @@ export function fileGauntletStore(app: MultiplayerApp): GauntletStore {
     async findPullsByHead(providerRepositoryId, headSha) {
       return db.gauntletPulls.filter((item) => item.providerRepositoryId === providerRepositoryId && item.headSha === headSha).map((item) => structuredClone(item));
     },
-    async savePull(record, { holder, clearRerunUpTo = null } = {}) {
+    async linkedUser(providerUserId) {
+      return db.sourceControlIdentities.find((item) => item.provider === 'github' && item.providerUserId === providerUserId)?.userId ?? null;
+    },
+    async savePull(record, { holder, clearRerunUpTo = null, questRecord = null } = {}) {
       if (holder !== undefined && held.get(pullKey(record.providerRepositoryId, record.pullNumber))?.holder !== holder) return false;
+      // Append-only, one per pull request: a later pass never replaces the first record.
+      if (
+        questRecord &&
+        !db.questRecords.some((item) => item.provider === questRecord.provider && item.providerRepositoryId === questRecord.providerRepositoryId && item.pullNumber === questRecord.pullNumber)
+      ) {
+        db.questRecords.push(structuredClone(questRecord));
+      }
       const index = db.gauntletPulls.findIndex((item) => item.provider === record.provider && item.providerRepositoryId === record.providerRepositoryId && item.pullNumber === record.pullNumber);
       const copy = structuredClone(record);
       if (index === -1) {
@@ -168,4 +180,29 @@ export async function setQuestGauntletSettings(
     else app.db.questGauntletSettings[index] = record;
   }
   return questGauntletView(task.id, settings, true, pullsForTask(app, task.id));
+}
+
+/** Rows of PUBLIC projects whose quest is PUBLISHED through review and not superseded, newest first. */
+export async function publicQuestRecords(app: MultiplayerApp, username: string): Promise<PublicQuestRecord[]> {
+  const db = app.db;
+  const user = db.users.find((item) => item.username === username);
+  if (!user) return [];
+  const rows: PublicQuestRecord[] = [];
+  for (const record of db.questRecords.filter((item) => item.userId === user.id)) {
+    const task = db.tasks.find((item) => item.id === record.taskId && item.projectId === record.projectId);
+    const project = db.projects.find((item) => item.id === record.projectId);
+    if (!task || !project || project.visibility !== 'PUBLIC' || task.supersession) continue;
+    if (publicationEntry(db, task).state !== 'PUBLISHED') continue;
+    rows.push({
+      taskId: task.id,
+      questTitle: task.title,
+      projectSlug: project.slug,
+      projectName: project.name,
+      pullNumber: record.pullNumber,
+      htmlUrl: record.htmlUrl,
+      mergedAt: record.mergedAt,
+      recordedAt: record.recordedAt,
+    });
+  }
+  return rows.sort((a, b) => b.recordedAt - a.recordedAt).slice(0, 50);
 }
