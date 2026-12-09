@@ -29,11 +29,11 @@ describe('ordinary publication UI recovery',()=>{
   const task={id:'task-1',title:fields.title,revision:1,status:'BACKLOG',fields,modelRequirement:null} as SavedTask;
   for(const state of ['DRAFT','SUBMITTED'] as const){const html=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state}}));expect(html).toContain('Claims open after publication.');
    // The unpublished brief keeps its notice and workspace link but never invites the impossible claim.
-   expect(html).not.toContain('Claim this task');expect(html).not.toMatch(/to claim it\./);expect(html).toContain('to follow publication.');}
+   expect(html).not.toContain('Claim this quest');expect(html).not.toMatch(/to claim it\./);expect(html).toContain('to follow publication.');}
   const legacy=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state:'LEGACY_UNREVIEWED'}}));expect(legacy).not.toContain('Claims open after publication.');
   // A published or legacy Backlog task still shows the claim step, so the gate is publication-aware, not removed.
-  expect(legacy).toContain('Claim this task');
-  const published=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state:'PUBLISHED'}}));expect(published).toContain('Claim this task');
+  expect(legacy).toContain('Claim this quest');
+  const published=renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication:{...summary,state:'PUBLISHED'}}));expect(published).toContain('Claim this quest');
  });
  it('shows saved dependencies and roadmap order in the public task facts without inventing a wave',()=>{
   const project={id:'project-1',name:'Project',slug:'project'} as Project;

@@ -279,7 +279,7 @@ test('no published plan prints the existing empty message and reads no task page
   state.app = backend({}, calls, { plans: [], nextCursor: null });
   const { html } = await render({});
   assert.deepEqual(calls.map((call) => call.method), ['getPublicProject', 'listPublishedTaskPlanHeaders', 'getProjectProgress', 'getProjectRoadmap']);
-  assert.ok(html.includes('No task plan has been published yet.'));
+  assert.ok(html.includes('No quest plan has been published yet.'));
   assert.ok(!html.includes('<article'), 'nothing is presented as a plan');
 });
 

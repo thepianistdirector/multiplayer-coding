@@ -100,20 +100,20 @@ test('published next step derives only from an actual PUBLISHED publication', ()
   const published = proposalNextStep({ status: 'DECIDED_APPROVED', publicationStatus: 'PUBLISHED', slug: 'demo' });
   assert.deepEqual(published, {
     kind: 'published',
-    text: 'Read the published tasks.',
+    text: 'Read the published quests.',
     href: '/projects/demo/roadmap',
     label: 'Roadmap',
   });
   // Approval alone keeps the ordinary conversion wording and no roadmap destination.
   assert.deepEqual(proposalNextStep({ status: 'DECIDED_APPROVED', publicationStatus: null, slug: 'demo' }), {
     kind: 'text',
-    text: 'A maintainer turns it into a task.',
+    text: 'A maintainer turns it into a quest.',
   });
   // A frozen plan that is not published keeps its actual state instead of the published wording.
   for (const status of ['SUBMITTED', 'REVIEWED', 'REJECTED'] as const) {
     const step = proposalNextStep({ status: 'DECIDED_APPROVED', publicationStatus: status, slug: 'demo' });
     assert.equal(step.kind, 'text');
-    assert.equal(step.text, `The linked task plan is ${status.toLowerCase()}; its tasks are not published.`);
+    assert.equal(step.text, `The linked quest plan is ${status.toLowerCase()}; its quests are not published.`);
     assert.ok(!step.text.includes('Read the published'), `${status} must not read as published`);
   }
   // A publication never turns another status into a published claim.

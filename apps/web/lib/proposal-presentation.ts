@@ -15,7 +15,7 @@ const NEXT_LINE: Record<string, string> = {
   DRAFT: 'The author opens it for discussion.',
   DISCUSSION: 'A maintainer opens voting.',
   VOTING: 'A maintainer records the decision.',
-  DECIDED_APPROVED: 'A maintainer turns it into a task.',
+  DECIDED_APPROVED: 'A maintainer turns it into a quest.',
   DECIDED_REJECTED: 'Nothing further.',
   DEFERRED: 'A maintainer resumes or closes it.',
   IMPLEMENTING: 'Review on GitHub.',
@@ -47,9 +47,9 @@ export function proposalNextStep(input: {
   const { status, publicationStatus, slug } = input;
   if (status === 'DECIDED_APPROVED' && publicationStatus !== null) {
     if (isPublishedPlan(publicationStatus)) {
-      return { kind: 'published', text: 'Read the published tasks.', href: `/projects/${slug}/roadmap`, label: 'Roadmap' };
+      return { kind: 'published', text: 'Read the published quests.', href: `/projects/${slug}/roadmap`, label: 'Roadmap' };
     }
-    return { kind: 'text', text: `The linked task plan is ${publicationStatus.toLowerCase()}; its tasks are not published.` };
+    return { kind: 'text', text: `The linked quest plan is ${publicationStatus.toLowerCase()}; its quests are not published.` };
   }
   return { kind: 'text', text: NEXT_LINE[status] ?? 'Nothing further.' };
 }
@@ -58,12 +58,12 @@ export function proposalNextStep(input: {
 export function publicationBoxText(input: { optionLabel: string; optionKey: string; publicationStatus: PublicationStatus }): string {
   const option = `${input.optionLabel} (${input.optionKey})`;
   if (isPublishedPlan(input.publicationStatus)) {
-    return `This frozen task set implements ${option}. Its tasks are published.`;
+    return `This frozen quest set implements ${option}. Its quests are published.`;
   }
   if (input.publicationStatus === 'WITHDRAWN') {
-    return `This frozen task set was submitted for ${option} and then withdrawn. Its poll and tasks are closed.`;
+    return `This frozen quest set was submitted for ${option} and then withdrawn. Its poll and quests are closed.`;
   }
-  return `This frozen task set implements ${option}. A recorded passing review is required before voting. Approval of this exact option publishes the tasks.`;
+  return `This frozen quest set implements ${option}. A recorded passing review is required before voting. Approval of this exact option publishes the quests.`;
 }
 
 /** Body length past which the options and discussion sit more than a screen below the heading. */

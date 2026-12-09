@@ -39,7 +39,7 @@ it('says so when the project has no Build Slots', async () => {
 it('shows a slot with its trail back to Build Slots and empty task and runs', async () => {
   const out = await html(SlotPage({ params: slotParams }));
   expect(out).toContain('href="/p/neon-colony/builds"');
-  expect(out).toContain('No task bound yet.');
+  expect(out).toContain('No quest bound yet.');
   expect(out).toContain('No runs yet.');
 });
 

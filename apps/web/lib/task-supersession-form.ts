@@ -109,7 +109,7 @@ export function supersessionUncertain(data: FormData): SupersessionResult {
     status: 'uncertain',
     values: readSupersessionValues(data),
     message:
-      'The server did not confirm this change. Your selection and reason are kept. Reload the saved task to check its status before retrying.',
+      'The server did not confirm this change. Your selection and reason are kept. Reload the saved quest to check its status before retrying.',
   };
 }
 export interface SupersessionDependencies {
@@ -132,10 +132,10 @@ export async function submitTaskSupersession(
   try {
     const view = await deps.read();
     if (view.project.visibility !== 'PUBLIC' || !(await deps.allowed()))
-      return reject('A maintainer can supersede an eligible legacy task in a public project.');
+      return reject('A maintainer can supersede an eligible legacy quest in a public project.');
     if (!values.expected)
       return reject(
-        'The original saved revision could not be read. Reload the saved task before continuing.',
+        'The original saved revision could not be read. Reload the saved quest before continuing.',
       );
     if (!values.replacementPublicationId)
       return reject('Select a published replacement plan.', 'invalid');
@@ -172,7 +172,7 @@ export async function submitTaskSupersession(
     if (isDomainError(error))
       return reject(
         error.code === 'CONFLICT'
-          ? 'The task changed or was superseded after you opened it. Your selection and reason are kept. Compare the saved task, then reload before continuing.'
+          ? 'The quest changed or was superseded after you opened it. Your selection and reason are kept. Compare the saved quest, then reload before continuing.'
           : error.message,
       );
     return supersessionUncertain(data);
