@@ -78,9 +78,9 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
   ).join('\n');
   const efforts = [...new Set(requirement?.allowed.flatMap((option) => option.minEffort ? [option.minEffort] : []) ?? [])];
   const markdown = [
-    '# Saved task work brief',
+    '# Quest work brief',
     '',
-    '> This brief contains saved work instructions. It does not reserve or claim the task, start an agent, verify a model, report token usage, prove completed checks, or establish a merged contribution.',
+    '> This brief contains saved work instructions. It does not reserve or claim the quest, start an agent, verify a model, report token usage, prove completed checks, or establish a merged contribution.',
     '',
     '## Project',
     '',

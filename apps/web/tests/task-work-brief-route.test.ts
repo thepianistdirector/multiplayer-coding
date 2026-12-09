@@ -24,7 +24,7 @@ describe('task work brief route', () => {
   it('returns the saved Markdown as a named attachment without requiring a signed-in viewer', async () => {
     state.getTaskWorkBrief.mockResolvedValue({
       filename: 'field-atlas-tsk_map_sites-work-brief.md',
-      markdown: '# Saved task work brief\n\nExact body.\n',
+      markdown: '# Quest work brief\n\nExact body.\n',
     });
 
     const response = await GET(new Request('http://localhost/p/field-atlas/tasks/tsk_map_sites/brief'), {
@@ -37,7 +37,7 @@ describe('task work brief route', () => {
       'attachment; filename="field-atlas-tsk_map_sites-work-brief.md"',
     );
     expect(response.headers.get('cache-control')).toBe('private, no-store');
-    await expect(response.text()).resolves.toBe('# Saved task work brief\n\nExact body.\n');
+    await expect(response.text()).resolves.toBe('# Quest work brief\n\nExact body.\n');
     expect(state.getTaskWorkBrief).toHaveBeenCalledExactlyOnceWith(
       'field-atlas',
       'tsk_map_sites',
