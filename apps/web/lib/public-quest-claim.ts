@@ -48,6 +48,8 @@ export async function publicClaimState({
       note: claim.note ?? null,
       needsGitHub: mine && working && viewerId !== null && (await app.getSourceControlIdentity(viewerId)) === null,
       justClaimed: mine && justClaimed,
+      // Release needs a plain claim: work underway or in review is not handed back from here.
+      canRelease: mine && task.status === 'CLAIMED',
     };
   }
   // Offer the claim only when every prerequisite is confirmed closed; an unread one is not assumed done.

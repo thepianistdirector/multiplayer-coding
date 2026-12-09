@@ -51,3 +51,38 @@ export async function publicClaimAction(_state: TaskActionState, formData: FormD
   revalidatePath('/app');
   redirect(`${questPath}?claim=claimed`);
 }
+
+/**
+ * Gives a quest back from its public page. Only the holder's own claim is released: when the
+ * saved claim is no longer theirs (already released, perhaps claimed again by someone else),
+ * the second press changes nothing and the page shows the quest's current state.
+ */
+export async function publicReleaseAction(_state: TaskActionState, formData: FormData): Promise<TaskActionState> {
+  const slug = String(formData.get('slug') ?? '');
+  const taskId = String(formData.get('taskId') ?? '');
+  const questPath = `/projects/${slug}/tasks/${taskId}`;
+  const user = await currentActor();
+  if (!user) redirect(authReturnEntry('/auth/sign-in', questPath));
+  const app = await getApp();
+  const { project, task } = await loadOrNotFound(() => app.getScopedTask(slug, taskId, user.id));
+  let released: boolean;
+  try {
+    // The holder check and the release happen together on the server: a claim someone else
+    // made in between is never released, and a second press is a no-op.
+    released = await app.releaseOwnTaskClaim(user.id, task.id);
+  } catch (error) {
+    if (!isDomainError(error) || error.code !== 'INVALID_STATE') throwNotFoundOnAuthError(error);
+    return {
+      status: 'error',
+      message: 'An agent run for this quest is still active. Stop it in the workspace, then release the quest.',
+    };
+  }
+  if (released) {
+    await saveApp(app);
+    revalidatePath(`/p/${project.slug}/tasks/${task.id}`);
+    revalidatePath(`/projects/${project.slug}`);
+    revalidatePath('/app');
+  }
+  revalidatePath(questPath);
+  redirect(`${questPath}?claim=released`);
+}

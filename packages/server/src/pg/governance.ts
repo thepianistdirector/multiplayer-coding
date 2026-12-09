@@ -859,6 +859,18 @@ export async function releaseTaskClaim(
   });
 }
 
+export async function releaseOwnTaskClaim(ctx: PgContext, userId: string, taskId: string): Promise<boolean> {
+  return withActor(ctx.pool, userId, async (tx) => {
+    try {
+      // The holder check and the release run under one row lock in the database (0076).
+      const result = await tx.query<{ released: boolean }>('SELECT release_own_task_claim_guarded($1) AS released', [taskId]);
+      return result.rows[0]?.released === true;
+    } catch (error) {
+      throwTaskClaimError(error);
+    }
+  });
+}
+
 export async function setTaskModelRequirement(
   ctx: PgContext,
   userId: string,
