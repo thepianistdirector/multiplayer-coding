@@ -2,6 +2,7 @@ import { TaskPlanningRequirementsView } from '../../../../../components/tanduna/
 import { RepositoryName } from '../../../../../components/tanduna/RepositoryName';
 import { taskWorkStatus } from '../../../../../lib/task-work-status';
 import { legacyTaskCanBeSuperseded } from '../../../../../lib/task-supersession-form';
+import { questCanBeClosed } from '../../../../../lib/task-close-form';
 import { TaskSupersessionNotice } from '../../../../../components/tanduna/TaskSupersessionNotice';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -111,6 +112,7 @@ const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: Reac
   'model-full': { tone: 'danger', text: <><b>Eight allowed models is the limit.</b> Remove one first.</> },
   'model-invalid': { tone: 'danger', text: <><b>Could not save.</b> Nothing changed; check the values and try again.</> },
   'requirements-saved': { tone: 'success', text: <><b>Planning requirements saved.</b> Publication review reads them.</> },
+  'quest-closed': { tone: 'accent', text: <><b>Quest closed.</b> It is off the board; its text and your reason stay here.</> },
 };
 
 /**
@@ -151,19 +153,21 @@ export default async function TaskPage({
   const caps = membership ? capabilitiesForProjectRole(membership.role as ProjectRole) : null;
   const canMaintain = caps?.has('task.create') ?? false;
   const summaryRead = (async () => {
-    const { task: taskSummary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
+    const { task: taskSummary, pledges } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, viewerId));
     const prerequisites = await loadTaskPrerequisites(app, project.slug, taskSummary.publication?.dependsOnTaskIds ?? [], viewerId);
-    return { taskSummary, prerequisites };
+    return { taskSummary, prerequisites, pledgeCount: pledges.length };
   })();
   // Names the task's repository; an unreadable connection only falls back to the saved ID.
   const connectionRead = app.getProjectRepositoryConnection(projectSlug, viewerId).catch(() => null);
-  const [questionSection, { taskSummary, prerequisites }, connection] = await Promise.all([questionSectionRead, summaryRead, connectionRead]);
+  const [questionSection, { taskSummary, prerequisites, pledgeCount }, connection] = await Promise.all([questionSectionRead, summaryRead, connectionRead]);
   const repositoryLink = connection && task.fields.repositoryId === connection.id ? { id: connection.id, fullName: connection.fullName, htmlUrl: connection.htmlUrl } : null;
   const frozen = taskPublicationFrozen(taskSummary.publication);
   // Frozen editing notice only: effective task.create through the native capability
   // union (project role plus organization OWNER/ADMIN), so an org admin who is not an
   // explicit project member still sees the advice. Read only for signed-in frozen views.
   const canEditFrozen = frozen && viewerId !== null ? (await app.capabilitiesFor(viewerId, project)).has('task.create') : false;
+  // Effective task.create (project role plus organization owner/admin), as the close route and server check.
+  const canCloseQuest = questCanBeClosed(task, taskSummary.publication, pledgeCount) && Boolean(viewerId && (await app.capabilitiesFor(viewerId, project)).has('task.create'));
   const canSupersede = project.visibility === 'PUBLIC' && legacyTaskCanBeSuperseded(task, taskSummary.publication) && Boolean(viewerId && (await app.capabilitiesFor(viewerId, project)).has('task.create'));
   const publication = canMaintain && taskSummary.publication?.publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, taskSummary.publication!.publicationId!, viewerId)) : null;
   const proposalRows = canMaintain && !publication ? (await app.listProjectProposals(projectSlug, viewerId)).proposals.filter((item) => item.status === 'DISCUSSION') : [];
@@ -209,6 +213,7 @@ export default async function TaskPage({
               </Link>
             ) : null}
             {canSupersede ? <Link href={`${taskPath(project.slug, task.id)}/supersede`} className="td-btn td-btn-sm">Mark superseded</Link> : null}
+            {canCloseQuest ? <Link href={`${taskPath(project.slug, task.id)}/close`} className="td-btn td-btn-sm">Close quest</Link> : null}
             <Link href={publicHref} className="td-btn td-btn-ghost td-btn-sm">
               {unpublished ? 'Preview page' : 'Public page'}
             </Link>
