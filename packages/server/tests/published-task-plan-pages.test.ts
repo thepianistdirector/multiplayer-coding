@@ -698,7 +698,7 @@ describe('bounded frozen published-plan reads', () => {
       const live = queries.find(query => query.sql.includes('SELECT t.id,t.status'))!;
       expect(live.values).toEqual([project.id,publication.id,[page.tasks[0]!.task.taskId]]);
       expect(live.rows).toHaveLength(1);
-      expect(Object.keys(live.rows[0]!).sort()).toEqual(['id','revision_hash','status','title']);
+      expect(Object.keys(live.rows[0]!).sort()).toEqual(['id','revision_hash','status','supersession','title']);
       const items = queries.find((query) => query.sql.includes('d.item AS task'))!;
       expect(items.rows).toHaveLength(2);
       expect(Object.keys(items.rows[0]!).sort()).toEqual(['position', 'task']);
@@ -776,7 +776,7 @@ describe('bounded frozen published-plan reads', () => {
           expect(sql.includes('FROM current_tasks GROUP BY') || sql.includes('SELECT t.id,t.status')).toBe(true);
           expect(sql).not.toMatch(/\bt\.(?:fields|body|revision_id)\b/i);
           // Only the live-status query reads the current title and hash, for the "edited after review" stamp (#129 A).
-          if (!sql.startsWith('SELECT t.id,t.status,t.title,t.revision_hash\n')) expect(sql).not.toMatch(/\bt\.(?:title|revision_hash)\b/i);
+          if (!sql.startsWith('SELECT t.id,t.status,t.title,t.revision_hash,t.supersession\n')) expect(sql).not.toMatch(/\bt\.(?:title|revision_hash)\b/i);
         }
       }
     },

@@ -78,7 +78,11 @@ export async function supersedeLegacyTask(app: MultiplayerApp, actorId: string, 
   if (task.supersession) return structuredClone(task);
   const entry = publicationEntry(app.db, task);
   const store = publicationStore(app.db);
-  if (entry.state !== 'LEGACY_UNREVIEWED' || entry.publicationId !== null || task.claim || !['BACKLOG', 'READY'].includes(task.status) || store.taskPublications.some(row => row.request.snapshot.tasks.some(item => item.taskId === task.id))) throw new DomainError('INVALID_STATE', 'Only unclaimed, unsubmitted open legacy tasks can be superseded');
+  // An open legacy task, or an open quest of a published plan moving to a different published plan (#129 B).
+  // Either way the task id may appear in no other frozen snapshot: a quest is never moved between plans by id.
+  const legacy = entry.state === 'LEGACY_UNREVIEWED' && entry.publicationId === null;
+  const published = entry.state === 'PUBLISHED' && entry.publicationId !== null && entry.publicationId !== input.replacementPublicationId;
+  if ((!legacy && !published) || task.claim || !['BACKLOG', 'READY'].includes(task.status) || store.taskPublications.some(row => row.id !== entry.publicationId && row.request.snapshot.tasks.some(item => item.taskId === task.id))) throw new DomainError('INVALID_STATE', 'Only unclaimed, open legacy tasks or published quests can be superseded');
   if (app.db.pledges.some(row => row.taskId === task.id) || app.db.runs.some(row => row.taskId === task.id) || app.db.buildSlots.some(row => row.taskId === task.id) || app.db.manifests.some(row => row.manifest.taskId === task.id)) throw new DomainError('INVALID_STATE', 'Task has execution, pledge or build-slot history');
   const replacement = store.taskPublications.find(row => row.id === input.replacementPublicationId && row.projectId === current.id);
   const poll = replacement && app.db.proposals.find(row => row.id === replacement.proposalId && row.projectId === current.id);

@@ -75,15 +75,17 @@ export function FrozenReviewText({ review, titleOf }: { review: FrozenReviewDisp
  * "Historical", a string is labelled with the ordinary task words. Nothing here
  * turns a missing status into DONE.
  */
-export function FrozenTaskDetails({ ordinal, task, dependsOn, briefHref, planning, currentStatus, editedTitle = null }: { ordinal: number; task: TaskPlanDisplayTask; dependsOn: readonly string[]; briefHref: string | null; planning: FrozenPlanning | null; currentStatus?: string | null; editedTitle?: string | null }) {
+export function FrozenTaskDetails({ ordinal, task, dependsOn, briefHref, planning, currentStatus, editedTitle = null, movedTo = null }: { ordinal: number; task: TaskPlanDisplayTask; dependsOn: readonly string[]; briefHref: string | null; planning: FrozenPlanning | null; currentStatus?: string | null; editedTitle?: string | null; movedTo?: { title: string; href: string } | null }) {
   return <details className="td-box min-w-0">
       <summary className="cursor-pointer break-words font-medium">
         {ordinal}. {task.fields.title}
         {currentStatus === undefined ? null : <span className="ml-2 inline-flex align-middle"><span className="sr-only">Current status: </span>{currentStatus === null ? <Tag tone="muted" dot={false}>Historical</Tag> : <StatusTag kind="task" status={currentStatus} />}</span>}
         {editedTitle !== null ? <span className="ml-2 inline-flex align-middle"><Tag tone="muted" dot={false}>Edited after review</Tag></span> : null}
+        {movedTo ? <span className="ml-2 inline-flex align-middle"><Tag tone="muted" dot={false}>Moved</Tag></span> : null}
       </summary>
       <div className="mt-4 space-y-4 text-sm">
         {editedTitle !== null ? <p>Current title: <span className="break-words">{editedTitle}</span>. The text below is the reviewed version; the quest brief has the current one.</p> : null}
+        {movedTo ? <p>Moved to <Link className="td-link break-words" href={movedTo.href}>{movedTo.title}</Link>. This quest is closed here; its reviewed text stays as history.</p> : null}
         {briefHref ? <p><Link className="td-link" href={briefHref}>Open quest brief</Link></p> : null}
         <p>Revision {task.revision}. Depends on: {dependsOn.length ? dependsOn.join(', ') : 'None'}.</p>
         <div><h3 className="mb-1 font-medium">Objective</h3>{task.fields.goal.trim() ? <PlainMarkdown source={task.fields.goal} /> : <p>None saved.</p>}</div>
