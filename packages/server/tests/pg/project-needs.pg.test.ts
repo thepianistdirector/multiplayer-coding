@@ -338,7 +338,7 @@ describe.skipIf(!PG_ENABLED)('native project-needs authority and persisted bound
     ).toEqual(before);
     expect(
       (await h.owner.query('SELECT count(*)::int AS count FROM _migrations')).rows[0].count,
-    ).toBe(75);
+    ).toBe(76);
   });
   it('validates direct guarded SQL inputs independently of TypeScript', async () => {
     const invalid = [
