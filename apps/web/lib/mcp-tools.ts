@@ -1412,7 +1412,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.proposals.decide',
       title: 'Record the maintainer decision on a proposal',
-      description: 'Record the maintainer\'s decision on one proposal: approved true with the approved poll option key, or approved false to decline. Approving the option linked to a submitted plan publishes that plan once its review has passed. This records a human decision made with the signed-in account; obtain the person\'s explicit agreement for this exact proposal and option before calling.',
+      description: 'Record the maintainer\'s decision on one proposal: approved true with the approved poll option key, or approved false to decline. Declining a poll in DRAFT, DISCUSSION or DEFERRED with no submitted plan withdraws it as CANCELLED; repeating that decline returns it unchanged. Approving the option linked to a submitted plan publishes that plan once its review has passed. This records a human decision made with the signed-in account; obtain the person\'s explicit agreement for this exact proposal and option before calling.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         proposalId: stringSchema('Proposal ID.', 300),

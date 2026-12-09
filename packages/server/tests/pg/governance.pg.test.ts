@@ -178,6 +178,11 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
     await harness.app.openVote('usr_owner', other.id);
     const rejected = await harness.app.decideProposal('usr_owner', other.id, false);
     expect(rejected.status).toBe('DECIDED_REJECTED');
+
+    const unvoted = await harness.app.createProposal('usr_owner', rejectedProject.id, 'Stale', 'Never voted');
+    expect(await harness.app.decideProposal('usr_owner', unvoted.id, false)).toMatchObject({ status: 'CANCELLED', approvedOptionKey: null });
+    expect(await harness.app.decideProposal('usr_owner', unvoted.id, false)).toMatchObject({ status: 'CANCELLED' }); // retried decline
+    expect((await harness.app.getScopedProposal('gov-prop-2', unvoted.id, 'usr_owner')).proposal.status).toBe('CANCELLED');
   });
 
   it('rejects outsider and anon proposal mutations with NOT_FOUND or FORBIDDEN parity', async () => {
