@@ -15,7 +15,7 @@ export default async function CloseQuestPage({ params }: { params: Promise<{ pro
   const user = await requireActor();
   const app = await getApp();
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(projectSlug, taskId, user.id));
-  const { task: summary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, user.id));
+  const { task: summary, pledges } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, user.id));
   const canMaintain = (await app.capabilitiesFor(user.id, project)).has('task.create');
   const taskPath = `/p/${project.slug}/tasks/${task.id}`;
   const back = <Link href={taskPath} className="td-btn td-btn-sm">Back to quest</Link>;
@@ -24,12 +24,12 @@ export default async function CloseQuestPage({ params }: { params: Promise<{ pro
     body = <><TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />{back}</>;
   } else if (!canMaintain) {
     body = <div className="mt-6"><Empty title="A maintainer closes quests." body="Ask a project maintainer if this quest should close." actions={back} /></div>;
-  } else if (!questCanBeClosed(task, summary.publication)) {
+  } else if (!questCanBeClosed(task, summary.publication, pledges.length)) {
     body = (
       <div className="mt-6">
         <Empty
           title="This quest stays open."
-          body="Only an unclaimed, published quest that nobody has started can close. A draft can be edited instead."
+          body="Only an unclaimed, published quest with no pledges or runs can close. A draft can be edited instead."
           actions={back}
         />
       </div>
@@ -37,7 +37,22 @@ export default async function CloseQuestPage({ params }: { params: Promise<{ pro
   } else {
     body = (
       <>
-        <ul className="td-notice mt-6 list-disc pl-8" data-tone="accent">
+        {/* The exact snapshot the form confirms: what the maintainer closes is what this page shows. */}
+        <dl className="td-box mt-6 grid gap-3">
+          <div>
+            <dt className="td-label">Goal</dt>
+            <dd className="mt-1 whitespace-pre-wrap text-[14px]">{task.fields.goal || 'No goal saved.'}</dd>
+          </div>
+          <div>
+            <dt className="td-label">Permitted models</dt>
+            <dd className="mt-1 text-[14px]">
+              {task.modelRequirement?.allowed.length
+                ? task.modelRequirement.allowed.map((item) => `${item.model}${item.minEffort ? ` (${item.minEffort}+)` : ''}`).join(', ')
+                : 'Any model'}
+            </dd>
+          </div>
+        </dl>
+        <ul className="td-notice mt-4 list-disc pl-8" data-tone="accent">
           <li>It leaves the board and nobody can claim it.</li>
           <li>Its text stays readable as history, with your reason.</li>
           <li>It never counts as done or shows on anyone&apos;s Record.</li>

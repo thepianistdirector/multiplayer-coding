@@ -5,10 +5,15 @@ type Publication = { state: string; publicationId: string | null } | null | unde
 /**
  * Closing takes an open quest off the board without a replacement. These are the
  * server's own conditions (`closeQuest`), so the quest page offers the action only
- * where it can succeed; the server still checks pledges, runs, slots and manifests.
+ * where it can succeed; the server still checks runs, slots and manifests.
  */
-export function questCanBeClosed(task: Pick<Task, 'supersession' | 'claim' | 'status'>, publication: Publication): boolean {
-  if (task.supersession || task.claim || (task.status !== 'BACKLOG' && task.status !== 'READY')) return false;
+export function questCanBeClosed(
+  task: Pick<Task, 'supersession' | 'claim' | 'status'>,
+  publication: Publication,
+  pledgeCount: number,
+): boolean {
+  // Any pledge, whatever its status, is history the server refuses to close over.
+  if (task.supersession || task.claim || pledgeCount > 0 || (task.status !== 'BACKLOG' && task.status !== 'READY')) return false;
   if (!publication) return false;
   return (
     (publication.state === 'PUBLISHED' && publication.publicationId !== null) ||

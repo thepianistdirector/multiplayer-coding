@@ -29,14 +29,15 @@ describe('closing a quest from the web', () => {
   });
 
   it('offers closing only where the server allows it', () => {
-    expect(questCanBeClosed(task, published)).toBe(true);
-    expect(questCanBeClosed(task, { state: 'LEGACY_UNREVIEWED', publicationId: null })).toBe(true);
-    expect(questCanBeClosed(task, { state: 'DRAFT', publicationId: null })).toBe(false);
-    expect(questCanBeClosed(task, { state: 'SUBMITTED', publicationId: 'tpub_1' })).toBe(false);
-    expect(questCanBeClosed({ ...task, status: 'CLAIMED' }, published)).toBe(false);
-    expect(questCanBeClosed({ ...task, claim: { userId: 'usr_1' } as never }, published)).toBe(false);
-    expect(questCanBeClosed({ ...task, supersession: { kind: 'closed' } as never }, published)).toBe(false);
-    expect(questCanBeClosed(task, null)).toBe(false);
+    expect(questCanBeClosed(task, published, 0)).toBe(true);
+    expect(questCanBeClosed(task, { state: 'LEGACY_UNREVIEWED', publicationId: null }, 0)).toBe(true);
+    expect(questCanBeClosed(task, { state: 'DRAFT', publicationId: null }, 0)).toBe(false);
+    expect(questCanBeClosed(task, { state: 'SUBMITTED', publicationId: 'tpub_1' }, 0)).toBe(false);
+    expect(questCanBeClosed({ ...task, status: 'CLAIMED' }, published, 0)).toBe(false);
+    expect(questCanBeClosed({ ...task, claim: { userId: 'usr_1' } as never }, published, 0)).toBe(false);
+    expect(questCanBeClosed({ ...task, supersession: { kind: 'closed' } as never }, published, 0)).toBe(false);
+    expect(questCanBeClosed(task, null, 0)).toBe(false);
+    expect(questCanBeClosed(task, published, 1)).toBe(false);
   });
 
   it('sends the revision and models the maintainer saw, with the reason', async () => {
