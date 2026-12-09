@@ -859,17 +859,47 @@ export async function releaseTaskClaim(
   });
 }
 
+/** The guarded release answers NULL when it changed nothing. */
+async function releasedByGuard(tx: PoolClient, taskId: string): Promise<boolean> {
+  const result = await tx.query<{ released_task: unknown }>('SELECT release_task_claim_guarded($1) AS released_task', [taskId]);
+  return result.rows[0]?.released_task != null;
+}
+
 export async function releaseOwnTaskClaim(ctx: PgContext, userId: string, taskId: string): Promise<boolean> {
   return withActor(ctx.pool, userId, async (tx) => {
-    // The row lock holds from this check through the guarded release, so a claim made in between waits.
-    const task = await lockTask(tx, taskId);
-    if (task.status !== 'CLAIMED' || task.claim?.userId !== userId) return false;
+    const holds = (row: Record<string, unknown> | undefined) => {
+      if (!row) return false;
+      const task = mapTask(row);
+      return task.status === 'CLAIMED' && task.claim?.userId === userId;
+    };
+    // A member can lock the row (tasks_update admits any member): the lock holds from this
+    // check through the guarded release, so a claim made in between waits and is never released.
+    const locked = await tx.query('SELECT * FROM tasks WHERE id = $1 FOR UPDATE', [taskId]);
+    if (locked.rows[0]) {
+      if (!holds(locked.rows[0])) return false;
+      try {
+        return await releasedByGuard(tx, taskId);
+      } catch (error) {
+        throwTaskClaimError(error);
+      }
+    }
+    // A former member still holding a public quest's claim cannot lock the row. Holding no
+    // maintainer role, the guarded release can only free their own claim: when the claim moved
+    // to someone else it refuses (42501), and that is a no-op here.
+    const read = await tx.query('SELECT * FROM tasks WHERE id = $1', [taskId]);
+    if (!read.rows[0]) throw new DomainError('NOT_FOUND', 'Task not found');
+    if (!holds(read.rows[0])) return false;
+    await tx.query('SAVEPOINT release_own');
     try {
-      await tx.query('SELECT release_task_claim_guarded($1)', [taskId]);
+      return await releasedByGuard(tx, taskId);
     } catch (error) {
+      await tx.query('ROLLBACK TO SAVEPOINT release_own');
+      const code = (error as { code?: string }).code;
+      if (code === '42501') return false;
+      // "Not claimed" (released meanwhile) is a no-op; an active run is still a refusal.
+      if (code === '22023' && !holds((await tx.query('SELECT * FROM tasks WHERE id = $1', [taskId])).rows[0])) return false;
       throwTaskClaimError(error);
     }
-    return true;
   });
 }
 
