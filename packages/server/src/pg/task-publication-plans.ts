@@ -1,6 +1,6 @@
 import { loadPublicationProgress, publishedProgressPredicate, withProgressSnapshot } from './project-progress.js';
 import { emptyPublicationProgress, emptyTaskProgress, progressTaskStatus, type PublicationProgress } from '../project-progress.js';
-import { DomainError } from '@multiplayer/domain';
+import { DomainError, hashTaskRevision } from '@multiplayer/domain';
 import {
   publishedTaskPageSize,
   wantedFrozenTaskIds,
@@ -178,12 +178,12 @@ export function getPublishedTaskPlanTaskPage(
     const display = mapDisplay(header.rows[0] as Record<string, unknown>);
     // Only returned frozen task IDs can produce live status metadata. Canonical
     // entry + actual published binding excludes historical/unavailable relations.
-    const live = tasks.length ? await tx.query(`SELECT t.id,t.status
+    const live = tasks.length ? await tx.query(`SELECT t.id,t.status,t.title,t.revision_hash
       FROM tasks t JOIN task_publication_entries e ON e.task_id=t.id AND e.project_id=t.project_id
       JOIN task_publications p ON p.id=e.publication_id AND p.project_id=e.project_id
       WHERE t.project_id=$1 AND p.id=$2 AND e.state='PUBLISHED' AND ${publishedProgressPredicate}
         AND t.id=ANY($3::text[])`,[project.id,publicationId,tasks.map(({task}) => task.taskId)]) : null;
-    const current = new Map(live?.rows.map(row => [String(row.id),progressTaskStatus(row.status)]) ?? []);
+    const current = new Map(live?.rows.map(row => [String(row.id),row]) ?? []);
     const wanted = wantedFrozenTaskIds(tasks, display);
     const references: FrozenTaskReference[] = [];
     if (wanted.length) {
@@ -203,7 +203,14 @@ export function getPublishedTaskPlanTaskPage(
         });
     }
     return {
-      currentTasks: tasks.map(({task}) => ({taskId:task.taskId,status:current.get(task.taskId) ?? null})),
+      currentTasks: await Promise.all(tasks.map(async ({ task }) => {
+        const row = current.get(task.taskId);
+        return {
+          taskId: task.taskId,
+          status: row ? progressTaskStatus(row.status) : null,
+          editedTitle: row && String(row.revision_hash) !== (await hashTaskRevision(task.fields)) ? String(row.title) : null,
+        };
+      })),
       plan,
       display,
       references,

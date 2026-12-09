@@ -1,7 +1,7 @@
 import { mentionsForMessage } from './message-mentions.js';
 import { getScopedChannelMetadata } from './channel-history-file.js';
 import { parseProfileDetailsPatch } from './profile-details.js';
-import { canReadTaskPublication, getTaskPublicationSummary, publicationForProposal, publicationIsPublic, requireProposalPublicationVisible, requireTaskPublicationVisible } from './task-publications.js';
+import { canReadTaskPublication, getTaskPublicationSummary, reviewedTaskHash, publicationForProposal, publicationIsPublic, requireProposalPublicationVisible, requireTaskPublicationVisible } from './task-publications.js';
 import {
   DomainError,
   grantFromPlan,
@@ -349,7 +349,7 @@ export async function getTaskWorkBrief(
   const { project, task } = await app.getScopedTask(projectSlug, taskId, viewerId);
   await requireTaskPublicationVisible(app, project, task, viewerId);
   const repository = await app.getProjectRepositoryConnection(projectSlug, viewerId);
-  return createTaskWorkBrief(project, task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName, getTaskPublicationSummary(app.db, task), repository);
+  return createTaskWorkBrief(project, task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName, getTaskPublicationSummary(app.db, task), repository, await reviewedTaskHash(app.db, task));
 }
 
 export async function getScopedRunView(

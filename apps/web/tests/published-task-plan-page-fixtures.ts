@@ -177,7 +177,7 @@ export function pageOf(item: TaskPublication, start: number, size: number, reset
   ]);
   const references = all.flatMap((task, index) => (wanted.has(task.taskId) ? [{ taskId: task.taskId, title: task.fields.title, position: index + 1 }] : []));
   const end = start + tasks.length;
-  return { plan, display, references, tasks, currentTasks: tasks.map(({ task }) => ({ taskId: task.taskId, status: 'BACKLOG' as const })), page: { size, nextCursor: end < all.length ? `${item.id}:${end}` : null, reset } };
+  return { plan, display, references, tasks, currentTasks: tasks.map(({ task }) => ({ taskId: task.taskId, status: 'BACKLOG' as const, editedTitle: null })), page: { size, nextCursor: end < all.length ? `${item.id}:${end}` : null, reset } };
 }
 
 export const small = publication(

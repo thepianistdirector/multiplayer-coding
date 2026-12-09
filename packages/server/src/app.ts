@@ -75,6 +75,7 @@ import {
   DomainError,
   grantFromPlan,
   hashLeaseToken,
+  executionRelevantChanged,
   hashTaskRevision,
   invalidatePledgeOnRevisionChange,
   isActiveBuilderRole,
@@ -1333,7 +1334,8 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
         throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
       }
       requireNotSuperseded(task);
-      taskPublications.requireEditableTaskPublication(this.db, taskId);
+      // A published quest saved with unchanged (normalized) content keeps its revision: nothing to stamp or invalidate.
+      if (taskPublications.requireEditableTaskText(this.db, task, fields) && !executionRelevantChanged(task.fields, fields)) return task;
       task.revision += 1;
       task.revisionId = createId('trev');
       task.revisionHash = nextHash;

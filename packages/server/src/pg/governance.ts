@@ -7,6 +7,7 @@ import {
   assertBuildSlotQuota,
   capabilitiesForProjectRole,
   DomainError,
+  executionRelevantChanged,
   hashTaskRevision,
   invalidatePledgeOnRevisionChange,
   normalizePollPolicy,
@@ -749,11 +750,13 @@ export async function updateTask(
     await requireCapPg(tx, userId, initial.projectId, 'task.create');
     const task = await lockTask(tx, taskId);
     requireNotSuperseded(task);
-    await taskPublications.requireEditableTaskPublication(tx, taskId);
+    const published = await taskPublications.requireEditableTaskText(tx, task, fields);
     if (expectedRevision !== undefined && expectedRevision !== task.revision) {
       throw new DomainError('CONFLICT', 'The task changed. Reload its saved revision before editing.');
     }
     const nextHash = await hashTaskRevision(fields);
+    // A published quest saved with unchanged (normalized) content keeps its revision: nothing to stamp or invalidate.
+    if (published && !executionRelevantChanged(task.fields, fields)) return task;
     task.revision += 1;
     task.revisionId = createId('trev');
     task.revisionHash = nextHash;
@@ -974,9 +977,12 @@ export async function getTaskWorkBrief(
   const names = await withActor(ctx.pool, viewerId, (tx) =>
     loadPublicProfiles(tx, task.claim ? [task.claim.userId] : []),
   );
-  const publications = await withActor(ctx.pool, viewerId, (tx) => taskPublications.publicationSummaries(tx, project.id));
+  const { publications, reviewedHash } = await withActor(ctx.pool, viewerId, async (tx) => ({
+    publications: await taskPublications.publicationSummaries(tx, project.id),
+    reviewedHash: await taskPublications.reviewedTaskHash(tx, task.id),
+  }));
   const repository = await getProjectRepositoryConnection(ctx, projectSlug, viewerId);
-  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id), repository);
+  return createTaskWorkBrief(project, task, task.claim ? names.get(task.claim.userId) : undefined, publications.get(task.id), repository, reviewedHash);
 }
 
 export async function getScopedProposal(
