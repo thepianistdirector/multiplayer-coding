@@ -1515,6 +1515,35 @@ const tools: RegisteredTool[] = [
   },
   {
     definition: {
+      name: 'tanduna.tasks.close',
+      title: 'Close an open quest without a replacement',
+      description: 'Take one unclaimed, unstarted quest (Backlog or Ready, no pledges, runs or build slots) off the board when no newer plan replaces it: it was built another way, or it is no longer wanted. The quest becomes CANCELLED with a closure record holding your reason; its text stays as history, nobody can claim it, and it is never counted as done or shown on a profile Record. To move a quest into a newer plan, use tanduna.tasks.supersede instead. A claimed or started quest is never changed. Pass expectedRevision from your last read (tanduna.tasks.get); a quest whose revision changed is refused. Repeating the call with the same reason returns the same record. Obtain the user\'s agreement before calling.',
+      inputSchema: objectSchema({
+        projectSlug: stringSchema('Project slug.', 200),
+        taskId: stringSchema('Quest (task) ID to close.', 160),
+        expectedRevision: { type: 'integer', minimum: 1, description: 'Task revision from your last read.' },
+        reason: stringSchema('Why the quest closes, shown on the quest (1 to 2000 characters), for example "Already built in #131".', 2000),
+      }, ['projectSlug', 'taskId', 'expectedRevision', 'reason']),
+      annotations: writeAnnotations({ destructive: true, idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'expectedRevision', 'reason']);
+      const slug = text(input.projectSlug, 'projectSlug', 200);
+      if (!Number.isSafeInteger(input.expectedRevision) || (input.expectedRevision as number) < 1) throw new ToolInputError('expectedRevision must be a positive integer');
+      const { task } = await app.getScopedTask(slug, text(input.taskId, 'taskId', 160), actorId);
+      if (task.revision !== input.expectedRevision) throw new DomainError('CONFLICT', `The quest is at revision ${task.revision}. Read it again with tanduna.tasks.get before closing.`);
+      if (task.status !== 'BACKLOG' && task.status !== 'READY' && !task.supersession) throw new DomainError('INVALID_STATE', 'Claimed or started quests cannot be closed; only an open (Backlog or Ready) quest can.');
+      const saved = await app.closeQuest(actorId, slug, {
+        taskId: task.id,
+        expected: { revisionId: task.revisionId, revisionHash: task.revisionHash, status: task.supersession?.previousStatus ?? (task.status as 'BACKLOG' | 'READY'), modelRequirement: task.modelRequirement },
+        reason: text(input.reason, 'reason', 2000),
+      });
+      return { task: { id: saved.id, status: saved.status, revision: saved.revision, supersession: saved.supersession } };
+    },
+  },
+  {
+    definition: {
       name: 'tanduna.proposals.decide',
       title: 'Record the maintainer decision on a proposal',
       description: 'Record the maintainer\'s decision on one proposal: approved true with the approved poll option key, or approved false to decline. Declining a poll in DRAFT, DISCUSSION or DEFERRED with no submitted plan withdraws it as CANCELLED; repeating that decline returns it unchanged. Approving the option linked to a submitted plan publishes that plan once its review has passed. This records a human decision made with the signed-in account; obtain the person\'s explicit agreement for this exact proposal and option before calling.',

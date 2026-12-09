@@ -24,6 +24,7 @@ import {
 } from '@multiplayer/domain';
 import type { DraftPullRequest } from '@multiplayer/github';
 import { createId, now } from '../ids.js';
+import { requireTaskTakesPledges } from '../task-supersession.js';
 import type {
   AgentPledge,
   ExecutionRun,
@@ -666,6 +667,7 @@ export async function offerPledge(
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
     const project = await loadProjectById(tx, task.projectId);
     await requireCapPg(tx, userId, project.id, 'run.start');
+    requireTaskTakesPledges(task);
     const runner = await lookupRunnerById(tx, input.runnerId);
     if (!runner) throw new DomainError('NOT_FOUND', 'Runner not found');
     if (runner.status === 'REVOKED') throw new DomainError('FORBIDDEN', 'Runner revoked');
@@ -747,6 +749,9 @@ export async function acceptPledge(
     }
     const task = await lookupTaskById(tx, pledge.taskId);
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    // A pledge offered while a close commits can exist on a closed task; this check keeps it from ever starting
+    // a slot, manifest, run or lease.
+    requireTaskTakesPledges(task);
     if (pledge.taskRevisionHash !== task.revisionHash) {
       const next = invalidatePledgeOnRevisionChange(
         pledge.status,

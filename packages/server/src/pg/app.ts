@@ -31,8 +31,8 @@ import type { UpdateProjectCampaignContentInput } from '../project-campaign-writ
 import * as taskListPage from './task-list-page.js';
 import type { TaskPageRequest } from '../task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
-import { supersedeLegacyTask } from './task-supersession.js';
-import type { SupersedeLegacyTaskInput } from '../task-supersession.js';
+import { closeQuest, supersedeLegacyTask } from './task-supersession.js';
+import type { CloseQuestInput, SupersedeLegacyTaskInput } from '../task-supersession.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from '../task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
 import * as sourceControl from './source-control.js';
@@ -438,6 +438,10 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   supersedeLegacyTask(actorId: string, projectSlug: string, input: SupersedeLegacyTaskInput): Promise<Task> {
     return supersedeLegacyTask(this.ctx(), actorId, projectSlug, input);
+  }
+
+  closeQuest(actorId: string, projectSlug: string, input: CloseQuestInput): Promise<Task> {
+    return closeQuest(this.ctx(), actorId, projectSlug, input);
   }
 
   claimTask(userId: string, taskId: string, note?: string | null) {

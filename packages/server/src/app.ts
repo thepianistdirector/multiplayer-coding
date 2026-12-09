@@ -40,7 +40,7 @@ import * as taskListPage from './task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
-import { supersedeLegacyTask, requireNotSuperseded, type SupersedeLegacyTaskInput } from './task-supersession.js';
+import { closeQuest, supersedeLegacyTask, requireNotSuperseded, requireTaskTakesPledges, type CloseQuestInput, type SupersedeLegacyTaskInput } from './task-supersession.js';
 import { approvedOptionForDecision, decidedStatus } from './proposal-decision.js';
 import * as sourceControl from './source-control.js';
 import {
@@ -1320,6 +1320,10 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return supersedeLegacyTask(this, actorId, projectSlug, input);
   }
 
+  closeQuest(actorId: string, projectSlug: string, input: CloseQuestInput): Promise<Task> {
+    return closeQuest(this, actorId, projectSlug, input);
+  }
+
   setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number) {
     return taskPlanning.setTaskPlanningRequirements(this, actorId, taskId, requirements, expectedRevision);
   }
@@ -1566,6 +1570,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
     const project = this.project(task.projectId);
     await this.requireCap(userId, project, 'run.start');
+    requireTaskTakesPledges(task);
     const runner = this.db.runners.find((item) => item.id === input.runnerId);
     if (!runner) throw new DomainError('NOT_FOUND', 'Runner not found');
     if (runner.status === 'REVOKED') throw new DomainError('FORBIDDEN', 'Runner revoked');
@@ -1600,6 +1605,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     await this.requireCap(actorId, project, 'task.accept_pledge');
     const task = this.db.tasks.find((item) => item.id === pledge.taskId);
     if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
+    requireTaskTakesPledges(task);
     if (pledge.taskRevisionHash !== task.revisionHash) {
       pledge.status = invalidatePledgeOnRevisionChange(pledge.status, pledge.taskRevisionHash, task.revisionHash);
       throw new DomainError('INVALID_STATE', 'Pledge is bound to a different task revision', {

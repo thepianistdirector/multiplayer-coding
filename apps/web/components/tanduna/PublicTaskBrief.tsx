@@ -141,7 +141,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
             Back to project
           </Link>
         </div>
-        {task.supersession ? <p className={styles.hint}>Superseded. Unavailable to claim.</p> : unpublished ? <p className={styles.hint}>Unpublished. Claims open after publication.</p> : null}
+        {task.supersession ? <p className={styles.hint}>{task.supersession.kind === 'closed' ? 'Closed' : 'Superseded'}. Unavailable to claim.</p> : unpublished ? <p className={styles.hint}>Unpublished. Claims open after publication.</p> : null}
       </header>
 
       <ul className={styles.contract} aria-label="Quest contract">

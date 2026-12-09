@@ -356,7 +356,7 @@ export async function getPublishedTaskPlanTaskPage(
         taskId: task.taskId,
         status: live ? progressTaskStatus(live.status) : null,
         editedTitle: live && live.revisionHash !== (await hashTaskRevision(task.fields)) ? live.title : null,
-        movedTo: live?.supersession ? { proposalId: live.supersession.replacementProposalId, title: live.supersession.replacementPlanTitle } : null,
+        movedTo: live?.supersession && live.supersession.kind !== 'closed' ? { proposalId: live.supersession.replacementProposalId, title: live.supersession.replacementPlanTitle } : null,
       };
     })),
     plan,

@@ -110,7 +110,12 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     fenced(task.status),
     '',
-    ...(task.supersession ? [
+    ...(task.supersession?.kind === 'closed' ? [
+      '### Closed by a maintainer', '',
+      'Closed, not completed. Nobody can claim it. The original instructions below are kept as history.', '',
+      'Recorded by ' + task.supersession.createdBy + ' at ' + new Date(task.supersession.createdAt).toISOString(), '',
+      fenced(task.supersession.reason), '',
+    ] : task.supersession ? [
       '### Planning supersession', '',
       'Superseded, not completed. The original instructions below are kept as history; the Publication section says whether they were reviewed. This planning closure is not proof that execution adapters prevent future execution.', '',
       'Replacement plan:', '', fenced(task.supersession.replacementPlanTitle), '',

@@ -209,7 +209,7 @@ export function getPublishedTaskPlanTaskPage(
           taskId: task.taskId,
           status: row ? progressTaskStatus(row.status) : null,
           editedTitle: row && String(row.revision_hash) !== (await hashTaskRevision(task.fields)) ? String(row.title) : null,
-          movedTo: row?.supersession
+          movedTo: row?.supersession && row.supersession.kind !== 'closed'
             ? { proposalId: String(row.supersession.replacementProposalId), title: String(row.supersession.replacementPlanTitle) }
             : null,
         };
