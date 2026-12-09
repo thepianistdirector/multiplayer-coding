@@ -20,7 +20,7 @@ function task(over: Partial<TaskSummary> & { id: string; title: string }): TaskS
     ...over,
   };
 }
-const entry = (slug: string, name: string, category: string, t: TaskSummary): QuestBoardEntry => ({ project: { slug, name, category }, task: t });
+const entry = (slug: string, name: string, category: string, t: TaskSummary): QuestBoardEntry => ({ project: { slug, name, category }, task: t, sizeClass: null });
 
 const entries = [
   entry('motion-foundry', 'Motion Foundry', 'creative-tools', task({ id: 't1', title: 'Export the timeline to WebM', requiredCommands: ['pnpm test'], allowedPaths: ['src/export/**', 'docs/**'] })),
@@ -31,7 +31,7 @@ const entries = [
 
 describe('quest board filters', () => {
   it('drops closed quests, puts unclaimed first and filters by category, claim and text', () => {
-    const none = { q: '', category: '', unclaimed: false, all: false };
+    const none = { q: '', category: '', unclaimed: false, size: '' as const, all: false };
     expect(filterQuests(entries, none).map((e) => e.task.id)).toEqual(['t3', 't1', 't2']);
     expect(filterQuests(entries, { ...none, category: 'science' }).map((e) => e.task.id)).toEqual(['t3']);
     expect(filterQuests(entries, { ...none, unclaimed: true }).map((e) => e.task.id)).toEqual(['t3', 't1']);
@@ -41,23 +41,23 @@ describe('quest board filters', () => {
 
   it('reads and writes filter URLs', () => {
     const filters = readQuestFilters({ q: ' webm ', category: 'science', open: '1' });
-    expect(filters).toEqual({ q: 'webm', category: 'science', unclaimed: true, all: false });
+    expect(filters).toEqual({ q: 'webm', category: 'science', unclaimed: true, size: '', all: false });
     expect(questFilterHref({ ...filters, all: true }, { unclaimed: false })).toBe('/quests?q=webm&category=science');
     expect(questFilterHref(filters, { all: true })).toBe('/quests?q=webm&category=science&open=1&all=1');
     expect(categoryLabel('creative-tools')).toBe('Creative tools');
     expect(questFilterHref(filters, { category: '' })).toBe('/quests?q=webm&open=1');
-    expect(questFilterHref({ q: '', category: '', unclaimed: false, all: false }, {})).toBe('/quests');
+    expect(questFilterHref({ q: '', category: '', unclaimed: false, size: '' as const, all: false }, {})).toBe('/quests');
   });
 });
 
 describe('quest board markup', () => {
   // Components compile to classic React.createElement calls under this config.
   beforeAll(() => vi.stubGlobal('React', React));
-  const render = (quests: QuestBoardEntry[], total: number, filters = { q: '', category: '', unclaimed: false, all: false }) =>
+  const render = (quests: QuestBoardEntry[], total: number, filters = { q: '', category: '', unclaimed: false, size: '' as const, all: false }) =>
     renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: { quests, categories: ['creative-tools', 'science'], total, capped: false }, filters }));
 
   it('shows each quest contract from saved fields and links to the public quest and its brief', () => {
-    const html = render(filterQuests(entries, { q: '', category: '', unclaimed: false, all: false }), 3);
+    const html = render(filterQuests(entries, { q: '', category: '', unclaimed: false, size: '' as const, all: false }), 3);
     expect(html).toContain('href="/projects/motion-foundry/tasks/t1"');
     expect(html).toContain('href="/p/motion-foundry/tasks/t1/brief"');
     expect(html).toContain('2 criteria');
@@ -76,13 +76,13 @@ describe('quest board markup', () => {
     expect(html.match(/href="\/projects\/p\/tasks\/m\d+"/g)).toHaveLength(QUEST_PAGE_SIZE);
     expect(html).toContain(`Show all ${QUEST_PAGE_SIZE + 2}`);
     expect(html).toContain('href="/quests?all=1"');
-    const all = renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: { quests: many, categories: [], total: many.length, capped: false }, filters: { q: '', category: '', unclaimed: false, all: true } }));
+    const all = renderToStaticMarkup(createElement(QuestBoard, { viewer: null, board: { quests: many, categories: [], total: many.length, capped: false }, filters: { q: '', category: '', unclaimed: false, size: '', all: true } }));
     expect(all.match(/href="\/projects\/p\/tasks\/m\d+"/g)).toHaveLength(QUEST_PAGE_SIZE + 2);
     expect(all).not.toContain('Show all');
   });
 
   it('tells an empty filter result from an empty board', () => {
-    expect(render([], 3, { q: 'zzz', category: '', unclaimed: false, all: false })).toContain('No quest matches.');
+    expect(render([], 3, { q: 'zzz', category: '', unclaimed: false, size: '' as const, all: false })).toContain('No quest matches.');
     expect(render([], 0)).toContain('No open quests yet.');
   });
 });
@@ -97,7 +97,7 @@ describe('quest board loader', () => {
     ]);
     // The read takes no viewer: a signed-in maintainer's drafts can never reach the public board.
     const app = { listPublicQuests } as never;
-    const board = await loadQuestBoard(app, { q: '', category: '', unclaimed: false, all: true });
+    const board = await loadQuestBoard(app, { q: '', category: '', unclaimed: false, size: '', all: true });
     expect(listPublicQuests).toHaveBeenCalledTimes(1);
     expect(listPublicQuests).toHaveBeenCalledWith();
     expect(board.quests.map((entry) => entry.task.id).sort()).toEqual(['t1', 't2']);
@@ -110,7 +110,7 @@ describe('quest board loader', () => {
     const project = { slug: 'p', name: 'P', category: 'tools' };
     const rows = Array.from({ length: 500 }, (_, i) => ({ project, task: task({ id: `t${i}`, title: `Q${i}`, ...(i < 3 ? { status: 'DONE' } : {}) }) }));
     const app = { listPublicQuests: vi.fn(async () => rows) } as never;
-    const board = await loadQuestBoard(app, { q: '', category: '', unclaimed: false, all: true });
+    const board = await loadQuestBoard(app, { q: '', category: '', unclaimed: false, size: '', all: true });
     expect(board).toMatchObject({ total: 497, capped: true });
     expect(openQuestCount(board.total, board.capped)).toBe('500+ open quests');
     expect(await countOpenQuests(app)).toEqual({ total: 497, capped: true });
