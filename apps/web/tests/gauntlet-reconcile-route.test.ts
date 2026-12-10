@@ -28,10 +28,12 @@ function request(authorization?: string): Request {
 
 describe('POST /api/v1/gauntlet/reconcile', () => {
   let reconcileGauntlet: ReturnType<typeof vi.fn>;
+  let releaseExpiredClaims: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     reconcileGauntlet = vi.fn(async () => RECONCILED);
-    state.app = { reconcileGauntlet };
+    releaseExpiredClaims = vi.fn(async () => 2);
+    state.app = { reconcileGauntlet, releaseExpiredClaims };
     state.saveApp.mockReset();
   });
 
@@ -55,15 +57,17 @@ describe('POST /api/v1/gauntlet/reconcile', () => {
       expect(response.status).toBe(401);
     }
     expect(reconcileGauntlet).not.toHaveBeenCalled();
+    expect(releaseExpiredClaims).not.toHaveBeenCalled();
     expect(state.saveApp).not.toHaveBeenCalled();
   });
 
-  test('reconciles unfinished runs, saves, and lists the outcomes', async () => {
+  test('reconciles unfinished runs, ends expired claims, saves, and lists the outcomes', async () => {
     vi.stubEnv('GAUNTLET_RECONCILE_SECRET', SECRET);
     const response = await POST(request(`Bearer ${SECRET}`));
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({ ok: true, reconciled: RECONCILED });
+    await expect(response.json()).resolves.toEqual({ ok: true, reconciled: RECONCILED, releasedClaims: 2 });
     expect(reconcileGauntlet).toHaveBeenCalledWith(25);
+    expect(releaseExpiredClaims).toHaveBeenCalledOnce();
     expect(reconcileGauntlet.mock.invocationCallOrder[0]!).toBeLessThan(state.saveApp.mock.invocationCallOrder[0]!);
   });
 });
