@@ -50,14 +50,14 @@ describe('claim rules on the web', () => {
   });
 
   const quest = (title = fields.title) => app.createTask('usr_bob', projectId, { ...fields, title }, { publish: true });
-  const page = async (viewer: typeof alice, taskId: string) => {
-    const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
+  const page = async (viewer: typeof alice, taskId: string, notice?: string) => {
+    const { default: Page } = await import('../app/projects/[projectSlug]/tasks/[taskId]/page');
     mock.actor.mockResolvedValue(viewer);
-    return renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: 'neon-colony', taskId }), searchParams: Promise.resolve({}) }));
+    return renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: 'neon-colony', taskId }), searchParams: Promise.resolve(notice ? { notice } : {}) }));
   };
 
   it('offers the claim to someone who has not joined the project', async () => {
-    expect(await page(alice, (await quest()).id)).toContain('Claim quest');
+    expect(await page(alice, (await quest()).id)).toContain('Join the project and claim');
   });
 
   it('says how long a claim lasts', async () => {
@@ -66,15 +66,31 @@ describe('claim rules on the web', () => {
     expect(await page(alice, task.id)).toContain('unless a pull request is open');
   });
 
-  it('says why a fourth claim is refused, from either quest page', async () => {
+  it('says why a fourth claim is refused', async () => {
     for (const title of ['One', 'Two', 'Three']) await app.claimTask('usr_alice', (await quest(title)).id);
     const fourth = form({ taskId: (await quest('Four')).id });
     mock.actor.mockResolvedValue(alice);
-    const { claimAction } = await import('../app/p/[projectSlug]/tasks/[taskId]/actions');
     const { publicClaimAction } = await import('../app/projects/[projectSlug]/tasks/[taskId]/claim-action');
-    const refused = { status: 'error', message: expect.stringContaining('three quests') };
-    await expect(claimAction({ status: 'idle' }, fourth)).resolves.toMatchObject(refused);
-    await expect(publicClaimAction({ status: 'idle' }, fourth)).resolves.toMatchObject(refused);
+    await expect(publicClaimAction({ status: 'idle' }, fourth)).resolves.toMatchObject({ status: 'error', message: expect.stringContaining('three quests') });
+  });
+
+  it('lets a maintainer release a claim someone else holds, from the same page', async () => {
+    const task = await quest();
+    await app.claimTask('usr_alice', task.id);
+    expect(await page(bob, task.id)).toContain('Release their claim');
+    expect(await page(alice, task.id)).not.toContain('Release their claim');
+  });
+
+  it('says what the last action did, and nothing for a notice it does not know', async () => {
+    const task = await quest();
+    expect(await page(bob, task.id, 'published')).toContain('<b>Published.</b>');
+    expect(await page(bob, task.id, 'constructor')).not.toContain('td-notice mb-4');
+  });
+
+  it('sends the old workspace link to the quest page with its notice', async () => {
+    const { default: Old } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
+    const visit = Old({ params: Promise.resolve({ projectSlug: 'neon-colony', taskId: 'tsk_1' }), searchParams: Promise.resolve({ notice: 'requirements-saved' }) });
+    await expect(visit).rejects.toMatchObject({ digest: expect.stringContaining('/projects/neon-colony/tasks/tsk_1?notice=requirements-saved') });
   });
 
   it('lets a maintainer mark a quest done with the pull request that merged it', async () => {
@@ -89,6 +105,7 @@ describe('claim rules on the web', () => {
     const html = await page(bob, task.id);
     expect(html).toContain('Merged in pull request #12');
     expect(html).not.toContain('Mark done');
-    expect(html).not.toContain('Claim quest');
+    expect(html).not.toContain('Claim this quest');
+    expect(html).not.toContain('Join the project and claim');
   });
 });

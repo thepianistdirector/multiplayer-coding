@@ -123,6 +123,11 @@ describe('the quest page reads as a ticket', () => {
     expect(render({ publication: publication('DRAFT'), claim: null })).toMatch(/<button[^>]*class="td-btn td-btn-lg "[^>]*>Copy for my agent</);
   });
 
+  it('links the pull request that merged it', () => {
+    const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, claim: null, mergedHref: 'https://github.com/acme/neon-colony/pull/12' });
+    expect(html).toContain('<a href="https://github.com/acme/neon-colony/pull/12">Merged in pull request #12</a>');
+  });
+
   it('drops the claim and the hand-off once the work is over', () => {
     const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, claim: null });
     expect(html).toContain('data-stamp="merged">Merged<');
