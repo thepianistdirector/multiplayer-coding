@@ -53,6 +53,13 @@ describe('review queue and Gauntlet notices', () => {
       "SELECT title, target_url FROM notifications WHERE user_id = $1 AND category = 'REVIEW' ORDER BY created_at, id",
       [userId],
     );
+  const linkGitHub = (userId: string) =>
+    testQuery(
+      `INSERT INTO source_control_identities (id, user_id, provider, provider_user_id, provider_node_id, login, created_at, refreshed_at)
+       VALUES ('sci_queue', $1, 'github', '700', 'U_700', 'omar', 1, 1)`,
+      [userId],
+    );
+  const bounced = 'The Gauntlet bounced your pull request';
 
   it('lists what passed on its current head, longest wait first, to maintainers only', async () => {
     await pull(4);
@@ -86,17 +93,48 @@ describe('review queue and Gauntlet notices', () => {
     expect(await notices('usr_bob')).toHaveLength(2);
   });
 
-  it('tells the author once per head that their pull request bounced', async () => {
-    await testQuery(
-      `INSERT INTO source_control_identities (id, user_id, provider, provider_user_id, provider_node_id, login, created_at, refreshed_at)
-       VALUES ('sci_queue', 'usr_observer', 'github', '700', 'U_700', 'omar', 1, 1)`,
-    );
+  it('keeps the wait of a head that is judged again', async () => {
+    await pull(3);
+    await pull(4);
+    await testQuery("UPDATE gauntlet_pulls SET status = 'PENDING', evaluated_at = 800 WHERE id = 'gpr_3'");
+    await testQuery("UPDATE gauntlet_pulls SET status = 'PASSED', evaluated_at = 900 WHERE id = 'gpr_3'");
+    expect((await app.listReviewQueue('usr_bob')).map((item) => [item.pullNumber, item.passedAt])).toEqual([[3, 30], [4, 40]]);
+
+    // A new head starts waiting when it passes.
+    await testQuery("UPDATE gauntlet_pulls SET head_sha = $1, evaluated_sha = $1, evaluated_at = 950 WHERE id = 'gpr_3'", [NEXT]);
+    expect((await app.listReviewQueue('usr_bob')).map((item) => [item.pullNumber, item.passedAt])).toEqual([[4, 40], [3, 950]]);
+  });
+
+  it('also tells the admins of the organization that owns the project', async () => {
+    await testQuery("INSERT INTO organizations (id, slug, name, billing_account_id, created_at) VALUES ('org_queue', 'queue-org', 'Queue Org', 'none', 1)");
+    await testQuery("INSERT INTO org_members (organization_id, user_id, role) VALUES ('org_queue', 'usr_private-member', 'ORG_ADMIN')");
+    await testQuery("UPDATE projects SET organization_id = 'org_queue' WHERE id = $1", [projectId]);
+    await pull(3);
+
+    expect(await notices('usr_private-member')).toEqual([{ title: 'Ready for review', target_url: '/app/review' }]);
+  });
+
+  it('tells the author once per head that their pull request bounced, and links the page that says why', async () => {
+    await linkGitHub('usr_observer');
     await pull(3, { status: 'BOUNCED' });
     await touch();
 
-    expect(await notices('usr_observer')).toEqual([
-      { title: 'The Gauntlet bounced your pull request', target_url: `/p/queue/tasks/${taskId}` },
-    ]);
+    expect(await notices('usr_observer')).toEqual([{ title: bounced, target_url: `/projects/queue/tasks/${taskId}` }]);
     expect(await notices('usr_bob')).toEqual([]);
+  });
+
+  it('links the pull request when it bounced without naming a quest', async () => {
+    await linkGitHub('usr_observer');
+    await pull(3, { status: 'BOUNCED', task_id: null });
+
+    expect(await notices('usr_observer')).toEqual([{ title: bounced, target_url: 'https://github.com/octo/queue/pull/3' }]);
+  });
+
+  it('says nothing about a draft project to an author who is not in it', async () => {
+    await linkGitHub('usr_private-member');
+    await testQuery("UPDATE projects SET status = 'DRAFT' WHERE id = $1", [projectId]);
+    await pull(3, { status: 'BOUNCED' });
+
+    expect(await notices('usr_private-member')).toEqual([]);
   });
 });
