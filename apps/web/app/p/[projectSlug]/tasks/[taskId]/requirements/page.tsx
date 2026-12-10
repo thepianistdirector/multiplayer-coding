@@ -7,6 +7,9 @@ import { getApp } from '../../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../../lib/not-found';
 import { initialRequirementsValues, modelsFitControls } from '../../../../../../lib/task-requirements-form';
 import { saveRequirementsAction } from './actions';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Planning requirements' };
 
 const sameModelChoice = (left: { provider: string; model: string; effort: string }, right: { provider: string; model: string; effort: string }) =>
   left.provider === right.provider && left.model === right.model && left.effort === right.effort;

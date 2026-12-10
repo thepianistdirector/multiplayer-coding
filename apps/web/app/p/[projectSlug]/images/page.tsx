@@ -3,6 +3,9 @@ import { requireActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import { projectDraftKey } from '../../../../lib/project-create-form';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Project images' };
 
 /**
  * On the creation recovery query the kept draft is read under the key derived

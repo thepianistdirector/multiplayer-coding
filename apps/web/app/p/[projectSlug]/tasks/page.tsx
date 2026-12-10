@@ -18,6 +18,9 @@ import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import { listProjectTaskPage } from '../../../../lib/scoped';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Quests' };
 
 export default async function TasksPage({
   params,

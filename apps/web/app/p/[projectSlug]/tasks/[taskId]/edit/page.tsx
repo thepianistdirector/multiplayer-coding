@@ -9,6 +9,9 @@ import { loadOrNotFound } from '../../../../../../lib/not-found';
 import { initialTaskEditValues } from '../../../../../../lib/task-edit-form';
 import { updateTaskAction } from './actions';
 import { taskPublicationFrozen } from '../../../../../../lib/task-publication-web';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Edit quest' };
 
 export default async function EditTask({ params }: { params: Promise<{ projectSlug: string; taskId: string }> }) {
   const { projectSlug, taskId } = await params;

@@ -8,6 +8,9 @@ import { formatDate, isPublicProject } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
 import { listActorProjects } from '../../lib/scoped';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Home · Tanduna' };
 
 export default async function AppHome() {
   const user = await currentActor();

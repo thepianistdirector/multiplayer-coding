@@ -8,6 +8,16 @@ import { loadOrNotFound } from '../../../lib/not-found';
 import { canManageProject } from '../../../lib/project-access';
 import { loadProjectPresentationReads } from '../../../lib/project-presentation-reads';
 import { listPublicProjectOverview } from '../../../lib/scoped';
+import type { Metadata } from 'next';
+import { pageTitle, publicMetadata } from '../../../lib/page-title';
+
+export async function generateMetadata({ params }: { params: Promise<{ projectSlug: string }> }): Promise<Metadata> {
+  const { projectSlug } = await params;
+  return publicMetadata(async (app) => {
+    const project = await app.getPublicProject(projectSlug, null);
+    return { title: pageTitle(project.name), description: project.tagline || undefined };
+  });
+}
 
 async function join(formData: FormData) {
   'use server';

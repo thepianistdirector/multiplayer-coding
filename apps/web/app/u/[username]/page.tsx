@@ -13,6 +13,21 @@ import { getApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
 import { PROFILE_SETTINGS_PATH, safeLinkHref } from '../../../lib/profile-form';
 import { getPublicProfile } from '../../../lib/scoped';
+import type { Metadata } from 'next';
+import { pageTitle, publicMetadata } from '../../../lib/page-title';
+
+export async function generateMetadata({ params }: { params: Promise<{ username: string }> }): Promise<Metadata> {
+  const { username } = await params;
+  return publicMetadata(async (app) => {
+    const profile = await app.getPublicProfile(username);
+    return { title: pageTitle(`${profile.displayName} (@${profile.username})`), description: writtenBio(profile) || undefined };
+  });
+}
+
+/** The bio an account starts with ("Name on Tanduna") was not written by the person, like empty skills and links. */
+function writtenBio(profile: { displayName: string; username: string; bio: string }): string {
+  return [profile.displayName, profile.username].some((name) => isDefaultBio(profile.bio, name)) ? '' : profile.bio.trim();
+}
 
 export default async function ProfilePage({ params, searchParams }: {
   params: Promise<{ username: string }>;
@@ -31,8 +46,7 @@ export default async function ProfilePage({ params, searchParams }: {
   const records = await app.getPublicQuestRecords(profile.username);
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   const own = user?.username === profile.username;
-  // The bio an account starts with ("Name on Tanduna") was not written by the person, like empty skills and links.
-  const bio = [profile.displayName, profile.username].some((name) => isDefaultBio(profile.bio, name)) ? '' : profile.bio.trim();
+  const bio = writtenBio(profile);
 
   return (
     <SiteFrame viewer={viewer}>

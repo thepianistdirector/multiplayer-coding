@@ -7,6 +7,9 @@ import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import { detailsExpectedField } from '../../../../lib/project-details-form';
 import { saveProjectCategoryAction, saveProjectDetailsAction } from './actions';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Name and category' };
 
 /** Name, tagline (#158) and category (#162) of a project, for its owners and admins. Everyone else gets the not-found page. */
 export default async function ProjectDetailsPage({

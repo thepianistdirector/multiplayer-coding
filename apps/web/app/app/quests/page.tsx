@@ -7,6 +7,9 @@ import { formatDate } from '../../../components/tanduna/labels';
 import { currentActor } from '../../../lib/actor';
 import { getApp } from '../../../lib/app-instance';
 import { loadMyQuests, type MyQuestRow } from '../../../lib/my-quests';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'My quests · Tanduna' };
 
 export default async function MyQuestsPage() {
   const user = await currentActor();

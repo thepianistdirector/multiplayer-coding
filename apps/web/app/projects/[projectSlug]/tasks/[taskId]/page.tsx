@@ -14,6 +14,16 @@ import { publicClaimAction, publicReleaseAction } from './claim-action';
 import { QuestControls, QuestNotice, QuestPublishForm } from '../../../../../components/tanduna/QuestControls';
 import { questControls } from '../../../../../lib/quest-controls';
 import { markDoneAction, modelRequirementAction, publishAction, releaseAction } from '../../../../p/[projectSlug]/tasks/[taskId]/actions';
+import type { Metadata } from 'next';
+import { pageTitle, publicMetadata } from '../../../../../lib/page-title';
+
+export async function generateMetadata({ params }: { params: Promise<{ projectSlug: string; taskId: string }> }): Promise<Metadata> {
+  const { projectSlug, taskId } = await params;
+  return publicMetadata(async (app) => {
+    const { project, task } = await app.getScopedTask(projectSlug, taskId, null);
+    return { title: pageTitle(task.title, project.name), description: task.fields.goal || undefined };
+  });
+}
 
 /**
  * The quest page: /projects/:projectSlug/tasks/:taskId, for visitors, contributors and
