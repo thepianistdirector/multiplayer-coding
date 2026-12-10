@@ -5,6 +5,7 @@ import { Avatar } from '../../../components/tanduna/Avatar';
 import { Empty } from '../../../components/tanduna/Empty';
 import { SiteFrame } from '../../../components/tanduna/Frame';
 import { Icon } from '../../../components/tanduna/Icon';
+import { QuestRecordList, recordSummary } from '../../../components/tanduna/QuestRecordList';
 import { ContentTitle, Group } from '../../../components/tanduna/LocationBar';
 import { ProjectListItem } from '../../../components/tanduna/ProjectListItem';
 import { Tag } from '../../../components/tanduna/Tag';
@@ -51,19 +52,7 @@ export default async function ProfilePage({ params, searchParams }: {
   return (
     <SiteFrame viewer={viewer}>
       <main className="td-page">
-        <nav aria-label="Breadcrumb">
-          <ol className="td-crumbs -ml-1.5">
-            <li>
-              <Link href="/explore">Explore</Link>
-            </li>
-            <li>
-              <Icon name="chevron-right" size={12} className="td-crumb-sep" />
-              <span aria-current="page">@{profile.username}</span>
-            </li>
-          </ol>
-        </nav>
-
-        <header className="mt-4 flex flex-wrap items-start gap-3">
+        <header className="flex flex-wrap items-start gap-3">
           <Avatar name={profile.displayName} />
           <div className="min-w-0 flex-1">
             <ContentTitle
@@ -71,6 +60,9 @@ export default async function ProfilePage({ params, searchParams }: {
               sub={
                 <>
                   <span className="font-mono">@{profile.username}</span>
+                  {records.length > 0 ? (
+                    <span className="mt-2 block font-semibold text-[var(--text-primary)]">{recordSummary(records)}</span>
+                  ) : null}
                   {bio ? (
                     <span className="mt-3 block whitespace-pre-wrap text-[var(--text-secondary)]">{profile.bio}</span>
                   ) : null}
@@ -87,6 +79,24 @@ export default async function ProfilePage({ params, searchParams }: {
             />
           </div>
         </header>
+
+        {records.length > 0 ? (
+          <Group id="record-title" title="Record" count={records.length}>
+            <QuestRecordList records={records} />
+          </Group>
+        ) : own ? (
+          <Group id="record-title" title="Record">
+            <Empty
+              title="No merged quests yet."
+              body="Merged quest pull requests that pass the Gauntlet appear here once your GitHub account is linked."
+              actions={
+                <Link href={PROFILE_SETTINGS_PATH} className="td-btn td-btn-sm">
+                  Link GitHub
+                </Link>
+              }
+            />
+          </Group>
+        ) : null}
 
         {/* Skills and links are optional; a visitor sees the sections only when the person filled them in. */}
         {profile.skills.length > 0 ? (
@@ -129,41 +139,6 @@ export default async function ProfilePage({ params, searchParams }: {
               })}
             </ul>
         </Group>
-        ) : null}
-
-        {records.length > 0 ? (
-          <Group id="record-title" title="Record" count={records.length}>
-            <ul className="td-list">
-              {records.map((record) => (
-                <li key={record.htmlUrl} className="td-row">
-                  <div className="td-row-main">
-                    <Link href={`/projects/${encodeURIComponent(record.projectSlug)}/tasks/${encodeURIComponent(record.taskId)}`} className="td-row-title">
-                      {record.questTitle}
-                    </Link>
-                    <p className="m-0 text-[12.5px] text-[var(--text-secondary)]">
-                      {record.projectName} · Recorded {new Date(record.recordedAt).toISOString().slice(0, 10)}
-                    </p>
-                  </div>
-                  <a href={record.htmlUrl} rel="nofollow noreferrer" className="td-link shrink-0 font-mono text-[12.5px]">
-                    Merged · Gauntlet passed · PR #{record.pullNumber}
-                    <span className="sr-only"> (pull request on GitHub)</span>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </Group>
-        ) : own ? (
-          <Group id="record-title" title="Record">
-            <Empty
-              title="No merged quests yet."
-              body="Merged quest pull requests that pass the Gauntlet appear here once your GitHub account is linked."
-              actions={
-                <Link href={PROFILE_SETTINGS_PATH} className="td-btn td-btn-sm">
-                  Link GitHub
-                </Link>
-              }
-            />
-          </Group>
         ) : null}
 
         <Group id="public-projects-title" title="Public projects" count={profile.projects.length}>
