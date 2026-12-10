@@ -260,6 +260,10 @@ export interface AppContract {
     role: ProjectRole,
   ): Promise<ProjectMember>;
   removeMember(sessionToken: string, projectId: string, userId: string): Promise<void>;
+  /** Owner only. Makes the account with `username` a maintainer. */
+  addCoMaintainer(actorId: string, projectSlug: string, username: string): Promise<void>;
+  /** Owner only. Returns a maintainer to member. */
+  removeCoMaintainer(actorId: string, projectSlug: string, userId: string): Promise<void>;
   createOrganization(userId: string, input: { name: string; slug: string }): Promise<Organization>;
   createProjectWithRepository(
     actorId: string,
