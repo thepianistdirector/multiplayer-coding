@@ -16,11 +16,13 @@ import {
   type ReviewQueueItem,
   type PublicQuestRecord,
   type QuestGauntletView,
+  type QuestRule,
 } from '../gauntlet.js';
 import { requireNotSuperseded } from '../task-supersession.js';
 import { projectOrgCapabilitiesPg } from './authz.js';
 import { withActor, withService, type PgContext, type PoolClient } from './client.js';
 import { getScopedTask } from './governance.js';
+import { getPublicProject } from './identity.js';
 import { questGauntletSettingsFor, saveQuestGauntletSettings, settingsFrom } from './gauntlet-settings.js';
 import { connectionRow } from './source-control.js';
 
@@ -84,6 +86,11 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
       service(async (tx) => {
         const result = await tx.query('SELECT * FROM gauntlet_repository_connections($1)', [providerRepositoryId]);
         return result.rows.map((row) => connectionRow(row as Record<string, unknown>));
+      }),
+    questRequiredBy: (projectIds, authorProviderUserId) =>
+      service(async (tx) => {
+        const result = await tx.query<{ rule: { projectId: string; projectSlug: string } | null }>('SELECT gauntlet_quest_required($1, $2) AS rule', [projectIds, authorProviderUserId]);
+        return result.rows[0]?.rule ?? null;
       }),
     quest: (taskId) =>
       service(async (tx) => {
@@ -323,6 +330,29 @@ export async function getQuestGauntlet(ctx: PgContext, projectSlug: string, task
   return withActor(ctx.pool, viewerId, async (tx) => {
     const canManage = viewerId !== null && (await projectOrgCapabilitiesPg(tx, viewerId, project)).has('task.create');
     return readView(tx, task.id, canManage);
+  });
+}
+
+export async function getQuestRule(ctx: PgContext, projectSlug: string, viewerId: string | null): Promise<QuestRule> {
+  const project = await getPublicProject(ctx, projectSlug, viewerId);
+  return withActor(ctx.pool, viewerId, async (tx) => {
+    const saved = await tx.query<{ require_quest: boolean }>('SELECT require_quest FROM gauntlet_project_rules WHERE project_id = $1', [project.id]);
+    const canChange = viewerId !== null && (await projectOrgCapabilitiesPg(tx, viewerId, project)).has('task.create');
+    return { requireQuest: saved.rows[0]?.require_quest ?? false, canChange };
+  });
+}
+
+export async function setQuestRule(ctx: PgContext, actorId: string, projectSlug: string, requireQuest: boolean): Promise<void> {
+  const project = await getPublicProject(ctx, projectSlug, actorId);
+  await withActor(ctx.pool, actorId, async (tx) => {
+    if (!(await projectOrgCapabilitiesPg(tx, actorId, project)).has('task.create')) {
+      throw new DomainError('FORBIDDEN', 'Only maintainers can change which pull requests need a quest');
+    }
+    await tx.query(
+      `INSERT INTO gauntlet_project_rules (project_id, require_quest, updated_by, updated_at) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (project_id) DO UPDATE SET require_quest = EXCLUDED.require_quest, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
+      [project.id, requireQuest, actorId, Date.now()],
+    );
   });
 }
 

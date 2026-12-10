@@ -192,8 +192,16 @@ export interface ClaimedQuest {
 }
 
 /** Service-level storage the evaluation needs. Implemented by the file fixture and Postgres. */
+/** Whether outside pull requests must name a quest, and whether this viewer may change that. */
+export interface QuestRule {
+  requireQuest: boolean;
+  canChange: boolean;
+}
+
 export interface GauntletStore {
   connections(providerRepositoryId: string): Promise<ProjectRepositoryConnection[]>;
+  /** The project among these that asks this GitHub author to name a quest, or null when none does. */
+  questRequiredBy(projectIds: string[], authorProviderUserId: string): Promise<{ projectId: string; projectSlug: string } | null>;
   quest(taskId: string): Promise<GauntletQuestContext | null>;
   findPull(providerRepositoryId: string, pullNumber: number): Promise<GauntletPullRecord | null>;
   findPullsByHead(providerRepositoryId: string, headSha: string): Promise<GauntletPullRecord[]>;
@@ -390,6 +398,7 @@ export function gauntletFix(
   verdict: Pick<GauntletVerdict, 'changedLines' | 'budget'>,
   questUrl: string | null,
   detailsShown = true,
+  openQuestsUrl: string | null = null,
 ): string | null {
   const origin = questUrl ? new URL(questUrl).origin : null;
   const page = (path: string, label: string) => (origin ? `${label} (${origin}${path})` : `${label} (${path} on Tanduna)`);
@@ -401,7 +410,7 @@ export function gauntletFix(
   const over = Math.max(0, verdict.changedLines - verdict.budget);
   switch (check.reason) {
     case 'no_quest':
-      return `Push to a branch named quest/<quest ID> (a suffix such as quest/<quest ID>-short-name is fine) or add a "Quest: <quest link>" line to the description. Open quests: ${quests}.`;
+      return `Push to a branch named quest/<quest ID> (a suffix such as quest/<quest ID>-short-name is fine) or add a "Quest: <quest link>" line to the description. Open quests: ${openQuestsUrl ?? quests}.`;
     case 'several_quests':
       return 'Keep exactly one quest ID across the branch name and every "Quest:" line in the description.';
     case 'unknown_quest':
@@ -458,11 +467,11 @@ function literal(text: string): string {
 }
 
 /** The check run text. Plain Markdown, no markup from the pull request itself. */
-export function gauntletCheckOutput(verdict: GauntletVerdict, questUrl: string | null): { title: string; summary: string; text: string } {
+export function gauntletCheckOutput(verdict: GauntletVerdict, questUrl: string | null, openQuestsUrl: string | null = null): { title: string; summary: string; text: string } {
   const failed = verdict.checks.filter((check) => check.status === 'fail').length;
   const render = (detailLength: number | null) =>
     verdict.checks.map((check) => {
-      const fix = gauntletFix(check, verdict, questUrl, detailLength !== 0);
+      const fix = gauntletFix(check, verdict, questUrl, detailLength !== 0, openQuestsUrl);
       const cut = (value: string, length: number) => (value.length > length ? `${value.slice(0, length)}…` : value);
       const shown = detailLength === null ? check.details : check.details.map((detail) => cut(detail, detailLength));
       const details = detailLength === 0 ? '' : shown.map((detail) => `  - ${codeSpan(detail)}`).join('\n');
@@ -617,6 +626,9 @@ export async function evaluateGauntletPull(
   if (facts.state !== 'open' || next.publishState !== 'PENDING') {
     return { pullNumber: next.pullNumber, status: next.status, publishState: next.publishState };
   }
+  const base = appUrl.replace(/\/$/, '');
+  // A pull request that names no quest is pointed at this project's open ones.
+  const rule = link.kind === 'none' ? await store.questRequiredBy([owner.projectId], facts.author?.providerUserId ?? '') : null;
   // Renewed right before the provider write, so only that bounded call runs outside a fresh lease.
   if (!(await lease.renew())) return null;
   // A new re-run run answers every re-run this pass knew of; an adopted one only the re-run it was written for.
@@ -628,7 +640,8 @@ export async function evaluateGauntletPull(
     owner,
     next,
     writeTarget,
-    quest ? `${appUrl.replace(/\/$/, '')}/projects/${quest.projectSlug}/tasks/${quest.taskId}` : null,
+    quest ? `${base}/projects/${quest.projectSlug}/tasks/${quest.taskId}` : null,
+    rule ? `${base}/projects/${rule.projectSlug}#activity-title` : null,
     verdict,
     clearRerunUpTo,
     factsAt,
@@ -696,11 +709,12 @@ async function publishGauntletCheck(
   record: GauntletPullRecord,
   existingCheckRunId: string | null,
   questUrl: string | null,
+  openQuestsUrl: string | null,
   verdict: GauntletVerdict,
   clearRerunUpTo: number | null,
   factsAt: number,
 ): Promise<GauntletOutcome | null> {
-  const output = gauntletCheckOutput(verdict, questUrl);
+  const output = gauntletCheckOutput(verdict, questUrl, openQuestsUrl);
   try {
     const { checkRunId } = await gate.publishCheck(repositoryRef(connection), {
       name: GAUNTLET_CHECK_NAME,
@@ -709,7 +723,7 @@ async function publishGauntletCheck(
       status: verdict.status === 'PENDING' ? 'in_progress' : 'completed',
       conclusion: verdict.status === 'PENDING' ? null : verdict.status === 'PASSED' ? 'success' : 'failure',
       ...output,
-      detailsUrl: questUrl,
+      detailsUrl: questUrl ?? openQuestsUrl,
       externalId: gateCheckExternalId(record.providerRepositoryId, record.pullNumber),
       factsReadAt: factsAt,
     });
@@ -750,13 +764,21 @@ export async function handleGauntletTrigger(
   }
   const outcomes: GauntletOutcome[] = [];
   for (const [number, existing] of targets) {
+    let home = connections[0]!;
     if (!existing) {
-      // Only a pull request event can introduce a pull request, and only when it names a quest.
+      // Only a pull request event can introduce a pull request: one that names a quest, or an open one from an
+      // outsider where a project requires a quest.
       if (!trigger.link || !trigger.headSha) continue;
-      if (parseQuestLink({ branch: trigger.link.headRef, body: trigger.link.body }).kind === 'none') continue;
+      if (parseQuestLink({ branch: trigger.link.headRef, body: trigger.link.body }).kind === 'none') {
+        if (trigger.closed || trigger.link.insider) continue;
+        const rule = await store.questRequiredBy(connections.map((item) => item.projectId), trigger.link.authorProviderUserId);
+        const asking = connections.find((item) => item.projectId === rule?.projectId);
+        if (!asking) continue;
+        home = asking;
+      }
     }
     const at = now();
-    await store.requestPull(existing ?? stubRecord(connections[0]!, number, trigger.headSha!, at), at, trigger.rerun);
+    await store.requestPull(existing ?? stubRecord(home, number, trigger.headSha!, at), at, trigger.rerun);
     const outcome = await runPull(store, gate, trigger.providerRepositoryId, number, appUrl);
     outcomes.push(outcome ?? { pullNumber: number, status: existing?.status ?? null, publishState: existing?.publishState ?? 'NONE', deferred: true });
   }

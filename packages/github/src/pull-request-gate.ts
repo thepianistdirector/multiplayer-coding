@@ -108,8 +108,11 @@ export interface GateWebhookTrigger {
   headSha: string | null;
   /** The pull request was closed or merged: record it, do not publish. */
   closed: boolean;
-  /** For pull request events: the fields that name a quest, so unrelated pull requests are never read. */
-  link: { headRef: string; body: string } | null;
+  /**
+   * For pull request events: the fields that name a quest, so unrelated pull requests are never read, and who
+   * opened it. An insider is never asked to name one.
+   */
+  link: { headRef: string; body: string; authorProviderUserId: string; insider: boolean } | null;
   /** A maintainer pressed Re-run on the Gauntlet's check (or Re-run all checks): write a new check run even if nothing changed. */
   rerun: boolean;
 }
@@ -139,6 +142,11 @@ const numbers = (value: unknown): number[] =>
  * and as commit statuses, so a completed check suite matters only when it waits
  * for an approval: it has no run, and the Gauntlet's own never concludes that way.
  */
+/** GitHub's `author_association` for the repository's own people. */
+const INSIDERS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+/** The bots that keep dependencies and releases up to date. Any other bot, a coding agent's included, is an outsider. */
+const UPKEEP_BOTS = new Set(['dependabot[bot]', 'renovate[bot]', 'github-actions[bot]']);
+
 export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheckName: string): GateWebhookTrigger | null {
   const body = obj(payload);
   const repositoryId = obj(body?.repository)?.id;
@@ -150,12 +158,17 @@ export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheck
     const number = Number(body.number ?? pull?.number);
     if (!action || !PULL_ACTIONS.has(action) || !Number.isSafeInteger(number) || number <= 0) return null;
     const headRef = obj(pull?.head)?.ref;
+    const user = obj(pull?.user);
+    const insider = INSIDERS.has(String(pull?.author_association)) || (user?.type === 'Bot' && UPKEEP_BOTS.has(String(user.login)));
     return {
       providerRepositoryId,
       pullNumbers: [number],
       headSha: sha(obj(pull?.head)?.sha),
       closed: action === 'closed',
-      link: typeof headRef === 'string' ? { headRef, body: typeof pull?.body === 'string' ? pull.body : '' } : null,
+      link:
+        typeof headRef === 'string'
+          ? { headRef, body: typeof pull?.body === 'string' ? pull.body : '', authorProviderUserId: Number.isSafeInteger(user?.id) ? String(user!.id) : '', insider }
+          : null,
       rerun: false,
     };
   }
