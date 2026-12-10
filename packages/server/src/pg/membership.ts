@@ -1,6 +1,7 @@
 import {
   DomainError,
   isActiveBuilderRole,
+  normalizeUsername,
   type ProjectRole,
 } from '@multiplayer/domain';
 import { JOIN_LINK_TTL_MS, REAUTH_WINDOW_MS } from '../auth/constants.js';
@@ -14,10 +15,12 @@ import {
   asEpochOrNull,
   findProjectMember,
   loadProjectById,
+  loadProjectBySlug,
   loadUser,
   lookupSessionUser,
   mapProjectMember,
   requireCapPg,
+  requireViewPg,
   setActor,
 } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
@@ -93,6 +96,50 @@ async function withSessionActor<T>(
     await setActor(tx, actor.id);
     return fn(tx, actor);
   });
+}
+
+/** Only the owner changes who maintains a project. The database function enforces the same rule. */
+async function changeCoMaintainer(
+  ctx: PgContext,
+  actorId: string,
+  projectSlug: string,
+  maintainer: boolean,
+  findUserId: (tx: PoolClient) => Promise<string>,
+): Promise<void> {
+  await withActor(ctx.pool, actorId, async (tx) => {
+    const project = await loadProjectBySlug(tx, projectSlug);
+    await requireViewPg(tx, actorId, project);
+    // Checked before anyone is looked up, so nobody else learns anything from the answer.
+    if (project.ownerUserId !== actorId) {
+      throw new DomainError('FORBIDDEN', 'Only the project owner can change maintainers');
+    }
+    if (project.archivedAt != null || project.status === 'ARCHIVED') {
+      throw new DomainError('INVALID_STATE', 'Archived projects cannot be changed');
+    }
+    const userId = await findUserId(tx);
+    if (userId === project.ownerUserId) {
+      throw new DomainError('INVALID_STATE', 'The owner’s role cannot be changed');
+    }
+    await tx.query('SELECT set_project_co_maintainer($1, $2, $3, $4, $5)', [
+      project.id, userId, actorId, maintainer, now(),
+    ]);
+  });
+}
+
+export function addCoMaintainer(ctx: PgContext, actorId: string, projectSlug: string, username: string): Promise<void> {
+  return changeCoMaintainer(ctx, actorId, projectSlug, true, async (tx) => {
+    const found = await tx.query<{ id: string }>('SELECT id FROM lookup_public_profile($1)', [
+      normalizeUsername(username.trim().replace(/^@/, '')),
+    ]);
+    const userId = found.rows[0]?.id;
+    if (!userId) throw new DomainError('NOT_FOUND', 'No Tanduna account has that username');
+    return userId;
+  });
+}
+
+/** By user id: a username can change hands between loading the page and pressing Remove. */
+export function removeCoMaintainer(ctx: PgContext, actorId: string, projectSlug: string, userId: string): Promise<void> {
+  return changeCoMaintainer(ctx, actorId, projectSlug, false, async () => userId);
 }
 
 export async function revokeInvite(ctx: PgContext, actorId: string, inviteId: string): Promise<void> {
