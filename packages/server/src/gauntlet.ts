@@ -551,9 +551,9 @@ export async function evaluateGauntletPull(
   const factsAt = now();
 
   const named = parseQuestLink({ branch: facts.headRef, body: facts.body });
-  // A short branch carries only the start of the ID; an ID in full starts only itself.
+  // A short branch carries only the start of the ID. The lookup completes it only for a quest GitHub readers may see.
   const link =
-    named.kind === 'linked'
+    named.kind === 'linked' && named.short
       ? { ...named, taskId: (await store.questIdStartingWith(named.taskId, connections.map((item) => item.projectId))) ?? named.taskId }
       : named;
   const linkedTaskIds = link.kind === 'linked' ? [link.taskId] : link.kind === 'conflict' ? link.taskIds : [];

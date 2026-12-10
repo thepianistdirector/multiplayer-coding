@@ -76,7 +76,8 @@ const BRANCH_LINK = new RegExp(`^quest/(?:(${TASK_ID.source})|([0-9a-f]{${SHORT_
 const BODY_LINK = new RegExp(`^\\s*(?:quest|task)\\s*:\\s*\\S*?(${TASK_ID.source})\\b`, 'gim');
 
 export type QuestLink =
-  | { kind: 'linked'; taskId: string; via: 'branch' | 'body' | 'both' }
+  /** `short`: only a short branch named it, so `taskId` is the start of an ID for the caller to look up. */
+  | { kind: 'linked'; taskId: string; via: 'branch' | 'body' | 'both'; short?: true }
   | { kind: 'none' }
   | { kind: 'conflict'; taskIds: string[] };
 
@@ -89,21 +90,21 @@ export function questBranch(taskId: string): string {
 /**
  * A pull request names its quest with a branch `quest/<id>` or a body line
  * `Quest: <link or task id>` (`Task:` is accepted for briefs written before the
- * rename). A short branch comes back as the start of an ID, for the caller to look
- * up. Two different quests is a conflict, never a guess.
+ * rename). Two different quests is a conflict, never a guess.
  */
 export function parseQuestLink(input: { branch: string; body: string | null }): QuestLink {
   const [, full, short] = BRANCH_LINK.exec(input.branch.trim()) ?? [];
   const fromBody = new Set<string>();
   for (const match of (input.body ?? '').matchAll(BODY_LINK)) fromBody.add(match[1]!);
   // A short branch beside the full ID it starts is one quest, named twice.
-  const fromBranch = full ?? (short ? ([...fromBody].find((id) => id.startsWith(`tsk_${short}`)) ?? `tsk_${short}`) : null);
+  const inBody = short ? [...fromBody].find((id) => id.startsWith(`tsk_${short}`)) : undefined;
+  const fromBranch = full ?? inBody ?? (short ? `tsk_${short}` : null);
   const all = new Set([...(fromBranch ? [fromBranch] : []), ...fromBody]);
   if (all.size === 0) return { kind: 'none' };
   if (all.size > 1) return { kind: 'conflict', taskIds: [...all].sort() };
   const [taskId] = [...all];
   const via = fromBranch && fromBody.size > 0 ? 'both' : fromBranch ? 'branch' : 'body';
-  return { kind: 'linked', taskId: taskId!, via };
+  return { kind: 'linked', taskId: taskId!, via, ...(short && !inBody ? { short: true as const } : {}) };
 }
 
 // Fence --------------------------------------------------------------------
