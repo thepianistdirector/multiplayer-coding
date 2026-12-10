@@ -8,20 +8,19 @@ export type MemberEntry = { userId: string; displayName: string; role: string; s
 
 /**
  * The sections of a project, the same on its public and its work pages. Story, images and
- * details are edited from Settings. A member without settings can still reach the work home
- * from older links, and it counts as their overview.
+ * details are edited from Settings. A member without settings can still reach them and the
+ * work home from older links, and those count as their overview.
  */
 function sections(slug: string, canManage: boolean): { label: string; href: string; exact: boolean; also: string[] }[] {
   const overview = `/projects/${slug}`;
   const work = `/p/${slug}`;
+  const editing = ['story', 'images', 'details'].map((path) => `${work}/${path}`);
   return [
-    { label: 'Overview', href: overview, exact: true, also: canManage ? [] : [work] },
+    { label: 'Overview', href: overview, exact: true, also: canManage ? [] : [work, ...editing] },
     { label: 'Roadmap', href: `${overview}/roadmap`, exact: false, also: [] },
     { label: 'Quests', href: `${work}/tasks`, exact: false, also: [`${overview}/tasks`] },
     { label: 'Members', href: `${work}/members`, exact: false, also: [] },
-    ...(canManage
-      ? [{ label: 'Settings', href: work, exact: true, also: ['story', 'images', 'details'].map((path) => `${work}/${path}`) }]
-      : []),
+    ...(canManage ? [{ label: 'Settings', href: work, exact: true, also: editing }] : []),
   ];
 }
 

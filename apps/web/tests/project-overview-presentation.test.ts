@@ -41,7 +41,9 @@ describe('ordinary project overview presentation boundary', () => {
     expect(fixture.app.capabilitiesFor).not.toHaveBeenCalled();
     const html = renderToStaticMarkup(element);
     for (const text of ['Overview fixture', 'Quests', 'Details', 'Members', 'No open quests.', 'Sign in']) expect(html).toContain(text);
-    expect(html).toContain('href="/auth/sign-in?next=%2Fprojects%2Ffixture"'); expect(html).toContain('href="/projects/fixture"');
+    expect(html).toContain('href="/auth/sign-in?next=%2Fprojects%2Ffixture"');
+    // The Overview tab above is the way to the project page; the body does not repeat it.
+    expect(html).not.toContain('href="/projects/fixture"');
   });
 
   it.each([null, 'member'])('shows one aggregate Roadmap link from a bounded published-header read for viewer %s', async (viewerId) => {
