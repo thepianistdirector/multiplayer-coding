@@ -137,3 +137,30 @@ describe('file-backed notification triage', () => {
     });
   });
 });
+
+// Chat is gone, but notices saved for its replies and mentions are still rows in the store.
+describe('saved chat notices', () => {
+  it('disappear from the Inbox once the reader leaves the project, and ordinary notices stay', async () => {
+    const db = emptyDatabase();
+    db.projectMembers.push({ projectId: 'prj_1', userId: 'usr_alice', role: 'MEMBER', sponsored: false, createdAt: 1 });
+    db.messages.push({
+      id: 'msg_1', projectId: 'prj_1', channelId: 'chn_1', authorUserId: 'usr_bob', authorType: 'HUMAN',
+      body: 'Hello', createdAt: 1, deletedAt: null, nonce: 'one',
+    });
+    db.notifications.push(
+      notification({ id: 'ntf_ordinary', createdAt: 100 }),
+      notification({ id: 'ntf_reply', createdAt: 200, category: 'REPLY', replyMessageId: 'msg_1' }),
+      notification({ id: 'ntf_mention', createdAt: 300, category: 'MENTION', mentionMessageId: 'msg_1' }),
+    );
+    const app = new MultiplayerApp(db);
+    const listed = async () => (await app.queryInbox('usr_alice')).items.map((item) => item.id);
+    expect(await listed()).toEqual(['ntf_mention', 'ntf_reply', 'ntf_ordinary']);
+
+    db.projectMembers.length = 0;
+
+    expect(await listed()).toEqual(['ntf_ordinary']);
+    expect((await app.inbox('usr_alice')).map((item) => item.id)).toEqual(['ntf_ordinary']);
+    await expect(app.markNotificationRead('usr_alice', 'ntf_mention', true)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(await app.archiveNotifications('usr_alice', ['ntf_mention', 'ntf_reply'])).toEqual([]);
+  });
+});
