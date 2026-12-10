@@ -282,6 +282,8 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   });
 
   it('reads the quest only from a details link this app wrote', () => {
+    expect(questIdFromDetailsUrl('https://tanduna.com/projects/p/quests/tsk_abcdef12', 'https://tanduna.com/')).toBe('tsk_abcdef12');
+    // Checks written before quests moved still earn a record.
     expect(questIdFromDetailsUrl('https://tanduna.com/projects/p/tasks/tsk_abcdef12', 'https://tanduna.com/')).toBe('tsk_abcdef12');
     expect(questIdFromDetailsUrl('https://evil.test/projects/p/tasks/tsk_abcdef12', 'https://tanduna.com')).toBeNull();
     expect(questIdFromDetailsUrl('https://tanduna.com/projects/p/tasks/tsk_abcdef12?x=1', 'https://tanduna.com')).toBeNull();
@@ -305,7 +307,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     gate.putPullRequest(second);
     await deliver(event(second, 'edited'));
     expect(gate.published).toHaveLength(2);
-    expect(gate.published[1]!.detailsUrl).toMatch(new RegExp(`/tasks/${taskIdB}$`));
+    expect(gate.published[1]!.detailsUrl).toMatch(new RegExp(`/quests/${taskIdB}$`));
     await close(second, gate.published[1]!.writtenAt + 1000);
     expect((await records()).map((row) => row.taskId)).toEqual([taskIdB]);
     expect(await storedRecords()).toEqual([{ taskId: taskIdB }]);
