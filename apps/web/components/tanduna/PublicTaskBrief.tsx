@@ -3,19 +3,20 @@
 import { CopyForAgentButton } from './CopyForAgentButton';
 import Link from 'next/link';
 import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
-import { taskWorkStatus } from '../../lib/task-work-status';
+import { questStamp, type StampPull } from '../../lib/quest-stamp';
 import { TaskSupersessionNotice } from './TaskSupersessionNotice';
 import type { ReactNode } from 'react';
 import type { AppContract, Project } from '@multiplayer/server';
-import type { TaskPrerequisite } from '../../lib/task-prerequisites';
+import { prerequisiteHold, type TaskPrerequisite } from '../../lib/task-prerequisites';
+import { taskWorkStatus } from '../../lib/task-work-status';
+import { TaskPrerequisites } from './TaskPrerequisites';
 import { Empty } from './Empty';
 import { TaskPublicationStatus, hasPublishedProviderReview, type TaskPublicationStatusData } from './TaskPublicationStatus';
 import { AgentSetupButton } from './AgentSetupButton';
 import { Icon } from './Icon';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
-import { StatusTag, Tag } from './Tag';
-import { licenseLabel, isOpenTask } from './labels';
+import { humanize, licenseLabel, isOpenTask } from './labels';
 import { questBranch } from '@multiplayer/domain';
 import styles from './PublicTaskBrief.module.css';
 
@@ -26,19 +27,14 @@ import styles from './PublicTaskBrief.module.css';
  */
 export type SavedTask = Awaited<ReturnType<AppContract['getScopedTask']>>['task'];
 
-/** Same words the downloaded brief uses for absent values, so page and file agree. */
-const NOT_CONFIGURED = 'Not configured';
+/** Same words the downloaded brief uses for an empty list, so page and file agree. */
 const NONE_SAVED = 'None saved';
 
-function savedValue(value: string | null): ReactNode {
-  return value === null ? NOT_CONFIGURED : <code className={styles.mono}>{value}</code>;
-}
-
-function Fact({ label, empty = false, children }: { label: string; empty?: boolean; children: ReactNode }) {
+function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
       <dt>{label}</dt>
-      <dd data-empty={empty ? 'true' : undefined}>{children}</dd>
+      <dd>{children}</dd>
     </div>
   );
 }
@@ -60,36 +56,54 @@ function CodeList({ values, ordered = false }: { values: readonly string[]; orde
   );
 }
 
+/** The size rule as the ticket states it; `sizeClass` is null when a maintainer set the line budget by hand. */
+export type QuestSizeTerm = { sizeClass: string | null; budget: number };
+
+/** The connected repository, when it is the one this quest was saved against. */
+export type QuestRepository = { fullName: string; htmlUrl: string };
+
+function Terms({ values, none }: { values: readonly string[]; none: string }) {
+  if (values.length === 0) return <>{none}</>;
+  return <>{values.map((value) => <code key={value} className={styles.term}>{value}</code>)}</>;
+}
+
 /**
- * Public detail of one saved task. Renders saved facts only: title, status,
- * revision, objective, work instructions, ordered acceptance criteria, and the
- * repository, scope and validation fields when configured. The actions are the
- * existing Markdown brief download, which always returns the saved data even
- * when the repository is not configured, a Roadmap link to the project's work
- * plan shown only when the publication is genuinely bound (published, provider
- * review passed, publication ID and snapshot hash present), and the way back to
- * the project. The Roadmap link opens the project's current roadmap; it does not
- * select an older plan for a superseded task. Nothing here reserves work or starts
- * an agent.
+ * One saved quest, as a ticket. The face says what the work is and its terms; the stub holds
+ * the stamp and the one thing the reader can do now. Under it, one column: what done means,
+ * what to do, how to ship it and the Gauntlet. Ids, the source commit and the rest of the saved
+ * record sit folded in "Quest details". The Roadmap link there shows only when the publication
+ * is genuinely bound, and opens the project's current roadmap.
  */
-export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode }) {
+export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [] }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[] }) {
   const fields = task.fields;
   const goal = fields.goal.trim();
   const body = fields.body.trim();
   const criteria = fields.acceptanceCriteria;
   const projectHref = `/projects/${project.slug}`;
-  // The header tag says Draft for an open draft; a closed one shows its closed state, so the status line keeps Draft.
-  const headerStatus = taskWorkStatus(task.status, publication);
   const briefHref = `/p/${project.slug}/tasks/${task.id}/brief`;
-  const membersHref = `/p/${project.slug}/members`;
-  const roadmapHref = `/projects/${project.slug}/roadmap`;
+  const workspaceHref = `/p/${project.slug}/tasks/${task.id}`;
   // Same gate the status label uses for "Reviewed": state alone is not a binding.
   const showRoadmap = hasPublishedProviderReview(publication);
-  // BACKLOG is the saved planning state; the task vocabulary has no draft value.
-  const inBacklog = task.status === 'BACKLOG';
   // Nothing to hand to an agent once a quest is done, cancelled or replaced.
   const finished = Boolean(task.supersession) || !isOpenTask(task.status);
   const unpublished = publication?.state === 'DRAFT' || publication?.state === 'SUBMITTED';
+  // A quest that waits on another one has to say so up front; review bookkeeping is reference data.
+  const dependencies = publication?.dependsOnTaskIds ?? [];
+  const loadedFirst = new Map((prerequisites ?? []).map((item) => [item.taskId, item]));
+  const hold = prerequisiteHold(dependencies.map((id) => loadedFirst.get(id) ?? { taskId: id, title: null, status: null, read: 'not_loaded' }));
+  const stamp = questStamp(task, publication ?? null, pulls, hold);
+  // The details repeat the saved work status only when the stamp says something else.
+  const workStatus = humanize(taskWorkStatus(task.status, publication));
+  // One rule covering the repository makes the others moot; excluded paths still bind.
+  const anyFile = fields.allowedPaths.length === 0 || fields.allowedPaths.includes('**');
+  const repositoryLink = repository ? <a href={repository.htmlUrl}>{repository.fullName}</a> : null;
+  const closedLine = task.supersession
+    ? `${task.supersession.kind === 'closed' ? 'Closed' : 'Superseded'}. Unavailable to claim.`
+    : task.completion
+      ? `Merged in pull request #${task.completion.pullNumber}.`
+      : unpublished && !finished
+        ? 'Unpublished. Claims open after publication.'
+        : null;
 
   return (
     <main className={styles.page}>
@@ -113,191 +127,139 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         </ol>
       </nav>
 
-      <header className={styles.head}>
-        <div className={styles.tags}>
-          <StatusTag kind="task" status={headerStatus} />
-          <Tag dot={false}>Revision {task.revision}</Tag>
+      {/* The stub follows the title, so on a phone the claim is in the first screen however long the rest is. */}
+      <div className={styles.ticket}>
+        <header className={styles.head}>
+          <p className={styles.from}>
+            <Link href={projectHref}>{project.name}</Link>
+            {publication?.wave ? <span>· {publication.wave.name}</span> : null}
+          </p>
+          <h1 className={styles.title}>{task.title}</h1>
+        </header>
+        <div className={styles.stub}>
+          <p className={styles.stampLine}><span className={styles.stamp} data-stamp={stamp.tone}>{stamp.label}</span></p>
+          {closedLine ? <p className={styles.stubLine}>{closedLine}</p> : null}
+          {claim ?? null}
+          {/* Claiming is the primary action while the quest is free; once it is taken, handing it over is. */}
+          {finished ? null : <CopyForAgentButton briefHref={briefHref} className={`td-btn td-btn-lg ${task.claim ? 'td-btn-primary' : ''}`} />}
         </div>
-        <p className={styles.kicker}>
-          <Link href={projectHref}>{project.name}</Link>
-          {publication?.wave ? <span>· {publication.wave.name}</span> : null}
-        </p>
-        <h1 className={styles.title}>{task.title}</h1>
-        {goal ? (
-          <div className={styles.objective}>
-            <PlainMarkdown source={goal} />
-          </div>
-        ) : (
-          <p className={styles.emptyLine}>No objective saved.</p>
-        )}
-        <div className={styles.actions}>
-          {finished ? null : <CopyForAgentButton briefHref={briefHref} className="td-btn td-btn-primary td-btn-lg" />}
-          <a href={briefHref} className={finished ? 'td-btn td-btn-primary td-btn-lg' : 'td-btn td-btn-ghost td-btn-lg'}>
-            Download Markdown brief
-          </a>
-          {showRoadmap ? (
-            <Link href={roadmapHref} prefetch={false} className="td-btn td-btn-ghost td-btn-lg">
-              Roadmap
-            </Link>
-          ) : null}
-          {claim ? (
-            // The sidebar stacks under the instructions on narrow screens; this jumps to the claim.
-            <a href="#quest-claim-title" className={`td-btn td-btn-ghost td-btn-lg ${styles.claimJump}`}>
-              Who’s on it
-            </a>
-          ) : null}
-          <Link href={projectHref} className="td-btn td-btn-ghost td-btn-lg">
-            Back to project
-          </Link>
+        <div className={styles.face}>
+          {goal ? (
+            <div className={styles.objective}>
+              <PlainMarkdown source={goal} />
+            </div>
+          ) : (
+            <p className={styles.emptyLine}>No objective saved.</p>
+          )}
+          <dl className={styles.terms}>
+            <div>
+              <dt>Change only</dt>
+              <dd><Terms values={anyFile ? [] : fields.allowedPaths} none="Any file" /></dd>
+            </div>
+            {fields.prohibitedPaths.length > 0 ? (
+              <div>
+                <dt>Never touch</dt>
+                <dd><Terms values={fields.prohibitedPaths} none="" /></dd>
+              </div>
+            ) : null}
+            <div>
+              <dt>Must pass</dt>
+              <dd><Terms values={fields.requiredCommands} none="A manual check" /></dd>
+            </div>
+            {size ? (
+              <div>
+                <dt>Size</dt>
+                <dd>{size.sizeClass ? `${size.sizeClass}, up to ${size.budget} lines` : `Up to ${size.budget} lines`}</dd>
+              </div>
+            ) : null}
+          </dl>
         </div>
-        {task.supersession ? <p className={styles.hint}>{task.supersession.kind === 'closed' ? 'Closed' : 'Superseded'}. Unavailable to claim.</p> : unpublished ? <p className={styles.hint}>Unpublished. Claims open after publication.</p> : null}
-      </header>
-
-      <ul className={styles.contract} aria-label="Quest contract">
-        <li>
-          <span>Criteria</span>
-          <b>{criteria.length}</b>
-        </li>
-        <li>
-          <span>Proof</span>
-          <b>{fields.requiredCommands.length > 0 ? fields.requiredCommands.length + ' command' + (fields.requiredCommands.length === 1 ? '' : 's') : 'Manual'}</b>
-        </li>
-        <li>
-          <span>Fence</span>
-          <b className={styles.contractPath}>
-            {fields.allowedPaths.filter((path) => path !== '**').join(', ') || 'Whole repo'}
-          </b>
-        </li>
-        <li>
-          <span>Delivers</span>
-          <b>{fields.expectedArtifactType ? fields.expectedArtifactType.replace(/_/g, ' ') : NOT_CONFIGURED}</b>
-        </li>
-      </ul>
+      </div>
 
       <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
-      <div className="mb-6"><TaskPublicationStatus publication={publication ?? null} draftLabel={headerStatus !== 'DRAFT'} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>
-      <div className={styles.layout}>
-        <div className={styles.main}>
-          <section aria-labelledby="instructions-title">
-            <div className={styles.sectionHead}>
-              <h2 id="instructions-title">Work instructions</h2>
-            </div>
-            {body ? (
-              <div className={styles.prose}>
-                <PlainMarkdown source={body} />
-              </div>
-            ) : (
-              <p className={styles.emptyLine}>No work instructions saved.</p>
-            )}
-          </section>
-
-          <section aria-labelledby="criteria-title">
-            <div className={styles.sectionHead}>
-              <h2 id="criteria-title">Acceptance criteria</h2>
-              <span className={styles.count}>{criteria.length}</span>
-            </div>
-            {criteria.length > 0 ? (
-              <ol className={styles.criteria} role="list">
-                {criteria.map((criterion, index) => (
-                  <li key={`${index}:${criterion}`}>
-                    <p>{criterion}</p>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <Empty title="No acceptance criteria saved." />
-            )}
-          </section>
-          {gauntlet ?? null}
-          {task.planningRequirements ? <section aria-labelledby="planning-title"><details className={styles.record}><summary><h2 id="planning-title">Planning requirements</h2><span>Models, baseline, checks and acceptance workflow</span></summary><TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} /></details></section> : null}
+      {dependencies.length > 0 ? (
+        <div className={styles.status}>
+          <TaskPrerequisites taskIds={dependencies} prerequisites={prerequisites ?? []} taskHrefBase={`/projects/${project.slug}/tasks`} showIds={false} />
         </div>
+      ) : null}
 
-        <aside className={styles.aside} aria-label="Quest details">
-          {claim ?? null}
-          <section className={styles.group} aria-labelledby="contributing-title">
-            <h2 id="contributing-title">{task.supersession ? 'Preserved quest' : unpublished || inBacklog ? 'Reviewing this plan' : 'Contributing'}</h2>
-            {task.supersession ? <p className={styles.hint}>Read the replacement plan above for current planning. This downloaded brief preserves the old instructions.</p> : unpublished || inBacklog ? (
-              <ol className={styles.steps}>
-                <li>Read the plan and acceptance criteria.</li>
-                <li>Download the brief.</li>
-                {unpublished ? null : <li><Link href={`/p/${project.slug}/tasks/${task.id}`}>Claim this quest</Link> to take it on.</li>}
-              </ol>
-            ) : (
-              <ol className={styles.steps}>
-                <li>{finished ? 'Download the brief.' : 'Copy the brief into your coding agent, or download it.'}</li>
-                <li>Work in the named repository from the saved base commit.</li>
-                <li>
-                  Open the pull request from branch <code className={styles.mono}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.
+      <div className={styles.reading}>
+        <section aria-labelledby="criteria-title">
+          <h2 id="criteria-title">Done when</h2>
+          {criteria.length > 0 ? (
+            <ul className={styles.criteria} role="list">
+              {criteria.map((criterion, index) => (
+                <li key={`${index}:${criterion}`}>
+                  <p>{criterion}</p>
                 </li>
-              </ol>
-            )}
-            {task.supersession ? null : <AgentSetupButton className="td-btn" />}
-            <p className={styles.fine}>
-              License: <b>{licenseLabel(project.licenseSpdx)}</b>
-            </p>
-            <p className={styles.fine}><Link href={`/p/${project.slug}/tasks/${task.id}`}>Open in the workspace</Link>{task.supersession || claim ? '.' : unpublished ? ' to follow publication.' : task.claim ? '.' : ' to claim it.'}</p>
-          </section>
+              ))}
+            </ul>
+          ) : (
+            <Empty title="No acceptance criteria saved." />
+          )}
+        </section>
 
-          <section className={styles.group} aria-labelledby="task-title">
-            <h2 id="task-title">Quest</h2>
-            <dl className={styles.facts}>
-              <Fact label="Quest ID">
-                <code className={styles.mono}>{task.id}</code>
-              </Fact>
-              <Fact label="Wave" empty={!publication?.wave}>
-                {publication?.wave ? `${publication.wave.position}. ${publication.wave.name}` : 'None'}
-              </Fact>
-              {publication?.roadmapPosition != null ? (
-                <Fact label="Roadmap position">{publication.roadmapPosition}</Fact>
-              ) : null}
-              <Fact label="Prerequisites" empty={!publication?.dependsOnTaskIds.length}>
-                {publication?.dependsOnTaskIds.length ? (
-                  <CodeList values={publication.dependsOnTaskIds} />
-                ) : NOT_CONFIGURED}
-              </Fact>
-              <Fact label="Model instructions" empty={!task.modelRequirement}>
-                {task.modelRequirement ? <ModelRequirementList requirement={task.modelRequirement} /> : NOT_CONFIGURED}
-                <ModelInstructionHelp />
-              </Fact>
-            </dl>
-          </section>
+        <section aria-labelledby="instructions-title">
+          <h2 id="instructions-title">What to do</h2>
+          {body ? (
+            <div className={styles.prose}>
+              <PlainMarkdown source={body} />
+            </div>
+          ) : (
+            <p className={styles.emptyLine}>No work instructions saved.</p>
+          )}
+        </section>
 
-          <section className={styles.group} aria-labelledby="repository-title">
-            <h2 id="repository-title">Repository</h2>
-            <dl className={styles.facts}>
-              <Fact label="Repository ID" empty={fields.repositoryId === null}>
-                {savedValue(fields.repositoryId)}
-              </Fact>
-              <Fact label="Base commit" empty={fields.baseSha === null}>
-                {savedValue(fields.baseSha)}
-              </Fact>
-            </dl>
-            {!task.planningSourceEvidence?.repository ? <div className={styles.notice}>
-              <Icon name="info" size={14} />
-              <p>
-                No repository URL saved. Ask a <Link href={membersHref}>maintainer</Link>.
-              </p>
-            </div> : <p className={styles.hint}>See the saved source observation in Planning requirements.</p>}
+        {finished || unpublished ? null : (
+          <section aria-labelledby="ship-title">
+            <h2 id="ship-title">How to ship it</h2>
+            <ol className={styles.route}>
+              <li><b>Claim it.</b> It is yours for 48 hours, or as long as your pull request is open.</li>
+              <li><b>Copy the brief into your coding agent</b>, or <a href={briefHref}>download it</a>.</li>
+              <li><b>Open a pull request</b>{repositoryLink ? <> on {repositoryLink}</> : null} from the branch <code className={styles.term}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.</li>
+            </ol>
+            <p className={styles.setup}>First time? Connect your agent to Tanduna once and it can read and claim quests itself.</p>
+            <AgentSetupButton className="td-btn" />
           </section>
+        )}
 
-          <section className={styles.group} aria-labelledby="scope-title">
-            <h2 id="scope-title">Scope</h2>
-            <h3>Allowed paths</h3>
-            <CodeList values={fields.allowedPaths} />
-            <h3>Excluded paths</h3>
-            <CodeList values={fields.prohibitedPaths} />
-          </section>
+        {gauntlet ?? null}
 
-          <section className={styles.group} aria-labelledby="validation-title">
-            <h2 id="validation-title">Validation</h2>
-            <h3>Proof commands</h3>
-            <CodeList values={fields.requiredCommands} ordered />
-            <h3>Expected artifact</h3>
-            <p className={styles.value} data-empty={fields.expectedArtifactType === null ? 'true' : undefined}>
-              {savedValue(fields.expectedArtifactType)}
-            </p>
-          </section>
-        </aside>
+        <details className={styles.more} data-quest-details="">
+          <summary>Quest details</summary>
+          <div className={styles.status}>
+            <TaskPublicationStatus publication={publication ?? null} draftLabel={stamp.label !== 'Draft'} taskHrefBase={`/projects/${project.slug}/tasks`} />
+          </div>
+          <dl className={styles.facts}>
+            <Fact label="Quest ID"><code className={styles.mono}>{task.id}</code></Fact>
+            {workStatus === stamp.label ? null : <Fact label="Status">{workStatus}</Fact>}
+            <Fact label="Revision">Revision {task.revision}</Fact>
+            <Fact label="License">{licenseLabel(project.licenseSpdx)}</Fact>
+            {publication?.wave ? <Fact label="Wave">{`${publication.wave.position}. ${publication.wave.name}`}</Fact> : null}
+            {publication?.roadmapPosition != null ? <Fact label="Roadmap position">{publication.roadmapPosition}</Fact> : null}
+            {publication?.dependsOnTaskIds.length ? <Fact label="Prerequisites"><CodeList values={publication.dependsOnTaskIds} /></Fact> : null}
+            {task.modelRequirement ? <Fact label="Model instructions"><ModelRequirementList requirement={task.modelRequirement} /><ModelInstructionHelp /></Fact> : null}
+            {repositoryLink ? <Fact label="Repository">{repositoryLink}</Fact> : fields.repositoryId !== null ? <Fact label="Repository ID"><code className={styles.mono}>{fields.repositoryId}</code></Fact> : null}
+            {fields.baseSha !== null ? <Fact label="Base commit"><code className={styles.mono}>{fields.baseSha}</code></Fact> : null}
+            <Fact label="Allowed paths"><CodeList values={fields.allowedPaths} /></Fact>
+            <Fact label="Excluded paths"><CodeList values={fields.prohibitedPaths} /></Fact>
+            <Fact label="Proof commands"><CodeList values={fields.requiredCommands} ordered /></Fact>
+            {fields.expectedArtifactType ? <Fact label="Expected artifact"><code className={styles.mono}>{fields.expectedArtifactType}</code></Fact> : null}
+          </dl>
+          {task.planningRequirements ? (
+            <section aria-labelledby="planning-title" className={styles.planning}>
+              <h3 id="planning-title">Planning requirements</h3>
+              <TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} />
+            </section>
+          ) : null}
+          {repository || task.planningSourceEvidence?.repository ? null : <p className={styles.hint}>No repository URL saved. Ask a <Link href={`/p/${project.slug}/members`}>maintainer</Link>.</p>}
+          <p className={styles.links}>
+            <a href={briefHref}>Download Markdown brief</a>
+            {showRoadmap ? <Link href={`/projects/${project.slug}/roadmap`} prefetch={false}>Roadmap</Link> : null}
+            <Link href={projectHref}>Back to project</Link>
+            <Link href={workspaceHref}>Open in the workspace</Link>
+          </p>
+        </details>
       </div>
     </main>
   );

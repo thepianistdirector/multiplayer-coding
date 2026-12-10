@@ -5,19 +5,15 @@
 
 .head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
-  min-height: 32px;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 10px;
 }
 
+/* The same weight as the other headings of the quest page. */
 .head h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 560;
-  letter-spacing: -0.01em;
+  font-size: 20px;
 }
 
 .count {
@@ -289,4 +285,11 @@ a.pullTitle:hover {
 .rerun span {
   font-size: 12.5px;
   color: var(--text-muted);
+}
+
+.fold > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 600;
 }

@@ -8,6 +8,19 @@ export interface TaskPrerequisite {
   read: 'available' | 'unavailable' | 'failed' | 'not_loaded';
 }
 
+/** Only a prerequisite read as done or cancelled counts; an unread one is not assumed finished. */
+export function prerequisiteClosed(item: TaskPrerequisite): boolean {
+  return item.status === 'DONE' || item.status === 'CANCELLED';
+}
+
+/** `waiting`: one is known to be unfinished. `unknown`: none is, but one could not be read. */
+export type PrerequisiteHold = 'waiting' | 'unknown' | null;
+
+export function prerequisiteHold(items: readonly TaskPrerequisite[]): PrerequisiteHold {
+  if (items.some((item) => item.status !== null && !prerequisiteClosed(item))) return 'waiting';
+  return items.every(prerequisiteClosed) ? null : 'unknown';
+}
+
 const DIRECT_READ_LIMIT = 5;
 const PAGE_SIZE = 100;
 

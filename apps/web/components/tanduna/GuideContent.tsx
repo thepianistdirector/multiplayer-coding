@@ -87,7 +87,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Claim it',
-        body: 'In the Who’s on it box, choose Claim this quest, or Join the project and claim if you are not a member yet. If you stop, Release this quest gives it back.',
+        body: 'At the top of the quest page, choose Claim this quest, or Join the project and claim if you are not a member yet. If you stop, Release this quest gives it back.',
       },
       {
         title: 'Download the brief',
@@ -240,7 +240,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Claim the quest',
-        body: 'While a quest is open to claim, its page shows a Who’s on it box. Signed out, choose Sign in to claim it: you sign in and come back to the quest. If you are a member whose role can take quests, choose Claim this quest. If you have not joined yet, Join the project and claim joins you and claims it in one step. Claiming waits until every prerequisite is confirmed done or cancelled. Your connected agent can also call tanduna.quests.claim. If you stop while it is only claimed, choose Release this quest in the same box, or release it in the workspace or with tanduna.quests.release. A claim coordinates work; it does not start an agent run.',
+        body: 'While a quest is open to claim, the claim button is at the top of its page. Signed out, choose Sign in to claim it: you sign in and come back to the quest. If you are a member whose role can take quests, choose Claim this quest. If you have not joined yet, Join the project and claim joins you and claims it in one step. Claiming waits until every prerequisite is confirmed done or cancelled. Your connected agent can also call tanduna.quests.claim. If you stop while it is only claimed, choose Release this quest in the same place, or release it in the workspace or with tanduna.quests.release. A claim coordinates work; it does not start an agent run.',
       },
       {
         title: 'Download the Markdown brief',

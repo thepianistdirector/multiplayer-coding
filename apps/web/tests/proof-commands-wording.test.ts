@@ -23,7 +23,7 @@ const STALE = [
 /** Each file a person reads these labels from, with the exact label it must show. */
 const FILES: Record<string, string[]> = {
   'apps/web/app/p/[projectSlug]/tasks/[taskId]/page.tsx': ['>Proof commands<', '"Quest ID"', "'proof commands'"],
-  'apps/web/components/tanduna/PublicTaskBrief.tsx': ['<h3>Proof commands</h3>', '"Quest ID"'],
+  'apps/web/components/tanduna/PublicTaskBrief.tsx': ['"Proof commands"', '"Quest ID"'],
   'apps/web/components/tanduna/TaskCreateForm.tsx': ["label: 'Proof commands'"],
   'apps/web/components/tanduna/TaskEditForm.tsx': ["label: 'Proof commands', item: 'Proof command'"],
   'apps/web/components/tanduna/TaskRequirementsForm.tsx': ['>Proof commands<', '>Why no proof command applies<', 'Model instructions on the'],

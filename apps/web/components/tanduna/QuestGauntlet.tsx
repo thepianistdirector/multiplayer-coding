@@ -26,7 +26,8 @@ export function QuestGauntlet({
   saveAction?: (formData: FormData) => Promise<void>;
   rerunAction?: (formData: FormData) => Promise<void>;
 }) {
-  const fence = allowedPaths.filter((path) => path !== '**');
+  // One rule covering the repository makes the others moot.
+  const fence = allowedPaths.includes('**') ? [] : allowedPaths;
   return (
     <section aria-labelledby="gauntlet-title" className={styles.section}>
       <div className={styles.head}>
@@ -35,6 +36,8 @@ export function QuestGauntlet({
       </div>
       <p className={styles.lede}>Before a maintainer reads a pull request, it has to clear five checks against this quest. Nothing is merged and no code runs on Tanduna.</p>
 
+      <details className={styles.fold}>
+      <summary>The five checks</summary>
       <ol className={styles.rules} aria-label="Gauntlet rules">
         <li>
           <b>Link</b>
@@ -66,6 +69,7 @@ export function QuestGauntlet({
           <span>The repository’s own checks pass. A repository without CI is not penalised.</span>
         </li>
       </ol>
+      </details>
 
       {notice ? (
         <p className={styles.notice} role={notice.tone === 'error' ? 'alert' : 'status'} data-tone={notice.tone}>

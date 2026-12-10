@@ -70,38 +70,65 @@
   color: var(--text-muted);
 }
 
-/* Header ------------------------------------------------------------------ */
-.head {
-  padding: 16px 0 28px;
-  border-bottom: 1px solid var(--border-subtle);
+/* The ticket: the work on its face, the stamp and the one action on its stub. */
+.ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'head stub'
+    'face stub';
+  margin-top: 14px;
+  border: 1.5px solid var(--text-primary);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  box-shadow: var(--ticket-shadow);
 }
 
-.tags {
+.head {
+  grid-area: head;
+  min-width: 0;
+  padding: 28px 34px 0;
+}
+
+.face {
+  grid-area: face;
+  min-width: 0;
+  padding: 12px 34px 30px;
+}
+
+.from {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
+  gap: 4px 6px;
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.from a {
+  color: var(--text-secondary);
+  text-underline-offset: 0.2em;
 }
 
 .title {
-  max-width: 760px;
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(30px, 3.8vw, 52px);
-  font-stretch: 108%;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.02;
+  font-size: clamp(28px, 3.6vw, 44px);
+  font-stretch: 112%;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+  text-wrap: balance;
 }
 
 .objective {
-  max-width: 68ch;
-  margin-top: 12px;
+  max-width: 60ch;
 }
 
 .objective :global(.td-prose) {
   color: var(--text-body);
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1.55;
 }
 
@@ -123,69 +150,234 @@
   margin-bottom: 0;
 }
 
-.actions {
+.terms {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-top: 22px;
+  gap: 14px 36px;
+  margin: 24px 0 0;
 }
 
-.claimJump {
-  display: none;
+.terms > div {
+  min-width: 0;
+}
+
+.terms dt {
+  margin-bottom: 3px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.terms dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.term {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg-rail);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* The tear line, with a notch punched at each end. */
+.stub {
+  grid-area: stub;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+  padding: 26px 26px 24px;
+  border-left: 2px dashed var(--border-strong);
+}
+
+.stub::before,
+.stub::after {
+  content: '';
+  position: absolute;
+  left: -12px;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--text-primary);
+  border-radius: 50%;
+  background: var(--bg-canvas);
+}
+
+.stub::before {
+  top: -12.5px;
+  clip-path: inset(50% 0 0 0);
+}
+
+.stub::after {
+  bottom: -12.5px;
+  clip-path: inset(0 0 50% 0);
+}
+
+.stampLine {
+  margin: 0 0 4px;
+}
+
+.stamp {
+  display: inline-block;
+  padding: 8px 12px 7px;
+  border: 3px solid currentColor;
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-stretch: 120%;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+}
+
+.stamp[data-stamp='open'] {
+  color: var(--accent-primary);
+}
+
+.stamp[data-stamp='passed'],
+.stamp[data-stamp='merged'],
+.stamp[data-stamp='done'] {
+  color: var(--success);
+}
+
+.stamp[data-stamp='bounced'] {
+  color: var(--stamp-ink);
+}
+
+.stamp[data-stamp='draft'],
+.stamp[data-stamp='closed'] {
+  color: var(--text-muted);
+}
+
+.stubLine {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.status {
+  margin-top: 16px;
 }
 
 .hint {
   max-width: 64ch;
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
-/* A second hint (backlog state) sits close under the first. */
-.hint + .hint {
-  margin-top: 4px;
-}
-
-/* Two columns: saved instructions and criteria, then the facts column ------- */
-.layout {
+/* One reading column ------------------------------------------------------- */
+.reading {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  gap: 40px clamp(40px, 6vw, 88px);
-  align-items: start;
-  padding-top: 32px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 38px;
+  max-width: 640px;
+  margin-top: 28px;
 }
 
-.main {
-  min-width: 0;
+.reading > section > h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
 }
 
-.main > section + section {
-  margin-top: 40px;
+.route {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
 }
 
-.sectionHead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  margin-bottom: 12px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.sectionHead h2 {
-  margin: 0;
+.route li {
+  position: relative;
+  min-height: 26px;
+  padding-left: 40px;
   font-size: 15px;
-  font-weight: 560;
-  letter-spacing: -0.01em;
+  line-height: 1.7;
+  counter-increment: step;
 }
 
-.count {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
+.route li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid var(--text-primary);
+  border-radius: 50%;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.setup {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Links inside running text are underlined: colour alone does not mark them. */
+.route a,
+.facts a,
+.hint a {
+  color: var(--accent-primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.more {
+  border-top: 1.5px solid var(--text-primary);
+}
+
+.more > summary {
+  min-height: 48px;
+  align-content: center;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.planning {
+  margin-top: 20px;
+}
+
+.planning h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin: 14px 0 0;
+}
+
+.links a {
+  display: inline-block;
+  min-height: 44px;
+  line-height: 44px;
+  color: var(--accent-primary);
+  text-underline-offset: 0.2em;
 }
 
 /*
@@ -202,40 +394,35 @@
 }
 
 .criteria {
-  display: grid;
-  gap: 8px;
   max-width: 72ch;
   margin: 0;
   padding: 0;
   list-style: none;
-  counter-reset: criterion;
 }
 
+/* An empty box for each thing that has to be true; the Gauntlet and the reviewer tick them, not this page. */
 .criteria li {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 14px;
   align-items: start;
-  padding: 10px 12px;
-  border: 1.5px solid var(--text-primary);
-  border-radius: 10px;
-  background: var(--bg-surface);
-  counter-increment: criterion;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .criteria li::before {
-  content: counter(criterion);
-  padding-top: 2px;
-  color: var(--accent-primary);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 1.5;
+  content: '';
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 1.5px solid var(--text-muted);
+  border-radius: 4px;
 }
 
 .criteria p {
   margin: 0;
-  color: var(--text-body);
-  font-size: 14px;
+  color: var(--text-primary);
+  font-size: 15px;
   line-height: 1.55;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -245,91 +432,41 @@
   margin: 0;
   padding: 4px 0;
   color: var(--text-muted);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 
 .none {
   margin: 0;
   color: var(--text-muted);
-  font-size: 12.5px;
-}
-
-.value {
-  min-width: 0;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 12.5px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.value[data-empty='true'] {
-  color: var(--text-muted);
-}
-
-/* Facts column -------------------------------------------------------------- */
-.aside {
-  display: grid;
-  align-content: start;
-  gap: 26px;
-  min-width: 0;
-}
-
-.group {
-  min-width: 0;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.group h2 {
-  margin: 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  letter-spacing: 0;
-}
-
-.group h3 {
-  margin: 14px 0 6px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
+  font-size: 13px;
 }
 
 .facts {
   display: grid;
-  margin: 8px 0 0;
+  margin: 0;
 }
 
 .facts > div {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr);
-  gap: 4px 12px;
-  padding: 7px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 72%, transparent);
-}
-
-.facts > div:last-child {
-  border-bottom: 0;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .facts dt {
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
 .facts dd {
   min-width: 0;
   margin: 0;
-  color: var(--text-secondary);
-  font-size: 12.5px;
+  color: var(--text-body);
+  font-size: 13.5px;
   line-height: 1.5;
   overflow-wrap: anywhere;
-}
-
-.facts dd[data-empty='true'] {
-  color: var(--text-muted);
 }
 
 .mono {
@@ -382,80 +519,56 @@
   overflow-wrap: anywhere;
 }
 
-.notice {
-  display: flex;
-  gap: 8px;
-  margin: 12px 0 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--bg-elevated);
-  color: var(--text-secondary);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.notice svg {
-  flex: none;
-  margin-top: 3px;
-  color: var(--accent-primary);
-}
-
-.notice p {
-  margin: 0;
-}
-
-.notice a {
-  color: var(--accent-secondary);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.notice a:hover {
-  text-decoration: underline;
-}
-
-.steps {
-  display: grid;
-  gap: 6px;
-  margin: 10px 0 0;
-  padding-left: 18px;
-  color: var(--text-secondary);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.steps li::marker {
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.fine {
-  margin: 12px 0 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.fine b {
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
 /* Small screens --------------------------------------------------------------- */
 @media (max-width: 900px) {
   .page {
     padding-inline: 24px;
   }
+}
 
-  .layout {
-    grid-template-columns: 1fr;
-    gap: 40px;
+@media (max-width: 760px) {
+  .ticket {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      'head'
+      'stub'
+      'face';
   }
 
-  .claimJump {
-    display: inline-flex;
+  .head {
+    padding: 20px 20px 18px;
+  }
+
+  .face {
+    padding: 18px 20px 22px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .terms {
+    gap: 12px 24px;
+    margin-top: 18px;
+  }
+
+  /* The tear line turns horizontal, so the notches move to the sides. */
+  .stub {
+    padding: 20px;
+    border-top: 2px dashed var(--border-strong);
+    border-left: 0;
+  }
+
+  .stub::before {
+    top: -12px;
+    left: -12px;
+    clip-path: inset(0 0 0 50%);
+  }
+
+  .stub::after {
+    top: -12px;
+    right: -12px;
+    bottom: auto;
+    left: auto;
+    clip-path: inset(0 50% 0 0);
   }
 }
 
@@ -464,24 +577,12 @@
     padding: 12px 16px 64px;
   }
 
-  .head {
-    padding: 12px 0 22px;
-  }
-
   .title {
-    font-size: clamp(24px, 7.5vw, 30px);
+    font-size: clamp(26px, 8vw, 32px);
   }
 
   .objective :global(.td-prose) {
-    font-size: 15px;
-  }
-
-  .layout {
-    padding-top: 28px;
-  }
-
-  .main > section + section {
-    margin-top: 32px;
+    font-size: 15.5px;
   }
 }
 
@@ -493,111 +594,8 @@
 }
 
 @media (max-width: 420px) {
-  .actions {
-    display: grid;
-  }
-
   .facts > div {
     grid-template-columns: 1fr;
     gap: 2px;
   }
-
-  .criteria li {
-    grid-template-columns: 18px minmax(0, 1fr);
-    gap: 8px;
-    padding: 10px;
-  }
-}
-
-/* Ticket & Stamp quest additions (rethink 2026-12-06) -------------------- */
-.kicker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  margin: 0 0 8px;
-  font-family: var(--font-display);
-  font-stretch: 112%;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--accent-primary);
-}
-.kicker a {
-  color: inherit;
-  text-decoration: none;
-}
-.kicker a:hover {
-  text-decoration: underline;
-}
-.kicker span {
-  color: var(--text-muted);
-}
-.contract {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  margin: 0 0 28px;
-  padding: 0;
-  list-style: none;
-  border: 1.5px solid var(--text-primary);
-  border-radius: 14px;
-  background: var(--bg-surface);
-  box-shadow: var(--ticket-shadow);
-  overflow: hidden;
-}
-.contract li {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  min-width: 0;
-  padding: 14px 18px;
-  border-right: 1.5px dashed var(--border-strong);
-}
-.contract li:last-child {
-  border-right: 0;
-}
-.contract span {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-.contract b {
-  font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-.contract b.contractPath {
-  font-family: var(--font-mono);
-  font-size: 14px;
-  font-weight: 600;
-}
-.record {
-  border: 1.5px dashed var(--border-strong);
-  border-radius: 12px;
-  padding: 0 16px;
-}
-.record[open] {
-  padding-bottom: 16px;
-}
-.record > summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  padding: 14px 0;
-  cursor: pointer;
-}
-.record > summary h2 {
-  display: inline;
-  margin: 0;
-  font-size: 16px;
-}
-.record > summary span {
-  font-size: 13px;
-  color: var(--text-secondary);
 }
