@@ -20,7 +20,7 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
 - [ ] A4 One backend
   - [x] Web tests run on PostgreSQL
   - [x] Server tests run on PostgreSQL
-  - [ ] File backend deleted; local development on PostgreSQL
+  - [x] File backend deleted; local development on PostgreSQL
 - [ ] A5 Drop dormant tables
 
 ## B. The loop
