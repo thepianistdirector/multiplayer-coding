@@ -69,3 +69,24 @@ describe('theme variables', () => {
     expect([...new Set(used.filter((name) => !defined.has(name)))]).toEqual([]);
   });
 });
+
+describe('what the contrast pairs cannot see', () => {
+  const source = (file: string) => readFileSync(join(__dirname, '..', file), 'utf8');
+
+  // --stamp, --ink and --cobalt turn light at night, so what is written on them has to turn dark.
+  it('writes on stamp-coloured marks with the ink that flips with the theme', () => {
+    const landing = source('components/tanduna/Landing.module.css');
+    const gate = /\.station\[data-gate='true'\] \.stationDetails\[open\] \.stationDot \{([^}]*)\}/.exec(landing)?.[1];
+    expect(gate).toContain('color: var(--accent-ink)');
+    expect(source('components/tanduna/LandingPresentation.tsx')).not.toContain('fill="#fff"');
+  });
+
+  it('marks the current page differently from a hovered link, in both themes', () => {
+    const current = /\.td-nav-link\[data-active='true'\] \{([^}]*)\}/.exec(css)?.[1];
+    expect(current).toContain('background: var(--bg-current)');
+    for (const theme of [day, new Map([...day, ...night])]) {
+      expect(theme.get('--bg-current')).toBeDefined();
+      expect(theme.get('--bg-current')).not.toBe(theme.get('--bg-hover'));
+    }
+  });
+});
