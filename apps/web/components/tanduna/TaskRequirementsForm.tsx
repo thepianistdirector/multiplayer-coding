@@ -173,7 +173,7 @@ export function TaskRequirementsForm({
               <p className="break-all font-mono text-[13px]">{saved.repository}</p>
             ) : (
               <p className="td-hint !mt-0">
-                No repository saved on this quest. Set it with <code>tanduna.tasks.update</code> (repositoryId) through MCP.
+                No repository saved on this quest. Set it with <code>tanduna.quests.update</code> (fields.repositoryId) through MCP.
               </p>
             )}
           </div>

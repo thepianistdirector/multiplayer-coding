@@ -25,7 +25,7 @@ async function load(tx: PoolClient, actorId: string, taskId: string, lock = fals
   const result = await tx.query(`SELECT * FROM tasks WHERE id=$1${lock ? ' FOR UPDATE' : ''}`, [
     taskId,
   ]);
-  if (!result.rows[0]) throw planningError('NOT_FOUND', 'Task not found', 'taskId', 'tanduna.tasks.list');
+  if (!result.rows[0]) throw planningError('NOT_FOUND', 'Task not found', 'questId', 'tanduna.quests.list');
   const task = mapTask(result.rows[0]);
   await requireCapPg(tx, actorId, task.projectId, 'task.create');
   return task;
@@ -81,7 +81,7 @@ export async function setTaskPlanningRequirements(
       [taskId],
     );
     if (!eligibility.rows[0]?.eligible || task.claim || !['READY', 'BACKLOG'].includes(task.status))
-      throw planningError('INVALID_STATE', PLANNING_EDIT_BOUNDARY, 'taskId', 'tanduna.tasks.create');
+      throw planningError('INVALID_STATE', PLANNING_EDIT_BOUNDARY, 'questId', 'tanduna.quests.create');
     if (requirements?.repository?.connectionId) {
       const connection = await tx.query(
         'SELECT id FROM repositories WHERE id=$1 AND project_id=$2 AND provider IS NOT NULL AND provider_repository_id IS NOT NULL',

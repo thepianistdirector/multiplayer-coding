@@ -25,15 +25,22 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
 
 ## B. The loop
 
+Merged since A4 and not deployed: production needs migrations 0077–0082 first ([BLOCKERS.md](BLOCKERS.md) #17).
+
 - [ ] B1 Publish in one step
-  - [x] One-step publishing in the web app and MCP (migration 0077; apply it before deploying)
-  - [ ] Remove polls and plan review
+  - [x] One-step publishing in the web app and MCP (#218, migration 0077)
+  - [ ] Remove polls and plan review (web pages gone in #220; server code and tables remain)
   - [ ] Waves, order and dependencies move onto the quest
-- [ ] B2 Organization repositories and co-maintainers
-- [x] B3 Claims that end (migration 0078; apply it before deploying)
-- [ ] B4 Review queue and notifications
-- [ ] B5 A Gauntlet that matches its promise
+- [x] B2 Organization repositories and co-maintainers (#222, #223, migration 0079)
+- [x] B3 Claims that end (#219, migration 0078)
+- [x] B4 Review queue and notifications (#224, migration 0080)
+- [x] B5 A Gauntlet that matches its promise (#225, #226, migration 0081)
 - [ ] B6 Agent handoff and MCP
+  - [x] One-screen brief and "Copy for my agent" (#227, #228)
+  - [x] Short quest branches (#229, migration 0082)
+  - [x] MCP: removed tools nobody needs (#230)
+  - [x] MCP: six `quests.*` tools replace the task tools
+  - [ ] MCP: one `projects.update`, `me.get`, `review.list`
 - [ ] B7 A quest from a GitHub issue
 
 ## C. One interface

@@ -29,26 +29,26 @@ describe('MCP complete catalogue', () => {
     expect(result.structuredContent).toHaveProperty('error.code', 'INVALID_INPUT');
     expect(save.mock.calls.length).toBe(before);
   });
-  it('pages all tasks exactly once, bounds a bare call, filters and rejects invalid bounds', async () => {
+  it('pages all quests of a project exactly once, bounds a bare call, filters and rejects invalid bounds', async () => {
     const project = await app.getPublicProject('mcp-quality', 'owner');
     const fields = { title: 'MCP task', goal: 'Complete a bounded task', body: 'Saved planning text', acceptanceCriteria: ['A verified result'], repositoryId: null, baseSha: null, allowedPaths: ['src/a.ts'], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none' as const, secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null };
     for (let i=0; i<31; i++) await app.createTask('owner', project.id, { ...fields, title: `MCP task ${i}` });
     const seen = new Set<string>(); let cursor: string | undefined;
     do {
-      const r = await call('tanduna.tasks.list', { projectSlug: 'mcp-quality', limit: 7, view: 'all', ...(cursor ? { cursor } : {}) });
+      const r = await call('tanduna.quests.list', { projectSlug: 'mcp-quality', limit: 7, view: 'all', ...(cursor ? { cursor } : {}) });
       expect(r.isError).toBe(false);
-      const tasks = r.structuredContent!.tasks as Array<{ id: string }>;
+      const tasks = r.structuredContent!.quests as Array<{ id: string }>;
       expect(tasks.length).toBeLessThanOrEqual(7);
       for (const task of tasks) { expect(seen.has(task.id)).toBe(false); seen.add(task.id); }
       cursor = (r.structuredContent!.page as { nextCursor: string | null }).nextCursor ?? undefined;
     } while(cursor);
     expect(seen.size).toBe(31);
-    const bare = (await call('tanduna.tasks.list', { projectSlug: 'mcp-quality' })).structuredContent!;
-    expect((bare.tasks as unknown[]).length).toBe(25);
+    const bare = (await call('tanduna.quests.list', { projectSlug: 'mcp-quality' })).structuredContent!;
+    expect((bare.quests as unknown[]).length).toBe(25);
     expect(bare.page).toMatchObject({ size: 25, total: 31, nextCursor: expect.any(String) });
-    expect((bare.tasks as Record<string, unknown>[])[0]).toMatchObject({ hasPlanningRequirements: false });
-    expect((bare.tasks as Record<string, unknown>[])[0]).not.toHaveProperty('planningRequirements');
-    expect(((await call('tanduna.tasks.list', { projectSlug: 'mcp-quality', limit: 7, query: 'task 30' })).structuredContent!.tasks as unknown[]).length).toBe(1);
-    expect((await call('tanduna.tasks.list', { projectSlug: 'mcp-quality', limit: 101 })).structuredContent).toMatchObject({ error: { code: 'INVALID_INPUT' } });
+    expect((bare.quests as Record<string, unknown>[])[0]).toMatchObject({ hasPlanningRequirements: false });
+    expect((bare.quests as Record<string, unknown>[])[0]).not.toHaveProperty('planningRequirements');
+    expect(((await call('tanduna.quests.list', { projectSlug: 'mcp-quality', limit: 7, query: 'task 30' })).structuredContent!.quests as unknown[]).length).toBe(1);
+    expect((await call('tanduna.quests.list', { projectSlug: 'mcp-quality', limit: 101 })).structuredContent).toMatchObject({ error: { code: 'INVALID_INPUT' } });
   });
 });

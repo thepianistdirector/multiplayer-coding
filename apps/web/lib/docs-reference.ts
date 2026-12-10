@@ -8,7 +8,7 @@ export const MCP_STATUS = `Connect Codex or Claude Code by adding the Tanduna MC
 /** One argument name per concept across every MCP tool (TD-106). */
 export const MCP_ARGUMENT_NAMES: readonly { name: string; meaning: string }[] = [
   { name: 'projectSlug', meaning: 'the project, including the slug of a new project' },
-  { name: 'taskId', meaning: 'a quest' },
+  { name: 'questId', meaning: 'a quest' },
   { name: 'expectedRevision', meaning: 'the revision of the quest you last read' },
 ];
 
@@ -125,16 +125,16 @@ export function docsFullMarkdown(): string {
     MCP_WRITE_RECOVERY,
     '### Argument names',
     mcpArgumentNamesMarkdown(),
-    'Downloading a brief does not claim a task. With the person’s authorization, use tanduna.tasks.claim to coordinate work and tanduna.tasks.release when stopping. Read the saved task after an uncertain response before retrying.',
-    'Maintainers publish a quest in one step: tanduna.tasks.create with publish true, or tanduna.tasks.publish for a draft. After an uncertain create, list the project’s tasks before creating it again.',
+    'Downloading a brief does not claim a task. With the person’s authorization, use tanduna.quests.claim to coordinate work and tanduna.quests.release when stopping. Read the quest after an uncertain response before retrying.',
+    'Maintainers publish a quest in one step: tanduna.quests.create with publish true, or tanduna.quests.update with publish true for a draft. After an uncertain create, list the project’s quests before creating it again.',
     'tanduna.projects.get returns repository.connectionId, the value quests use as their repository.',
     'To edit a public campaign story, use tanduna.projects.get and agree on the replacement with the person. Call tanduna.projects.update_story with projectSlug and complete expected/content snapshots: descriptionMarkdown, ordered storySections and links. Preserve the read snapshot exactly, including nulls; after a conflict or uncertain response, reread before retrying. The project.configure capability is required. Story changes do not edit frozen task plans, repository metadata or images.',
     'To rename a project or change its tagline, read tanduna.projects.get, agree on the new text with the person, then call tanduna.projects.update_identity with projectSlug, expected (the name and tagline you read) and content (the new name and tagline, one line each, up to 200 and 500 characters). Only a project owner or admin can save. After a conflict, reread before retrying.',
     'To change a project\'s category, read tanduna.projects.get, agree on the new category with the person, then call tanduna.projects.set_category with projectSlug, expectedCategory (project.category exactly as read) and category (one line, up to 100 characters). The same owners and admins can save. Explore and the quest board filter by it.',
     'To add a project image, commit the image to the connected public GitHub repository and call tanduna.projects.add_image with projectSlug, imageUrl (its raw.githubusercontent.com or github.com blob link; Tanduna downloads it) or imageBase64 (the bytes only, for small images), contentType (image/png, image/jpeg or image/webp), altText and optional caption; cover true puts it first, and the first image is the cover in discovery. Remove one with tanduna.projects.remove_image and the id from tanduna.projects.get. Images are illustrative: no real people, logos or text baked in. The project.configure capability is required.',
     'To publish the long-term roadmap people read first on the Roadmap page, read tanduna.projects.get, then call tanduna.projects.update_roadmap with projectSlug, expectedUpdatedAt (roadmap.updatedAt, or null when none is saved) and the complete roadmap: a plain-language vision, horizons such as 5 years, 3 years and 12 months, and quarters with a status (done, now, next, later). Waves come from the plans a project already published. The project.configure capability is required.',
-    'For updates, read the current task first. tanduna.tasks.update replaces the complete revision fields rather than applying a partial patch. Keep fields you are not changing and pass the observed expectedRevision to detect concurrent edits; omitting it retains legacy behavior. It is distinct from the narrower web task editor.',
-    'To take a quest off the board (it was built another way, or it is no longer wanted), call tanduna.tasks.close with projectSlug, taskId, expectedRevision from tanduna.tasks.get and a reason; the quest becomes CANCELLED with the reason shown on it, and it is never counted as done. It accepts an unclaimed Backlog or Ready quest; claimed or started quests never change. Repository selection, code execution and billing are not exposed by these tools.',
+    'To change a quest, read it with tanduna.quests.get, then call tanduna.quests.update with exactly one change. fields replaces every saved field rather than patching, so keep the ones you are not changing and pass the revision you read as expectedRevision; once published, only the title, goal, body and acceptance criteria can change. gauntlet sets the size and line budget. done marks the quest done with the number of its merged pull request.',
+    'To take a quest off the board (it was built another way, or it is no longer wanted), call tanduna.quests.update with close: {reason} and expectedRevision; the quest becomes CANCELLED with the reason shown on it, and it is never counted as done. It accepts an unclaimed Backlog or Ready quest; claimed or started quests never change. Repository selection, code execution and billing are not exposed by these tools.',
     ...TANDUNA_MCP_TOOLS.map((tool) => [
       `### ${tool.name}`,
       `${tool.annotations.readOnlyHint ? 'Read' : 'Write'}: ${tool.description}`,

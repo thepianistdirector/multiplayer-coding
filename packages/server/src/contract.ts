@@ -13,7 +13,7 @@ import type { UpdateProjectCampaignContentInput } from './project-campaign-write
 import type { UpdateProjectIdentityInput } from './project-identity.js';
 import type { UpdateProjectCategoryInput } from './project-category.js';
 import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
-import type { PublicQuest } from './public-quests.js';
+import type { PublicQuest, PublicQuestPage, PublicQuestQuery } from './public-quests.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
 import type { CloseQuestInput, SupersedeLegacyTaskInput } from './task-supersession.js';
@@ -382,6 +382,8 @@ export interface AppContract {
    * projects never appear), at most PUBLIC_QUEST_LIMIT, ordered by project name then creation.
    */
   listPublicQuests(): Promise<PublicQuest[]>;
+  /** The same quests, filtered before they are paged so none is out of reach; unclaimed ones first. */
+  searchPublicQuests(query: PublicQuestQuery): Promise<PublicQuestPage>;
   listProjectTasks(projectSlug: string, viewerId: string | null): Promise<ProjectTaskListView>;
   getScopedTaskView(
     projectSlug: string,

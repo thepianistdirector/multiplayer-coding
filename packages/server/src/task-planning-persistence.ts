@@ -10,13 +10,13 @@ export const PLANNING_EDIT_BOUNDARY =
   'Planning requirements can change only on unclaimed drafts without pledge, execution, manifest or build-slot history. Create a new draft task version.';
 export function requirePlanningRevision(task: Task, expected: number): void {
   if (!Number.isSafeInteger(expected) || expected < 1)
-    throw planningError('INVALID_INPUT', 'expectedRevision must be the task revision you read.', 'expectedRevision', 'tanduna.tasks.get');
+    throw planningError('INVALID_INPUT', 'expectedRevision must be the task revision you read.', 'expectedRevision', 'tanduna.quests.get');
   if (task.revision !== expected)
     throw planningError(
       'CONFLICT',
       `The task is at revision ${task.revision}, not ${expected}. Read it again before editing planning requirements.`,
       'expectedRevision',
-      'tanduna.tasks.get',
+      'tanduna.quests.get',
     );
 }
 export function planningView(task: Task) {

@@ -35,8 +35,8 @@ describe('planning errors name the argument at fault and the tool that supplies 
   it('plan contents name the plan field and the tool that lists valid values', async () => {
     await expect(save(null, plan('missing', [task.id]))).rejects.toMatchObject({ ...hint('INVALID_INPUT', 'plan.optionKey', 'tanduna.proposals.get'), message: 'Option missing is not on this poll' });
     const foreign = await app.createTask('owner', other.id, fields);
-    await expect(save(null, plan('build', [foreign.id]))).rejects.toMatchObject(hint('NOT_FOUND', 'plan.waves[].taskIds', 'tanduna.tasks.list'));
-    await expect(save(null, { ...plan('build', []), waves: [], unassignedTaskIds: [foreign.id] })).rejects.toMatchObject(hint('NOT_FOUND', 'plan.unassignedTaskIds', 'tanduna.tasks.list'));
+    await expect(save(null, plan('build', [foreign.id]))).rejects.toMatchObject(hint('NOT_FOUND', 'plan.waves[].taskIds', 'tanduna.quests.list'));
+    await expect(save(null, { ...plan('build', []), waves: [], unassignedTaskIds: [foreign.id] })).rejects.toMatchObject(hint('NOT_FOUND', 'plan.unassignedTaskIds', 'tanduna.quests.list'));
     await expect(save(null, { ...plan('build', [task.id]), waves: [{ id: 'wave_unknown', name: 'First', taskIds: [task.id] }] } as DraftPlan))
       .rejects.toMatchObject(hint('INVALID_INPUT', 'plan.waves[].id', 'tanduna.task_plans.get_draft'));
     await expect(save(null, { ...plan('build', [task.id]), dependencies: [{ taskId: task.id, dependsOnTaskIds: [task.id] }] }))
@@ -58,11 +58,11 @@ describe('planning errors name the argument at fault and the tool that supplies 
     // The proposal is right; its state is not ready. No argument is blamed; the message names the next call.
     await expect(app.openVote('owner', poll.id)).rejects.toMatchObject({ code: 'INVALID_STATE', details: {}, message: expect.stringContaining('tanduna.task_publications.review_brief') });
     await expect(app.decideProposal('owner', poll.id, true, 'build')).rejects.toMatchObject({ code: 'INVALID_STATE', details: {}, message: expect.stringContaining('tanduna.proposals.open_vote') });
-    await expect(app.updateTask('owner', task.id, { ...fields, title: 'Edited' })).rejects.toMatchObject(hint('INVALID_STATE', 'taskId', 'tanduna.tasks.create'));
+    await expect(app.updateTask('owner', task.id, { ...fields, title: 'Edited' })).rejects.toMatchObject(hint('INVALID_STATE', 'questId', 'tanduna.quests.create'));
   });
 
   it('planning requirements name the requirement path and the revision tool', async () => {
-    await expect(app.setTaskPlanningRequirements('owner', task.id, null, 9)).rejects.toMatchObject({ ...hint('CONFLICT', 'expectedRevision', 'tanduna.tasks.get'), message: expect.stringContaining('not 9') });
+    await expect(app.setTaskPlanningRequirements('owner', task.id, null, 9)).rejects.toMatchObject({ ...hint('CONFLICT', 'expectedRevision', 'tanduna.quests.get'), message: expect.stringContaining('not 9') });
     await expect(app.setTaskPlanningRequirements('owner', task.id, { schemaVersion: 2 } as never, task.revision))
       .rejects.toMatchObject({ ...hint('INVALID_INPUT', 'requirements'), message: expect.stringMatching(/^planningRequirements: /) });
   });

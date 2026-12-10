@@ -8,7 +8,7 @@ import { getApp, saveApp } from '../../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../../lib/not-found';
 import { readCloseInput, type CloseQuestState } from '../../../../../../lib/task-close-form';
 
-/** Closes an open quest through the same server path as `tanduna.tasks.close`. */
+/** Closes an open quest through the same server path as `tanduna.quests.update`. */
 export async function closeQuestAction(_previous: CloseQuestState, data: FormData): Promise<CloseQuestState> {
   const user = await requireActor();
   const app = await getApp();

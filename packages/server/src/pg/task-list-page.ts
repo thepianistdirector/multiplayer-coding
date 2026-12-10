@@ -4,8 +4,22 @@ import { toTaskSummary } from '../query-types.js';
 import type { TaskPublicationSummary } from '../task-publication-types.js';
 import { asEpoch, loadPublicProfiles, loadVisibleProjectBySlug } from './authz.js';
 import type { Task } from '../models.js';
-import { PUBLIC_QUEST_LIMIT, type PublicQuest } from '../public-quests.js';
+import { PUBLIC_QUEST_LIMIT, type PublicQuest, type PublicQuestPage, type PublicQuestQuery } from '../public-quests.js';
 import { type PgContext, type PoolClient, withActor } from './client.js';
+
+/**
+ * A quest a contributor can claim now: published, unheld, every prerequisite done or cancelled.
+ * Reads `tasks t` and `task_publication_entries e`.
+ */
+const CLAIMABLE = `(t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
+  AND e.state IN ('PUBLISHED', 'LEGACY_UNREVIEWED')
+  AND NOT EXISTS (
+    SELECT 1 FROM task_publications tp
+    CROSS JOIN LATERAL jsonb_array_elements(tp.request->'snapshot'->'tasks') d(item)
+    CROSS JOIN LATERAL jsonb_array_elements_text(d.item->'dependsOnTaskIds') dep(id)
+    LEFT JOIN tasks pt ON pt.id = dep.id
+    WHERE tp.id = e.publication_id AND d.item->>'taskId' = t.id
+      AND pt.status IS DISTINCT FROM 'DONE' AND pt.status IS DISTINCT FROM 'CANCELLED'))`;
 
 /** The task columns a summary shows (no body, fence detail or planning evidence), read by key from fields. */
 const TASK_SUMMARY_COLUMNS = `t.id, t.project_id, t.title, t.status, t.revision, t.revision_hash,
@@ -76,15 +90,7 @@ export function listProjectTaskPage(
     const unpublished = "COALESCE(e.state IN ('DRAFT', 'SUBMITTED'), false)";
     const match = `($2::text = '' OR strpos(lower(t.title), lower($2)) > 0 OR strpos(lower(t.id), lower($2)) > 0)
       AND ($3::text = '' OR t.status = $3)
-      AND (NOT $4::boolean OR (t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.claim = 'null'::jsonb)
-        AND e.state IN ('PUBLISHED', 'LEGACY_UNREVIEWED')
-        AND NOT EXISTS (
-          SELECT 1 FROM task_publications p
-          CROSS JOIN LATERAL jsonb_array_elements(p.request->'snapshot'->'tasks') d(item)
-          CROSS JOIN LATERAL jsonb_array_elements_text(d.item->'dependsOnTaskIds') dep(id)
-          LEFT JOIN tasks pt ON pt.id = dep.id
-          WHERE p.id = e.publication_id AND d.item->>'taskId' = t.id
-            AND pt.status IS DISTINCT FROM 'DONE' AND pt.status IS DISTINCT FROM 'CANCELLED')))`;
+      AND (NOT $4::boolean OR ${CLAIMABLE})`;
     const view = `($5::text = 'all' OR (${closed}) = ($5 = 'closed'))`;
     const from =
       'FROM tasks t LEFT JOIN task_publication_entries e ON e.task_id = t.id WHERE t.project_id = $1';
@@ -195,32 +201,64 @@ function summaryTask(row: Record<string, unknown>): Parameters<typeof toTaskSumm
  * same scope listProjectTaskPage uses with a null viewer. Replaces one paged read per project.
  */
 export function listPublicQuests(ctx: PgContext): Promise<PublicQuest[]> {
-  return withActor(ctx.pool, null, async (tx) => {
-    const result = await tx.query(
-      `SELECT ${TASK_SUMMARY_COLUMNS},
-              p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
-              g.size_class AS quest_size_class
-       FROM tasks t JOIN projects p ON p.id = t.project_id
-       LEFT JOIN quest_gauntlet_settings g ON g.task_id = t.id
-       WHERE p.visibility = 'PUBLIC' AND t.status NOT IN ('DONE', 'CANCELLED')
+  return withActor(ctx.pool, null, (tx) =>
+    readPublicQuests(
+      tx,
+      `WHERE ${PUBLIC_OPEN}
        ORDER BY p.name COLLATE "C", p.id COLLATE "C", t.created_at ASC, t.id COLLATE "C" ASC
        LIMIT $1`,
       [PUBLIC_QUEST_LIMIT],
+    ),
+  );
+}
+
+/** The board's quests, filtered in the database before paging so that none is out of reach. */
+export function searchPublicQuests(ctx: PgContext, query: PublicQuestQuery): Promise<PublicQuestPage> {
+  return withActor(ctx.pool, null, async (tx) => {
+    const matching = `LEFT JOIN task_publication_entries e ON e.task_id = t.id
+       WHERE ${PUBLIC_OPEN}
+         AND ($1::text = '' OR strpos(lower(t.title), lower($1)) > 0
+           OR strpos(lower(COALESCE(t.fields->>'goal', '')), lower($1)) > 0 OR strpos(lower(p.name), lower($1)) > 0)
+         AND (NOT $2::boolean OR ${CLAIMABLE})`;
+    const values = [query.q, query.available];
+    const count = await tx.query(`SELECT count(*) AS total FROM tasks t JOIN projects p ON p.id = t.project_id ${matching}`, values);
+    const quests = await readPublicQuests(
+      tx,
+      `${matching}
+       ORDER BY (t.claim IS NOT NULL AND t.claim <> 'null'::jsonb), p.name COLLATE "C", p.id COLLATE "C", t.created_at ASC, t.id COLLATE "C" ASC
+       LIMIT $3 OFFSET $4`,
+      [...values, query.limit, query.offset],
     );
-    const rows = result.rows.map((row) => ({ row, task: summaryTask(row) }));
-    const names = await loadPublicProfiles(tx, rows.flatMap(({ task }) => (task.claim ? [task.claim.userId] : [])));
-    const publications = await pagePublications(tx, null, rows.map(({ task }) => task.id));
-    return rows.map(({ row, task }) => ({
-      project: {
-        slug: String(row.quest_project_slug),
-        name: String(row.quest_project_name),
-        category: String(row.quest_project_category),
-      },
-      task: {
-        ...toTaskSummary(task, names.get(task.claim?.userId ?? '')),
-        ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
-      },
-      sizeClass: row.quest_size_class === null ? null : (String(row.quest_size_class) as PublicQuest['sizeClass']),
-    }));
+    return { total: Number(count.rows[0]!.total), quests };
   });
+}
+
+const PUBLIC_OPEN = "p.visibility = 'PUBLIC' AND t.status NOT IN ('DONE', 'CANCELLED')";
+
+/** Reads quests as tickets; `rest` joins, filters and orders them. */
+async function readPublicQuests(tx: PoolClient, rest: string, values: unknown[]): Promise<PublicQuest[]> {
+  const result = await tx.query(
+    `SELECT ${TASK_SUMMARY_COLUMNS},
+            p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
+            g.size_class AS quest_size_class
+     FROM tasks t JOIN projects p ON p.id = t.project_id
+     LEFT JOIN quest_gauntlet_settings g ON g.task_id = t.id
+     ${rest}`,
+    values,
+  );
+  const rows = result.rows.map((row) => ({ row, task: summaryTask(row) }));
+  const names = await loadPublicProfiles(tx, rows.flatMap(({ task }) => (task.claim ? [task.claim.userId] : [])));
+  const publications = await pagePublications(tx, null, rows.map(({ task }) => task.id));
+  return rows.map(({ row, task }) => ({
+    project: {
+      slug: String(row.quest_project_slug),
+      name: String(row.quest_project_name),
+      category: String(row.quest_project_category),
+    },
+    task: {
+      ...toTaskSummary(task, names.get(task.claim?.userId ?? '')),
+      ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
+    },
+    sizeClass: row.quest_size_class === null ? null : (String(row.quest_size_class) as PublicQuest['sizeClass']),
+  }));
 }

@@ -57,26 +57,26 @@ describe('MCP covers the maintainer journey to published quests', () => {
 
   it('publishes a saved draft in one call', async () => {
     const { app, task, call } = await fixture();
-    expect(await call('tanduna.tasks.publish', { taskId: task.id })).toMatchObject({ isError: false, structuredContent: { task: { id: task.id, status: 'READY' } } });
+    expect(await call('tanduna.quests.update', { projectSlug: 'journey', questId: task.id, publish: true })).toMatchObject({ isError: false, structuredContent: { quest: { id: task.id, status: 'READY' } } });
     const quest = (await app.listPublicQuests()).find((item) => item.task.id === task.id);
     expect(quest?.task.publication?.state).toBe('PUBLISHED');
   });
 
   it('reads, sets and resets a quest\'s Gauntlet rules', async () => {
     const { task, call } = await fixture();
-    const scoped = { projectSlug: 'journey', taskId: task.id };
-    expect((await call('tanduna.tasks.get_gauntlet', scoped)).isError).toBe(false);
-    const set = await call('tanduna.tasks.set_gauntlet', { ...scoped, settings: { sizeClass: 'S', maxChangedLines: 120 } });
+    const scoped = { projectSlug: 'journey', questId: task.id };
+    expect((await call('tanduna.quests.get', scoped)).isError).toBe(false);
+    const set = await call('tanduna.quests.update', { ...scoped, gauntlet: { sizeClass: 'S', maxChangedLines: 120 } });
     expect(set).toMatchObject({ isError: false, structuredContent: { gauntlet: { settings: { sizeClass: 'S', maxChangedLines: 120 } } } });
-    const classDefault = await call('tanduna.tasks.set_gauntlet', { ...scoped, settings: { sizeClass: 'M' } });
+    const classDefault = await call('tanduna.quests.update', { ...scoped, gauntlet: { sizeClass: 'M' } });
     expect(classDefault).toMatchObject({ isError: false, structuredContent: { gauntlet: { settings: { sizeClass: 'M', maxChangedLines: null } } } });
     for (const settings of [{ sizeClass: 'XL', maxChangedLines: null }, { sizeClass: 'S', maxChangedLines: 20_001 }, { sizeClass: 'S', maxChangedLines: 900 }]) {
-      expect((await call('tanduna.tasks.set_gauntlet', { ...scoped, settings })).isError).toBe(true);
+      expect((await call('tanduna.quests.update', { ...scoped, gauntlet: settings })).isError).toBe(true);
     }
     // A budget above the size class carries its reason.
-    const raised = await call('tanduna.tasks.set_gauntlet', { ...scoped, settings: { sizeClass: 'S', maxChangedLines: 900, budgetReason: 'Migration plus UI' } });
+    const raised = await call('tanduna.quests.update', { ...scoped, gauntlet: { sizeClass: 'S', maxChangedLines: 900, budgetReason: 'Migration plus UI' } });
     expect(raised).toMatchObject({ isError: false, structuredContent: { gauntlet: { budget: 900, settings: { budgetReason: 'Migration plus UI' } } } });
-    const reset = await call('tanduna.tasks.set_gauntlet', { ...scoped, settings: null });
+    const reset = await call('tanduna.quests.update', { ...scoped, gauntlet: null });
     expect(reset.isError).toBe(false);
     expect(reset.structuredContent.gauntlet.settings).not.toEqual({ sizeClass: 'S', maxChangedLines: 120 });
   });

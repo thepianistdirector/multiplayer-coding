@@ -19,7 +19,7 @@ const CHANGED =
 const CLOSED =
   'Planning requirements can change only on an unclaimed draft quest with no runs. Post a new quest to change them.';
 const NOT_CONNECTED =
-  "The quest's repository is no longer connected to this project. Set a connected one with tanduna.tasks.update (repositoryId) through MCP, then save again.";
+  "The quest's repository is no longer connected to this project. Set a connected one with tanduna.quests.update (fields.repositoryId) through MCP, then save again.";
 
 /**
  * Saves a draft quest's planning requirements. The server enforces the revision, the edit

@@ -36,19 +36,20 @@ function transport(
 }
 describe('MCP quest lists and writes', () => {
   it('does not report a write as done before it is saved, and says so when saving fails', async () => {
-    const app = { publishQuest: vi.fn(async () => ({ id: 'task1', status: 'READY' })) } as unknown as AppContract;
+    const app = { getScopedTask: vi.fn(async () => ({ task: { id: 'task1' } })), publishQuest: vi.fn(async () => ({ id: 'task1', status: 'READY' })) } as unknown as AppContract;
+    const publish = { projectSlug: 'project', questId: 'task1', publish: true };
     let enterSave!: () => void;
     const entered = new Promise<void>((resolve) => { enterSave = resolve; });
     let finish!: () => void;
     const saving = new Promise<void>((resolve) => { finish = resolve; });
     let settled = false;
-    const pending = transport(app, async () => { enterSave(); await saving; })('tanduna.tasks.publish', { taskId: 'task1' })
+    const pending = transport(app, async () => { enterSave(); await saving; })('tanduna.quests.update', publish)
       .then((result) => { settled = true; return result; });
     await entered;
     expect(settled).toBe(false);
     finish();
     expect((await pending).isError).toBe(false);
-    const failure = await transport(app, async () => { throw new Error('Fixture disk unavailable'); })('tanduna.tasks.publish', { taskId: 'task1' });
+    const failure = await transport(app, async () => { throw new Error('Fixture disk unavailable'); })('tanduna.quests.update', publish);
     expect(failure.isError).toBe(true);
     expect(failure.structuredContent).toMatchObject({ error: { code: 'OUTCOME_UNKNOWN' } });
     expect(failure.content[0].text).toContain('may already have been saved');
@@ -64,8 +65,8 @@ describe('MCP quest lists and writes', () => {
       page: { size: 25, total: 2, nextCursor: null, previousCursor: null, reset: false },
     };
     const app = { listProjectTaskPage: vi.fn(async () => page) };
-    const result = await transport(app as unknown as AppContract)('tanduna.tasks.list', { projectSlug: 'mcp-plans' });
-    const tasks = result.structuredContent.tasks as Record<string, unknown>[];
+    const result = await transport(app as unknown as AppContract)('tanduna.quests.list', { projectSlug: 'mcp-plans' });
+    const tasks = result.structuredContent.quests as Record<string, unknown>[];
     expect(tasks.find((task) => task.id === 'with')).toMatchObject({ hasPlanningRequirements: true });
     expect(tasks.find((task) => task.id === 'without')).toMatchObject({ hasPlanningRequirements: false });
     for (const task of tasks) expect(task).not.toHaveProperty('planningRequirements');

@@ -140,7 +140,7 @@ export function buildPublicationSnapshot(
     },
     tasks: input.taskIds.map((taskId) => {
       const task = tasks.find((item) => item.id === taskId && item.projectId === projectId);
-      if (!task) throw planningError('NOT_FOUND', `Task ${taskId} is not in this project`, 'plan.waves[].taskIds', 'tanduna.tasks.list');
+      if (!task) throw planningError('NOT_FOUND', `Task ${taskId} is not in this project`, 'plan.waves[].taskIds', 'tanduna.quests.list');
       return {
         taskId: task.id,
         revisionId: task.revisionId,

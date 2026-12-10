@@ -168,7 +168,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html).toContain(`/p/${data.project.slug}/tasks/${data.published.id}/brief`);
     expect(html).not.toContain(`/p/${data.project.slug}/tasks/${data.published.id}/edit`);
     expect(html).not.toContain('Edit instructions');
-    expect(html).not.toContain('tanduna.tasks.set_requirements');
+    expect(html).not.toContain('set_requirements');
     if (role === 'anonymous') expect(html).toContain('Sign in');
     if (role === 'member' || role === 'owner' || role === 'maintainer')
       expect(html).toContain('Claim quest');
@@ -249,7 +249,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
       }),
     );
     expect(html).toContain('Legacy task');
-    expect(html).not.toContain('tanduna.tasks.set_requirements');
+    expect(html).not.toContain('set_requirements');
   });
 
   it.each(roles)('editable task retains existing controls for %s', async (role) => {
@@ -273,7 +273,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html.includes('Set model instructions')).toBe(maintain);
     // Planning requirements are saved on the web; no agent tool is named for them.
     expect(html).toContain(`/p/${data.project.slug}/tasks/${data.editable.id}/requirements`);
-    expect(html).not.toContain('tanduna.tasks.set_requirements');
+    expect(html).not.toContain('set_requirements');
     // The header already says Draft; the status line does not repeat it. Task publication comes
     // first and sits flush, so Objective below it keeps its spacing.
     expect(html).not.toContain('<p class="td-row-facts"><span>Draft</span>');

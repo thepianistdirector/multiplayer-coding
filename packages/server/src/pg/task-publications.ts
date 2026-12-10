@@ -102,12 +102,12 @@ export async function requireEditableTaskPublication(
     throw planningError(
       'INVALID_STATE',
       'Submitted task content is immutable. Create a new task version and poll.',
-      'taskId',
-      'tanduna.tasks.create',
+      'questId',
+      'tanduna.quests.create',
     );
   // Published in one step: no plan behind it, and the database allows only text edits.
   if (result.rows[0]?.state === 'PUBLISHED')
-    throw planningError('INVALID_STATE', PUBLISHED_TEXT_ONLY, 'taskId', 'tanduna.tasks.create');
+    throw planningError('INVALID_STATE', PUBLISHED_TEXT_ONLY, 'questId', 'tanduna.quests.create');
 }
 
 /** Text edits: an unclaimed, unstarted published quest may change. Call with the task row locked FOR UPDATE. */
@@ -292,7 +292,7 @@ export async function submitTaskPublication(
       entries.rows.some((entry) => entry.state !== 'DRAFT' || entry.publication_id != null) ||
       selected.some((task) => task.claim !== null)
     )
-      throw planningError('INVALID_STATE', 'Only unclaimed draft tasks can be submitted', 'plan.waves[].taskIds', 'tanduna.tasks.create');
+      throw planningError('INVALID_STATE', 'Only unclaimed draft tasks can be submitted', 'plan.waves[].taskIds', 'tanduna.quests.create');
     const request = await createTaskPublicationReviewRequest(createId('tpr'), snapshot);
     const publication: TaskPublication = {
       id: createId('tpub'),
