@@ -134,7 +134,7 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '- changes any path outside the allowed work paths, or any excluded path;',
     "- fails the repository's own CI.",
     '',
-    'It never merges and never runs code. A maintainer reviews what passes.',
+    'The Gauntlet never merges and never runs code. A maintainer reviews what passes.',
     '',
     ...(planning ? [
       '## Saved structured planning requirements',
