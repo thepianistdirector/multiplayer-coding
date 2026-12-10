@@ -6,6 +6,7 @@ import type {
   TaskProgressCounts,
   PublicationProgress,
   PublicProjectCard,
+  ProjectActivity,
 } from '../project-progress.js';
 import { addTaskProgress, emptyPublicationProgress } from '../project-progress.js';
 import { loadVisibleProjectBySlug, mapProject } from './authz.js';
@@ -142,6 +143,21 @@ export function getProjectProgress(
  * a transaction per project for progress and another for its gallery. Visibility is the anonymous
  * rule (isDiscoverablePublicly), the same one getProjectProgress(slug, null) applies.
  */
+// One row per project: the newest dated event of any published quest. Row security hides what an
+// anonymous reader may not see; the publication join keeps drafts out for every reader.
+const latestActivity = `SELECT DISTINCT ON (t.project_id) t.project_id, t.title, event.kind, event.at
+  FROM tasks t
+  JOIN task_publication_entries e ON e.task_id=t.id AND e.state IN ('PUBLISHED','LEGACY_UNREVIEWED')
+  CROSS JOIN LATERAL (VALUES
+    ('added', t.created_at),
+    ('claimed', (t.claim->>'claimedAt')::bigint),
+    ('review', (SELECT max(g.updated_at) FROM gauntlet_pulls g WHERE g.task_id=t.id AND g.pull_state='open')),
+    ('merged', (SELECT max(g.updated_at) FROM gauntlet_pulls g WHERE g.task_id=t.id AND g.pull_state='merged')),
+    ('merged', (t.completion->>'markedAt')::bigint)
+  ) AS event(kind, at)
+  WHERE t.project_id=ANY($1::text[]) AND t.status<>'CANCELLED' AND event.at IS NOT NULL
+  ORDER BY t.project_id, event.at DESC, t.id`;
+
 export async function listPublicProjectCards(ctx: PgContext, projectIds: string[]): Promise<PublicProjectCard[]> {
   const requested = [...new Set(projectIds)];
   if (!requested.length) return [];
@@ -171,9 +187,11 @@ export async function listPublicProjectCards(ctx: PgContext, projectIds: string[
        FROM project_media WHERE project_id=ANY($1::text[]) AND position=0`,
       [ids],
     );
+    const activity = await tx.query(latestActivity, [ids]);
     const progressBy = new Map((grouped.rows as Record<string, unknown>[]).map((row) => [String(row.project_id), row]));
     const baselineBy = new Map((baselines.rows as Record<string, unknown>[]).map((row) => [String(row.project_id), row]));
     const coverBy = new Map((covers.rows as Record<string, unknown>[]).map((row) => [String(row.project_id), row]));
+    const activityBy = new Map((activity.rows as Record<string, unknown>[]).map((row) => [String(row.project_id), row]));
     const empty = { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0, wave_total: 0, wave_done: 0 };
     const byId = new Map(projects.map((project) => [project.id, project]));
     return requested.flatMap((id) => {
@@ -182,6 +200,7 @@ export async function listPublicProjectCards(ctx: PgContext, projectIds: string[
       const row = progressBy.get(id) ?? empty;
       const baseline = baselineBy.get(id);
       const cover = coverBy.get(id);
+      const latest = activityBy.get(id);
       return [{
         progress: {
           project,
@@ -190,6 +209,9 @@ export async function listPublicProjectCards(ctx: PgContext, projectIds: string[
           originalBaseline: baseline ? mapBaseline(baseline) : null,
         },
         cover: cover ? mediaRow(cover) : null,
+        activity: latest
+          ? { kind: latest.kind as ProjectActivity['kind'], questTitle: String(latest.title), at: Number(latest.at) }
+          : null,
       }];
     });
   });
