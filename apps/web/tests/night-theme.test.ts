@@ -1,0 +1,56 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const css = readFileSync(join(__dirname, '../app/globals.css'), 'utf8');
+
+/** The custom properties of the first `:root { ... }` block in `source`. */
+function rootTokens(source: string): Map<string, string> {
+  const body = /:root\s*\{([^}]*)\}/.exec(source)?.[1] ?? '';
+  return new Map([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1]!, m[2]!.trim()]));
+}
+
+const day = rootTokens(css);
+const nightBlock = css.slice(css.indexOf('@media (prefers-color-scheme: dark)'));
+const night = css.includes('@media (prefers-color-scheme: dark)') ? rootTokens(nightBlock) : new Map<string, string>();
+
+const isColour = (value: string) => /^(#|rgba?\()/.test(value);
+
+function luminance(hex: string): number {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+  const [r, g, b] = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+function contrast(a: string, b: string): number {
+  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+const surfaces = ['--bg-canvas', '--bg-surface', '--bg-elevated'];
+const textOnSurfaces = ['--text-primary', '--text-body', '--text-secondary', '--text-muted', '--accent-primary', '--stamp-ink', '--success', '--warning', '--danger'];
+const pairs: [string, string][] = [
+  ...textOnSurfaces.flatMap((text) => surfaces.map((surface): [string, string] => [text, surface])),
+  ['--accent-ink', '--accent-primary'],
+  ['--on-fill', '--accent-fill'],
+];
+
+describe('the night theme', () => {
+  it('follows the system setting and redefines every colour of the day theme', () => {
+    expect(nightBlock).toContain('color-scheme: dark');
+    const colours = [...day].filter(([, value]) => isColour(value)).map(([name]) => name);
+    // Highlighter yellow and white-on-fill read the same on both papers.
+    const shared = new Set(['--highlight', '--on-fill']);
+    expect(colours.filter((name) => !shared.has(name) && !night.has(name))).toEqual([]);
+  });
+
+  it.each([
+    ['day', day],
+    ['night', new Map([...day, ...night])],
+  ])('keeps text readable by %s', (_name, tokens) => {
+    const failing = pairs
+      .map(([text, surface]) => ({ text, surface, ratio: contrast(tokens.get(text) ?? '#000000', tokens.get(surface) ?? '#000000') }))
+      .filter(({ ratio }) => ratio < 4.5)
+      .map(({ text, surface, ratio }) => `${text} on ${surface}: ${ratio.toFixed(2)}`);
+    expect(failing).toEqual([]);
+  });
+});
