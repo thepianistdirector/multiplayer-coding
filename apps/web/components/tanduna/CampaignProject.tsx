@@ -1,12 +1,9 @@
-import { DiscoveryNeeds } from './DiscoveryNeeds';
 import { TaskPublicationStatus } from './TaskPublicationStatus';
 import { taskWorkStatus } from '../../lib/task-work-status';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type {
   ChannelSummary,
-  NeedPage,
-  ProjectNeedView,
   MemberSummary,
   Project,
   ProposalSummary,
@@ -99,10 +96,8 @@ export function CampaignProject({
   joinHint,
   images = [],
   publishedProgress,
-  needs,
 }: {
   project: Project;
-  needs?: NeedPage<ProjectNeedView> | null;
   /**
    * Canonical published-plan progress from the public route. When present it replaces
    * the task-list meter in the snapshot; owner-visible tasks never stand in for it.
@@ -161,11 +156,10 @@ export function CampaignProject({
     isPublic ? `/projects/${project.slug}/tasks/${taskId}` : `/p/${project.slug}/tasks/${taskId}`;
   const proposalsHref = `/p/${project.slug}/proposals`;
   // Section numbers follow what is actually rendered: a gallery beyond the cover adds
-  // one section after the story, saved needs one more; public projects add help and capacity.
+  // one section after the story; public projects add help and capacity.
   const sectionOrder = [
     'story',
     ...(moreImages ? ['images'] : []),
-    ...(needs ? ['needs'] : []),
     ...(isPublic ? ['help', 'capacity'] : []),
     'activity',
   ];
@@ -292,27 +286,6 @@ export function CampaignProject({
             </section>
           ) : null}
 
-          {needs ? (
-            <section aria-labelledby="needs-title">
-              <div className={styles.sectionHeading}>
-                <span>{sectionNumber('needs')}</span>
-                <div>
-                  <h2 id="needs-title">Open needs</h2>
-                </div>
-              </div>
-              <div className={styles.needsBody}>
-                {needs.items.length ? (
-                  <DiscoveryNeeds needs={needs.items} slug={project.slug} />
-                ) : (
-                  <p className={styles.needsEmpty}>No open needs right now.</p>
-                )}
-                <Link className={styles.pathLink} href={`/p/${project.slug}/needs`}>
-                  All project needs
-                  <Icon name="arrow-right" size={14} />
-                </Link>
-              </div>
-            </section>
-          ) : null}
           {isPublic ? (
             <section className={styles.help} aria-labelledby="help-title">
               <div className={styles.sectionHeading}>

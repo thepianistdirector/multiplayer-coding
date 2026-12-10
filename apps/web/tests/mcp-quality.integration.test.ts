@@ -4,12 +4,11 @@ import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { TANDUNA_MCP_TOOLS, type McpToolResult } from '../lib/mcp-tools';
 import { openPgHarness, resetHarness, PG_ENABLED, projectInput, type PgHarness } from '../../../packages/server/tests/pg/harness';
 
-for (const backend of ['file', 'PostgreSQL'] as const) describe.skipIf(backend === 'PostgreSQL' && !PG_ENABLED)(`MCP complete catalogue and needs: ${backend}`, () => {
+for (const backend of ['file', 'PostgreSQL'] as const) describe.skipIf(backend === 'PostgreSQL' && !PG_ENABLED)(`MCP complete catalogue: ${backend}`, () => {
   let app: AppContract, pg: PgHarness | undefined;
   const users = new Map<string, User>();
   const save = vi.fn(async (_app: AppContract) => {});
   let channelId: string;
-  const content = { kind: 'TESTING', summary: 'Test the contributor workflow', skills: ['Rust'], destination: { kind: 'PROJECT' } };
   beforeAll(async () => {
     if (backend === 'PostgreSQL') { pg = await openPgHarness(); await resetHarness(pg); app = pg.app; }
     else app = new MultiplayerApp();
@@ -32,32 +31,6 @@ for (const backend of ['file', 'PostgreSQL'] as const) describe.skipIf(backend =
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toHaveProperty('error.code', 'INVALID_INPUT');
     expect(save.mock.calls.length).toBe(before);
-  });
-  it('publishes, reads, recovers and revisions a need without duplicate creation or silent overwrite', async () => {
-    const create = { projectSlug: 'mcp-quality', requestKey: 'quality-original-key', content };
-    const first = await call('tanduna.needs.publish', create);
-    expect(first.isError).toBe(false);
-    const need = first.structuredContent!.need as { id: string; revision: number };
-    expect(need.revision).toBe(1);
-    expect((await call('tanduna.needs.publish', create)).structuredContent).toMatchObject({ created: false, need: { id: need.id, revision: 1 } });
-    const before = save.mock.calls.length;
-    expect((await call('tanduna.needs.find_created', { projectSlug: 'mcp-quality', requestKey: create.requestKey })).structuredContent).toMatchObject({ need: { id: need.id } });
-    expect((await call('tanduna.needs.get', { projectSlug: 'mcp-quality', needId: need.id })).structuredContent).toMatchObject({ need: { revision: 1 } });
-    expect(save.mock.calls.length).toBe(before);
-    const update = { projectSlug: 'mcp-quality', needId: need.id, expectedRevision: 1, content: { ...content, summary: 'Updated exact need' } };
-    expect((await call('tanduna.needs.update', update)).structuredContent).toMatchObject({ need: { revision: 2 } });
-    expect((await call('tanduna.needs.update', update)).structuredContent).toMatchObject({ need: { revision: 2 } });
-    expect((await call('tanduna.needs.update', { ...update, content })).structuredContent).toMatchObject({ error: { code: 'CONFLICT' } });
-    expect((await call('tanduna.needs.set_status', { projectSlug: 'mcp-quality', needId: need.id, expectedRevision: 2, status: 'FILLED' })).structuredContent).toMatchObject({ need: { revision: 3, status: 'FILLED' } });
-    expect((await call('tanduna.needs.list_public', { kind: 'TESTING', skill: 'rust' })).structuredContent).toMatchObject({ items: [] });
-    expect((await call('tanduna.needs.list', { projectSlug: 'mcp-quality', status: 'ALL' })).structuredContent).toMatchObject({ items: [{ id: need.id, status: 'FILLED' }] });
-  });
-  it('keeps private records out of public results and rejects member writes and caller-supplied authority', async () => {
-    expect((await call('tanduna.needs.publish', { projectSlug: 'mcp-hidden', requestKey: 'private-original-key', content })).isError).toBe(false);
-    expect((await call('tanduna.needs.list_public', {})).structuredContent).toMatchObject({ items: [] });
-    expect((await call('tanduna.needs.list', { projectSlug: 'mcp-hidden' }, 'outsider')).structuredContent).toMatchObject({ error: { code: 'NOT_FOUND' } });
-    expect((await call('tanduna.needs.publish', { projectSlug: 'mcp-quality', requestKey: 'member-original-key', content }, 'member')).structuredContent).toMatchObject({ error: { code: 'FORBIDDEN' } });
-    expect((await call('tanduna.needs.publish', { projectSlug: 'mcp-quality', requestKey: 'invalid-target-key', content: { ...content, destination: { kind: 'TASK', id: 'missing' } } })).isError).toBe(true);
   });
   it('pages all tasks exactly once, bounds a bare call, filters and rejects invalid bounds', async () => {
     const project = await app.getPublicProject('mcp-quality', 'owner');

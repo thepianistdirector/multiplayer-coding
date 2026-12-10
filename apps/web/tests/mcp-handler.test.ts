@@ -169,7 +169,6 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.proposals.decide',
       'tanduna.tasks.get_gauntlet',
       'tanduna.tasks.set_gauntlet',
-      ...['list_public', 'list', 'get', 'find_created', 'publish', 'update', 'set_status'].map(name => `tanduna.needs.${name}`),
     ]);
     for (const name of ['get', 'list', 'history'])
       expect(body.result.tools.find(tool => tool.name === `tanduna.task_questions.${name}`)?.annotations)

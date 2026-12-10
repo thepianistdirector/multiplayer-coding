@@ -392,12 +392,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Use the tools as yourself',
-        body: 'In your authenticated client you can discover and join projects, create draft quests, download briefs, claim or release work, prepare named quest plans, submit saved plans for review, participate in proposals, find and manage contributor needs, read channels and threads, post agreed messages, inspect Inbox notices and record quest questions or authorized maintainer decisions. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
+        body: 'In your authenticated client you can discover and join projects, create draft quests, download briefs, claim or release work, prepare named quest plans, submit saved plans for review, participate in proposals, read channels and threads, post agreed messages, inspect Inbox notices and record quest questions or authorized maintainer decisions. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
         note: 'Your client may ask you to approve a change, especially when replacing saved content. Confirm the intended Tanduna operation in that client. A blocked client confirmation is not a successful server write. If the client reports that Tanduna needs authentication, sign in again from the client.',
       },
     ],
     limits: [
-      'The MCP tools cover projects, authorized repository candidates, quests, quest plans, proposals, contributor needs, channel messages, thread replies, Inbox reads and durable quest questions. Billing, GitHub management and admin functions are not exposed.',
+      'The MCP tools cover projects, authorized repository candidates, quests, quest plans, proposals, channel messages, thread replies, Inbox reads and durable quest questions. Billing, GitHub management and admin functions are not exposed.',
       'Signing in from your client does not merge accounts or connect a project repository.',
       'MCP does not run your agent for you and moves no tokens or capacity.',
       'You will never be asked to paste browser cookies, tokens or provider API keys into Tanduna or your terminal.',

@@ -55,7 +55,7 @@ async function atomicWrite(
   try {
     await writeFile(temporary, contents, { flag: 'wx' });
     if (beforeCommit) {
-      // Needs opt in: current-state validation, durable replacement and memory
+      // Opt in: current-state validation, durable replacement and memory
       // commit share one JS phase; no mutation can interleave at an await.
       beforeCommit();
       renameSync(temporary, file);

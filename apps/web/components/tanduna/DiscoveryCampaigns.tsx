@@ -1,8 +1,6 @@
 import React from 'react';
-import { DiscoveryNeeds } from './DiscoveryNeeds';
-import { needKinds, needLabel } from '../../lib/project-needs-form';
 import Link from 'next/link';
-import type { PublicProjectNeedSummary, Project, ScopedProposalView } from '@multiplayer/server';
+import type { Project, ScopedProposalView } from '@multiplayer/server';
 import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
@@ -295,13 +293,9 @@ export function DiscoveryCampaigns({
   viewer,
   covers = {},
   progressByProject = {},
-  needsByProject = {},
-  needsError = false,
 }: {
   /** Every PUBLIC result, independent of kind and license. None is a token campaign. */
   publicProjects: Project[];
-  needsByProject?: Record<string, PublicProjectNeedSummary>;
-  needsError?: boolean;
   /** Viewer-visible results that are not public (unlisted, private), shown with their actual labels. */
   otherProjects: Project[];
   featured: DiscoveryFeaturedProject | null;
@@ -321,7 +315,7 @@ export function DiscoveryCampaigns({
     Object.prototype.hasOwnProperty.call(covers, project.id) ? (covers[project.id] ?? null) : null;
   const progressFor = (project: Pick<Project, 'id'>): ProgressSummary | null =>
     Object.hasOwn(progressByProject, project.id) ? (progressByProject[project.id] ?? null) : null;
-  const filtered = Boolean(filters.q || filters.kind || filters.category || filters.needs || filters.needKind || filters.skill);
+  const filtered = Boolean(filters.q || filters.kind || filters.category);
   const resultCount = publicProjects.length + otherProjects.length;
   const remaining = featured
     ? publicProjects.filter((project) => project.id !== featured.project.id)
@@ -359,9 +353,6 @@ export function DiscoveryCampaigns({
           </div>
           {filters.kind ? <input type="hidden" name="kind" value={filters.kind} /> : null}
           {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
-          {filters.needs ? <input type="hidden" name="needs" value={filters.needs} /> : null}
-          {filters.needKind ? <input type="hidden" name="needKind" value={filters.needKind} /> : null}
-          {filters.skill ? <input type="hidden" name="skill" value={filters.skill} /> : null}
           <button type="submit" className="td-btn">
             Search
           </button>
@@ -377,22 +368,6 @@ export function DiscoveryCampaigns({
         <h2 id="browse-title" className="sr-only">
           Filter projects
         </h2>
-        <details className={styles.needFilters} open={Boolean(filters.needs || filters.needKind || filters.skill)}>
-          <summary>
-            Filter by open needs
-            {filters.needs || filters.needKind || filters.skill ? <span className={styles.needFiltersOn}>On</span> : null}
-          </summary>
-        <form key={exploreHref(filters)} action="/explore" method="get" className={styles.needForm}>
-          {(['q', 'kind', 'category'] as const).map((key) => filters[key] ? <input key={key} type="hidden" name={key} value={filters[key]} /> : null)}
-          <label className="flex items-center gap-2 py-2 text-sm"><input type="checkbox" name="needs" value="1" defaultChecked={Boolean(filters.needs || filters.needKind || filters.skill)} />Open needs</label>
-          <div className="grid min-w-0 gap-1 text-sm"><label htmlFor="explore-need-kind">Need kind</label><select id="explore-need-kind" name="needKind" defaultValue={filters.needKind ?? ''} className="td-input"><option value="">Any need kind</option>{needKinds.map((kind) => <option key={kind} value={kind}>{needLabel(kind)}</option>)}</select></div>
-          <div className="grid min-w-0 gap-1 text-sm"><label htmlFor="explore-skill">Skill</label><input id="explore-skill" name="skill" defaultValue={filters.skill ?? ''} className="td-input" placeholder="For example, TypeScript" /></div>
-          <button className="td-btn" type="submit">Apply need filters</button>
-          {filters.needKind ? <Link className="text-sm underline" href={exploreHref({ ...filters, needKind: '' })}>Clear need kind</Link> : null}
-          {filters.skill ? <Link className="text-sm underline" href={exploreHref({ ...filters, skill: '' })}>Clear skill</Link> : null}
-          {filters.needs || filters.needKind || filters.skill ? <Link className="text-sm underline" href={exploreHref({ ...filters, needs: '', needKind: '', skill: '' })}>Clear need filters</Link> : null}
-        </form>
-        </details>
         <div className={styles.filterBar}>
           <nav aria-label="Filter by project kind" className={styles.chips}>
             <Link
@@ -438,7 +413,6 @@ export function DiscoveryCampaigns({
         </div>
       </section>
 
-      {needsError ? <div role="alert" className="my-5 rounded border border-[var(--border-default)] p-4"><p>Open needs could not be loaded. Matching results are unavailable.</p><Link className="mt-2 inline-block underline" href={exploreHref(filters)}>Retry loading needs</Link></div> : null}
       {featured ? (
         <section className={styles.stage} aria-labelledby="featured-title">
           <Link
@@ -467,7 +441,6 @@ export function DiscoveryCampaigns({
                 Explore the project
               </Link>
             </div>
-            {needsByProject[featured.project.id] ? <DiscoveryNeeds needs={needsByProject[featured.project.id]!.sample} slug={featured.project.slug} count={needsByProject[featured.project.id]!.openNeedCount} /> : null}
             {featuredProgress ? <CardProgress summary={featuredProgress} size="md" /> : null}
             <div className={styles.stageDetails}>
               {featuredStory !== featured.project.tagline ? (
@@ -509,10 +482,10 @@ export function DiscoveryCampaigns({
           <div>
             <h2 id="campaign-title">{featured ? 'More public projects' : 'Public projects'}</h2>
           </div>
-          {needsError && (filters.needs || filters.needKind || filters.skill) ? <span>Results unavailable</span> : <span>{plural(resultCount, 'result')}</span>}
+          <span>{plural(resultCount, 'result')}</span>
         </div>
 
-        {needsError && (filters.needs || filters.needKind || filters.skill) ? null : remaining.length > 0 ? (
+        {remaining.length > 0 ? (
           <div className={styles.grid}>
             {remaining.map((project) => {
               const progress = progressFor(project);
@@ -534,7 +507,6 @@ export function DiscoveryCampaigns({
                     <Link href={`/projects/${project.slug}`}>{project.name}</Link>
                   </h3>
                   <p className={styles.cardTagline}>{project.tagline}</p>
-                  {needsByProject[project.id] ? <DiscoveryNeeds needs={needsByProject[project.id]!.sample} slug={project.slug} count={needsByProject[project.id]!.openNeedCount} /> : null}
                   {progress ? <CardProgress summary={progress} size="sm" /> : null}
                 </div>
               </article>

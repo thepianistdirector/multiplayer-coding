@@ -1,4 +1,4 @@
-import { MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_NEEDS_GUIDANCE, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
+import { MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
 import { AgentSetupButton } from './AgentSetupButton';
 import { TANDUNA_MCP_TOOLS } from '../../lib/mcp-tools';
 import { Icon } from './Icon';
@@ -92,9 +92,8 @@ export function GuideMcpSetup() {
       <p className={styles.sectionLede}>{MCP_CLIENT_SESSIONS}</p>
       <h3 className={styles.subTitle}>If sign-in or connection fails</h3>
       <dl className={styles.setup}>{MCP_RECOVERY.map(item => <div key={item.problem} className={styles.setupRow}><dt>{item.problem}</dt><dd>{item.action}</dd></div>)}</dl>
-      <h3 className={styles.subTitle}>Find work and contributor needs</h3>
+      <h3 className={styles.subTitle}>Find work</h3>
       <p className={styles.sectionLede}>{MCP_TASK_DISCOVERY}</p>
-      <p className={styles.sectionLede}>{MCP_NEEDS_GUIDANCE}</p>
       <h3 className={styles.subTitle}>Recover an uncertain change</h3>
       <p className={styles.sectionLede}>{MCP_WRITE_RECOVERY}</p>
       <h3 className={styles.subTitle}>What the tools cover</h3>

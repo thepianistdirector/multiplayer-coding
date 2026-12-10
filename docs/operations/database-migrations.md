@@ -15,4 +15,4 @@ Before the first migration, create the runtime roles `app_user` and `app_service
 2. A new tenant table gets row-level security in the same migration.
 3. Rehearse on staging before production.
 4. Before dropping or rewriting data, take a full dump and check that it restores.
-5. `packages/server/tests/pg/project-needs.pg.test.ts` pins the number of migration files. Update it when you add one.
+5. `packages/server/tests/pg/migrations.pg.test.ts` pins the number of migration files. Update it when you add one.

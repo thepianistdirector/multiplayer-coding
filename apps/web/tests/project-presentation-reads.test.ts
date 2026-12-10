@@ -59,8 +59,6 @@ function fixture(guard: ReadGuard = passThroughGuard) {
   const details = new Map<string, Deferred<ScopedProposalView>>();
   const detailOrder: string[] = [];
   const app = {
-    listPublicProjectNeeds: vi.fn(async () => ({ items: [], nextCursor: null })),
-    listProjectNeeds: vi.fn(async () => ({ items: [], nextCursor: null })),
     loadProjectWorkspace: vi.fn(() => workspace.promise),
     listProjectProposals: vi.fn(() => proposals.promise),
     getProjectCampaignContent: vi.fn(() => content.promise),
@@ -168,7 +166,6 @@ describe('project presentation reads', () => {
       repository: REPOSITORY,
       images: IMAGES,
       projectProgress: PROGRESS,
-      needs: { items: [], nextCursor: null },
       capacityProposal: detail('p1', false),
       following: true,
     });

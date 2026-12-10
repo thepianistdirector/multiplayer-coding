@@ -330,6 +330,3 @@ export function toProposalSummary(proposal: {
   };
 }
 
-export type { ProjectNeedView, PublicProjectNeedView, ProjectNeedsQuery, PublicProjectNeedsQuery, NeedPage } from './project-needs.js';
-
-export type { PublicProjectNeedSummary, PublicProjectNeedSummariesQuery } from './project-needs.js';

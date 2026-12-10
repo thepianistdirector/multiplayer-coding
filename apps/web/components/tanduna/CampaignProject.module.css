@@ -336,24 +336,6 @@
   line-height: 1.6;
 }
 
-/* Saved needs: same indent as the story, a plain list and one link to the full page. */
-.needsBody {
-  display: grid;
-  gap: 12px;
-  max-width: 760px;
-  padding-left: 52px;
-}
-
-.needsBody > section {
-  margin-top: 0;
-}
-
-.needsEmpty {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 15px;
-}
-
 .pathLink {
   display: inline-flex;
   align-items: center;
@@ -779,8 +761,7 @@
     line-height: 1.65;
   }
 
-  .paths,
-  .needsBody {
+  .paths {
     padding-left: 0;
   }
 
