@@ -240,6 +240,7 @@ describe('ordinary planning task supersession form', () => {
       }),
     );
     expect(html).toContain('No replacement selected.');
+    expect(html).toContain('href="/projects/fixture/roadmap?plans=1#plan-p1"');
     expect(html).toContain('Older plans');
     expect(html).toContain('Reload saved quest');
     expect(html).not.toContain('checked=""');
