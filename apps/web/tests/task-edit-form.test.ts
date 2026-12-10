@@ -44,7 +44,7 @@ describe('ordinary task revision form', () => {
     expect(validation.fields.goal).toBe(' Keep goal whitespace\n');
   });
   it('forwards the original revision and retains untouched scope and other saved configuration', async () => {
-    await expect(updateTaskAction(idle, form())).rejects.toThrow('/p/project/tasks/task');
+    await expect(updateTaskAction(idle, form())).rejects.toThrow('/projects/project/tasks/task');
     expect(mocks.updateTask).toHaveBeenCalledWith('owner', 'task', {
       ...fields, title: 'Edited title', goal: ' Keep goal whitespace\n', body: 'New body\n\nNon-goals stay in ordinary prose.', acceptanceCriteria: ['Second criterion', fields.acceptanceCriteria[0]],
     }, 3);
@@ -56,7 +56,7 @@ describe('ordinary task revision form', () => {
     const data = form(); data.delete('allowedPaths'); data.append('allowedPaths', 'src/corrected/**');
     data.delete('prohibitedPaths');
     data.delete('requiredCommands'); data.append('requiredCommands', 'pnpm corrected-test\n  --keep-option');
-    await expect(updateTaskAction(idle, data)).rejects.toThrow('/p/project/tasks/task');
+    await expect(updateTaskAction(idle, data)).rejects.toThrow('/projects/project/tasks/task');
     expect(mocks.updateTask.mock.calls[0]?.[2]).toMatchObject({
       allowedPaths: ['src/corrected/**'], prohibitedPaths: [], requiredCommands: ['pnpm corrected-test\n  --keep-option'],
       repositoryId: fields.repositoryId, baseSha: fields.baseSha, networkPolicy: fields.networkPolicy,
@@ -70,7 +70,7 @@ describe('ordinary task revision form', () => {
     const data = form(); data.delete('requiredCommands');
     data.append('requiredCommands', fields.requiredCommands[0]!.replace(/\n/g, '\r\n'));
     data.append('requiredCommands', 'pnpm newly-added');
-    await expect(updateTaskAction(idle, data)).rejects.toThrow('/p/project/tasks/task');
+    await expect(updateTaskAction(idle, data)).rejects.toThrow('/projects/project/tasks/task');
     expect(mocks.updateTask.mock.calls[0]?.[2].requiredCommands).toEqual([...fields.requiredCommands, 'pnpm newly-added']);
   });
   it('preserves each unchanged duplicate command with its own saved newline bytes', () => {
@@ -87,13 +87,13 @@ describe('ordinary task revision form', () => {
   });
   it('saves a title edit when the form resubmits a saved base commit that is not a full SHA', async () => {
     const data = form(); data.set('baseSha', 'saved-base');
-    await expect(updateTaskAction(idle, data)).rejects.toThrow('/p/project/tasks/task');
+    await expect(updateTaskAction(idle, data)).rejects.toThrow('/projects/project/tasks/task');
     expect(mocks.updateTask.mock.calls[0]![2]).toMatchObject({ title: 'Edited title', baseSha: 'saved-base' });
   });
   it('keeps a saved base commit with surrounding spaces exactly when a title edit resubmits it', async () => {
     mocks.getScopedTask.mockResolvedValue({ project: { slug: 'project' }, task: { id: 'task', fields: { ...fields, baseSha: 'main-sha ' } } });
     const data = form(); data.set('baseSha', 'main-sha ');
-    await expect(updateTaskAction(idle, data)).rejects.toThrow('/p/project/tasks/task');
+    await expect(updateTaskAction(idle, data)).rejects.toThrow('/projects/project/tasks/task');
     expect(mocks.updateTask.mock.calls[0]![2]).toMatchObject({ title: 'Edited title', baseSha: 'main-sha ' });
   });
   it('rejects oversized scope text while retaining all entered items', async () => {

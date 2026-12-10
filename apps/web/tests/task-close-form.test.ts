@@ -41,7 +41,7 @@ describe('closing a quest from the web', () => {
   });
 
   it('sends the revision and models the maintainer saw, with the reason', async () => {
-    await expect(closeQuestAction(idle, form('Already built in #131\r\n'))).rejects.toThrow('/p/tanduna/tasks/tsk_1?notice=quest-closed');
+    await expect(closeQuestAction(idle, form('Already built in #131\r\n'))).rejects.toThrow('/projects/tanduna/tasks/tsk_1?notice=quest-closed');
     expect(mocks.closeQuest).toHaveBeenCalledWith('owner', 'tanduna', {
       taskId: 'tsk_1',
       expected: { revisionId: 'trev_1', revisionHash: 'h1', status: 'READY', modelRequirement },
