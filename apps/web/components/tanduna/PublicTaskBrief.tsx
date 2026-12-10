@@ -156,7 +156,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           {closedLine ? <p className={styles.stubLine}>{closedLine}</p> : null}
           {claim ?? null}
           {/* Claiming is the primary action while the quest is free; once it is taken, handing it over is. */}
-          {finished ? null : <CopyForAgentButton briefHref={briefHref} className={`td-btn td-btn-lg ${task.claim || !claim ? 'td-btn-primary' : ''}`} />}
+          {finished ? null : <CopyForAgentButton briefHref={briefHref} className={`td-btn td-btn-lg ${task.claim ? 'td-btn-primary' : ''}`} />}
         </div>
       </div>
 
@@ -198,6 +198,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
               <li><b>Copy the brief into your coding agent</b>, or <a href={briefHref}>download it</a>.</li>
               <li><b>Open a pull request</b>{repositoryLink ? <> on {repositoryLink}</> : null} from the branch <code className={styles.term}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.</li>
             </ol>
+            <p className={styles.setup}>First time? Connect your agent to Tanduna once and it can read and claim quests itself.</p>
             <AgentSetupButton className="td-btn" />
           </section>
         )}

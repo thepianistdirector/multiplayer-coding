@@ -79,6 +79,11 @@ describe('the quest page reads as a ticket', () => {
     expect(html).toContain('<summary>The five checks</summary>');
   });
 
+  it('does not make handing over a draft the main action', () => {
+    const publication = { state: 'DRAFT' as const, publicationId: null, reviewStatus: null, reviewEvidenceKind: null, snapshotHash: null, roadmapPosition: null, dependsOnTaskIds: [] };
+    expect(render({ publication, claim: null })).toMatch(/<button[^>]*class="td-btn td-btn-lg "[^>]*>Copy for my agent</);
+  });
+
   it('drops the claim and the hand-off once the work is over', () => {
     const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, claim: null });
     expect(html).toContain('data-stamp="merged">Merged<');
