@@ -1,9 +1,0 @@
-{
-  "checks": [
-    "legacy CTA permits real join; snapshot CTA explains later poll",
-    "joined legacy voter receives actual weight1",
-    "same late joiner remains outside frozen roster",
-    "actual legacy ballot saved once and reload still counts1"
-  ],
-  "errors": []
-}

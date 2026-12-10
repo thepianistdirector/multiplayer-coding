@@ -1,7 +1,0 @@
-{
-  "checks": [
-    "existing observer returns read-only without Join/composer; saved role unchanged"
-  ],
-  "errors": [],
-  "failure": null
-}

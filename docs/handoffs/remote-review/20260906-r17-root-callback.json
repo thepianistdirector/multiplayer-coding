@@ -1,7 +1,0 @@
-{
-  "checks": [
-    "callback page decodes pending return cookie into retry link and explicit cancellation removes it"
-  ],
-  "errors": [],
-  "failure": null
-}

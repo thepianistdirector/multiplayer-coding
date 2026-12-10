@@ -1,8 +1,0 @@
-{
-  "checks": [
-    "1440: readable simple criteria, actual reviewer settings, manual QA, findings and review limitations; no overflow",
-    "390: readable simple criteria, actual reviewer settings, manual QA, findings and review limitations; no overflow",
-    "320: readable simple criteria, actual reviewer settings, manual QA, findings and review limitations; no overflow"
-  ],
-  "errors": []
-}

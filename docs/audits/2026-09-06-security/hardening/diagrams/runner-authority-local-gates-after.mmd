@@ -1,7 +1,0 @@
-flowchart LR
-  Caller["Platform caller"] --> Edge["Edge lease authority"]
-  Runner["Runner client"] -->|"Loopback only; remote disabled"| Edge
-  Edge --> Events["Bounded event retention"]
-  Supplier["Delivery supplier"] --> Reject["Reject external deliveries"]
-  Local["Local simulation issuer"] -->|"Exact in-process delivery"| Core["Rust runner core"]
-  Core --> Adapter["Simulation adapter only"]
