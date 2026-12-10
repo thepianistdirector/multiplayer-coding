@@ -31,13 +31,20 @@ const nextConfig: NextConfig = {
   async headers() {
     return nextSecurityHeaderSources();
   },
-  // Chat is gone; its old links (bookmarks, saved notifications) land on the project.
+  // Chat and polls are gone; their old links (bookmarks, saved notifications) still land somewhere.
   async redirects() {
-    return ['channels', 'threads'].map((section) => ({
-      source: `/p/:projectSlug/${section}/:id`,
-      destination: '/p/:projectSlug',
-      permanent: false,
-    }));
+    return [
+      ...['channels', 'threads'].map((section) => ({
+        source: `/p/:projectSlug/${section}/:id`,
+        destination: '/p/:projectSlug',
+        permanent: false,
+      })),
+      {
+        source: '/p/:projectSlug/proposals/:path*',
+        destination: '/projects/:projectSlug/roadmap',
+        permanent: false,
+      },
+    ];
   },
 };
 

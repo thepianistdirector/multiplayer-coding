@@ -208,17 +208,11 @@ test('the route reads headers once and one bounded page per listed plan, with th
   assert.ok(!html.includes('1–3 / 3'), 'a plan of at most one page prints no range');
   assert.deepEqual(byText('Older plans').map((link) => link.href), [`${BASE}?cursor=H2`]);
   assert.deepEqual(byText('Latest plans').map((link) => link.href), [`${BASE}?plans=1`]);
-  assert.deepEqual(
-    links.filter((link) => link.href.startsWith('/p/demo/proposals/')).map((link) => [link.href, link.text]),
-    [
-      ['/p/demo/proposals/prp_tpub_1000', 'Chained 1000'],
-      ['/p/demo/proposals/prp_tpub_120', 'Chained 120'],
-      ['/p/demo/proposals/prp_tpub_small', 'Small plan'],
-    ],
-  );
-  // Paging, header paging and full proposal links never prefetch; the brief links keep their existing behaviour.
+  assert.deepEqual(links.filter((link) => link.href.startsWith('/p/demo/proposals/')), [], 'polls have no page to link to');
+  for (const title of ['Chained 1000', 'Chained 120', 'Small plan']) assert.ok(html.includes(title), `${title} is still named`);
+  // Paging and header paging links never prefetch; the brief links keep their existing behaviour.
   for (const link of links) {
-    const speculative = link.href.startsWith('/p/demo/proposals/') || link.href.includes('taskCursor.') || link.href.includes('?cursor=') || link.href.startsWith(`${BASE}?plans=1`);
+    const speculative = link.href.includes('taskCursor.') || link.href.includes('?cursor=') || link.href.startsWith(`${BASE}?plans=1`);
     if (speculative) assert.equal(link.prefetch, 'false', `${link.text} (${link.href}) must not prefetch`);
     else assert.equal(link.prefetch, 'default', `${link.text} (${link.href}) keeps its existing prefetch behaviour`);
   }

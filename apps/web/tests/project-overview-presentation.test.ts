@@ -12,7 +12,7 @@ import { ProjectOverviewPresentation } from '../components/tanduna/ProjectOvervi
 const fixture = vi.hoisted(() => ({
   actor: vi.fn(),
   app: {
-    getProjectProgress: vi.fn(), listProjectHome: vi.fn(), listProjectTasks: vi.fn(), listProjectProposals: vi.fn(), loadProjectWorkspace: vi.fn(), getProjectRepositoryConnection: vi.fn(), listProjectMedia: vi.fn(), capabilitiesFor: vi.fn(), listPublishedTaskPlanHeaders: vi.fn(), getPublishedTaskPlanTaskPage: vi.fn(), listPublishedTaskPlans: vi.fn(), canEditProjectIdentity: vi.fn(),
+    getProjectProgress: vi.fn(), listProjectHome: vi.fn(), listProjectTasks: vi.fn(), loadProjectWorkspace: vi.fn(), getProjectRepositoryConnection: vi.fn(), listProjectMedia: vi.fn(), capabilitiesFor: vi.fn(), listPublishedTaskPlanHeaders: vi.fn(), getPublishedTaskPlanTaskPage: vi.fn(), listPublishedTaskPlans: vi.fn(), canEditProjectIdentity: vi.fn(),
   },
 }));
 vi.mock('../lib/actor', () => ({ currentActor: fixture.actor }));
@@ -27,7 +27,7 @@ describe('ordinary project overview presentation boundary', () => {
     vi.stubGlobal('React', React); vi.clearAllMocks(); fixture.actor.mockResolvedValue(null);
     fixture.app.listProjectHome.mockResolvedValue({ project, memberCount: 0 });
     fixture.app.getProjectProgress.mockResolvedValue({ project, progress: { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 0, done: 0 }, originalBaseline: null });
-    fixture.app.listProjectTasks.mockResolvedValue({ tasks: [] }); fixture.app.listProjectProposals.mockResolvedValue({ proposals: [] });
+    fixture.app.listProjectTasks.mockResolvedValue({ tasks: [] });
     fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [], channels: [] }); fixture.app.getProjectRepositoryConnection.mockResolvedValue(null); fixture.app.listProjectMedia.mockResolvedValue([]); fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect'])); fixture.app.listPublishedTaskPlanHeaders.mockResolvedValue({ plans: [], nextCursor: null, reset: false }); fixture.app.canEditProjectIdentity.mockResolvedValue(false);
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -37,10 +37,10 @@ describe('ordinary project overview presentation boundary', () => {
     expect(element.type).toBe(ProjectOverviewPresentation);
     expect(JSON.parse(JSON.stringify(element.props))).toEqual(element.props);
     expect(element.props).not.toHaveProperty('children'); expect(element.props).not.toHaveProperty('user'); expect(element.props.project).not.toHaveProperty('ownerUserId'); expect(element.props.project).not.toHaveProperty('descriptionMarkdown');
-    for (const name of ['getProjectProgress', 'listProjectHome', 'listProjectTasks', 'listProjectProposals', 'loadProjectWorkspace', 'getProjectRepositoryConnection', 'listProjectMedia'] as const) expect(fixture.app[name]).toHaveBeenCalledExactlyOnceWith('fixture', null);
+    for (const name of ['getProjectProgress', 'listProjectHome', 'listProjectTasks', 'loadProjectWorkspace', 'getProjectRepositoryConnection', 'listProjectMedia'] as const) expect(fixture.app[name]).toHaveBeenCalledExactlyOnceWith('fixture', null);
     expect(fixture.app.capabilitiesFor).not.toHaveBeenCalled();
     const html = renderToStaticMarkup(element);
-    for (const text of ['Overview fixture', 'Proposals', 'Quests', 'Details', 'Members', 'No proposals yet.', 'No open quests.', 'Sign in']) expect(html).toContain(text);
+    for (const text of ['Overview fixture', 'Quests', 'Details', 'Members', 'No open quests.', 'Sign in']) expect(html).toContain(text);
     expect(html).toContain('href="/auth/sign-in?next=%2Fprojects%2Ffixture"'); expect(html).toContain('href="/projects/fixture"');
   });
 
@@ -57,17 +57,16 @@ describe('ordinary project overview presentation boundary', () => {
     const html = renderToStaticMarkup(element);
     expect(html.match(/href="\/projects\/fixture\/roadmap"/g)).toHaveLength(1);
     expect(html).toMatch(/href="\/projects\/fixture\/roadmap"[^>]*>Roadmap</);
-    expect(html.indexOf('href="/projects/fixture/roadmap"')).toBeGreaterThan(html.indexOf('id="decisions-title"'));
-    expect(html.indexOf('href="/projects/fixture/roadmap"')).toBeLessThan(html.indexOf('id="work-title"'));
+    expect(html.indexOf('href="/projects/fixture/roadmap"')).toBeGreaterThan(html.indexOf('id="work-title"'));
+    expect(html.indexOf('href="/projects/fixture/roadmap"')).toBeLessThan(html.indexOf('id="details-title"'));
   });
 
-  it('does not infer a published direction from approved proposals or task rows', async () => {
-    fixture.app.listProjectProposals.mockResolvedValue({ proposals: [{ id: 'approved', title: 'Approved but not published', status: 'DECIDED_APPROVED' }] });
+  it('does not infer a published direction from task rows', async () => {
     fixture.app.listProjectTasks.mockResolvedValue({ tasks: [task(1)] });
     const element = await page();
     expect(element.props.hasPublishedPlan).toBe(false);
     expect(renderToStaticMarkup(element)).not.toContain('href="/projects/fixture/roadmap"');
-    expect(renderToStaticMarkup(element)).toContain('Nothing open.');
+    expect(renderToStaticMarkup(element)).toContain('Saved task 1');
   });
 
   it('preserves project and header denials without rendering a Roadmap', async () => {
@@ -80,10 +79,6 @@ describe('ordinary project overview presentation boundary', () => {
 
   it('preserves populated list ordering, limits, saved labels and real destinations in SSR', async () => {
     fixture.app.listProjectTasks.mockResolvedValue({ tasks: Array.from({ length: 10 }, (_, index) => task(index)) });
-    fixture.app.listProjectProposals.mockResolvedValue({ proposals: [
-      { id: 'first', title: 'First saved proposal', status: 'DISCUSSION', pollPolicy: { roleWeights: {}, roleWeightCap: 0, tenureWeightPerUnit: 0, tenureWeightCap: 0 }, voteOpenedAt: null, advisory: null },
-      { id: 'second', title: 'Second saved proposal', status: 'VOTING', pollPolicy: { roleWeights: {}, roleWeightCap: 0, tenureWeightPerUnit: 0, tenureWeightCap: 0 }, voteOpenedAt: 1788652800000, advisory: { recommendation: 'Not transported' } },
-    ] });
     fixture.app.listProjectHome.mockResolvedValue({ project, memberCount: 1 });
     fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [{ userId: 'member', displayName: 'A member', role: 'CONTRIBUTOR', sponsored: false }], channels: [{ id: 'channel', name: 'general' }] });
     const element = await page(); const html = renderToStaticMarkup(element);
@@ -92,9 +87,8 @@ describe('ordinary project overview presentation boundary', () => {
     expect(element.props.availableCount).toBe(10);
     expect(html).toContain('Showing 5 of 10.'); expect(html).not.toContain('Saved task 5');
     expect(html).toContain('href="/p/fixture/tasks?available=1"');
-    expect(html.indexOf('Second saved proposal')).toBeLessThan(html.indexOf('First saved proposal'));
-    expect(html).toContain('>Voting<'); expect(html).toContain('>Discussion<'); expect(element.props.openProposals[0]).not.toHaveProperty('advisory');
-    for (const href of ['/p/fixture/tasks/task-1', '/p/fixture/proposals/second', '/p/fixture/members']) expect(html).toContain(`href="${href}"`);
+    for (const href of ['/p/fixture/tasks/task-1', '/p/fixture/members']) expect(html).toContain(`href="${href}"`);
+    expect(html).not.toContain('/p/fixture/proposals');
     expect(html).not.toMatch(/href="\/p\/fixture\/(runs|pulls|builds|releases|treasury)/);
   });
 

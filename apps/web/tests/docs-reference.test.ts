@@ -29,21 +29,17 @@ describe('ordinary public documentation', () => {
     const names = [...markdown.matchAll(/^### (tanduna\.[a-z_.]+)$/gm)].map((match) => match[1]);
     expect(names).toEqual([
       'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.tasks.list',
-      'tanduna.tasks.get', 'tanduna.tasks.get_requirements', 'tanduna.tasks.set_requirements', 'tanduna.tasks.set_model_requirement', 'tanduna.tasks.brief', 'tanduna.proposals.list',
-      'tanduna.proposals.get', 'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.update_identity', 'tanduna.projects.set_category', 'tanduna.projects.update_roadmap', 'tanduna.projects.add_image', 'tanduna.projects.remove_image', 'tanduna.projects.join',
+      'tanduna.tasks.get', 'tanduna.tasks.get_requirements', 'tanduna.tasks.set_requirements', 'tanduna.tasks.set_model_requirement', 'tanduna.tasks.brief',
+      'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.update_identity', 'tanduna.projects.set_category', 'tanduna.projects.update_roadmap', 'tanduna.projects.add_image', 'tanduna.projects.remove_image', 'tanduna.projects.join',
       'tanduna.inbox.list',
-      'tanduna.proposals.create', 'tanduna.proposals.open_vote',
-      'tanduna.proposals.vote', 'tanduna.tasks.create', 'tanduna.tasks.publish', 'tanduna.tasks.claim',
+      'tanduna.tasks.create', 'tanduna.tasks.publish', 'tanduna.tasks.claim',
       'tanduna.tasks.release', 'tanduna.tasks.update',
-      'tanduna.task_plans.get_draft',
-      'tanduna.task_plans.save_draft',
-      'tanduna.task_plans.submit_draft',
       'tanduna.task_plans.list_published',
-      'tanduna.task_publications.get', 'tanduna.task_publications.review', 'tanduna.task_publications.review_brief', 'tanduna.task_publications.submit_review', 'tanduna.task_publications.create_correction', 'tanduna.task_publications.withdraw', 'tanduna.tasks.supersede', 'tanduna.tasks.close', 'tanduna.proposals.decide',
+      'tanduna.tasks.supersede', 'tanduna.tasks.close',
       'tanduna.tasks.get_gauntlet', 'tanduna.tasks.set_gauntlet',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(43);
+    expect(schemas).toHaveLength(28);
     const schemaByName = new Map(names.map((name, index) => [name, schemas[index]]));
     expect(TANDUNA_MCP_TOOLS.map(tool => tool.name)).toEqual(names);
     for (const tool of TANDUNA_MCP_TOOLS) expect(schemaByName.get(tool.name), tool.name).toEqual(tool.inputSchema);
@@ -84,7 +80,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(43);
+    expect(html.match(/<details>/g)).toHaveLength(28);
     expect(html).toContain('Input schema');
   });
 
@@ -101,12 +97,12 @@ describe('ordinary public documentation', () => {
     }
     expect(searchDocumentation('codex mcp login').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
     expect(searchDocumentation('account link').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
-    expect(html).toContain('Task publications');
-    expect(html).not.toContain('Task_publications');
+    expect(html).toContain('Task plans');
+    expect(html).not.toContain('Task_plans');
   });
 
   it('makes MCP setup reachable from the landing without promising automatic execution', () => {
-    const html = renderToStaticMarkup(createElement(LandingPresentation, { viewer: null, campaigns: [], state: 'example', presentation: null, totals: { projects: 0, tasks: 0, decisions: 0 } }));
+    const html = renderToStaticMarkup(createElement(LandingPresentation, { viewer: null, campaigns: [], state: 'example', totals: { projects: 0, quests: null } }));
     expect(html).toContain('href="/guide/connect-through-mcp"');
     expect(html).toContain('Copy setup for my agent');
     expect(html).toContain('find open quests');
@@ -159,14 +155,13 @@ describe('ordinary public documentation', () => {
       expect(text).not.toMatch(/private projects? (created during beta )?stay free/i);
       expect(text).not.toMatch(/one published campaign|not announced/i);
     }
-    for (const text of [html, full, index]) expect(text).toContain('Reading, joining and voting are free');
+    for (const text of [html, full, index]) expect(text).toContain('Reading and joining are free');
     expect(html).toContain('without a project limit');
     expect(html).toContain('a private project is not a campaign');
     expect(full).toContain('Your provider credentials stay on your machine');
     expect(full).toContain('Tanduna never receives your agent’s API keys, subscription session or browser cookies');
     expect(index).toContain('Public Tanduna visibility alone is insufficient');
     expect(index).toContain('public GitHub repository and an established open-source license');
-    expect(index).toContain('Confirmed-contribution voting credit is upcoming');
     const onboarding = renderToStaticMarkup(createElement(AuthOnboarding, { displayName: 'Fixture', username: 'fixture', projectCount: 0 }));
     expect(onboarding).toContain('Codex or Claude Code');
     expect(onboarding).not.toContain('GitHub-only accounts use the web workspace');

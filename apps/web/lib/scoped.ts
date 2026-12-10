@@ -6,9 +6,7 @@ import type { AppContract, TaskPageRequest } from '@multiplayer/server';
 
 export type {
   MemberSummary,
-  ProposalSummary,
   TaskSummary,
-  VoteSummary,
 } from '@multiplayer/server';
 
 export function listActorProjects(app: AppContract, userId: string) {
@@ -44,23 +42,6 @@ export function getScopedTaskView(
   viewerId: string | null,
 ) {
   return app.getScopedTaskView(projectSlug, taskId, viewerId);
-}
-
-export function listProjectProposals(
-  app: AppContract,
-  projectSlug: string,
-  viewerId: string | null,
-) {
-  return app.listProjectProposals(projectSlug, viewerId);
-}
-
-export function getScopedProposalView(
-  app: AppContract,
-  projectSlug: string,
-  proposalId: string,
-  viewerId: string | null,
-) {
-  return app.getScopedProposalView(projectSlug, proposalId, viewerId);
 }
 
 export function listProjectMembers(

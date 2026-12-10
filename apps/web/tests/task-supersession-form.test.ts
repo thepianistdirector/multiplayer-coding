@@ -272,7 +272,7 @@ describe('ordinary planning task supersession form', () => {
       React.createElement(TaskSupersessionNotice, { slug: 'fixture', supersession: sup }),
     );
     expect(html).toContain('Superseded · Not completed');
-    expect(html).toContain('/p/fixture/proposals/poll-published');
+    expect(html).toContain('href="/projects/fixture/roadmap?plans=1"');
     expect(html).toContain('Frozen replacement title');
     expect(html).toContain('maintainer-one');
     expect(html).toContain('2026-09-06 01:02:03 UTC');

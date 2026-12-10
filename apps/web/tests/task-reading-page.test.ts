@@ -14,7 +14,7 @@ vi.mock('next/navigation', async (original) => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
 
-const notice = 'Submitted content is frozen. Create a new version to change it.';
+const notice = 'This quest came from a published plan, so its text is frozen.';
 const roles = ['anonymous', 'member', 'observer', 'owner', 'maintainer'] as const;
 const orgRoles = ['orgowner', 'orgadmin', 'orgadminmember', 'orgmember', 'orgbilling'] as const;
 const fields = {

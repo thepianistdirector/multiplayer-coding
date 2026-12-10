@@ -90,7 +90,7 @@ describe('public task brief roadmap navigation',()=>{
     expect(roadmapAnchors(old)).toHaveLength(1);
     expectExistingActions(old,superseded);
     // Supersession wording and the replacement-plan link stay as before; the roadmap link promises no older plan.
-    for(const text of ['Superseded. Unavailable to claim.','Preserved quest','Replacement plan','/p/project/proposals/poll-9','Plan replaced by vote.'])expect(old).toContain(text);
+    for(const text of ['Superseded. Unavailable to claim.','Preserved quest','Replacement plan','/projects/project/roadmap?plans=1','Plan replaced by vote.'])expect(old).toContain(text);
     expect(old).not.toContain('Claim this quest');
   });
 
