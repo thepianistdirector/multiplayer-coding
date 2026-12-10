@@ -191,12 +191,6 @@
   line-height: 1.08;
 }
 
-.sectionHeading p {
-  margin: 9px 0 0;
-  color: var(--text-muted);
-  font-size: 13px;
-}
-
 .story > :global(.td-prose) {
   max-width: 760px;
   font-size: 16px;
@@ -207,14 +201,6 @@
   margin-top: 34px;
   color: var(--text-primary);
   font-size: 20px;
-}
-
-.storyFallback {
-  max-width: 720px;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 17px;
-  line-height: 1.7;
 }
 
 /*
@@ -255,131 +241,6 @@
 
 .storySection > :global(.td-prose) > :last-child {
   margin-bottom: 0;
-}
-
-/*
- * How you can help: three plain columns on a hairline, aligned with the story
- * prose. Each column is one heading, one sentence, the one link that works today
- * and one note. No boxes, no controls for planned behaviour.
- */
-.paths {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 28px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.path {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-  padding: 18px 0 6px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.path h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.3;
-}
-
-.path > p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.pathLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  min-height: 32px;
-  color: var(--accent-primary);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.pathLink:hover {
-  color: var(--text-primary);
-}
-
-.path > .pathNote {
-  color: var(--text-muted);
-  font-size: 11.5px;
-  line-height: 1.5;
-}
-
-.capacityPanel {
-  overflow: hidden;
-  border: 1.5px solid var(--edge);
-  border-radius: 14px;
-  background: var(--bg-surface);
-  box-shadow: var(--ticket-shadow);
-}
-
-/* Options sit inside the ticket's padding, not on its edge. */
-.capacityPanel .rows li {
-  padding-inline: 30px;
-}
-
-.proposalIntro {
-  padding: 28px 30px 0;
-}
-
-.proposalIntro > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.proposalIntro h3 {
-  margin: 18px 0 8px;
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-stretch: 112%;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.proposalIntro > p {
-  max-width: 760px;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.65;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.alternativeNote {
-  margin-top: 14px !important;
-  color: var(--text-muted) !important;
-  font-size: 11px !important;
-}
-
-.capacityPreview {
-  padding: 24px 30px 28px;
-}
-
-.inlineLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 30px 28px;
-  color: var(--accent-primary);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.inlineLink:hover {
-  color: var(--text-primary);
 }
 
 .activityBlock {
@@ -522,16 +383,6 @@
   overflow-wrap: anywhere;
 }
 
-/* One line under the facts: what token crowdfunding still needs. Same muted scale as the facts. */
-.factNote {
-  margin: 10px 0 0;
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--border-subtle) 72%, transparent);
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.55;
-}
-
 .sideHead {
   display: flex;
   justify-content: space-between;
@@ -622,11 +473,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 24px;
   }
-
-  .paths {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
 }
 
 @media (max-width: 650px) {
@@ -691,31 +537,6 @@
   .storySection > :global(.td-prose) {
     font-size: 15px;
     line-height: 1.65;
-  }
-
-  .path {
-    padding: 16px 0 8px;
-  }
-
-  /* Same tap height as small-screen buttons. */
-  .pathLink {
-    min-height: 38px;
-  }
-
-  .proposalIntro {
-    padding: 22px 18px 0;
-  }
-
-  .capacityPanel .rows li {
-    padding-inline: 18px;
-  }
-
-  .capacityPreview {
-    padding: 22px 18px;
-  }
-
-  .inlineLink {
-    margin: 0 18px 22px;
   }
 
   .sideColumn {

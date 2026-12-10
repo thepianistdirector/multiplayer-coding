@@ -176,7 +176,7 @@ export function SiteFooter({ viewer }: { viewer: Viewer }) {
           <div className="td-footer-group">
             <p className="td-footer-head">Contribute</p>
             <Link href="/quests">Quests</Link>
-            <Link href="/projects">Explore</Link>
+            <Link href="/projects">Projects</Link>
             <Link href="/how-it-works">How it works</Link>
           </div>
           <div className="td-footer-group">
