@@ -1,6 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import type { Project, ProjectActivity } from '@multiplayer/server';
+import { initials } from './Avatar';
 import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
@@ -15,140 +16,15 @@ import { kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
 
 /*
- * Cover illustrations
- *
- * A project whose maintainers saved images shows the first of them as its cover,
- * with their own alt text and caption, marked as a concept reference only when
- * they marked it so (see DiscoveryProjectCover). Without a saved cover, the
- * prepared projects with an AI-generated reference image (an exact slug map in
- * GeneratedCover) show that picture. Every other project gets one of six
- * conceptual scenes: a playable colony, a
- * developer workshop, a collaborative sprite canvas, an orbital map, a data signal
- * mesh and a field atlas. The scene is scored from the project's own words. Words in
- * the name and slug weigh most (a project called "Pixel Commons" is about pixels
- * before it is about games), the category next, the tagline least, so one broad
- * word such as "simulation" cannot override a project's stated identity. Projects
- * with no matching word take a stable scene from a hash of their slug.
- *
- * Every scene also has three stable variants (palette, composition tweak, mirror)
- * chosen from the slug, so two projects that share a scene still look different.
- * Every scene is decorative HTML/CSS: not a screenshot, not progress, not traction.
+ * Covers. A project whose maintainers saved images shows the first of them, with their own alt text and
+ * caption, marked as a concept reference only when they marked it so (see DiscoveryProjectCover). Without
+ * one, the prepared projects show their labelled concept art (an exact slug map in GeneratedCover). Every
+ * other project shows its initials: nothing drawn that could pass for a screenshot.
  */
-export type SceneName = 'colony' | 'workshop' | 'canvas' | 'orbit' | 'signal' | 'atlas';
-export type SceneVariant = 1 | 2 | 3;
-export type ProjectArt = { scene: SceneName; variant: SceneVariant };
-
-/* Tie-break order: the more specific pictures first. */
-const SCENE_ORDER: readonly SceneName[] = ['orbit', 'canvas', 'colony', 'workshop', 'atlas', 'signal'];
-
-const SCENE_WORDS: Record<SceneName, RegExp> = {
-  colony: /\b(colony|colonies|games?|gaming|arcade|rpg|roguelike|quest|dungeon|puzzle|worlds?|play|playable|builder)\b/g,
-  canvas:
-    /\b(sprites?|pixels?|canvas|draw|drawing|paint|painting|art|artwork|animation|illustration|design|fonts?|typeface|palette|tileset)\b/g,
-  orbit:
-    /\b(orbit|orbits|orbital|space|satellites?|astro|astronomy|planets?|planetary|sky|stars?|telescope|rocket|lunar|mission)\b/g,
-  workshop:
-    /\b(tools?|tooling|cli|terminal|developer|developers|dev|editor|ide|build|compiler|linter|shell|sdk|runtime|framework|library|package|local|assistant|llm|inference|notebook|workspace)\b/g,
-  atlas:
-    /\b(maps?|mapping|geo|geographic|atlas|city|cities|civic|community|climate|trails?|garden|environment|routes?|transit|field|survey)\b/g,
-  signal:
-    /\b(data|datasets?|science|scientific|signal|signals|network|api|infra|infrastructure|server|analytics|ml|models?|audio|music|sensors?|research|observability|simulation|simulator|simulate|physics|metrics|telemetry)\b/g,
-};
-
-function wordScore(text: string, pattern: RegExp): number {
-  return (text.match(pattern) ?? []).length;
-}
-
-function slugHash(slug: string): number {
-  let hash = 0;
-  for (const char of slug) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return hash;
-}
-
-export function projectArt(project: Pick<Project, 'slug' | 'name' | 'category' | 'tagline'>): ProjectArt {
-  const name = `${project.name} ${project.slug.replace(/[-_]+/g, ' ')}`.toLowerCase();
-  const category = project.category.toLowerCase();
-  const tagline = project.tagline.toLowerCase();
-  let best: SceneName | null = null;
-  let bestScore = 0;
-  for (const scene of SCENE_ORDER) {
-    const pattern = SCENE_WORDS[scene];
-    const total =
-      3 * wordScore(name, pattern) + 2 * wordScore(category, pattern) + wordScore(tagline, pattern);
-    if (total > bestScore) {
-      best = scene;
-      bestScore = total;
-    }
-  }
-  const hash = slugHash(project.slug);
-  const scene = best ?? SCENE_ORDER[hash % SCENE_ORDER.length] ?? 'signal';
-  const variant = (((hash >>> 3) % 3) + 1) as SceneVariant;
-  return { scene, variant };
-}
-
-function dots(count: number) {
-  return Array.from({ length: count }, (_, index) => <b key={index} />);
-}
-
-/** Decorative cover art. The parent decides the size; the scene scales with container units. */
-export function ProjectScene({ scene, variant }: { scene: SceneName; variant: SceneVariant }) {
+export function ProjectInitials({ name }: { name: string }) {
   return (
-    <span className={styles.scene} data-scene={scene} data-variant={variant} aria-hidden="true">
-      {scene === 'colony' ? (
-        <>
-          <i className={styles.colonySun} />
-          <i className={styles.colonyGround} />
-          <i className={styles.colonyRiver} />
-          <i className={styles.colonyPath} />
-          <i className={styles.colonyBlocks}>{dots(5)}</i>
-          <i className={styles.colonyTrees}>{dots(4)}</i>
-          <i className={styles.colonyHud}>{dots(4)}</i>
-        </>
-      ) : scene === 'workshop' ? (
-        <>
-          <i className={styles.winFrame}>
-            <b className={styles.winBar}>{dots(3)}</b>
-            <b className={styles.winTree}>{dots(6)}</b>
-            <b className={styles.winCode}>{dots(8)}</b>
-            <b className={styles.winCursor} />
-          </i>
-          <i className={styles.winPanel}>{dots(3)}</i>
-        </>
-      ) : scene === 'canvas' ? (
-        <>
-          <i className={styles.artBoard}>
-            <b className={styles.sprite} />
-          </i>
-          <i className={styles.palette}>{dots(6)}</i>
-          <i className={styles.layers}>{dots(3)}</i>
-          <i className={styles.cursorA} />
-          <i className={styles.cursorB} />
-        </>
-      ) : scene === 'orbit' ? (
-        <>
-          <i className={styles.stars} />
-          <i className={styles.rings}>{dots(3)}</i>
-          <i className={styles.orbitBody} />
-          <i className={styles.moons}>{dots(3)}</i>
-          <i className={styles.arc} />
-          <i className={styles.ticks}>{dots(4)}</i>
-        </>
-      ) : scene === 'signal' ? (
-        <>
-          <i className={styles.links}>{dots(4)}</i>
-          <i className={styles.mesh}>{dots(5)}</i>
-          <i className={styles.bars}>{dots(12)}</i>
-          <i className={styles.readout}>{dots(2)}</i>
-        </>
-      ) : (
-        <>
-          <i className={styles.contours}>{dots(4)}</i>
-          <i className={styles.route} />
-          <i className={styles.pin} />
-          <i className={styles.compass} />
-          <i className={styles.scale}>{dots(3)}</i>
-        </>
-      )}
+    <span className={styles.initials} data-cover="initials" aria-hidden="true">
+      {initials(name)}
     </span>
   );
 }
@@ -173,7 +49,7 @@ const OTHER_COVER_SIZES =
 
 /**
  * One project's cover: the saved image when the maintainers chose one, else the
- * reference image when the slug has one, else the decorative scene. The saved
+ * reference image when the slug has one, else the project's initials. The saved
  * image falls back to that same art if it cannot be served. `priority` loads
  * the picture eagerly for the first card. `sizes` is the rendered width of
  * this frame per breakpoint, for the reference image's candidates.
@@ -196,7 +72,7 @@ function ProjectCover({
   const art = cover ? (
     <GeneratedCover cover={cover} priority={priority} sizes={sizes} />
   ) : (
-    <ProjectScene {...projectArt(project)} />
+    <ProjectInitials name={project.name} />
   );
   // Keyed by media id so a cover that failed earlier is tried again when it comes back after another one.
   if (media) return <DiscoveryProjectCover key={media.id} media={media} priority={priority} showCaption={showCaption} fallback={art} />;
@@ -204,7 +80,7 @@ function ProjectCover({
 }
 
 /**
- * The cover link is decorative when it only repeats the generated or scene art,
+ * The cover link is decorative when it only repeats the concept art or the initials,
  * and it is never a tab stop; the title link is the keyboard route. When the
  * maintainers chose a cover, its alt text, caption, reference label and any
  * unavailable status are their words, so the link stays in the reading order
