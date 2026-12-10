@@ -33,7 +33,6 @@ export async function closeQuestAction(_previous: CloseQuestState, data: FormDat
   }
   await saveApp(app);
   for (const path of [
-    `/p/${project.slug}`,
     `/p/${project.slug}/tasks`,
     `/p/${project.slug}/tasks/${task.id}`,
     `/projects/${project.slug}`,

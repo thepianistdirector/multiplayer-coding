@@ -27,9 +27,6 @@ export function loadProjectWorkspace(
   return app.loadProjectWorkspace(projectSlug, viewerId);
 }
 
-export function listProjectHome(app: AppContract, projectSlug: string, viewerId: string | null) {
-  return app.listProjectHome(projectSlug, viewerId);
-}
 
 export function listProjectTasks(app: AppContract, projectSlug: string, viewerId: string | null) {
   return app.listProjectTasks(projectSlug, viewerId);

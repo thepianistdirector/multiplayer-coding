@@ -202,7 +202,7 @@ describe('GitHub connection route handlers', () => {
       save,
     );
     expect(callback.status).toBe(303);
-    expect(callback.headers.get('location')).toBe('/p/neon-colony?github=connected');
+    expect(callback.headers.get('location')).toBe('/projects/neon-colony/settings?github=connected');
 
     const cancelledStart = await handleGitHubConnectionStart(startRequest(), app, token, save);
     const cancelledBody = (await cancelledStart.json()) as { authorizationUrl: string };
@@ -216,7 +216,7 @@ describe('GitHub connection route handlers', () => {
       save,
     );
     expect(cancelled.status).toBe(303);
-    expect(cancelled.headers.get('location')).toBe('/p/neon-colony?github=cancelled');
+    expect(cancelled.headers.get('location')).toBe('/projects/neon-colony/settings?github=cancelled');
     await expect(
       app.completeGitHubRepositoryConnection('usr_bob', {
         state: cancelledState!,

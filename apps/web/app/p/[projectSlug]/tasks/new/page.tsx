@@ -28,7 +28,7 @@ export default async function NewTask({ params, searchParams }: {
   const start: QuestStart = issuesFrom ? await questStart(app, user.id, project.slug, issuesFrom, search) : { step: 'write', issue: null };
   const base = `/p/${project.slug}/tasks/new`;
   return <>
-    <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Quests', href: `/p/${project.slug}/tasks` }, { label: 'New quest' }]} />
+    <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Quests', href: `/p/${project.slug}/tasks` }, { label: 'New quest' }]} />
     <main className="td-content td-content-narrow">
       <ContentTitle title="New quest" sub="Say what to do and how you will know it is done." />
       {!canCreate ? (

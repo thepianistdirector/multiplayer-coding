@@ -22,7 +22,7 @@ function taskPath(slug: string, taskId: string): string {
 function refreshTask(slug: string, taskId: string): void {
   revalidatePath(taskPath(slug, taskId));
   revalidatePath(`/p/${slug}/tasks`);
-  revalidatePath(`/p/${slug}`);
+  revalidatePath(`/projects/${slug}`);
 }
 
 function isStaleError(error: unknown): boolean {

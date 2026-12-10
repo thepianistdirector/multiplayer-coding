@@ -108,12 +108,6 @@ export function readinessAction(r: TaskReadiness): string {
   return readinessStep(r).label;
 }
 
-/** The same step with its destination; label and filter are chosen together. */
-export function readinessLink(r: TaskReadiness, base: string): { label: string; href: string } {
-  const step = readinessStep(r);
-  return { label: step.label, href: step.available ? `${base}?available=1` : base };
-}
-
 /**
  * Task rows: status, title, the facts a contributor scans for (acceptance
  * criteria, saved revision), the status word, and the saved brief. The brief is a

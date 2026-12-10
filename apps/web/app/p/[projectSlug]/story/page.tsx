@@ -28,7 +28,7 @@ export default async function ProjectStoryPage({
     <>
       <Bar
         crumbs={[
-          { label: view.project.name, href: `/p/${view.project.slug}` },
+          { label: view.project.name, href: `/projects/${view.project.slug}` },
           { label: 'Edit story' },
         ]}
       />
@@ -50,7 +50,7 @@ export default async function ProjectStoryPage({
               title="Story editing is unavailable."
               body="People with project editing access can update public stories."
               actions={
-                <Link className="td-btn" href={`/p/${view.project.slug}`}>
+                <Link className="td-btn" href={`/projects/${view.project.slug}`}>
                   Back to project
                 </Link>
               }

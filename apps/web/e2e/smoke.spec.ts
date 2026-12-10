@@ -55,6 +55,12 @@ function sent(body: string, slug: string) {
 for (const [name, privatePath, missingPath, missingSlug] of [
   ['project', '/p/project-aster', '/p/does-not-exist', 'does-not-exist'],
   [
+    'project settings',
+    '/projects/project-aster/settings',
+    '/projects/does-not-exist/settings',
+    'does-not-exist',
+  ],
+  [
     'old chat link',
     '/p/project-aster/channels/chn_secret',
     '/p/no-such-project/channels/chn_secret',
@@ -66,9 +72,10 @@ for (const [name, privatePath, missingPath, missingSlug] of [
     const missing = await request.get(missingPath);
     expect(hidden.status()).toBe(404);
     expect(missing.status()).toBe(404);
-    // Both reached their project's page, the old chat link through its redirect.
-    expect(new URL(hidden.url()).pathname).toBe('/p/project-aster');
-    expect(new URL(missing.url()).pathname).toBe(`/p/${missingSlug}`);
+    // Both reached a page of the project they named, the old links through their redirects.
+    const page = privatePath.endsWith('/settings') ? '/settings' : '';
+    expect(new URL(hidden.url()).pathname).toBe(`/projects/project-aster${page}`);
+    expect(new URL(missing.url()).pathname).toBe(`/projects/${missingSlug}${page}`);
     const body = await hidden.text();
     expect(sent(body, 'project-aster')).toEqual(sent(await missing.text(), missingSlug));
     expect(body).not.toContain('Project Aster');
