@@ -49,9 +49,9 @@ describe('publishing a quest in one step', () => {
     expect((await boardIds()).filter((id) => id === task.id)).toHaveLength(1);
   });
 
-  it('refuses someone who cannot create quests, for whom the draft does not exist', async () => {
+  it('refuses someone who cannot create quests, and leaves it a draft', async () => {
     const task = await draft();
-    await expect(app.publishQuest('usr_observer', task.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(app.publishQuest('usr_observer', task.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect(await boardIds()).not.toContain(task.id);
   });
 
