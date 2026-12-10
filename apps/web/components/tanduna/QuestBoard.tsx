@@ -105,7 +105,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
               <div className={styles.empty}>
                 <div className={styles.emptyBody}>
                   <p className={styles.emptyTitle}>{board.total > 0 ? 'No quest matches.' : 'No open quests yet.'}</p>
-                  <p>{board.total > 0 ? 'Try another word or clear the filters.' : 'Projects publish quests when a maintainer approves their roadmap.'}</p>
+                  <p>{board.total > 0 ? 'Try another word or clear the filters.' : 'A quest shows up here when a maintainer publishes it.'}</p>
                   <div className={styles.emptyActions}>
                     {board.total > 0 ? (
                       <Link href="/quests" className="td-btn td-btn-lg">
