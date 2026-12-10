@@ -3,9 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import PublishedRoadmapPage from '../app/projects/[projectSlug]/roadmap/page';
 // The route reads the bounded plan headers, not the full publication list; a header page with no plan reads no task page.
-const fake=vi.hoisted(()=>({total:0,roadmap:{roadmap:null,updatedAt:null} as unknown,list:vi.fn(),page:vi.fn(async()=>{throw new Error('no task page may be read for an empty header page');})}));
+const fake=vi.hoisted(()=>({total:0,cancelled:0,roadmap:{roadmap:null,updatedAt:null} as unknown,list:vi.fn(),page:vi.fn(async()=>{throw new Error('no task page may be read for an empty header page');})}));
 vi.mock('../lib/actor',()=>({currentActor:async()=>null}));
-vi.mock('../lib/app-instance',()=>({getApp:async()=>({getPublicProject:async()=>({id:'project',name:'Project',slug:'project'}),getProjectProgress:async()=>({project:{id:'project',slug:'project'},progress:{total:fake.total,done:0,active:0,blocked:0,cancelled:0},waves:{total:0,done:0},originalBaseline:null}),getProjectRoadmap:async()=>fake.roadmap,listPublishedTaskPlanHeaders:fake.list,getPublishedTaskPlanTaskPage:fake.page})}));
+vi.mock('../lib/app-instance',()=>({getApp:async()=>({getPublicProject:async()=>({id:'project',name:'Project',slug:'project'}),getProjectProgress:async()=>({project:{id:'project',slug:'project'},progress:{total:fake.total,done:0,active:0,blocked:0,cancelled:fake.cancelled},waves:{total:0,done:0},originalBaseline:null}),getProjectRoadmap:async()=>fake.roadmap,listPublishedTaskPlanHeaders:fake.list,getPublishedTaskPlanTaskPage:fake.page})}));
 vi.mock('../components/tanduna/Frame',()=>({SiteFrame:({children}:{children:React.ReactNode})=>children}));
 describe('published wave roadmap recovery',()=>{
  beforeEach(()=>{vi.stubGlobal('React',React);fake.list.mockResolvedValue({plans:[],nextCursor:null,reset:false});});afterEach(()=>vi.unstubAllGlobals());
@@ -19,7 +19,9 @@ describe('published wave roadmap recovery',()=>{
   expect(await render()).not.toContain('Current scope');
   fake.total=3;
   expect(await render()).toContain('0 of 3 quests');
-  fake.total=0;
+  fake.total=0;fake.cancelled=1;
+  expect(await render()).toContain('Excluded: 1 cancelled or replaced quest.');
+  fake.cancelled=0;
  });
  it('puts the saved human roadmap first and folds the technical plans below',async()=>{
   fake.roadmap={updatedAt:5,roadmap:{vision:'Every family repairs its own tools.',horizons:[{label:'5 years',summary:'A repair commons in every town.',goals:['1,000 towns']}],quarters:[{label:'Q1 · Dec 2026 – Feb 2027',status:'now',theme:'First repair kit',summary:'',goals:['Ship the kit']}]}};
