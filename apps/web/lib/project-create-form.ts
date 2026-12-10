@@ -34,7 +34,7 @@ import {
 } from './project-media-form';
 
 export const VISIBILITIES: readonly ProjectVisibility[] = ['PUBLIC', 'UNLISTED', 'PRIVATE'];
-export const KINDS: readonly ProjectKind[] = ['OPEN_SOURCE', 'COMMUNITY_JAM', 'PRIVATE_COMMERCIAL'];
+export const KINDS: readonly ProjectKind[] = ['OPEN_SOURCE', 'PRIVATE_COMMERCIAL'];
 
 export const NAME_MAX = 80;
 export const SLUG_MAX = 48;

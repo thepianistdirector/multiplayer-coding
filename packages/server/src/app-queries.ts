@@ -12,11 +12,11 @@ import {
 import { hashPassword, type MultiplayerApp } from './app.js';
 import { isPlaceholderEmail, isTransportSafeEmail, normalizeEmail } from './auth/constants.js';
 import { createId, now } from './ids.js';
-import { publicUser, type JamTeam, type Project, type StoredUser, type User } from './models.js';
-import type { CreateLocalUserInput, SeedUserInput, JamDetailView, JamSummary, OrganizationMembersView, ProjectCampaignContentView, ProjectHomeView, ProjectOverviewView, ProjectProposalListView, ProjectTaskListView, ProjectWorkspaceView, PublicProfileView, ScopedChannelView, ScopedProposalView, ScopedTaskView } from './query-types.js';
+import { publicUser, type Project, type StoredUser, type User } from './models.js';
+import type { CreateLocalUserInput, SeedUserInput, OrganizationMembersView, ProjectCampaignContentView, ProjectHomeView, ProjectOverviewView, ProjectProposalListView, ProjectTaskListView, ProjectWorkspaceView, PublicProfileView, ScopedChannelView, ScopedProposalView, ScopedTaskView } from './query-types.js';
 import { resolveProjectCampaignContent } from './project-campaign.js';
 import { createTaskWorkBrief, type TaskWorkBrief } from './task-work-brief.js';
-import { toJamSummary, toProposalSummary, toTaskSummary } from './query-types.js';
+import { toProposalSummary, toTaskSummary } from './query-types.js';
 import { defaultBio } from './default-bio.js';
 export async function createSeedUser(app: MultiplayerApp, input: SeedUserInput): Promise<User> {
   const user = await createLocalUser(app, input);
@@ -86,46 +86,6 @@ export async function createLocalUser(
     }),
   );
   return publicUser(user);
-}
-
-export async function listPublicJams(app: MultiplayerApp): Promise<JamSummary[]> {
-  return app.db.jams.map(toJamSummary);
-}
-
-export async function getJamBySlug(app: MultiplayerApp, jamSlug: string): Promise<JamDetailView> {
-  const jam = app.db.jams.find((item) => item.slug === jamSlug);
-  if (!jam) throw new DomainError('NOT_FOUND', 'Jam not found');
-  const tracks = app.db.jamTracks
-    .filter((track) => track.jamId === jam.id)
-    .map((track) => ({ id: track.id, name: track.name }));
-  const gallery = (await app.jamGallery(jam.id)).map((item) => ({
-    id: item.id,
-    title: item.title,
-    demoUrl: item.demoUrl,
-    averageScore: item.averageScore,
-  }));
-  return { jam: toJamSummary(jam), tracks, gallery };
-}
-
-export async function listOwnJamTeams(
-  app: MultiplayerApp,
-  userId: string,
-  jamId: string,
-): Promise<JamTeam[]> {
-  if (!app.db.jams.some((jam) => jam.id === jamId)) {
-    throw new DomainError('NOT_FOUND', 'Jam not found');
-  }
-  const user = app.db.users.find((item) => item.id === userId);
-  if (!user) throw new DomainError('NOT_FOUND', 'User not found');
-  const seenProjects = new Set<string>();
-  return app.db.jamTeams
-    .filter((team) => team.jamId === jamId && team.name === `${user.username}-team`)
-    .sort((left, right) => left.id.localeCompare(right.id))
-    .filter((team) => {
-      if (seenProjects.has(team.projectId)) return false;
-      seenProjects.add(team.projectId);
-      return true;
-    });
 }
 
 export async function listActorProjects(app: MultiplayerApp, userId: string): Promise<Project[]> {

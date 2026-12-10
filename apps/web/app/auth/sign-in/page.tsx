@@ -25,7 +25,7 @@ function localReviewAccounts(): DemoAccount[] {
     { email: 'reviewer@local.test', password: DEMO_PASSWORD, role: 'Neon Colony reviewer' },
     { email: 'observer@local.test', password: DEMO_PASSWORD, role: 'Neon Colony observer' },
     { email: 'founder@local.test', password: DEMO_PASSWORD, role: 'Project Aster owner' },
-    { email: 'sponsor@local.test', password: DEMO_PASSWORD, role: 'Jam sponsor' },
+    { email: 'sponsor@local.test', password: DEMO_PASSWORD, role: 'Sponsor' },
     { email: 'moderator@local.test', password: DEMO_PASSWORD, role: 'Platform admin' },
   ];
 }

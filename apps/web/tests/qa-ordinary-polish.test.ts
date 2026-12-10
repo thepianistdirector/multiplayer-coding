@@ -65,7 +65,6 @@ function discovery(
       kinds: [],
       categories: [],
       filters: { q: '', kind: '', category: '' },
-      jams: [],
       viewer: false,
     }),
   );

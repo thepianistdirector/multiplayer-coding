@@ -94,41 +94,10 @@ describe('authorization and org billing', () => {
     expect((await app.projectEntitlements(neon.id)).numeric.active_build_slots).toBe(before + 10);
   });
 
-  it('requires jam.host and plan.apply on previously open mutations', async () => {
+  it('requires plan.apply to apply a plan', async () => {
     const app = await createSeededTestApp();
     const neon = await app.getPublicProject('neon-colony', 'usr_bob');
-    const jam = await app.getJamBySlug('agentic-game-jam-2026');
     const org = await app.getOrganization('aster-labs', 'usr_founder');
-
-    await expectForbidden(() =>
-      app.createJam('usr_alice', {
-        slug: 'nope',
-        name: 'Nope',
-        description: 'd',
-        startsAt: 1,
-        endsAt: 2,
-      }),
-    );
-    expect(
-      (
-        await app.createJam('usr_sponsor', {
-          slug: 'hosted-jam',
-          name: 'Hosted',
-          description: 'd',
-          startsAt: 1,
-          endsAt: 2,
-        })
-      ).slug,
-    ).toBe('hosted-jam');
-
-    await expectForbidden(() => app.addJamTrack('usr_alice', jam.jam.id, 'Illegal'));
-    expect((await app.addJamTrack('usr_sponsor', jam.jam.id, 'Audio')).name).toBe('Audio');
-
-    const pixel = await app.getPublicProject('pixel-commons', 'usr_alice');
-    const team = await app.registerJamTeam('usr_alice', jam.jam.id, 'Lanterns', pixel.id);
-    const submission = await app.submitJam('usr_alice', team.id, 'Lantern District', 'https://demo.local/lanterns');
-    await expectForbidden(() => app.scoreSubmission('usr_alice', submission.id, 1, 'nope'));
-    expect((await app.scoreSubmission('usr_sponsor', submission.id, 9, 'playable')).score).toBe(9);
 
     await expectForbidden(() => app.applyPlan('usr_alice', 'project', neon.id, 'project_boost'));
     await expectForbidden(() => app.applyPlan('usr_alice', 'user', 'usr_bob', 'builder_plus'));
@@ -137,46 +106,6 @@ describe('authorization and org billing', () => {
     expect((await app.userEntitlements('usr_alice')).numeric.max_personal_runners).toBe(5);
     await app.applyPlan('usr_bob', 'project', neon.id, 'project_boost');
     expect((await app.projectEntitlements(neon.id)).numeric.active_build_slots).toBe(20);
-  });
-
-  it('grants jam.host from an explicit flag, not the sponsor username', async () => {
-    const app = await createTestApp();
-    await app.createSeedUser({
-      id: 'usr_named_sponsor',
-      email: 'named@local.test',
-      username: 'sponsoruser',
-      displayName: 'Named',
-      password: 'password123',
-      isJamHost: false,
-    });
-    await app.createSeedUser({
-      id: 'usr_granted',
-      email: 'granted@local.test',
-      username: 'randomhost',
-      displayName: 'Granted',
-      password: 'password123',
-      isJamHost: true,
-    });
-    await expectForbidden(() =>
-      app.createJam('usr_named_sponsor', {
-        slug: 'nope',
-        name: 'Nope',
-        description: 'd',
-        startsAt: 1,
-        endsAt: 2,
-      }),
-    );
-    expect(
-      (
-        await app.createJam('usr_granted', {
-          slug: 'ok-jam',
-          name: 'Ok',
-          description: 'd',
-          startsAt: 1,
-          endsAt: 2,
-        })
-      ).slug,
-    ).toBe('ok-jam');
   });
 
   it('does not let seed usr_moderator createTask without a project or org capability', async () => {

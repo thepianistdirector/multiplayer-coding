@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
 import { createSeededTestApp, createTestApp } from './helpers/test-app.js';
+import { seedJamGrant } from './helpers/legacy-history.js';
 
 describe('acceptance scenarios', () => {
   it('C: private startup is invisible and invitees join free', async () => {
@@ -131,26 +132,15 @@ describe('acceptance scenarios', () => {
 
   });
 
-  it('F: Build Jam create, grant, submit, judge, gallery, expiry', async () => {
+  it('F: a saved jam boost counts only while its jam is open', async () => {
     const app = await createSeededTestApp();
-    const jam = await app.getJamBySlug('agentic-game-jam-2026');
     const pixel = await app.getPublicProject('pixel-commons', 'usr_alice');
-    const team = await app.registerJamTeam('usr_alice', jam.jam.id, 'Lanterns', pixel.id);
-    const before = (await app.projectEntitlements(pixel.id)).numeric.active_build_slots;
-    expect(before).toBeGreaterThan(5);
-    const submission = await app.submitJam(
-      'usr_alice',
-      team.id,
-      'Lantern District',
-      'https://demo.local/lanterns',
-    );
-    await app.scoreSubmission('usr_sponsor', submission.id, 9, 'playable + original');
-    const gallery = await app.jamGallery(jam.jam.id);
-    expect(gallery[0]?.averageScore).toBe(9);
-    const expired = (await app.projectEntitlements(pixel.id, jam.jam.endsAt + 1)).numeric
-      .active_build_slots;
-    expect(expired).toBe(5);
-    expect((await app.getPublicProject('pixel-commons', 'usr_alice')).id).toBe(pixel.id);
+    const slots = async (at?: number) => (await app.projectEntitlements(pixel.id, at)).numeric.active_build_slots;
+    const endsAt = Date.now() + 86_400_000;
+    expect(await slots()).toBe(5);
+    await seedJamGrant(app, pixel.id, 'usr_sponsor', endsAt);
+    expect(await slots()).toBeGreaterThan(5);
+    expect(await slots(endsAt + 1)).toBe(5);
   });
 
   it('G: security — private hide and forged webhook', async () => {

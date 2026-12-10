@@ -1,9 +1,10 @@
 /**
- * History that only the removed runner flow could create. The server still refuses to release, close or edit a quest
- * that has it until the tables are dropped (#203, A5), so the tests write the rows directly.
+ * History that only removed features could create (runners and build jams). The server still reads it until the tables
+ * are dropped (#203, A5), so the tests write the rows directly.
  */
-import type { RunStatus } from '@multiplayer/domain';
+import { grantFromPlan, type RunStatus } from '@multiplayer/domain';
 import { MultiplayerApp } from '../../src/app.js';
+import { insertGrantsFromPlan } from '../../src/pg/authz.js';
 import { ownerTestPool, type TestApp } from './test-app.js';
 
 type Quest = { id: string; projectId: string };
@@ -66,5 +67,27 @@ export async function seedBuildSlot(app: TestApp, quest: Quest) {
     app.db.buildSlots.push({ id, projectId: quest.projectId, title: 'Old slot', status: 'CANCELLED', taskId: quest.id, createdAt });
   } else {
     await sql("INSERT INTO build_slots (id, project_id, title, status, task_id, created_at) VALUES ($1, $2, 'Old slot', 'CANCELLED', $3, $4)", [id, quest.projectId, quest.id, createdAt]);
+  }
+}
+
+/** A team in a jam that ends at `endsAt`, with a boost that never expires by itself: only the jam's end stops it. */
+export async function seedJamGrant(app: TestApp, projectId: string, sponsorId: string, endsAt: number) {
+  const jamId = `jam_${projectId}`;
+  const teamId = `team_${projectId}`;
+  const startsAt = Date.now() - 1000;
+  const grant = { source: 'build_jam', planKey: 'project_boost', subjectType: 'project', subjectId: projectId, startsAt, expiresAt: null } as const;
+  if (app instanceof MultiplayerApp) {
+    app.db.jams.push({ id: jamId, slug: 'old-jam', name: 'Old jam', description: 'Old', startsAt, endsAt, sponsorUserId: sponsorId });
+    app.db.jamTeams.push({ id: teamId, jamId, name: 'Old team', projectId });
+    app.db.grants.push(...grantFromPlan({ id: `grn_${projectId}`, ...grant }));
+    return;
+  }
+  await sql("INSERT INTO jams (id, slug, name, description, starts_at, ends_at, sponsor_user_id) VALUES ($1, 'old-jam', 'Old jam', 'Old', $2, $3, $4)", [jamId, startsAt, endsAt, sponsorId]);
+  await sql("INSERT INTO jam_teams (id, jam_id, name, project_id) VALUES ($1, $2, 'Old team', $3)", [teamId, jamId, projectId]);
+  const client = await ownerTestPool()!.connect();
+  try {
+    await insertGrantsFromPlan(client, grant);
+  } finally {
+    client.release();
   }
 }

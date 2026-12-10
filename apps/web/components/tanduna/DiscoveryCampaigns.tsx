@@ -2,7 +2,7 @@ import React from 'react';
 import { DiscoveryNeeds } from './DiscoveryNeeds';
 import { needKinds, needLabel } from '../../lib/project-needs-form';
 import Link from 'next/link';
-import type { PublicProjectNeedSummary, JamSummary, Project, ScopedProposalView } from '@multiplayer/server';
+import type { PublicProjectNeedSummary, Project, ScopedProposalView } from '@multiplayer/server';
 import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
@@ -13,7 +13,7 @@ import { StatusTag, Tag } from './Tag';
 import { exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
 import type { PlanProgress } from '../../lib/landing-campaigns';
 import type { ProjectMedia } from '../../lib/project-media-form';
-import { formatDate, kindLabel, plural, visibilityLabel } from './labels';
+import { kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
 
 export type DiscoveryFeaturedProject = {
@@ -237,7 +237,7 @@ function declaredLicense(licenseSpdx: string | null): string {
   return licenseSpdx ?? 'License not declared';
 }
 
-/** The actual kind first, then the saved free-text category when there is one: "Community jam · games". */
+/** The actual kind first, then the saved free-text category when there is one: "Open source · games". */
 function kindAndCategory(project: Pick<Project, 'kind' | 'category'>): string {
   const kind = kindLabel(project.kind);
   return project.category ? `${kind} · ${project.category}` : kind;
@@ -292,7 +292,6 @@ export function DiscoveryCampaigns({
   kinds,
   categories,
   filters,
-  jams,
   viewer,
   covers = {},
   progressByProject = {},
@@ -309,7 +308,6 @@ export function DiscoveryCampaigns({
   kinds: string[];
   categories: string[];
   filters: ExploreFilters;
-  jams: JamSummary[];
   viewer: boolean;
   /** The first saved image per project id, as the page read it; null or absent means no saved cover. */
   covers?: Record<string, ProjectMedia | null>;
@@ -603,30 +601,6 @@ export function DiscoveryCampaigns({
         </section>
       ) : null}
 
-      {jams.length > 0 ? (
-        <section className={styles.jams} aria-labelledby="jams-title">
-          <div className={styles.sectionHead}>
-            <div>
-              <h2 id="jams-title">Build jams</h2>
-            </div>
-          </div>
-          <div className={styles.jamList}>
-            {jams.map((jam) => (
-              <Link key={jam.id} href={`/jams/${jam.slug}`} className={styles.jam}>
-                <Icon name="flag" size={15} />
-                <span>
-                  <b>{jam.name}</b>
-                  <small>{jam.description}</small>
-                </span>
-                <time dateTime={new Date(jam.endsAt).toISOString()}>Ends {formatDate(jam.endsAt)}</time>
-              </Link>
-            ))}
-          </div>
-          <Link href="/jams" className={styles.allJams}>
-            View all jams
-          </Link>
-        </section>
-      ) : null}
     </main>
   );
 }

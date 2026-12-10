@@ -133,7 +133,7 @@ export function SidebarHeader({
 /**
  * Marketing and discovery chrome: a quiet 64px top navigation over a full-width
  * page, closed by the shared footer. Used by the landing, Explore and the public
- * project page. Explore, Jams and the guide sit left; sign-in and account creation
+ * project page. Explore and the guide sit left; sign-in and account creation
  * (or the workspace) right.
  * Below 1024px discovery links move into the menu; the account action stays visible.
  */

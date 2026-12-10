@@ -23,7 +23,7 @@ const VISIBILITY: Record<string, string> = {
 
 const KIND: Record<string, string> = {
   OPEN_SOURCE: 'Open source',
-  COMMUNITY_JAM: 'Community jam',
+  COMMUNITY_JAM: 'Community',
   PRIVATE_COMMERCIAL: 'Commercial',
 };
 

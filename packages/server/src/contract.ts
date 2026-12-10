@@ -38,7 +38,7 @@ import type {
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import type { TaskWorkBrief } from './task-work-brief.js';
 import type { SupabaseVerifiedIdentity } from './auth/supabase-provider.js';
-import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, AppDatabase, BuildJam, JamScore, JamSubmission, JamTeam, JamTrack, Notification, Message, Organization, JoinRequest, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
+import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, AppDatabase, Notification, Message, Organization, JoinRequest, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
 import type {
   AuthSessionResult,
   CreateLocalUserInput,
@@ -46,8 +46,6 @@ import type {
   InboxNotification,
   InboxPage,
   InboxQuery,
-  JamDetailView,
-  JamSummary,
   OrganizationMembersView,
   ProjectJoinLinkSummary,
   ProjectHomeView,
@@ -395,28 +393,11 @@ export interface AppContract {
     subjectId: string,
     planKey: 'builder_plus' | 'project_boost' | 'project_scale',
   ): Promise<void>;
-  createJam(
-    actorId: string,
-    input: { slug: string; name: string; description: string; startsAt: number; endsAt: number },
-  ): Promise<BuildJam>;
-  addJamTrack(actorId: string, jamId: string, name: string): Promise<JamTrack>;
-  registerJamTeam(userId: string, jamId: string, name: string, projectId: string): Promise<JamTeam>;
-  listOwnJamTeams(userId: string, jamId: string): Promise<JamTeam[]>;
-  submitJam(userId: string, teamId: string, title: string, demoUrl: string): Promise<JamSubmission>;
-  scoreSubmission(
-    judgeId: string,
-    submissionId: string,
-    score: number,
-    rubric: string,
-  ): Promise<JamScore>;
-  jamGallery(jamId: string): Promise<Array<JamSubmission & { averageScore: number }>>;
   inbox(userId: string): Promise<Notification[]>;
   queryInbox(userId: string, query?: InboxQuery): Promise<InboxPage>;
   markNotificationRead(userId: string, notificationId: string, read: boolean): Promise<InboxNotification>;
   archiveNotifications(userId: string, notificationIds: readonly string[]): Promise<InboxNotification[]>;
   createLocalUser(input: CreateLocalUserInput): Promise<User>;
-  listPublicJams(): Promise<JamSummary[]>;
-  getJamBySlug(jamSlug: string): Promise<JamDetailView>;
   listActorProjects(userId: string): Promise<Project[]>;
   listActorOrganizations(userId: string): Promise<Array<Pick<Organization, 'id' | 'slug' | 'name'>>>;
   listFollowedPublicProjects(userId: string): Promise<Project[]>;
@@ -506,8 +487,6 @@ export type { ExecutionManifest };
 export type {
   AuthSessionResult,
   CreateLocalUserInput,
-  JamDetailView,
-  JamSummary,
   OrganizationMembersView,
   ProjectHomeView,
   ProjectJoinLinkSummary,

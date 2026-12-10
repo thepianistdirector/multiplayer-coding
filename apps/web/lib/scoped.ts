@@ -6,9 +6,6 @@ import type { AppContract, TaskPageRequest } from '@multiplayer/server';
 
 export type {
   ChannelSummary,
-  JamGalleryItem,
-  JamSummary,
-  JamTrackSummary,
   MemberSummary,
   MessageSummary,
   OrgMemberSummary,
@@ -16,22 +13,6 @@ export type {
   TaskSummary,
   VoteSummary,
 } from '@multiplayer/server';
-
-export function listPublicJams(app: AppContract) {
-  return app.listPublicJams();
-}
-
-export function getJamBySlug(app: AppContract, jamSlug: string) {
-  return app.getJamBySlug(jamSlug);
-}
-
-export function listOwnJamTeams(
-  app: AppContract,
-  userId: string,
-  jamId: string,
-): Promise<Array<{ id: string; jamId: string; name: string; projectId: string }>> {
-  return app.listOwnJamTeams(userId, jamId);
-}
 
 export function listActorProjects(app: AppContract, userId: string) {
   return app.listActorProjects(userId);

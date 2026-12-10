@@ -54,7 +54,7 @@ export default async function AppHome() {
     name: project.name,
     visibility: project.visibility,
   }));
-  const nav = <AppNavLinks projects={navProjects} isJamHost={user.isJamHost} viewer={viewer} />;
+  const nav = <AppNavLinks projects={navProjects} viewer={viewer} />;
   // Public projects anyone can read come first; unlisted and private ones stay listed as what they are.
   const publicProjects = projects.filter((project) => isPublicProject(project));
   const otherProjects = projects.filter((project) => !isPublicProject(project));

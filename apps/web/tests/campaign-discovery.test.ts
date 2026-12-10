@@ -140,13 +140,12 @@ describe('campaign discovery helpers', () => {
           kinds: ['COMMUNITY_JAM', 'PRIVATE_COMMERCIAL'],
           categories: ['games'],
           filters: noFilters,
-          jams: [],
           viewer: false,
         }),
       );
       expect(html).toContain('Public projects');
       expect(html).toContain('More public projects');
-      expect(html).toContain('Community jam');
+      expect(html).toContain('Community');
       expect(html).toContain('Commercial');
       expect(html).toContain('License not declared');
       expect(html).not.toContain('Fuel');
@@ -168,7 +167,6 @@ describe('campaign discovery helpers', () => {
           kinds: ['COMMUNITY_JAM'],
           categories: [],
           filters: noFilters,
-          jams: [],
           viewer: true,
         }),
       );
@@ -191,7 +189,6 @@ describe('campaign discovery helpers', () => {
           kinds: [],
           categories: [],
           filters: noFilters,
-          jams: [],
           viewer: false,
         }),
       );
