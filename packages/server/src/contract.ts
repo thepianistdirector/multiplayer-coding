@@ -312,6 +312,10 @@ export interface AppContract {
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
   /** Draft to open, with no poll or review. Requires task.create. */
   publishQuest(userId: string, taskId: string): Promise<Task>;
+  /** Service-level: ends claims older than 48 hours whose quest has no open pull request. Returns how many. */
+  releaseExpiredClaims(): Promise<number>;
+  /** Closes a quest as done with the pull request that merged it. Requires task.create. */
+  markQuestDone(userId: string, taskId: string, pullNumber: number): Promise<Task>;
   /** expectedModelRequirement, when given, must equal the saved model instructions at write time (CONFLICT otherwise). */
   setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number, expectedModelRequirement?: TaskModelRequirement | null): Promise<Task>;
   getTaskPlanningRequirements(actorId: string, taskId: string): Promise<{ task: Task; completeness: TaskPlanningCompleteness }>;

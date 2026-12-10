@@ -12,8 +12,9 @@ import { toProposalSummary, toTaskSummary } from '../query-types.js';
 import { asEpoch, asEpochOrNull, assertChildVisibleByGuc, findProjectMember, loadPublicProfiles, loadProjectById, loadVisibleProjectBySlug, mapProjectMember, projectOrgCapabilitiesPg, requireCapPg } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
 import { createTaskWorkBrief, type TaskWorkBrief } from '../task-work-brief.js';
-import { withActor } from './client.js';
+import { withActor, withService } from './client.js';
 import { questGauntletSettingsFor } from './gauntlet-settings.js';
+import { joinCommunityTx } from './social.js';
 
 function asText(value: unknown, field: string): string {
   if (typeof value === 'string') return value;
@@ -155,6 +156,7 @@ export function mapTask(row: Record<string, unknown>): Task {
     planningSourceEvidence: (row.planning_source_evidence ?? null) as Exclude<Task['planningSourceEvidence'], undefined>,
     planningRequirements: (row.planning_requirements ?? null) as Exclude<Task['planningRequirements'], undefined>,
     supersession: (row.supersession ?? null) as Exclude<Task['supersession'], undefined>,
+    ...(row.completion ? { completion: row.completion as NonNullable<Task['completion']> } : {}),
     createdAt: asEpoch(row.created_at),
   };
 }
@@ -621,7 +623,12 @@ export async function claimTask(
 ): Promise<Task> {
   return withActor(ctx.pool, userId, async (tx) => {
     const initial = mapTask(await loadTaskRow(tx, taskId));
-    const member = await findProjectMember(tx, initial.projectId, userId);
+    let member = await findProjectMember(tx, initial.projectId, userId);
+    if (!member && (await loadProjectById(tx, initial.projectId)).visibility === 'PUBLIC') {
+      // Claiming a public quest joins the project. A refused claim rolls the join back with it.
+      await joinCommunityTx(tx, userId, initial.projectId);
+      member = await findProjectMember(tx, initial.projectId, userId);
+    }
     if (!member || !capabilitiesForProjectRole(member.role).has('channel.write')) {
       throw new DomainError('FORBIDDEN', 'Project membership with channel.write is required');
     }
@@ -654,8 +661,39 @@ export async function claimTask(
   });
 }
 
+/** The periodic sweep: ends claims older than 48 hours whose quest has no open pull request. */
+export async function releaseExpiredClaims(ctx: PgContext): Promise<number> {
+  return withService(ctx.servicePool, null, async (tx) => {
+    const result = await tx.query<{ released: number }>('SELECT release_expired_claims($1) AS released', [now()]);
+    return result.rows[0]?.released ?? 0;
+  });
+}
+
+/** Closes a quest as done with the pull request that merged it. Asking again changes nothing. */
+export async function markQuestDone(ctx: PgContext, userId: string, taskId: string, pullNumber: number): Promise<Task> {
+  if (!Number.isSafeInteger(pullNumber) || pullNumber < 1 || pullNumber > 2_000_000_000) {
+    throw new DomainError('INVALID_INPUT', 'Give the number of the pull request that merged this quest');
+  }
+  return withActor(ctx.pool, userId, async (tx) => {
+    try {
+      const result = await tx.query('SELECT * FROM mark_quest_done_guarded($1, $2, $3)', [taskId, pullNumber, now()]);
+      const row = result.rows[0] as Record<string, unknown> | undefined;
+      if (!row) throw new DomainError('NOT_FOUND', 'Task not found');
+      return mapTask(row);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === '42501') throw new DomainError('FORBIDDEN', 'Only maintainers can mark a quest done');
+      if (code === '22023') throw new DomainError('INVALID_STATE', 'Only an open published quest can be marked done');
+      throw error;
+    }
+  });
+}
+
 function throwTaskClaimError(error: unknown): never {
   const code = (error as { code?: string }).code;
+  if (code === '54000') {
+    throw new DomainError('INVALID_STATE', 'You already hold three quests in this project. Finish or release one first.');
+  }
   if (code === '22023') throw new DomainError('INVALID_STATE', 'Task cannot change its claim in the current state');
   if (code === '22001') throw new DomainError('INVALID_INPUT', 'Task note must contain at most 280 characters');
   if (code === '42501') throw new DomainError('FORBIDDEN', 'Project capability is required');
