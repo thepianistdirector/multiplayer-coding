@@ -1,0 +1,112 @@
+import { DomainError } from '@multiplayer/domain';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import ProjectSettings from '../app/projects/[projectSlug]/settings/page';
+
+const fixture = vi.hoisted(() => ({
+  actor: vi.fn(),
+  app: {
+    getPublicProject: vi.fn(),
+    capabilitiesFor: vi.fn(),
+    canEditProjectIdentity: vi.fn(),
+    getProjectRepositoryConnection: vi.fn(),
+    getQuestRule: vi.fn(),
+  },
+}));
+vi.mock('../lib/actor', () => ({ currentActor: fixture.actor, requireActor: fixture.actor }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => fixture.app }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  usePathname: () => '/projects/fixture/settings',
+  notFound: () => {
+    throw new Error('Not found');
+  },
+}));
+
+const project = { id: 'project', slug: 'fixture', name: 'Settings fixture', visibility: 'PUBLIC', status: 'ACTIVE' };
+const connection = {
+  id: 'repo',
+  fullName: 'thepianistdirector/manyfold-lands',
+  htmlUrl: 'https://github.com/thepianistdirector/manyfold-lands',
+  defaultBranch: 'main',
+  visibility: 'PUBLIC',
+  licenseSpdx: null,
+};
+const editors = ['/p/fixture/details', '/p/fixture/story', '/p/fixture/images'];
+const page = (github?: string) =>
+  ProjectSettings({
+    params: Promise.resolve({ projectSlug: 'fixture' }),
+    searchParams: Promise.resolve(github ? { github } : {}),
+  });
+const html = async (github?: string) => renderToStaticMarkup(await page(github));
+
+describe('project settings', () => {
+  beforeEach(() => {
+    vi.stubGlobal('React', React);
+    vi.clearAllMocks();
+    fixture.actor.mockResolvedValue({ id: 'owner', displayName: 'Owner', username: 'owner' });
+    fixture.app.getPublicProject.mockResolvedValue(project);
+    fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect', 'project.configure']));
+    fixture.app.canEditProjectIdentity.mockResolvedValue(true);
+    fixture.app.getProjectRepositoryConnection.mockResolvedValue(connection);
+    fixture.app.getQuestRule.mockResolvedValue({ requireQuest: false, canChange: true });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows a maintainer what they can change: repository, quest rule and the project page', async () => {
+    const markup = await html();
+    expect(markup).toMatch(/<h1[^>]*>Settings<\/h1>/);
+    // A long repository name breaks after the owner, never inside a word.
+    expect(markup).toContain('thepianistdirector/<wbr/>manyfold-lands');
+    expect(markup).toContain('Pull requests without a quest');
+    for (const href of editors) expect(markup.split(`href="${href}"`), href).toHaveLength(2);
+    expect(fixture.app.getProjectRepositoryConnection).toHaveBeenCalledExactlyOnceWith('fixture', 'owner');
+    expect(fixture.app.canEditProjectIdentity).toHaveBeenCalledExactlyOnceWith('owner', 'fixture');
+  });
+
+  it('offers each editor only to someone the server would let in', async () => {
+    fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect']));
+    fixture.app.canEditProjectIdentity.mockResolvedValue(false);
+    fixture.app.getQuestRule.mockResolvedValue({ requireQuest: false, canChange: false });
+    const markup = await html();
+    for (const href of editors) expect(markup).not.toContain(`href="${href}"`);
+    expect(markup).not.toContain('Project page');
+    expect(markup).not.toContain('Pull requests without a quest');
+  });
+
+  it('has no story editor or quest rule on a private project', async () => {
+    fixture.app.getPublicProject.mockResolvedValue({ ...project, visibility: 'PRIVATE' });
+    const markup = await html();
+    expect(markup).not.toContain('href="/p/fixture/story"');
+    expect(markup).toContain('href="/p/fixture/images"');
+    expect(fixture.app.getQuestRule).not.toHaveBeenCalled();
+  });
+
+  it('says how the trip to GitHub ended', async () => {
+    expect(await html('cancelled')).toContain('Authorization cancelled.');
+  });
+
+  it('is not there for a visitor', async () => {
+    fixture.actor.mockResolvedValue(null);
+    await expect(page()).rejects.toThrow('Not found');
+    expect(fixture.app.getProjectRepositoryConnection).not.toHaveBeenCalled();
+  });
+
+  it('is not there for someone who can change nothing', async () => {
+    fixture.app.capabilitiesFor.mockResolvedValue(new Set());
+    fixture.app.canEditProjectIdentity.mockResolvedValue(false);
+    await expect(page()).rejects.toThrow('Not found');
+    expect(fixture.app.getProjectRepositoryConnection).not.toHaveBeenCalled();
+  });
+
+  it('answers a project you cannot open like a missing one', async () => {
+    for (const code of ['NOT_FOUND', 'FORBIDDEN', 'PRIVATE_PROJECT'] as const) {
+      fixture.app.getPublicProject.mockRejectedValueOnce(new DomainError(code, 'Secret name'));
+      await expect(page()).rejects.toThrow('Not found');
+    }
+    expect(fixture.app.capabilitiesFor).not.toHaveBeenCalled();
+  });
+});

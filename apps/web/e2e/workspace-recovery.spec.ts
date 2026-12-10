@@ -27,7 +27,7 @@ test('editing a confirmed profile hides the saved status', async ({ page }) => {
 test('the mobile menu closes before keyboard focus leaves its panel', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/p/neon-colony');
+  await page.goto('/p/neon-colony/tasks');
   const menu = page.locator('details:has(> summary[aria-label="Menu"])');
   const summary = menu.locator(':scope > summary');
   await summary.click();

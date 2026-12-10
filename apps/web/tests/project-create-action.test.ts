@@ -31,7 +31,7 @@ describe('repository-first project create action', () => {
 
   it('opens the new project, or its images page when the image details need another look', () => {
     const created = { status: 'created' as const, projectSlug: 'garden', message: null };
-    expect(createdProjectHref({ ...created, imageDetailsApplied: true })).toBe('/p/garden');
+    expect(createdProjectHref({ ...created, imageDetailsApplied: true })).toBe('/projects/garden');
     expect(createdProjectHref({ ...created, imageDetailsApplied: false })).toBe('/p/garden/images?creationRecovered=1');
   });
 

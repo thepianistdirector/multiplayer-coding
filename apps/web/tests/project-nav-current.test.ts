@@ -35,7 +35,7 @@ it('offers the same sections on every project page, and settings only to maintai
     ['Members', '/p/demo/members'],
   ];
   expect(tabs(render())).toEqual(everyone);
-  expect(tabs(render(true))).toEqual([...everyone, ['Settings', '/p/demo']]);
+  expect(tabs(render(true))).toEqual([...everyone, ['Settings', '/projects/demo/settings']]);
 });
 
 it('marks the section you are on, on public and work pages alike', () => {
@@ -46,7 +46,7 @@ it('marks the section you are on, on public and work pages alike', () => {
     ['/p/demo/tasks', 'Quests'],
     ['/p/demo/tasks/tsk_1/edit', 'Quests'],
     ['/p/demo/members', 'Members'],
-    ['/p/demo', 'Settings'],
+    ['/projects/demo/settings', 'Settings'],
     ['/p/demo/story', 'Settings'],
     ['/p/demo/images', 'Settings'],
     ['/p/demo/details', 'Settings'],
@@ -57,7 +57,7 @@ it('marks the section you are on, on public and work pages alike', () => {
 });
 
 it('still says where a member without settings is on the project’s work pages', () => {
-  for (const path of ['/p/demo', '/p/demo/images', '/p/demo/story', '/p/demo/details']) {
+  for (const path of ['/projects/demo/settings', '/p/demo/images', '/p/demo/story', '/p/demo/details']) {
     expect(current(path, false), path).toEqual(['Overview']);
   }
 });
