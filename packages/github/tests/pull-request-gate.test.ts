@@ -125,13 +125,13 @@ describe('live pull request gate', () => {
       token,
       { status: 200, body: [{ filename: 'src/a.ts', previous_filename: 'src/old.ts', status: 'renamed', additions: 3, deletions: 1 }] },
       token,
+      { status: 200, body: { total_count: 0, check_suites: [] } },
+      token,
       { status: 200, body: { check_runs: [checkRun(1, 'test'), checkRun(2, OWN, 'completed', 'failure', OWN_APP, gateCheckExternalId('42', 4)), checkRun(3, 'lint', 'in_progress', null)] } },
       token,
       { status: 200, body: { check_runs: [checkRun(2, OWN, 'completed', 'failure', OWN_APP, gateCheckExternalId('42', 4))] } },
       token,
       { status: 200, body: { state: 'failure', sha: HEAD, total_count: 1, statuses: [{ id: 5, node_id: 'S_5', state: 'error', context: 'ci/legacy', description: null, target_url: null }] } },
-      token,
-      { status: 200, body: { total_count: 0, check_suites: [] } },
     );
     const gate = createGitHubPullRequestGate(fake.client, OWN_APP);
     const facts = await gate.readPullRequest(repo, 3, OWN);
@@ -158,10 +158,11 @@ describe('live pull request gate', () => {
     expect(paths).toEqual([
       '/repos/octo/project/pulls/3',
       '/repos/octo/project/pulls/3/files',
+      // Suites before runs: a run that appears between the two reads is then in the run list.
+      `/repos/octo/project/commits/${HEAD}/check-suites`,
       `/repos/octo/project/commits/${HEAD}/check-runs`,
       `/repos/octo/project/commits/${HEAD}/check-runs`,
       `/repos/octo/project/commits/${HEAD}/status`,
-      `/repos/octo/project/commits/${HEAD}/check-suites`,
     ]);
     // The second listing asks GitHub for every run of this App's check, not only the newest per name.
     const own = new URL(fake.requests.filter((request) => request.url.includes('check-runs'))[1]!.url).searchParams;
@@ -175,9 +176,6 @@ describe('live pull request gate', () => {
     const fake = queued(
       token, { status: 200, body: pull },
       token, { status: 200, body: [] },
-      token, { status: 200, body: { check_runs: [] } },
-      token, { status: 200, body: { check_runs: [] } },
-      token, { status: 200, body: { state: 'pending', sha: HEAD, total_count: 0, statuses: [] } },
       token,
       {
         status: 200,
@@ -194,6 +192,9 @@ describe('live pull request gate', () => {
           ],
         },
       },
+      token, { status: 200, body: { check_runs: [] } },
+      token, { status: 200, body: { check_runs: [] } },
+      token, { status: 200, body: { state: 'pending', sha: HEAD, total_count: 0, statuses: [] } },
     );
     const gate = createGitHubPullRequestGate(fake.client, OWN_APP);
     expect((await gate.readPullRequest(repo, 3, OWN)).checks).toEqual([{ name: 'GitHub Actions', status: 'completed', conclusion: 'action_required' }]);
@@ -207,13 +208,13 @@ describe('live pull request gate', () => {
         token,
         { status: 200, body: [] },
         token,
+        { status: 200, body: { total_count: 0, check_suites: [] } },
+        token,
         { status: 200, body: { check_runs: runs } },
         token,
         { status: 200, body: { check_runs: runs } },
         token,
         { status: 200, body: { state: 'success', sha: HEAD, total_count: 0, statuses: [] } },
-        token,
-        { status: 200, body: { total_count: 0, check_suites: [] } },
       );
       return createGitHubPullRequestGate(fake.client, ownAppId).readPullRequest(repo, 3, OWN);
     };
@@ -238,13 +239,13 @@ describe('live pull request gate', () => {
       token,
       { status: 200, body: [] },
       token,
+      { status: 200, body: { total_count: 0, check_suites: [] } },
+      token,
       { status: 200, body: { check_runs: [checkRun(20, OWN, 'completed', 'success', OWN_APP, gateCheckExternalId('42', 3)), checkRun(21, OWN, 'completed', 'failure', 999)] } },
       token,
       { status: 200, body: { check_runs: [checkRun(20, OWN, 'completed', 'success', OWN_APP, gateCheckExternalId('42', 3))] } },
       token,
       { status: 200, body: { state: 'failure', sha: HEAD, total_count: 1, statuses: [{ id: 6, node_id: 'S_6', state: 'failure', context: OWN, description: null, target_url: null }] } },
-      token,
-      { status: 200, body: { total_count: 0, check_suites: [] } },
     );
     const facts = await createGitHubPullRequestGate(fake.client, OWN_APP).readPullRequest(repo, 3, OWN);
     expect(facts.ownCheckRunId).toBe('20');
@@ -304,14 +305,14 @@ describe('live pull request gate', () => {
       token,
       { status: 200, body: [] },
       token,
+      { status: 200, body: { total_count: 0, check_suites: [] } },
+      token,
       // GitHub's default listing keeps only the newest run per name: the other pull request's.
       { status: 200, body: { check_runs: [theirs] } },
       token,
       { status: 200, body: { check_runs: [mine, theirs] } },
       token,
       { status: 200, body: { state: 'success', sha: HEAD, total_count: 0, statuses: [] } },
-      token,
-      { status: 200, body: { total_count: 0, check_suites: [] } },
     );
     const facts = await createGitHubPullRequestGate(fake.client, OWN_APP).readPullRequest(repo, 3, OWN);
     expect(facts.state).toBe('merged');

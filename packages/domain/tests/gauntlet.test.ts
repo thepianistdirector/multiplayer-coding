@@ -310,6 +310,8 @@ describe('provider check state', () => {
     }
     // A run held for a maintainer's approval, or for something the author must do, has not failed.
     expect(providerCheckState('completed', 'action_required')).toBe('action_required');
+    // `waiting` is GitHub's status for a job held by a deployment protection rule.
+    expect(providerCheckState('waiting', null)).toBe('action_required');
     expect(providerCheckState('completed', null)).toBe('pending');
   });
 });
