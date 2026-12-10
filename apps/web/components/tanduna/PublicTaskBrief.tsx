@@ -234,7 +234,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         <details className={styles.more} data-quest-details="">
           <summary>Quest details</summary>
           <div className={styles.status}>
-            <TaskPublicationStatus publication={publication ?? null} draftLabel={publication?.state !== 'DRAFT'} taskHrefBase={`/projects/${project.slug}/tasks`} />
+            <TaskPublicationStatus publication={publication ?? null} draftLabel={stamp.label !== 'Draft'} taskHrefBase={`/projects/${project.slug}/tasks`} />
           </div>
           <dl className={styles.facts}>
             <Fact label="Quest ID"><code className={styles.mono}>{task.id}</code></Fact>
