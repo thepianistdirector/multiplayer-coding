@@ -8,7 +8,7 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
 - [ ] A2 Dormant features
   - [x] Runners, runs, pull pages, build slots, releases, treasury (#205)
   - [x] Jams (#206)
-  - [ ] Billing and `/pricing` (#207)
+  - [x] Billing and `/pricing` (#207)
   - [ ] Supabase sign-in
   - [ ] Organizations, needs
 - [ ] A3 Conversation features
