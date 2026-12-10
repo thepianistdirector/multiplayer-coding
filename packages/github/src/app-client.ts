@@ -193,6 +193,7 @@ export interface GitHubAppClient {
   /** What one GitHub user may do on a repository; null when GitHub does not know the login. */
   getUserRepositoryPermission(
     installationId: number,
+    repositoryId: number,
     owner: string,
     repository: string,
     username: string,
@@ -634,11 +635,13 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
       return { repository: repository(repositoryResponse.body), license };
     },
 
-    async getUserRepositoryPermission(installationId, owner, repositoryName, username) {
+    async getUserRepositoryPermission(installationId, repositoryId, owner, repositoryName, username) {
       const url = `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}/collaborators/${segment(username, 'GitHub username')}/permission`;
+      // The URL names the repository, and a name can change hands. This token reads that one id only.
+      const installation = await client.createInstallationToken(installationId, [repositoryId]);
       let response: GitHubHttpResponse;
       try {
-        response = await installationRequest(installationId, 'GET', url);
+        response = await send({ method: 'GET', url, token: installation.token });
       } catch (error) {
         if (error instanceof GitHubApiError && error.status === 404) return null;
         throw error;

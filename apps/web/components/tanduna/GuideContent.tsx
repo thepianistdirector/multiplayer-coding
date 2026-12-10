@@ -174,7 +174,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
         title: 'Authorize GitHub and choose the repository',
         body: 'New project starts with the repository. Choose who can see the project, then authorize GitHub so the Tanduna GitHub App can list the repositories you own or administer, and pick one. Only a public repository qualifies for a public project. Tanduna confirms your choice with GitHub before the details open; a choice lasts a short while, and Reload choices lists them again after GitHub returns you or a choice expires.',
         action: { label: 'New project', href: '/app/projects/new' },
-        note: 'Signing in with GitHub alone lists nothing; the App authorization does. Repositories owned by organizations or shared with you are not offered.',
+        note: 'Signing in with GitHub alone lists nothing; the App authorization does. Repositories where you can only read or push are not offered.',
       },
       {
         title: 'Fill in the details',

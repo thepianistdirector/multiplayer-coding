@@ -33,14 +33,14 @@ export async function requireRepositoryAdmin(
   appClient: GitHubAppClient,
   installationId: number,
   identity: SourceControlIdentityRecord | null,
-  repository: { name: string; owner: { id: number; nodeId: string; login: string } },
+  repository: { id: number; name: string; owner: { id: number; nodeId: string; login: string } },
 ): Promise<string> {
   if (identity) {
     const owns = isPersonallyOwnedRepository(repository, identity.providerUserId)
       && repository.owner.nodeId === identity.providerNodeId;
     if (owns) return identity.providerUserId;
     const access = await appClient.getUserRepositoryPermission(
-      installationId, repository.owner.login, repository.name, identity.login,
+      installationId, repository.id, repository.owner.login, repository.name, identity.login,
     );
     if (access?.permission === 'admin' && String(access.userId) === identity.providerUserId) {
       return identity.providerUserId;
