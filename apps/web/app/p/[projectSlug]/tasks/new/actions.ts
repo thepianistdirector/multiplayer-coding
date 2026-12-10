@@ -34,7 +34,7 @@ export async function createQuestAction(_previous: TaskCreateState, formData: Fo
   }
   await saveApp(app);
   revalidatePath(`/p/${project.slug}/tasks`);
-  revalidatePath(`/p/${project.slug}`);
+  revalidatePath(`/projects/${project.slug}`);
   if (publish) {
     clearPublicReadCache();
     revalidatePath('/quests');

@@ -34,9 +34,11 @@ const nextConfig: NextConfig = {
   // Chat and polls are gone; their old links (bookmarks, saved notifications) still land somewhere.
   async redirects() {
     return [
+      // A project has one front page.
+      { source: '/p/:projectSlug', destination: '/projects/:projectSlug', permanent: false },
       ...['channels', 'threads'].map((section) => ({
         source: `/p/:projectSlug/${section}/:id`,
-        destination: '/p/:projectSlug',
+        destination: '/projects/:projectSlug',
         permanent: false,
       })),
       {

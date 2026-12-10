@@ -55,7 +55,7 @@ export default async function SupersedeTaskPage({
     <>
       <Bar
         crumbs={[
-          { label: project.name, href: `/p/${project.slug}` },
+          { label: project.name, href: `/projects/${project.slug}` },
           { label: task.title, href },
           { label: 'Mark superseded' },
         ]}

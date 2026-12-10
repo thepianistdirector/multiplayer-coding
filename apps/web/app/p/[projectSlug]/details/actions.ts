@@ -7,7 +7,7 @@ import { getApp, saveApp } from '../../../../lib/app-instance';
 import { saveProjectCategory, type ProjectCategoryState } from '../../../../lib/project-category-form';
 import { saveProjectDetails, type ProjectDetailsState } from '../../../../lib/project-details-form';
 
-const affected = (slug: string) => [`/p/${slug}`, `/p/${slug}/details`, `/projects/${slug}`, `/projects`, `/quests`, `/`];
+const affected = (slug: string) => [`/projects/${slug}/settings`, `/p/${slug}/details`, `/projects/${slug}`, `/projects`, `/quests`, `/`];
 
 /** Saves a project's name and tagline (#158) and returns to the page with the committed values. */
 export async function saveProjectDetailsAction(_previous: ProjectDetailsState, data: FormData): Promise<ProjectDetailsState> {

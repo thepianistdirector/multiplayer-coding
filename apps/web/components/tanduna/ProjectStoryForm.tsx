@@ -469,7 +469,7 @@ export function ProjectStoryForm({
           >
             {pending && intent === 'save' ? 'Saving…' : 'Save story'}
           </button>
-          <Link className="td-btn td-btn-ghost !min-h-[44px]" href={`/p/${slug}`}>
+          <Link className="td-btn td-btn-ghost !min-h-[44px]" href={`/projects/${slug}/settings`}>
             Cancel
           </Link>
         </div>

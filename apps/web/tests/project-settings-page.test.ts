@@ -54,6 +54,7 @@ describe('project settings', () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it('shows a maintainer what they can change: repository, quest rule and the project page', async () => {
@@ -86,6 +87,7 @@ describe('project settings', () => {
   });
 
   it('says how the trip to GitHub ended', async () => {
+    vi.stubEnv('GITHUB_CONNECTION_MODE', 'live');
     expect(await html('cancelled')).toContain('Authorization cancelled.');
   });
 

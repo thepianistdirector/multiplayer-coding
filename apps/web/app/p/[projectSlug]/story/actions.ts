@@ -19,7 +19,7 @@ export async function updateStoryAction(
     persist: () => saveApp(app),
     revalidate: (slug) => {
       revalidatePath(`/p/${slug}/story`);
-      revalidatePath(`/p/${slug}`);
+      revalidatePath(`/projects/${slug}/settings`);
       revalidatePath(`/projects/${slug}`);
       revalidatePath('/projects');
       revalidatePath('/');

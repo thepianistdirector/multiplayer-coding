@@ -60,7 +60,7 @@ export function ProjectDetailsForm({
         <p className="td-hint !mt-0">The address (/projects/{slug}) stays the same.</p>
         <div className="flex flex-wrap items-center gap-3">
           <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
-          <Link className="td-btn td-btn-ghost" href={`/p/${slug}`}>Cancel</Link>
+          <Link className="td-btn td-btn-ghost" href={`/projects/${slug}/settings`}>Cancel</Link>
         </div>
       </fieldset>
     </form>

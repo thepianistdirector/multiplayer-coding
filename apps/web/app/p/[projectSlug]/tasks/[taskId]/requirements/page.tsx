@@ -32,7 +32,7 @@ export default async function TaskRequirementsPage({
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(projectSlug, taskId, user.id));
   const taskPath = `/p/${project.slug}/tasks/${task.id}`;
   const crumbs = [
-    { label: project.name, href: `/p/${project.slug}` },
+    { label: project.name, href: `/projects/${project.slug}` },
     { label: 'Quests', href: `/p/${project.slug}/tasks` },
     { label: task.title, href: taskPath },
     { label: 'Planning requirements' },

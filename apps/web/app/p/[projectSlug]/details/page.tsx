@@ -27,7 +27,7 @@ export default async function ProjectDetailsPage({
   if (!(await app.canEditProjectIdentity(user.id, project.slug))) notFound();
   return (
     <>
-      <Bar crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Name and category' }]} />
+      <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Name and category' }]} />
       <main className="td-content td-content-narrow">
         <ContentTitle title="Name and category" sub="How the project reads in Explore, on the quest board and on its page." />
         {notice === 'details-saved' ? (

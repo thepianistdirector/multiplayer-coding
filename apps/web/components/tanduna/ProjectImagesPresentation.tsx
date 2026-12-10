@@ -38,7 +38,7 @@ export function ProjectImagesPresentation({
   creationRecovered = false,
   creationDraftKey,
 }: ProjectImagesPresentationProps) {
-  const projectHref = `/p/${project.slug}`;
+  const projectHref = `/projects/${project.slug}`;
   const back = (
     <Link href={projectHref} className="td-btn td-btn-ghost td-btn-sm">
       Back to project
