@@ -20,6 +20,7 @@ import type { UpdateProjectIdentityInput } from '../project-identity.js';
 import type { UpdateProjectCategoryInput } from '../project-category.js';
 import type { UpdateProjectCampaignContentInput } from '../project-campaign-write.js';
 import * as taskListPage from './task-list-page.js';
+import type { PublicQuestQuery } from '../public-quests.js';
 import type { TaskPageRequest } from '../task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
 import { closeQuest, supersedeLegacyTask } from './task-supersession.js';
@@ -521,6 +522,10 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   listPublicQuests() {
     return taskListPage.listPublicQuests(this.ctx());
+  }
+
+  searchPublicQuests(query: PublicQuestQuery) {
+    return taskListPage.searchPublicQuests(this.ctx(), query);
   }
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return governance.listProjectTasks(this.ctx(), projectSlug, viewerId);
