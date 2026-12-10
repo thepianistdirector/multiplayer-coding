@@ -1,8 +1,8 @@
-import { createHash, createHmac } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createGitHubAdapter } from '@multiplayer/github';
 import { defaultAdapters } from '../../src/app.js';
-import { withService } from '../../src/pg/client.js';
+import { withActor, withService } from '../../src/pg/client.js';
 import { enqueueUserNotification } from '../../src/pg/economy.js';
 import { PgApp } from '../../src/pg/app.js';
 import { drainOutbox, processOutboxJob } from '../../src/pg/outbox.js';
@@ -17,10 +17,6 @@ import {
 
 function signGitHub(secret: string, body: string): string {
   return `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
-}
-
-function sha256(body: string): string {
-  return createHash('sha256').update(body).digest('hex');
 }
 
 function webhookApp(harness: PgHarness): PgApp {
@@ -62,6 +58,15 @@ describe.skipIf(!PG_ENABLED)('economy pg', () => {
       `SELECT id FROM webhook_deliveries WHERE source = 'github'`,
     );
     expect(rows.rowCount).toBe(1);
+    // Only the server's trusted role may record a delivery; the request role cannot.
+    await expect(
+      withActor(harness.app.pool, null, (tx) =>
+        tx.query(`INSERT INTO webhook_deliveries (id, source, received_at) VALUES ($1, 'github', $2)`, [
+          'del_forged',
+          Date.now(),
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
     await expect(app.applyGitHubWebhook(sig, 'pull_request', body, '')).rejects.toMatchObject({
       code: 'INVALID_INPUT',
     });
