@@ -27,6 +27,23 @@ function isStaleError(error: unknown): boolean {
   return isDomainError(error) && (error.code === 'INVALID_STATE' || error.code === 'INVALID_INPUT');
 }
 
+export async function publishAction(formData: FormData): Promise<void> {
+  const user = await requireActor();
+  const app = await getApp();
+  const slug = String(formData.get('slug'));
+  const taskId = String(formData.get('taskId'));
+  try {
+    await loadOrNotFound(() => app.publishQuest(user.id, taskId));
+  } catch (error) {
+    if (!isStaleError(error)) throw error;
+    redirect(`${taskPath(slug, taskId)}?notice=changed`);
+  }
+  await saveApp(app);
+  refreshTask(slug, taskId);
+  revalidatePath('/quests');
+  redirect(`${taskPath(slug, taskId)}?notice=published`);
+}
+
 export async function claimAction(
   _state: TaskActionState,
   formData: FormData,

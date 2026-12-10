@@ -16,7 +16,8 @@ import { PlainMarkdown } from '../../../../../components/tanduna/PlainMarkdown';
 import type { SavedTask } from '../../../../../components/tanduna/PublicTaskBrief';
 import briefStyles from '../../../../../components/tanduna/PublicTaskBrief.module.css';
 import { TaskClaimForm, TaskModelForm } from '../../../../../components/tanduna/TaskForms';
-import { claimAction, releaseAction, modelRequirementAction } from './actions';
+import { claimAction, releaseAction, modelRequirementAction, publishAction } from './actions';
+import { SubmitButton } from '../../../../../components/tanduna/SubmitButton';
 import { TaskPublicationWorkspace } from '../../../../../components/tanduna/TaskPublicationWorkspace';
 import { loadTaskPrerequisites } from '../../../../../lib/task-prerequisites';
 import { TaskPublicationStatus } from '../../../../../components/tanduna/TaskPublicationStatus';
@@ -98,6 +99,7 @@ function Fact({ label, children, empty = false }: { label: string; children: Rea
 }
 
 const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: ReactNode }> = {
+  published: { tone: 'success', text: <><b>Published.</b> It is on the quest board for anyone to claim.</> },
   claimed: { tone: 'success', text: <><b>You took this quest.</b> Others see it as taken until you release it.</> },
   released: { tone: 'accent', text: <><b>Released.</b> The quest is open again.</> },
   taken: { tone: 'danger', text: <><b>Someone else took it first.</b> The page shows who.</> },
@@ -229,7 +231,7 @@ export default async function TaskPage({
               ) : null}
             </>
           }
-          sub={task.supersession ? (task.supersession.kind === 'closed' ? 'Closed. Unavailable to claim.' : 'Superseded. Unavailable to claim.') : taskSummary.publication?.state === 'DRAFT' ? 'Draft. Submit the plan for review to publish it.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted for review.' : stateLine(task)}
+          sub={task.supersession ? (task.supersession.kind === 'closed' ? 'Closed. Unavailable to claim.' : 'Superseded. Unavailable to claim.') : taskSummary.publication?.state === 'DRAFT' ? 'Draft. Only maintainers can see it until you publish it.' : taskSummary.publication?.state === 'SUBMITTED' ? 'Submitted for review.' : stateLine(task)}
         />
 
         <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
@@ -238,6 +240,13 @@ export default async function TaskPage({
         <div className="td-split mt-6">
           <div>
             {canMaintain && !task.supersession ? <Group id="publication-title" title="Quest publication" flush>
+              {taskSummary.publication?.state === 'DRAFT' ? (
+                <form action={publishAction} className="mb-4">
+                  <input type="hidden" name="slug" value={project.slug} />
+                  <input type="hidden" name="taskId" value={task.id} />
+                  <SubmitButton pendingLabel="Publishing…">Publish quest</SubmitButton>
+                </form>
+              ) : null}
               <TaskPublicationWorkspace key={`${task.id}:${publication?.id ?? 'draft'}`} initialTaskId={task.id} tasks={[]} prepareBase={`/p/${projectSlug}/proposals`} initialTaskEligible={taskSummary.publication?.state === 'DRAFT' && taskSummary.claim === null} polls={publicationPolls} initialPublication={publication} reviewAvailable={reviewMode === 'manual'} reviewMode={reviewMode} actions={{ submit: submitTaskPublicationAction.bind(null, projectSlug), review: reviewTaskPublicationAction.bind(null, projectSlug), get: getTaskPublicationAction.bind(null, projectSlug), withdraw: withdrawTaskPublicationAction.bind(null, projectSlug) }} />
             </Group> : null}
             <Group id="objective-title" title="Objective" flush={!(canMaintain && !task.supersession)}>

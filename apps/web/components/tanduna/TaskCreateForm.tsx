@@ -82,9 +82,10 @@ export function TaskCreateForm({
             <>No repository is connected, so the Gauntlet cannot check pull requests for this quest. Connect one from the project first.</>
           )}
         </p>
-        <p className="td-more !mt-0">Saved as a draft. Submit it for plan review and poll approval before collaborators can claim it.</p>
+        <p className="td-more !mt-0">Publishing puts it on the quest board for anyone to claim. The paths and proof commands are fixed from then on.</p>
         <div className="flex flex-wrap items-center gap-3">
-          <SubmitButton pendingLabel="Saving quest…">Create quest</SubmitButton>
+          <SubmitButton name="intent" value="publish" pendingLabel="Publishing…">Publish quest</SubmitButton>
+          <SubmitButton name="intent" value="draft" pendingLabel="Saving…" className="td-btn">Save draft</SubmitButton>
           <Link href={`/p/${slug}/tasks`} className="td-btn td-btn-ghost">Cancel</Link>
         </div>
       </fieldset>

@@ -1,0 +1,57 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createQuestAction } from '../app/p/[projectSlug]/tasks/new/actions';
+import { TaskCreateForm } from '../components/tanduna/TaskCreateForm';
+
+const app = vi.hoisted(() => ({
+  getPublicProject: vi.fn(),
+  getProjectRepositoryConnection: vi.fn(),
+  createTask: vi.fn(),
+  publishQuest: vi.fn(),
+}));
+vi.mock('../lib/actor', () => ({ requireActor: async () => ({ id: 'usr_maintainer' }) }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => app, saveApp: async () => {} }));
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  redirect: (path: string) => {
+    throw Object.assign(new Error(path), { digest: 'NEXT_REDIRECT' });
+  },
+  notFound: () => {
+    throw new Error('NOT_FOUND');
+  },
+}));
+
+function form(intent: string) {
+  const data = new FormData();
+  const values = { slug: 'atlas', title: 'Add export', goal: 'Export works.', body: 'Add it.', acceptanceCriteria: 'It exports', intent };
+  for (const [name, value] of Object.entries(values)) data.set(name, value);
+  return data;
+}
+
+describe('creating a quest', () => {
+  beforeEach(() => {
+    Object.values(app).forEach((mock) => mock.mockReset());
+    app.getPublicProject.mockResolvedValue({ id: 'prj_atlas', slug: 'atlas' });
+    app.getProjectRepositoryConnection.mockResolvedValue(null);
+    app.createTask.mockResolvedValue({ id: 'tsk_new' });
+  });
+
+  it('publishes it in the same step', async () => {
+    await expect(createQuestAction({ status: 'idle' }, form('publish'))).rejects.toThrow('/p/atlas/tasks/tsk_new?notice=published');
+    expect(app.publishQuest).toHaveBeenCalledWith('usr_maintainer', 'tsk_new');
+  });
+
+  it('keeps it a draft when saved as a draft', async () => {
+    await expect(createQuestAction({ status: 'idle' }, form('draft'))).rejects.toThrow('/p/atlas/tasks/tsk_new');
+    expect(app.publishQuest).not.toHaveBeenCalled();
+  });
+
+  it('offers Publish first, then Save draft, with no mention of polls or review', () => {
+    const html = renderToStaticMarkup(createElement(TaskCreateForm, { action: createQuestAction, slug: 'atlas', repository: 'acme/atlas' }));
+    expect(html).toMatch(/<button[^>]*name="intent"[^>]*value="publish"[^>]*>Publish quest<\/button>/);
+    expect(html).toMatch(/<button[^>]*name="intent"[^>]*value="draft"[^>]*>Save draft<\/button>/);
+    expect(html.indexOf('Publish quest')).toBeLessThan(html.indexOf('Save draft'));
+    expect(html).not.toMatch(/poll|plan review/i);
+  });
+});
