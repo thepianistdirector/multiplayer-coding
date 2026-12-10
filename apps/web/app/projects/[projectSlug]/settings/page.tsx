@@ -68,41 +68,44 @@ export default async function ProjectSettings({
       subnav={<ProjectBar project={project} canManage={canConnect} />}
       footer={false}
     >
-      <main className="td-content td-content-narrow">
-        <ContentTitle title="Settings" sub={`What you can change in ${project.name}.`} />
-        <div className="mt-6 rounded-lg border border-[var(--border-subtle)] p-4">
-          <GitHubRepositoryConnection
-            key={project.slug}
-            projectSlug={project.slug}
-            initialConnection={publicRepositoryConnection(connection)}
-            canConnect={canConnect}
-            enabled={process.env.GITHUB_CONNECTION_MODE === 'live'}
-            {...(github ? { callbackStatus: github } : {})}
-          />
+      {/* Same left edge as the project bar above it. */}
+      <main className="td-wrap pt-8 pb-16">
+        <div className="max-w-[720px]">
+          <ContentTitle title="Settings" sub={`What you can change in ${project.name}.`} />
+          <div className="mt-6 rounded-lg border border-[var(--border-subtle)] p-4">
+            <GitHubRepositoryConnection
+              key={project.slug}
+              projectSlug={project.slug}
+              initialConnection={publicRepositoryConnection(connection)}
+              canConnect={canConnect}
+              enabled={process.env.GITHUB_CONNECTION_MODE === 'live'}
+              {...(github ? { callbackStatus: github } : {})}
+            />
+          </div>
+          {questRule?.canChange ? (
+            <QuestRuleSetting
+              projectSlug={project.slug}
+              requireQuest={questRule.requireQuest}
+              action={setQuestRuleAction}
+            />
+          ) : null}
+          {editors.length > 0 ? (
+            <Group id="project-page-title" title="Project page">
+              <ul className="td-list">
+                {editors.map((editor) => (
+                  <li key={editor.href} className="td-row">
+                    <div className="td-row-main">
+                      <Link href={editor.href} className="td-row-title">
+                        {editor.label}
+                      </Link>
+                      <span className="td-row-sub">{editor.hint}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Group>
+          ) : null}
         </div>
-        {questRule?.canChange ? (
-          <QuestRuleSetting
-            projectSlug={project.slug}
-            requireQuest={questRule.requireQuest}
-            action={setQuestRuleAction}
-          />
-        ) : null}
-        {editors.length > 0 ? (
-          <Group id="project-page-title" title="Project page">
-            <ul className="td-list">
-              {editors.map((editor) => (
-                <li key={editor.href} className="td-row">
-                  <div className="td-row-main">
-                    <Link href={editor.href} className="td-row-title">
-                      {editor.label}
-                    </Link>
-                    <span className="td-row-sub">{editor.hint}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Group>
-        ) : null}
       </main>
     </SiteFrame>
   );
