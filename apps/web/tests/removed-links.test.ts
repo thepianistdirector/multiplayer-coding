@@ -2,13 +2,15 @@ import { expect, it } from 'vitest';
 import nextConfig from '../next.config';
 
 // Saved notifications and bookmarks still point at pages that were deleted (#203).
-it('sends old chat, poll, project home and settings, members, quest, guide, My quests and Explore links to a page that exists', async () => {
+it('sends old chat, poll, roadmap, project home and settings, members, quest, guide, My quests and Explore links to a page that exists', async () => {
   const redirects = await nextConfig.redirects!();
   expect(redirects).toEqual([
     { source: '/p/:projectSlug', destination: '/projects/:projectSlug', permanent: false },
     { source: '/p/:projectSlug/channels/:id', destination: '/projects/:projectSlug', permanent: false },
     { source: '/p/:projectSlug/threads/:id', destination: '/projects/:projectSlug', permanent: false },
-    { source: '/p/:projectSlug/proposals/:path*', destination: '/projects/:projectSlug/roadmap', permanent: false },
+    { source: '/p/:projectSlug/proposals/:path*', destination: '/projects/:projectSlug', permanent: false },
+    // The roadmap is the project page now.
+    { source: '/projects/:projectSlug/roadmap', destination: '/projects/:projectSlug', permanent: false },
     { source: '/p/:projectSlug/tasks/:path*', destination: '/projects/:projectSlug/quests/:path*', permanent: false },
     { source: '/projects/:projectSlug/tasks/:path*', destination: '/projects/:projectSlug/quests/:path*', permanent: false },
     { source: '/p/:projectSlug/members', destination: '/projects/:projectSlug/members', permanent: false },
