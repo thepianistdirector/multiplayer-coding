@@ -10,9 +10,12 @@ import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import { listProjectMembers, type MemberSummary } from '../../../../lib/scoped';
 import { setCoMaintainerAction } from './actions';
+import { projectSectionMetadata } from '../../../../lib/page-title';
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = { title: 'Members' };
+export async function generateMetadata({ params }: { params: Promise<{ projectSlug: string }> }): Promise<Metadata> {
+  return projectSectionMetadata('Members', (await params).projectSlug);
+}
 
 const NOTICE: Record<string, { tone: string; text: string }> = {
   added: { tone: 'success', text: 'Maintainer added. They can publish quests now.' },
