@@ -102,7 +102,7 @@ export async function requireEditableTaskPublication(
     throw planningError(
       'INVALID_STATE',
       'Submitted task content is immutable. Create a new task version and poll.',
-      'taskId',
+      'questId',
       'tanduna.quests.create',
     );
   // Published in one step: no plan behind it, and the database allows only text edits.
