@@ -98,8 +98,8 @@ export function TaskEditForm({ action, slug, taskId, initialValues, textOnly = f
           </fieldset>;
         })}
         {([
-          { field: 'baseSha', label: 'Base commit', hint: 'Optional. The full commit SHA the work starts from (40 or 64 hex characters). Publication review compares it with the plan.', maxLength: 64, mono: true },
-          { field: 'expectedArtifactType', label: 'Deliverable kind', hint: 'Optional. What the quest delivers, for example pull_request. Publication review compares it with the plan.', maxLength: TASK_EDIT_LIMITS.expectedArtifactType, mono: false },
+          { field: 'baseSha', label: 'Base commit', hint: 'Optional. The full commit SHA the work starts from (40 or 64 hex characters).', maxLength: 64, mono: true },
+          { field: 'expectedArtifactType', label: 'Deliverable kind', hint: 'Optional. What the quest delivers, for example pull_request.', maxLength: TASK_EDIT_LIMITS.expectedArtifactType, mono: false },
         ] as const).map(({ field, label, hint, maxLength, mono }) => {
           const id = `task-edit-${field}`;
           const error = errors.find((item) => item.field === field)?.message;

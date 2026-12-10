@@ -17,7 +17,7 @@ import {
 const CHANGED =
   'This quest changed after you opened the form. Your entries are kept. Reload to see the saved quest, then save again.';
 const CLOSED =
-  'Planning requirements can change only on an unclaimed draft quest with no runs. Create a new quest version to change them.';
+  'Planning requirements can change only on an unclaimed draft quest with no runs. Post a new quest to change them.';
 const NOT_CONNECTED =
   "The quest's repository is no longer connected to this project. Set a connected one with tanduna.tasks.update (repositoryId) through MCP, then save again.";
 

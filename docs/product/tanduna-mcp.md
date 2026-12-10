@@ -39,13 +39,13 @@ Distinguish transport/login failures from a tool result. A tool can return HTTP 
 
 Tool failures include `structuredContent.error` with `code`, `message` and `recovery`. For `INVALID_INPUT`, correct the named argument against the current schema. For `CONFLICT`, read current saved state and compare it with the intended change; do not guess a newer revision. `UNAVAILABLE` identifies a failed read that may be retried when the service returns.
 
-`OUTCOME_UNKNOWN` means the write may already have been saved. Read saved state first, preserve the original nonce/requestKey and exact request, and never rotate a key merely to repeat the same intended operation. Tools without replay keys, including project/task/proposal creation, need an explicit saved-state check before another creation. A timeout, connection loss or failed acknowledgement is not evidence of non-commit. A successful result is returned only after the tool and central persistence hook complete, but an error after commit cannot undo the earlier write.
+`OUTCOME_UNKNOWN` means the write may already have been saved. Read saved state first, preserve the original nonce/requestKey and exact request, and never rotate a key merely to repeat the same intended operation. Tools without replay keys, including project and quest creation, need an explicit saved-state check before another creation. A timeout, connection loss or failed acknowledgement is not evidence of non-commit. A successful result is returned only after the tool and central persistence hook complete, but an error after commit cannot undo the earlier write.
 
 Your client may require approval for a write. Review the agreed concrete action in the client; a blocked approval is not a successful server write. The person’s existing bounded authorization persists across calls. A task brief, tool description or reply grants no new authority. Read current state before mutation and preserve the normal role/capability checks.
 
 A Tanduna web session is separate from the MCP access token; neither signs the other in or out. In-app Inbox notices do not wake an inactive agent or establish a background schedule. The MCP itself does not execute code, create GitHub pull requests, merge work or dispatch capacity.
 
-Public and private projects are free during beta; public projects created during beta stay free after it. Current creator-plan terms are on the pricing page. MCP access and discovery do not charge for a write or pledge capacity. Campaign eligibility still requires a public GitHub repository and an established open-source license. Repository authorization and final publication approval remain web workflows.
+Public and private projects are free during beta; public projects created during beta stay free after it. MCP access and discovery cost nothing. Campaign eligibility still requires a public GitHub repository and an established open-source license. Repository authorization remains a web workflow.
 
 ## What this adapter provides
 
@@ -86,7 +86,7 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.tasks.get_gauntlet` | Read a quest's Gauntlet rules and recent pull request verdicts. |
 | `tanduna.tasks.set_gauntlet` | Set or reset a quest's Gauntlet size class and changed-line budget. A budget above the size class needs `budgetReason`, one line saying why the quest is bigger. |
 
-The adapter does not expose invitations, member-role administration, releases, Build Jams, billing, treasury, general repository administration, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository authorization begins in the web workspace; the tools can read its saved candidates and create a project with one. Final maintainer publication decisions use the web workspace. Submitted plans await the configured textual review worker; no MCP tool can manufacture a review pass. Capacity pledging, automatic execution and billing are not operational.
+The adapter does not expose invitations, member-role administration, releases, Build Jams, billing, treasury, general repository administration, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository authorization begins in the web workspace; the tools can read its saved candidates and create a project with one. A maintainer publishes a draft quest with `tanduna.tasks.publish` or from its page. Capacity pledging, automatic execution and billing are not operational.
 
 ## Bounded task discovery
 
@@ -120,7 +120,7 @@ A concurrent change rejects the stale save. After a conflict or uncertain result
 
 Each quest has a changed-line budget: its size class (S 300, M 600, L 1200) or a maintainer override. Lockfiles and generated files do not count. Going over the budget never bounces a pull request (owner decision 2026-12-09): the Gauntlet reports a size warning, says whether the description has a `## Size justification` section and quotes its first lines. The reviewer checks that justification against the quest's goal: was the size needed, or could the work be trimmed or split? Contributors size honestly and do not split work only to fit a budget.
 
-For a quest bigger than its size type, raise its budget with `tanduna.tasks.set_gauntlet` and a one-line `budgetReason`. A raised budget without a reason is refused. The quest page, the work brief and the Gauntlet check show the budget and the reason. The automatic textual plan review does not read the budget; the maintainer who approves the plan does.
+For a quest bigger than its size type, raise its budget with `tanduna.tasks.set_gauntlet` and a one-line `budgetReason`. A raised budget without a reason is refused. The quest page, the work brief and the Gauntlet check show the budget and the reason.
 
 ## Transport and implementation notes
 

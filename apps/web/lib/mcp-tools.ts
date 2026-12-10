@@ -969,7 +969,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.set_gauntlet',
       title: 'Set a quest\'s Gauntlet rules',
-      description: 'Maintainers set the Gauntlet size class for one quest (S 300, M 600 or L 1200 changed lines) and an optional changed-line budget, or pass settings null to reset to the default. A budget above the size class is how plan review accepts a bigger quest: it needs budgetReason, one line saying why. Going over the budget never bounces a pull request; the Gauntlet warns the reviewer and quotes the pull request\'s "## Size justification" section.',
+      description: 'Maintainers set the Gauntlet size class for one quest (S 300, M 600 or L 1200 changed lines) and an optional changed-line budget, or pass settings null to reset to the default. A budget above the size class needs budgetReason, one line saying why. Going over the budget never bounces a pull request; the Gauntlet warns the reviewer and quotes the pull request\'s "## Size justification" section.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         taskId: stringSchema('Task ID.', 300),
