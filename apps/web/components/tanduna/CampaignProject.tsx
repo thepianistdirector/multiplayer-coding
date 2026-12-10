@@ -14,7 +14,7 @@ import { Icon } from './Icon';
 import { InlineMarkdown, PlainMarkdown, markdownBodyText } from './PlainMarkdown';
 import { PlanMeter } from './PlanMeter';
 import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
-import { planProgress } from '../../lib/landing-campaigns';
+import { planProgress } from '../../lib/plan-progress';
 import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { StatusDot, StatusTag, Tag } from './Tag';
 import { mediaPreviewUrl, type ProjectMedia } from '../../lib/project-media-form';

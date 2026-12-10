@@ -1,0 +1,84 @@
+import React, { createElement } from 'react';
+import { renderToReadableStream } from 'react-dom/server.edge';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// The landing goes out at once and fills in what is live with a handful of reads. It used to read
+// every featured project four times over before sending a byte (about 5 s on 2026-12-10).
+const mocks = vi.hoisted(() => ({ searchProjects: vi.fn(), listPublicProjectCards: vi.fn(), getPublicQuestFacets: vi.fn(), searchPublicQuests: vi.fn() }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('next/server', async (importOriginal) => ({ ...(await importOriginal<typeof import('next/server')>()), connection: async () => {} }));
+vi.mock('../lib/actor', () => ({ currentActor: async () => null }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => mocks }));
+
+import LandingPage from '../app/page';
+import { loadLandingData } from '../lib/landing';
+
+const project = (n: number) => ({ id: `p${n}`, slug: `project-${n}`, name: `Project ${n}`, tagline: `Tagline ${n}`, category: '', kind: 'OPEN_SOURCE', licenseSpdx: 'MIT', visibility: 'PUBLIC' });
+const card = (id: string) => ({
+  progress: { project: { id }, progress: { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 0, done: 0 }, originalBaseline: null },
+  cover: null,
+  activity: { kind: 'added', questTitle: `Quest of ${id}`, at: Number(id.slice(1)) * 1000 },
+});
+
+function twentyTwoProjects() {
+  mocks.searchProjects.mockResolvedValue(Array.from({ length: 22 }, (_, n) => project(n)));
+  mocks.listPublicProjectCards.mockImplementation(async (ids: string[]) => ids.map(card));
+  mocks.getPublicQuestFacets.mockResolvedValue({ open: 640, categories: [] });
+  mocks.searchPublicQuests.mockResolvedValue({ total: 600, quests: [{ project: { slug: 'project-3', name: 'Project 3', category: '' }, task: { id: 't1', title: 'Fix the parser' }, sizeClass: null }] });
+}
+
+async function wholePage(): Promise<string> {
+  const stream = await renderToReadableStream(await LandingPage());
+  await stream.allReady;
+  return (await new Response(stream).text()).replace(/<!-- -->/g, '');
+}
+
+beforeAll(() => vi.stubGlobal('React', React));
+beforeEach(() => {
+  for (const read of Object.values(mocks)) read.mockReset();
+});
+
+describe('landing data', () => {
+  it('reads the same few things however many projects there are, and keeps the six that moved last', async () => {
+    twentyTwoProjects();
+    const data = await loadLandingData(mocks as never);
+    expect(data.projects.map((entry) => entry.project.slug)).toEqual([21, 20, 19, 18, 17, 16].map((n) => `project-${n}`));
+    expect(data).toMatchObject({ total: 22, openQuests: 640, quest: { title: 'Fix the parser', project: 'Project 3', href: '/projects/project-3/tasks/t1' } });
+    expect(mocks.searchPublicQuests).toHaveBeenCalledWith({ q: '', available: true, limit: 1, offset: 0 });
+    for (const read of Object.values(mocks)) expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('landing page', () => {
+  it('sends the page before the database answers', async () => {
+    for (const read of Object.values(mocks)) read.mockReturnValue(new Promise(() => {}));
+    const gaveUp = new AbortController();
+    const stream = await renderToReadableStream(await LandingPage(), { signal: gaveUp.signal, onError: () => {} });
+    gaveUp.abort();
+    const html = await new Response(stream).text();
+    expect(html).toContain('AI slop is killing open source.');
+    expect(html).toContain('aria-busy="true"');
+  });
+
+  it('then shows a quest to take, the counts and what moved', async () => {
+    twentyTwoProjects();
+    const html = await wholePage();
+    expect(html).toMatch(/Open now<\/span><a[^>]*href="\/projects\/project-3\/tasks\/t1"/);
+    expect(html).toContain('22 public projects');
+    expect(html).toContain('640 open quests');
+    expect(html).toContain('Quest of p21');
+    expect(html).not.toContain('Tagline 15');
+    expect(html).toMatch(/<a[^>]*href="\/explore"[^>]*>All 22 projects/);
+  });
+
+  it('offers the first seat, with no counts, while no project is public', async () => {
+    mocks.searchProjects.mockResolvedValue([]);
+    mocks.getPublicQuestFacets.mockResolvedValue({ open: 0, categories: [] });
+    mocks.searchPublicQuests.mockResolvedValue({ total: 0, quests: [] });
+    const html = await wholePage();
+    expect(html).toContain('The first roadmaps are on their way');
+    expect(html).toContain('This spot is for the first public roadmap.');
+    expect(html).not.toContain('Open now');
+    expect(html).not.toMatch(/\d+ public projects?/);
+  });
+});

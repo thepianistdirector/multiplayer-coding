@@ -1,25 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AgentSetupButton } from './AgentSetupButton';
-import { ProjectScene, projectArt } from './DiscoveryCampaigns';
-import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { SiteFrame, type Viewer } from './Frame';
-import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
-import { PlanMeter } from './PlanMeter';
-import { InlineMarkdown } from './PlainMarkdown';
 import { Tag } from './Tag';
-import { plural } from './labels';
-import type { LandingCampaign, LandingState } from '../../lib/landing-campaigns';
-import type { ProjectMedia } from '../../lib/project-media-form';
 import styles from './Landing.module.css';
-
-/** The saved cover for a campaign (its first saved image), or null when it has none. */
-function savedCover(campaign: LandingCampaign): ProjectMedia | null {
-  return campaign.cover ?? null;
-}
 
 const REPOSITORY_URL = 'https://github.com/thepianistdirector/multiplayer-coding';
 
@@ -34,21 +21,16 @@ const REPOSITORY_URL = 'https://github.com/thepianistdirector/multiplayer-coding
  */
 export function LandingPresentation({
   viewer,
-  campaigns,
-  state,
-  totals,
-  unavailable = false,
+  quest,
+  facts,
+  projects,
 }: {
   viewer: Viewer;
-  campaigns: LandingCampaign[];
-  state: LandingState;
-  /** Site-wide public counts, not only the featured projects. */
-  totals: { projects: number; quests: string | null };
-  /** Live project data could not be read; say so instead of showing an empty site. */
-  unavailable?: boolean;
+  /** The live parts, from LandingLive: a quest to take, the site counts and the projects section. */
+  quest?: ReactNode;
+  facts?: ReactNode;
+  projects?: ReactNode;
 }) {
-  const [lead, ...rest] = campaigns;
-  const liveQuest = lead?.nextTasks[0] ?? null;
   return (
     <SiteFrame viewer={viewer}>
       <main className={styles.page}>
@@ -78,15 +60,7 @@ export function LandingPresentation({
               </div>
             </div>
             <HeroTicket />
-            {lead && liveQuest ? (
-              <p className={styles.liveQuest}>
-                <span className={styles.liveLabel}>{state === 'example' ? 'Example quest' : 'Featured quest'}</span>
-                <Link href={liveQuest.href} className={styles.liveLink}>
-                  {liveQuest.title}
-                </Link>
-                <span className={styles.liveProject}>in {lead.name}</span>
-              </p>
-            ) : null}
+            {quest}
             <ul className={styles.promises} aria-label="What Tanduna promises">
               <li>
                 <b>Free</b>
@@ -101,12 +75,7 @@ export function LandingPresentation({
                 <span>on every quest pull request, before a maintainer spends a minute on it.</span>
               </li>
             </ul>
-            {totals.projects > 0 ? (
-              <p className={styles.heroFacts}>
-                <span>{plural(totals.projects, 'public project')}</span>
-                {totals.quests ? <span>{totals.quests}</span> : null}
-              </p>
-            ) : null}
+            {facts}
           </div>
         </section>
 
@@ -144,36 +113,7 @@ export function LandingPresentation({
 
         <AudienceSwitch />
 
-        <section className={styles.projects} aria-labelledby="projects-title">
-          <div className="td-wrap">
-            <div className={styles.sectionHead}>
-              <p className={styles.eyebrow}>Projects</p>
-              <h2 id="projects-title" className={styles.h2}>
-                {unavailable ? 'Projects are offline for a moment' : lead ? (state === 'example' ? 'What a project looks like' : 'Roadmaps getting ready') : totals.projects > 0 ? 'Roadmaps on Tanduna' : 'The first roadmaps are on their way'}
-              </h2>
-              {lead && state === 'example' ? <p className={styles.sectionLede}>Example projects, so you can see the shape of a campaign before real ones open.</p> : null}
-            </div>
-            {unavailable ? <OfflineProjects /> : lead ? <FeaturedCampaign campaign={lead} /> : <EmptyProjects signedIn={viewer !== null} first={totals.projects === 0} />}
-            {rest.length > 0 ? (
-              <>
-                <div className={styles.gridHead}>
-                  <h3 id="campaigns-title" className={styles.h3}>
-                    {state === 'example' ? 'More examples' : 'More projects'}
-                  </h3>
-                  <Link href="/explore" className={styles.textLink}>
-                    All projects
-                    <Icon name="arrow-right" size={12} />
-                  </Link>
-                </div>
-                <ul className={styles.cards}>
-                  {rest.map((campaign) => (
-                    <CampaignCard key={campaign.slug} campaign={campaign} />
-                  ))}
-                </ul>
-              </>
-            ) : null}
-          </div>
-        </section>
+        {projects}
 
         <section id="how" className={styles.agent} aria-labelledby="how-title">
           <div className="td-wrap">
@@ -381,106 +321,6 @@ function PassportStamp({ label, mark, tone }: { label: string; mark: string; ton
   );
 }
 
-/** The projects section while no public project is featured: an empty ticket that invites the first (or next) roadmap. */
-/** Shown when live project data cannot be read: no counts, no invented projects. */
-function OfflineProjects() {
-  return (
-    <div className={styles.emptyTicket} role="status">
-      <div className={styles.emptyBody}>
-        <p className={styles.ticketNo}>
-          <span>Offline</span>
-        </p>
-        <p className={styles.emptyTitle}>Live projects are not loading right now.</p>
-        <p className={styles.cardText}>Quests and project pages come back as soon as our database answers again.</p>
-        <div className={styles.actions}>
-          <Link href="/how-it-works" className={`${styles.btn} ${styles.btnInk}`}>
-            How it works
-          </Link>
-          <Link href="/guide" className={`${styles.btn} ${styles.btnOutline}`}>
-            Read the guide
-          </Link>
-        </div>
-      </div>
-      <div className={styles.emptyStub} aria-hidden="true">
-        <span className={`${styles.stamp} ${styles.stampCobalt}`}>Delayed</span>
-      </div>
-    </div>
-  );
-}
-
-function EmptyProjects({ signedIn, first }: { signedIn: boolean; first: boolean }) {
-  return (
-    <div className={styles.emptyTicket}>
-      <div className={styles.emptyBody}>
-        <p className={styles.ticketNo}>
-          <span>{first ? 'Seat 001' : 'Open seat'}</span>
-        </p>
-        <p className={styles.emptyTitle}>{first ? 'This spot is for the first public roadmap.' : 'Your roadmap could be next.'}</p>
-        <p className={styles.cardText}>Connect a public GitHub repository you own or administer, write a few quests, and contributors’ agents can start on them.</p>
-        <div className={styles.actions}>
-          <Link href={signedIn ? '/app/projects/new' : '/start'} className={`${styles.btn} ${styles.btnInk}`}>
-            {signedIn ? 'New project' : 'Publish your roadmap'}
-          </Link>
-          <Link href="/explore" className={`${styles.btn} ${styles.btnOutline}`}>
-            Explore projects
-          </Link>
-        </div>
-      </div>
-      <div className={styles.emptyStub} aria-hidden="true">
-        <span className={`${styles.stamp} ${styles.stampCobalt}`}>Open</span>
-      </div>
-    </div>
-  );
-}
-
-/*
- * Rendered widths of a reference cover on the landing, derived from
- * Landing.module.css and the shared `.td-wrap` container: content =
- * min(1344px, 100vw) − 64px (−40px below 768px). The lead and every card have a
- * 1px border each side, so the picture is 2px narrower than its box.
- *
- * Lead: above 900px the grid is minmax(0, 7fr) minmax(360px, 5fr); the 360px
- * minimum binds below 930px, where the cover is (content − 2px) − 360px, and
- * above that it is 7/12 of (content − 2px). The cover also loses a 1px right
- * border there. Below 900px it spans the full content width.
- * Cards: 3 columns with 16px gaps from 1024px, 2 from 640px, 1 below.
- * Constants round so a width is never understated.
- */
-const LEAD_COVER_SIZES =
-  '(min-width: 1344px) 744.5px, (min-width: 930px) calc(58.334vw - 39.5px), (min-width: 900px) calc(100vw - 427px), (min-width: 768px) calc(100vw - 66px), calc(100vw - 42px)';
-const CARD_COVER_SIZES =
-  '(min-width: 1344px) 414px, (min-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), (min-width: 640px) calc(50vw - 30px), calc(100vw - 42px)';
-
-/**
- * The cover for a campaign: the saved cover when the maintainers chose one, else
- * the reference picture when one exists, else the decorative scene. A saved cover
- * that cannot be served falls back to that same earlier art with a short status,
- * through DiscoveryProjectCover's existing failure and pre-hydration handling.
- */
-function Cover({ campaign, priority = false, sizes }: { campaign: LandingCampaign; priority?: boolean; sizes: string }) {
-  const cover = generatedCover(campaign.slug);
-  const art = cover ? (
-    <GeneratedCover cover={cover} priority={priority} sizes={sizes} />
-  ) : (
-    <ProjectScene {...projectArt({ slug: campaign.slug, name: campaign.name, category: campaign.category, tagline: campaign.tagline })} />
-  );
-  const media = savedCover(campaign);
-  // Keyed by media id so a cover that failed earlier is tried afresh when a different one arrives.
-  if (media) return <DiscoveryProjectCover key={media.id} media={media} priority={priority} showCaption fallback={art} />;
-  return art;
-}
-
-/**
- * The cover link is decorative when it only repeats the generated or scene art,
- * and it is never a tab stop; the title link is the keyboard route. When the
- * maintainers chose a cover, its alt text, caption, reference label and any
- * unavailable status are their words, so the link stays in the reading order
- * for assistive technology while still not being a tab stop.
- */
-function coverLinkA11y(media: ProjectMedia | null): { 'aria-hidden'?: 'true'; tabIndex: -1 } {
-  return media ? { tabIndex: -1 } : { 'aria-hidden': 'true', tabIndex: -1 };
-}
-
 /**
  * The route every contribution takes. `live` says whether the product does this today;
  * `more` is what the station opens to (three sentences at most).
@@ -674,77 +514,5 @@ function MaintainerQueue() {
         bounced before reaching you, each with its reason on GitHub.
       </p>
     </figure>
-  );
-}
-
-function StateTag({ state }: { state: LandingState }) {
-  return state === 'preparing' ? <Tag tone="warning">In preparation</Tag> : <Tag tone="muted">Example</Tag>;
-}
-
-/** The lead campaign at full width: cover, identity, plan meter and planned tasks. */
-function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
-  return (
-    <article className={styles.lead}>
-      <Link href={campaign.href} className={styles.leadCover} {...coverLinkA11y(savedCover(campaign))}>
-        <Cover campaign={campaign} priority sizes={LEAD_COVER_SIZES} />
-      </Link>
-      <div className={styles.leadBody}>
-        <p className={styles.leadEyebrow}>
-          <StateTag state={campaign.state} />
-          {campaign.owner ? <span>by {campaign.owner}</span> : null}
-        </p>
-        <h3 id="featured-title" className={styles.leadName}>
-          <Link href={campaign.href}>{campaign.name}</Link>
-        </h3>
-        <p className={styles.leadTagline}>{campaign.tagline}</p>
-        {campaign.excerpt ? (
-          <p className={styles.leadExcerpt}>
-            <InlineMarkdown text={campaign.excerpt} />
-          </p>
-        ) : null}
-        <PlanMeter plan={campaign.plan} size="lg" originalTotal={campaign.originalTaskCount ?? null} />
-        <dl className={styles.facts}>
-          <div>
-            <dt>Contributors</dt>
-            <dd>{campaign.members}</dd>
-          </div>
-          <div>
-            <dt>Open quests</dt>
-            <dd>{campaign.plan.open + campaign.plan.active}</dd>
-          </div>
-        </dl>
-        <div className={styles.leadActions}>
-          <Link href={campaign.href} className={`${styles.btn} ${styles.btnInk}`}>
-            View campaign
-          </Link>
-          {campaign.plan.open + campaign.plan.active > 0 ? (
-            <Link href={campaign.tasksHref} className={`${styles.btn} ${styles.btnOutline}`}>
-              Take a quest
-            </Link>
-          ) : null}
-        </div>
-      </div>
-    </article>
-  );
-}
-
-/** One campaign in the grid: cover, identity, plan meter and the facts a supporter scans first. */
-function CampaignCard({ campaign }: { campaign: LandingCampaign }) {
-  return (
-    <li className={styles.card}>
-      <Link href={campaign.href} className={styles.cardCover} {...coverLinkA11y(savedCover(campaign))}>
-        <Cover campaign={campaign} sizes={CARD_COVER_SIZES} />
-      </Link>
-      <div className={styles.cardBody}>
-        <h4 className={styles.cardName}>
-          <Link href={campaign.href}>{campaign.name}</Link>
-        </h4>
-        <p className={styles.cardTagline}>{campaign.tagline}</p>
-        <PlanMeter plan={campaign.plan} size="sm" originalTotal={campaign.originalTaskCount ?? null} />
-        <p className={styles.cardFacts}>
-          <span>{plural(campaign.members, 'contributor')}</span>
-        </p>
-      </div>
-    </li>
   );
 }

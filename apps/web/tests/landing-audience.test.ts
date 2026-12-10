@@ -20,13 +20,7 @@ beforeEach(async () => {
   root = createRoot(container);
   await act(async () => {
     root.render(
-      createElement(LandingPresentation, {
-        viewer: null,
-        campaigns: [],
-        state: 'example',
-        presentation: null,
-        totals: { projects: 0, quests: null },
-      }),
+      createElement(LandingPresentation, { viewer: null }),
     );
   });
 });

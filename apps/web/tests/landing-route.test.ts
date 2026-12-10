@@ -13,15 +13,7 @@ import { LandingPresentation } from '../components/tanduna/LandingPresentation';
  */
 
 function landing(): string {
-  return renderToStaticMarkup(
-    createElement(LandingPresentation, {
-      viewer: null,
-      campaigns: [],
-      state: 'example',
-      presentation: null,
-      totals: { projects: 0, quests: null },
-    }),
-  );
+  return renderToStaticMarkup(createElement(LandingPresentation, { viewer: null }));
 }
 
 function stations(): Map<string, string> {
@@ -70,67 +62,14 @@ describe('landing copy and audiences', () => {
     expect(html).toContain('Bring your own agent.');
   });
 
-  it('labels every illustration as an example and offers the first seat when no project is public', () => {
+  it('labels every illustration as an example', () => {
     const html = landing();
     // Hand-made pictures of quests and verdicts never pass for saved data.
     expect(html).toContain('Example quest');
     expect(html).toContain('Example verdicts');
     expect(html).not.toMatch(/\bpolls?\b|\bvot(e|es|ing)\b/i);
     expect(html).toContain('Setup commands are real; the quest is an example.');
-    expect(html).toContain('This spot is for the first public roadmap.');
-    expect(html).not.toMatch(/\d+ projects?</);
     expect(html).toContain('Example passport');
-  });
-
-  it('does not call the site empty when public projects exist outside the featured list', () => {
-    const html = renderToStaticMarkup(
-      createElement(LandingPresentation, {
-        viewer: null,
-        campaigns: [],
-        state: 'preparing',
-        presentation: null,
-        totals: { projects: 3, quests: '42 open quests' },
-      }),
-    );
-    expect(html).not.toContain('first public roadmap');
-    expect(html).toContain('Your roadmap could be next.');
-    // Site-wide counts show even when no featured project is public.
-    expect(html).toContain('3 public projects');
-    expect(html).toContain('42 open quests');
-  });
-
-  it('names the featured project’s quest by the project’s state, never as open', () => {
-    const render = (state: 'example' | 'preparing') =>
-      renderToStaticMarkup(
-        createElement(LandingPresentation, {
-          viewer: null,
-          campaigns: [
-            {
-              slug: 'demo',
-              name: 'Demo',
-              tagline: 'A demo',
-              owner: null,
-              state,
-              category: 'tools',
-              href: '/projects/demo',
-              tasksHref: '/p/demo/tasks',
-              excerpt: '',
-              plan: { done: 0, active: 1, open: 0, total: 1 },
-              members: 1,
-              releases: 0,
-              openDecisions: 0,
-              nextDecision: null,
-              nextTasks: [{ id: 't1', title: 'Claimed quest', status: 'CLAIMED', href: '/p/demo/tasks/t1' }],
-            },
-          ],
-          state,
-          presentation: null,
-          totals: { projects: 1, quests: '1 open quest' },
-        }),
-      );
-    for (const state of ['example', 'preparing'] as const) expect(render(state)).not.toContain('Open now');
-    expect(render('example')).toMatch(/Example quest<\/span><a[^>]*href="\/p\/demo\/tasks\/t1"/);
-    expect(render('preparing')).toMatch(/Featured quest<\/span><a[^>]*href="\/p\/demo\/tasks\/t1"/);
   });
 
   it('lets a visitor pick contributor or maintainer benefits, contributors first', () => {

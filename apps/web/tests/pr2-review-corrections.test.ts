@@ -3,9 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Project, TaskSummary } from '@multiplayer/server';
 import { CampaignProject } from '../components/tanduna/CampaignProject';
-import { LandingPresentation } from '../components/tanduna/LandingPresentation';
 import { PublicProjectPresentation } from '../components/tanduna/PublicProjectPresentation';
-import type { LandingCampaign } from '../lib/landing-campaigns';
 import type { ProjectMedia } from '../lib/project-media-form';
 
 /*
@@ -83,25 +81,6 @@ const campaignBase = {
   joinHint: null,
 };
 
-function landingCampaign(overrides: Partial<LandingCampaign>): LandingCampaign {
-  return {
-    slug: 'fixture',
-    name: 'Fixture',
-    tagline: 'Fixture tagline',
-    owner: null,
-    state: 'example',
-    category: '',
-    href: '/projects/fixture',
-    tasksHref: '/p/fixture/tasks',
-    excerpt: '',
-    plan: { done: 0, active: 0, open: 0, total: 0 },
-    members: 1,
-    releases: 0,
-    nextTasks: [],
-    ...overrides,
-  };
-}
-
 describe('PR #2 review corrections', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
@@ -171,20 +150,7 @@ describe('PR #2 review corrections', () => {
     expect(captionOnly).not.toMatch(/>Reference</);
   });
 
-  it('renders the landing excerpt through the inline Markdown renderer', () => {
-    const html = renderToStaticMarkup(
-      createElement(LandingPresentation, {
-        viewer: null,
-        campaigns: [landingCampaign({ excerpt: 'Read [the setup](https://example.test/setup) and `AGPL-3.0`.' })],
-        state: 'example',
-        totals: { projects: 1, quests: null },
-      }),
-    );
-    expect(html).toContain('href="https://example.test/setup"');
-    expect(html).toMatch(/<code[^>]*>AGPL-3\.0<\/code>/);
-    expect(html).not.toContain('](https://example.test/setup)');
-    expect(html).not.toContain('`AGPL-3.0`');
-    // The campaign hero shows the same saved first paragraph and renders it the same way.
+  it('renders the story excerpt through the inline Markdown renderer', () => {
     const hero = renderToStaticMarkup(
       createElement(CampaignProject, {
         ...campaignBase,
