@@ -205,7 +205,7 @@ export interface GauntletStore {
   /** The project among these that asks this GitHub author to name a quest, or null when none does. */
   questRequiredBy(projectIds: string[], authorProviderUserId: string): Promise<{ projectId: string; projectSlug: string } | null>;
   quest(taskId: string): Promise<GauntletQuestContext | null>;
-  /** The one quest of these projects whose ID begins with this, or null when none or several do. */
+  /** The one published quest of these public projects whose ID begins with this, or null when none or several do. */
   questIdStartingWith(start: string, projectIds: string[]): Promise<string | null>;
   findPull(providerRepositoryId: string, pullNumber: number): Promise<GauntletPullRecord | null>;
   findPullsByHead(providerRepositoryId: string, headSha: string): Promise<GauntletPullRecord[]>;
