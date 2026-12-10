@@ -91,7 +91,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Download the brief',
-        body: 'Choose Download Markdown brief on the quest page and hand the file to your agent, or have a connected agent call tanduna.tasks.brief. The brief starts nothing on its own.',
+        body: 'Choose Copy for my agent on the quest page and paste the brief into your agent, or have a connected agent call tanduna.tasks.brief. The brief starts nothing on its own.',
       },
       {
         title: 'Build it on your machine',
