@@ -4,7 +4,7 @@
  * This file is a client boundary on purpose. Do not remove the directive.
  *
  * The whole synchronous presentation of the proposal page (location bar, main,
- * ballot, decision disclosure, frozen plan, recommendation, rules, discussion)
+ * ballot, decision disclosure, frozen plan, recommendation, rules)
  * renders from plain props inside this one module, the same mitigation the
  * frozen plan view established. The props are the display projection built by
  * `lib/proposal-detail-display.ts` on the server; server actions arrive as typed
@@ -353,7 +353,7 @@ export function ProposalDetailView({ display, actions }: { display: ProposalDeta
             ) : null}
           </div>
 
-          <aside aria-label="Rules and discussion">
+          <aside aria-label="Rules">
             <Group id="weighting-title" title="Rules" flush>
               <PollWeighting
                 policy={policy}
@@ -367,7 +367,6 @@ export function ProposalDetailView({ display, actions }: { display: ProposalDeta
                 roster={rules.roster}
               />
             </Group>
-
           </aside>
         </div>
       </main>

@@ -125,8 +125,8 @@ export function campaignLabel(project: Pick<ProjectFacts, 'visibility'>): string
 }
 
 /**
- * What taking part means for a person, from visibility alone. Reading, joining,
- * discussion and voting in a public project are free. Unlisted and private
+ * What taking part means for a person, from visibility alone. Reading, joining
+ * and voting in a public project are free. Unlisted and private
  * projects are reached through membership or an invitation. Creator publication
  * plans are a separate matter and are never inferred from a project.
  */

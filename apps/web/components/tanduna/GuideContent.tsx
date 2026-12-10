@@ -4,7 +4,7 @@ import type { IconName } from './Icon';
  * The public guide, as data. Every action links to a route that exists in this
  * app; every "upcoming" step says so in its own words, and every "beta" step
  * says what is verified and what is not. Wording follows the product decisions
- * in docs/product: free reading, joining, discussion and voting; briefs are
+ * in docs/product: free reading, joining and voting; briefs are
  * instructions, not reservations; maintainers review on GitHub; polls advise and
  * a maintainer decides; pledges never change a vote; GitHub sign-in identifies a
  * person and connects no repository.
