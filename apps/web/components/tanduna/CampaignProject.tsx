@@ -9,7 +9,6 @@ import type {
 } from '@multiplayer/server';
 import { Avatar } from './Avatar';
 import { ProjectScene, projectArt } from './DiscoveryCampaigns';
-import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { InlineMarkdown, PlainMarkdown, markdownBodyText } from './PlainMarkdown';
