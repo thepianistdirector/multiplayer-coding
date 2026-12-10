@@ -103,7 +103,7 @@ describe('ordinary GitHub repository picker', () => {
       }),
     );
     expect(html).toContain('License: none found');
-    expect(html).toContain('An open-source license is required');
+    expect(html).toContain('Add an open-source license');
     expect(html).toContain('not configured on this server');
     expect(html).not.toContain('Find my repositories');
   });

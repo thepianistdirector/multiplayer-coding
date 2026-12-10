@@ -239,6 +239,7 @@ export function GitHubRepositoryConnection({
             <span className="break-all">{connection.defaultBranch}</span>
           </p>
           <p>License: {connection.license?.spdxId || 'none found'}</p>
+          {!connection.license?.spdxId ? <p>Add an open-source license so contributors know what they may do with the code.</p> : null}
         </div>
       ) : !unconfirmed ? (
         <p className="text-sm td-muted">No repository connected.</p>
