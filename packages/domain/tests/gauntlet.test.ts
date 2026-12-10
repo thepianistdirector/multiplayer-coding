@@ -222,7 +222,7 @@ describe('verdict', () => {
   it('bounces an unlinked pull request and skips the contract checks', () => {
     const verdict = evaluateGauntlet(input({ link: { kind: 'none' }, quest: null }));
     expect(verdict.status).toBe('BOUNCED');
-    expect(check(verdict, 'link').summary).toMatch(/quest\/<quest id>/);
+    expect(check(verdict, 'link').summary).toMatch(/quest\/1a2b3c4d.*Quest: <link>/);
     expect(check(verdict, 'claim').status).toBe('skip');
     expect(check(verdict, 'fence').status).toBe('skip');
   });

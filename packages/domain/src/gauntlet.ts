@@ -296,7 +296,7 @@ export function evaluateGauntlet(input: GauntletInput): GauntletVerdict {
 
   // Link: everything else depends on knowing which contract applies.
   if (input.link.kind === 'none') {
-    checks.push({ key: 'link', status: 'fail', reason: 'no_quest', summary: 'Name the quest: use its quest/… branch, or add a "Quest: <link>" line in the description.', details: [] });
+    checks.push({ key: 'link', status: 'fail', reason: 'no_quest', summary: 'Name the quest: use its branch (like quest/1a2b3c4d) or add a "Quest: <link>" line in the description.', details: [] });
   } else if (input.link.kind === 'conflict') {
     checks.push({ key: 'link', status: 'fail', reason: 'several_quests', summary: 'The branch and description name different quests. Keep one.', details: input.link.taskIds });
   } else if (!input.quest) {
