@@ -23,7 +23,7 @@ export default async function EditTask({ params }: { params: Promise<{ projectSl
   const frozen = taskPublicationFrozen(summary.publication, Boolean(task.claim));
   const taskPath = `/p/${project.slug}/tasks/${task.id}`;
   return <>
-    <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Quests', href: `/p/${project.slug}/tasks` }, { label: task.title, href: taskPath }, { label: 'Edit quest' }]} />
+    <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Quests', href: `/projects/${project.slug}/quests` }, { label: task.title, href: taskPath }, { label: 'Edit quest' }]} />
     <main className="td-content td-content-narrow">
       <ContentTitle title="Edit quest" sub={`Update the instructions from saved revision ${task.revision}.`} />
       {task.supersession ? <><TaskSupersessionNotice slug={project.slug} supersession={task.supersession} /><Link href={taskPath} className="td-btn">Read preserved quest</Link></> : frozen ? <div className="mt-6"><Empty title={summary.publication?.publicationId ? 'This quest’s text is frozen.' : 'Someone is working on this quest.'} body={summary.publication?.publicationId ? 'It belongs to a quest plan. Post a new quest to change the instructions.' : 'Its text is frozen while it is claimed.'} actions={<Link href={taskPath} className="td-btn td-btn-sm">Back to quest</Link>} /></div> : capabilities.has('task.create') ? <TaskEditForm action={updateTaskAction} slug={project.slug} taskId={task.id} initialValues={initialTaskEditValues(task.revision, task.fields)} textOnly={summary.publication?.state === 'PUBLISHED'} /> : (

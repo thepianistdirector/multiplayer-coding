@@ -129,7 +129,7 @@ export function CampaignProject({
   const uploadedCover = images[0] ?? null;
   const moreImages = images.length > 1;
   const cover = uploadedCover ? null : generatedCover(project.slug);
-  const tasksHref = `/p/${project.slug}/tasks`;
+  const tasksHref = `/projects/${project.slug}/quests`;
   // Public projects open the public task page (with the brief download); other
   // projects keep the workspace task page. The list links stay on the workspace.
   const taskHref = (taskId: string) =>

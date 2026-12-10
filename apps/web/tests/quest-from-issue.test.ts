@@ -2,14 +2,14 @@ import { DomainError } from '@multiplayer/domain';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import NewQuest from '../app/p/[projectSlug]/tasks/new/page';
+import NewQuest from '../app/projects/[projectSlug]/quests/new/page';
 import { parseIssueReference, questFromIssue } from '../lib/issue-quest';
 import { TASK_CREATE_LIMITS, validateTaskCreateValues } from '../lib/task-create-form';
 
 const state = vi.hoisted(() => ({ app: null as unknown }));
 vi.mock('../lib/actor', () => ({ requireActor: async () => ({ id: 'owner' }) }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => state.app, saveApp: async () => {} }));
-vi.mock('next/navigation', async (original) => ({ ...(await original<object>()), usePathname: () => '/p/parser/tasks/new', useRouter: () => ({}) }));
+vi.mock('next/navigation', async (original) => ({ ...(await original<object>()), usePathname: () => '/projects/parser/quests/new', useRouter: () => ({}) }));
 
 const issue = {
   number: 7, title: 'Empty files crash the parser', body: 'Steps:\r\n1. Open an <empty> file.',
@@ -41,14 +41,14 @@ describe('a quest from a GitHub issue', () => {
   it('offers it beside the blank form without calling GitHub', async () => {
     const app = fakeApp();
     const html = await render(app);
-    expect(html).toContain('href="/p/parser/tasks/new?from=issues"');
+    expect(html).toContain('href="/projects/parser/quests/new?from=issues"');
     expect(html).toContain('Publish quest');
     expect(app.listRepositoryIssues).not.toHaveBeenCalled();
   });
 
   it('lists the open issues to pick from', async () => {
     const html = await render(fakeApp(), { from: 'issues' });
-    expect(html).toContain('href="/p/parser/tasks/new?issue=7"');
+    expect(html).toContain('href="/projects/parser/quests/new?issue=7"');
     expect(html).toContain('Empty files crash the parser');
     expect(html).not.toContain('Publish quest');
   });
@@ -69,7 +69,7 @@ describe('a quest from a GitHub issue', () => {
     const failing = fakeApp({ listRepositoryIssues: vi.fn(async () => { throw new DomainError('INVALID_STATE', 'GitHub did not answer. Try again in a moment.'); }) });
     const html = await render(failing, { from: 'issues' });
     expect(html).toContain('GitHub did not answer. Try again in a moment.');
-    expect(html).toContain('href="/p/parser/tasks/new"');
+    expect(html).toContain('href="/projects/parser/quests/new"');
 
     const other = fakeApp();
     const foreign = await render(other, { issue: 'https://github.com/someone/else/issues/7' });

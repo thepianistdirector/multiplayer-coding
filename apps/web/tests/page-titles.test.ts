@@ -62,7 +62,7 @@ describe('page titles', () => {
     expect(await layout.generateMetadata(params({ projectSlug: 'secret' }))).toEqual({
       title: { default: 'Tanduna', template: '%s · Tanduna' },
     });
-    expect((await import('../app/p/[projectSlug]/tasks/page')).metadata.title).toBe('Quests');
+    expect((await import('../app/projects/[projectSlug]/quests/page')).metadata.title).toBe('Quests');
     expect((await import('../app/p/[projectSlug]/members/page')).metadata.title).toBe('Members');
   });
 

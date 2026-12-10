@@ -49,7 +49,7 @@ export default async function TasksPage({
   );
   const canCreate = user ? (await app.capabilitiesFor(user.id, project)).has('task.create') : false;
   const filtered = hasTaskFilters(filters);
-  const base = `/p/${project.slug}/tasks`;
+  const base = `/projects/${project.slug}/quests`;
   // Readiness comes from saved task status only; no repository or license fact is read here.
   const readiness = totals;
 

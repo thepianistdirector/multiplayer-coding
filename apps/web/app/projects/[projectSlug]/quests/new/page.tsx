@@ -26,14 +26,14 @@ export default async function NewTask({ params, searchParams }: {
   const canCreate = capabilities.has('task.create');
   const issuesFrom = canCreate && repository?.visibility === 'PUBLIC' ? repository.fullName : null;
   const start: QuestStart = issuesFrom ? await questStart(app, user.id, project.slug, issuesFrom, search) : { step: 'write', issue: null };
-  const base = `/p/${project.slug}/tasks/new`;
+  const base = `/projects/${project.slug}/quests/new`;
   return <>
-    <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Quests', href: `/p/${project.slug}/tasks` }, { label: 'New quest' }]} />
+    <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Quests', href: `/projects/${project.slug}/quests` }, { label: 'New quest' }]} />
     <main className="td-content td-content-narrow">
       <ContentTitle title="New quest" sub="Say what to do and how you will know it is done." />
       {!canCreate ? (
         <div className="mt-6"><Empty title="A maintainer can create this quest." body="Ask a project maintainer to add the work."
-          actions={<Link href={`/p/${project.slug}/tasks`} className="td-btn td-btn-sm">Back to quests</Link>} /></div>
+          actions={<Link href={`/projects/${project.slug}/quests`} className="td-btn td-btn-sm">Back to quests</Link>} /></div>
       ) : start.step === 'pick' ? (
         <IssuePicker base={base} repository={issuesFrom!} issues={start.issues} problem={start.problem} />
       ) : <>

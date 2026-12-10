@@ -28,9 +28,9 @@ export function PublicProjectPresentation({ campaign, viewer, isMember, canManag
   // Where to go next is in the tabs; the page itself offers the one thing to do.
   const actions = isMember ? (
     openTasks > 0 ? (
-      <Link href={`/p/${project.slug}/tasks`} className="td-btn td-btn-primary td-btn-lg">Take a quest</Link>
+      <Link href={`/projects/${project.slug}/quests`} className="td-btn td-btn-primary td-btn-lg">Take a quest</Link>
     ) : canManage ? (
-      <Link href={`/p/${project.slug}/tasks/new`} className="td-btn td-btn-primary td-btn-lg">Publish a quest</Link>
+      <Link href={`/projects/${project.slug}/quests/new`} className="td-btn td-btn-primary td-btn-lg">Publish a quest</Link>
     ) : null
   ) : viewer ? (
     <form action={join}>
