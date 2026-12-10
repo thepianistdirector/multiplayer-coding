@@ -205,6 +205,12 @@ export interface TaskModelRequirement {
   note: string | null;
 }
 
+/** What a new quest can be saved with, beyond its fields. */
+export interface NewQuestOptions {
+  sizeClass?: import('@multiplayer/domain').GauntletSizeClass;
+  publish?: boolean;
+}
+
 export interface Task {
   planningRequirements?: TaskPlanningRequirements | null;
   planningSourceEvidence?: TaskPlanningSourceEvidence | null;

@@ -1,4 +1,4 @@
-import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
+import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, GAUNTLET_SIZE_CLASSES, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import type { AppContract, InboxQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput, TaskPublication } from '@multiplayer/server';
 import { isCalendarDay, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
@@ -967,6 +967,7 @@ const tools: RegisteredTool[] = [
           projectSlug: stringSchema('Project slug.', 200),
           fields: taskFieldsSchema,
           publish: { type: 'boolean', description: 'true publishes the quest in the same call. Default false.' },
+          sizeClass: { type: 'string', enum: [...GAUNTLET_SIZE_CLASSES], description: 'The most lines a pull request may change: S 300, M 600, L 1200. Default M.' },
         },
         ['projectSlug', 'fields'],
       ),
@@ -975,13 +976,15 @@ const tools: RegisteredTool[] = [
     mutates: true,
     async run({ app, actorId }, value) {
       const input = record(value);
-      exactKeys(input, ['projectSlug', 'fields', 'publish']);
+      exactKeys(input, ['projectSlug', 'fields', 'publish', 'sizeClass']);
       if (input.publish !== undefined && typeof input.publish !== 'boolean') {
         throw new ToolInputError('publish must be true or false');
       }
+      const sizeClass = GAUNTLET_SIZE_CLASSES.find((size) => size === input.sizeClass);
+      if (input.sizeClass !== undefined && !sizeClass) throw new ToolInputError('sizeClass must be S, M or L');
       const project = await app.getProjectBySlug(text(input.projectSlug, 'projectSlug', 200), actorId);
-      const task = await app.createTask(actorId, project.id, taskFields(input.fields));
-      return { task: input.publish === true ? await app.publishQuest(actorId, task.id) : task };
+      const options = { publish: input.publish === true, ...(sizeClass ? { sizeClass } : {}) };
+      return { task: await app.createTask(actorId, project.id, taskFields(input.fields), options) };
     },
   },
   {

@@ -80,7 +80,7 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.proposals.create` | Create a discussion, optionally with alternative poll options. New options have null estimates and no recommendation. |
 | `tanduna.proposals.open_vote` | Open a scoped proposal for voting under existing maintainer rules. |
 | `tanduna.proposals.vote` | Record or replace the actor's vote for an existing option key. |
-| `tanduna.tasks.create` | Create a quest using the complete saved revision contract; `publish: true` puts it on the quest board in the same call, otherwise it is a maintainer draft. |
+| `tanduna.tasks.create` | Create a quest using the complete saved revision contract; `publish: true` puts it on the quest board in the same call, otherwise it is a maintainer draft. `sizeClass` S, M (default) or L sets the line budget. |
 | `tanduna.tasks.publish` | Publish a draft quest to the quest board. Repeating it changes nothing. Requires task.create. |
 | `tanduna.tasks.claim` | Claim an available published or legacy task using its saved ID, with an optional coordination note. |
 | `tanduna.tasks.release` | Release a claim under existing claimant/maintainer rules; returns the saved task or a minimal release receipt. |

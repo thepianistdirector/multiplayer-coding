@@ -334,23 +334,27 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null,
     };
     const publishQuest = vi.fn().mockResolvedValue({ id: 'tsk_1', status: 'READY' });
+    const createTask = vi.fn().mockResolvedValue({ id: 'tsk_1' });
     const { POST } = setup(fakeApp({
       getProjectBySlug: vi.fn().mockResolvedValue({ id: 'prj_1' }),
-      createTask: vi.fn().mockResolvedValue({ id: 'tsk_1' }),
+      createTask,
       publishQuest,
     }));
     const call = (name: string, args: Record<string, unknown>) =>
       POST(request({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }));
 
     await call('tanduna.tasks.create', { projectSlug: 'commonwild', fields });
+    expect(createTask).toHaveBeenLastCalledWith(actor.id, 'prj_1', fields, { publish: false });
+
+    await call('tanduna.tasks.create', { projectSlug: 'commonwild', fields, publish: true, sizeClass: 'S' });
+    expect(createTask).toHaveBeenLastCalledWith(actor.id, 'prj_1', fields, { publish: true, sizeClass: 'S' });
     expect(publishQuest).not.toHaveBeenCalled();
 
-    await call('tanduna.tasks.create', { projectSlug: 'commonwild', fields, publish: true });
-    expect(publishQuest).toHaveBeenLastCalledWith(actor.id, 'tsk_1');
+    await call('tanduna.tasks.create', { projectSlug: 'commonwild', fields, sizeClass: 'XL' });
+    expect(createTask).toHaveBeenCalledTimes(2);
 
     await call('tanduna.tasks.publish', { taskId: 'tsk_2' });
-    expect(publishQuest).toHaveBeenLastCalledWith(actor.id, 'tsk_2');
-    expect(publishQuest).toHaveBeenCalledTimes(2);
+    expect(publishQuest).toHaveBeenCalledExactlyOnceWith(actor.id, 'tsk_2');
   });
 
   it('returns tool execution failures without saving or reporting success', async () => {

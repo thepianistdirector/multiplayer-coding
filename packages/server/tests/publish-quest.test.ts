@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { createSeededTestApp, type TestApp } from './helpers/test-app.js';
+import { countRows, createSeededTestApp, testQuery, type TestApp } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = {
   title: 'Add a night theme',
@@ -40,6 +40,21 @@ describe('publishing a quest in one step', () => {
     const brief = await app.getTaskWorkBrief('neon-colony', task.id, null);
     expect(brief.markdown).toContain('Published by a maintainer.');
     expect(brief.markdown).not.toContain('poll option');
+  });
+
+  it('creates, sizes and publishes a quest in one write', async () => {
+    const task = await app.createTask('usr_bob', projectId, fields, { sizeClass: 'S', publish: true });
+
+    expect(await boardIds()).toContain(task.id);
+    await expect(testQuery('SELECT size_class FROM quest_gauntlet_settings WHERE task_id = $1', [task.id])).resolves.toEqual([{ size_class: 'S' }]);
+  });
+
+  it('saves nothing when the size is refused', async () => {
+    const before = await countRows('tasks');
+
+    await expect(app.createTask('usr_bob', projectId, fields, { sizeClass: 'XL' as 'S', publish: true })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+
+    expect(await countRows('tasks')).toBe(before);
   });
 
   it('publishes once however often it is asked', async () => {

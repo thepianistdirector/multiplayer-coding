@@ -16,12 +16,11 @@ import {
   type PublicQuestRecord,
   type QuestGauntletView,
 } from '../gauntlet.js';
-import { now } from '../ids.js';
 import { requireNotSuperseded } from '../task-supersession.js';
 import { projectOrgCapabilitiesPg } from './authz.js';
 import { withActor, withService, type PgContext, type PoolClient } from './client.js';
 import { getScopedTask } from './governance.js';
-import { questGauntletSettingsFor, settingsFrom } from './gauntlet-settings.js';
+import { questGauntletSettingsFor, saveQuestGauntletSettings, settingsFrom } from './gauntlet-settings.js';
 import { connectionRow } from './source-control.js';
 
 const PULL_COLUMNS = `id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, linked_task_ids, title, html_url,
@@ -343,13 +342,7 @@ export async function setQuestGauntletSettings(
     if (settings === null) {
       await tx.query('DELETE FROM quest_gauntlet_settings WHERE task_id = $1', [task.id]);
     } else {
-      await tx.query(
-        `INSERT INTO quest_gauntlet_settings (task_id, project_id, size_class, max_changed_lines, budget_reason, updated_by, updated_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)
-         ON CONFLICT (task_id) DO UPDATE SET size_class = EXCLUDED.size_class, max_changed_lines = EXCLUDED.max_changed_lines,
-           budget_reason = EXCLUDED.budget_reason, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
-        [task.id, project.id, settings.sizeClass, settings.maxChangedLines, settings.budgetReason, actorId, now()],
-      );
+      await saveQuestGauntletSettings(tx, project.id, task.id, actorId, settings);
     }
     return readView(tx, task.id, true);
   });
