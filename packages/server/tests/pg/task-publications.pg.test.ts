@@ -257,18 +257,13 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
     expect(brief.markdown).toContain(publication.request.snapshotHash);
     expect(brief.markdown).toContain(first.id);
     // The repository location is read live; moving it never rewrites what was reviewed.
-    await harness.owner.query(`INSERT INTO repositories (
-      id, project_id, name, external_id, created_at, provider, installation_id,
-      provider_repository_id, repository_node_id, owner_provider_id, owner_node_id,
-      owner_login, full_name, html_url, default_branch, visibility, connected_by_user_id, refreshed_at
-    ) VALUES ('repo_moved', $1, 'atlas', '2', 1, 'github', 1, '2', 'R_2', '3', 'U_3',
-      'fixture', 'fixture/atlas', 'https://github.com/fixture/atlas', 'main', 'PUBLIC', 'owner', 2)`, [project.id]);
     const reviewed = async () => [
       (await harness.owner.query('SELECT * FROM task_publications WHERE project_id = $1 ORDER BY id', [project.id])).rows,
       (await harness.owner.query('SELECT * FROM task_publication_entries WHERE project_id = $1 ORDER BY task_id', [project.id])).rows,
     ];
     const before = await reviewed();
-    await harness.owner.query("UPDATE repositories SET html_url = 'https://github.com/fixture/replacement', full_name = 'fixture/replacement' WHERE id = 'repo_moved'");
+    const relocated = await harness.owner.query("UPDATE repositories SET html_url = 'https://github.com/fixture/replacement', full_name = 'fixture/replacement' WHERE project_id = $1", [project.id]);
+    expect(relocated.rowCount).toBe(1);
     const moved = await harness.app.getTaskWorkBrief(project.slug, second.id, null);
     expect(moved.markdown).toContain('https://github.com/fixture/replacement');
     expect(moved.markdown).toContain(publication.request.snapshotHash);
