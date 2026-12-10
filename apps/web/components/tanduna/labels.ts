@@ -170,6 +170,13 @@ export function formatDate(ms: number): string {
   return DATE.format(new Date(ms));
 }
 
+const MOMENT = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+
+/** Server-rendered instants are shown in UTC, like `formatDate`. */
+export function formatMoment(ms: number): string {
+  return `${MOMENT.format(new Date(ms))} UTC`;
+}
+
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }

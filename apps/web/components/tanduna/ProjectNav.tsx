@@ -24,7 +24,7 @@ export const PROJECT_GROUP_LABEL = 'Project';
 
 /**
  * Workspace sections by job. The first group is primary and uncaptioned: orient
- * (Overview), decide (Proposals), contribute (Tasks). The second group holds the
+ * (Overview) and contribute (Quests). The second group holds the
  * records about the project that are consulted rather than worked in; it renders
  * as a disclosure. Story and Images are reached from the Overview instead of
  * everyday navigation, so Overview stays current on them.
@@ -37,10 +37,6 @@ export function projectGroups(slug: string): NavGroup[] {
       label: null,
       items: [
         { label: 'Overview', href: `/p/${slug}`, exact: true, icon: 'circle-dot', also: overviewChildren },
-        // Proposals are drafted and compared, not only balloted: the compose glyph reads
-        // better at 16px than the ballot box, which looked like an hourglass. The shared
-        // vote glyph stays on real ballot surfaces only.
-        { label: 'Proposals', href: `/p/${slug}/proposals`, exact: false, icon: 'compose', also: [] },
         { label: 'Quests', href: `/p/${slug}/tasks`, exact: false, icon: 'check', also: [] },
       ],
     },
@@ -57,7 +53,7 @@ export function projectSections(slug: string): Section[] {
   return projectGroups(slug).flatMap((group) => group.items);
 }
 
-/** The primary three, for callers that show only everyday sections. */
+/** The primary group, for callers that show only everyday sections. */
 export function primaryProjectSections(slug: string): Section[] {
   return projectGroups(slug)[0]?.items ?? [];
 }

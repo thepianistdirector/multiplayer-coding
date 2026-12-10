@@ -96,13 +96,6 @@ export default async function TasksPage({
             ) : undefined
           }
         />
-        {/* Publication happens on a proposal in discussion; the proposal page carries the plan editor. */}
-        {canCreate && readiness.unpublished > 0 ? (
-          <p className="td-more">
-            <Link href={`/p/${project.slug}/proposals`} className="td-link">Publish</Link>
-          </p>
-        ) : null}
-
         {totals.all > 0 ? (
           <>
             <TaskFilters key={taskFilterHref(base, filters)} base={base} filters={filters} />
@@ -124,11 +117,9 @@ export default async function TasksPage({
           {totals.all === 0 ? (
             <Empty
               title="No quests yet."
-              actions={
-                <Link href={`/p/${project.slug}/proposals`} className="td-btn td-btn-sm">
-                  See proposals
-                </Link>
-              }
+              {...(canCreate
+                ? { actions: <Link href={`${base}/new`} className="td-btn td-btn-sm">Post the first quest</Link> }
+                : {})}
             />
           ) : shown.length === 0 && filtered ? (
             <Empty
