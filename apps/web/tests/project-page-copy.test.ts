@@ -57,3 +57,22 @@ it('says each thing once, in words a visitor knows', () => {
   expect(html).not.toContain('rev 3');
   expect(html).not.toContain('in backlog');
 });
+
+it('leaves out a story that only repeats the tagline', () => {
+  const render = (descriptionMarkdown: string) =>
+    renderToStaticMarkup(
+      createElement(CampaignProject, {
+        project: { ...project, descriptionMarkdown },
+        tasks: [],
+        members,
+        storySections: null,
+        membershipLabel: null,
+        joinHint: null,
+        actions: null,
+      }),
+    );
+  const bare = render('# Fixture\n\nA saved tagline');
+  expect(bare).not.toContain('The story');
+  expect(bare.match(/A saved tagline/g)).toHaveLength(1);
+  expect(render('A saved story.')).toContain('The story');
+});
