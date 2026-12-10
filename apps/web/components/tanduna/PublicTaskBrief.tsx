@@ -251,6 +251,8 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
             <Fact label="Allowed paths"><CodeList values={fields.allowedPaths} /></Fact>
             <Fact label="Excluded paths"><CodeList values={fields.prohibitedPaths} /></Fact>
             <Fact label="Proof commands"><CodeList values={fields.requiredCommands} ordered /></Fact>
+            <Fact label="Network">{humanize(fields.networkPolicy)}</Fact>
+            {fields.maxExecutionPermissions.length > 0 ? <Fact label="Permissions">{fields.maxExecutionPermissions.join(', ')}</Fact> : null}
             {fields.expectedArtifactType ? <Fact label="Expected artifact"><code className={styles.mono}>{fields.expectedArtifactType}</code></Fact> : null}
           </dl>
           {task.planningRequirements ? (

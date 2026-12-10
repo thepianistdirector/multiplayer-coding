@@ -99,7 +99,7 @@ export function TaskModelForm({
           data-tone="danger"
         >
           {state.message}{' '}
-          <a href={`/p/${slug}/tasks/${taskId}`} target="_blank" rel="noreferrer">
+          <a href={`/projects/${slug}/tasks/${taskId}`} target="_blank" rel="noreferrer">
             Check saved quest
           </a>
         </div>

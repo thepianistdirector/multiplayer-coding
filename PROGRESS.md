@@ -41,7 +41,7 @@ Merged since A4 and not deployed: production needs migrations 0077–0082 first 
   - [x] MCP: removed tools nobody needs (#230)
   - [x] MCP: six `quests.*` tools replace the task tools (#231)
   - [x] MCP: one `projects.update`, `me.get`, `review.list` (12 tools)
-- [ ] B7 A quest from a GitHub issue
+- [x] B7 A quest from a GitHub issue
 
 ## C. One interface
 
