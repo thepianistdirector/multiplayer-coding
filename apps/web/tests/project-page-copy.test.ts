@@ -1,0 +1,59 @@
+import React, { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import type { MemberSummary, Project, TaskSummary } from '@multiplayer/server';
+import { CampaignProject } from '../components/tanduna/CampaignProject';
+
+beforeAll(() => vi.stubGlobal('React', React));
+afterAll(() => vi.unstubAllGlobals());
+
+const project = {
+  id: 'prj',
+  slug: 'fixture',
+  name: 'Fixture',
+  tagline: 'A saved tagline',
+  category: '',
+  kind: 'OPEN_SOURCE',
+  visibility: 'PUBLIC',
+  status: 'ACTIVE',
+  licenseSpdx: 'MIT',
+  descriptionMarkdown: 'A saved story.',
+} as unknown as Project;
+const task = {
+  id: 'tsk',
+  projectId: 'prj',
+  title: 'One open quest',
+  status: 'READY',
+  revision: 3,
+  acceptanceCriteria: ['first', 'second'],
+  claim: null,
+  publication: null,
+} as unknown as TaskSummary;
+const members = [
+  { userId: 'a', displayName: 'Ana', role: 'OWNER' },
+  { userId: 'b', displayName: 'Bea', role: 'MEMBER' },
+] as unknown as MemberSummary[];
+
+it('says each thing once, in words a visitor knows', () => {
+  const html = renderToStaticMarkup(
+    createElement(CampaignProject, {
+      project,
+      tasks: [task],
+      members,
+      storySections: null,
+      membershipLabel: null,
+      joinHint: null,
+      actions: null,
+    }),
+  );
+  // The open quests are on the page; a second block telling you to take one adds nothing.
+  expect(html).not.toContain('How to help');
+  // Joining a project is not contributing to it, so the count is called what it counts.
+  expect(html).toMatch(/<dt>Members<\/dt><dd>2<\/dd>/);
+  expect(html).not.toContain('Contributors');
+  expect(html).toContain('1 more member.');
+  // Saved revision numbers and empty tallies are bookkeeping, not something to act on.
+  expect(html).toContain('2 criteria');
+  expect(html).not.toContain('rev 3');
+  expect(html).not.toContain('in backlog');
+});
