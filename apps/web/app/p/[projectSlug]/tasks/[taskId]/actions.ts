@@ -46,6 +46,28 @@ export async function publishAction(formData: FormData): Promise<void> {
   redirect(`${taskPath(slug, taskId)}?notice=published`);
 }
 
+/** For work merged without a green check: closes the quest with the pull request that merged it. */
+export async function markDoneAction(formData: FormData): Promise<void> {
+  const user = await requireActor();
+  const app = await getApp();
+  const slug = String(formData.get('slug'));
+  const taskId = String(formData.get('taskId'));
+  const pullNumber = Number(String(formData.get('pullNumber') ?? '').trim().replace(/^#/, ''));
+  try {
+    await loadOrNotFound(() => app.markQuestDone(user.id, taskId, pullNumber));
+  } catch (error) {
+    if (!isStaleError(error)) throw error;
+    const badNumber = isDomainError(error) && error.code === 'INVALID_INPUT';
+    redirect(`${taskPath(slug, taskId)}?notice=${badNumber ? 'done-number' : 'changed'}`);
+  }
+  await saveApp(app);
+  refreshTask(slug, taskId);
+  revalidatePath(`/projects/${slug}/tasks/${taskId}`);
+  clearPublicReadCache();
+  revalidatePath('/quests');
+  redirect(`${taskPath(slug, taskId)}?notice=done`);
+}
+
 export async function claimAction(
   _state: TaskActionState,
   formData: FormData,
@@ -59,6 +81,7 @@ export async function claimAction(
   try {
     await loadOrNotFound(() => app.claimTask(user.id, taskId, note));
   } catch (error) {
+    if (isDomainError(error) && error.details.reason === 'claim-limit') return { status: 'error', message: error.message };
     if (isStaleError(error))
       return {
         status: 'error',

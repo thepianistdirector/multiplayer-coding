@@ -82,7 +82,7 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.proposals.vote` | Record or replace the actor's vote for an existing option key. |
 | `tanduna.tasks.create` | Create a quest using the complete saved revision contract; `publish: true` puts it on the quest board in the same call, otherwise it is a maintainer draft. `sizeClass` S, M (default) or L sets the line budget. |
 | `tanduna.tasks.publish` | Publish a draft quest to the quest board. Repeating it changes nothing. Requires task.create. |
-| `tanduna.tasks.claim` | Claim an available published or legacy task using its saved ID, with an optional coordination note. |
+| `tanduna.tasks.claim` | Claim an open quest, with an optional note. Joins a public project; lasts 48 hours unless a pull request is open; at most three per person per project. |
 | `tanduna.tasks.release` | Release a claim under existing claimant/maintainer rules; returns the saved task or a minimal release receipt. |
 | `tanduna.tasks.update` | Replace all fields of a scoped task with a new revision. Existing product behavior may invalidate execution pledges. |
 | `tanduna.task_plans.get_draft` | Read a maintainer's saved poll-bound plan and revision. |

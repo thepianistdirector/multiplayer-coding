@@ -7,7 +7,7 @@ import { TaskSupersessionNotice } from '../../../../../components/tanduna/TaskSu
 import Link from 'next/link';
 import { TASK_EFFORT_LEVELS } from '@multiplayer/server';
 import type { ReactNode } from 'react';
-import { capabilitiesForProjectRole, type ProjectRole } from '@multiplayer/domain';
+import { capabilitiesForProjectRole, CLAIM_LASTS_MS, type ProjectRole } from '@multiplayer/domain';
 import { Avatar } from '../../../../../components/tanduna/Avatar';
 import { Empty } from '../../../../../components/tanduna/Empty';
 import { Icon } from '../../../../../components/tanduna/Icon';
@@ -16,7 +16,7 @@ import { PlainMarkdown } from '../../../../../components/tanduna/PlainMarkdown';
 import type { SavedTask } from '../../../../../components/tanduna/PublicTaskBrief';
 import briefStyles from '../../../../../components/tanduna/PublicTaskBrief.module.css';
 import { TaskClaimForm, TaskModelForm } from '../../../../../components/tanduna/TaskForms';
-import { claimAction, releaseAction, modelRequirementAction, publishAction } from './actions';
+import { claimAction, releaseAction, modelRequirementAction, markDoneAction, publishAction } from './actions';
 import { SubmitButton } from '../../../../../components/tanduna/SubmitButton';
 import { TaskPublicationWorkspace } from '../../../../../components/tanduna/TaskPublicationWorkspace';
 import { loadTaskPrerequisites } from '../../../../../lib/task-prerequisites';
@@ -100,6 +100,8 @@ function Fact({ label, children, empty = false }: { label: string; children: Rea
 
 const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: ReactNode }> = {
   published: { tone: 'success', text: <><b>Published.</b> It is on the quest board for anyone to claim.</> },
+  done: { tone: 'success', text: <><b>Marked done.</b> It left the board, and quests waiting on it can be claimed.</> },
+  'done-number': { tone: 'danger', text: <><b>Enter the pull request number,</b> for example 12.</> },
   claimed: { tone: 'success', text: <><b>You took this quest.</b> Others see it as taken until you release it.</> },
   released: { tone: 'accent', text: <><b>Released.</b> The quest is open again.</> },
   taken: { tone: 'danger', text: <><b>Someone else took it first.</b> The page shows who.</> },
@@ -159,7 +161,11 @@ export default async function TaskPage({
   const publication = canMaintain && taskSummary.publication?.publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, taskSummary.publication!.publicationId!, viewerId)) : null;
   const reviewMode = publicationReviewMode(app);
   const unpublished = taskSummary.publication?.state === 'DRAFT' || taskSummary.publication?.state === 'SUBMITTED';
-  const canClaim = !unpublished && (caps?.has('channel.write') ?? false) && (task.status === 'BACKLOG' || task.status === 'READY');
+  // Claiming a public quest joins the project, so someone signed in needs no membership first.
+  const mayClaim = membership ? (caps?.has('channel.write') ?? false) : viewerId !== null && project.visibility === 'PUBLIC';
+  const canClaim = !unpublished && mayClaim && (task.status === 'BACKLOG' || task.status === 'READY');
+  const canMarkDone = canMaintain && !unpublished && !task.supersession && isOpenTask(task.status);
+  const merged = task.completion ? `Merged in pull request #${task.completion.pullNumber}` : null;
   // Rows written before claims existed carry no field; treat both as unset.
   const claim = task.claim ?? null;
   const claimant = claim ? (members.find((member) => member.userId === claim.userId)?.displayName ?? claim.userId) : null;
@@ -300,6 +306,13 @@ export default async function TaskPage({
                       {claim.note ? claim.note : `Since ${formatMoment(claim.claimedAt)}`}
                       {task.status !== 'CLAIMED' ? ` · ${humanize(task.status)}` : ''}
                     </span>
+                    {task.status === 'CLAIMED' ? (
+                      <span className="td-claim-note">
+                        {Date.now() < claim.claimedAt + CLAIM_LASTS_MS
+                          ? `Ends ${formatMoment(claim.claimedAt + CLAIM_LASTS_MS)} unless a pull request is open`
+                          : 'Kept while its pull request is open'}
+                      </span>
+                    ) : null}
                   </div>
                   {canRelease ? (
                     <TaskClaimForm action={releaseAction} slug={project.slug} taskId={task.id} release />
@@ -318,21 +331,37 @@ export default async function TaskPage({
                 <TaskClaimForm action={claimAction} slug={project.slug} taskId={task.id} />
               ) : (
                 <p className="td-more !mt-0">
-                  {task.supersession ? (task.supersession.kind === 'closed' ? 'Closed. Unavailable to claim.' : 'Superseded. Unavailable to claim.') : unpublished ? 'Claims open after publication.' : !user ? (
+                  {task.supersession ? (task.supersession.kind === 'closed' ? 'Closed. Unavailable to claim.' : 'Superseded. Unavailable to claim.') : unpublished ? 'Claims open after publication.' : merged ? (
+                    connection ? <a href={`${connection.htmlUrl}/pull/${task.completion!.pullNumber}`} className="td-link">{merged}</a> : merged
+                  ) : !isOpenTask(task.status) ? (
+                    'Closed.'
+                  ) : !user ? (
                     <>
-                      Nobody yet. <Link href="/auth/sign-in">Sign in</Link> and join the project to take it.
+                      Nobody yet. <Link href="/auth/sign-in">Sign in</Link> to take it.
                     </>
                   ) : !membership ? (
                     <>
                       Nobody yet. <Link href={`/projects/${project.slug}`}>Join the project</Link> to take it.
                     </>
-                  ) : isOpenTask(task.status) ? (
-                    'Nobody yet.'
                   ) : (
-                    'Closed.'
+                    'Nobody yet.'
                   )}
                 </p>
               )}
+              {canMarkDone ? (
+                <details className="td-details mt-3">
+                  <summary>Mark done</summary>
+                  <form action={markDoneAction} className="td-details-body grid gap-2">
+                    <input type="hidden" name="slug" value={project.slug} />
+                    <input type="hidden" name="taskId" value={task.id} />
+                    <p className="td-more !mt-0">For work you merged without a green Gauntlet check.</p>
+                    <input className="td-input" name="pullNumber" inputMode="numeric" pattern="#?[0-9]+" required placeholder="Pull request number, like 12" aria-label="Pull request number" />
+                    <div>
+                      <SubmitButton pendingLabel="Saving…" className="td-btn td-btn-sm">Mark done</SubmitButton>
+                    </div>
+                  </form>
+                </details>
+              ) : null}
             </section>
 
             <Group id="model-title" title="Model instructions">

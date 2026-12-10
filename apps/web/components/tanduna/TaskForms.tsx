@@ -82,7 +82,7 @@ export function TaskClaimForm({
         <>
           <p className="td-box-title">Nobody yet</p>
           <p className="td-box-text">
-            Claim it so nobody doubles up.
+            Claim it so nobody doubles up. It’s yours for 48 hours, or as long as your pull request is open.
           </p>
           <input
             className="td-input"

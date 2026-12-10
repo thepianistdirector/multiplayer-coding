@@ -34,6 +34,7 @@ export async function publicClaimAction(_state: TaskActionState, formData: FormD
       await saveApp(app);
       revalidatePath(`/projects/${project.slug}`);
     }
+    if (isDomainError(error) && error.details.reason === 'claim-limit') return { status: 'error', message: error.message };
     const prefix = joined ? 'You joined the project, but this' : 'This';
     return {
       status: 'error',

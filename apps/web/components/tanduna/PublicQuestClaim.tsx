@@ -148,7 +148,7 @@ function ClaimForm({ join, slug, taskId, action }: { join: boolean; slug: string
       <input type="hidden" name="taskId" value={taskId} />
       {join ? <input type="hidden" name="join" value="1" /> : null}
       {error}
-      <p className="td-more !mt-0">Nobody yet. Claim it so nobody doubles up.</p>
+      <p className="td-more !mt-0">Nobody yet. Claim it so nobody doubles up. It’s yours for 48 hours, or as long as your pull request is open.</p>
       <SubmitButton className="td-btn td-btn-primary" pendingLabel="Claiming">
         {join ? 'Join the project and claim' : 'Claim this quest'}
       </SubmitButton>

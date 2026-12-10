@@ -2,7 +2,7 @@ import { requireNotSuperseded } from '../task-supersession.js';
 import { approvedOptionForDecision, decidedStatus } from '../proposal-decision.js';
 import * as taskPublications from './task-publications.js';
 import { getProjectRepositoryConnection } from './source-control.js';
-import { capabilitiesForProjectRole, DomainError, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, normalizePollPolicy, normalizeProposalAnalysisUpdate, normalizeProposalPoll, snapshotPollVoters, transitionProposal, PLEDGE_STATUSES, PROPOSAL_STATUSES, TASK_STATUSES, type PledgeStatus, type PollAdvisoryInput, type PollMode, type PollVoterSnapshot, type PollWeightPolicyInput, type ProposalAnalysisUpdateInput, type ProposalPollInput, type ProposalStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
+import { capabilitiesForProjectRole, CLAIM_LASTS_MS, DomainError, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, normalizePollPolicy, normalizeProposalAnalysisUpdate, normalizeProposalPoll, snapshotPollVoters, transitionProposal, PLEDGE_STATUSES, PROPOSAL_STATUSES, TASK_STATUSES, type PledgeStatus, type PollAdvisoryInput, type PollMode, type PollVoterSnapshot, type PollWeightPolicyInput, type ProposalAnalysisUpdateInput, type ProposalPollInput, type ProposalStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
 import { createId, now } from '../ids.js';
 import { capturePollAnalytics } from '../analytics.js';
 import type { NewQuestOptions, Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
@@ -624,9 +624,6 @@ export async function updateTask(
   });
 }
 
-/** How long a claim lasts without an open pull request. The database function holds the same 48 hours. */
-const CLAIM_LASTS_MS = 48 * 60 * 60 * 1000;
-
 export async function claimTask(
   ctx: PgContext,
   userId: string,
@@ -708,7 +705,7 @@ export async function markQuestDone(ctx: PgContext, userId: string, taskId: stri
 function throwTaskClaimError(error: unknown): never {
   const code = (error as { code?: string }).code;
   if (code === '54000') {
-    throw new DomainError('INVALID_STATE', 'You already hold three quests in this project. Finish or release one first.');
+    throw new DomainError('INVALID_STATE', 'You already hold three quests in this project. Finish or release one first.', { reason: 'claim-limit' });
   }
   if (code === '22023') throw new DomainError('INVALID_STATE', 'Task cannot change its claim in the current state');
   if (code === '22001') throw new DomainError('INVALID_INPUT', 'Task note must contain at most 280 characters');
