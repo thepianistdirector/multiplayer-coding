@@ -33,6 +33,8 @@ export default async function PublicTaskPage({
   const { task: summary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, user?.id ?? null));
   const prerequisites = await loadTaskPrerequisites(app, project.slug, summary.publication?.dependsOnTaskIds ?? [], user?.id ?? null);
   const gauntlet = await loadOrNotFound(() => app.getQuestGauntlet(project.slug, task.id, user?.id ?? null));
+  // An unreadable connection only means the page cannot name the repository.
+  const connection = await app.getProjectRepositoryConnection(project.slug, user?.id ?? null).catch(() => null);
   const questUrl = new URL(`/projects/${project.slug}/tasks/${task.id}`, process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').href;
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   const claimState = await publicClaimState({
@@ -54,6 +56,7 @@ export default async function PublicTaskPage({
         prerequisites={prerequisites}
         size={{ sizeClass: gauntlet.settings.maxChangedLines === null ? gauntlet.settings.sizeClass : null, budget: gauntlet.budget }}
         pulls={gauntlet.pulls}
+        repository={connection && task.fields.repositoryId === connection.id ? { fullName: connection.fullName, htmlUrl: connection.htmlUrl } : null}
         claim={
           claimState ? (
             <PublicQuestClaim

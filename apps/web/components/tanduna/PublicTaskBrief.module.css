@@ -316,7 +316,8 @@
   font-weight: 700;
 }
 
-.route a {
+.route a,
+.facts a {
   color: var(--accent-primary);
   text-underline-offset: 0.2em;
 }

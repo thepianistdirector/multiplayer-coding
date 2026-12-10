@@ -2,7 +2,9 @@ import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Project } from '@multiplayer/server';
+import { PublicQuestClaim } from '../components/tanduna/PublicQuestClaim';
 import { PublicTaskBrief, type SavedTask } from '../components/tanduna/PublicTaskBrief';
+import { QuestGauntlet } from '../components/tanduna/QuestGauntlet';
 import { questStamp } from '../lib/quest-stamp';
 
 const fields = { title: 'Advance colony flora', goal: 'Plants advance one step per tick.', body: 'Add a tick().', acceptanceCriteria: ['Unit tests pass.'], repositoryId: 'repo-saved', baseSha: 'base-commit-sha', allowedPaths: ['src/flora/**'], prohibitedPaths: ['secrets/**'], requiredCommands: ['pnpm test'], networkPolicy: 'none' as const, secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null };
@@ -51,6 +53,30 @@ describe('the quest page reads as a ticket', () => {
     const html = render({ task: { ...open, fields: { ...fields, allowedPaths: ['**'], requiredCommands: [] } } as SavedTask });
     expect(html).toContain('Any file');
     expect(html).toContain('A manual check');
+  });
+
+  it('names the repository the pull request goes to', () => {
+    const html = render({ repository: { fullName: 'acme/neon-colony', htmlUrl: 'https://github.com/acme/neon-colony' } });
+    expect(unfolded(html)).toContain('href="https://github.com/acme/neon-colony"');
+  });
+
+  it('keeps review bookkeeping in the details unless something has to be done first', () => {
+    const publication = { state: 'LEGACY_UNREVIEWED' as const, publicationId: null, reviewStatus: null, reviewEvidenceKind: null, snapshotHash: null, roadmapPosition: null, dependsOnTaskIds: [] as string[] };
+    expect(render({ publication })).toContain('Unreviewed');
+    expect(unfolded(render({ publication }))).not.toContain('Unreviewed');
+    expect(unfolded(render({ publication: { ...publication, dependsOnTaskIds: ['tsk_first'] } }))).toContain('1 prerequisite');
+  });
+
+  it('gives a signed-out visitor a button, not a sentence with a link in it', () => {
+    const html = renderToStaticMarkup(createElement(PublicQuestClaim, { state: { kind: 'sign-in', href: '/auth/sign-in?next=q' }, slug: 'neon-colony', taskId: open.id, action: vi.fn(), releaseAction: vi.fn() }));
+    expect(html).toMatch(/<a [^>]*class="td-btn td-btn-primary td-btn-lg"[^>]*>Sign in to claim it<\/a>/);
+  });
+
+  it('folds the five checks, whose rules spell out the quest id', () => {
+    const view = { pulls: [], settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, budget: 600, canManage: false, isDefault: true } as unknown as Parameters<typeof QuestGauntlet>[0]['view'];
+    const html = renderToStaticMarkup(createElement(QuestGauntlet, { view, projectSlug: 'neon-colony', taskId: open.id, questUrl: `https://tanduna.com/projects/neon-colony/tasks/${open.id}`, allowedPaths: [], notice: null }));
+    expect(html.replace(/<details[\s\S]*?<\/details>/g, '')).not.toContain(open.id);
+    expect(html).toContain('<summary>The five checks</summary>');
   });
 
   it('drops the claim and the hand-off once the work is over', () => {

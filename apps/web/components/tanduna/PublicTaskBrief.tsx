@@ -57,6 +57,9 @@ function CodeList({ values, ordered = false }: { values: readonly string[]; orde
 /** The size rule as the ticket states it; `sizeClass` is null when a maintainer set the line budget by hand. */
 export type QuestSizeTerm = { sizeClass: string | null; budget: number };
 
+/** The connected repository, when it is the one this quest was saved against. */
+export type QuestRepository = { fullName: string; htmlUrl: string };
+
 function Terms({ values, none }: { values: readonly string[]; none: string }) {
   if (values.length === 0) return <>{none}</>;
   return <>{values.map((value) => <code key={value} className={styles.term}>{value}</code>)}</>;
@@ -69,7 +72,7 @@ function Terms({ values, none }: { values: readonly string[]; none: string }) {
  * record sit folded in "Quest details". The Roadmap link there shows only when the publication
  * is genuinely bound, and opens the project's current roadmap.
  */
-export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, pulls = [] }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; pulls?: readonly StampPull[] }) {
+export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [] }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[] }) {
   const fields = task.fields;
   const goal = fields.goal.trim();
   const body = fields.body.trim();
@@ -83,6 +86,10 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const finished = Boolean(task.supersession) || !isOpenTask(task.status);
   const unpublished = publication?.state === 'DRAFT' || publication?.state === 'SUBMITTED';
   const stamp = questStamp(task, publication?.state ?? null, pulls);
+  // Review bookkeeping is reference data; a quest that waits on another one has to say so up front.
+  const blocked = (publication?.dependsOnTaskIds.length ?? 0) > 0;
+  const status = <div className={styles.status}><TaskPublicationStatus publication={publication ?? null} draftLabel={stamp.tone !== 'draft'} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>;
+  const repositoryLink = repository ? <a href={repository.htmlUrl}>{repository.fullName}</a> : null;
   const closedLine = task.supersession
     ? `${task.supersession.kind === 'closed' ? 'Closed' : 'Superseded'}. Unavailable to claim.`
     : task.completion
@@ -154,7 +161,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
       </div>
 
       <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
-      <div className={styles.status}><TaskPublicationStatus publication={publication ?? null} draftLabel={stamp.tone !== 'draft'} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>
+      {blocked ? status : null}
 
       <div className={styles.reading}>
         <section aria-labelledby="criteria-title">
@@ -189,7 +196,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
             <ol className={styles.route}>
               <li><b>Claim it.</b> It is yours for 48 hours, or as long as your pull request is open.</li>
               <li><b>Copy the brief into your coding agent</b>, or <a href={briefHref}>download it</a>.</li>
-              <li><b>Open a pull request</b> from the branch <code className={styles.term}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.</li>
+              <li><b>Open a pull request</b>{repositoryLink ? <> on {repositoryLink}</> : null} from the branch <code className={styles.term}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.</li>
             </ol>
             <AgentSetupButton className="td-btn" />
           </section>
@@ -199,6 +206,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
 
         <details className={styles.more} data-quest-details="">
           <summary>Quest details</summary>
+          {blocked ? null : status}
           <dl className={styles.facts}>
             <Fact label="Quest ID"><code className={styles.mono}>{task.id}</code></Fact>
             <Fact label="Revision">Revision {task.revision}</Fact>
@@ -207,7 +215,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
             {publication?.roadmapPosition != null ? <Fact label="Roadmap position">{publication.roadmapPosition}</Fact> : null}
             {publication?.dependsOnTaskIds.length ? <Fact label="Prerequisites"><CodeList values={publication.dependsOnTaskIds} /></Fact> : null}
             {task.modelRequirement ? <Fact label="Model instructions"><ModelRequirementList requirement={task.modelRequirement} /><ModelInstructionHelp /></Fact> : null}
-            {fields.repositoryId !== null ? <Fact label="Repository ID"><code className={styles.mono}>{fields.repositoryId}</code></Fact> : null}
+            {repositoryLink ? <Fact label="Repository">{repositoryLink}</Fact> : fields.repositoryId !== null ? <Fact label="Repository ID"><code className={styles.mono}>{fields.repositoryId}</code></Fact> : null}
             {fields.baseSha !== null ? <Fact label="Base commit"><code className={styles.mono}>{fields.baseSha}</code></Fact> : null}
             <Fact label="Allowed paths"><CodeList values={fields.allowedPaths} /></Fact>
             <Fact label="Excluded paths"><CodeList values={fields.prohibitedPaths} /></Fact>
@@ -220,7 +228,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
               <TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} />
             </section>
           ) : null}
-          {!task.planningSourceEvidence?.repository ? <p className={styles.hint}>No repository URL saved. Ask a <Link href={`/p/${project.slug}/members`}>maintainer</Link>.</p> : null}
+          {repository || task.planningSourceEvidence?.repository ? null : <p className={styles.hint}>No repository URL saved. Ask a <Link href={`/p/${project.slug}/members`}>maintainer</Link>.</p>}
           <p className={styles.links}>
             <a href={briefHref}>Download Markdown brief</a>
             {showRoadmap ? <Link href={`/projects/${project.slug}/roadmap`} prefetch={false}>Roadmap</Link> : null}

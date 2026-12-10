@@ -35,6 +35,8 @@ export function QuestGauntlet({
       </div>
       <p className={styles.lede}>Before a maintainer reads a pull request, it has to clear five checks against this quest. Nothing is merged and no code runs on Tanduna.</p>
 
+      <details className={styles.fold}>
+      <summary>The five checks</summary>
       <ol className={styles.rules} aria-label="Gauntlet rules">
         <li>
           <b>Link</b>
@@ -66,6 +68,7 @@ export function QuestGauntlet({
           <span>The repository’s own checks pass. A repository without CI is not penalised.</span>
         </li>
       </ol>
+      </details>
 
       {notice ? (
         <p className={styles.notice} role={notice.tone === 'error' ? 'alert' : 'status'} data-tone={notice.tone}>

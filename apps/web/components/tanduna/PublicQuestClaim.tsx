@@ -87,13 +87,12 @@ function ClaimBody({
       return <p className="td-more !mt-0">Nobody yet. Claiming could not be checked right now; reload the page to try again.</p>;
     case 'sign-in':
       return (
-        <p className="td-more !mt-0">
-          Nobody yet.{' '}
-          <Link href={state.href} className="td-link">
+        <div className="grid gap-2">
+          <p className="td-more !mt-0">Nobody has claimed it yet.</p>
+          <Link href={state.href} className="td-btn td-btn-primary td-btn-lg">
             Sign in to claim it
           </Link>
-          .
-        </p>
+        </div>
       );
     case 'no-role':
       return <p className="td-more !mt-0">Nobody yet. Your role in this project cannot claim quests.</p>;
@@ -147,11 +146,11 @@ function ClaimForm({ join, slug, taskId, action }: { join: boolean; slug: string
       <input type="hidden" name="taskId" value={taskId} />
       {join ? <input type="hidden" name="join" value="1" /> : null}
       {error}
-      <p className="td-more !mt-0">Nobody yet. Claim it so nobody doubles up. It’s yours for 48 hours, or as long as your pull request is open.</p>
-      <SubmitButton className="td-btn td-btn-primary" pendingLabel="Claiming">
+      <p className="td-more !mt-0">Nobody has claimed it yet.</p>
+      <SubmitButton className="td-btn td-btn-primary td-btn-lg" pendingLabel="Claiming">
         {join ? 'Join the project and claim' : 'Claim this quest'}
       </SubmitButton>
-      {join ? <p className="td-more !mt-0 text-[12px]">Joining is free.</p> : null}
+      <p className="td-more !mt-0 text-[12px]">Yours for 48 hours, or as long as your pull request is open.{join ? ' Joining is free.' : ''}</p>
     </form>
   );
 }
