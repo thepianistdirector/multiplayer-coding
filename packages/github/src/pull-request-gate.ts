@@ -136,7 +136,8 @@ const numbers = (value: unknown): number[] =>
  * all of them are ignored, because re-reading on an echo made concurrent
  * deliveries write duplicate check runs (14 on one pull request in the first
  * live run). CI completion arrives as check_run completed for the CI's own runs
- * and as commit statuses, so check_suite completed adds nothing.
+ * and as commit statuses, so a completed check suite matters only when it waits
+ * for an approval: it has no run, and the Gauntlet's own never concludes that way.
  */
 export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheckName: string): GateWebhookTrigger | null {
   const body = obj(payload);
@@ -161,8 +162,9 @@ export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheck
   if (event === 'check_suite') {
     // GitHub sends rerequested only to the App that owns the suite: someone pressed "Re-run all checks".
     const suite = obj(body.check_suite);
-    if (action !== 'rerequested' || !suite) return null;
-    return { providerRepositoryId, pullNumbers: numbers(suite.pull_requests), headSha: sha(suite.head_sha), closed: false, link: null, rerun: true };
+    const rerun = action === 'rerequested';
+    if (!suite || !(rerun || (action === 'completed' && suite.conclusion === 'action_required'))) return null;
+    return { providerRepositoryId, pullNumbers: numbers(suite.pull_requests), headSha: sha(suite.head_sha), closed: false, link: null, rerun };
   }
   if (event === 'check_run') {
     const run = obj(body.check_run);
