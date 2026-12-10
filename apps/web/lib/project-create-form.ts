@@ -532,7 +532,7 @@ export const CREATOR_PLAN_STATUS =
   'Free during beta, with no project limit. Public projects created now stay free after it.';
 
 /** The repository rule in one line, shown at the top of the first step. */
-export const REPOSITORY_RULE = 'Created from one GitHub repository you own.';
+export const REPOSITORY_RULE = 'Created from one GitHub repository you own or administer.';
 
 /**
  * The commercial consequence of creating this project, in one line. During

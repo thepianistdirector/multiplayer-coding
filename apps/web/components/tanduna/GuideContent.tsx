@@ -50,7 +50,7 @@ export type GuideSectionData = {
 
 /** The GitHub clarification, in the words used wherever a repository is mentioned. */
 export const GITHUB_IDENTITY_NOTE =
-  'Signing in with GitHub identifies you. A separate GitHub App authorization and installation lets you select a personally owned public repository for a project. Once a repository is connected, the Gauntlet checks pull requests that name a quest; repository sync and review inside Tanduna remain upcoming.';
+  'Signing in with GitHub identifies you. A separate GitHub App authorization and installation lets you select a public repository you own or administer for a project. Once a repository is connected, the Gauntlet checks pull requests that name a quest; repository sync and review inside Tanduna remain upcoming.';
 
 export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
@@ -166,13 +166,13 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     icon: 'compose',
     needs: [
       'An account.',
-      'A GitHub repository you own personally. A public project needs a public repository; an unlisted or private project may use either. Organization repositories are not offered.',
+      'A GitHub repository you own, or an organization repository where you are an admin, with the Tanduna GitHub App installed on that account. A public project needs a public repository; an unlisted or private project may use either.',
       'A name, a one-line tagline, and the story: what you are building and why it matters.',
     ],
     steps: [
       {
         title: 'Authorize GitHub and choose the repository',
-        body: 'New project starts with the repository. Choose who can see the project, then authorize GitHub so the Tanduna GitHub App can list the repositories you own personally, and pick one. Only a public repository qualifies for a public project. Tanduna confirms your choice with GitHub before the details open; a choice lasts a short while, and Reload choices lists them again after GitHub returns you or a choice expires.',
+        body: 'New project starts with the repository. Choose who can see the project, then authorize GitHub so the Tanduna GitHub App can list the repositories you own or administer, and pick one. Only a public repository qualifies for a public project. Tanduna confirms your choice with GitHub before the details open; a choice lasts a short while, and Reload choices lists them again after GitHub returns you or a choice expires.',
         action: { label: 'New project', href: '/app/projects/new' },
         note: 'Signing in with GitHub alone lists nothing; the App authorization does. Repositories owned by organizations or shared with you are not offered.',
       },
@@ -200,7 +200,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Check the repository connection',
-        body: 'The repository chosen at creation is recorded with the project. Project overview shows the GitHub repository connection status. To change it when the Tanduna GitHub App is configured, choose Find my repositories, authorize GitHub and select a public repository personally owned by your GitHub account. Organization and collaborator-owned repositories are excluded. Use Missing a repository? to add a repository to the App installation, then find repositories again. A repository is connected only after selection is saved; GitHub sign-in alone does not connect it. Once it is connected, the Gauntlet checks every pull request that names one of the project’s quests and posts its verdict on GitHub.',
+        body: 'The repository chosen at creation is recorded with the project. Project overview shows the GitHub repository connection status. To change it when the Tanduna GitHub App is configured, choose Find my repositories, authorize GitHub and select a public repository you own, or an organization repository where you are an admin. Repositories where you can only push are not offered. Use Missing a repository? to add a repository to the App installation, then find repositories again. A repository is connected only after selection is saved; GitHub sign-in alone does not connect it. Once it is connected, the Gauntlet checks every pull request that names one of the project’s quests and posts its verdict on GitHub.',
         note: 'If repository connection is unavailable, keep working on GitHub and try again once Tanduna’s connector is configured. You do not need to create an App or provide credentials.',
       },
       {
@@ -367,7 +367,7 @@ export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = 
   {
     term: 'Repository connection',
     meaning:
-      'A saved selection of a personally owned public GitHub repository after separate GitHub App authorization and installation. Signing in with GitHub does not connect a repository. Once connected, the Gauntlet checks pull requests that name a quest; linked issues and review inside Tanduna remain upcoming.',
+      'A saved selection of a public GitHub repository you own or administer, after separate GitHub App authorization and installation. Signing in with GitHub does not connect a repository. Once connected, the Gauntlet checks pull requests that name a quest; linked issues and review inside Tanduna remain upcoming.',
   },
   { term: 'MCP', meaning: 'Model Context Protocol: how a coding agent calls Tanduna’s scoped tools as you. In beta for Codex and Claude Code.' },
 ];
@@ -382,7 +382,7 @@ export const GUIDE_STATUS = {
     'Maintainers publish quests and review pull requests.',
   ],
   beta: [
-    'Selecting a personally owned public repository through the project’s GitHub connection controls, when the connector is configured.',
+    'Selecting a public repository you own or administer through the project’s GitHub connection controls, when the connector is configured.',
     'Connecting Codex or Claude Code to the MCP endpoint and signing in through your browser.',
   ],
   upcoming: [

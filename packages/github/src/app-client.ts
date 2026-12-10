@@ -43,6 +43,11 @@ export interface GitHubActor {
   htmlUrl: string;
 }
 
+export interface GitHubRepositoryUserPermission {
+  userId: number;
+  permission: 'admin' | 'write' | 'read' | 'none';
+}
+
 export interface GitHubRepository {
   id: number;
   nodeId: string;
@@ -185,6 +190,13 @@ export interface GitHubAppClient {
   createInstallationToken(installationId: number, repositoryIds?: number[], permissions?: { issues: 'write' }): Promise<GitHubInstallationToken>;
   listInstallationRepositories(installationId: number): Promise<GitHubRepository[]>;
   getRepositoryFacts(installationId: number, owner: string, repository: string): Promise<GitHubRepositoryFacts>;
+  /** What one GitHub user may do on a repository; null when GitHub does not know the login. */
+  getUserRepositoryPermission(
+    installationId: number,
+    owner: string,
+    repository: string,
+    username: string,
+  ): Promise<GitHubRepositoryUserPermission | null>;
   listIssues(installationId: number, owner: string, repository: string, state?: 'open' | 'closed' | 'all'): Promise<GitHubIssue[]>;
   listPullRequests(
     installationId: number,
@@ -620,6 +632,24 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
         if (!(error instanceof GitHubApiError) || error.status !== 404) throw error;
       }
       return { repository: repository(repositoryResponse.body), license };
+    },
+
+    async getUserRepositoryPermission(installationId, owner, repositoryName, username) {
+      const url = `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}/collaborators/${segment(username, 'GitHub username')}/permission`;
+      let response: GitHubHttpResponse;
+      try {
+        response = await installationRequest(installationId, 'GET', url);
+      } catch (error) {
+        if (error instanceof GitHubApiError && error.status === 404) return null;
+        throw error;
+      }
+      const body = record(response.body, 'repository permission');
+      const permission = text(body.permission, 'repository permission level');
+      if (permission !== 'admin' && permission !== 'write' && permission !== 'read' && permission !== 'none') {
+        throw new Error('Malformed GitHub repository permission response');
+      }
+      const user = record(body.user, 'repository permission user');
+      return { userId: integer(user.id, 'repository permission user id'), permission };
     },
 
     async listIssues(installationId, owner, repositoryName, state = 'open') {
