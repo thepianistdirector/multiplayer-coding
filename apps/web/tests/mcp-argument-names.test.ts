@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { PROJECT_SLUG_MAX } from '@multiplayer/domain';
 import type { AppContract, User } from '@multiplayer/server';
 import { docsFullMarkdown, MCP_ARGUMENT_NAMES } from '../lib/docs-reference';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
@@ -84,4 +85,10 @@ describe('MCP argument names', () => {
       for (const [old, canonical] of Object.entries(aliases)) expect(docs).toContain(`- ${tool}: \`${old}\` → \`${canonical}\``);
     }
   });
+});
+
+it('tells an agent the longest project address the server accepts', () => {
+  const create = TANDUNA_MCP_TOOLS.find((tool) => tool.name === 'tanduna.projects.create')!;
+  const properties = (create.inputSchema as { properties: Record<string, { maxLength?: number }> }).properties;
+  expect(properties.projectSlug?.maxLength).toBe(PROJECT_SLUG_MAX);
 });

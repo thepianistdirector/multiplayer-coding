@@ -20,7 +20,7 @@
  * backend owns that enforcement. No plan lookup, checkout or charge exists in
  * this interface.
  */
-import type { ProjectKind, ProjectVisibility } from '@multiplayer/domain';
+import { PROJECT_SLUG_MAX, PROJECT_SLUG_PATTERN, type ProjectKind, type ProjectVisibility } from '@multiplayer/domain';
 import {
   isPendingUploadRecordList,
   isProjectMediaList,
@@ -36,13 +36,13 @@ export const VISIBILITIES: readonly ProjectVisibility[] = ['PUBLIC', 'UNLISTED',
 export const KINDS: readonly ProjectKind[] = ['OPEN_SOURCE', 'PRIVATE_COMMERCIAL'];
 
 export const NAME_MAX = 80;
-export const SLUG_MAX = 48;
+export const SLUG_MAX = PROJECT_SLUG_MAX;
 export const TAGLINE_MAX = 160;
 export const CATEGORY_MAX = 40;
 export const LICENSE_MAX = 40;
 
-/** Lowercase letters and digits, single dashes between groups. Routable in `/p/[slug]`. */
-export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** The server refuses anything else; checking here says so before the form is sent. */
+export const SLUG_PATTERN = PROJECT_SLUG_PATTERN;
 
 export type ProjectField =
   | 'name'

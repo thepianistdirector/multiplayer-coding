@@ -43,11 +43,12 @@ describe('deployment-owned project phase', () => {
     await phase('AFTER_BETA');
     await app.createSeedProject('phase-owner', input('paid-private'));
     for (const visibility of ['PRIVATE', 'UNLISTED'] as const) {
+      const slug = 'denied-' + visibility.toLowerCase();
       await expect(
-        app.createSeedProject('phase-owner', input('denied-' + visibility, visibility)),
+        app.createSeedProject('phase-owner', input(slug, visibility)),
       ).rejects.toThrow(/owned.*project/);
       expect(
-        (await app.searchProjects('phase-owner')).some((p) => p.slug === 'denied-' + visibility),
+        (await app.searchProjects('phase-owner')).some((p) => p.slug === slug),
       ).toBe(false);
     }
     const publicAfter = await app.createSeedProject('phase-owner', input('after-public', 'PUBLIC'));
@@ -56,11 +57,11 @@ describe('deployment-owned project phase', () => {
     expect(await app.getPublicProject(privateBeta.slug, 'phase-owner')).toEqual(privateBeta);
     expect(privateBeta.betaFree).toBe(false);
     await phase('BETA');
-    expect(await app.createSeedProject('phase-owner', input('denied-PRIVATE'))).toMatchObject({
+    expect(await app.createSeedProject('phase-owner', input('denied-private'))).toMatchObject({
       betaFree: false,
     });
     expect(
-      await app.createSeedProject('phase-owner', input('denied-UNLISTED', 'UNLISTED')),
+      await app.createSeedProject('phase-owner', input('denied-unlisted', 'UNLISTED')),
     ).toMatchObject({ betaFree: false });
     expect((await app.searchProjects('phase-owner')).length).toBe(6);
   });
