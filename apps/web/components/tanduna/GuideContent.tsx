@@ -78,7 +78,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       {
         title: 'Connect your agent (optional)',
         body: 'On a quest page, Copy setup for my agent copies the setup text; paste it into Codex or Claude Code. It tells your agent how to connect to Tanduna’s MCP tools, which read briefs and claim quests. You can skip this and work from the downloaded brief.',
-        action: { label: 'Connect through MCP', href: '/guide/connect-through-mcp' },
+        action: { label: 'Connect through MCP', href: '/docs/connect-through-mcp' },
       },
       {
         title: 'Pick a quest',
@@ -147,7 +147,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       {
         title: 'Take a quest with your agent',
         body: 'If you build software, the most direct support is a quest: read its brief, do the work with your own coding agent, and open a pull request for the maintainer to review.',
-        action: { label: 'Work with your agent', href: '/guide/work-with-your-agent' },
+        action: { label: 'Work with your agent', href: '/docs/work-with-your-agent' },
       },
     ],
     limits: [
@@ -245,7 +245,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       {
         title: 'Download the Markdown brief',
         body: 'The button on the quest page downloads the saved brief as a file. It is instructions for your agent and nothing more: it starts nothing, records no run and verifies no model. If you connect Codex or Claude Code through MCP, the same brief is available as a tool.',
-        action: { label: 'Connect through MCP', href: '/guide/connect-through-mcp' },
+        action: { label: 'Connect through MCP', href: '/docs/connect-through-mcp' },
       },
       {
         title: 'Give the brief to your agent',
@@ -292,7 +292,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       {
         title: 'Add Tanduna to your client and sign in',
         body: 'Run your client’s commands from MCP connection setup below. Your browser opens Tanduna’s sign-in; approve access and return to the client. Then ask it to run tanduna.projects.search to confirm the connection.',
-        secondaryActions: [{ label: 'Setup commands', href: '/guide/connect-through-mcp#mcp-setup-title' }],
+        secondaryActions: [{ label: 'Setup commands', href: '/docs/connect-through-mcp#mcp-setup-title' }],
         beta: true,
       },
       {
@@ -317,7 +317,7 @@ export function findGuideSection(slug: string): GuideSectionData | null {
 }
 
 export function guideHref(slug: GuideSlug): string {
-  return `/guide/${slug}`;
+  return `/docs/${slug}`;
 }
 
 /**
@@ -371,21 +371,3 @@ export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = 
   },
   { term: 'MCP', meaning: 'Model Context Protocol: how a coding agent calls Tanduna’s scoped tools as you. In beta for Codex and Claude Code.' },
 ];
-
-/** What a person can rely on today, what is in beta, and what is still planned, in the guide’s own words. */
-export const GUIDE_STATUS = {
-  ready: [
-    'Read public projects, their stories and quests without an account.',
-    'Create an account with email and password or GitHub, and join projects for free.',
-    'Read a quest and download its Markdown brief for your own agent.',
-    'Start a project with a story and quests.',
-    'Maintainers publish quests and review pull requests.',
-  ],
-  beta: [
-    'Selecting a public repository you own or administer through the project’s GitHub connection controls, when the connector is configured.',
-    'Connecting Codex or Claude Code to the MCP endpoint and signing in through your browser.',
-  ],
-  upcoming: [
-    'Review notifications inside Tanduna.',
-  ],
-} as const;

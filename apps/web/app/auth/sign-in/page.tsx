@@ -81,7 +81,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       lede="Local review server. Only seeded accounts can sign in here."
       footer={
         <p>
-          New here? <Link href="/guide">Read how Tanduna works</Link>.
+          New here? <Link href="/how-it-works">Read how Tanduna works</Link>.
         </p>
       }
     >

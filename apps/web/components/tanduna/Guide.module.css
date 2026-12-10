@@ -170,13 +170,6 @@
   color: var(--text-muted);
 }
 
-.headActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 22px;
-}
-
 .section {
   margin-top: 36px;
 }
@@ -233,141 +226,6 @@
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--text-muted);
-}
-
-/* Paths on the overview ---------------------------------------------------------- */
-.paths {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pathCard {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-  padding: 16px 18px 18px;
-  border: 1.5px solid var(--edge);
-  border-radius: 10px;
-  background: var(--bg-surface);
-  box-shadow: var(--ticket-shadow);
-}
-
-.pathHead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.pathIndex {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--bg-elevated);
-  color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.pathIcon {
-  color: var(--accent-secondary);
-}
-
-.pathTitle {
-  margin: 2px 0 0;
-  font-size: 16px;
-  font-weight: 750;
-  letter-spacing: -0.01em;
-}
-
-.pathLink {
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-.pathLink:hover {
-  text-decoration: underline;
-}
-
-.pathShort {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-
-.pathActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  margin-top: 6px;
-}
-
-.pathFirst {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12.5px;
-  color: var(--text-secondary);
-  text-decoration: none;
-}
-
-.pathFirst:hover {
-  color: var(--text-primary);
-}
-
-/* Status --------------------------------------------------------------------------- */
-.statusGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px 32px;
-}
-
-.statusCol {
-  min-width: 0;
-}
-
-.statusHead {
-  margin: 0 0 10px;
-}
-
-/* Glossary ------------------------------------------------------------------------- */
-.glossary {
-  display: grid;
-  margin: 0;
-}
-
-.glossaryRow {
-  display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: 4px 16px;
-  padding: 9px 0;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.glossaryRow:last-child {
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.glossaryRow dt {
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.glossaryRow dd {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--text-secondary);
 }
 
 /* Steps ---------------------------------------------------------------------------- */
@@ -529,91 +387,6 @@
   font-weight: 500;
 }
 
-.num {
-  text-align: right;
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-
-.num b {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.tableSub {
-  display: block;
-  margin-top: 2px;
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  font-weight: 400;
-  color: var(--text-muted);
-  white-space: normal;
-}
-
-/* Voting example --------------------------------------------------------------------- */
-.exampleGrid {
-  display: grid;
-  gap: 16px;
-}
-
-.example {
-  min-width: 0;
-  padding: 16px 18px 18px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 12px;
-}
-
-.exampleHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin: 0 0 8px;
-  font-size: 15px;
-  font-weight: 750;
-  color: var(--text-primary);
-}
-
-.exampleText {
-  margin: 10px 0 0;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-
-.example .plainList {
-  font-size: 13.5px;
-  color: var(--text-secondary);
-}
-
-.example .table {
-  display: block;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-.example .table thead,
-.example .table tbody,
-.example .table tfoot,
-.example .table tr {
-  width: 100%;
-}
-
-.exampleFoot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.exampleFoot .fine {
-  margin: 0;
-  flex: 1 1 320px;
-}
-
 /* MCP setup ---------------------------------------------------------------------------- */
 .setup {
   display: grid;
@@ -648,19 +421,6 @@
   min-width: 0;
 }
 
-.pending {
-  display: inline-flex;
-  align-items: center;
-  align-self: start;
-  min-height: 22px;
-  padding: 0 8px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 6px;
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
 .code {
   display: block;
   padding: 6px 8px;
@@ -683,12 +443,6 @@
 .setupValue {
   font-size: 13px;
   color: var(--text-primary);
-}
-
-.setupStamp {
-  margin: 10px 0 0;
-  font-size: 12px;
-  color: var(--text-muted);
 }
 
 .subTitle {
@@ -964,15 +718,7 @@
   }
 }
 
-@media (max-width: 1023px) and (min-width: 768px) {
-  .statusGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 767px) {
-  .paths,
-  .statusGrid,
   .pager {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1000,7 +746,6 @@
     font-size: 15px;
   }
 
-  .glossaryRow,
   .setupRow,
   .toolGroup {
     grid-template-columns: minmax(0, 1fr);
@@ -1016,9 +761,5 @@
     width: 24px;
     height: 24px;
     font-size: 11px;
-  }
-
-  .headActions > * {
-    flex: 1 1 140px;
   }
 }

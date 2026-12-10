@@ -9,8 +9,8 @@ import { currentActor } from '../../../lib/actor';
 export async function generateMetadata({ params }: { params: Promise<{ section: string }> }): Promise<Metadata> {
   const { section: slug } = await params;
   const section = findGuideSection(slug);
-  if (!section) return { title: 'Guide · Tanduna' };
-  return { title: `${section.title} · Tanduna guide`, description: section.short };
+  if (!section) return { title: 'Docs · Tanduna' };
+  return { title: `${section.title} · Tanduna docs`, description: section.short };
 }
 
 export default async function GuideSectionPage({ params }: { params: Promise<{ section: string }> }) {

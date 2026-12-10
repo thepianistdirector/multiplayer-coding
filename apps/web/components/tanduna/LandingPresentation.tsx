@@ -126,7 +126,7 @@ export function LandingPresentation({
               </pre>
               <div className={styles.agentActions}>
                 <AgentSetupButton />
-                <Link href="/guide/connect-through-mcp" className={styles.textLink}>
+                <Link href="/docs/connect-through-mcp" className={styles.textLink}>
                   Connect Codex or Claude Code
                   <Icon name="arrow-right" size={12} />
                 </Link>

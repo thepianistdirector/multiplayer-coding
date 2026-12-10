@@ -67,7 +67,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
         <section id="mcp" className={styles.section} aria-labelledby="mcp-title">
           <h2 id="mcp-title">MCP tool reference <span className={styles.badge}>Beta</span></h2>
           <p>{MCP_STATUS}</p>
-          <div className={styles.links}><Link href="/guide/connect-through-mcp">Set up MCP <Icon name="arrow-right" size={13} /></Link><a href="/llms-full.txt">Tool schemas in Markdown</a></div>
+          <div className={styles.links}><Link href="/docs/connect-through-mcp">Set up MCP <Icon name="arrow-right" size={13} /></Link><a href="/llms-full.txt">Tool schemas in Markdown</a></div>
           <p className={styles.endpoint}>Endpoint <code>https://tanduna.com/api/mcp</code></p>
           <ul className={styles.tools}>
             {tools.map((tool) => (
@@ -101,7 +101,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
           <h2 id="beta-title">During beta</h2>
           <p>{BETA_POLICY}</p>
           <p>GitHub remains the record for code and reviews.</p>
-          <nav className={styles.links} aria-label="Agent documentation"><a href="/llms.txt">Agent index</a><a href="/llms-full.txt">Full Markdown reference</a><Link href="/guide">All guides</Link></nav>
+          <nav className={styles.links} aria-label="Agent documentation"><a href="/llms.txt">Agent index</a><a href="/llms-full.txt">Full Markdown reference</a></nav>
         </section>
       ) : null}
     </main>
