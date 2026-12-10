@@ -113,7 +113,7 @@
   gap: 12px;
   min-width: 0;
   padding: 20px;
-  border: 1.5px solid var(--text-primary);
+  border: 1.5px solid var(--edge);
   border-radius: 14px;
   background: var(--bg-surface);
   box-shadow: var(--ticket-shadow);
@@ -162,7 +162,7 @@
 }
 
 .quarter[data-status='done'] {
-  border-left-color: var(--text-primary);
+  border-left-color: var(--edge);
 }
 
 .quarterLabel {
@@ -205,7 +205,7 @@
 
 .wave {
   min-width: 0;
-  border: 1.5px solid var(--text-primary);
+  border: 1.5px solid var(--edge);
   border-radius: 14px;
   background: var(--bg-surface);
   box-shadow: var(--ticket-shadow);

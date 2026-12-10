@@ -374,7 +374,7 @@ function PassportStamp({ label, mark, tone }: { label: string; mark: string; ton
           {label}
         </textPath>
       </text>
-      <text x="60" y="68" textAnchor="middle" fontSize="22" fontWeight="800" fill="#fff">
+      <text x="60" y="68" textAnchor="middle" fontSize="22" fontWeight="800" fill="var(--accent-ink)">
         {mark}
       </text>
     </svg>

@@ -42,7 +42,7 @@
 .search input {
   flex: 1 1 auto;
   min-height: 40px;
-  border: 1.5px solid var(--text-primary);
+  border: 1.5px solid var(--edge);
   background: var(--bg-surface);
 }
 .chips {
@@ -66,10 +66,10 @@
   text-decoration: none;
 }
 .chip:hover {
-  border-color: var(--text-primary);
+  border-color: var(--edge);
 }
 .chip[data-on='true'] {
-  border-color: var(--text-primary);
+  border-color: var(--edge);
   background: var(--text-primary);
   color: var(--bg-canvas);
 }
@@ -120,7 +120,7 @@
   gap: 8px;
   min-width: 0;
   padding: 18px 18px 0;
-  border: 1.5px solid var(--text-primary);
+  border: 1.5px solid var(--edge);
   border-radius: 14px;
   background: var(--bg-surface);
   box-shadow: var(--ticket-shadow);
@@ -270,7 +270,7 @@
 .empty {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 180px;
-  border: 2px dashed var(--text-primary);
+  border: 2px dashed var(--edge);
   border-radius: 18px;
   background: var(--bg-surface);
   color: var(--text-secondary);

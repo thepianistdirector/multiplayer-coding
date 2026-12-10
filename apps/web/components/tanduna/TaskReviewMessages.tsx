@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import type { TaskReviewMessagePage } from '@multiplayer/server';
 
-const linkStyle = 'underline underline-offset-4 hover:text-[var(--accent)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
+const linkStyle = 'underline underline-offset-4 hover:text-[var(--accent-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
 
 export function TaskReviewMessages({ page, olderHref, latestHref, continuation = false }: {
   page: TaskReviewMessagePage | null;

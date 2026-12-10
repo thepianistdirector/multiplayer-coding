@@ -21,6 +21,7 @@
   --bg-surface: #ffffff;
   --bg-elevated: #fbfaf6;
   --bg-hover: #ebe6da;
+  --bg-current: rgba(11, 14, 31, 0.07);
   --border-subtle: #e0dacb;
   --border-strong: #c9c1ad;
   --text-primary: #0b0e1f;
@@ -32,11 +33,16 @@
   --accent-secondary: #2a3cf5;
   --accent-ink: #ffffff;
   --accent-soft: rgba(42, 60, 245, 0.1);
+  /* A solid cobalt field that carries white text in both themes. */
+  --accent-fill: #2a3cf5;
+  --on-fill: #ffffff;
+  /* Ticket outlines and their hard shadows. */
+  --edge: #0b0e1f;
   --stamp: #e23a1a;
   --stamp-ink: #c22f12;
   --highlight: #ffe14a;
   --ticket-shadow: 0 3px 0 rgba(11, 14, 31, 0.9);
-  --success: #12804a;
+  --success: #11773f;
   --warning: #9a5a00;
   --danger: #c22f12;
   --info: #2a3cf5;
@@ -48,6 +54,41 @@
   --font-serif: var(--font-sans);
   --font-mono:
     var(--font-jetbrains, 'JetBrains Mono'), ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}
+
+/* The night theme follows the system setting: the same tickets and stamps on dark paper. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg-canvas: #10121c;
+    --bg-rail: #141724;
+    --bg-sidebar: #141724;
+    --bg-surface: #1a1d2c;
+    --bg-elevated: #1f2334;
+    --bg-hover: #262a3d;
+    --bg-current: #353a56;
+    --border-subtle: #2e3248;
+    --border-strong: #4a4f6d;
+    --text-primary: #f2efe6;
+    --text-body: #d3d4de;
+    --text-secondary: #bcbfd0;
+    --text-muted: #a2a5ba;
+    --accent-primary: #97a2ff;
+    --accent-primary-hover: #b3bbff;
+    --accent-secondary: #97a2ff;
+    --accent-ink: #10121c;
+    --accent-soft: rgba(151, 162, 255, 0.16);
+    --accent-fill: #2c3bc4;
+    --edge: #5b6185;
+    --stamp: #ff8469;
+    --stamp-ink: #ff9a83;
+    --ticket-shadow: 0 3px 0 rgba(0, 0, 0, 0.65);
+    --success: #6fd6a0;
+    --warning: #f2b45c;
+    --danger: #ff9a83;
+    --info: #97a2ff;
+    --focus-ring: #97a2ff;
+  }
 }
 
 html,
@@ -163,7 +204,7 @@ h3 {
     top: 0;
     z-index: 40;
     height: 64px;
-    background: rgba(244, 241, 234, 0.9);
+    background: color-mix(in srgb, var(--bg-canvas) 90%, transparent);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border-bottom: 1px solid var(--border-subtle);
@@ -547,7 +588,7 @@ h3 {
     margin-top: 14px;
   }
   .td-footer {
-    border-top: 2px solid var(--text-primary);
+    border-top: 2px solid var(--edge);
     padding: 48px 0 64px;
     font-size: 14px;
     color: var(--text-muted);
@@ -674,7 +715,7 @@ h3 {
   }
   .td-nav-link[aria-current='page'],
   .td-nav-link[data-active='true'] {
-    background: rgba(11, 14, 31, 0.07);
+    background: var(--bg-current);
     color: var(--text-primary);
   }
   .td-nav-label {
@@ -1130,7 +1171,7 @@ h3 {
     gap: 8px;
     min-height: 36px;
     margin: 0 0 4px;
-    border-bottom: 1.5px solid var(--text-primary);
+    border-bottom: 1.5px solid var(--edge);
   }
   /* Ticket & Stamp: a group is named by a display label on an ink rule, not a tinted band. */
   .td-group-head h2,
@@ -1241,7 +1282,7 @@ h3 {
   }
   .td-btn:not(:disabled):not([aria-disabled='true']):hover {
     background: var(--bg-hover);
-    border-color: var(--text-primary);
+    border-color: var(--edge);
   }
   .td-btn:disabled,
   .td-btn[aria-disabled='true'] {
@@ -1255,19 +1296,19 @@ h3 {
   }
   .td-btn-primary {
     background: var(--accent-primary);
-    border-color: var(--text-primary);
+    border-color: var(--edge);
     color: var(--accent-ink);
-    box-shadow: 0 2px 0 var(--text-primary);
+    box-shadow: 0 2px 0 var(--edge);
   }
   .td-btn-primary:not(:disabled):not([aria-disabled='true']):hover {
     background: var(--accent-primary-hover);
-    border-color: var(--text-primary);
+    border-color: var(--edge);
     transform: translateY(-1px);
-    box-shadow: 0 3px 0 var(--text-primary);
+    box-shadow: 0 3px 0 var(--edge);
   }
   .td-btn-hero {
     background: var(--text-primary);
-    border-color: var(--text-primary);
+    border-color: var(--edge);
     color: var(--bg-canvas);
     min-height: 40px;
     padding: 0 16px;
@@ -1276,7 +1317,7 @@ h3 {
     box-shadow: 0 3px 0 var(--accent-primary);
   }
   .td-btn-hero:not(:disabled):not([aria-disabled='true']):hover {
-    background: #262b4a;
+    background: color-mix(in srgb, var(--text-primary) 86%, var(--accent-primary));
     transform: translateY(-1px);
     box-shadow: 0 4px 0 var(--accent-primary);
   }
@@ -1640,7 +1681,7 @@ h3 {
     grid-template-columns: minmax(0, 1fr) 190px;
     width: 100%;
     max-width: 700px;
-    border: 1.5px solid var(--text-primary);
+    border: 1.5px solid var(--edge);
     border-radius: 18px;
     background: var(--bg-surface);
     box-shadow: var(--ticket-shadow);
