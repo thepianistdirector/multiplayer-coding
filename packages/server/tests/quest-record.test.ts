@@ -180,7 +180,11 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     expect(await mergeNotices('owner')).toEqual([]);
   });
 
-  it('sends no merge notice to an author who can no longer open the project', async () => {
+  it.each([
+    ['sends no merge notice to an author who can no longer open the project', false],
+    ['still tells an author who left but is a platform admin, who can open any project', true],
+  ])('%s', async (_name, platformAdmin) => {
+    await owner('UPDATE users SET is_platform_admin = $1 WHERE id = $2', [platformAdmin, 'member']);
     gate.putPullRequest(pull());
     await deliver(event(pull(), 'opened'));
     // The project goes private, and the author leaves it, while the pull request waits.
@@ -188,7 +192,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     await owner("DELETE FROM project_members WHERE project_id = $1 AND user_id = 'member'", [projectId]);
     await close(pull(), gate.published.at(-1)!.writtenAt + 1000);
     expect(await storedRecords()).toEqual([{ taskId }]);
-    expect(await mergeNotices('member')).toEqual([]);
+    expect(await mergeNotices('member')).toHaveLength(platformAdmin ? 1 : 0);
   });
 
   it('keeps the Record of a quest whose stored supersession is JSON null, and leaves that quest open', async () => {
