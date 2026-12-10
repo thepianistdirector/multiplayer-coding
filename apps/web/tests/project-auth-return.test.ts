@@ -35,7 +35,7 @@ vi.mock('../lib/session', () => ({
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 const projectPath = '/projects/neon-colony';
-const creationPath = '/app/projects/new';
+const creationPath = '/new';
 const clerkId = 'user_2ProjectReturn000000000000';
 const gateway: ClerkGateway = {
   verifySessionToken: async () => ({ userId: clerkId, sessionId: 'sess_project' }),
@@ -195,10 +195,10 @@ describe('project intent through sign-in and onboarding', () => {
     '/p/neon/channels/chn_root',
     '/p/neon/threads/msg_root',
     '/api/v1/auth/sign-out',
-    '/app/settings/profile',
+    '/me/settings',
     `/projects/${'a'.repeat(601)}`,
   ])('rejects an unrelated or malformed return %s', (destination) => {
     expect(authReturnEntry('/auth/sign-in', destination)).toBe('/auth/sign-in');
-    expect(afterAuthDestination({ usernameClaimedAt: 1 }, destination)).toBe('/app');
+    expect(afterAuthDestination({ usernameClaimedAt: 1 }, destination)).toBe('/me');
   });
 });

@@ -69,21 +69,21 @@ const ARCHIVED: InboxQueryView = { state: 'ARCHIVED', category: null, cursor: nu
 
 describe('inbox addresses', () => {
   it('builds state, category and cursor and omits the defaults', () => {
-    expect(buildInboxHref(ALL)).toBe('/app/inbox');
+    expect(buildInboxHref(ALL)).toBe('/me/inbox');
     expect(buildInboxHref({ state: 'UNREAD', category: 'REVIEW', cursor: '300:ntf_a' })).toBe(
-      '/app/inbox?state=unread&category=review&cursor=300%3Antf_a',
+      '/me/inbox?state=unread&category=review&cursor=300%3Antf_a',
     );
-    expect(buildInboxHref({ state: 'ALL', category: 'TASK', cursor: null })).toBe('/app/inbox?category=task');
+    expect(buildInboxHref({ state: 'ALL', category: 'TASK', cursor: null })).toBe('/me/inbox?category=task');
   });
 
   it('resets the cursor when a filter changes and keeps it only for the next page', () => {
     const paged: InboxQueryView = { state: 'UNREAD', category: 'REVIEW', cursor: '300:ntf_a' };
-    expect(stateHref(paged, 'READ')).toBe('/app/inbox?state=read&category=review');
-    expect(stateHref(paged, 'ALL')).toBe('/app/inbox?category=review');
-    expect(categoryHref(paged, 'TASK')).toBe('/app/inbox?state=unread&category=task');
-    expect(categoryHref(paged, null)).toBe('/app/inbox?state=unread');
-    expect(firstPageHref(paged)).toBe('/app/inbox?state=unread&category=review');
-    expect(nextPageHref(paged, '200:ntf_c')).toBe('/app/inbox?state=unread&category=review&cursor=200%3Antf_c');
+    expect(stateHref(paged, 'READ')).toBe('/me/inbox?state=read&category=review');
+    expect(stateHref(paged, 'ALL')).toBe('/me/inbox?category=review');
+    expect(categoryHref(paged, 'TASK')).toBe('/me/inbox?state=unread&category=task');
+    expect(categoryHref(paged, null)).toBe('/me/inbox?state=unread');
+    expect(firstPageHref(paged)).toBe('/me/inbox?state=unread&category=review');
+    expect(nextPageHref(paged, '200:ntf_c')).toBe('/me/inbox?state=unread&category=review&cursor=200%3Antf_c');
   });
 
   it('parses case-insensitive params and takes the first repeated value', () => {
@@ -216,7 +216,7 @@ describe('archive reconciliation', () => {
     expect(outcome.title).toBe('Archived 2 notifications.');
     expect(outcome.detail).toContain('Nothing was deleted.');
     expect(outcome.detail).toContain('1 requested notification did not come back from the server and was not changed.');
-    expect(outcome.link).toEqual({ href: '/app/inbox?state=archived', label: 'View Archived' });
+    expect(outcome.link).toEqual({ href: '/me/inbox?state=archived', label: 'View Archived' });
     expect(outcome.rowRemains).toBe(false);
   });
 
@@ -231,7 +231,7 @@ describe('archive reconciliation', () => {
     expect(none.tone).toBe('warning');
     expect(none.title).toBe('Nothing was archived.');
     expect(none.detail).toContain('2 requested notifications');
-    expect(none.link?.href).toBe('/app/inbox?state=unread');
+    expect(none.link?.href).toBe('/me/inbox?state=unread');
     expect(none.rowRemains).toBe(true);
   });
 });
@@ -249,12 +249,12 @@ describe('read reconciliation', () => {
     const outcome = describeReadOutcome(saved, UNREAD);
     expect(outcome.title).toBe('Marked read: “ntf_a”.');
     expect(outcome.detail).toContain('It no longer appears under Unread.');
-    expect(outcome.link).toEqual({ href: '/app/inbox?state=read', label: 'View Read' });
+    expect(outcome.link).toEqual({ href: '/me/inbox?state=read', label: 'View Read' });
     expect(outcome.rowRemains).toBe(false);
 
     const unread = row({ id: 'ntf_c', createdAt: 200, read: false, readAt: null });
     expect(applyReadResult(rows, unread, 'READ').map((item) => item.id)).toEqual(['ntf_b', 'ntf_a']);
-    expect(describeReadOutcome(unread, READ).link).toEqual({ href: '/app/inbox?state=unread', label: 'View Unread' });
+    expect(describeReadOutcome(unread, READ).link).toEqual({ href: '/me/inbox?state=unread', label: 'View Unread' });
   });
 
   it('replaces the row in place under All, keeping same-timestamp server order', () => {
@@ -389,17 +389,17 @@ describe('empty views', () => {
     const allArchived = describeEmptyView(ALL, { hasActive: false, hasArchived: true });
     expect(allArchived.title).toBe('No active notifications.');
     expect(allArchived.body).toContain('kept, not deleted');
-    expect(allArchived.links).toEqual([{ href: '/app/inbox?state=archived', label: 'View Archived' }]);
+    expect(allArchived.links).toEqual([{ href: '/me/inbox?state=archived', label: 'View Archived' }]);
   });
 
   it('gives each filter its own message and a way back to All', () => {
     const unread = describeEmptyView(UNREAD, { hasActive: true, hasArchived: false });
     expect(unread.title).toBe('You are caught up.');
-    expect(unread.links).toEqual([{ href: '/app/inbox', label: 'View All' }]);
+    expect(unread.links).toEqual([{ href: '/me/inbox', label: 'View All' }]);
 
     const unreadReview = describeEmptyView({ ...UNREAD, category: 'REVIEW' }, { hasActive: true, hasArchived: false });
     expect(unreadReview.body).toBe('No unread notifications in Review.');
-    expect(unreadReview.links.map((link) => link.href)).toEqual(['/app/inbox?state=unread', '/app/inbox?category=review']);
+    expect(unreadReview.links.map((link) => link.href)).toEqual(['/me/inbox?state=unread', '/me/inbox?category=review']);
 
     const archived = describeEmptyView(ARCHIVED, { hasActive: true, hasArchived: false });
     expect(archived.title).toBe('Nothing archived.');
@@ -407,29 +407,29 @@ describe('empty views', () => {
 
     const category = describeEmptyView({ ...ALL, category: 'JAM' }, { hasActive: true, hasArchived: false });
     expect(category.title).toBe('No Jam notifications.');
-    expect(category.links).toEqual([{ href: '/app/inbox', label: 'Show every category' }]);
+    expect(category.links).toEqual([{ href: '/me/inbox', label: 'Show every category' }]);
   });
 
   it('never reuses a stale cursor after a page is emptied or overrun', () => {
     const paged: InboxQueryView = { state: 'UNREAD', category: null, cursor: '300:ntf_a' };
     const overrun = describeEmptyView(paged, { hasActive: true, hasArchived: false });
     expect(overrun.title).toBe('No more notifications on this page.');
-    expect(overrun.links.map((link) => link.href)).toEqual(['/app/inbox?state=unread', '/app/inbox']);
+    expect(overrun.links.map((link) => link.href)).toEqual(['/me/inbox?state=unread', '/me/inbox']);
 
     const emptied = describeEmptyView(paged, null, { emptiedBy: 'archive', nextCursor: '200:ntf_c' });
     expect(emptied.title).toBe('Everything on this page was archived.');
     expect(emptied.body).toContain('Nothing was deleted.');
     expect(emptied.links.map((link) => link.href)).toEqual([
-      '/app/inbox?state=unread&cursor=200%3Antf_c',
-      '/app/inbox?state=unread',
-      '/app/inbox?state=archived',
-      '/app/inbox',
+      '/me/inbox?state=unread&cursor=200%3Antf_c',
+      '/me/inbox?state=unread',
+      '/me/inbox?state=archived',
+      '/me/inbox',
     ]);
 
     const readOut = describeEmptyView(UNREAD, null, { emptiedBy: 'marked-read', nextCursor: null });
     expect(readOut.title).toBe('Nothing left on this page.');
     expect(readOut.body).toContain('marked read');
-    expect(readOut.links.map((link) => link.href)).toEqual(['/app/inbox?state=read', '/app/inbox']);
+    expect(readOut.links.map((link) => link.href)).toEqual(['/me/inbox?state=read', '/me/inbox']);
   });
 });
 

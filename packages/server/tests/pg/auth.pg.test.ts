@@ -911,7 +911,7 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
       `INSERT INTO oauth_states (
          id, state_hash, provider, purpose, session_id, redirect_to,
          code_verifier, created_at, expires_at, consumed_at
-       ) VALUES ('ost_secret', 'hash_state', 'github', 'sign_in', NULL, '/app',
+       ) VALUES ('ost_secret', 'hash_state', 'github', 'sign_in', NULL, '/me',
          'verifier', $1, $2, NULL)`,
       [at, at + 600_000],
     );
@@ -919,7 +919,7 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
       `INSERT INTO magic_link_tokens (
          id, email, user_id, purpose, session_id, redirect_to,
          token_hash, created_at, expires_at, consumed_at
-       ) VALUES ('mlt_secret', 'owner@local.test', 'usr_owner', 'sign_in', NULL, '/app',
+       ) VALUES ('mlt_secret', 'owner@local.test', 'usr_owner', 'sign_in', NULL, '/me',
          'hash_mlt', $1, $2, NULL)`,
       [at, at + 900_000],
     );
@@ -1009,8 +1009,8 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
          id, state_hash, provider, purpose, session_id, redirect_to,
          code_verifier, created_at, expires_at, consumed_at
        ) VALUES
-         ('ost_expired', $1, 'github', 'sign_in', NULL, '/app', 'v', $2, $3, NULL),
-         ('ost_used', $4, 'github', 'sign_in', NULL, '/app', 'v', $2, $5, $2)`,
+         ('ost_expired', $1, 'github', 'sign_in', NULL, '/me', 'v', $2, $3, NULL),
+         ('ost_used', $4, 'github', 'sign_in', NULL, '/me', 'v', $2, $5, $2)`,
       [hashToken('oas_expired'), at - 1, at - 1, hashToken('oas_used'), at + 600_000],
     );
     await harness.owner.query(
@@ -1018,8 +1018,8 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
          id, email, user_id, purpose, session_id, redirect_to,
          token_hash, created_at, expires_at, consumed_at
        ) VALUES
-         ('mlt_expired', 'a@local.test', NULL, 'sign_in', NULL, '/app', $1, $2, $3, NULL),
-         ('mlt_used', 'a@local.test', NULL, 'sign_in', NULL, '/app', $4, $2, $5, $2)`,
+         ('mlt_expired', 'a@local.test', NULL, 'sign_in', NULL, '/me', $1, $2, $3, NULL),
+         ('mlt_used', 'a@local.test', NULL, 'sign_in', NULL, '/me', $4, $2, $5, $2)`,
       [hashToken('mlt_expired'), at - 1, at - 1, hashToken('mlt_used'), at + 900_000],
     );
 
@@ -1175,7 +1175,7 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
         'github',
         'sign_in',
         null,
-        '/app',
+        '/me',
         'verifier',
         at,
         at + 600_000,
@@ -1230,7 +1230,7 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
         'github',
         'sign_in',
         null,
-        '/app',
+        '/me',
         'verifier',
         at,
         at + 600_000,
@@ -1358,7 +1358,7 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
           'usr_owner',
           'sign_in',
           null,
-          '/app',
+          '/me',
           hashToken('mlt_attacker_knows'),
           at,
           at + 900_000,
@@ -1383,7 +1383,7 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
           'github',
           'sign_in',
           null,
-          '/app',
+          '/me',
           'v',
           at,
           at + 600_000,
@@ -1569,7 +1569,7 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
             null,
             'sign_in',
             null,
-            '/app',
+            '/me',
             hashToken('mlt_known'),
             at,
             at + 600_000,
@@ -1584,7 +1584,7 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
             'github',
             'reauth',
             null,
-            '/app',
+            '/me',
             'verifier',
             at,
             at + 600_000,
@@ -1652,7 +1652,7 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
   });
 
   it('sanitizes a stored redirect at completion time, not just at begin', async () => {
-    const started = await harness.app.beginGitHubOAuth({ redirectTo: '/app' });
+    const started = await harness.app.beginGitHubOAuth({ redirectTo: '/me' });
     // Rewrite the stored target to something hostile. Sanitizing only at begin
     // would hand this straight back; the complete-time pass is the layer that
     // holds once a row can be tampered with.
@@ -1661,7 +1661,7 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
       state: started.state,
       code: 'mock-code:redirect',
     });
-    expect(completed.redirectTo).toBe('/app');
+    expect(completed.redirectTo).toBe('/me');
   });
   it('keeps the step-up flag unobtainable even if table privileges are restored', async () => {
     await seedAuthUsers();

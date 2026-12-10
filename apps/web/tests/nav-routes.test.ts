@@ -16,7 +16,7 @@ test('filesystem still exposes the handmade product slices', () => {
   for (const required of [
     '/',
     '/projects',
-    '/app',
+    '/me',
     '/auth/sign-in',
     '/projects/[projectSlug]/quests',
     '/projects/[projectSlug]',

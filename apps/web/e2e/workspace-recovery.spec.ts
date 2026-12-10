@@ -5,7 +5,7 @@ async function signIn(page: Page) {
   await page.locator('input[name=email]').fill('bob@local.test');
   await page.locator('input[name=password]').fill('password123');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page).toHaveURL(/\/app$/);
+  await expect(page).toHaveURL(/\/me$/);
   const profile = page.getByRole('link', { name: 'Your profile, @bob' });
   await expect(profile).toBeVisible();
   await expect(profile).toHaveAttribute('href', '/u/bob');
@@ -13,7 +13,7 @@ async function signIn(page: Page) {
 
 test('editing a confirmed profile hides the saved status', async ({ page }) => {
   await signIn(page);
-  await page.goto('/app/settings/profile');
+  await page.goto('/me/settings');
   const name = `QA confirmed ${Date.now()}`;
   await page.locator('input[name=displayName]').fill(name);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -80,7 +80,7 @@ test('controlled drafts retain text entered before hydration and after the next 
       next: (p) => p.getByRole('button', { name: 'Add section', exact: true }).click(),
     },
     {
-      path: '/app/settings/profile',
+      path: '/me/settings',
       fields: [
         ['input[name=displayName]', 'Early name'],
         ['textarea[name=bio]', 'Early biography'],

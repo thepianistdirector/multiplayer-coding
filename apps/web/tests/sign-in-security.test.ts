@@ -171,7 +171,7 @@ test('successful sign-in sets a firm session cookie', async () => {
   const app = await createSeededTestApp();
   const res = await handleSignInRequest(signInRequest('http://localhost:3000'), app, async () => {});
   expect(res.status).toBe(303);
-  expect(res.headers.get('location')).toBe('/app');
+  expect(res.headers.get('location')).toBe('/me');
   const cookie = res.headers.get('set-cookie') ?? '';
   expect(cookie).toContain(`${SESSION_COOKIE}=`);
   expect(cookie.toLowerCase()).toContain('httponly');
@@ -194,7 +194,7 @@ test('sign-in keeps the browser origin when the framework normalizes the request
   });
   const response = await handleSignInRequest(request, app, async () => {});
   expect(response.status).toBe(303);
-  expect(response.headers.get('location')).toBe('/app');
+  expect(response.headers.get('location')).toBe('/me');
   expect(new URL(response.headers.get('location')!, browserOrigin).origin).toBe(browserOrigin);
   expect(response.headers.get('set-cookie')).toContain(`${SESSION_COOKIE}=`);
 });

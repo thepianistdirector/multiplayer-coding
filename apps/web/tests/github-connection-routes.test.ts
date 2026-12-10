@@ -307,7 +307,7 @@ describe('GitHub connection route handlers', () => {
       { GITHUB_APP_SLUG: 'tanduna-connect' },
     );
     expect(browser.status).toBe(303);
-    expect(browser.headers.get('location')).toBe('/app/settings/profile?github=connected');
+    expect(browser.headers.get('location')).toBe('/me/settings?github=connected');
 
     const jsonState = await beginIdentity();
     const json = await handleGitHubConnectionCallback(
@@ -396,7 +396,7 @@ describe('project creation callbacks', () => {
       { GITHUB_APP_SLUG: 'tanduna-connect' },
     );
     expect(connected.status).toBe(303);
-    expect(connected.headers.get('location')).toBe(`/app/projects/new?github=connected&attempt=${encodeURIComponent(connectedState)}`);
+    expect(connected.headers.get('location')).toBe(`/new?github=connected&attempt=${encodeURIComponent(connectedState)}`);
 
     const cancelledState = await startCreation(app, token);
     const cancelled = await handleGitHubConnectionCallback(
@@ -406,7 +406,7 @@ describe('project creation callbacks', () => {
       async () => undefined,
     );
     expect(cancelled.status).toBe(303);
-    expect(cancelled.headers.get('location')).toBe(`/app/projects/new?github=cancelled&attempt=${encodeURIComponent(cancelledState)}`);
+    expect(cancelled.headers.get('location')).toBe(`/new?github=cancelled&attempt=${encodeURIComponent(cancelledState)}`);
     // The consumed state cannot become a confirmed connection afterwards.
     const replayed = await handleGitHubConnectionCallback(
       new Request(`https://tanduna.test/api/v1/github/connections/callback?code=late-code&state=${encodeURIComponent(cancelledState)}`),
@@ -430,7 +430,7 @@ describe('project creation callbacks', () => {
     ]) {
       const browser = await handleGitHubConnectionCallback(new Request(`https://tanduna.test/api/v1/github/connections/callback?${query}`), app, token, save);
       expect(browser.status).toBe(303);
-      // Never `/app/projects/new` without a marker, and never the marker of an unconsumed state.
+      // Never `/new` without a marker, and never the marker of an unconsumed state.
       expect(browser.headers.get('location')).toBe('/github/connection-error');
       const json = await handleGitHubConnectionCallback(new Request(`https://tanduna.test/api/v1/github/connections/callback?format=json&${query}`), app, token, save);
       expect(json.status).toBe(400);
@@ -445,7 +445,7 @@ describe('project creation callbacks', () => {
       { GITHUB_APP_SLUG: 'tanduna-connect' },
     );
     expect(completed.status).toBe(303);
-    expect(completed.headers.get('location')).toBe(`/app/projects/new?github=connected&attempt=${encodeURIComponent(state)}`);
+    expect(completed.headers.get('location')).toBe(`/new?github=connected&attempt=${encodeURIComponent(state)}`);
     expect(save).toHaveBeenCalledTimes(1);
   });
 
@@ -463,7 +463,7 @@ describe('project creation callbacks', () => {
       async () => undefined,
       { GITHUB_APP_SLUG: 'tanduna-connect' },
     );
-    expect(browser.headers.get('location')).toBe(`/app/projects/new?github=install_required&attempt=${encodeURIComponent(browserState)}`);
+    expect(browser.headers.get('location')).toBe(`/new?github=install_required&attempt=${encodeURIComponent(browserState)}`);
 
     const jsonState = await startCreation(app, token);
     const json = await handleGitHubConnectionCallback(

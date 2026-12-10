@@ -15,7 +15,12 @@ it('sends old chat, poll, project home and settings, members, quest, guide, My q
     { source: '/p/:projectSlug/:page(details|story|images)', destination: '/projects/:projectSlug/settings/:page', permanent: false },
     { source: '/guide', destination: '/docs', permanent: false },
     { source: '/guide/:section', destination: '/docs/:section', permanent: false },
-    { source: '/app/quests', destination: '/app', permanent: false },
+    { source: '/app', destination: '/me', permanent: false },
+    { source: '/app/quests', destination: '/me', permanent: false },
+    { source: '/app/inbox', destination: '/me/inbox', permanent: false },
+    { source: '/app/settings/profile', destination: '/me/settings', permanent: false },
+    { source: '/app/projects/new', destination: '/new', permanent: false },
+    { source: '/app/review', destination: '/review', permanent: false },
     { source: '/explore', destination: '/projects', permanent: false },
   ]);
 });

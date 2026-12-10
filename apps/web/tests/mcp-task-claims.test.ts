@@ -64,7 +64,7 @@ describe('ordinary MCP quest claim coordination', () => {
     const { app, task, project } = await fixture();
     const args = { projectSlug: project.slug, questId: task.id, note: null };
     const first = await transport(app).call('tanduna.quests.claim', args);
-    expect(first).toMatchObject({ isError: false, structuredContent: { githubAccount: null, nextStep: expect.stringContaining('/app/settings/profile') } });
+    expect(first).toMatchObject({ isError: false, structuredContent: { githubAccount: null, nextStep: expect.stringContaining('/me/settings') } });
     await insertTestRow('source_control_identities', { id: 'sci_owner', userId: 'owner', provider: 'github', providerUserId: '700', providerNodeId: 'U_700', login: 'owner-gh', createdAt: 1, refreshedAt: 1 });
     const linked = await transport(app).call('tanduna.quests.claim', args);
     expect(linked).toMatchObject({ isError: false, structuredContent: { githubAccount: { login: 'owner-gh' } } });

@@ -63,7 +63,7 @@ describe('MCP account, review and project tools', () => {
       githubAccount: null,
       claimedQuests: [],
       repositoryCandidates: [],
-      projectCreationUrl: '/app/projects/new',
+      projectCreationUrl: '/new',
       inbox: { items: [], nextCursor: null },
     });
 

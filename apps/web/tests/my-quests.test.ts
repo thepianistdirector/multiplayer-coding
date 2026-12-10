@@ -9,7 +9,7 @@ const state = vi.hoisted(() => ({ actor: null as null | Record<string, unknown>,
 vi.mock('../lib/actor', () => ({ currentActor: async () => state.actor }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => state.app }));
 vi.mock('../lib/scoped', () => ({ listActorProjects: async () => [] }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/app', useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/me', useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
 
 const { default: Home } = await import('../app/app/page');
 

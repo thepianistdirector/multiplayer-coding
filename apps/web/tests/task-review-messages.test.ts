@@ -9,7 +9,7 @@ vi.mock('../lib/scoped', () => ({ listActorProjects: async () => [] }));
 const readers = vi.hoisted(() => ({ listTaskReviewMessages: vi.fn(), queryInbox: vi.fn() }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => readers, saveApp: vi.fn() }));
 const message: TaskReviewMessage = { id: 'publication:attempt', publicationId: 'publication', attemptId: 'attempt', projectName: 'My project', planTitle: 'Saved plan', status: 'FAILED', summary: 'The review timed out before returning a completed verdict.', findings: [], findingCount: 0, failureReason: 'timeout', fixture: false, selfReview: false, timestamp: 1000, timestampLabel: 'Review started', submittedAt: 0, targetUrl: '/p/project/proposals/poll/tasks', nextStep: 'Open the saved review to inspect the failure and retry when ready. This is not a verdict on the task content.' };
-const render = (items: TaskReviewMessage[] | null, olderHref: string | null = null, continuation = false) => renderToStaticMarkup(React.createElement(TaskReviewMessages, { page: items ? { items, nextCursor: null } : null, olderHref, latestHref: '/app/inbox?state=ARCHIVED', continuation }));
+const render = (items: TaskReviewMessage[] | null, olderHref: string | null = null, continuation = false) => renderToStaticMarkup(React.createElement(TaskReviewMessages, { page: items ? { items, nextCursor: null } : null, olderHref, latestHref: '/me/inbox?state=ARCHIVED', continuation }));
 describe('ordinary task review messages presentation', () => {
   // Page-level cases share the hoisted readers; clearing call records between tests keeps
   // each call-count assertion about its own render only.
@@ -26,13 +26,13 @@ describe('ordinary task review messages presentation', () => {
     expect(html).toContain('Self-review requested changes'); expect(html).not.toContain('>Changes requested<');
   });
   it('keeps empty separate from unavailable and offers a real full-load retry', () => {
-    expect(render([])).toBe(''); const failed = render(null); expect(failed).toContain('Could not load'); expect(failed).toContain('href="/app/inbox?state=ARCHIVED"'); expect(failed).not.toContain('Nothing on this page');
+    expect(render([])).toBe(''); const failed = render(null); expect(failed).toContain('Could not load'); expect(failed).toContain('href="/me/inbox?state=ARCHIVED"'); expect(failed).not.toContain('Nothing on this page');
   });
   it('hides only an empty initial page and keeps just the Latest link on an empty continuation', () => {
     // A bookmarked or stale reviewCursor legitimately returns nothing; the way back must survive
     // as the one essential control, without a box, heading or explanatory sentence.
     const stale = render([], null, true);
-    expect(stale).toContain('>Latest<'); expect(stale).toContain('href="/app/inbox?state=ARCHIVED"'); expect(stale).not.toContain('>Older<');
+    expect(stale).toContain('>Latest<'); expect(stale).toContain('href="/me/inbox?state=ARCHIVED"'); expect(stale).not.toContain('>Older<');
     expect(stale).not.toContain('Quest review messages'); expect(stale).not.toContain('Nothing on this page'); expect(stale).not.toContain('<p'); expect(stale).not.toContain('<h2');
     expect(render([], null, false)).toBe('');
   });
@@ -42,13 +42,13 @@ describe('ordinary task review messages presentation', () => {
     const Page = (await import('../app/app/inbox/page')).default;
     const stale = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ reviewCursor: '1000:stale' }) }));
     expect(readers.listTaskReviewMessages).toHaveBeenLastCalledWith('owner', { limit: 10, cursor: '1000:stale' });
-    expect(stale).toContain('aria-label="Quest review message pages"'); expect(stale).toContain('>Latest<'); expect(stale).toContain('href="/app/inbox"'); expect(stale).not.toContain('Quest review messages'); expect(stale).not.toContain('Nothing on this page'); expect(stale).toContain('Existing saved notification');
+    expect(stale).toContain('aria-label="Quest review message pages"'); expect(stale).toContain('>Latest<'); expect(stale).toContain('href="/me/inbox"'); expect(stale).not.toContain('Quest review messages'); expect(stale).not.toContain('Nothing on this page'); expect(stale).toContain('Existing saved notification');
     const initial = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
     expect(readers.listTaskReviewMessages).toHaveBeenLastCalledWith('owner', { limit: 10 });
     expect(initial).not.toContain('Quest review messages'); expect(initial).not.toContain('aria-label="Quest review message pages"'); expect(initial).toContain('Existing saved notification');
   });
   it('keeps review pagination separate and labels older versions as history', () => {
-    const html = render([message], '/app/inbox?state=ARCHIVED&reviewCursor=1000%3Ap'); expect(html).toContain('>Older<'); expect(html).toContain('state=ARCHIVED&amp;reviewCursor='); expect(html).toContain('underline underline-offset-4');
+    const html = render([message], '/me/inbox?state=ARCHIVED&reviewCursor=1000%3Ap'); expect(html).toContain('>Older<'); expect(html).toContain('state=ARCHIVED&amp;reviewCursor='); expect(html).toContain('underline underline-offset-4');
   });
   it('keeps the actual Inbox notification list available when its independent review read fails', async () => {
     readers.listTaskReviewMessages.mockRejectedValue(new Error('LOCAL read failure fixture'));

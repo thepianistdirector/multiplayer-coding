@@ -348,7 +348,7 @@ describe('auth hardening', () => {
     // split is covered in tests/redirects.test.ts.
     const started = await app.beginGitHubOAuth({ redirectTo: 'https://evil.example/steal' });
     const done = await app.completeGitHubOAuth({ state: started.state, code: 'mock-code:redir' });
-    expect(done.redirectTo).toBe('/app');
+    expect(done.redirectTo).toBe('/me');
   });
 
   it('keeps state retryable when the provider exchange fails', async () => {
