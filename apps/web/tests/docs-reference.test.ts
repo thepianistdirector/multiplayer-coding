@@ -138,10 +138,6 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('Copy setup for my agent');
     expect(html).toContain('find contributor needs');
     expect(html).toContain('The maintainer reviews your contribution.');
-    // Backer forms and stations that do not run yet are marked, never promised as live.
-    expect(html).toContain('Soon');
-    expect(html).toContain('Lend a capped key');
-    expect(html).toContain('Autopilot follows later');
     expect(html).toContain('Tanduna never sees your AI credentials.');
     expect(html).not.toMatch(/dispatch/i);
   });
@@ -169,9 +165,9 @@ describe('ordinary public documentation', () => {
   it('finds supplementary project, quote and glossary content rendered in documentation', () => {
     expect(searchDocumentation('Commonwild').guides.map((guide) => guide.slug)).toContain('support-a-project');
     expect(searchDocumentation('without a project limit').guides.map((guide) => guide.slug)).toContain('start-a-project');
-    expect(searchDocumentation('paired program').glossary.map((entry) => entry.term)).toEqual(['Runner']);
-    const html = renderToStaticMarkup(createElement(DocsBrowser, { query: 'paired program' }));
-    expect(html).toContain('Runner');
+    expect(searchDocumentation('Model Context Protocol').glossary.map((entry) => entry.term)).toEqual(['MCP']);
+    const html = renderToStaticMarkup(createElement(DocsBrowser, { query: 'Model Context Protocol' }));
+    expect(html).toContain('MCP');
     expect(html).not.toContain('No matching guides or tools.');
   });
 
@@ -198,7 +194,7 @@ describe('ordinary public documentation', () => {
     expect(full).toContain('Tanduna never receives your agent’s API keys, subscription session or browser cookies');
     expect(index).toContain('Public Tanduna visibility alone is insufficient');
     expect(index).toContain('public GitHub repository and an established open-source license');
-    expect(index).toContain('Capacity pledging, automatic execution and confirmed-contribution voting credit are upcoming');
+    expect(index).toContain('Confirmed-contribution voting credit is upcoming');
     const onboarding = renderToStaticMarkup(createElement(AuthOnboarding, { displayName: 'Fixture', username: 'fixture', projectCount: 0 }));
     expect(onboarding).toContain('Codex or Claude Code');
     expect(onboarding).not.toContain('GitHub-only accounts use the web workspace');

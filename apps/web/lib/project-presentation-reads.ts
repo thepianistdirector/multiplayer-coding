@@ -107,8 +107,8 @@ export async function loadProjectPresentationReads({
   const images = start(guard, () => app.listProjectMedia(projectSlug, viewerId));
   const projectProgress = start(guard, () => app.getProjectProgress(projectSlug, viewerId));
   // Every public project gets the public presentation and its theoretical proposal
-  // preview, whatever its kind or license; that presentation is not a crowdfunding
-  // claim. Unlisted and private projects a member can open keep the plain layout.
+  // preview, whatever its kind or license.
+  // Unlisted and private projects a member can open keep the plain layout.
   const isPublic = isPublicProject(project);
   const needs = start(guard, async () => {
     if (isPublic) return app.listPublicProjectNeeds({ projectIds: [project.id], limit: 5 });

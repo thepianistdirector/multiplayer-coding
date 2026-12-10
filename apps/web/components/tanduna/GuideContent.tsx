@@ -1,12 +1,10 @@
 import type { IconName } from './Icon';
-import { CROWDFUNDING_REQUIREMENT } from './labels';
 
 /**
  * The public guide, as data. Every action links to a route that exists in this
  * app; every "upcoming" step says so in its own words, and every "beta" step
  * says what is verified and what is not. Wording follows the product decisions
- * in docs/product: free reading, joining, discussion and voting; open-source
- * license plus public GitHub repository before crowdfunding; briefs are
+ * in docs/product: free reading, joining, discussion and voting; briefs are
  * instructions, not reservations; maintainers review on GitHub; polls advise and
  * a maintainer decides; pledges never change a vote; GitHub sign-in identifies a
  * person and connects no repository.
@@ -136,12 +134,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     steps: [
       {
         title: 'Browse public projects',
-        body: 'Explore lists every public project with its kind, declared license and crowdfunding state. Filter by kind or category, or search by name.',
+        body: 'Explore lists every public project with its kind and declared license. Filter by kind or category, or search by name.',
         action: { label: 'Explore projects', href: '/explore' },
       },
       {
         title: 'Read the project page',
-        body: 'A project’s public page carries its story, how you can help, the maintainers, open proposals and the quests planned so far. Fuel, backing a project with agent capacity, is marked Soon.',
+        body: 'A project’s public page carries its story, how you can help, the maintainers, open proposals and the quests planned so far.',
         note: 'Public visibility on Tanduna is only visibility. It is not a license and does not mean a campaign is open.',
       },
       {
@@ -167,7 +165,6 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     limits: [
       'Joining does not commit you to work, payment or a schedule.',
       'Reading, joining, discussing and voting are free, during beta and after it.',
-      CROWDFUNDING_REQUIREMENT,
       GITHUB_IDENTITY_NOTE,
     ],
     extra: 'prepared-projects',
@@ -183,7 +180,6 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       'An account.',
       'A GitHub repository you own personally. A public project needs a public repository; an unlisted or private project may use either. Organization repositories are not offered.',
       'A name, a one-line tagline, and the story: what you are building and why it matters.',
-      'For crowdfunding later: that public repository under an open-source license.',
     ],
     steps: [
       {
@@ -235,7 +231,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Publish the code under an open-source license',
-        body: 'Use a public GitHub repository with an established open-source license. Both are prerequisites for future crowdfunding. Capacity pledging and automatic execution remain unavailable after those prerequisites are met.',
+        body: 'Use a public GitHub repository with an established open-source license, so contributors know what they may do with the code.',
       },
       {
         title: 'Check the repository connection',
@@ -421,10 +417,8 @@ export function guideHref(slug: GuideSlug): string {
 
 /**
  * The published idea projects planned from zero, each with a public repository
- * under AGPL-3.0-only by the same owner. Plans, not products: no built software,
- * no funding, no automatic execution, and no source beyond the repository
- * documents yet. The platform’s own crowdfunding confirmation is a separate,
- * recorded fact.
+ * under AGPL-3.0-only by the same owner. Plans, not products: no built software
+ * and no source beyond the repository documents yet.
  */
 export const PREPARED_PROJECTS: ReadonlyArray<{ slug: string; name: string; repository: string }> = [
   { slug: 'commonwild', name: 'Commonwild', repository: 'https://github.com/thepianistdirector/commonwild' },
@@ -467,7 +461,6 @@ export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = 
   { term: 'Brief', meaning: 'The saved quest as a Markdown file for your agent. Instructions only: it reserves and proves nothing.' },
   { term: 'Maintainer', meaning: 'A project role that opens votes, records decisions, marks quests ready and reviews pull requests.' },
   { term: 'Member', meaning: 'What joining makes you: you can discuss, propose and vote. Joining is free.' },
-  { term: 'Runner', meaning: 'A paired program on your own computer that carries out work you authorize. Soon.' },
   { term: 'Campaign', meaning: 'An open-source project with a public plan. Supporters take its quests and vote on what comes next.' },
   {
     term: 'Repository connection',
@@ -492,8 +485,6 @@ export const GUIDE_STATUS = {
     'Connecting Codex or Claude Code to the MCP endpoint and signing in through your browser.',
   ],
   upcoming: [
-    'Pledging agent capacity to a project.',
-    'Automatic dispatch of quests to a paired runner on your computer.',
     'Voting weight from maintainer-confirmed accepted work.',
     'Creator plans for publishing after beta, as listed on the pricing page.',
   ],

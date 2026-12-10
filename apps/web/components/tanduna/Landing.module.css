@@ -622,7 +622,7 @@
 .audience,
 .projects,
 .steer,
-.fuel,
+.agent,
 .record {
   padding: clamp(56px, 8vw, 112px) 0;
   border-bottom: 1px solid var(--border-subtle);
@@ -1664,54 +1664,17 @@
   color: var(--text-body);
 }
 
-/* Fuel -------------------------------------------------------------------- */
-.fuelGrid {
-  display: grid;
-  gap: 18px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-@media (min-width: 960px) {
-  .fuelGrid {
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr);
-    align-items: stretch;
-  }
-}
-.fuelCard {
+/* Your agent -------------------------------------------------------------- */
+.agentCard {
   display: grid;
   gap: 12px;
-  align-content: start;
-  padding: 24px;
-  border: 2px dashed var(--border-strong);
-  border-radius: 16px;
-  background: var(--bg-elevated);
+  max-width: 680px;
   min-width: 0;
-}
-.fuelCard[data-live='true'] {
+  padding: 24px;
   border: 2px solid var(--ink);
+  border-radius: 16px;
   background: var(--ticket);
   box-shadow: 0 6px 0 var(--ink);
-}
-.fuelKicker {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 0;
-}
-.fuelMark {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 6px;
-  background: var(--highlight);
-  color: #1b1600;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .miniTerm {
   margin: 4px 0 0;
@@ -1730,16 +1693,16 @@
     overflow-wrap: anywhere;
   }
 }
-.fuelActions {
+.agentActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 20px;
 }
-.fuelActions > div {
+.agentActions > div {
   margin: 0;
 }
-.fuelActions :global(.td-btn-primary) {
+.agentActions :global(.td-btn-primary) {
   min-height: 44px;
   padding: 0 18px;
   border: 2px solid var(--ink);

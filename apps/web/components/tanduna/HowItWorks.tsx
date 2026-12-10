@@ -292,8 +292,8 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                     <span className={styles.trackNum}>4</span>Review and ship
                   </h3>
                   <p className={styles.trackText}>
-                    Pull requests arrive on GitHub. Accept or return them, mark the quest done, ship a release.
-                    Every release shows on the campaign page.
+                    Pull requests arrive on GitHub with the Gauntlet’s verdict. Merge them or send them back,
+                    then mark the quest done.
                   </p>
                 </div>
                 <div className={styles.panel} aria-hidden="true">
@@ -303,9 +303,9 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                     <span className={styles.rowMeta}>LC-014</span>
                   </div>
                   <div className={styles.row} data-muted="true">
-                    <Icon name="tag" size={14} />
-                    <span className={styles.rowTitle}>v0.2.0 · Citations</span>
-                    <span className={styles.rowMeta}>8 quests</span>
+                    <Icon name="check" size={14} />
+                    <span className={styles.rowTitle}>Quest done</span>
+                    <span className={styles.rowMeta}>LC-014</span>
                   </div>
                 </div>
               </li>

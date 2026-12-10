@@ -8,11 +8,7 @@
  *
  * Project facts are kept apart on purpose: visibility decides whether anyone can
  * read a project, kind says what sort of work it is, and the declared license is
- * its own field. None of them tells you about a creator plan or about token
- * crowdfunding. Crowdfunding needs an open-source project with a public GitHub
- * repository, and current project reads carry no observed repository or license
- * evidence, so nothing here can call a project ready; every public project is
- * presented as in preparation.
+ * its own field. None of them tells you about a creator plan.
  */
 
 export type Tone = 'neutral' | 'muted' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
@@ -111,7 +107,7 @@ export function isMaintainerRole(role: string): boolean {
 
 /**
  * Public visibility means anyone can read, join and discuss the project. It grants
- * no license, opens no token crowdfunding and says nothing about a creator plan.
+ * no license and says nothing about a creator plan.
  */
 export function isPublicProject(project: Pick<ProjectFacts, 'visibility'>): boolean {
   return project.visibility === 'PUBLIC';
@@ -137,13 +133,6 @@ export function campaignLabel(project: Pick<ProjectFacts, 'visibility'>): string
 export function participationLabel(project: Pick<ProjectFacts, 'visibility'>): string {
   return isPublicProject(project) ? 'Free to join, discuss and vote' : 'Members and invited people';
 }
-
-/** Capacity pledging (Fuel) is not running yet; repository facts are displayed separately. */
-export const CROWDFUNDING_STATE = 'Fuel soon';
-
-/** Campaign eligibility does not imply that capacity pledging is operational. */
-export const CROWDFUNDING_REQUIREMENT =
-  'Campaigns require a public GitHub repository and an established open-source license. Capacity pledging is not available yet.';
 
 /** What the public repository fact reads as while project records do not carry one. */
 export const REPOSITORY_NOT_RECORDED = 'Not recorded';

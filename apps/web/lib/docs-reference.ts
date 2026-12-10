@@ -83,7 +83,7 @@ export function docsIndexMarkdown(): string {
     link('MCP setup and limitations', '/guide/connect-through-mcp'),
     '## Product boundaries',
     BETA_POLICY,
-    'Campaigns require a public GitHub repository and an established open-source license. Public Tanduna visibility alone is insufficient, and a private project is not a campaign. Capacity pledging, automatic execution and confirmed-contribution voting credit are upcoming.',
+    'A campaign needs a public GitHub repository and an established open-source license. Public Tanduna visibility alone is insufficient, and a private project is not a campaign. Confirmed-contribution voting credit is upcoming.',
     'GitHub remains the authority for code, branches, pull requests, reviews, checks and releases. A downloaded brief is an instruction, not proof of model execution or accepted work.',
   ].join('\n\n') + '\n';
 }

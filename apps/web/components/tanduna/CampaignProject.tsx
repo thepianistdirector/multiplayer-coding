@@ -27,7 +27,6 @@ import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { StatusDot, StatusTag, Tag } from './Tag';
 import { mediaPreviewUrl, type ProjectMedia } from '../../lib/project-media-form';
 import {
-  CROWDFUNDING_STATE,
   REPOSITORY_NOT_RECORDED,
   humanize,
   isMaintainerRole,
@@ -64,14 +63,13 @@ const HERO_COVER_SIZES =
 /**
  * Public presentation of one project. Every public project uses this story-first
  * layout, whatever its kind or license; those stay separate facts in the hero tags
- * and the fact sheet. Token crowdfunding needs an open-source project with a
- * public GitHub repository. Saved repository and license observations are shown
- * separately; capacity pledging reads "Fuel soon". Nothing here is inferred from slug, kind, declared license or task
+ * and the fact sheet. Saved repository and license observations are shown
+ * separately. Nothing here is inferred from slug, kind, declared license or task
  * repository IDs. Unlisted and private projects a member can open use the same
  * layout with plain wording and without the public-only sections.
  *
  * Contribution paths link only to places that exist today: tasks, proposals,
- * channels, releases and the theoretical capacity preview. A public project's
+ * channels and the theoretical capacity preview. A public project's
  * task links open the public task page, where the saved Markdown brief can be
  * downloaded; unlisted and private projects keep their workspace task pages. The
  * brief is saved instructions only; published waves and model instructions do not
@@ -186,7 +184,6 @@ export function CampaignProject({
           <div className={styles.tags}>
             {isPublic ? null : <Tag tone="muted">{visibilityLabel(project.visibility)}</Tag>}
             <Tag dot={false}>{kindLabel(project.kind)}</Tag>
-            {isPublic ? <Tag tone="info">{CROWDFUNDING_STATE}</Tag> : null}
           </div>
           <p className={styles.address}>tanduna / {project.slug}</p>
           <h1>{project.name}</h1>

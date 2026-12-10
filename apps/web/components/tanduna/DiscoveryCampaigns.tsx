@@ -13,7 +13,7 @@ import { StatusTag, Tag } from './Tag';
 import { exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
 import type { PlanProgress } from '../../lib/landing-campaigns';
 import type { ProjectMedia } from '../../lib/project-media-form';
-import { CROWDFUNDING_STATE, formatDate, kindLabel, plural, visibilityLabel } from './labels';
+import { formatDate, kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
 
 export type DiscoveryFeaturedProject = {
@@ -281,10 +281,9 @@ function featuredEstimate(proposal: ScopedProposalView | null) {
 }
 
 /**
- * Public discovery. Every PUBLIC project is listed as a project in preparation:
- * token crowdfunding needs an open-source project with a public GitHub
- * repository, and the records shown here carry no observed repository or license
- * evidence, so no card, count or label calls a project an active campaign.
+ * Public discovery. Every PUBLIC project is listed; the records shown here carry
+ * no observed repository or license evidence, so no card, count or label calls a
+ * project an active campaign.
  */
 export function DiscoveryCampaigns({
   publicProjects,
@@ -481,7 +480,6 @@ export function DiscoveryCampaigns({
                 <li>{kindLabel(featured.project.kind)}</li>
                 <li>{declaredLicense(featured.project.licenseSpdx)}</li>
                 {featured.project.category ? <li>{featured.project.category}</li> : null}
-                <li>{CROWDFUNDING_STATE}</li>
               </ul>
               {featured.proposal ? (
                 <div className={styles.stageProposal}>

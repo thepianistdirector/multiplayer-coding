@@ -202,51 +202,29 @@ export function LandingPresentation({
           </div>
         </section>
 
-        <section id="how" className={styles.fuel} aria-labelledby="how-title">
+        <section id="how" className={styles.agent} aria-labelledby="how-title">
           <div className="td-wrap">
             <div className={styles.sectionHead}>
-              <p className={styles.eyebrow}>Backers</p>
+              <p className={styles.eyebrow}>Contributors</p>
               <h2 id="how-title" className={styles.h2}>
-                Back a project with inference.
+                Bring your own agent.
               </h2>
-              <p className={styles.sectionLede}>Your machine, your login, their roadmap. Fuel is counted in tokens, and it only runs on quests a maintainer accepted.</p>
+              <p className={styles.sectionLede}>It runs on your machine, with your login. The work comes back as a pull request.</p>
             </div>
-            <ul className={styles.fuelGrid}>
-              <li className={styles.fuelCard} data-live="true">
-                <p className={styles.fuelKicker}>
-                  <span className={styles.fuelMark}>Your agent</span>
-                  <Tag tone="success">Live</Tag>
-                </p>
-                <h3 className={styles.h3}>Run a quest locally</h3>
-                <p className={styles.cardText}>Connect Codex or Claude Code to find contributor needs and read quest briefs. Delivery is a pull request on GitHub.</p>
-                <pre className={styles.miniTerm} aria-label="Example command">
-                  <code>$ codex &quot;Read task-brief.md and start.&quot;</code>
-                </pre>
-                <div className={styles.fuelActions}>
-                  <AgentSetupButton />
-                  <Link href="/guide/connect-through-mcp" className={styles.textLink}>
-                    Connect Codex or Claude Code
-                    <Icon name="arrow-right" size={12} />
-                  </Link>
-                </div>
-              </li>
-              <li className={styles.fuelCard}>
-                <p className={styles.fuelKicker}>
-                  <span className={styles.fuelMark}>Fuel line</span>
-                  <Tag tone="info">Soon</Tag>
-                </p>
-                <h3 className={styles.h3}>Lend a capped key</h3>
-                <p className={styles.cardText}>Set a token cap. It only runs quests a maintainer accepted. Revoke any time.</p>
-              </li>
-              <li className={styles.fuelCard}>
-                <p className={styles.fuelKicker}>
-                  <span className={styles.fuelMark}>Partner credits</span>
-                  <Tag tone="info">Soon</Tag>
-                </p>
-                <h3 className={styles.h3}>Spend sponsored inference</h3>
-                <p className={styles.cardText}>Labeled credits from dev-tool partners, for quests you choose. Autopilot follows later.</p>
-              </li>
-            </ul>
+            <div className={styles.agentCard}>
+              <h3 className={styles.h3}>Run a quest locally</h3>
+              <p className={styles.cardText}>Connect Codex or Claude Code to find contributor needs and read quest briefs.</p>
+              <pre className={styles.miniTerm} aria-label="Example command">
+                <code>$ codex &quot;Read task-brief.md and start.&quot;</code>
+              </pre>
+              <div className={styles.agentActions}>
+                <AgentSetupButton />
+                <Link href="/guide/connect-through-mcp" className={styles.textLink}>
+                  Connect Codex or Claude Code
+                  <Icon name="arrow-right" size={12} />
+                </Link>
+              </div>
+            </div>
             <p className={styles.bandFoot}>
               <Link href="/how-it-works" className={styles.textLink}>
                 How it works, in detail

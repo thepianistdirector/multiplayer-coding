@@ -67,10 +67,8 @@ function CodeList({ values, ordered = false }: { values: readonly string[]; orde
  * plan shown only when the publication is genuinely bound (published, provider
  * review passed, publication ID and snapshot hash present), and the way back to
  * the project. The Roadmap link opens the project's current roadmap; it does not
- * select an older plan for a superseded task. Nothing here reserves work, starts an
- * agent, records a run or certifies the project for token crowdfunding; that
- * needs an open-source license and a public GitHub repository, and neither is
- * read here. Execution, runner and protocol details stay out.
+ * select an older plan for a superseded task. Nothing here reserves work or starts
+ * an agent.
  */
 export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode }) {
   const fields = task.fields;
