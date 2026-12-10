@@ -59,16 +59,16 @@ describe.skipIf(!PG_ENABLED)('saved task work brief pg', () => {
 
     expect(second).toEqual(first);
     expect(first.filename).toBe(`field-atlas-${task.id}-work-brief.md`);
-    expect(first.markdown).toContain(`\`\`\`text\n${project.id}\n\`\`\``);
-    expect(first.markdown).toContain(`\`\`\`text\n${task.id}\n\`\`\``);
-    expect(first.markdown).toContain('```text\n1\n```');
+    expect(first.markdown).toContain('```text\nfield-atlas\n```');
+    expect(first.markdown).toContain(`Quest ID \`${task.id}\``);
+    expect(first.markdown).toContain('· revision 1\n');
     expect(first.markdown).toContain(fields.goal);
     expect(first.markdown).toContain(fields.body);
     expect(first.markdown).toContain(fields.acceptanceCriteria[1]);
-    expect(first.markdown).toContain('```text\nrepo_field_atlas\n```');
+    expect(first.markdown).toContain('No repository is connected.');
     expect(first.markdown).toContain('```text\nabc123\n```');
-    expect(first.markdown).toContain('```text\nsrc/maps/**\n```');
-    expect(first.markdown).toContain('```sh\npnpm typecheck\n```');
+    expect(first.markdown).toContain('```text\nsrc/maps/**\ndocs/field-notes.md\n```');
+    expect(first.markdown).toContain('```sh\npnpm test -- --runInBand\npnpm typecheck\n```');
     expect(first.markdown).not.toContain(task.revisionId);
     expect(first.markdown).not.toContain(task.revisionHash);
     expect(first.markdown).not.toContain('PRIVATE_TOKEN_VALUE');
@@ -76,10 +76,10 @@ describe.skipIf(!PG_ENABLED)('saved task work brief pg', () => {
   });
 
   it.each([
-    ['repo_field_atlas', 'The saved task repository ID matches this connection record.'],
-    [null, 'No repository ID is saved in this task revision.'],
-    ['repo_different', 'The saved task repository ID differs from this connection.'],
-  ])('ordinary connected repository task brief pg preserves saved ID %s and current location', async (repositoryId, label) => {
+    ['repo_field_atlas', false],
+    [null, true],
+    ['repo_different', true],
+  ])('ordinary connected repository task brief pg preserves saved ID %s and current location', async (repositoryId, unlinked) => {
     const project = await harness.app.createSeedProject('usr_owner', projectInput('connected-brief'));
     const task = await harness.app.createTask('usr_owner', project.id, { ...fields, repositoryId });
     await harness.owner.query(`INSERT INTO repositories (
@@ -91,8 +91,7 @@ describe.skipIf(!PG_ENABLED)('saved task work brief pg', () => {
     const before = await harness.owner.query('SELECT * FROM tasks WHERE id = $1', [task.id]);
     const first = await harness.app.getTaskWorkBrief(project.slug, task.id, 'usr_owner');
     expect(first.markdown).toContain('https://github.com/fixture/atlas');
-    expect(first.markdown).toContain(label);
-    expect(first.markdown).toContain('outside any approved immutable task revision and its publication content hash');
+    expect(first.markdown.includes('This quest is not linked to this repository')).toBe(unlinked);
     expect(first.markdown).toContain('```text\nabc123\n```');
     expect(first.markdown).not.toContain('unverified-default-branch');
     await harness.owner.query("UPDATE repositories SET html_url = 'https://github.com/fixture/replacement', full_name = 'fixture/replacement' WHERE id = 'repo_field_atlas'");
