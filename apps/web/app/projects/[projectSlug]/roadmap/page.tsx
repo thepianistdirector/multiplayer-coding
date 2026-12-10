@@ -119,7 +119,7 @@ export default async function PublishedRoadmapPage({
         />
         {!showPlans && !result.plans.length ? (
           // Quests published one by one have no plan to open, so their progress shows here.
-          projectProgress.progress.total > 0 ? (
+          projectProgress.progress.total + projectProgress.progress.cancelled > 0 ? (
             <div className="border-t border-[var(--border-subtle)] pt-6">
               <ProjectProgress summary={projectProgressDisplay(projectProgress)} />
             </div>
