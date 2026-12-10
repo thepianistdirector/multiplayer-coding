@@ -58,7 +58,8 @@ describe('MCP covers the maintainer journey to published quests', () => {
   it('publishes a saved draft in one call', async () => {
     const { app, task, call } = await fixture();
     expect(await call('tanduna.tasks.publish', { taskId: task.id })).toMatchObject({ isError: false, structuredContent: { task: { id: task.id, status: 'READY' } } });
-    expect((await app.getScopedTask('journey', task.id, 'owner')).task.publication?.state).toBe('PUBLISHED');
+    const quest = (await app.listPublicQuests()).find((item) => item.task.id === task.id);
+    expect(quest?.task.publication?.state).toBe('PUBLISHED');
   });
 
   it('reads, sets and resets a quest\'s Gauntlet rules', async () => {
