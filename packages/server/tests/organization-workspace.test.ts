@@ -494,7 +494,6 @@ describe('fixed organization repository-first creation', () => {
 describe('beta repository-first capacity', () => {
   it('creates 22 private and four public projects as an ordinary member, with replay and private isolation', async () => {
     const { app, fake, org } = await fixture();
-    const checkout = vi.spyOn(app.adapters.billing, 'createCheckout');
     const beforeEntitlements = await app.userEntitlements('member');
     for (let n = 0; n < 26; n++) {
       const isPrivate = n < 22;
@@ -546,7 +545,6 @@ describe('beta repository-first capacity', () => {
       (await app.searchProjects('other')).filter((p) => p.ownerUserId === 'member'),
     ).toHaveLength(4);
     expect(await app.userEntitlements('member')).toEqual(beforeEntitlements);
-    expect(checkout).not.toHaveBeenCalled();
     // A later operator phase retains quota denial without consuming the candidate.
     fake.selectRepository({
       ...repository,
@@ -597,6 +595,5 @@ describe('beta repository-first capacity', () => {
       organizationId: org.id,
     });
     expect(await app.createProjectWithRepository('member', input)).toEqual(recovered);
-    expect(checkout).not.toHaveBeenCalled();
   });
 });

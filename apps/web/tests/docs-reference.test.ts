@@ -171,7 +171,7 @@ describe('ordinary public documentation', () => {
     expect(html).not.toContain('No matching guides or tools.');
   });
 
-  it('states unlimited free beta creation, the public-only stay-free promise and after-beta plans on the pricing page', async () => {
+  it('states unlimited free beta creation and the public-only stay-free promise, with no paid plan', async () => {
     const section = GUIDE_SECTIONS.find((guide) => guide.slug === 'start-a-project')!;
     const html = renderToStaticMarkup(createElement(GuideSection, { section }));
     expect(html).not.toContain('<th scope="row">Free</th>');
@@ -180,14 +180,13 @@ describe('ordinary public documentation', () => {
     for (const text of [html, full, index, AGENT_SETUP_BRIEF]) {
       expect(text).toMatch(/everyone may create unlimited public and private projects for free/i);
       expect(text).toMatch(/public projects created during beta stay free after it/i);
-      expect(text).toMatch(/pricing page|\/pricing/);
+      expect(text).not.toMatch(/pricing page|\/pricing|creator plan/i);
       expect(text).toMatch(/nothing is charged during beta/i);
       // The stay-free promise is public-only; no copy grandfathers private projects or caps beta creation.
       expect(text).not.toMatch(/private projects? (created during beta )?stay free/i);
       expect(text).not.toMatch(/one published campaign|not announced/i);
     }
     for (const text of [html, full, index]) expect(text).toContain('Reading, joining, discussing and voting are free');
-    expect(html).toContain('Creator plans, on the pricing page');
     expect(html).toContain('without a project limit');
     expect(html).toContain('a private project is not a campaign');
     expect(full).toContain('Your provider credentials stay on your machine');

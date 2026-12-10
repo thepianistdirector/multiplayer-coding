@@ -28,7 +28,7 @@ export function mcpArgumentNamesMarkdown(): string {
   ].join('\n');
 }
 
-export const BETA_POLICY = 'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Reading, joining, discussing and voting are free. Creator plans for publishing after beta are on the pricing page; nothing is charged during beta.';
+export const BETA_POLICY = 'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Reading, joining, discussing and voting are free. Nothing is charged during beta.';
 const MCP_SETUP = [
   'Create your Tanduna account and choose your username on the website first. Then add the endpoint to your client and sign in through your browser:',
   '```sh\n' + MCP_CONNECT_COMMANDS.join('\n') + '\n```',

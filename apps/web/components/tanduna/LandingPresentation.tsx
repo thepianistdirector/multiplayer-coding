@@ -268,9 +268,6 @@ export function LandingPresentation({
               <Link href="/start" className={`${styles.btn} ${styles.btnLight}`}>
                 Publish your roadmap
               </Link>
-              <Link href="/pricing" className={`${styles.btn} ${styles.btnOutlineLight}`}>
-                Pricing
-              </Link>
             </div>
             <p className={styles.openSource}>
               Tanduna is open source under the MIT license.{' '}

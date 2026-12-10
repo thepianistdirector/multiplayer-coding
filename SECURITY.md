@@ -42,7 +42,7 @@ Every tenant-bearing public table uses Postgres Row Level Security. Capability h
 
 ## Secrets and webhooks
 
-- Verify GitHub and Lemon Squeezy signatures before parsing business data.
+- Verify GitHub signatures before parsing business data.
 - Store webhook delivery IDs and enforce idempotency.
 - Hash lease tokens and pairing codes at rest.
 - Redact authorization headers, cookies, provider tokens, API keys, private message bodies, and absolute local paths from logs.
@@ -53,7 +53,6 @@ Use mock modes so contributors never need production secrets:
 
 ```text
 GITHUB_MODE=mock
-BILLING_MODE=mock
 STORAGE_MODE=local
 AUTH_MODE=local
 PERSISTENCE_MODE=file

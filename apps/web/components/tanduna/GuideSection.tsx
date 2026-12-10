@@ -185,10 +185,8 @@ function PreparedProjects() {
 }
 
 /**
- * The cost facts that are settled: unlimited free creation during beta, what
- * stays free and for whom, and that after-beta creator plans are scoped to
- * publishing campaigns and listed on the pricing page. Nothing here activates a
- * plan, counts a slot or opens a checkout.
+ * The cost facts that are settled: unlimited free creation during beta, and
+ * what stays free and for whom.
  */
 function CreatorPlans() {
   return (
@@ -201,8 +199,8 @@ function CreatorPlans() {
       </div>
       <p className={styles.sectionLede}>
         During beta, everyone may create unlimited public and private projects for free. Public projects created
-        during beta stay free after it. Reading, joining, discussing and voting are free. Creator plans for
-        publishing after beta are on the pricing page; nothing is charged during beta.
+        during beta stay free after it. Reading, joining, discussing and voting are free. Nothing is charged
+        during beta.
       </p>
       <table className={styles.table}>
         <thead>

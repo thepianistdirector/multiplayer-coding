@@ -31,5 +31,5 @@ test('filesystem still exposes the handmade product slices', () => {
   expect(routes.some((route) => route.startsWith('/manage'))).toBe(false);
   expect(routes).not.toContain('/search');
   expect(routes).not.toContain('/onboarding');
-  expect(routes.filter((route) => /\/(runners|runs|pulls|builds|releases|treasury|jams)(\/|$)/.test(route))).toEqual([]);
+  expect(routes.filter((route) => /\/(runners|runs|pulls|builds|releases|treasury|jams|pricing)(\/|$)/.test(route))).toEqual([]);
 });

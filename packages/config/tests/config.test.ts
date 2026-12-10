@@ -30,13 +30,6 @@ describe('assertProductionConfig', () => {
     );
   });
 
-  it('throws unsupported in production for BILLING_MODE=live', () => {
-    const env = { ...productionSecrets, BILLING_MODE: 'live' };
-    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
-      /unsupported: BILLING_MODE=live/,
-    );
-  });
-
   it('throws unsupported in production for STORAGE_MODE=r2', () => {
     const env = { ...productionSecrets, STORAGE_MODE: 'r2' };
     expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
@@ -55,14 +48,13 @@ describe('assertProductionConfig', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const env = {
       GITHUB_MODE: 'live',
-      BILLING_MODE: 'live',
       STORAGE_MODE: 'r2',
       AUTH_MODE: 'supabase',
       AUTH_EMAIL_MODE: 'live',
     };
     expect(() => assertProductionConfig(loadConfig(env), env)).not.toThrow();
     expect(warn).toHaveBeenCalledWith(
-      'unsupported: GITHUB_MODE=live, BILLING_MODE=live, STORAGE_MODE=r2, AUTH_EMAIL_MODE=live is not implemented',
+      'unsupported: GITHUB_MODE=live, STORAGE_MODE=r2, AUTH_EMAIL_MODE=live is not implemented',
     );
   });
 
