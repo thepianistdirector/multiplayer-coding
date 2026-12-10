@@ -61,7 +61,7 @@ const currentTasks = (project: '=$1' | '=ANY($1::text[])') => `selected_publicat
   JOIN tasks t ON t.id=e.task_id AND t.project_id=e.project_id
   ORDER BY t.id,f.ordinality
 ), current_tasks AS (
-  SELECT * FROM planned_tasks
+  SELECT id,project_id,publication_id,wave_id,status,supersession FROM planned_tasks
   UNION ALL
   SELECT t.id,e.project_id,NULL,NULL,t.status,t.supersession
   FROM task_publication_entries e JOIN tasks t ON t.id=e.task_id AND t.project_id=e.project_id
