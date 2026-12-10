@@ -237,7 +237,7 @@ function GauntletRulesForm({ view, projectSlug, taskId, action }: { view: QuestG
         />
       </label>
       <div className={styles.formActions}>
-        <button type="submit" name="intent" value="save" className="td-btn td-btn-primary">
+        <button type="submit" name="intent" value="save" className="td-btn">
           Save rule
         </button>
         {view.isDefault ? null : (
