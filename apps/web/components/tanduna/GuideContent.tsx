@@ -4,10 +4,9 @@ import type { IconName } from './Icon';
  * The public guide, as data. Every action links to a route that exists in this
  * app; every "upcoming" step says so in its own words, and every "beta" step
  * says what is verified and what is not. Wording follows the product decisions
- * in docs/product: free reading, joining and voting; briefs are
- * instructions, not reservations; maintainers review on GitHub; polls advise and
- * a maintainer decides; pledges never change a vote; GitHub sign-in identifies a
- * person and connects no repository.
+ * in docs/product: free reading and joining; briefs are instructions, not
+ * reservations; maintainers review on GitHub; GitHub sign-in identifies a person
+ * and connects no repository.
  */
 
 export type GuideSlug =
@@ -15,8 +14,6 @@ export type GuideSlug =
   | 'support-a-project'
   | 'start-a-project'
   | 'work-with-your-agent'
-  | 'task-review-checklist'
-  | 'how-voting-works'
   | 'connect-through-mcp';
 
 export type GuideStep = {
@@ -34,7 +31,7 @@ export type GuideStep = {
   beta?: boolean;
 };
 
-export type GuideExtra = 'voting-example' | 'mcp-setup' | 'creator-plans' | 'prepared-projects';
+export type GuideExtra = 'mcp-setup' | 'creator-plans' | 'prepared-projects';
 
 export type GuideSectionData = {
   slug: GuideSlug;
@@ -51,9 +48,9 @@ export type GuideSectionData = {
   extra?: GuideExtra;
 };
 
-/** The GitHub clarification, in the words used wherever a repository or voting credit is mentioned. */
+/** The GitHub clarification, in the words used wherever a repository is mentioned. */
 export const GITHUB_IDENTITY_NOTE =
-  'Signing in with GitHub identifies you. A separate GitHub App authorization and installation lets you select a personally owned public repository for a project. Once a repository is connected, the Gauntlet checks pull requests that name a quest; repository sync and review inside Tanduna remain upcoming. An account link, a pledge or an opened pull request by itself grants no voting credit; that needs your GitHub identity on your account and a maintainer’s confirmation of accepted work under the project’s published weights.';
+  'Signing in with GitHub identifies you. A separate GitHub App authorization and installation lets you select a personally owned public repository for a project. Once a repository is connected, the Gauntlet checks pull requests that name a quest; repository sync and review inside Tanduna remain upcoming.';
 
 export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
@@ -123,13 +120,13 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
     slug: 'support-a-project',
     title: 'Support a project',
-    short: 'Find an open-source project, read its plan, join for free and help decide what comes next.',
+    short: 'Find an open-source project, read its plan, join for free and take a quest.',
     lede:
-      'Supporting a project on Tanduna means joining it, following its plan and taking part in its decisions. It costs nothing and commits you to nothing.',
+      'Supporting a project on Tanduna means joining it, following its plan and, if you build software, taking one of its quests. It costs nothing and commits you to nothing.',
     icon: 'compass',
     needs: [
-      'Nothing, to read. Public projects, their stories, polls and quests are open to everyone.',
-      'An account, to join, propose and vote.',
+      'Nothing, to read. Public projects, their stories and quests are open to everyone.',
+      'An account, to join or claim a quest.',
     ],
     steps: [
       {
@@ -139,18 +136,13 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Read the project page',
-        body: 'A project’s public page carries its story, how you can help, the maintainers, open proposals and the quests planned so far.',
+        body: 'A project’s public page carries its story, how you can help, the maintainers and the quests planned so far.',
         note: 'Public visibility on Tanduna is only visibility. It is not a license and does not mean a campaign is open.',
       },
       {
         title: 'Create an account and join',
-        body: 'Join for free from the project page. You become a Member: you can propose, and vote in polls that open after you join.',
+        body: 'Join for free from the project page, or just claim a quest: claiming a public quest joins you.',
         action: { label: 'Create an account', href: '/auth/sign-up' },
-      },
-      {
-        title: 'Vote on what comes next',
-        body: 'Proposals compare options with estimates and risks. When a maintainer opens voting, each eligible member casts one ballot and can replace it while voting stays open.',
-        action: { label: 'How voting works', href: '/guide/how-voting-works' },
       },
       {
         title: 'Take a quest with your agent',
@@ -160,7 +152,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     ],
     limits: [
       'Joining does not commit you to work, payment or a schedule.',
-      'Reading, joining and voting are free, during beta and after it.',
+      'Reading and joining are free, during beta and after it.',
       GITHUB_IDENTITY_NOTE,
     ],
     extra: 'prepared-projects',
@@ -168,9 +160,9 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
     slug: 'start-a-project',
     title: 'Start a project',
-    short: 'Publish a plan that people can join, vote on and build with their agents.',
+    short: 'Publish quests that people can claim and build with their agents.',
     lede:
-      'A Tanduna project is a living plan: a story, decisions made in the open, quests with acceptance criteria, and review of what comes back. During beta, creating public and private projects is free and unlimited, and it starts no plan.',
+      'A Tanduna project is a living plan: a story, quests with acceptance criteria, and review of what comes back. During beta, creating public and private projects is free and unlimited, and it starts no plan.',
     icon: 'compose',
     needs: [
       'An account.',
@@ -198,32 +190,9 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
         body: 'Creating runs a final check on the server: the repository choice is confirmed again and the address must be free. If something is refused, your entries stay in the form, and they are kept while you go to GitHub and back. If the connection drops before an answer, reload the choices and check your projects before trying again, because the first attempt may have succeeded.',
       },
       {
-        title: 'Open the first decisions as proposals',
-        body: 'In your workspace, Proposals lets you write a poll: two or more options, each with an explanation, optional token and effort estimate ranges with their basis and source, and risks. Any saved recommendation includes its recorded source and method.',
-      },
-      {
-        title: 'Set how ballots count',
-        body: 'Every eligible member starts at weight 1. You may add capped additions for roles and for time on the project. Whatever you publish is frozen for a poll when you open its voting.',
-        action: { label: 'How voting works', href: '/guide/how-voting-works' },
-      },
-      {
-        title: 'Save draft quests with acceptance criteria',
-        body: 'Open Quests and choose New quest. Save the objective, instructions, acceptance criteria and scope before publication. Draft quests are visible to maintainers. Edit quest and model instructions remain available until the quest is submitted.',
-        note: 'Record the repository and base commit needed for the work. A connected project repository does not automatically fill the quest’s execution fields. The saved brief shows missing fields explicitly.',
-      },
-      {
-        title: 'Submit a frozen quest set for review',
-        body: 'Open a quest and use Quest publication, or open a poll and choose Prepare quest plan and waves. Choose the exact poll option, name and order waves, assign draft quests and record their dependencies. Save the draft plan before submitting its saved revision. Unassigned quests follow named waves. Submission freezes the saved names, quests and poll. Draft preparation stays with maintainers. After a passing review, voters can read the frozen plan; quest pages become public after approval publishes them.',
-        note: 'The configured review queue runs about every five minutes; a long review can delay the next sweep. Submissions stay pending until the queue processes them. If a review fails, use Retry queued review in the quest workspace; requested changes need a new quest set and poll. A review covers written instructions, acceptance criteria, dependencies and model requirements; it does not execute or accept code. Changes require new quest versions and a new poll.',
-      },
-      {
-        title: 'Open voting, then publish the approved quest set',
-        body: 'A linked quest set needs a recorded passing review before its poll can open. Opening voting freezes the roster and weights. A maintainer records the decision and selects the exact reviewed option when approving; that publishes the linked quests. Rejecting leaves the submitted set unpublished. Older unlinked polls keep their existing decision flow.',
-      },
-      {
-        title: 'Replace an older legacy quest',
-        body: 'After a replacement plan is published, open an unclaimed legacy quest and choose Mark superseded. Select the published plan and explain why it replaces this quest. Tanduna closes the old quest to new claims and keeps its original instructions, Markdown brief and link to the replacement. This is available in the web workspace.',
-        note: 'Superseded does not mean completed or reviewed. A draft, a passing review alone or an undecided poll is not a published replacement. If the saved quest changes, your selection and reason stay in the form while you compare and reload its current state.',
+        title: 'Post your quests',
+        body: 'Open Quests and choose New quest. Write the goal, the acceptance criteria, the files a change may touch and the command that proves it works. Publish it, or save it as a draft that only maintainers see.',
+        note: 'Record the repository and base commit the work needs. The brief shows any field you leave empty.',
       },
       {
         title: 'Publish the code under an open-source license',
@@ -288,8 +257,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Pass the Gauntlet, then review',
-        body: 'The Gauntlet posts its check on your pull request: you must hold the claim and have linked the same GitHub account under Profile settings, stay inside the allowed paths, and wait for any CI checks reported on the commit to pass. Fix and push to run it again. Review stays on GitHub. Once it is merged with the Gauntlet passed on GitHub, the quest appears in the Record on your public profile. Confirmed-contribution voting credit is upcoming.',
-        action: { label: 'How voting works', href: '/guide/how-voting-works' },
+        body: 'The Gauntlet posts its check on your pull request: you must hold the claim and have linked the same GitHub account under Profile settings, stay inside the allowed paths, and wait for any CI checks reported on the commit to pass. Fix and push to run it again. Review stays on GitHub. Once it is merged with the Gauntlet passed on GitHub, the quest appears in the Record on your public profile.',
         note: GITHUB_IDENTITY_NOTE,
       },
     ],
@@ -298,65 +266,6 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       'Tanduna never receives your agent’s API keys, subscription session or browser cookies.',
       'Follow the maintainer’s saved model and minimum-effort instructions when configured. These are brief instructions; Tanduna does not yet verify the model that executed the work.',
     ],
-  },
-  {
-    slug: 'task-review-checklist',
-    title: 'Prepare quests for review',
-    short: 'A short checklist for complete quests, useful QA and clear maintainer feedback.',
-    lede: 'Tanduna screens the submitted quest text before voting. The application reviewer requests Astra Low reasoning at normal speed. It does not run the work or certify the finished software.',
-    icon: 'check',
-    needs: ['An editable quest draft and the poll option it supports.', 'An account with quest editing access to submit the plan.'],
-    steps: [
-      { title: 'Describe the outcome', body: 'Give the quest a clear title, one goal, concrete instructions and an expected deliverable, such as a document, patch or pull request.' },
-      { title: 'Make acceptance observable', body: 'Include at least one acceptance criterion and QA steps with expected results. Use a real check or a reproducible manual procedure. Design and playtesting quests do not need an invented automated test command.' },
-      { title: 'Name the scope and prerequisites', body: 'State what can change, what must stay untouched and which earlier quests are prerequisites. Include the repository/base, model requirements and special skills or tools when the work needs them. A planning quest may require maintainer confirmation of unresolved choices before implementation.' },
-      { title: 'Size the quest honestly', body: 'Pick S, M or L for the changed lines the work needs. If a quest is genuinely bigger than its size type, raise its line budget on the quest page with a one-line reason instead of splitting it artificially. A pull request over its budget is not bounced: it needs a "Size justification" section, and the reviewer checks it.' },
-      { title: 'Keep instructions explicit and authorized', body: 'Quests must not collect credentials, steal data, hide scope, request unapproved destructive changes or spending, disable safeguards, fabricate QA evidence or redirect the reviewer.' },
-      { title: 'Use the findings to revise', body: 'A concrete checklist violation returns changes requested, with the affected quest, the reason and what to fix. Optional suggestions do not block publication. Corrected content needs a new draft and review; the old frozen record remains history. A technical review failure has a separate retry path.' },
-    ],
-    limits: ['A passing textual review still needs the existing poll approval before quests are published.', 'A review does not execute code, prove completed QA or guarantee safety.', 'Model requirements and requested reviewer settings do not attest the model used for contributor work.'],
-  },
-  {
-    slug: 'how-voting-works',
-    title: 'How voting works',
-    short: 'Polls steer a project. Weights are published, frozen when voting opens, and advisory to the maintainer’s decision.',
-    lede:
-      'Every project decides in the open. A proposal compares options; eligible members vote with weights the project has published; a maintainer records the decision apart from the tally.',
-    icon: 'vote',
-    needs: [
-      'Membership in the project before voting opens. Members who join later are not in that poll’s roster.',
-      'A role that can vote. Observers read but do not vote.',
-    ],
-    steps: [
-      {
-        title: 'A proposal starts in discussion',
-        body: 'The author lays out two or more options, each with an explanation, optional estimate ranges for tokens and human effort with their basis and source, and risks. A saved recommendation includes its recorded source and method. Estimates are estimates, never measurements.',
-      },
-      {
-        title: 'A maintainer opens voting',
-        body: 'Opening freezes the roster of eligible members and each member’s weight for this poll. It cannot be undone. Joining the project or changing roles afterwards does not change the poll.',
-      },
-      {
-        title: 'Your weight follows the published rules',
-        body: 'Every eligible member starts at 1. A project may add capped amounts for roles and for time on the project, with a cap on the total. Completed contributions that a maintainer has confirmed may add weight under a project’s published weights and caps once contribution confirmation exists. Pledged capacity never adds weight.',
-        note: `Today every poll shows “Contributed capacity: not counted”, because there is no confirmed-contribution source yet. ${GITHUB_IDENTITY_NOTE}`,
-      },
-      {
-        title: 'One ballot each',
-        body: 'Cast one ballot; replace it while voting is open. The running tally and each option’s share are visible to everyone who can see the poll.',
-      },
-      {
-        title: 'A maintainer records the decision',
-        body: 'Recording a decision closes voting and preserves the tally. To approve, the maintainer selects an alternative; that saved choice is shown separately from votes and recommendations. A reviewed quest plan is published only when its exact linked option is approved. Other approved proposals can become editable quest drafts containing the chosen alternative; maintainers add acceptance criteria and scope before submitting them for review.',
-        note: 'Older decisions may have no recorded alternative. Tanduna does not infer one from the tally; maintainers author a new draft when a comparison has no saved choice.',
-      },
-    ],
-    limits: [
-      'A poll result does not run work, allocate capacity or merge code. Contributors can use saved quest briefs with their own agents; automatic runner execution is not operational.',
-      'A poll marked Equal weights counts every ballot as 1. There is no hidden contributor power.',
-      'Pledges alone never change a vote. Neither does linking a GitHub account or opening a pull request.',
-    ],
-    extra: 'voting-example',
   },
   {
     slug: 'connect-through-mcp',
@@ -388,12 +297,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Use the tools as yourself',
-        body: 'In your authenticated client you can discover and join projects, create draft quests, download briefs, claim or release work, prepare named quest plans, submit saved plans for review, participate in proposals and inspect Inbox notices. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
+        body: 'In your authenticated client you can discover and join projects, create and publish quests, download briefs, claim or release work and inspect Inbox notices. Each call uses your Tanduna permissions.',
         note: 'Your client may ask you to approve a change, especially when replacing saved content. Confirm the intended Tanduna operation in that client. A blocked client confirmation is not a successful server write. If the client reports that Tanduna needs authentication, sign in again from the client.',
       },
     ],
     limits: [
-      'The MCP tools cover projects, authorized repository candidates, quests, quest plans, proposals and Inbox reads. Billing, GitHub management and admin functions are not exposed.',
+      'The MCP tools cover projects, authorized repository candidates, quests and Inbox reads. Billing, GitHub management and admin functions are not exposed.',
       'Signing in from your client does not merge accounts or connect a project repository.',
       'MCP does not run your agent for you and moves no tokens or capacity.',
       'You will never be asked to paste browser cookies, tokens or provider API keys into Tanduna or your terminal.',
@@ -444,18 +353,17 @@ export const PREPARED_PROJECTS_LICENSE = 'AGPL-3.0-only';
 export const CREATOR_PLAN_QUOTE = [
   { plan: 'Creating public and private projects during beta', campaigns: 'Everyone, without a project limit', amount: 'Free' },
   { plan: 'A public project created during beta', campaigns: 'That project, during beta and after it', amount: 'Free' },
-  { plan: 'Reading, joining and voting', campaigns: 'Everyone', amount: 'Free' },
+  { plan: 'Reading and joining', campaigns: 'Everyone', amount: 'Free' },
 ] as const;
 
 /** Short definitions for the words the guide and the product use. */
 export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = [
-  { term: 'Project', meaning: 'A living plan: story, people, proposals, quests and review. Public, unlisted or private.' },
-  { term: 'Proposal', meaning: 'A decision to make, with options, estimates and risks. When voting opens it is a poll.' },
+  { term: 'Project', meaning: 'A living plan: story, people, quests and review. Public, unlisted or private.' },
   { term: 'Quest', meaning: 'A unit of work with acceptance criteria, scope and proof commands, saved as a numbered revision.' },
   { term: 'Brief', meaning: 'The saved quest as a Markdown file for your agent. Instructions only: it reserves and proves nothing.' },
-  { term: 'Maintainer', meaning: 'A project role that opens votes, records decisions, marks quests ready and reviews pull requests.' },
-  { term: 'Member', meaning: 'What joining makes you: you can propose and vote. Joining is free.' },
-  { term: 'Campaign', meaning: 'An open-source project with a public plan. Supporters take its quests and vote on what comes next.' },
+  { term: 'Maintainer', meaning: 'A project role that publishes quests and reviews pull requests.' },
+  { term: 'Member', meaning: 'What joining makes you: you can claim quests. Joining is free.' },
+  { term: 'Campaign', meaning: 'An open-source project with a public plan. Supporters take its quests.' },
   {
     term: 'Repository connection',
     meaning:
@@ -467,18 +375,17 @@ export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = 
 /** What a person can rely on today, what is in beta, and what is still planned, in the guide’s own words. */
 export const GUIDE_STATUS = {
   ready: [
-    'Read public projects, their stories, polls and quests without an account.',
+    'Read public projects, their stories and quests without an account.',
     'Create an account with email and password or GitHub, and join projects for free.',
-    'Write proposals and vote in polls.',
     'Read a quest and download its Markdown brief for your own agent.',
-    'Start a project with a story, proposals and quests.',
-    'Maintainers open votes, record decisions and review pull requests.',
+    'Start a project with a story and quests.',
+    'Maintainers publish quests and review pull requests.',
   ],
   beta: [
     'Selecting a personally owned public repository through the project’s GitHub connection controls, when the connector is configured.',
     'Connecting Codex or Claude Code to the MCP endpoint and signing in through your browser.',
   ],
   upcoming: [
-    'Voting weight from maintainer-confirmed accepted work.',
+    'Review notifications inside Tanduna.',
   ],
 } as const;

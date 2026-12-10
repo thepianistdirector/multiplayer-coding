@@ -16,8 +16,8 @@ export function GuideIndex({ signedIn }: { signedIn: boolean }) {
         <p className={styles.kicker}>Guide</p>
         <h1 className={styles.title}>How Tanduna works</h1>
         <p className={styles.lede}>
-          Open-source projects publish a plan. People join, vote on what comes next and take quests with their
-          coding agents. Maintainers review every pull request.
+          Open-source projects publish quests. People claim them and build them with their coding agents.
+          Maintainers review every pull request.
         </p>
         <div className={styles.headActions}>
           <Link href="/explore" className="td-btn td-btn-hero">
