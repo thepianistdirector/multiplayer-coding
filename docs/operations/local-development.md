@@ -53,4 +53,10 @@ TEST_PG=1 TEST_PG_URL=postgres://postgres:postgres@127.0.0.1:54322/tanduna_test 
 
 ## Browser tests
 
-The Playwright tests are in `apps/web/e2e`. Build the web app, seed a fixture, then run `pnpm test:e2e`. Set `PLAYWRIGHT_BASE_URL` to test a server that is already running.
+The Playwright tests are in `apps/web/e2e`. Install the browser once:
+
+```sh
+pnpm --filter @multiplayer/web exec playwright install chromium
+```
+
+Then build the web app, seed a fixture and run `pnpm test:e2e`. Set `PLAYWRIGHT_BASE_URL` to test a server that is already running.
