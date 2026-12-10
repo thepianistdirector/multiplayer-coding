@@ -552,7 +552,7 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(gate.published.find((run) => run.summary.includes('Size: warning'))!.summary).toContain('10 changed lines; the budget is 5');
 
     // PR #6: the fix is pushed (same quest, CI green) and the same pull request passes on its new head.
-    const fixed = pull({ number: 6, headRef: `quest/${quests.ci}`, headSha: 'c'.repeat(40), files: [] });
+    const fixed = pull({ number: 6, headRef: `quest/${quests.ci}`, author: second, headSha: 'c'.repeat(40), files: [] });
     gate.putPullRequest(fixed);
     expect((await deliver('pull_request', pullEvent(fixed, 'synchronize'))).gauntlet).toEqual([{ pullNumber: 6, status: 'PASSED', publishState: 'PUBLISHED' }]);
 
