@@ -101,6 +101,45 @@ describe('Gauntlet v0 across storage backends', () => {
     await ownerTestPool()!.query('UPDATE repositories SET provider_repository_id = $1', [REPO]);
   });
 
+  /** Runs the claim sweep as it would two days and an hour from now. */
+  async function sweepInTwoDays() {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 49 * 3_600_000 });
+    try {
+      return await app.releaseExpiredClaims();
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  async function push(facts: Facts, action = 'opened') {
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts, action));
+  }
+
+  it('holds an old claim while its holder’s pull request is open, and frees it once that closes', async () => {
+    await push(pull());
+    expect(await sweepInTwoDays()).toBe(0);
+
+    await push(pull({ state: 'closed' }), 'closed');
+    expect(await sweepInTwoDays()).toBe(1);
+  });
+
+  it('keeps the claim on work merged without a green check, so the quest is not offered again', async () => {
+    const red = pull({ checks: [{ name: 'test', status: 'completed', conclusion: 'failure' }] });
+    await push(red);
+
+    await push({ ...red, state: 'merged', mergedAt: Date.now() }, 'closed');
+
+    expect(await sweepInTwoDays()).toBe(0);
+  });
+
+  it('does not let someone else’s pull request hold the claim', async () => {
+    await linkIdentity('other', '900');
+    await push(pull({ author: { providerUserId: '900', login: 'other-gh' } }));
+
+    expect(await sweepInTwoDays()).toBe(1);
+  });
+
   it('passes a linked, claimed, fenced pull request and publishes one success check run', async () => {
     const facts = pull();
     gate.putPullRequest(facts);
