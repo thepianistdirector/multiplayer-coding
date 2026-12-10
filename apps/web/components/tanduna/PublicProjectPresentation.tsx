@@ -4,19 +4,16 @@ import Link from 'next/link';
 import type { ComponentProps } from 'react';
 import { CampaignProject } from './CampaignProject';
 import { SiteFrame, type Viewer } from './Frame';
-import { ProjectFollow } from './ProjectFollow';
 import { SubmitButton } from './SubmitButton';
-import { isOpenTask, isPublicProject } from './labels';
+import { isOpenTask } from './labels';
 import { authReturnEntry } from '../../lib/auth-return';
 
 /** All visible elements resolve together from saved data; server actions remain server references. */
-export function PublicProjectPresentation({ campaign, viewer, isMember, following, join, follow }: {
+export function PublicProjectPresentation({ campaign, viewer, isMember, join }: {
   campaign: Omit<ComponentProps<typeof CampaignProject>, 'actions'>;
   viewer: Viewer;
   isMember: boolean;
-  following: boolean;
   join: (formData: FormData) => Promise<void>;
-  follow: ComponentProps<typeof ProjectFollow>['action'];
 }) {
   const project = campaign.project;
   const workspaceHref = `/p/${project.slug}`;
@@ -51,13 +48,7 @@ export function PublicProjectPresentation({ campaign, viewer, isMember, followin
       <Link href={roadmapHref} className="td-btn td-btn-lg">Roadmap</Link>
     </>
   );
-  const isPublic = isPublicProject(project);
   return <SiteFrame viewer={viewer}>
-    <CampaignProject {...campaign} actions={<>
-      {actions}
-      {isPublic && viewer ? (
-        <ProjectFollow key={project.id} action={follow} slug={project.slug} following={following} />
-      ) : null}
-    </>} />
+    <CampaignProject {...campaign} actions={actions} />
   </SiteFrame>;
 }

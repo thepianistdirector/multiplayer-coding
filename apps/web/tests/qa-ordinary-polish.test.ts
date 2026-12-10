@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
 vi.mock('../lib/app-instance', () => ({
-  getApp: async () => ({ inbox: mocks.inbox, listFollowedPublicProjects: async () => [] }),
+  getApp: async () => ({ inbox: mocks.inbox }),
 }));
 vi.mock('../lib/scoped', () => ({
   listActorProjects: mocks.projects,
@@ -147,9 +147,9 @@ describe('ordinary QA product polish', () => {
     const html = renderToStaticMarkup(await AppHome());
     const explore = (part: string) => part.match(/<a[^>]*href="\/explore"/g)?.length ?? 0;
     const [beforeMain, main = ''] = html.split('<main');
-    // The location bar offers it once; inside the page only the empty followed-projects state does.
+    // With a public project on Home, only the location bar offers it.
     expect(explore(beforeMain!.slice(beforeMain!.lastIndexOf('class="td-bar"')))).toBe(1);
-    expect(explore(main)).toBe(1);
+    expect(explore(main)).toBe(0);
     expect(main).not.toMatch(/<div class="td-group-head">(?:(?!<\/div>)[\s\S])*href="\/explore"/);
   });
   it('renders an empty active inbox when all saved notifications are archived', async () => {

@@ -5,9 +5,7 @@
  * that resolves. Given the overview result, the six independent scoped reads
  * (workspace, proposals, content, repository, media, progress) start together under the same
  * viewer and the same guard. The capacity preview starts as soon as the proposal
- * list answers, without waiting for the other reads. The public following read
- * starts with the independent reads because the project id, visibility and viewer
- * are already known; anonymous or non-public viewers get `false` with no call.
+ * list answers, without waiting for the other reads.
  *
  * Pure with respect to Next: the guard (loadOrNotFound in the route) is injected so
  * the scheduling can be exercised with deferred promises in a focused test.
@@ -25,7 +23,6 @@ export type ProjectPresentationApp = Pick<
   | 'getProjectRepositoryConnection'
   | 'listProjectMedia'
   | 'getScopedProposalView'
-  | 'isFollowingProject'
   | 'getProjectProgress'
 >;
 
@@ -33,8 +30,8 @@ export type ProjectPresentationReadsInput = {
   app: ProjectPresentationApp;
   /** The route param, exactly as the route already passed it to each scoped read. */
   projectSlug: string;
-  /** From the already-resolved overview: id and visibility for following, slug for the capacity scan. */
-  project: { id: string; slug: string; visibility: string };
+  /** From the already-resolved overview: visibility and slug for the capacity scan. */
+  project: { slug: string; visibility: string };
   viewerId: string | null;
   guard: ReadGuard;
 };
@@ -48,7 +45,6 @@ export type ProjectPresentationReads = {
   repository: Awaited<ReturnType<AppContract['getProjectRepositoryConnection']>>;
   images: Awaited<ReturnType<AppContract['listProjectMedia']>>;
   capacityProposal: ScopedProposalView | null;
-  following: boolean;
   projectProgress: Awaited<ReturnType<AppContract['getProjectProgress']>>;
 };
 
@@ -109,8 +105,6 @@ export async function loadProjectPresentationReads({
   const capacityProposal: Promise<ScopedProposalView | null> = isPublic
     ? proposalList.then(({ proposals }) => loadCapacityProposal(app, project.slug, proposals, viewerId, guard))
     : Promise.resolve(null);
-  const following: Promise<boolean> =
-    isPublic && viewerId ? app.isFollowingProject(viewerId, project.id) : Promise.resolve(false);
   const [
     { channels, members },
     { proposals },
@@ -118,9 +112,8 @@ export async function loadProjectPresentationReads({
     repositoryValue,
     imagesValue,
     capacityValue,
-    followingValue,
     progressValue,
-  ] = await Promise.all([workspace, proposalList, content, repository, images, capacityProposal, following, projectProgress]);
+  ] = await Promise.all([workspace, proposalList, content, repository, images, capacityProposal, projectProgress]);
   return {
     channels,
     members,
@@ -130,7 +123,6 @@ export async function loadProjectPresentationReads({
     repository: repositoryValue,
     images: imagesValue,
     capacityProposal: capacityValue,
-    following: followingValue,
     projectProgress: progressValue,
   };
 }

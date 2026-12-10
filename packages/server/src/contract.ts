@@ -282,9 +282,6 @@ export interface AppContract {
       orderedMediaIds?: string[];
     },
   ): Promise<{ project: Project; repository: ProjectRepositoryConnection }>;
-  followProject(userId: string, projectId: string): Promise<void>;
-  unfollowProject(userId: string, projectId: string): Promise<void>;
-  isFollowingProject(userId: string, projectId: string): Promise<boolean>;
   joinCommunity(userId: string, projectId: string): Promise<ProjectMember | undefined>;
   inviteToProject(
     actorId: string,
@@ -367,7 +364,6 @@ export interface AppContract {
   createLocalUser(input: CreateLocalUserInput): Promise<User>;
   listActorProjects(userId: string): Promise<Project[]>;
   listActorOrganizations(userId: string): Promise<Array<Pick<Organization, 'id' | 'slug' | 'name'>>>;
-  listFollowedPublicProjects(userId: string): Promise<Project[]>;
   getPublicProfile(username: string, expectedUserId?: string): Promise<PublicProfileView>;
   updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch): Promise<PublicProfileView>;
   loadProjectWorkspace(projectSlug: string, viewerId: string | null): Promise<ProjectWorkspaceView>;

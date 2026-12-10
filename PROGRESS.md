@@ -13,7 +13,8 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
   - [x] Needs (#209)
   - [x] Organizations (#210; pages only, server methods go with the tables in A5)
 - [ ] A3 Conversation features
-  - [x] Quest questions (tables go in A5)
+  - [x] Quest questions (#211; tables go in A5)
+  - [x] Project follows (tables go in A5)
 - [ ] A4 One backend
 - [ ] A5 Drop dormant tables
 

@@ -62,7 +62,7 @@ it('keeps no quest questions', () => {
 // Following a project only filled a list on Home; deleted (#203).
 it('keeps no project follows', () => {
   expect(
-    linesMatching(/follow(ed|ing)?-?project|project-?follow|followed (public )?project|\bunfollow/i, [
+    linesMatching(/follow(ed|ing)?-?project|project-?follow|followed (public )?project|\bunfollow|joining, following/i, [
       'app',
       'components',
       'lib',

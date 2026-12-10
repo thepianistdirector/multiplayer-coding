@@ -780,7 +780,7 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
     ).rejects.toMatchObject({ code: 'QUOTA_EXCEEDED' });
   }, 30000);
 
-  it('follows a public project and requests builder access', async () => {
+  it('requests builder access to a public project', async () => {
     await insertUser(harness.owner, {
       id: 'usr_bob',
       email: 'bob@local.test',
@@ -792,7 +792,6 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
       username: 'alice',
     });
     const project = await harness.app.createSeedProject('usr_bob', projectInput('follow-me'));
-    await harness.app.followProject('usr_alice', project.id);
     const requested = await harness.app.requestBuilder('usr_alice', project.id);
     expect(requested).toEqual({ status: 'requested' });
     await harness.app.requestBuilder('usr_alice', project.id);
