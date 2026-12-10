@@ -55,8 +55,15 @@ export function progressTaskStatus(value: unknown): TaskStatus {
     throw new DomainError('INVALID_STATE', 'Invalid saved task status');
   return value as TaskStatus;
 }
-/** One discovery card: anonymous progress and the cover image of a publicly discoverable project. */
+/** The latest thing that happened to one of a project's published quests. */
+export interface ProjectActivity {
+  kind: 'added' | 'claimed' | 'review' | 'merged';
+  questTitle: string;
+  at: number;
+}
+/** One discovery card: anonymous progress, activity and the cover image of a publicly discoverable project. */
 export interface PublicProjectCard {
   progress: ProjectProgress;
   cover: ProjectMedia | null;
+  activity: ProjectActivity | null;
 }

@@ -1,12 +1,7 @@
 /*
- * Public discovery. The order of the first viewport is deliberate: one compact
- * masthead row, one filter row, then the featured project with its cover, name,
- * tagline and primary action, and only then its story, facts and proposal signal.
- * Rendered R3 evidence: at 1280x720 the stage starts at y=214. Intended R4: at
- * 320x700 the stage starts near y=264 and the primary action ends before y=600.
- * Nothing above the stage may grow taller than two rows; the small-screen masthead
- * uses explicit grid areas because auto-placement pushed the Start button onto a
- * third row in R3.
+ * Public discovery: one compact masthead row, one filter row, then every public
+ * project as the same card. The small-screen masthead uses explicit grid areas
+ * so the Start button never drops to a third row.
  */
 /* Same edges as the site header (.td-wrap): 1280px of content, 20px gutters, 32px from 768px. */
 .page {
@@ -36,15 +31,6 @@
   flex: 1 1 320px;
   gap: 3px;
   min-width: 0;
-}
-
-.eyebrow {
-  margin: 0;
-  color: var(--accent-secondary);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .masthead h1 {
@@ -147,27 +133,6 @@
   color: var(--text-primary);
 }
 
-/* Featured stage ---------------------------------------------------------- */
-.stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-  margin-top: 16px;
-  overflow: hidden;
-  border: 2px solid var(--edge);
-  border-radius: 18px;
-  background: var(--bg-surface);
-  box-shadow: 0 6px 0 var(--edge);
-}
-
-.stageCover {
-  position: relative;
-  display: block;
-  min-height: 320px;
-  overflow: hidden;
-  border-right: 1px solid var(--border-strong);
-  container-type: inline-size;
-}
-
 .coverNote {
   position: absolute;
   right: 12px;
@@ -211,7 +176,7 @@
   text-transform: uppercase;
 }
 
-/* The maintainers' caption on the featured cover, one line, never over the corner note. */
+/* The maintainers' caption on a cover, one line, never over the corner note. */
 .coverCaption {
   position: absolute;
   right: 0;
@@ -228,140 +193,6 @@
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.stageBody {
-  display: grid;
-  align-content: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 26px 28px;
-}
-
-.stageEyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: var(--accent-secondary);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.stageBody h2 {
-  margin: 0;
-  font-size: clamp(28px, 3.2vw, 42px);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.02;
-}
-
-.stageBody h2 a {
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-.stageBody h2 a:hover {
-  color: var(--accent-secondary);
-}
-
-.stageTagline {
-  margin: 0;
-  color: var(--text-body);
-  font-size: 16px;
-  line-height: 1.45;
-}
-
-.stageStory {
-  display: -webkit-box;
-  overflow: hidden;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.55;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.stageFacts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 0;
-  padding: 0;
-  color: var(--text-muted);
-  font-size: 11.5px;
-  list-style: none;
-}
-
-.stageFacts li:not(:last-child)::after {
-  /* Trailing separator: when the facts wrap, no line starts with a dot. */
-  content: '·';
-  margin-left: 14px;
-  color: var(--border-strong);
-}
-
-.stageProposal {
-  display: grid;
-  gap: 6px;
-  padding: 11px 13px;
-  border: 1px solid color-mix(in srgb, var(--accent-primary) 28%, var(--border-strong));
-  border-radius: 10px;
-  background: var(--accent-soft);
-}
-
-.stageProposal > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.stageProposal b {
-  min-width: 0;
-  color: var(--text-primary);
-  font-size: 12.5px;
-  overflow-wrap: anywhere;
-}
-
-.stageProposal p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 11.5px;
-  line-height: 1.45;
-}
-
-.stageActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 2px;
-}
-
-/* Story, facts and proposal signal sit under a hairline after the primary action. */
-.stageDetails {
-  display: grid;
-  gap: 10px;
-  margin-top: 6px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.stageProposalLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  color: var(--accent-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.stageProposalLink:hover {
-  color: var(--text-primary);
 }
 
 /* Sections and grid ------------------------------------------------------- */
@@ -419,15 +250,9 @@
   margin-top: 18px;
 }
 
-.gridNote {
-  margin: 16px 0 0;
-  color: var(--text-muted);
-  font-size: 12.5px;
-}
-
 .card {
-  display: grid;
-  grid-template-rows: auto 1fr;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   overflow: hidden;
   border: 1.5px solid var(--edge);
@@ -454,8 +279,9 @@
 }
 
 .cardBody {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: 6px;
   min-width: 0;
   padding: 14px 16px 16px;
@@ -500,8 +326,8 @@
   -webkit-line-clamp: 2;
 }
 
-/* Progress line on a card or the stage: the small plan meter and the waves count.
-   Below identity and the primary action; adds no link and no panel. */
+/* Progress line on a card: the small plan meter and the waves count.
+   Below identity; adds no link and no panel. */
 .cardProgress {
   display: grid;
   gap: 4px;
@@ -514,6 +340,29 @@
   color: var(--text-muted);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
+}
+
+/* The newest quest event, pinned to the card's foot so a row of cards lines up. */
+.cardActivity {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin: auto 0 0;
+  padding-top: 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.cardActivity strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.cardActivity span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Other project spaces ----------------------------------------------------- */
@@ -581,7 +430,7 @@
 
 /* Scenes ------------------------------------------------------------------
  * Every scene fills a container with `container-type: inline-size`. Sizes use
- * cqw so a scene reads the same in a 290px card and a 640px stage; positions use
+ * cqw so a scene reads the same at any width; positions use
  * percentages so a wider or shorter crop keeps the composition. Each scene owns
  * a small palette: --p primary, --s secondary, --w a third hue where needed.
  */
@@ -2108,23 +1957,6 @@
   }
 }
 
-@media (max-width: 820px) {
-  .stage {
-    grid-template-columns: 1fr;
-  }
-
-  .stageCover {
-    min-height: 0;
-    aspect-ratio: 16 / 9;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-strong);
-  }
-
-  .stageBody {
-    padding: 18px 18px 20px;
-  }
-}
-
 @media (max-width: 680px) {
   .page {
     padding: 14px 20px 64px;
@@ -2152,10 +1984,6 @@
     gap: 2px;
   }
 
-  .eyebrow {
-    font-size: 10.5px;
-  }
-
   .masthead h1 {
     font-size: 21px;
   }
@@ -2177,7 +2005,7 @@
     padding: 6px 0;
   }
 
-  /* One scrolling row keeps the featured project inside the first screen. */
+  /* One scrolling row keeps the first projects inside the first screen. */
   /* overflow-x also clips vertically, so leave room for the 2px focus ring + offset. */
   .filterBar {
     flex-wrap: nowrap;
@@ -2195,48 +2023,6 @@
 
   .clear {
     flex: none;
-  }
-
-  .stage {
-    margin-top: 12px;
-    border-radius: 14px;
-  }
-
-  /* 2:1 crop: identity, tagline and the primary action fit inside 320x700. */
-  .stageCover {
-    aspect-ratio: 2 / 1;
-  }
-
-  .stageBody {
-    gap: 6px;
-    padding: 14px 14px 16px;
-  }
-
-  .stageBody h2 {
-    font-size: 24px;
-  }
-
-  .stageTagline {
-    font-size: 14px;
-    line-height: 1.4;
-  }
-
-  .stageActions {
-    margin-top: 4px;
-  }
-
-  .stageActions > a {
-    flex: 1 1 auto;
-  }
-
-  .stageDetails {
-    gap: 8px;
-    margin-top: 4px;
-    padding-top: 12px;
-  }
-
-  .stageStory {
-    -webkit-line-clamp: 2;
   }
 
   .coverCaption {

@@ -28,15 +28,13 @@ export default async function ExplorePage({
   // Public results are what anyone can read, whatever their kind or license; none is
   // a token campaign yet. Everything else the viewer may see (unlisted, private)
   // stays in the secondary section.
-  const candidates = results.filter(isPublicProject);
-  const publicProjects = candidates;
+  const publicProjects = results.filter(isPublicProject);
   const otherProjects = results.filter((project) => !isPublicProject(project));
   // Public cards come from one batched read; only non-public results need per-viewer reads.
   const [cards, otherProgress] = await Promise.all([
     loadPublicDiscoveryCards(app, publicProjects),
     loadDiscoveryProgress(app, otherProjects, viewerId),
   ]);
-  const featured = publicProjects[0] ?? null;
   const covers = cards.covers;
   const progressByProject = { ...cards.progress, ...otherProgress };
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
@@ -46,9 +44,9 @@ export default async function ExplorePage({
       <DiscoveryCampaigns
         publicProjects={publicProjects}
         otherProjects={otherProjects}
-        featured={featured ? { project: featured } : null}
         covers={covers}
         progressByProject={progressByProject}
+        activityByProject={cards.activity}
         kinds={kinds}
         categories={categories}
         filters={{ q, kind, category }}

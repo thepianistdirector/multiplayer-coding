@@ -90,7 +90,6 @@ describe('campaign discovery helpers', () => {
         createElement(DiscoveryCampaigns, {
           publicProjects: [jam, commercial],
           otherProjects: [],
-          featured: { project: jam, proposal: null },
           kinds: ['COMMUNITY_JAM', 'PRIVATE_COMMERCIAL'],
           categories: ['games'],
           filters: noFilters,
@@ -98,7 +97,7 @@ describe('campaign discovery helpers', () => {
         }),
       );
       expect(html).toContain('Public projects');
-      expect(html).toContain('More public projects');
+      expect(html.match(/<article/g)).toHaveLength(2);
       expect(html).toContain('Community');
       expect(html).toContain('Commercial');
       expect(html).toContain('License not declared');
@@ -109,6 +108,35 @@ describe('campaign discovery helpers', () => {
       expect(html).not.toContain('Other project spaces');
     });
 
+    it('gives every project the same card, the most recently active first', () => {
+      const now = Date.UTC(2026, 11, 10);
+      const day = 86_400_000;
+      const open = { kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: 'MIT' };
+      const html = renderToStaticMarkup(
+        createElement(DiscoveryCampaigns, {
+          publicProjects: [project('quiet', open), project('older', open), project('busy', open)],
+          otherProjects: [],
+          kinds: [],
+          categories: [],
+          filters: noFilters,
+          viewer: false,
+          now,
+          activityByProject: {
+            'id-older': { kind: 'merged', questTitle: 'Fix the importer', at: now - 40 * day },
+            'id-busy': { kind: 'claimed', questTitle: 'Export to WebM', at: now - 2 * day },
+          },
+        }),
+      );
+      expect(html).not.toContain('Featured');
+      expect(html.match(/<article/g)).toHaveLength(3);
+      const order = [...html.matchAll(/<h3><a[^>]*href="\/projects\/([a-z]+)"/g)].map((match) => match[1]);
+      expect(order).toEqual(['busy', 'older', 'quiet']);
+      expect(html).toContain('Claimed 2 days ago');
+      expect(html).toContain('Export to WebM');
+      expect(html).toContain('Merged last month');
+      expect(html).toContain('No activity yet');
+    });
+
     it('keeps non-public results in a separate section with their actual visibility and kind', () => {
       const jam = project('summer-jam', { kind: 'COMMUNITY_JAM', visibility: 'PUBLIC', licenseSpdx: null });
       const unlisted = project('quiet-tools', { kind: 'OPEN_SOURCE', visibility: 'UNLISTED', licenseSpdx: 'MIT' });
@@ -117,7 +145,6 @@ describe('campaign discovery helpers', () => {
         createElement(DiscoveryCampaigns, {
           publicProjects: [jam],
           otherProjects: [unlisted, hidden],
-          featured: null,
           kinds: ['COMMUNITY_JAM'],
           categories: [],
           filters: noFilters,
@@ -139,7 +166,6 @@ describe('campaign discovery helpers', () => {
         createElement(DiscoveryCampaigns, {
           publicProjects: [],
           otherProjects: [],
-          featured: null,
           kinds: [],
           categories: [],
           filters: noFilters,
