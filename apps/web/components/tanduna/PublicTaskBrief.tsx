@@ -7,7 +7,7 @@ import { questStamp, type StampPull } from '../../lib/quest-stamp';
 import { TaskSupersessionNotice } from './TaskSupersessionNotice';
 import type { ReactNode } from 'react';
 import type { AppContract, Project } from '@multiplayer/server';
-import { prerequisiteClosed, type TaskPrerequisite } from '../../lib/task-prerequisites';
+import { prerequisiteHold, type TaskPrerequisite } from '../../lib/task-prerequisites';
 import { taskWorkStatus } from '../../lib/task-work-status';
 import { TaskPrerequisites } from './TaskPrerequisites';
 import { Empty } from './Empty';
@@ -89,8 +89,9 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const unpublished = publication?.state === 'DRAFT' || publication?.state === 'SUBMITTED';
   // A quest that waits on another one has to say so up front; review bookkeeping is reference data.
   const dependencies = publication?.dependsOnTaskIds ?? [];
-  const finishedFirst = new Set((prerequisites ?? []).filter(prerequisiteClosed).map((item) => item.taskId));
-  const stamp = questStamp(task, publication ?? null, pulls, dependencies.some((id) => !finishedFirst.has(id)));
+  const loadedFirst = new Map((prerequisites ?? []).map((item) => [item.taskId, item]));
+  const hold = prerequisiteHold(dependencies.map((id) => loadedFirst.get(id) ?? { taskId: id, title: null, status: null, read: 'not_loaded' }));
+  const stamp = questStamp(task, publication ?? null, pulls, hold);
   // The details repeat the saved work status only when the stamp says something else.
   const workStatus = humanize(taskWorkStatus(task.status, publication));
   // One rule covering the repository makes the others moot; excluded paths still bind.

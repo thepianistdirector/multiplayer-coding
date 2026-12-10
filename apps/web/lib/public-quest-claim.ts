@@ -2,7 +2,7 @@ import { capabilitiesForProjectRole, type ProjectRole } from '@multiplayer/domai
 import type { AppContract, TaskSummary } from '@multiplayer/server';
 import type { PublicQuestClaimState } from '../components/tanduna/PublicQuestClaim';
 import { authReturnEntry } from './auth-return';
-import { prerequisiteClosed, type TaskPrerequisite } from './task-prerequisites';
+import { prerequisiteHold, type TaskPrerequisite } from './task-prerequisites';
 
 type ClaimReadApp = Pick<AppContract, 'getSourceControlIdentity' | 'loadProjectWorkspace'>;
 /** One read (the scoped task view): status, holder ID, name, time and note always agree. */
@@ -53,8 +53,8 @@ export async function publicClaimState({
     };
   }
   // Offer the claim only when every prerequisite is confirmed closed; an unread one is not assumed done.
-  if (prerequisites.some((item) => item.status !== null && !prerequisiteClosed(item))) return { kind: 'waiting' };
-  if (!prerequisites.every(prerequisiteClosed)) return { kind: 'unavailable' };
+  const hold = prerequisiteHold(prerequisites);
+  if (hold) return { kind: hold === 'waiting' ? 'waiting' : 'unavailable' };
   if (!viewerId) return { kind: 'sign-in', href: authReturnEntry('/auth/sign-in', questPath) };
   // Without the member list the right button (join or not, role or not) is unknown.
   const members = await app.loadProjectWorkspace(projectSlug, viewerId).then((view) => view.members, () => null);
