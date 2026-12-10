@@ -102,7 +102,7 @@ const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: Reac
   published: { tone: 'success', text: <><b>Published.</b> It is on the quest board for anyone to claim.</> },
   done: { tone: 'success', text: <><b>Marked done.</b> It left the board, and quests waiting on it can be claimed.</> },
   'done-number': { tone: 'danger', text: <><b>Enter the pull request number,</b> for example 12.</> },
-  claimed: { tone: 'success', text: <><b>You took this quest.</b> Others see it as taken until you release it.</> },
+  claimed: { tone: 'success', text: <><b>You took this quest.</b> It’s yours for 48 hours, or as long as your pull request is open.</> },
   released: { tone: 'accent', text: <><b>Released.</b> The quest is open again.</> },
   taken: { tone: 'danger', text: <><b>Someone else took it first.</b> The page shows who.</> },
   changed: { tone: 'accent', text: <><b>This quest changed since you loaded it.</b> Your last action was not applied.</> },
@@ -310,7 +310,7 @@ export default async function TaskPage({
                       <span className="td-claim-note">
                         {Date.now() < claim.claimedAt + CLAIM_LASTS_MS
                           ? `Ends ${formatMoment(claim.claimedAt + CLAIM_LASTS_MS)} unless a pull request is open`
-                          : 'Kept while its pull request is open'}
+                          : 'Kept for its pull request'}
                       </span>
                     ) : null}
                   </div>

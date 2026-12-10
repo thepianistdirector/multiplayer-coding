@@ -656,7 +656,7 @@ export async function claimTask(
       [task.id],
     );
     requireClosedPrerequisites(open.rows.map((row) => row.id));
-    // A claim younger than 48 hours still holds. For an older one the database decides: an open pull request keeps it.
+    // A claim younger than 48 hours still holds. For an older one the database decides: its pull request keeps it.
     if (task.claim ? now() - task.claim.claimedAt < CLAIM_LASTS_MS : task.status !== 'BACKLOG' && task.status !== 'READY') {
       throw new DomainError('INVALID_STATE', 'Task cannot be claimed in its current state');
     }
@@ -674,7 +674,7 @@ export async function claimTask(
   });
 }
 
-/** The periodic sweep: ends claims older than 48 hours whose quest has no open pull request. */
+/** The periodic sweep: ends claims older than 48 hours with no pull request from their holder. Returns how many. */
 export async function releaseExpiredClaims(ctx: PgContext): Promise<number> {
   return withService(ctx.servicePool, null, async (tx) => {
     const result = await tx.query<{ released: number }>('SELECT release_expired_claims($1) AS released', [now()]);

@@ -1,5 +1,6 @@
--- Claims end (#203 B3). A claim lasts 48 hours and is held while the quest has an open pull request. One person
--- holds at most three claims in a project. A maintainer can mark a quest done with the pull request that merged it.
+-- Claims end (#203 B3). A claim lasts 48 hours, longer while its holder has a pull request for the quest that is
+-- open or merged. One person holds at most three claims in a project. A maintainer can mark a quest done with the
+-- pull request that merged it.
 ALTER TABLE public.tasks ADD COLUMN completion jsonb NULL;
 
 CREATE FUNCTION public.task_claim_expired(p_task public.tasks, p_now bigint) RETURNS boolean
@@ -9,7 +10,13 @@ AS $$
   SELECT p_task.status = 'CLAIMED' AND p_task.claim IS NOT NULL
      AND COALESCE(p_task.claim ->> 'previousStatus' IN ('BACKLOG', 'READY'), false)
      AND (p_task.claim ->> 'claimedAt')::bigint + 172800000 <= p_now
-     AND NOT EXISTS (SELECT 1 FROM public.gauntlet_pulls g WHERE g.task_id = p_task.id AND g.pull_state = 'open')
+     -- Only the holder's own pull request keeps it. A merged one counts, so finished work is not offered again.
+     AND NOT EXISTS (
+       SELECT 1 FROM public.gauntlet_pulls g
+         JOIN public.source_control_identities i
+           ON i.provider = g.provider AND i.provider_user_id = g.author_provider_user_id
+        WHERE g.task_id = p_task.id AND g.pull_state IN ('open', 'merged') AND i.user_id = p_task.claim ->> 'userId'
+     )
 $$;
 REVOKE ALL ON FUNCTION public.task_claim_expired(public.tasks, bigint) FROM PUBLIC;
 
