@@ -1,6 +1,6 @@
 export const AGENT_SETUP_BRIEF = `Help me configure and use Tanduna with my coding agent.
 
-Start by reading https://tanduna.com/llms-full.txt and https://tanduna.com/guide/connect-through-mcp. Use the current documented commands and tools; do not invent endpoints or capabilities.
+Start by reading https://tanduna.com/llms-full.txt and https://tanduna.com/docs/connect-through-mcp. Use the current documented commands and tools; do not invent endpoints or capabilities.
 
 1. Detect whether I use Codex or Claude Code and check that the client is installed and recent enough to sign in to MCP servers through the browser. Explain any missing prerequisite and help install it using its official instructions.
 2. Ask me to register or sign in at https://tanduna.com and choose my username. I must personally complete email confirmation or GitHub consent. Never ask me to paste passwords, session tokens, browser cookies or provider keys into this conversation.

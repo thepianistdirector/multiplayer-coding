@@ -29,7 +29,7 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
       <nav aria-label="Breadcrumb" className={styles.crumbs}>
         <ol>
           <li>
-            <Link href="/guide">Guide</Link>
+            <Link href="/docs">Docs</Link>
             <Icon name="chevron-right" size={12} />
           </li>
           <li>
@@ -120,7 +120,7 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
             <span className={styles.pagerTitle}>{previous.title}</span>
           </Link>
         ) : (
-          <Link href="/guide" className={styles.pagerLink}>
+          <Link href="/docs" className={styles.pagerLink}>
             <span className={styles.pagerLabel}>Back to</span>
             <span className={styles.pagerTitle}>Overview</span>
           </Link>

@@ -30,8 +30,8 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
           <Link href={authReturnEntry('/auth/sign-in', next)} className="td-btn td-btn-hero">
             Sign in
           </Link>
-          <Link href="/guide" className="td-btn td-btn-lg">
-            Read the guide
+          <Link href="/docs" className="td-btn td-btn-lg">
+            Read the docs
           </Link>
         </div>
       </AuthShell>

@@ -33,8 +33,8 @@ export default function PageError() {
               <Link href="/how-it-works" className="td-btn">
                 How it works
               </Link>
-              <Link href="/guide" className="td-btn">
-                Guide
+              <Link href="/docs" className="td-btn">
+                Docs
               </Link>
             </p>
           </div>

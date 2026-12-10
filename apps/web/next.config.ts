@@ -52,6 +52,9 @@ const nextConfig: NextConfig = {
         destination: `/projects/:projectSlug/quests${page}`,
         permanent: false,
       })),
+      // The guides are part of the docs.
+      { source: '/guide', destination: '/docs', permanent: false },
+      { source: '/guide/:section', destination: '/docs/:section', permanent: false },
       // The quests you hold are on the home page now.
       { source: '/app/quests', destination: '/app', permanent: false },
       // The project list is where its pages are: /projects.

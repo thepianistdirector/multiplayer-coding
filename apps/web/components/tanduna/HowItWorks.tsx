@@ -287,7 +287,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
               <AgentSetupButton />
               <p className={styles.trackText}>Add it to Codex or Claude Code. Writes use your current project permissions; GitHub remains the place for code and pull requests.</p>
               <p className={styles.trackText}>
-                <Link href="/guide/connect-through-mcp" className="td-link">Setup guide and connection check</Link>
+                <Link href="/docs/connect-through-mcp" className="td-link">Setup guide and connection check</Link>
               </p>
             </div>
           </div>
@@ -301,8 +301,8 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                 <Link href="/projects" className="td-btn td-btn-hero">
                   Explore campaigns
                 </Link>
-                <Link href="/guide" className="td-btn td-btn-ghost td-btn-lg">
-                  Full guide
+                <Link href="/docs" className="td-btn td-btn-ghost td-btn-lg">
+                  Read the docs
                   <Icon name="arrow-right" size={14} />
                 </Link>
               </div>

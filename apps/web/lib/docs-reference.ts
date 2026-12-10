@@ -37,8 +37,8 @@ const MCP_SETUP = [
 
 export const DOCS_QUICKSTART = [
   { title: 'Find your project', body: 'Explore public projects, read their plans and join one to participate.', href: '/projects', action: 'Explore projects' },
-  { title: 'Choose how to help', body: 'Choose a quest with acceptance criteria and claim it.', href: '/guide/support-a-project', action: 'Contributor guide' },
-  { title: 'Bring your agent', body: 'Connect Codex or Claude Code and sign in through your browser, or download a quest brief and work locally. Claim agreed work through MCP or the workspace.', href: '/guide/connect-through-mcp', action: 'Connect your agent' },
+  { title: 'Choose how to help', body: 'Choose a quest with acceptance criteria and claim it.', href: '/docs/support-a-project', action: 'Contributor guide' },
+  { title: 'Bring your agent', body: 'Connect Codex or Claude Code and sign in through your browser, or download a quest brief and work locally. Claim agreed work through MCP or the workspace.', href: '/docs/connect-through-mcp', action: 'Connect your agent' },
 ] as const;
 
 export function searchDocumentation(query: string) {
@@ -76,7 +76,7 @@ export function docsIndexMarkdown(): string {
     '## MCP',
     MCP_STATUS,
     `Endpoint: ${DOCS_ORIGIN}/api/mcp. Use tools/list for the current tool schemas.`,
-    link('MCP setup and limitations', '/guide/connect-through-mcp'),
+    link('MCP setup and limitations', '/docs/connect-through-mcp'),
     '## Product boundaries',
     BETA_POLICY,
     'A campaign needs a public GitHub repository and an established open-source license. Public Tanduna visibility alone is insufficient, and a private project is not a campaign.',

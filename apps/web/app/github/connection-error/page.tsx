@@ -13,7 +13,7 @@ function GenericConnectionError() {
       <Link href="/app" className="td-btn td-btn-primary">Open workspace</Link>
       <Link href="/app/settings/profile" className="td-btn">Profile settings</Link>
       <Link href="/auth/sign-in" className="td-btn">Sign in</Link>
-      <Link href="/guide/start-a-project" className="td-btn td-btn-ghost">Connection guide</Link>
+      <Link href="/docs/start-a-project" className="td-btn td-btn-ghost">Connection guide</Link>
     </div>
   </AuthShell>;
 }

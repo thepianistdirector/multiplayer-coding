@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AuthOnboarding } from '../components/tanduna/AuthOnboarding';
 import { DocsBrowser } from '../components/tanduna/DocsBrowser';
-import { GuideIndex } from '../components/tanduna/GuideIndex';
 import { HowItWorks } from '../components/tanduna/HowItWorks';
 import { LandingPresentation } from '../components/tanduna/LandingPresentation';
 import { StartCampaign } from '../components/tanduna/StartCampaign';
@@ -17,7 +16,6 @@ describe('page and section headings', () => {
     ['the landing', () => createElement(LandingPresentation, { viewer: null })],
     ['how it works', () => createElement(HowItWorks, { viewer: null })],
     ['publish your roadmap', () => createElement(StartCampaign, { viewer: null })],
-    ['the guide', () => createElement(GuideIndex, { signedIn: false })],
     ['the docs', () => createElement(DocsBrowser)],
     ['the welcome page', () => createElement(AuthOnboarding, { displayName: 'Fixture', username: 'fixture', projectCount: 0 })],
   ];

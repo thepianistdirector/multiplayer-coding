@@ -39,7 +39,7 @@ export function AuthOnboarding({
             Explore projects
             <Icon name="arrow-right" size={14} />
           </Link>
-          <Link href="/guide/support-a-project" className={styles.pathMore}>
+          <Link href="/docs/support-a-project" className={styles.pathMore}>
             How supporting works
           </Link>
         </li>
@@ -49,7 +49,7 @@ export function AuthOnboarding({
           </div>
           <h2 className={styles.pathTitle}>Work with your agent</h2>
           <p className={styles.pathText}>Take a quest, hand its brief to your coding agent, open a pull request.</p>
-          <Link href="/guide/work-with-your-agent" className="td-btn">
+          <Link href="/docs/work-with-your-agent" className="td-btn">
             Read the steps
             <Icon name="arrow-right" size={14} />
           </Link>
@@ -67,7 +67,7 @@ export function AuthOnboarding({
             New project
             <Icon name="arrow-right" size={14} />
           </Link>
-          <Link href="/guide/start-a-project" className={styles.pathMore}>
+          <Link href="/docs/start-a-project" className={styles.pathMore}>
             What a project needs
           </Link>
         </li>
@@ -82,7 +82,7 @@ export function AuthOnboarding({
           <li>Download quest briefs for your agent.</li>
           <li>Start a project and post its quests.</li>
           <li>
-            Connect Codex or Claude Code through MCP (beta). <Link href="/guide/connect-through-mcp">Setup</Link>.
+            Connect Codex or Claude Code through MCP (beta). <Link href="/docs/connect-through-mcp">Setup</Link>.
           </li>
         </ul>
       </section>
@@ -91,8 +91,8 @@ export function AuthOnboarding({
         <Link href="/app" className="td-btn td-btn-hero">
           Go to your home
         </Link>
-        <Link href="/guide" className="td-btn td-btn-ghost td-btn-lg">
-          Read the full guide
+        <Link href="/docs" className="td-btn td-btn-ghost td-btn-lg">
+          Read the docs
         </Link>
       </div>
     </main>

@@ -17,11 +17,11 @@ export function GuideFrame({ viewer, children }: { viewer: Viewer; children: Rea
   return (
     <SiteFrame viewer={viewer}>
       <div className={styles.page}>
-        <nav aria-label="Guide sections" className={styles.nav}>
-          <p className={styles.navCaption}>Guide</p>
+        <nav aria-label="Docs sections" className={styles.nav}>
+          <p className={styles.navCaption}>Docs</p>
           <GuideNavigationList className={styles.navList ?? ''}>
             <li>
-              <NavLink href="/guide" exact className={styles.navLink ?? ''}>
+              <NavLink href="/docs" exact className={styles.navLink ?? ''}>
                 <Icon name="home" size={14} />
                 <span>Overview</span>
               </NavLink>

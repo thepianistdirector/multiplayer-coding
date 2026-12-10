@@ -59,7 +59,7 @@ export function AuthShell({
       <footer className={styles.foot}>
         {footer ?? (
           <p>
-            Reading public projects needs no account. <Link href="/guide">Read the guide</Link>
+            Reading public projects needs no account. <Link href="/docs">Read the docs</Link>
           </p>
         )}
       </footer>
