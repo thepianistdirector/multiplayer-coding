@@ -254,6 +254,7 @@ describe('generated cover call sites', () => {
     );
     expect(hero?.attrs.alt).toBe(GENERATED_COVERS['patchwork-studio']!.alt);
     expect(html).toContain(GENERATED_COVER_CAPTION);
+    expect(html).toMatch(/heroCover/);
   });
 
   it('Project page: a project with no picture has no cover at all, so its name comes first', () => {
@@ -269,7 +270,7 @@ describe('generated cover call sites', () => {
       }),
     );
     expect(html).toContain('<h1>summer-jam</h1>');
-    expect(html).not.toContain('data-cover="initials"');
+    expect(html).not.toMatch(/heroArt|heroCover|data-cover|data-scene/);
     expect(images(html)).toEqual([]);
   });
 
