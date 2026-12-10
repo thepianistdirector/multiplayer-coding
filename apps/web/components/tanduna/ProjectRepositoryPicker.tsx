@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FixedOrganization } from '../../lib/organization-project-form';
 import {
   REPOSITORY_CANDIDATES_URL,
   REPOSITORY_START_URL,
@@ -24,14 +23,13 @@ import { Tag } from './Tag';
 
 /**
  * What the creation form hands the hook so the GitHub round trip can come back
- * to the same creation: the current actor, the fixed organization or null for a
- * personal creation, and a snapshot of the draft exactly as the form holds it
- * now. The draft key is always the canonical one for that actor and target. Both
- * the draft and the per-tab record are stored and read back before leaving.
+ * to the same creation: the current actor and a snapshot of the draft exactly as
+ * the form holds it now. The draft key is always the canonical one for that
+ * actor. Both the draft and the per-tab record are stored and read back before
+ * leaving.
  */
 export interface CreationContinuation {
   actorId: string;
-  organization: FixedOrganization | null;
   snapshot: () => Omit<ProjectDraft, 'version' | 'savedAt'>;
 }
 
@@ -185,7 +183,6 @@ export function useRepositoryChoices(initial: RepositoryChoicesResult, continuat
         const stored = persistCreationContinuation(sessionStorageOrNull(), {
           state,
           actorId: creation.actorId,
-          organization: creation.organization,
           draft: creation.snapshot(),
           now: Date.now(),
           serverExpiresAt: (body as { expiresAt?: unknown } | null)?.expiresAt,

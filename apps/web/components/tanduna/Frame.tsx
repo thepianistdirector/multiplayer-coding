@@ -138,7 +138,7 @@ export function SidebarHeader({
  * Below 1024px discovery links move into the menu; the account action stays visible.
  */
 /**
- * `footer={false}` keeps signed-in management pages (organization settings, project
+ * `footer={false}` keeps signed-in management pages (project
  * creation, onboarding) free of the marketing footer.
  */
 export function SiteFrame({

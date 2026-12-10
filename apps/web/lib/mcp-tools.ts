@@ -740,7 +740,6 @@ const tools: RegisteredTool[] = [
           visibility: { type: 'string', enum: ['PUBLIC', 'UNLISTED', 'PRIVATE'] },
           kind: { type: 'string', enum: ['OPEN_SOURCE', 'PRIVATE_COMMERCIAL'] },
           licenseSpdx: nullableStringSchema('Observed SPDX license, or null when not recorded.', 100),
-          organizationId: nullableStringSchema('Owning organization ID, or null.', 300),
           category: stringSchema('Project category.', 100),
           repositoryCandidateId: stringSchema('Opaque candidate ID from tanduna.repositories.candidates.', 300),
           orderedMediaIds: {
@@ -757,7 +756,7 @@ const tools: RegisteredTool[] = [
     mutates: true,
     async run({ app, actorId }, value) {
       const input = record(value);
-      exactKeys(input, ['name', 'projectSlug', 'tagline', 'descriptionMarkdown', 'visibility', 'kind', 'licenseSpdx', 'organizationId', 'category', 'repositoryCandidateId', 'orderedMediaIds']);
+      exactKeys(input, ['name', 'projectSlug', 'tagline', 'descriptionMarkdown', 'visibility', 'kind', 'licenseSpdx', 'category', 'repositoryCandidateId', 'orderedMediaIds']);
       const created = await app.createProjectWithRepository(actorId, {
         project: {
           name: text(input.name, 'name', 200),
@@ -767,7 +766,6 @@ const tools: RegisteredTool[] = [
           visibility: enumValue(input.visibility, 'visibility', ['PUBLIC', 'UNLISTED', 'PRIVATE'] as const),
           kind: enumValue(input.kind, 'kind', ['OPEN_SOURCE', 'PRIVATE_COMMERCIAL'] as const),
           licenseSpdx: nullableText(input.licenseSpdx, 'licenseSpdx', 100),
-          organizationId: input.organizationId === undefined ? null : nullableText(input.organizationId, 'organizationId', 300),
           category: text(input.category, 'category', 100),
         },
         repositoryCandidateId: text(input.repositoryCandidateId, 'repositoryCandidateId', 300),
@@ -814,7 +812,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.update_identity',
       title: 'Correct a project name and tagline',
-      description: 'Project owners and admins (or admins of the owning organization) replace the project\'s name and tagline. Read tanduna.projects.get first and pass project.name and project.tagline exactly as expected; a changed value rejects the save. content is the agreed replacement: one line each, not blank, name up to 200 and tagline up to 500 characters (Unicode code points). The slug, visibility, story, repository and tasks do not change.',
+      description: 'Project owners and admins replace the project\'s name and tagline. Read tanduna.projects.get first and pass project.name and project.tagline exactly as expected; a changed value rejects the save. content is the agreed replacement: one line each, not blank, name up to 200 and tagline up to 500 characters (Unicode code points). The slug, visibility, story, repository and tasks do not change.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         expected: { ...objectSchema({ name: { type: 'string' }, tagline: { type: 'string' } }, ['name', 'tagline']), description: 'project.name and project.tagline from the latest tanduna.projects.get, byte for byte.' },
@@ -835,7 +833,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.set_category',
       title: 'Change a project category',
-      description: 'Project owners and admins (or admins of the owning organization) replace the project\'s free-text category, which Explore and the quest board filter by. Read tanduna.projects.get first and pass project.category exactly as expectedCategory; a changed value rejects the save. category is the agreed replacement: one line, not blank, up to 100 characters (Unicode code points). Short lowercase words read best, such as games, science or developer tools. Nothing else about the project changes.',
+      description: 'Project owners and admins replace the project\'s free-text category, which Explore and the quest board filter by. Read tanduna.projects.get first and pass project.category exactly as expectedCategory; a changed value rejects the save. category is the agreed replacement: one line, not blank, up to 100 characters (Unicode code points). Short lowercase words read best, such as games, science or developer tools. Nothing else about the project changes.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         expectedCategory: { type: 'string', description: 'project.category from the latest tanduna.projects.get, byte for byte.' },

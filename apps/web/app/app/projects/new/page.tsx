@@ -9,9 +9,8 @@ import { getApp } from '../../../../lib/app-instance';
 import { publicRepositoryCandidate } from '../../../../lib/github-connection-handlers';
 import { buildGitHubAppInstallUrl } from '../../../../lib/github-project-connection';
 import { loadOrNotFound } from '../../../../lib/not-found';
-import { projectDraftKey } from '../../../../lib/organization-project-form';
 import { runProjectCreateAction } from '../../../../lib/project-create-action';
-import type { ProjectFormState } from '../../../../lib/project-create-form';
+import { projectDraftKey, type ProjectFormState } from '../../../../lib/project-create-form';
 import { classifyCallbackQuery } from '../../../../lib/project-creation-return';
 import { listActorProjects } from '../../../../lib/scoped';
 
@@ -29,10 +28,10 @@ async function createProjectAction(_previous: ProjectFormState, formData: FormDa
 }
 
 /**
- * The personal New route. It is also where every project-creation GitHub callback
+ * The New route. It is also where every project-creation GitHub callback
  * lands: with any `attempt` present in the query only the continuation is
- * rendered, which resolves the personal or organization New route from the
- * per-tab record for the current actor and replaces the location. A present but
+ * rendered, which matches it against the per-tab record for the current actor
+ * and replaces the location. A present but
  * malformed attempt fails closed there too. Only the absence of an attempt shows
  * the form.
  */
@@ -80,7 +79,7 @@ export default async function NewProject({ searchParams }: { searchParams: Promi
         />
         <ProjectCreateForm action={createProjectAction}
           actorId={user.id}
-          draftKey={projectDraftKey(user.id, null)}
+          draftKey={projectDraftKey(user.id)}
           repositorySetup={{ candidates: candidates.map(publicRepositoryCandidate), identityLogin: identity?.login ?? null,
             installationUrl: appSlug ? buildGitHubAppInstallUrl(appSlug) : null, returnStatus: query.github ?? null }} />
       </main>

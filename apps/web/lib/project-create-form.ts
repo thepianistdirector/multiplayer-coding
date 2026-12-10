@@ -21,7 +21,6 @@
  * this interface.
  */
 import type { ProjectKind, ProjectVisibility } from '@multiplayer/domain';
-import { organizationProjectsPath } from './organization-project-form';
 import {
   isPendingUploadRecordList,
   isProjectMediaList,
@@ -194,28 +193,20 @@ export type ProjectFormState =
       projectSlug: string;
       imageDetailsApplied: boolean;
       message: string | null;
-      /**
-       * Set by the organization route's action only, from the organization it
-       * confirmed the project belongs to. Decides where a confirmed creation goes.
-       */
-      organizationSlug?: string;
     };
 
 /**
- * Where the form goes after a confirmed creation. A personal creation opens the
- * project; an organization creation opens the organization's project list. When
- * the submitted image details were not applied, both open the project's images
- * page for recovery; an organization creation also names the organization so
- * that page can verify it against the persisted project and offer the way back.
+ * Where the form goes after a confirmed creation: the project, or its images page
+ * for recovery when the submitted image details were not applied.
  */
 export function createdProjectHref(state: Extract<ProjectFormState, { status: 'created' }>): string {
   const base = `/p/${encodeURIComponent(state.projectSlug)}`;
-  if (!state.imageDetailsApplied) {
-    return state.organizationSlug
-      ? `${base}/images?creationRecovered=1&organization=${encodeURIComponent(state.organizationSlug)}`
-      : `${base}/images?creationRecovered=1`;
-  }
-  return state.organizationSlug ? organizationProjectsPath(state.organizationSlug) : base;
+  return state.imageDetailsApplied ? base : `${base}/images?creationRecovered=1`;
+}
+
+/** The sessionStorage key of one actor's new-project draft. */
+export function projectDraftKey(actorId: string): string {
+  return `tanduna:new-project:${actorId}:v1`;
 }
 
 /** Exactly the project fields `createProjectWithRepository` accepts, with optional keys present only when set. */

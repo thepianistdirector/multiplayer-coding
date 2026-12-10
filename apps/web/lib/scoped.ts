@@ -99,14 +99,6 @@ export function getProjectCampaignContent(
   return app.getProjectCampaignContent(projectSlug, viewerId);
 }
 
-export function listOrganizationMembers(
-  app: AppContract,
-  orgSlug: string,
-  viewerId: string | null,
-) {
-  return app.listOrganizationMembers(orgSlug, viewerId);
-}
-
 export function listProjectTaskPage(app: AppContract, projectSlug: string, viewerId: string | null, input: TaskPageRequest) {
   return app.listProjectTaskPage(projectSlug, viewerId, input);
 }

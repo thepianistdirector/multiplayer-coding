@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type SyntheticEvent } from 'react';
 import { useFormStatus } from 'react-dom';
 import { guardFormAction } from '../../lib/conversation-form';
-import type { FixedOrganization } from '../../lib/organization-project-form';
 import { pruneCreationReturnRecords, sessionStorageOrNull } from '../../lib/project-creation-return';
 import {
   CATEGORY_MAX,
@@ -143,29 +142,20 @@ function imagesWithDetails(images: ProjectMedia[], imageDetails: string): Projec
  * is keyed on a response revision so DOM and state agree (see the radio note
  * in the earlier version). Typing never changes the revision.
  *
- * With `organization` the form creates inside that fixed organization: the page
- * bound it to the action, the form shows no selector and submits nothing about
- * it, and a confirmed creation moves to the organization's project list. Before
- * GitHub authorization the form stores a per-tab record for the current actor and
- * this target under the OAuth state, so the callback can come back here.
+ * Before GitHub authorization the form stores a per-tab record for the current
+ * actor under the OAuth state, so the callback can come back here.
  */
 export function ProjectCreateForm({
   action,
   repositorySetup,
   draftKey,
   actorId,
-  organization = null,
-  cancelHref = '/app',
 }: {
   action: ProjectAction;
   repositorySetup: RepositorySetup;
   draftKey: string;
   /** The signed-in actor the page rendered for; binds the GitHub continuation record. */
   actorId: string;
-  /** The fixed organization the route bound, or null for a personal creation. */
-  organization?: FixedOrganization | null;
-  /** Where Cancel goes: the organization's project list, or the personal workspace. */
-  cancelHref?: string;
 }) {
   const guarded = useMemo(
     () =>
@@ -215,7 +205,7 @@ export function ProjectCreateForm({
 
   const repo = useRepositoryChoices(
     { candidates: repositorySetup.candidates, installationUrl: repositorySetup.installationUrl },
-    { actorId, organization, snapshot: () => draftRef.current },
+    { actorId, snapshot: () => draftRef.current },
   );
 
   // Records from earlier round trips that ran out are removed; a live one for another attempt
@@ -467,7 +457,7 @@ export function ProjectCreateForm({
           <p>
             Taking you there now.{' '}
             <Link href={createdProjectHref(created)}>
-              {!created.imageDetailsApplied ? 'Open the images page' : created.organizationSlug ? 'Projects' : 'Open the project'}{' '}
+              {!created.imageDetailsApplied ? 'Open the images page' : 'Open the project'}{' '}
               if nothing happens.
             </Link>
           </p>
@@ -796,8 +786,8 @@ export function ProjectCreateForm({
 
       <div className="grid gap-2">
         <div className="td-form-actions">
-          <CreateButton disabled={!canSubmit} done={created !== null} label={organization ? 'Create' : 'Create project'} concise={organization !== null} />
-          <Link href={cancelHref} className="td-btn">
+          <CreateButton disabled={!canSubmit} done={created !== null} />
+          <Link href="/app" className="td-btn">
             Cancel
           </Link>
         </div>
@@ -823,26 +813,15 @@ export function discardProjectDraft(draftKey: string): void {
 
 /* Form primitives ----------------------------------------------------------- */
 
-function CreateButton({
-  disabled,
-  done = false,
-  label = 'Create project',
-  concise = false,
-}: {
-  disabled: boolean;
-  done?: boolean;
-  label?: string;
-  /** Organization context: one-word done and pending wording. Personal copy is the default. */
-  concise?: boolean;
-}) {
+function CreateButton({ disabled, done = false }: { disabled: boolean; done?: boolean }) {
   const { pending } = useFormStatus();
   return (
     <>
       <button type="submit" className="td-btn td-btn-primary" disabled={disabled || pending}>
-        {done ? (concise ? 'Created' : 'Project created') : pending ? 'Creating…' : label}
+        {done ? 'Project created' : pending ? 'Creating…' : 'Create project'}
       </button>
       <span role="status" aria-live="polite" className="sr-only">
-        {pending ? (concise ? 'Creating' : 'Creating project') : ''}
+        {pending ? 'Creating project' : ''}
       </span>
     </>
   );

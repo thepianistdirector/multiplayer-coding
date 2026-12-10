@@ -575,8 +575,7 @@ export function PollProposalForm({
             </p>
             <p>
               Eligible: members whose role can post in project channels ({eligibleRoles.join(', ')}
-              ). Membership through an organization follows the same rule. Weight changes what a
-              ballot counts, never whether an agent may run work.
+              ). Weight changes what a ballot counts, never whether an agent may run work.
             </p>
           </div>
 

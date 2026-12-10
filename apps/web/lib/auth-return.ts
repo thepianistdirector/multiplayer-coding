@@ -18,7 +18,7 @@ export function authReturnPath(candidate: unknown): string | null {
   if (/^\/projects\/[a-zA-Z0-9_-]+$/.test(path)) return path;
   // A public quest page, so a visitor who signs in to claim it lands back on it.
   if (/^\/projects\/[a-zA-Z0-9_-]+\/tasks\/[a-zA-Z0-9_-]+$/.test(path)) return path;
-  return path === '/app/projects/new' || path === '/app/organizations/new' ? path : null;
+  return path === '/app/projects/new' ? path : null;
 }
 
 export function authReturnEntry(

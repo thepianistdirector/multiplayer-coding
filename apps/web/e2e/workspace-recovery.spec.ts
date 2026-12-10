@@ -8,38 +8,6 @@ async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/app$/);
 }
 
-test('a lost organization creation response recovers the existing organization and its Home entry', async ({
-  page,
-}) => {
-  await signIn(page);
-  await page.goto('/app/organizations/new');
-  const slug = `qa-recovery-${Date.now()}`;
-  await page.locator('input[name=name]').fill('Recovery team');
-  await page.locator('input[name=slug]').fill(slug);
-  let committed = false;
-  await page.route('**/app/organizations/new', async (route) => {
-    if (route.request().method() !== 'POST' || committed) return route.continue();
-    const response = await route.fetch();
-    expect(response.status()).toBe(303);
-    expect(response.headers()['x-action-redirect']).toContain(`/o/${slug}`);
-    committed = true;
-    await route.abort('connectionfailed');
-  });
-  await page.getByRole('button', { name: 'Create organization', exact: true }).click();
-  await expect(page.locator('main [role=alert]')).toContainText('may have been created');
-  await expect(page.locator('input[name=slug]')).toHaveValue(slug);
-  await page.getByRole('button', { name: 'Create organization', exact: true }).click();
-  await expect(page.locator('main [role=alert]')).toContainText(
-    'An organization you own already uses this address',
-  );
-  await expect(page.locator('main [role=alert]')).not.toContainText('Nothing was created');
-  await page.getByRole('link', { name: 'Open Recovery team', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/o/${slug}$`));
-  await page.goto('/app');
-  await expect(page.locator(`main a[href="/o/${slug}"]`)).toBeVisible();
-  await expect(page.locator('aside a[href="/u/bob"]')).toBeVisible();
-});
-
 test('editing a confirmed profile hides the saved status', async ({ page }) => {
   await signIn(page);
   await page.goto('/app/settings/profile');
@@ -79,13 +47,6 @@ test('controlled drafts retain text entered before hydration and after the next 
 }) => {
   test.setTimeout(120_000);
   await signIn(page);
-  await page.goto('/app/organizations/new');
-  const slug = `qa-hydration-${Date.now()}`;
-  await page.locator('input[name=name]').fill('Hydration team');
-  await page.locator('input[name=slug]').fill(slug);
-  await page.getByRole('button', { name: 'Create organization', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/o/${slug}$`));
-
   await page.goto('/p/neon-colony/tasks');
   const taskHref = await page.locator('main a[href*="/tasks/tsk_"]').first().getAttribute('href');
   expect(taskHref).toBeTruthy();
@@ -103,21 +64,6 @@ test('controlled drafts retain text entered before hydration and after the next 
         ['textarea[name=body]', 'Early proposal body'],
       ],
       next: (p) => p.getByRole('radio', { name: /Compare options/ }).check(),
-    },
-    {
-      path: '/app/organizations/new',
-      fields: [
-        ['input[name=name]', 'Early team'],
-        ['input[name=slug]', 'early-custom-slug'],
-      ],
-      after: [
-        ['input[name=name]', 'Early team!'],
-        ['input[name=slug]', 'early-custom-slug'],
-      ],
-      next: async (p) => {
-        await p.locator('input[name=name]').press('End');
-        await p.locator('input[name=name]').press('!');
-      },
     },
     {
       path: `${taskHref}/edit`,
@@ -147,14 +93,6 @@ test('controlled drafts retain text entered before hydration and after the next 
         ['textarea[name=bio]', 'Early biography'],
       ],
       next: (p) => p.getByRole('button', { name: 'Add', exact: true }).first().click(),
-    },
-    {
-      path: `/o/${slug}/settings`,
-      fields: [
-        ['input[name=name]', 'Early organization'],
-        ['textarea[name=description]', 'Early description'],
-      ],
-      next: (p) => p.locator('input[name=websiteUrl]').fill('https://example.com'),
     },
   ];
   for (const width of [1280, 390, 320]) {
