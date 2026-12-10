@@ -67,8 +67,8 @@ export function TaskEditForm({ action, slug, taskId, initialValues, textOnly = f
               <label htmlFor={`task-edit-criterion-${index}`} className="td-label">Criterion {index + 1}</label>
               <textarea id={`task-edit-criterion-${index}`} name="acceptanceCriteria" rows={3} value={criterion} required maxLength={TASK_EDIT_LIMITS.acceptanceCriteria} className="td-input w-full" aria-invalid={criteriaError ? true : undefined} onChange={(event) => { const value = event.currentTarget.value; setValues((current) => ({ ...current, acceptanceCriteria: current.acceptanceCriteria.map((item, position) => position === index ? value : item) })); }} />
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="td-btn td-btn-sm" disabled={index === 0} aria-label={`Move criterion ${index + 1} up`} onClick={() => moveCriterion(index, -1)}>Move up</button>
-                <button type="button" className="td-btn td-btn-sm" disabled={index === values.acceptanceCriteria.length - 1} aria-label={`Move criterion ${index + 1} down`} onClick={() => moveCriterion(index, 1)}>Move down</button>
+                <button type="button" className="td-btn td-btn-sm" disabled={index === 0} aria-label={`Move up criterion ${index + 1}`} onClick={() => moveCriterion(index, -1)}>Move up</button>
+                <button type="button" className="td-btn td-btn-sm" disabled={index === values.acceptanceCriteria.length - 1} aria-label={`Move down criterion ${index + 1}`} onClick={() => moveCriterion(index, 1)}>Move down</button>
                 <button type="button" className="td-btn td-btn-sm" disabled={values.acceptanceCriteria.length === 1} aria-label={`Remove criterion ${index + 1}`} onClick={() => { setValues((current) => ({ ...current, acceptanceCriteria: current.acceptanceCriteria.filter((_, position) => position !== index) })); focusCriterion(Math.max(0, index - 1)); }}>Remove</button>
               </div>
             </div>
