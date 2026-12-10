@@ -5,13 +5,13 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
 ## A. Delete
 
 - [x] A1 Clean repo, honest CI (#204)
-- [ ] A2 Dormant features
+- [x] A2 Dormant features
   - [x] Runners, runs, pull pages, build slots, releases, treasury (#205)
   - [x] Jams (#206)
   - [x] Billing and `/pricing` (#207)
   - [x] Supabase sign-in (#208)
-  - [x] Needs
-  - [x] Organizations (pages; server methods go with the tables in A5)
+  - [x] Needs (#209)
+  - [x] Organizations (#210; pages only, server methods go with the tables in A5)
 - [ ] A3 Conversation features
   - [x] Quest questions (tables go in A5)
 - [ ] A4 One backend
