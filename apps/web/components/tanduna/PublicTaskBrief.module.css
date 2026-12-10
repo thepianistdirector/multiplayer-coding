@@ -1,7 +1,7 @@
 /*
  * Public task brief: one saved task, read by a potential supporter before they
- * download the Markdown brief for their own agent. Same page width and crumb
- * language as the public campaign page. The composition is a compact detail
+ * download the Markdown brief for their own agent. Same page width as the
+ * public campaign page. The composition is a compact detail
  * (identity, objective, one action; then instructions and criteria beside a
  * facts column), not a hero.
  */
@@ -10,64 +10,6 @@
   min-width: 0;
   margin: 0 auto;
   padding: 26px 42px 88px;
-}
-
-/* Breadcrumb: Explore › project › task. The current crumb truncates; the h1 carries the full title. */
-.crumbs ol {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12.5px;
-}
-
-.crumbs li {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.crumbs li[data-ancestor='parent'] {
-  max-width: 55%;
-}
-
-.crumbs li:last-child {
-  flex: 1 1 96px;
-}
-
-.crumbs a,
-.crumbs span {
-  display: block;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  line-height: 28px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.crumbs a {
-  color: var(--text-secondary);
-  text-decoration: none;
-}
-
-.crumbs a:hover {
-  color: var(--text-primary);
-}
-
-.crumbs span {
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
-.crumbs svg {
-  flex: none;
-  color: var(--text-muted);
 }
 
 /* The ticket: the work on its face, the stamp and the one action on its stub. */
@@ -589,13 +531,6 @@
 
   .objective :global(.td-prose) {
     font-size: 15.5px;
-  }
-}
-
-@media (max-width: 639px) {
-  /* Same rule as the location bar: deeper ancestors hide, the direct parent stays a link. */
-  .crumbs li[data-ancestor='far'] {
-    display: none;
   }
 }
 

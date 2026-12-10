@@ -67,7 +67,7 @@ function backend(cursors: Record<string, number>, calls: Call[], headers?: Parti
   };
   return spyApp(
     {
-      getPublicProject: async (slug: string) => ({ id: 'project-demo', name: 'Demo project', slug }),
+      getPublicProject: async (slug: string) => ({ id: 'project-demo', name: 'Demo project', slug, visibility: 'PUBLIC' }),
       getProjectRoadmap: async () => ({ roadmap: null, updatedAt: null }),
       getProjectProgress: async (slug: string) => ({ project: { id: 'project-demo', slug }, progress: { total: 1123, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 10, done: 0 }, originalBaseline: null }),
       listPublishedTaskPlanHeaders: async (): Promise<PublishedTaskPlanHeaderPage> => ({
@@ -129,6 +129,15 @@ function articles(html: string): { id: string; html: string }[] {
 let calls: Call[] = [];
 beforeEach(() => {
   calls = [];
+});
+
+test('the roadmap sits under the project’s tabs instead of a breadcrumb', async () => {
+  state.app = backend({}, []);
+  const { tree } = await render({});
+  // The tabs are in the frame around the page, so the whole route is rendered here.
+  const html = renderToStaticMarkup(tree);
+  assert.match(html, /aria-label="Project sections"/);
+  assert.doesNotMatch(html, /aria-label="Breadcrumb"/);
 });
 
 test('the route reads headers once and one bounded page per listed plan, with that plan’s own cursor', async () => {

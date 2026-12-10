@@ -5,6 +5,7 @@ import { roleLabel } from '../../../components/tanduna/labels';
 import { currentActor, requireActor } from '../../../lib/actor';
 import { getApp, saveApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
+import { canManageProject } from '../../../lib/project-access';
 import { loadProjectPresentationReads } from '../../../lib/project-presentation-reads';
 import { listPublicProjectOverview } from '../../../lib/scoped';
 
@@ -52,6 +53,7 @@ export default async function PublicProjectPage({
   return <PublicProjectPresentation
     viewer={viewer}
     isMember={membership !== null}
+    canManage={await canManageProject(app, viewerId, project)}
     join={join}
     campaign={{
       publishedProgress: projectProgressDisplay(projectProgress),

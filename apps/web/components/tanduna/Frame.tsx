@@ -123,16 +123,18 @@ function TopBar({ viewer }: { viewer: Viewer }) {
 }
 
 /**
- * Public pages: the top bar over a full-width page, closed by the shared footer.
- * `footer={false}` keeps signed-in management pages (project creation, onboarding)
- * free of it.
+ * Public pages: the top bar and an optional `subnav` (the project's sections) over a
+ * full-width page, closed by the shared footer. `footer={false}` keeps signed-in
+ * management pages (project creation, onboarding) free of it.
  */
 export function SiteFrame({
   viewer,
+  subnav,
   children,
   footer = true,
 }: {
   viewer: Viewer;
+  subnav?: ReactNode;
   children: ReactNode;
   footer?: boolean;
 }) {
@@ -144,6 +146,7 @@ export function SiteFrame({
         Skip to content
       </a>
       <TopBar viewer={viewer} />
+      {subnav}
       <div id="content" tabIndex={-1} className="min-w-0 flex-1 outline-none">
         {children}
       </div>

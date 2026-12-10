@@ -4,25 +4,6 @@
   padding: 30px 42px 88px;
 }
 
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.crumbs a:hover {
-  color: var(--text-primary);
-}
-
-.crumbs span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /*
  * Hero: identity on the left, the project's concept cover and a compact snapshot
  * on the right. At 1280x720 the actions land near y=330 and the cover is fully
@@ -51,13 +32,6 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 16px;
-}
-
-.address {
-  margin: 0 0 10px;
-  color: var(--accent-primary);
-  font-family: var(--font-mono);
-  font-size: 12px;
 }
 
 .hero h1 {
@@ -208,18 +182,7 @@
 }
 
 .sectionHeading {
-  display: grid;
-  grid-template-columns: 36px 1fr;
-  gap: 16px;
-  align-items: start;
   margin-bottom: 24px;
-}
-
-.sectionHeading > span {
-  padding-top: 5px;
-  color: var(--accent-primary);
-  font-family: var(--font-mono);
-  font-size: 11px;
 }
 
 .sectionHeading h2 {
@@ -238,7 +201,6 @@
 
 .story > :global(.td-prose) {
   max-width: 760px;
-  padding-left: 52px;
   font-size: 16px;
   line-height: 1.75;
 }
@@ -251,7 +213,7 @@
 
 .storyFallback {
   max-width: 720px;
-  margin: 0 0 0 52px;
+  margin: 0;
   color: var(--text-secondary);
   font-size: 17px;
   line-height: 1.7;
@@ -266,7 +228,6 @@
   display: grid;
   gap: 36px;
   max-width: 760px;
-  padding-left: 52px;
 }
 
 .storySection {
@@ -308,7 +269,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0 28px;
   margin: 0;
-  padding: 0 0 0 52px;
+  padding: 0;
   list-style: none;
 }
 
@@ -683,10 +644,6 @@
     margin-bottom: 8px;
   }
 
-  .address {
-    margin-bottom: 6px;
-  }
-
   .hero h1 {
     font-size: clamp(32px, 10vw, 44px);
   }
@@ -719,15 +676,8 @@
     margin-top: 56px;
   }
 
-  .story > :global(.td-prose),
-  .storyFallback {
-    margin-left: 0;
-    padding-left: 0;
-  }
-
   .storySections {
     gap: 28px;
-    padding-left: 0;
   }
 
   .storySection > h3 {
@@ -737,10 +687,6 @@
   .storySection > :global(.td-prose) {
     font-size: 15px;
     line-height: 1.65;
-  }
-
-  .paths {
-    padding-left: 0;
   }
 
   .path {
@@ -781,11 +727,6 @@
 
   .snapshot {
     padding: 12px 14px 14px;
-  }
-
-  .sectionHeading {
-    grid-template-columns: 28px 1fr;
-    gap: 10px;
   }
 
   .rows li {

@@ -172,6 +172,10 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     if (role === 'anonymous') expect(html).toContain('Sign in');
     if (role === 'member' || role === 'owner' || role === 'maintainer')
       expect(html).toContain('Claim this quest');
+    // The project's tabs replace the breadcrumb; only who may configure the project gets Settings.
+    expect(html).toContain('aria-label="Project sections"');
+    expect(html).not.toContain('aria-label="Breadcrumb"');
+    expect(/>Settings<\/a>/.test(html)).toBe(role === 'owner' || role === 'maintainer');
     expect(await storeSnapshot()).toEqual(before);
   });
 

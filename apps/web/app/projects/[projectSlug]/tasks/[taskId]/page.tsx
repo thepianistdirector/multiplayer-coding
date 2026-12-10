@@ -1,5 +1,7 @@
 import { loadTaskPrerequisites } from '../../../../../lib/task-prerequisites';
 import { SiteFrame } from '../../../../../components/tanduna/Frame';
+import { ProjectBar } from '../../../../../components/tanduna/ProjectNav';
+import { canManageProject } from '../../../../../lib/project-access';
 import { PublicTaskBrief } from '../../../../../components/tanduna/PublicTaskBrief';
 import { currentActor } from '../../../../../lib/actor';
 import { getApp } from '../../../../../lib/app-instance';
@@ -50,8 +52,9 @@ export default async function PublicTaskPage({
     justClaimed: query.claim === 'claimed',
   });
   const controls = await questControls({ app, project, task, publication: summary.publication ?? null, pledgeCount: pledges.length, viewerId: user?.id ?? null });
+  const canManage = await canManageProject(app, user?.id ?? null, project);
   return (
-    <SiteFrame viewer={viewer}>
+    <SiteFrame viewer={viewer} subnav={<ProjectBar project={project} canManage={canManage} />}>
       <PublicTaskBrief
         project={project}
         task={task}

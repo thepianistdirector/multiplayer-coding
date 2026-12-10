@@ -4,51 +4,41 @@ import Link from 'next/link';
 import type { ComponentProps } from 'react';
 import { CampaignProject } from './CampaignProject';
 import { SiteFrame, type Viewer } from './Frame';
+import { ProjectBar } from './ProjectNav';
 import { SubmitButton } from './SubmitButton';
 import { isOpenTask } from './labels';
 import { authReturnEntry } from '../../lib/auth-return';
 
 /** All visible elements resolve together from saved data; server actions remain server references. */
-export function PublicProjectPresentation({ campaign, viewer, isMember, join }: {
+export function PublicProjectPresentation({ campaign, viewer, isMember, canManage = false, join }: {
   campaign: Omit<ComponentProps<typeof CampaignProject>, 'actions'>;
   viewer: Viewer;
   isMember: boolean;
+  /** Shows the Settings tab. */
+  canManage?: boolean;
   join: (formData: FormData) => Promise<void>;
 }) {
   const project = campaign.project;
-  const workspaceHref = `/p/${project.slug}`;
   // A task is offered as takeable only when its saved work status is open and it
   // is not an unpublished draft or submission; those stay maintainer-visible plans.
   const openTasks = campaign.tasks.filter(
     (task) =>
       isOpenTask(task.status) && task.publication?.state !== 'DRAFT' && task.publication?.state !== 'SUBMITTED',
   ).length;
-  const tasksHref = `/p/${project.slug}/tasks`;
-  // The plan action opens the frozen, separately approved roadmap, not the live task list.
-  const roadmapHref = `/projects/${project.slug}/roadmap`;
+  // Where to go next is in the tabs; the page itself offers the one thing to do.
   const actions = isMember ? (
-    <>
-      {openTasks > 0 ? (
-        <Link href={tasksHref} className="td-btn td-btn-primary td-btn-lg">Take a quest</Link>
-      ) : null}
-      <Link href={workspaceHref} className={openTasks > 0 ? 'td-btn td-btn-lg' : 'td-btn td-btn-primary td-btn-lg'}>Open workspace</Link>
-      <Link href={roadmapHref} className="td-btn td-btn-lg" prefetch={false}>Roadmap</Link>
-    </>
+    openTasks > 0 ? (
+      <Link href={`/p/${project.slug}/tasks`} className="td-btn td-btn-primary td-btn-lg">Take a quest</Link>
+    ) : null
   ) : viewer ? (
-    <>
-      <form action={join}>
-        <input type="hidden" name="slug" value={project.slug} />
-        <SubmitButton pendingLabel="Joining…">Join for free</SubmitButton>
-      </form>
-      <Link href={roadmapHref} className="td-btn td-btn-lg">Roadmap</Link>
-    </>
+    <form action={join}>
+      <input type="hidden" name="slug" value={project.slug} />
+      <SubmitButton pendingLabel="Joining…">Join for free</SubmitButton>
+    </form>
   ) : (
-    <>
-      <Link href={authReturnEntry('/auth/sign-in', `/projects/${project.slug}`)} className="td-btn td-btn-primary td-btn-lg">Join for free</Link>
-      <Link href={roadmapHref} className="td-btn td-btn-lg">Roadmap</Link>
-    </>
+    <Link href={authReturnEntry('/auth/sign-in', `/projects/${project.slug}`)} className="td-btn td-btn-primary td-btn-lg">Join for free</Link>
   );
-  return <SiteFrame viewer={viewer}>
+  return <SiteFrame viewer={viewer} subnav={<ProjectBar project={project} canManage={canManage} />}>
     <CampaignProject {...campaign} actions={actions} />
   </SiteFrame>;
 }

@@ -125,7 +125,7 @@ export function CampaignProject({
     (section) => section.heading.trim().length > 0 || section.bodyMarkdown.trim().length > 0,
   );
   // First saved paragraph of the description, shown in the hero so the project is
-  // understood before the first screen ends. The full story stays in section 01.
+  // understood before the first screen ends. The full story follows below.
   const storyExcerpt = firstStoryParagraph(project.descriptionMarkdown, project.tagline);
   // A saved gallery's first image is the cover. Otherwise the four prepared projects
   // show their AI-generated reference image (exact slug map, static asset) and every
@@ -139,31 +139,15 @@ export function CampaignProject({
   // projects keep the workspace task page. The list links stay on the workspace.
   const taskHref = (taskId: string) =>
     isPublic ? `/projects/${project.slug}/tasks/${taskId}` : `/p/${project.slug}/tasks/${taskId}`;
-  // Section numbers follow what is actually rendered: a gallery beyond the cover adds
-  // one section after the story; public projects add help.
-  const sectionOrder = [
-    'story',
-    ...(moreImages ? ['images'] : []),
-    ...(isPublic ? ['help'] : []),
-    'activity',
-  ];
-  const sectionNumber = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2, '0');
 
   return (
     <main className={styles.page}>
-      <nav aria-label="Breadcrumb" className={styles.crumbs}>
-        <Link href="/explore">Explore</Link>
-        <Icon name="chevron-right" size={12} />
-        <span aria-current="page">{project.name}</span>
-      </nav>
-
       <header className={styles.hero}>
         <div className={styles.heroCopy}>
           <div className={styles.tags}>
             {isPublic ? null : <Tag tone="muted">{visibilityLabel(project.visibility)}</Tag>}
             <Tag dot={false}>{kindLabel(project.kind)}</Tag>
           </div>
-          <p className={styles.address}>tanduna / {project.slug}</p>
           <h1>{project.name}</h1>
           <p className={styles.tagline}>{project.tagline}</p>
           {storyExcerpt !== project.tagline ? <p className={styles.heroStory}><InlineMarkdown text={storyExcerpt} /></p> : null}
@@ -224,7 +208,6 @@ export function CampaignProject({
         <div className={styles.mainColumn}>
           <section className={styles.story} aria-labelledby="story-title">
             <div className={styles.sectionHeading}>
-              <span>{sectionNumber('story')}</span>
               <div>
                 <h2 id="story-title">{isPublic ? 'The story' : 'About this project'}</h2>
               </div>
@@ -248,7 +231,6 @@ export function CampaignProject({
           {moreImages ? (
             <section aria-labelledby="images-title">
               <div className={styles.sectionHeading}>
-                <span>{sectionNumber('images')}</span>
                 <div>
                   <h2 id="images-title">Images</h2>
                   <p>
@@ -264,7 +246,6 @@ export function CampaignProject({
           {isPublic ? (
             <section className={styles.help} aria-labelledby="help-title">
               <div className={styles.sectionHeading}>
-                <span>{sectionNumber('help')}</span>
                 <div>
                   <h2 id="help-title">How to help</h2>
                 </div>
@@ -288,7 +269,6 @@ export function CampaignProject({
 
           <section className={styles.activity} aria-labelledby="activity-title">
             <div className={styles.sectionHeading}>
-              <span>{sectionNumber('activity')}</span>
               <div>
                 <h2 id="activity-title">Activity</h2>
               </div>

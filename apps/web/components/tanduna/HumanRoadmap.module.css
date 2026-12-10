@@ -13,32 +13,6 @@
   padding: 30px 42px 88px;
 }
 
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-/* Only the project name shrinks; Explore, the separators and "Roadmap" keep their width. */
-.crumbs > * {
-  flex: none;
-}
-
-.crumbs a:hover {
-  color: var(--text-primary);
-}
-
-.crumbs > a + svg + a {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .title {
   margin: 0;
   padding: 10px 0 22px;

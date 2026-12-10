@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { ProjectProgress } from '../../../../components/tanduna/ProjectProgress';
 import { projectProgressDisplay } from '../../../../lib/project-progress';
 import { SiteFrame } from '../../../../components/tanduna/Frame';
+import { ProjectBar } from '../../../../components/tanduna/ProjectNav';
+import { canManageProject } from '../../../../lib/project-access';
 import { PublishedTaskPlanPage } from '../../../../components/tanduna/PublishedTaskPlanPage';
 import { HumanRoadmap, type HumanRoadmapPlan } from '../../../../components/tanduna/HumanRoadmap';
 import roadmapStyles from '../../../../components/tanduna/HumanRoadmap.module.css';
-import { Icon } from '../../../../components/tanduna/Icon';
 import { currentActor } from '../../../../lib/actor';
 import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
@@ -99,16 +100,13 @@ export default async function PublishedRoadmapPage({
   // including a reset one, Next waves carries the only empty notice.
   const emptyWaves = headerCursor ? 'No waves on this page.' : 'No waves yet.';
   const plansHref = `${base}?${new URLSearchParams([...(headerCursor ? [['cursor', headerCursor]] : []), ['plans', '1']]).toString()}`;
+  const canManage = await canManageProject(app, viewerId, project);
   return (
-    <SiteFrame viewer={actor ? { displayName: actor.displayName, username: actor.username } : null}>
+    <SiteFrame
+      viewer={actor ? { displayName: actor.displayName, username: actor.username } : null}
+      subnav={<ProjectBar project={project} canManage={canManage} />}
+    >
       <main className={`${roadmapStyles.page} min-w-0`}>
-        <nav aria-label="Breadcrumb" className={roadmapStyles.crumbs}>
-          <Link href="/explore">Explore</Link>
-          <Icon name="chevron-right" size={12} />
-          <Link href={`/projects/${projectSlug}`}>{project.name}</Link>
-          <Icon name="chevron-right" size={12} />
-          <span aria-current="page">Roadmap</span>
-        </nav>
         <h1 className={roadmapStyles.title}>{project.name} roadmap</h1>
         <HumanRoadmap
           roadmap={roadmap.roadmap}
