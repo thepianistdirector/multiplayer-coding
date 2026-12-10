@@ -9,7 +9,7 @@ export const MCP_STATUS = `Connect Codex or Claude Code by adding the Tanduna MC
 export const MCP_ARGUMENT_NAMES: readonly { name: string; meaning: string }[] = [
   { name: 'projectSlug', meaning: 'the project, including the slug of a new project' },
   { name: 'taskId', meaning: 'a quest' },
-  { name: 'expectedRevision', meaning: 'the revision of the quest (or need) you last read' },
+  { name: 'expectedRevision', meaning: 'the revision of the quest you last read' },
   { name: 'expectedDraftRevision', meaning: 'the revision of the plan draft you last read' },
   { name: 'expectedModelRequirement', meaning: "a quest's permitted models exactly as you last read them" },
   { name: 'proposalId', meaning: 'a poll' },

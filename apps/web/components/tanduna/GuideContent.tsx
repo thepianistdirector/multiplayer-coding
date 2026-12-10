@@ -365,7 +365,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
     slug: 'connect-through-mcp',
     title: 'Connect through MCP',
-    short: 'Connect Codex or Claude Code, sign in through your browser and use project, quest, needs and conversation tools.',
+    short: 'Connect Codex or Claude Code, sign in through your browser and use project, quest and conversation tools.',
     lede:
       'MCP, the Model Context Protocol, lets a coding agent such as Codex or Claude Code call tools from a server. Tanduna’s MCP endpoint exposes a scoped set of tools that act as you, with your normal permissions. The connection is in beta: you add the endpoint to your client, and the client signs you in through Tanduna’s page in your browser.',
     icon: 'sparkle',
