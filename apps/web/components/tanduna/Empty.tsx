@@ -1,6 +1,4 @@
-import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Icon } from './Icon';
 
 /**
  * Empty state: what is missing, why it matters, and the safe next action.
@@ -23,22 +21,5 @@ export function Empty({
       {body ? <p className="mt-1">{body}</p> : null}
       {actions ? <div className="td-empty-actions">{actions}</div> : null}
     </div>
-  );
-}
-
-/**
- * One line of contextual help with its link, placed where a person decides what
- * to do next. Internal links go through Next; the guide route is authored separately.
- */
-export function HelpLine({ href, label, children }: { href: string; label: string; children: ReactNode }) {
-  return (
-    <p className="td-help">
-      <Icon name="info" size={14} />
-      <span>{children}</span>
-      <Link href={href}>
-        {label}
-        <Icon name="arrow-right" size={12} />
-      </Link>
-    </p>
   );
 }

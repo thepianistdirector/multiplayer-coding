@@ -18,7 +18,6 @@ import styles from './GeneratedCover.module.css';
  */
 
 export const GENERATED_COVER_CAPTION = 'Concept art';
-export const GENERATED_COVER_NOTE = 'Concept art for the planned product.';
 
 export type GeneratedCoverRecord = {
   src: string;

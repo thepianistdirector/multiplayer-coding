@@ -26,18 +26,6 @@ export function isPublicProject(project: { visibility: string }): boolean {
   return project.visibility === 'PUBLIC';
 }
 
-/** Earlier name kept for existing imports. Same visibility-only fact. */
-export const isPublicCampaign = isPublicProject;
-
-/**
- * The narrower public-and-open-source-kind fact, retained for existing consumers.
- * It decides nothing in Explore: a kind is a declaration, not an observed
- * repository or license.
- */
-export function isPublicOpenSource(project: { kind: string; visibility: string }): boolean {
-  return project.kind === 'OPEN_SOURCE' && project.visibility === 'PUBLIC';
-}
-
 export function firstStoryParagraph(source: string, fallback: string): string {
   for (const block of source.replace(/\r\n/g, '\n').split(/\n\s*\n/)) {
     const trimmed = block.trim();

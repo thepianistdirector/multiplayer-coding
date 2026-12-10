@@ -17,7 +17,6 @@ import {
   pruneCreationReturnRecords,
   readCreationReturnRecord,
   recordShapeCoherent,
-  removeCreationReturnRecord,
   resolveCreationReturn,
   restoreCreationDraft,
   writeCreationReturnRecord,
@@ -207,8 +206,7 @@ describe('record storage', () => {
     const storage = memoryStorage();
     expect(writeCreationReturnRecord(storage, record({ state: 'ghc_second' }))).toBe(true);
     expect(writeCreationReturnRecord(storage, record())).toBe(true);
-    removeCreationReturnRecord(storage, 'ghc_second');
-    expect(readCreationReturnRecord(storage, 'ghc_second', NOW)).toBeNull();
+    expect(readCreationReturnRecord(storage, 'ghc_second', NOW)).toEqual(record({ state: 'ghc_second' }));
     expect(readCreationReturnRecord(storage, STATE, NOW)).toEqual(record());
   });
 

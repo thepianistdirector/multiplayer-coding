@@ -130,15 +130,6 @@ export function parseBlocks(source: string, skipHeading?: string): Block[] {
   }
 }
 
-/** Text of everything except headings, used to detect a description that only repeats the tagline. */
-export function markdownBodyText(source: string, skipHeading?: string): string {
-  return parseBlocks(source, skipHeading)
-    .filter((block) => block.kind !== 'heading')
-    .map((block) => (block.kind === 'list' ? block.items.join(' ') : block.text))
-    .join(' ')
-    .trim();
-}
-
 /*
  * Inline forms, in the order tried at any one position: `code`, [text](url),
  * <url>, a bare http(s) URL, **strong** or __strong__, then *em* or _em_, then a

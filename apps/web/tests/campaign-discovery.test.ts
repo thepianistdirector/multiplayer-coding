@@ -7,8 +7,6 @@ import {
   exploreHref,
   firstParam,
   firstStoryParagraph,
-  isPublicCampaign,
-  isPublicOpenSource,
   isPublicProject,
 } from '../lib/campaign-discovery';
 
@@ -53,12 +51,6 @@ describe('campaign discovery helpers', () => {
     ];
     expect(publicProjects.map(isPublicProject)).toEqual([true, true, true, true]);
     expect(notPublic.map(isPublicProject)).toEqual([false, false]);
-    // The earlier name reads the same fact for consumers that still import it.
-    expect(publicProjects.map(isPublicCampaign)).toEqual(publicProjects.map(isPublicProject));
-    // The retained narrower helper keeps its contract and stays distinct; a declared
-    // MIT license or an open-source kind is not crowdfunding readiness.
-    expect(publicProjects.map(isPublicOpenSource)).toEqual([true, true, false, false]);
-    expect(notPublic.map(isPublicOpenSource)).toEqual([false, false]);
   });
 
   describe('rendered public-campaign taxonomy', () => {

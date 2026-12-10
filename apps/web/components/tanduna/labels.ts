@@ -99,17 +99,6 @@ export function isPublicProject(project: Pick<ProjectFacts, 'visibility'>): bool
   return project.visibility === 'PUBLIC';
 }
 
-/** Earlier name kept for existing imports. Same visibility-only fact. */
-export const isPublicCampaign = isPublicProject;
-
-/**
- * Earlier presentation helper kept for existing imports. It now returns the plain
- * visibility word, because a public project is not thereby a campaign.
- */
-export function campaignLabel(project: Pick<ProjectFacts, 'visibility'>): string {
-  return visibilityLabel(project.visibility);
-}
-
 /** What the public repository fact reads as while project records do not carry one. */
 export const REPOSITORY_NOT_RECORDED = 'Not recorded';
 

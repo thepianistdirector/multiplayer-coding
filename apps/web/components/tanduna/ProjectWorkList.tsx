@@ -5,7 +5,7 @@ import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { ModelChips } from './TaskModel';
 import { StatusDot, StatusTag } from './Tag';
-import { isOpenTask, plural } from './labels';
+import { plural } from './labels';
 import type { TaskSummary } from '../../lib/scoped';
 
 /** Counts describe visible saved work after publication state has been considered. */
@@ -24,59 +24,6 @@ export type TaskReadiness = {
   open: number;
 };
 
-const UNDERWAY = new Set(['CLAIMED', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW']);
-
-/** Counts over every saved task; pass the full list so closed work is known too. */
-export function taskReadiness(tasks: readonly TaskSummary[]): TaskReadiness {
-  const counts = { ready: 0, underway: 0, backlog: 0, unpublished: 0, closed: 0, open: 0 };
-  for (const task of tasks) {
-    if (!isOpenTask(task.status)) {
-      counts.closed += 1;
-      continue;
-    }
-    counts.open += 1;
-    if (task.publication?.state === 'DRAFT' || task.publication?.state === 'SUBMITTED') counts.unpublished += 1;
-    else if (task.status === 'READY') counts.ready += 1;
-    else if (UNDERWAY.has(task.status)) counts.underway += 1;
-    else counts.backlog += 1;
-  }
-  return counts;
-}
-
-const PLANNED_WAIT = 'claim a planned quest to take it on.';
-
-/**
- * One instruction that matches the saved state. Execution and delivery wording
- * appears only when a task is READY; underway tasks are named as taken; backlog
- * tasks are named as plans; a project with nothing open says so.
- */
-export function readinessHelp(r: TaskReadiness): string {
-  if (r.open === 0) {
-    return r.closed > 0
-      ? 'Every quest is done or cancelled.'
-      : 'No quests yet.';
-  }
-  if (r.ready > 0) {
-    const rest = [
-      r.underway > 0 ? `${plural(r.underway, 'quest is', 'quests are')} claimed or underway` : null,
-      r.backlog > 0 ? `${plural(r.backlog, 'more quest waits', 'more quests wait')} in the backlog` : null,
-      r.unpublished > 0 ? `${plural(r.unpublished, 'quest awaits', 'quests await')} publication` : null,
-    ].filter((part): part is string => part !== null);
-    return `${plural(r.ready, 'quest is', 'quests are')} ready. Open one and deliver through the repository.${rest.length > 0 ? ` ${rest.join('; ')}.` : ''}`;
-  }
-  const unpublished = r.unpublished > 0
-    ? `${plural(r.unpublished, 'quest awaits', 'quests await')} publication and cannot be claimed.`
-    : '';
-  if (r.underway > 0) {
-    const planned = r.backlog > 0
-      ? `${plural(r.backlog, 'planned quest waits', 'planned quests wait')} in the backlog; ${PLANNED_WAIT}`
-      : r.unpublished > 0 ? '' : 'Nothing else is planned yet.';
-    return [`${plural(r.underway, 'quest is', 'quests are')} claimed or underway.`, planned, unpublished].filter(Boolean).join(' ');
-  }
-  if (r.backlog === 0) return unpublished;
-  return `${r.unpublished > 0 ? 'Published or legacy plans wait in the backlog.' : 'Every open quest is still in the backlog.'} ${PLANNED_WAIT}${unpublished ? ` ${unpublished}` : ''}`;
-}
-
 /** Short state line for a footnote: counts by state, or the reason nothing can be picked. */
 export function readinessSummary(r: TaskReadiness): string {
   if (r.open === 0) return r.closed > 0 ? 'All quests done or cancelled.' : 'No quests yet.';
@@ -87,25 +34,6 @@ export function readinessSummary(r: TaskReadiness): string {
     r.unpublished > 0 ? `${r.unpublished} awaiting publication` : null,
   ].filter((part): part is string => part !== null);
   return `${parts.join(', ')}.`;
-}
-
-/**
- * The one step a member can take from the saved counts, with the list view that
- * shows exactly the work the label names. Available work (Ready, then planned
- * Backlog) preselects the existing `available=1` filter; underway, unpublished
- * and the plain fallback open the open-task list, which contains that work.
- */
-function readinessStep(r: TaskReadiness): { label: string; available: boolean } {
-  if (r.ready > 0) return { label: 'Pick a Ready quest', available: true };
-  if (r.underway > 0) return { label: 'See quests underway', available: false };
-  if (r.backlog > 0) return { label: 'Review planned quests', available: true };
-  if (r.unpublished > 0) return { label: 'See unpublished quests', available: false };
-  return { label: 'See quests', available: false };
-}
-
-/** Label for the one link to the task list, matching what a member can actually do there. */
-export function readinessAction(r: TaskReadiness): string {
-  return readinessStep(r).label;
 }
 
 /**

@@ -1,8 +1,6 @@
 import { expect, test } from 'vitest';
 import {
   REPOSITORY_NOT_RECORDED,
-  campaignLabel,
-  isPublicCampaign,
   isPublicProject,
   kindLabel,
   licenseLabel,
@@ -17,22 +15,16 @@ function facts(kind: string, visibility: string): ProjectFacts {
   return { kind, visibility };
 }
 
-test('public visibility is a visibility fact for every kind, and the earlier helper name reads the same fact', () => {
+test('public visibility is a visibility fact for every kind', () => {
   for (const kind of KINDS) {
     const project = facts(kind, 'PUBLIC');
     expect(isPublicProject(project)).toBe(true);
-    expect(isPublicCampaign(project)).toBe(true);
   }
   expect(isPublicProject(facts('OPEN_SOURCE', 'UNLISTED'))).toBe(false);
   expect(isPublicProject(facts('OPEN_SOURCE', 'PRIVATE'))).toBe(false);
 });
 
-test('no helper presents a public project as a campaign; visibility words stay plain', () => {
-  for (const visibility of VISIBILITIES) {
-    const project = facts('OPEN_SOURCE', visibility);
-    expect(campaignLabel(project)).toBe(visibilityLabel(visibility));
-    expect(campaignLabel(project)).not.toMatch(/campaign/i);
-  }
+test('visibility words stay plain', () => {
   expect(visibilityLabel('PUBLIC')).toBe('Public');
   expect(visibilityLabel('UNLISTED')).toBe('Unlisted');
   expect(visibilityLabel('PRIVATE')).toBe('Private');
@@ -64,8 +56,7 @@ test('no project fact helper produces campaign, free-for-open-source, paid-priva
   const outputs: string[] = [];
   for (const visibility of VISIBILITIES) {
     for (const kind of KINDS) {
-      const project = facts(kind, visibility);
-      outputs.push(campaignLabel(project), kindLabel(kind));
+      outputs.push(visibilityLabel(visibility), kindLabel(kind));
     }
   }
   for (const output of outputs) {
