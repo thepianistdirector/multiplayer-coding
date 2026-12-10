@@ -6,6 +6,7 @@ import { isDomainError } from '@multiplayer/domain';
 import { requireActor } from '../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound, loadOrNotFoundAsync } from '../../../../../lib/not-found';
+import { clearPublicReadCache } from '../../../../../lib/public-read-cache';
 import { readTaskCreateValues, validateTaskCreateValues, type TaskCreateState } from '../../../../../lib/task-create-form';
 
 /** Saves a new quest and, unless the maintainer asked for a draft, publishes it. */
@@ -34,6 +35,9 @@ export async function createQuestAction(_previous: TaskCreateState, formData: Fo
   await saveApp(app);
   revalidatePath(`/p/${project.slug}/tasks`);
   revalidatePath(`/p/${project.slug}`);
-  if (publish) revalidatePath('/quests');
+  if (publish) {
+    clearPublicReadCache();
+    revalidatePath('/quests');
+  }
   redirect(`/p/${project.slug}/tasks/${created.task.id}${publish ? '?notice=published' : ''}`);
 }

@@ -11,6 +11,7 @@ import {
 import { requireActor } from '../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../lib/not-found';
+import { clearPublicReadCache } from '../../../../../lib/public-read-cache';
 import type { TaskActionState } from '../../../../../lib/task-form';
 
 function taskPath(slug: string, taskId: string): string {
@@ -40,6 +41,7 @@ export async function publishAction(formData: FormData): Promise<void> {
   }
   await saveApp(app);
   refreshTask(slug, taskId);
+  clearPublicReadCache();
   revalidatePath('/quests');
   redirect(`${taskPath(slug, taskId)}?notice=published`);
 }

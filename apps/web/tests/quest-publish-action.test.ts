@@ -13,6 +13,8 @@ const app = vi.hoisted(() => ({
 }));
 vi.mock('../lib/actor', () => ({ requireActor: async () => ({ id: 'usr_maintainer' }) }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => app, saveApp: async () => {} }));
+const board = vi.hoisted(() => ({ clearPublicReadCache: vi.fn() }));
+vi.mock('../lib/public-read-cache', () => board);
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('next/navigation', () => ({
   redirect: (path: string) => {
@@ -34,6 +36,7 @@ describe('creating a quest', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   beforeEach(() => {
     Object.values(app).forEach((mock) => mock.mockReset());
+    board.clearPublicReadCache.mockReset();
     app.getPublicProject.mockResolvedValue({ id: 'prj_atlas', slug: 'atlas' });
     app.getProjectRepositoryConnection.mockResolvedValue(null);
     app.createTask.mockResolvedValue({ id: 'tsk_new' });
@@ -42,6 +45,8 @@ describe('creating a quest', () => {
   it('publishes it in the same step', async () => {
     await expect(createQuestAction({ status: 'idle' }, form('publish'))).rejects.toThrow('/p/atlas/tasks/tsk_new?notice=published');
     expect(app.publishQuest).toHaveBeenCalledWith('usr_maintainer', 'tsk_new');
+    // The board is cached for 30 seconds; the maintainer must see their quest on it right away.
+    expect(board.clearPublicReadCache).toHaveBeenCalled();
   });
 
   it('keeps it a draft when saved as a draft', async () => {
