@@ -29,15 +29,15 @@ describe('Copy for my agent', () => {
     const read = vi.fn(async () => new Response('# Quest work brief'));
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     vi.stubGlobal('fetch', read);
-    expect(await copyBrief('/p/project/tasks/task-1/brief')).toBeNull();
+    await expect(copyBrief('/p/project/tasks/task-1/brief')).resolves.toBeUndefined();
     expect(read).toHaveBeenCalledWith('/p/project/tasks/task-1/brief', expect.anything());
     expect(writeText).toHaveBeenCalledWith('# Quest work brief');
   });
 
-  it('hands the text back when the browser refuses the clipboard', async () => {
+  it('fails when the browser refuses the clipboard, so the page can point to the download', async () => {
     vi.stubGlobal('navigator', { clipboard: { writeText: async () => { throw new Error('denied'); } } });
     vi.stubGlobal('fetch', vi.fn(async () => new Response('# Quest work brief')));
-    expect(await copyBrief('/brief')).toBe('# Quest work brief');
+    await expect(copyBrief('/brief')).rejects.toThrow('denied');
   });
 
   it('fails rather than copy an error page', async () => {
