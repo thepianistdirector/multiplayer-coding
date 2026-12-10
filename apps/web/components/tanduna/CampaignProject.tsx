@@ -9,7 +9,7 @@ import type {
 } from '@multiplayer/server';
 import { Avatar } from './Avatar';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
-import { InlineMarkdown, PlainMarkdown, markdownBodyText } from './PlainMarkdown';
+import { InlineMarkdown, PlainMarkdown, parseBlocks } from './PlainMarkdown';
 import { PlanMeter } from './PlanMeter';
 import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
 import { planProgress } from '../../lib/plan-progress';
@@ -110,15 +110,17 @@ export function CampaignProject({
   const maintainers = members
     .filter((member) => isMaintainerRole(member.role))
     .sort((a, b) => roleRank(a.role) - roleRank(b.role));
-  const description = markdownBodyText(project.descriptionMarkdown, project.name);
+  const description = parseBlocks(project.descriptionMarkdown, project.name);
   // Saved story sections, in stored order, skipping any that are blank in both fields.
   // When at least one exists it is the full story; otherwise the description stands.
   // Text is rendered as saved: a "Proposed wave" section is a plan, not a schedule.
   const sections = (storySections ?? []).filter(
     (section) => section.heading.trim().length > 0 || section.bodyMarkdown.trim().length > 0,
   );
-  // A description that only repeats the tagline above it is not a story yet.
-  const hasStory = sections.length > 0 || (description.length > 0 && description !== project.tagline.trim());
+  // A description that is one paragraph repeating the tagline above it is not a story yet.
+  const [opening, ...rest] = description;
+  const repeatsTagline = rest.length === 0 && opening?.kind === 'paragraph' && opening.text.trim() === project.tagline.trim();
+  const hasStory = sections.length > 0 || (opening !== undefined && !repeatsTagline);
   // First saved paragraph of the description, shown in the hero so the project is
   // understood before the first screen ends. The full story follows below.
   const storyExcerpt = firstStoryParagraph(project.descriptionMarkdown, project.tagline);
