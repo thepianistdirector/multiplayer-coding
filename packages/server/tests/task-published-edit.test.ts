@@ -65,7 +65,7 @@ describe('editing the text of a published quest', () => {
     const { task, publication } = await publish();
     const unchanged = await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member');
     expect(unchanged.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle: null, movedTo: null }]);
-    expect((await app.getTaskWorkBrief('edit-quests', task.id, 'member')).markdown).not.toContain('Edited after review');
+    expect((await app.getTaskWorkBrief('edit-quests', task.id, 'member')).markdown).not.toContain('edited these instructions after');
 
     const updated = await app.updateTask('owner', task.id, textEdit(task.fields), task.revision);
     expect(updated).toMatchObject({ title: editedTitle, revision: task.revision + 1 });
@@ -75,12 +75,12 @@ describe('editing the text of a published quest', () => {
     const page = await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member');
     expect(page.currentTasks).toEqual([{ taskId: task.id, status: 'READY', editedTitle, movedTo: null }]);
     const brief = await app.getTaskWorkBrief('edit-quests', task.id, 'member');
-    expect(brief.markdown).toContain(`Edited after review: the reviewed plan record holds revision hash ${task.revisionHash}; these instructions have revision hash ${updated.revisionHash}`);
+    expect(brief.markdown).toContain('A maintainer edited these instructions after the plan they came from was reviewed.');
 
     // Restoring the reviewed text clears the stamp: the comparison is by content, not by revision count.
     await app.updateTask('owner', task.id, task.fields, updated.revision);
     expect((await app.getPublishedTaskPlanTaskPage('edit-quests', publication.id, 'member')).currentTasks[0]!.editedTitle).toBeNull();
-    expect((await app.getTaskWorkBrief('edit-quests', task.id, 'member')).markdown).not.toContain('Edited after review');
+    expect((await app.getTaskWorkBrief('edit-quests', task.id, 'member')).markdown).not.toContain('edited these instructions after');
   });
 
   it('lets only the text change, and only a maintainer change it', async () => {

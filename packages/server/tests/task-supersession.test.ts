@@ -84,7 +84,9 @@ describe('ordinary legacy task supersession', () => {
     expect(brief.markdown).toContain('Superseded, not completed');
     expect(brief.markdown).toContain(fields.body);
     expect(brief.markdown).toContain(input.reason);
-    expect(brief.markdown).toContain(`/p/${slug}/proposals/${plan.proposalId}`);
+    expect(brief.markdown).toContain('Replaced by the plan:');
+    // Polls are gone, so the brief no longer links to one.
+    expect(brief.markdown).not.toContain('/proposals/');
     expect(await app.getTaskPublication(slug, plan.id, null)).toEqual(plan);
     
   });

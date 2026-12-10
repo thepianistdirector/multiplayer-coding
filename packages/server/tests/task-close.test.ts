@@ -81,9 +81,9 @@ describe('closing an open quest without a replacement plan', () => {
     expect(board).toContain(plan.tasks[1]!.id);
 
     const brief = (await app.getTaskWorkBrief('close-quests', quest.id, null)).markdown;
-    expect(brief).toContain('### Closed by a maintainer');
+    expect(brief).toContain('## Closed by a maintainer');
     expect(brief).toContain('Already built in #131');
-    expect(brief).not.toContain('Replacement plan');
+    expect(brief).not.toContain('Replaced by the plan');
 
     const page = await app.getPublishedTaskPlanTaskPage('close-quests', plan.publication.id, 'member');
     expect(page.currentTasks).toEqual([

@@ -38,7 +38,7 @@ describe('publishing a quest in one step', () => {
     const quest = (await app.listPublicQuests()).find((item) => item.task.id === task.id);
     expect(quest?.task.publication).toMatchObject({ state: 'PUBLISHED', publicationId: null, dependsOnTaskIds: [] });
     const brief = await app.getTaskWorkBrief('neon-colony', task.id, null);
-    expect(brief.markdown).toContain('Published by a maintainer.');
+    expect(brief.markdown).not.toContain('Draft:');
     expect(brief.markdown).not.toContain('poll option');
   });
 

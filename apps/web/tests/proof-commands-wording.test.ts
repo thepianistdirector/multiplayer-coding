@@ -32,7 +32,7 @@ const FILES: Record<string, string[]> = {
   'apps/web/components/tanduna/TaskFilters.tsx': ['"Title or quest ID"'],
   'apps/web/components/tanduna/GuideContent.tsx': ['scope and proof commands'],
   'apps/web/lib/task-requirements-form.ts': ["'Why no proof command applies'"],
-  'packages/server/src/task-work-brief.ts': ["'# Quest work brief'", "'### Quest ID'", "'## Proof commands'"],
+  'packages/server/src/task-work-brief.ts': ["'# Quest work brief'", 'Quest ID \\`', "'## Proof commands'"],
   'packages/server/src/task-planning-requirements.ts': ['Supply proof commands or explain why no proof command applies.'],
 };
 
