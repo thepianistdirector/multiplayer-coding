@@ -94,6 +94,12 @@ describe('gate webhook triggers', () => {
     expect(gateTriggerFromWebhook('ping', null, OWN)).toBeNull();
   });
 
+  it('looks again when a suite waits for approval, since no check run will say so', () => {
+    expect(gateTriggerFromWebhook('check_suite', { action: 'completed', repository, check_suite: { conclusion: 'action_required', head_sha: HEAD, pull_requests: [] } }, OWN)).toEqual({
+      providerRepositoryId: '42', pullNumbers: [], headSha: HEAD, closed: false, link: null, rerun: false,
+    });
+  });
+
   it('ignores every check suite completion, which echoed its own writes, and treats "Re-run all checks" as a re-run', () => {
     // Our own suite completing echoed every check run we wrote; CI suites are covered by their check runs.
     for (const app of [{ id: OWN_APP }, { id: 15368 }]) {
