@@ -74,6 +74,10 @@
 .ticket {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    'head stub'
+    'face stub';
   margin-top: 14px;
   border: 1.5px solid var(--text-primary);
   border-radius: 16px;
@@ -81,9 +85,16 @@
   box-shadow: var(--ticket-shadow);
 }
 
-.face {
+.head {
+  grid-area: head;
   min-width: 0;
-  padding: 28px 34px 30px;
+  padding: 28px 34px 0;
+}
+
+.face {
+  grid-area: face;
+  min-width: 0;
+  padding: 12px 34px 30px;
 }
 
 .from {
@@ -113,7 +124,6 @@
 
 .objective {
   max-width: 60ch;
-  margin-top: 12px;
 }
 
 .objective :global(.td-prose) {
@@ -179,6 +189,7 @@
 
 /* The tear line, with a notch punched at each end. */
 .stub {
+  grid-area: stub;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -323,9 +334,12 @@
   line-height: 1.5;
 }
 
+/* Links inside running text are underlined: colour alone does not mark them. */
 .route a,
-.facts a {
+.facts a,
+.hint a {
   color: var(--accent-primary);
+  text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 
@@ -364,10 +378,6 @@
   line-height: 44px;
   color: var(--accent-primary);
   text-underline-offset: 0.2em;
-}
-
-.hint a {
-  color: var(--accent-primary);
 }
 
 /*
@@ -519,10 +529,20 @@
 @media (max-width: 760px) {
   .ticket {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-template-areas:
+      'head'
+      'stub'
+      'face';
+  }
+
+  .head {
+    padding: 20px 20px 18px;
   }
 
   .face {
-    padding: 20px 20px 22px;
+    padding: 18px 20px 22px;
+    border-top: 1px solid var(--border-subtle);
   }
 
   .terms {

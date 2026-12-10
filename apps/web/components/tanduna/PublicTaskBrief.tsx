@@ -7,14 +7,16 @@ import { questStamp, type StampPull } from '../../lib/quest-stamp';
 import { TaskSupersessionNotice } from './TaskSupersessionNotice';
 import type { ReactNode } from 'react';
 import type { AppContract, Project } from '@multiplayer/server';
-import type { TaskPrerequisite } from '../../lib/task-prerequisites';
+import { prerequisiteClosed, type TaskPrerequisite } from '../../lib/task-prerequisites';
+import { taskWorkStatus } from '../../lib/task-work-status';
+import { TaskPrerequisites } from './TaskPrerequisites';
 import { Empty } from './Empty';
 import { TaskPublicationStatus, hasPublishedProviderReview, type TaskPublicationStatusData } from './TaskPublicationStatus';
 import { AgentSetupButton } from './AgentSetupButton';
 import { Icon } from './Icon';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
-import { licenseLabel, isOpenTask } from './labels';
+import { humanize, licenseLabel, isOpenTask } from './labels';
 import { questBranch } from '@multiplayer/domain';
 import styles from './PublicTaskBrief.module.css';
 
@@ -85,10 +87,12 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   // Nothing to hand to an agent once a quest is done, cancelled or replaced.
   const finished = Boolean(task.supersession) || !isOpenTask(task.status);
   const unpublished = publication?.state === 'DRAFT' || publication?.state === 'SUBMITTED';
-  const stamp = questStamp(task, publication?.state ?? null, pulls);
-  // Review bookkeeping is reference data; a quest that waits on another one has to say so up front.
-  const blocked = (publication?.dependsOnTaskIds.length ?? 0) > 0;
-  const status = <div className={styles.status}><TaskPublicationStatus publication={publication ?? null} draftLabel={stamp.tone !== 'draft'} {...(prerequisites ? { prerequisites, taskHrefBase: `/projects/${project.slug}/tasks` } : {})} /></div>;
+  // A quest that waits on another one has to say so up front; review bookkeeping is reference data.
+  const dependencies = publication?.dependsOnTaskIds ?? [];
+  const finishedFirst = new Set((prerequisites ?? []).filter(prerequisiteClosed).map((item) => item.taskId));
+  const stamp = questStamp(task, publication ?? null, pulls, dependencies.some((id) => !finishedFirst.has(id)));
+  // One rule covering the repository makes the others moot; excluded paths still bind.
+  const anyFile = fields.allowedPaths.length === 0 || fields.allowedPaths.includes('**');
   const repositoryLink = repository ? <a href={repository.htmlUrl}>{repository.fullName}</a> : null;
   const closedLine = task.supersession
     ? `${task.supersession.kind === 'closed' ? 'Closed' : 'Superseded'}. Unavailable to claim.`
@@ -120,13 +124,23 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         </ol>
       </nav>
 
+      {/* The stub follows the title, so on a phone the claim is in the first screen however long the rest is. */}
       <div className={styles.ticket}>
-        <header className={styles.face}>
+        <header className={styles.head}>
           <p className={styles.from}>
             <Link href={projectHref}>{project.name}</Link>
             {publication?.wave ? <span>· {publication.wave.name}</span> : null}
           </p>
           <h1 className={styles.title}>{task.title}</h1>
+        </header>
+        <div className={styles.stub}>
+          <p className={styles.stampLine}><span className={styles.stamp} data-stamp={stamp.tone}>{stamp.label}</span></p>
+          {closedLine ? <p className={styles.stubLine}>{closedLine}</p> : null}
+          {claim ?? null}
+          {/* Claiming is the primary action while the quest is free; once it is taken, handing it over is. */}
+          {finished ? null : <CopyForAgentButton briefHref={briefHref} className={`td-btn td-btn-lg ${task.claim ? 'td-btn-primary' : ''}`} />}
+        </div>
+        <div className={styles.face}>
           {goal ? (
             <div className={styles.objective}>
               <PlainMarkdown source={goal} />
@@ -137,8 +151,14 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           <dl className={styles.terms}>
             <div>
               <dt>Change only</dt>
-              <dd><Terms values={fields.allowedPaths.filter((path) => path !== '**')} none="Any file" /></dd>
+              <dd><Terms values={anyFile ? [] : fields.allowedPaths} none="Any file" /></dd>
             </div>
+            {fields.prohibitedPaths.length > 0 ? (
+              <div>
+                <dt>Never touch</dt>
+                <dd><Terms values={fields.prohibitedPaths} none="" /></dd>
+              </div>
+            ) : null}
             <div>
               <dt>Must pass</dt>
               <dd><Terms values={fields.requiredCommands} none="A manual check" /></dd>
@@ -150,18 +170,15 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
               </div>
             ) : null}
           </dl>
-        </header>
-        <div className={styles.stub}>
-          <p className={styles.stampLine}><span className={styles.stamp} data-stamp={stamp.tone}>{stamp.label}</span></p>
-          {closedLine ? <p className={styles.stubLine}>{closedLine}</p> : null}
-          {claim ?? null}
-          {/* Claiming is the primary action while the quest is free; once it is taken, handing it over is. */}
-          {finished ? null : <CopyForAgentButton briefHref={briefHref} className={`td-btn td-btn-lg ${task.claim ? 'td-btn-primary' : ''}`} />}
         </div>
       </div>
 
       <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
-      {blocked ? status : null}
+      {dependencies.length > 0 ? (
+        <div className={styles.status}>
+          <TaskPrerequisites taskIds={dependencies} prerequisites={prerequisites ?? []} taskHrefBase={`/projects/${project.slug}/tasks`} showIds={false} />
+        </div>
+      ) : null}
 
       <div className={styles.reading}>
         <section aria-labelledby="criteria-title">
@@ -207,9 +224,12 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
 
         <details className={styles.more} data-quest-details="">
           <summary>Quest details</summary>
-          {blocked ? null : status}
+          <div className={styles.status}>
+            <TaskPublicationStatus publication={publication ?? null} draftLabel={publication?.state !== 'DRAFT'} taskHrefBase={`/projects/${project.slug}/tasks`} />
+          </div>
           <dl className={styles.facts}>
             <Fact label="Quest ID"><code className={styles.mono}>{task.id}</code></Fact>
+            <Fact label="Status">{humanize(taskWorkStatus(task.status, publication))}</Fact>
             <Fact label="Revision">Revision {task.revision}</Fact>
             <Fact label="License">{licenseLabel(project.licenseSpdx)}</Fact>
             {publication?.wave ? <Fact label="Wave">{`${publication.wave.position}. ${publication.wave.name}`}</Fact> : null}

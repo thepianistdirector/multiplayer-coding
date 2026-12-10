@@ -8,6 +8,11 @@ export interface TaskPrerequisite {
   read: 'available' | 'unavailable' | 'failed' | 'not_loaded';
 }
 
+/** Only a prerequisite read as done or cancelled counts; an unread one is not assumed finished. */
+export function prerequisiteClosed(item: TaskPrerequisite): boolean {
+  return item.status === 'DONE' || item.status === 'CANCELLED';
+}
+
 const DIRECT_READ_LIMIT = 5;
 const PAGE_SIZE = 100;
 

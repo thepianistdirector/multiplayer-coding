@@ -26,7 +26,8 @@ export function QuestGauntlet({
   saveAction?: (formData: FormData) => Promise<void>;
   rerunAction?: (formData: FormData) => Promise<void>;
 }) {
-  const fence = allowedPaths.filter((path) => path !== '**');
+  // One rule covering the repository makes the others moot.
+  const fence = allowedPaths.includes('**') ? [] : allowedPaths;
   return (
     <section aria-labelledby="gauntlet-title" className={styles.section}>
       <div className={styles.head}>
