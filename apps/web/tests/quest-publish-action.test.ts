@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQuestAction } from '../app/p/[projectSlug]/tasks/new/actions';
 import { TaskCreateForm } from '../components/tanduna/TaskCreateForm';
+import { taskPublicationFrozen } from '../lib/task-publication-web';
 
 const app = vi.hoisted(() => ({
   getPublicProject: vi.fn(),
@@ -46,6 +47,14 @@ describe('creating a quest', () => {
   it('keeps it a draft when saved as a draft', async () => {
     await expect(createQuestAction({ status: 'idle' }, form('draft'))).rejects.toThrow('/p/atlas/tasks/tsk_new');
     expect(app.publishQuest).not.toHaveBeenCalled();
+  });
+
+  it('keeps a quest published in one step editable until someone claims it', () => {
+    const published = { state: 'PUBLISHED', publicationId: null, reviewStatus: null, reviewEvidenceKind: null, snapshotHash: null, roadmapPosition: null, dependsOnTaskIds: [] } as const;
+    expect(taskPublicationFrozen({ ...published, dependsOnTaskIds: [] })).toBe(false);
+    expect(taskPublicationFrozen({ ...published, dependsOnTaskIds: [] }, true)).toBe(true);
+    // A quest published inside a reviewed plan stays frozen, claimed or not.
+    expect(taskPublicationFrozen({ ...published, publicationId: 'publication-1', dependsOnTaskIds: [] })).toBe(true);
   });
 
   it('offers Publish first, then Save draft, with no mention of polls or review', () => {

@@ -146,7 +146,9 @@ export default async function TaskPage({
   const connectionRead = app.getProjectRepositoryConnection(projectSlug, viewerId).catch(() => null);
   const [{ taskSummary, prerequisites, pledgeCount }, connection] = await Promise.all([summaryRead, connectionRead]);
   const repositoryLink = connection && task.fields.repositoryId === connection.id ? { id: connection.id, fullName: connection.fullName, htmlUrl: connection.htmlUrl } : null;
-  const frozen = taskPublicationFrozen(taskSummary.publication);
+  const frozen = taskPublicationFrozen(taskSummary.publication, Boolean(task.claim));
+  // Only a draft, or a quest that came through a plan, has publication controls to show.
+  const showPublication = taskSummary.publication?.state !== 'PUBLISHED' || taskSummary.publication.publicationId !== null;
   // Frozen editing notice only: effective task.create through the native capability
   // union (project role plus organization OWNER/ADMIN), so an org admin who is not an
   // explicit project member still sees the advice. Read only for signed-in frozen views.
@@ -236,10 +238,10 @@ export default async function TaskPage({
 
         <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
         <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} prerequisites={prerequisites} taskHrefBase={`/p/${project.slug}/tasks`} draftLabel={false} /></div>
-        {frozen && canEditFrozen ? <p className="td-notice mt-4">Submitted content is frozen. Create a new version to change it.</p> : null}
+        {frozen && canEditFrozen ? <p className="td-notice mt-4">{taskSummary.publication?.publicationId ? 'Submitted content is frozen. Create a new version to change it.' : 'The text is frozen while someone is working on it.'}</p> : null}
         <div className="td-split mt-6">
           <div>
-            {canMaintain && !task.supersession ? <Group id="publication-title" title="Quest publication" flush>
+            {canMaintain && !task.supersession && showPublication ? <Group id="publication-title" title="Quest publication" flush>
               {taskSummary.publication?.state === 'DRAFT' ? (
                 <form action={publishAction} className="mb-4">
                   <input type="hidden" name="slug" value={project.slug} />
@@ -249,7 +251,7 @@ export default async function TaskPage({
               ) : null}
               <TaskPublicationWorkspace key={`${task.id}:${publication?.id ?? 'draft'}`} initialTaskId={task.id} tasks={[]} prepareBase={`/p/${projectSlug}/proposals`} initialTaskEligible={taskSummary.publication?.state === 'DRAFT' && taskSummary.claim === null} polls={publicationPolls} initialPublication={publication} reviewAvailable={reviewMode === 'manual'} reviewMode={reviewMode} actions={{ submit: submitTaskPublicationAction.bind(null, projectSlug), review: reviewTaskPublicationAction.bind(null, projectSlug), get: getTaskPublicationAction.bind(null, projectSlug), withdraw: withdrawTaskPublicationAction.bind(null, projectSlug) }} />
             </Group> : null}
-            <Group id="objective-title" title="Objective" flush={!(canMaintain && !task.supersession)}>
+            <Group id="objective-title" title="Objective" flush={!(canMaintain && !task.supersession && showPublication)}>
               {goal ? (
                 <div className="max-w-[72ch]">
                   <PlainMarkdown source={goal} />

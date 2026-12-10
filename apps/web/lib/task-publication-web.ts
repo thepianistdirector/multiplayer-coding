@@ -19,8 +19,9 @@ export function publicationWebAdapterIsDisabled(app: AppContract): boolean {
   return (configured.adapters?.taskPublicationReview?.mode ?? 'disabled') === 'disabled';
 }
 
-export function taskPublicationFrozen(publication?: TaskPublicationSummary): boolean {
-  return Boolean(publication?.publicationId || publication?.state === 'SUBMITTED' || publication?.state === 'PUBLISHED');
+/** A plan freezes its quests. A quest published on its own stays editable until someone claims it. */
+export function taskPublicationFrozen(publication?: TaskPublicationSummary, claimed = false): boolean {
+  return Boolean(publication?.publicationId || publication?.state === 'SUBMITTED' || (publication?.state === 'PUBLISHED' && claimed));
 }
 
 /** Use scoped public contract reads; never inspect persistence internals from a page. */
