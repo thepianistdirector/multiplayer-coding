@@ -1,11 +1,6 @@
 import { prepareTaskPlanningFixture } from './helpers/task-planning-fixture.js';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp } from '../src/app.js';
-import { loadDatabase, persistDatabase } from '../src/persist.js';
 import { createTaskPublicationReviewRequest, hashTaskPublicationSnapshot, type TaskPublicationReviewAdapter, type TaskPublicationSnapshotV1, type TaskPublicationSnapshotV2 } from '../src/task-publication-review.js';
 import type { SaveTaskPublicationDraftInput } from '../src/task-publication-types.js';
 import { createTestApp, type TestApp } from './helpers/test-app.js';
@@ -47,13 +42,7 @@ describe('ordinary named-wave draft lifecycle', () => {
     await expect(app.submitTaskPublicationDraft('owner', projectId, { proposalId, expectedDraftRevision: 1 })).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(await app.getTaskPublicationDraft('waves', proposalId, 'owner')).toEqual(second);
     expect((await app.getScopedProposalView('waves', proposalId, 'owner')).publicationId).toBeNull();
-    if (app instanceof MultiplayerApp) {
-      const dir = await mkdtemp(path.join(tmpdir(), 'named-waves-'));
-      try { const file = path.join(dir, 'app.json'); await persistDatabase(app.db, file);
-        const reloaded = new MultiplayerApp(await loadDatabase(file));
-        expect(await reloaded.getTaskPublicationDraft('waves', proposalId, 'owner')).toEqual(second);
-      } finally { await rm(dir, { recursive: true, force: true }); }
-    }
+    
   });
 
   it('freezes version3 requirements and waves for review, exact approval and consistent task/brief readback', async () => {
@@ -142,26 +131,6 @@ describe('ordinary named-wave draft lifecycle', () => {
     expect(submitted.request.snapshot.tasks[0]).toHaveProperty('waveId', null);
     expect((await app.getScopedTaskView('waves', tasks[0]!, 'owner')).task.publication?.wave).toBeNull();
     expect((await app.getTaskWorkBrief('waves', tasks[0]!, 'owner')).markdown).toContain('### Wave\n\nUnassigned.');
-  });
-
-  it.skipIf(process.env.TEST_PG === '1')('rechecks the file draft revision after awaited submission work', async () => {
-    if (!(app instanceof MultiplayerApp)) return;
-    const fileApp = app;
-    const draft = await fileApp.saveTaskPublicationDraft('owner', projectId, input);
-    const original = fileApp.requireCap.bind(fileApp);
-    let calls = 0;
-    vi.spyOn(fileApp, 'requireCap').mockImplementation(async (...args) => {
-      await original(...args);
-      if (++calls === 2) {
-        const current = fileApp.db.taskPublicationDrafts.find((row) => row.proposalId === proposalId)!;
-        current.revision++;
-        current.plan.waves[0]!.name = 'Concurrent saved name';
-      }
-    });
-    await expect(fileApp.submitTaskPublicationDraft('owner', projectId, { proposalId, expectedDraftRevision: draft.revision })).rejects.toMatchObject({ code: 'CONFLICT' });
-    expect(fileApp.db.taskPublications).toEqual([]);
-    expect(fileApp.db.taskPublicationEntries.every((entry) => entry.state === 'DRAFT')).toBe(true);
-    expect((await fileApp.getTaskPublicationDraft('waves', proposalId, 'owner'))?.plan.waves[0]?.name).toBe('Concurrent saved name');
   });
 });
 

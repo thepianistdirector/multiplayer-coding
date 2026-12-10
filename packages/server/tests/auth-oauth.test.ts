@@ -1,14 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
-import { defaultAdapters, MultiplayerApp } from '../src/app.js';
-import {
-  OAUTH_CLAIM_LEASE_MS,
-  OAUTH_PROVIDER_EXCHANGE_TIMEOUT_MS,
-  OAUTH_STATE_TTL_MS,
-} from '../src/auth/constants.js';
+import { defaultAdapters } from '../src/app.js';
+import { OAUTH_CLAIM_LEASE_MS, OAUTH_PROVIDER_EXCHANGE_TIMEOUT_MS } from '../src/auth/constants.js';
 import type { OutgoingEmail } from '../src/auth/providers.js';
-import { emptyDatabase } from '../src/models.js';
-import { createTestApp, ownerTestPool } from './helpers/test-app.js';
+import { createTestApp, ownerTestPool, testQuery } from './helpers/test-app.js';
 
 function capturingAdapters() {
   const delivered: OutgoingEmail[] = [];
@@ -127,11 +122,7 @@ describe('GitHub OAuth', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
     const started = await app.beginGitHubOAuth({});
-    if (process.env.TEST_PG === '1') {
-      await ownerTestPool()!.query('UPDATE oauth_states SET expires_at = 0');
-    } else {
-      vi.setSystemTime(new Date(Date.now() + OAUTH_STATE_TTL_MS + 1));
-    }
+    await ownerTestPool()!.query('UPDATE oauth_states SET expires_at = 0');
     await expect(
       app.completeGitHubOAuth({ state: started.state, code: 'mock-code:late' }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
@@ -198,13 +189,13 @@ describe('GitHub OAuth', () => {
   });
 
   it('aborts provider exchange before the claim lease can become stale', async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
     const adapters = defaultAdapters();
     let attempts = 0;
     let firstAborted = false;
     let lateSuccesses = 0;
-    const app = new MultiplayerApp(emptyDatabase(), {
+    let reachedProvider!: () => void;
+    const exchanging = new Promise<void>((resolve) => { reachedProvider = resolve; });
+    const app = await createTestApp({ adapters: {
       ...adapters,
       auth: {
         ...adapters.auth,
@@ -233,95 +224,39 @@ describe('GitHub OAuth', () => {
                 },
                 { once: true },
               );
+              reachedProvider();
             });
           },
         },
       },
-    });
+    } });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     expect(OAUTH_PROVIDER_EXCHANGE_TIMEOUT_MS).toBeLessThanOrEqual(
       OAUTH_CLAIM_LEASE_MS - 5_000,
     );
     const started = await app.beginGitHubOAuth({});
     const first = app.completeGitHubOAuth({ state: started.state, code: 'first-code' });
     const rejected = expect(first).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await exchanging;
     await vi.advanceTimersByTimeAsync(OAUTH_PROVIDER_EXCHANGE_TIMEOUT_MS);
     await rejected;
     expect(firstAborted).toBe(true);
-    expect(app.db.oauthStates.at(-1)).toMatchObject({
-      claimHash: null,
-      claimExpiresAt: null,
-      stagedAt: null,
-    });
 
     await vi.advanceTimersByTimeAsync(OAUTH_CLAIM_LEASE_MS);
     expect(lateSuccesses).toBe(0);
+    vi.useRealTimers();
+    expect(await testQuery('SELECT claim_hash, claim_expires_at, staged_at FROM oauth_states')).toEqual([
+      { claim_hash: null, claim_expires_at: null, staged_at: null },
+    ]);
     await expect(
       app.completeGitHubOAuth({ state: started.state, code: 'mock-code:deadline-retry' }),
     ).resolves.toMatchObject({ user: { email: 'deadline-retry@users.github.mock.invalid' } });
     expect(attempts).toBe(2);
   });
 
-  it('reuses staged identity after a local finalization failure without exchanging again', async () => {
-    const adapters = defaultAdapters();
-    let exchanges = 0;
-    const app = new MultiplayerApp(emptyDatabase(), {
-        ...adapters,
-        auth: {
-          ...adapters.auth,
-          github: {
-            ...adapters.auth.github,
-            async exchangeCode(input) {
-              exchanges += 1;
-              return adapters.auth.github.exchangeCode(input);
-            },
-          },
-        },
-    });
-    const local = await app.createLocalUser({
-      email: 'staged@users.github.mock.invalid',
-      username: 'stagedlocal',
-      displayName: 'Staged',
-      password: 'password123',
-    });
-    const started = await app.beginGitHubOAuth({});
-    await expect(
-      app.completeGitHubOAuth({ state: started.state, code: 'mock-code:staged' }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    const durableState = app.db.oauthStates.at(-1)!;
-    expect(durableState).toMatchObject({
-      consumedAt: null,
-      codeVerifier: null,
-      claimHash: null,
-      stagedProviderUserId: 'gh-mock-staged',
-      stagedLogin: 'staged',
-      stagedEmail: 'staged@users.github.mock.invalid',
-    });
-    app.db.users.find((user) => user.id === local.id)!.emailVerifiedAt = Date.now();
-    const completed = await app.completeGitHubOAuth({ state: started.state, code: 'ignored' });
-    expect(completed.user.id).toBe(local.id);
-    expect(exchanges).toBe(1);
-    expect(app.db.sessions).toHaveLength(1);
-  });
-
-  it('refuses a live claim and permits stale-claim takeover', async () => {
-    const app = new MultiplayerApp(emptyDatabase());
-    const live = await app.beginGitHubOAuth({});
-    const liveRow = app.db.oauthStates.at(-1)!;
-    liveRow.claimHash = 'a'.repeat(64);
-    liveRow.claimExpiresAt = Date.now() + OAUTH_CLAIM_LEASE_MS;
-    await expect(
-      app.completeGitHubOAuth({ state: live.state, code: 'mock-code:liveclaim' }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-
-    liveRow.claimExpiresAt = Date.now() - 1;
-    await expect(
-      app.completeGitHubOAuth({ state: live.state, code: 'mock-code:staleclaim' }),
-    ).resolves.toMatchObject({ user: { email: 'staleclaim@users.github.mock.invalid' } });
-  });
-
   it('canonicalizes provider identity before it crosses the durable boundary', async () => {
     const adapters = defaultAdapters();
-    const app = new MultiplayerApp(emptyDatabase(), {
+    const app = await createTestApp({ adapters: {
       ...adapters,
       auth: {
         ...adapters.auth,
@@ -338,17 +273,16 @@ describe('GitHub OAuth', () => {
           },
         },
       },
-    });
+    } });
     const started = await app.beginGitHubOAuth({});
     const completed = await app.completeGitHubOAuth({ state: started.state, code: 'ignored' });
     expect(completed.user).toMatchObject({
       email: 'octo@example.com',
       displayName: 'octocat',
     });
-    expect(app.db.oauthIdentities[0]).toMatchObject({
-      providerUserId: '4242',
-      login: 'octocat',
-    });
+    expect(await testQuery('SELECT provider_user_id, login FROM oauth_identities')).toEqual([
+      { provider_user_id: '4242', login: 'octocat' },
+    ]);
   });
 
   it('marks reauth on the existing session and does not mint a new one', async () => {

@@ -1,5 +1,4 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { MultiplayerApp } from '../src/app.js';
 import type { ProjectTaskPage, TaskPageRequest } from '../src/task-list-page.js';
 import { encodeTaskCursor, normalizeTaskPage } from '../src/task-list-page.js';
 import { PUBLIC_QUEST_LIMIT } from '../src/public-quests.js';
@@ -247,24 +246,6 @@ describe('bounded task pagination', () => {
     expect((await load({ q: 'Ordinary readiness', available: true })).tasks).toEqual([]);
     expect((await load({ q: 'Ordinary readiness' }, null)).tasks).toEqual([]);
     expect((await load({}, null)).totals.unpublished).toBe(0);
-  });
-
-  it.skipIf(process.env.TEST_PG === '1')('counts missing publication entries with the same DRAFT fallback as visible rows', async () => {
-    const app = fixture.app;
-    if (!(app instanceof MultiplayerApp)) throw new Error('File fixture required');
-    const project = await app.createSeedProject('qa22_owner', {
-      name: 'Missing publication entry', slug: 'missing-publication-entry',
-      tagline: 'Local compatibility fixture', descriptionMarkdown: '', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
-    });
-    const task = await app.createTask('qa22_owner', project.id, taskPageFields);
-    // Model a missing old file entry; the ordinary getter already presents this as DRAFT.
-    app.db.taskPublicationEntries = app.db.taskPublicationEntries.filter((entry) => entry.taskId !== task.id);
-    const page = await app.listProjectTaskPage(project.slug, 'qa22_owner');
-    expect(page.tasks).toHaveLength(1);
-    expect(page.tasks[0]).toMatchObject({ id: task.id, status: 'READY', publication: { state: 'DRAFT' } });
-    expect(page.totals).toEqual({ all: 1, open: 1, closed: 0, ready: 0, underway: 0, backlog: 0, unpublished: 1 });
-    expect((await app.listProjectTaskPage(project.slug, 'qa22_owner', { available: true })).tasks).toEqual([]);
-    expect((await app.listProjectTaskPage(project.slug, null)).totals.all).toBe(0);
   });
 
 });

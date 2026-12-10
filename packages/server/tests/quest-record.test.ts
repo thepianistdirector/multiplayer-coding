@@ -2,10 +2,9 @@ import { createHmac } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFactsInput } from '@multiplayer/github';
-import { defaultAdapters, MultiplayerApp } from '../src/app.js';
+import { defaultAdapters } from '../src/app.js';
 import { questIdFromDetailsUrl } from '../src/gauntlet.js';
 import { hydrateDatabase } from '../src/models.js';
-import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
 import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
@@ -126,23 +125,18 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     const proposal = await app.createProposal('owner', projectId, 'Record plan', 'Synthetic planned work');
     const plan = await app.submitTaskPublication('owner', projectId, { proposalId: proposal.id, optionKey: 'yes', taskIds: [taskId, taskIdB], waves: [{ id: 'w1', name: 'Wave 1', taskIds: [taskId, taskIdB] }] });
     Object.assign(app.adapters, { taskPublicationReview: reviewer });
-    if (app instanceof MultiplayerApp) registerTaskPublicationPersistence(app, async () => {});
+    
     await app.reviewTaskPublication('owner', plan.id);
     await app.openVote('owner', proposal.id);
     await app.decideProposal('owner', proposal.id, true, 'yes');
     await app.claimTask('member', taskId, 'On it');
     await app.claimTask('member', taskIdB, 'On it too');
     const identity = { id: 'sci_member', userId: 'member', provider: 'github' as const, providerUserId: '700', providerNodeId: 'U_700', login: 'member-gh', createdAt: 1, refreshedAt: 1 };
-    if (app instanceof MultiplayerApp) {
-      app.db.sourceControlIdentities.push(identity);
-      for (const row of app.db.repositories) row.providerRepositoryId = REPO;
-    } else {
-      await owner(
+    await owner(
         'INSERT INTO source_control_identities (id, user_id, provider, provider_user_id, provider_node_id, login, created_at, refreshed_at) VALUES ($1,$2,$3,$4,$5,$6,1,1)',
         [identity.id, 'member', 'github', '700', identity.providerNodeId, identity.login],
       );
       await owner('UPDATE repositories SET provider_repository_id = $1', [REPO]);
-    }
   });
 
   it('records a merge whose passing check completed before it, for the linked author, shown to every viewer', async () => {
@@ -171,7 +165,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   });
 
   it('keeps the Record of a quest whose stored supersession is JSON null, and leaves that quest open', async () => {
-    if (app instanceof MultiplayerApp) return; // a value only Postgres rows can hold
+     // a value only Postgres rows can hold
     await owner(`UPDATE tasks SET supersession = 'null'::jsonb WHERE id = $1`, [taskId]);
     await passThenMerge(1000);
     expect(await records()).toHaveLength(1);
@@ -216,8 +210,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     gate.putPullRequest(pull());
     await deliver(event(pull(), 'opened'));
     // The pass reached GitHub; the row was left PENDING (as after a lost answer).
-    if (app instanceof MultiplayerApp) app.db.gauntletPulls[0]!.publishState = 'PENDING';
-    else await owner("UPDATE gauntlet_pulls SET publish_state = 'PENDING', check_run_id = NULL, check_run_sha = NULL, published_at = NULL", []);
+    await owner("UPDATE gauntlet_pulls SET publish_state = 'PENDING', check_run_id = NULL, check_run_sha = NULL, published_at = NULL", []);
     const writes = gate.published.length;
     await close(pull(), T0 + 1000);
     expect(gate.published).toHaveLength(writes);
@@ -248,15 +241,12 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   it('hides a record, row and count together, once its project is private or its quest is superseded', async () => {
     await passThenMerge(1000);
     expect(await records()).toHaveLength(1);
-    if (app instanceof MultiplayerApp) app.db.projects.find((row) => row.id === projectId)!.visibility = 'PRIVATE';
-    else await owner("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [projectId]);
+    await owner("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [projectId]);
     expect(await records()).toEqual([]);
-    if (app instanceof MultiplayerApp) app.db.projects.find((row) => row.id === projectId)!.visibility = 'PUBLIC';
-    else await owner("UPDATE projects SET visibility = 'PUBLIC' WHERE id = $1", [projectId]);
+    await owner("UPDATE projects SET visibility = 'PUBLIC' WHERE id = $1", [projectId]);
     expect(await records()).toHaveLength(1);
     const supersession = { supersededByTaskId: 'tsk_replacement000', reason: 'Re-planned' };
-    if (app instanceof MultiplayerApp) app.db.tasks.find((row) => row.id === taskId)!.supersession = supersession as never;
-    else await owner('UPDATE tasks SET supersession = $2::jsonb WHERE id = $1', [taskId, JSON.stringify(supersession)]);
+    await owner('UPDATE tasks SET supersession = $2::jsonb WHERE id = $1', [taskId, JSON.stringify(supersession)]);
     expect(await records()).toEqual([]);
   });
 
@@ -269,7 +259,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
 
 
   async function storedRecords(): Promise<Array<{ taskId: string }>> {
-    if (app instanceof MultiplayerApp) return app.db.questRecords.map((row) => ({ taskId: row.taskId }));
+    
     const result = await ownerTestPool()!.query<{ task_id: string }>('SELECT task_id FROM quest_records');
     return result.rows.map((row) => ({ taskId: row.task_id }));
   }
@@ -291,8 +281,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   });
 
   it('stores no record for a legacy quest that was never published through review', async () => {
-    if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find((entry) => entry.taskId === taskId)!.state = 'LEGACY_UNREVIEWED';
-    else await owner("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED', publication_id = NULL, proposal_id = NULL WHERE task_id = $1", [taskId]);
+    await owner("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED', publication_id = NULL, proposal_id = NULL WHERE task_id = $1", [taskId]);
     await passThenMerge(1000);
     expect(await storedRecords()).toEqual([]);
   });

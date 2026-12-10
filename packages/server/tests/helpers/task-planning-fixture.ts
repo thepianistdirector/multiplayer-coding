@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { MultiplayerApp, type AppAdapters } from '../../src/app.js';
+import { type AppAdapters } from '../../src/app.js';
 import type { AppContract } from '../../src/contract.js';
 import type { Project, ProjectRepositoryConnection, Task } from '../../src/models.js';
 import type { TaskPlanningRequirements } from '../../src/task-planning-requirements.js';
@@ -38,8 +38,7 @@ export async function prepareTaskPlanningFixture(
     createdAt: 1,
     refreshedAt: 1,
   };
-  if (app instanceof MultiplayerApp) app.db.repositories.push(repository);
-  else {
+  {
     const row = Object.fromEntries(
       Object.entries(repository).map(([key, value]) => [
         key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`),

@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp } from '../src/app.js';
 import type { Task } from '../src/models.js';
-import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
 import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { createTestApp, type TestApp } from './helpers/test-app.js';
@@ -36,7 +34,7 @@ describe('re-planning published quests', () => {
     await app.createSeedUser({ id: 'member', email: 'member@local.test', username: 'member', displayName: 'Member', password: 'password123' });
     await app.joinCommunity('member', projectId);
     Object.assign(app.adapters, { taskPublicationReview: reviewer });
-    if (app instanceof MultiplayerApp) registerTaskPublicationPersistence(app, async () => {});
+    
   });
 
   async function publish(title: string, titles: string[]) {

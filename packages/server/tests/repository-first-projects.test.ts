@@ -1,14 +1,9 @@
 import type { GitHubAppClient, GitHubUserClient } from '@multiplayer/github';
-import { DomainError } from '@multiplayer/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defaultAdapters, MultiplayerApp } from '../src/app.js';
-import {
-  githubConnectionAdapterFromEnv,
-  type GitHubConnectionAdapter,
-} from '../src/source-control.js';
+import { defaultAdapters } from '../src/app.js';
+import { type GitHubConnectionAdapter } from '../src/source-control.js';
 import { createSeededTestApp, ownerTestPool } from './helpers/test-app.js';
 
-import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
 
 const account = { id: 7, nodeId: 'U_7', login: 'octo', htmlUrl: 'https://github.com/octo' };
 const installation = {
@@ -152,7 +147,7 @@ describe('repository-first project creation across storage backends', () => {
     expect(completed.candidates.map((item) => item.repositoryId)).toEqual([42]);
     expect((await app.listGitHubRepositoryCandidates('usr_alice', created.project.slug)).map((item) => item.repositoryId)).toEqual([42]);
   });
-  it.skipIf(process.env.TEST_PG !== '1')('keeps hiding a used repository after the owner can no longer see its project', async () => {
+  it('keeps hiding a used repository after the owner can no longer see its project', async () => {
     const { app, input } = await creationFixture();
     const created = await app.createProjectWithRepository('usr_alice', input);
     const owner = ownerTestPool()!;

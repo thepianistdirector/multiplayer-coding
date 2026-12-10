@@ -1,11 +1,6 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { defaultAdapters, MultiplayerApp } from '../src/app.js';
-import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
-import { loadDatabase, persistDatabase } from '../src/persist.js';
+import { defaultAdapters } from '../src/app.js';
 import type { TaskPublication } from '../src/task-publication-types.js';
 import type { CreateTaskPublicationCorrectionInput, CorrectionReview } from '../src/task-publication-corrections.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
@@ -30,7 +25,7 @@ describe('ordinary task publication corrections', () => {
   });
   const copy = () => app.createTaskPublicationCorrectionDraft('owner',slug,input);
   async function counts() {
-    if(app instanceof MultiplayerApp) return [app.db.proposals.length,app.db.tasks.length,app.db.taskPublicationDrafts.length];
+    
     const r=await ownerTestPool()!.query('SELECT (SELECT count(*)::int FROM proposals) p,(SELECT count(*)::int FROM tasks) t,(SELECT count(*)::int FROM task_publication_drafts) d');return [r.rows[0].p,r.rows[0].t,r.rows[0].d];
   }
   it('copies V2 bytes, options, model, wave order and dependencies into new draft records and preserves the old review',async()=>{
@@ -88,17 +83,10 @@ describe('ordinary task publication corrections', () => {
     const result=await copy();await app.reviewTaskPublication('owner',publication.id);
     expect((await copy()).draft.plan.correctionSource!.review).toEqual(input.expected.review);
     await expect(app.createTaskPublicationCorrectionDraft('owner',slug,{...input,requestKey:'another-operation'})).rejects.toMatchObject({code:'CONFLICT'});
-    if(app instanceof MultiplayerApp) app.db.projectMembers.find(m=>m.projectId===projectId&&m.userId==='owner')!.role='MEMBER';
-    else await ownerTestPool()!.query("UPDATE project_members SET role='MEMBER' WHERE project_id=$1 AND user_id='owner'",[projectId]);
+    await ownerTestPool()!.query("UPDATE project_members SET role='MEMBER' WHERE project_id=$1 AND user_id='owner'",[projectId]);
     await expect(copy()).rejects.toMatchObject({code:'FORBIDDEN'});expect(result.draft.plan.correctionSource!.review).toEqual(input.expected.review);
   });
-  it.skipIf(process.env.TEST_PG==='1')('stages file persistence before exposing copies, recovers failed writes, and survives restart',async()=>{
-    const local=app as MultiplayerApp,before=await counts();let release!:()=>void;const wait=new Promise<void>(resolve=>{release=resolve;});let entered!:()=>void;const began=new Promise<void>(resolve=>{entered=resolve;});
-    registerTaskPublicationPersistence(local,async()=>{entered();await wait;throw new Error('Fixture disk failure');});
-    const pending=copy();await began;expect(await counts()).toEqual(before);release();await expect(pending).rejects.toThrow('Fixture disk failure');expect(await counts()).toEqual(before);
-    const dir=await mkdtemp(path.join(tmpdir(),'correction-durable-'));try{const file=path.join(dir,'app.json');registerTaskPublicationPersistence(local,(snapshot,commit)=>persistDatabase(snapshot,file,commit));const result=await copy();const restored=new MultiplayerApp(await loadDatabase(file),local.adapters);expect((await restored.createTaskPublicationCorrectionDraft('owner',slug,input)).proposalId).toBe(result.proposalId);expect((await restored.getTaskPublication(slug,publication.id,'owner'))).toEqual(publication);}finally{await rm(dir,{recursive:true,force:true});}
-  });
-  it.skipIf(process.env.TEST_PG!=='1')('rolls back the entire copy when the final draft insert fails',async()=>{
+  it('rolls back the entire copy when the final draft insert fails',async()=>{
     const pool=ownerTestPool()!,before=await counts();await pool.query("CREATE FUNCTION fixture_reject_correction() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.plan ? 'correctionSource' THEN RAISE EXCEPTION 'Fixture draft insert failure'; END IF; RETURN NEW; END $$");await pool.query('CREATE TRIGGER fixture_reject_correction BEFORE INSERT ON task_publication_drafts FOR EACH ROW EXECUTE FUNCTION fixture_reject_correction()');
     try{await expect(copy()).rejects.toThrow('Fixture draft insert failure');expect(await counts()).toEqual(before);}finally{await pool.query('DROP TRIGGER fixture_reject_correction ON task_publication_drafts');await pool.query('DROP FUNCTION fixture_reject_correction()');}
     expect((await copy()).created).toBe(true);

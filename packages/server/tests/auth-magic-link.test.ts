@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultAdapters } from '../src/app.js';
-import { MAGIC_LINK_TTL_MS } from '../src/auth/constants.js';
 import type { OutgoingEmail } from '../src/auth/providers.js';
 import { createTestApp, ownerTestPool } from './helpers/test-app.js';
 
@@ -131,11 +130,7 @@ describe('magic link', () => {
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
     await app.beginMagicLink({ email: 'expire@local.test' });
     const token = tokenFromBody(delivered[0]!.body);
-    if (process.env.TEST_PG === '1') {
-      await ownerTestPool()!.query('UPDATE magic_link_tokens SET expires_at = 0');
-    } else {
-      vi.setSystemTime(new Date(Date.now() + MAGIC_LINK_TTL_MS + 1));
-    }
+    await ownerTestPool()!.query('UPDATE magic_link_tokens SET expires_at = 0');
     await expect(app.completeMagicLink({ token })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     vi.useRealTimers();
 

@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type TaskRevisionFields } from '@multiplayer/domain';
 import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFactsInput } from '@multiplayer/github';
-import { defaultAdapters, MultiplayerApp } from '../src/app.js';
+import { defaultAdapters } from '../src/app.js';
 import { GAUNTLET_RERUN_INTERVAL_MS } from '../src/gauntlet.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
@@ -70,8 +70,7 @@ describe('re-running the Gauntlet from Tanduna', () => {
   };
 
   async function setAllowedPaths(paths: string[]) {
-    if (app instanceof MultiplayerApp) app.db.tasks.find((task) => task.id === taskId)!.fields.allowedPaths = paths;
-    else await ownerTestPool()!.query(`UPDATE tasks SET fields = jsonb_set(fields, '{allowedPaths}', $2::jsonb) WHERE id = $1`, [taskId, JSON.stringify(paths)]);
+    await ownerTestPool()!.query(`UPDATE tasks SET fields = jsonb_set(fields, '{allowedPaths}', $2::jsonb) WHERE id = $1`, [taskId, JSON.stringify(paths)]);
   }
 
   beforeEach(async () => {
@@ -88,19 +87,13 @@ describe('re-running the Gauntlet from Tanduna', () => {
     await preparePublicationReadFixture(app, { id: project.id }, [task]);
     taskId = task.id;
     const identity = { id: 'sci_member', userId: 'member', provider: 'github' as const, providerUserId: '700', providerNodeId: 'U_700', login: 'member-gh', createdAt: 1, refreshedAt: 1 };
-    if (app instanceof MultiplayerApp) {
-      app.db.taskPublicationEntries.find((entry) => entry.taskId === taskId)!.state = 'LEGACY_UNREVIEWED';
-      app.db.sourceControlIdentities.push(identity);
-    } else {
-      await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [taskId]);
+    await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [taskId]);
       await ownerTestPool()!.query(
         'INSERT INTO source_control_identities (id, user_id, provider, provider_user_id, provider_node_id, login, created_at, refreshed_at) VALUES ($1,$2,$3,$4,$5,$6,1,1)',
         [identity.id, identity.userId, 'github', identity.providerUserId, identity.providerNodeId, identity.login],
       );
-    }
     await app.claimTask('member', taskId, 'On it');
-    if (app instanceof MultiplayerApp) for (const row of app.db.repositories) row.providerRepositoryId = REPO;
-    else await ownerTestPool()!.query('UPDATE repositories SET provider_repository_id = $1', [REPO]);
+    await ownerTestPool()!.query('UPDATE repositories SET provider_repository_id = $1', [REPO]);
   });
 
   afterEach(() => {

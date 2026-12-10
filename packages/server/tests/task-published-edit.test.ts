@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp } from '../src/app.js';
-import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
 import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import type { Pool } from 'pg';
@@ -48,7 +46,7 @@ describe('editing the text of a published quest', () => {
     const poll = await app.createProposal('owner', projectId, 'Parser plan', 'Saved context');
     const publication = await app.submitTaskPublication('owner', projectId, { proposalId: poll.id, optionKey: 'yes', taskIds: [task.id] });
     Object.assign(app.adapters, { taskPublicationReview: reviewer });
-    if (app instanceof MultiplayerApp) registerTaskPublicationPersistence(app, async () => {});
+    
     await app.reviewTaskPublication('owner', publication.id);
     await app.openVote('owner', poll.id);
     await app.decideProposal('owner', poll.id, true, 'yes');
@@ -92,7 +90,7 @@ describe('editing the text of a published quest', () => {
     for (const change of [{ allowedPaths: ['src/'] }, { requiredCommands: ['npm test'] }, { networkPolicy: 'restricted' as const }]) {
       await expect(app.updateTask('owner', task.id, { ...textEdit(task.fields), ...change })).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('only its title, goal, body and acceptance criteria') });
     }
-    if (!(app instanceof MultiplayerApp)) {
+    {
       await expect(sqlRetitle(task.id, 'member')).rejects.toMatchObject({ code: '22023' });
       await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
       const pool = (app as unknown as { pool: Pool }).pool;
@@ -112,12 +110,12 @@ describe('editing the text of a published quest', () => {
     const claimed = (await app.getScopedTask('edit-quests', task.id, 'owner')).task;
     await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('Claimed or started quests cannot be edited') });
     expect((await app.getScopedTask('edit-quests', task.id, 'owner')).task).toEqual(claimed);
-    if (!(app instanceof MultiplayerApp)) await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
+    await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
 
     await app.releaseTaskClaim('member', task.id);
     await seedBuildSlot(app, task);
     await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    if (!(app instanceof MultiplayerApp)) await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
+    await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
   });
 
   it('keeps submitted content and published model instructions frozen', async () => {
@@ -125,11 +123,10 @@ describe('editing the text of a published quest', () => {
     const poll = await app.createProposal('owner', projectId, 'Pending plan', 'Saved context');
     await app.submitTaskPublication('owner', projectId, { proposalId: poll.id, optionKey: 'yes', taskIds: [task.id] });
     await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('immutable') });
-    if (!(app instanceof MultiplayerApp)) await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
+    await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
 
     const published = (await publish()).task;
     await expect(app.setTaskModelRequirement('owner', published.id, null, published.modelRequirement)).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    if (!(app instanceof MultiplayerApp))
-      await expect(withActor((app as unknown as { pool: Pool }).pool, 'owner', (tx) => tx.query("UPDATE tasks SET model_requirement = '{\"allowed\":[]}'::jsonb, revision = revision + 1 WHERE id = $1", [published.id]))).rejects.toMatchObject({ code: '22023' });
+    await expect(withActor((app as unknown as { pool: Pool }).pool, 'owner', (tx) => tx.query("UPDATE tasks SET model_requirement = '{\"allowed\":[]}'::jsonb, revision = revision + 1 WHERE id = $1", [published.id]))).rejects.toMatchObject({ code: '22023' });
   });
 });

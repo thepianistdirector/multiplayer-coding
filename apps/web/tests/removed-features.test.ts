@@ -99,3 +99,7 @@ it('keeps no chat in the server', () => {
 it('builds no in-memory store in the web tests', () => {
   expect(linesMatching(/new\s+MultiplayerApp\b|\bseedApp\(\)/, ['tests'])).toEqual([]);
 });
+
+it('builds no in-memory store in the server tests', () => {
+  expect(linesMatching(/\bMultiplayerApp\b|persistDatabase|loadDatabase/, ['../../packages/server/tests'])).toEqual([]);
+});

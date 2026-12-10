@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp } from '../src/app.js';
 import { PgApp } from '../src/pg/app.js';
 import {
   createTaskPublicationReviewRequest,
@@ -76,25 +75,14 @@ async function fixture(visibility: 'PUBLIC' | 'PRIVATE' = 'PUBLIC') {
     kind: visibility === 'PRIVATE' ? 'PRIVATE_COMMERCIAL' : 'OPEN_SOURCE',
   });
   if (visibility === 'PUBLIC') await app.joinCommunity('member', project.id);
-  else if (app instanceof MultiplayerApp)
-    app.db.projectMembers.push({
-      projectId: project.id,
-      userId: 'member',
-      role: 'BUILDER',
-      sponsored: false,
-      createdAt: 1,
-    });
-  else
-    await ownerTestPool()!.query(
+  else await ownerTestPool()!.query(
       "INSERT INTO project_members(project_id,user_id,role,sponsored,created_at) VALUES($1,'member','BUILDER',false,1)",
       [project.id],
     );
-  if (!(app instanceof MultiplayerApp)) {
-    // Keep native eligibility guards, but give the planner accurate statistics for
+  // Keep native eligibility guards, but give the planner accurate statistics for
     // this reset fixture's empty manifest table instead of compiling its estimated
     // RLS subplans with LLVM JIT once per task during bulk preparation.
     await ownerTestPool()!.query('ANALYZE manifests');
-  }
   return { app, project };
 }
 async function plan(
@@ -138,9 +126,7 @@ async function plan(
     // Explicit historical INSERT fixture, as in the populated wave upgrade test.
     // Current submission is V3; never rewrite an existing immutable request or disable its trigger.
     const options =
-      app instanceof MultiplayerApp
-        ? app.db.proposalOptions.filter((option) => option.proposalId === proposal.id)
-        : (
+      (
             await ownerTestPool()!.query(
               'SELECT * FROM proposal_options WHERE proposal_id=$1 ORDER BY sort_order,id',
               [proposal.id],
@@ -191,13 +177,7 @@ async function plan(
       createdAt: 1,
       publishedAt: 2,
     };
-    if (app instanceof MultiplayerApp) {
-      app.db.taskPublications.push(publication);
-      for (const entry of app.db.taskPublicationEntries)
-        if (tasks.some((task) => task.id === entry.taskId))
-          Object.assign(entry, { state: 'PUBLISHED', publicationId: publication.id });
-    } else {
-      await ownerTestPool()!.query(
+    await ownerTestPool()!.query(
         `INSERT INTO task_publications(id,project_id,proposal_id,option_key,status,request,review,created_by,created_at,published_at) VALUES($1,$2,$3,'yes','PUBLISHED',$4::jsonb,$5::jsonb,'owner',1,2)`,
         [
           publication.id,
@@ -211,7 +191,6 @@ async function plan(
         "UPDATE task_publication_entries SET state='PUBLISHED',publication_id=$2,proposal_id=$3 WHERE task_id=ANY($1::text[])",
         [tasks.map((task) => task.id), publication.id, proposal.id],
       );
-    }
     return app.getTaskPublication(project.slug, publication.id, 'owner');
   }
   const submitted = await app.submitTaskPublicationDraft('owner', project.id, {
@@ -226,13 +205,7 @@ async function plan(
   return app.getTaskPublication(project.slug, submitted.id, 'owner');
 }
 async function replacePublication(app: TestApp, publication: TaskPublication) {
-  if (app instanceof MultiplayerApp)
-    Object.assign(
-      app.db.taskPublications.find((row) => row.id === publication.id)!,
-      publication,
-    );
-  else
-    await ownerTestPool()!.query(
+  await ownerTestPool()!.query(
       'UPDATE task_publications SET request=$2::jsonb, review=$3::jsonb, published_at=$4 WHERE id=$1',
       [
         publication.id,
@@ -608,12 +581,7 @@ describe('bounded frozen published-plan reads', () => {
       'member',
       { pageSize: 1 },
     );
-    if (app instanceof MultiplayerApp)
-      app.db.projectMembers = app.db.projectMembers.filter(
-        (row) => !(row.projectId === project.id && row.userId === 'member'),
-      );
-    else
-      await ownerTestPool()!.query(
+    await ownerTestPool()!.query(
         "DELETE FROM project_members WHERE project_id=$1 AND user_id='member'",
         [project.id],
       );
@@ -644,7 +612,7 @@ describe('bounded frozen published-plan reads', () => {
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
-  it.runIf(process.env.TEST_PG === '1')(
+  it(
     'projects bounded SQL rows without transferring complete request/review documents',
     async () => {
       const { app, project } = await fixture();

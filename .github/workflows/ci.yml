@@ -88,19 +88,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @multiplayer/web test
 
-  integration-file:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Integration (file)
-        run: pnpm test:integration
-
   # The Postgres suite runs its files one at a time against one database, so it is split
   # across shards, each with its own Postgres service.
   integration-pg:
@@ -136,16 +123,12 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Migrate Postgres
         run: pnpm db:reset
-      - name: Integration (Postgres, shard ${{ matrix.shard }}/4)
-        env:
-          TEST_PG: '1'
+      - name: Integration (shard ${{ matrix.shard }}/4)
         # Calls vitest directly: `pnpm <script> -- ...` passes a literal `--`, after which vitest ignores options.
         # The config already runs Postgres files one at a time; the RLS matrix has its own step.
         run: pnpm --filter @multiplayer/server exec vitest run --shard=${{ matrix.shard }}/4 --exclude='**/rls-matrix.pg.test.ts'
       - name: RLS matrix
         if: matrix.shard == 1
-        env:
-          TEST_PG: '1'
         run: pnpm --filter @multiplayer/server exec vitest run tests/rls-matrix.pg.test.ts --fileParallelism=false
 
   web-build:

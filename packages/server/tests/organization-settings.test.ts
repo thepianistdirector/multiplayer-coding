@@ -1,10 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import path from 'node:path';
-import { tmpdir } from 'node:os';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MultiplayerApp } from '../src/app.js';
-import { createFileBackedApp, persistDatabase } from '../src/persist.js';
-import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
 import type { Organization } from '../src/models.js';
 const details = {
@@ -32,10 +26,7 @@ describe('organization metadata contract', () => {
       ['member', 'ORG_MEMBER'],
       ['admin', 'ORG_ADMIN'],
     ] as const) {
-      if (app instanceof MultiplayerApp)
-        app.db.organizationMembers.push({ organizationId: org.id, userId, role });
-      else
-        await ownerTestPool()!.query(
+      await ownerTestPool()!.query(
           'INSERT INTO org_members(organization_id,user_id,role) VALUES($1,$2,$3)',
           [org.id, userId, role],
         );
@@ -172,10 +163,7 @@ describe('organization metadata contract', () => {
   });
   it('permits repairing empty and overlong legacy names without relaxing submitted bounds', async () => {
     for (const name of ['', 'x'.repeat(101)]) {
-      if (app instanceof MultiplayerApp)
-        app.db.organizations.find((x) => x.id === org.id)!.name = name;
-      else
-        await ownerTestPool()!.query('UPDATE organizations SET name=$1 WHERE id=$2', [
+      await ownerTestPool()!.query('UPDATE organizations SET name=$1 WHERE id=$2', [
           name,
           org.id,
         ]);
@@ -184,80 +172,4 @@ describe('organization metadata contract', () => {
       ).toMatchObject({ name: 'Repaired' });
     }
   });
-  it.skipIf(process.env.TEST_PG === '1')(
-    'preserves file readback and failed-write atomicity without mutating legacy records on read',
-    async () => {
-      const local = app as MultiplayerApp;
-      const old = local.db.organizations[0]!;
-      delete (old as Partial<Organization>).description;
-      delete (old as Partial<Organization>).websiteUrl;
-      const legacy = structuredClone(old);
-      expect(await local.getOrganization(org.slug, 'owner')).toEqual({
-        ...legacy,
-        description: '',
-        websiteUrl: null,
-      });
-      expect(old).toEqual(legacy);
-      const dir = await mkdtemp(path.join(tmpdir(), 't068-file-'));
-      try {
-        const file = path.join(dir, 'app.json');
-        await persistDatabase(local.db, file);
-        const saved = await createFileBackedApp(file);
-        const before = await readFile(file, 'utf8');
-        registerTaskPublicationPersistence(saved, async () => {
-          throw new Error('Synthetic disk failure');
-        });
-        await expect(saved.updateOrganizationDetails('owner', org.slug, details)).rejects.toThrow(
-          'Synthetic disk failure',
-        );
-        expect(await readFile(file, 'utf8')).toBe(before);
-        expect(saved.db.organizations[0]).toEqual(legacy);
-        const restored = await createFileBackedApp(file);
-        const next = await restored.updateOrganizationDetails('owner', org.slug, details);
-        expect(await (await createFileBackedApp(file)).getOrganization(org.slug, 'owner')).toEqual(
-          next,
-        );
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    },
-  );
-  it.skipIf(process.env.TEST_PG === '1')(
-    'preserves an ordinary organization creation completed during the awaited read',
-    async () => {
-      const local = app as MultiplayerApp;
-      const dir = await mkdtemp(path.join(tmpdir(), 't068-interleave-'));
-      try {
-        const file = path.join(dir, 'app.json');
-        registerTaskPublicationPersistence(local, (snapshot, commit) =>
-          persistDatabase(snapshot, file, commit),
-        );
-        const get = local.getOrganization.bind(local);
-        local.getOrganization = async (slug, actor) => {
-          const result = await get(slug, actor);
-          await local.createOrganization('owner', {
-            slug: 'created-during-read',
-            name: 'Preserved new organization',
-          });
-          await persistDatabase(local.db, file);
-          return result;
-        };
-        await local.updateOrganizationDetails('owner', org.slug, {
-          description: 'Updated description',
-        });
-        local.getOrganization = get;
-        const restored = await createFileBackedApp(file);
-        expect(await restored.getOrganization('created-during-read', 'owner')).toMatchObject({
-          name: 'Preserved new organization',
-        });
-        expect(await restored.getOrganization(org.slug, 'owner')).toEqual({
-          ...org,
-          description: 'Updated description',
-        });
-        expect(restored.db.organizationMembers).toEqual(local.db.organizationMembers);
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    },
-  );
 });

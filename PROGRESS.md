@@ -19,7 +19,7 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
   - [x] Channels and threads: server and the realtime package (#214; tables go in A5)
 - [ ] A4 One backend
   - [x] Web tests run on PostgreSQL
-  - [ ] Server tests run on PostgreSQL
+  - [x] Server tests run on PostgreSQL
   - [ ] File backend deleted; local development on PostgreSQL
 - [ ] A5 Drop dormant tables
 

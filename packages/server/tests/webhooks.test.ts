@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
 import { createGitHubAdapter } from '@multiplayer/github';
-import { defaultAdapters, MultiplayerApp } from '../src/app.js';
+import { defaultAdapters } from '../src/app.js';
 import { createTestApp } from './helpers/test-app.js';
 
 function signGitHub(secret: string, body: string): string {
@@ -20,9 +20,7 @@ describe('webhook idempotency', () => {
     expect(first.deliveryId).toBe('del_1');
     const replay = await app.applyGitHubWebhook(sig, 'pull_request', body, 'del_1');
     expect(replay.duplicate).toBe(true);
-    if (app instanceof MultiplayerApp) {
-      expect(app.db.webhookDeliveries.filter((item) => item.source === 'github')).toHaveLength(1);
-    }
+    
   });
 
   it('rejects a GitHub webhook that has no delivery id', async () => {

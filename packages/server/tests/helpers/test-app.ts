@@ -1,8 +1,7 @@
 import { appDatabaseUrl, createPool, createServicePool, migrate, TENANT_TABLES } from '@multiplayer/db';
 import type { Pool } from 'pg';
-import { defaultAdapters, MultiplayerApp, type AppAdapters } from '../../src/app.js';
+import { defaultAdapters, type AppAdapters } from '../../src/app.js';
 import type { AppContract, TrustedSeeding } from '../../src/contract.js';
-import { emptyDatabase, type AppDatabase } from '../../src/models.js';
 import { PgApp } from '../../src/pg/app.js';
 import { seedApp } from '../../src/seed.js';
 
@@ -20,7 +19,7 @@ export interface CreateTestAppOptions {
 
 export function requiredDatabaseUrl(): string {
   const url = process.env.TEST_PG_URL ?? process.env.DATABASE_URL;
-  if (!url) throw new Error('TEST_PG_URL or DATABASE_URL is required when TEST_PG=1');
+  if (!url) throw new Error('TEST_PG_URL or DATABASE_URL is required');
   return url;
 }
 
@@ -159,35 +158,23 @@ function servicePoolFor(ownerUrl: string): Pool {
   return pool;
 }
 
+/** An app on the test database, emptied first. */
 export async function createTestApp(options: CreateTestAppOptions = {}): Promise<TestApp> {
-  const adapters = options.adapters ?? defaultAdapters();
-  if (process.env.TEST_PG === '1') {
-    const ownerUrl = requiredDatabaseUrl();
-    await resetPgTables(await prepareTestDatabase(ownerUrl));
-    return new PgApp({
-      pool: appPoolFor(ownerUrl),
-      servicePool: servicePoolFor(ownerUrl),
-      adapters,
-    });
-  }
-  return new MultiplayerApp(emptyDatabase(), adapters);
+  const ownerUrl = requiredDatabaseUrl();
+  await resetPgTables(await prepareTestDatabase(ownerUrl));
+  return new PgApp({
+    pool: appPoolFor(ownerUrl),
+    servicePool: servicePoolFor(ownerUrl),
+    adapters: options.adapters ?? defaultAdapters(),
+  });
 }
 
 export async function createSeededTestApp(options: CreateTestAppOptions = {}): Promise<TestApp> {
   return seedApp(await createTestApp(options));
 }
 
-export async function resetTestApp(app: AppContract): Promise<void> {
-  if (process.env.TEST_PG === '1') {
-    await resetPgTables(ownerPoolFor(requiredDatabaseUrl()));
-    return;
-  }
-  if (app instanceof MultiplayerApp) {
-    const empty = emptyDatabase();
-    for (const key of Object.keys(empty) as (keyof AppDatabase)[]) {
-      (app.db[key] as unknown[]).length = 0;
-    }
-  }
+export async function resetTestApp(_app: AppContract): Promise<void> {
+  await resetPgTables(ownerPoolFor(requiredDatabaseUrl()));
 }
 
 export function ownerTestPool(): Pool | undefined {

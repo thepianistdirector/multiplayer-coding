@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { CAPABILITIES, DomainError } from '@multiplayer/domain';
-import { MultiplayerApp } from '../../src/app.js';
+import {
+  CAPABILITIES,
+  capabilitiesForOrgRole,
+  capabilitiesForProjectRole,
+  DomainError,
+  unionCapabilities,
+} from '@multiplayer/domain';
 import { withActor } from '../../src/pg/client.js';
 import { capabilitiesForPg, UnsupportedError } from '../../src/pg/authz.js';
 import {
@@ -47,8 +52,8 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     const session = await harness.app.signIn('ada@local.test', 'correct-horse');
     expect(session.user.id).toBe('usr_ada');
     expect(session.user.email).toBe('ada@local.test');
-    // Wave 2 (0012): access tokens are tok_-prefixed opaque credentials,
-    // matching MultiplayerApp exactly; the session row id stays sess_*.
+    // Wave 2 (0012): access tokens are tok_-prefixed opaque credentials;
+    // the session row id stays sess_*.
     expect(session.token.startsWith('tok_')).toBe(true);
 
     expect(await harness.app.sessionUser(null)).toBeNull();
@@ -264,7 +269,7 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     expect(visibleOrg.slug).toBe('aster-labs');
   });
 
-  it('matches in-memory capabilitiesFor and adds platform/jam flags in capabilitiesForPg', async () => {
+  it('grants the capabilities each role carries and adds platform and jam flags', async () => {
     await insertUser(harness.owner, {
       id: 'usr_owner',
       email: 'owner@local.test',
@@ -307,100 +312,14 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
       [org.id, 'usr_billing'],
     );
 
-    const mem = new MultiplayerApp();
-    mem.db.users.push(
-      {
-        id: 'usr_owner',
-        email: 'owner@local.test',
-        username: 'owner',
-        displayName: 'owner',
-        passwordHash: 'x',
-        bio: '',
-        locale: 'en',
-        isPlatformAdmin: false,
-        isJamHost: false,
-        createdAt: 1,
-        usernameClaimedAt: 1,
-        emailVerifiedAt: null,
-      },
-      {
-        id: 'usr_member',
-        email: 'member@local.test',
-        username: 'member',
-        displayName: 'member',
-        passwordHash: 'x',
-        bio: '',
-        locale: 'en',
-        isPlatformAdmin: false,
-        isJamHost: false,
-        createdAt: 1,
-        usernameClaimedAt: 1,
-        emailVerifiedAt: null,
-      },
-      {
-        id: 'usr_billing',
-        email: 'bill@local.test',
-        username: 'billing',
-        displayName: 'billing',
-        passwordHash: 'x',
-        bio: '',
-        locale: 'en',
-        isPlatformAdmin: false,
-        isJamHost: false,
-        createdAt: 1,
-        usernameClaimedAt: 1,
-        emailVerifiedAt: null,
-      },
-      {
-        id: 'usr_admin',
-        email: 'admin@local.test',
-        username: 'admin',
-        displayName: 'admin',
-        passwordHash: 'x',
-        bio: '',
-        locale: 'en',
-        isPlatformAdmin: true,
-        isJamHost: false,
-        createdAt: 1,
-        usernameClaimedAt: 1,
-        emailVerifiedAt: null,
-      },
-      {
-        id: 'usr_host',
-        email: 'host@local.test',
-        username: 'host',
-        displayName: 'host',
-        passwordHash: 'x',
-        bio: '',
-        locale: 'en',
-        isPlatformAdmin: false,
-        isJamHost: true,
-        createdAt: 1,
-        usernameClaimedAt: 1,
-        emailVerifiedAt: null,
-      },
-    );
-    mem.db.organizations.push(org);
-    mem.db.organizationMembers.push(
-      { organizationId: org.id, userId: 'usr_owner', role: 'ORG_OWNER' },
-      { organizationId: org.id, userId: 'usr_billing', role: 'ORG_BILLING_ADMIN' },
-    );
-    mem.db.projects.push(project);
-    mem.db.projectMembers.push(
-      { projectId: project.id, userId: 'usr_owner', role: 'OWNER', sponsored: false, createdAt: 1 },
-      {
-        projectId: project.id,
-        userId: 'usr_member',
-        role: 'MEMBER',
-        sponsored: false,
-        createdAt: 1,
-      },
-    );
-
-    for (const userId of ['usr_owner', 'usr_member', 'usr_billing'] as const) {
-      const pgCaps = [...(await harness.app.capabilitiesFor(userId, project))].sort();
-      const memCaps = [...(await mem.capabilitiesFor(userId, project))].sort();
-      expect(pgCaps).toEqual(memCaps);
+    const expected = {
+      usr_owner: unionCapabilities(capabilitiesForProjectRole('OWNER'), capabilitiesForOrgRole('ORG_OWNER')),
+      usr_member: capabilitiesForProjectRole('MEMBER'),
+      usr_billing: capabilitiesForOrgRole('ORG_BILLING_ADMIN'),
+    };
+    for (const [userId, capabilities] of Object.entries(expected)) {
+      const saved = await harness.app.capabilitiesFor(userId, project);
+      expect([...saved].sort()).toEqual([...capabilities].sort());
     }
 
     expect((await harness.app.capabilitiesFor('usr_billing', project)).has('treasury.manage')).toBe(

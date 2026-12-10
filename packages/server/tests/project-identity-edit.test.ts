@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MultiplayerApp } from '../src/app.js';
 import { PgApp } from '../src/pg/app.js';
 import type { ProjectIdentitySnapshot } from '../src/project-identity.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
@@ -9,8 +8,7 @@ const OLD = { name: 'Identity fixture', tagline: 'Zebracorn tagline cut off mid-
 const NEW = { name: 'Identity fixture lab', tagline: 'A corrected tagline that ends where it should' };
 
 async function setRole(app: TestApp, projectId: string, userId: string, role: string) {
-  if (app instanceof MultiplayerApp) app.db.projectMembers.push({ projectId, userId, role: role as never, sponsored: false, createdAt: 1 });
-  else await ownerTestPool()!.query('INSERT INTO project_members(project_id,user_id,role,sponsored,created_at) VALUES($1,$2,$3,false,1)', [projectId, userId, role]);
+  await ownerTestPool()!.query('INSERT INTO project_members(project_id,user_id,role,sponsored,created_at) VALUES($1,$2,$3,false,1)', [projectId, userId, role]);
 }
 async function identity(app: TestApp, slug: string, viewer: string | null): Promise<ProjectIdentitySnapshot> {
   const project = await app.getPublicProject(slug, viewer);
@@ -28,8 +26,7 @@ describe('project name and tagline edits', () => {
     projectId = project.id;
     await setRole(app, projectId, 'admin', 'ADMIN');
     await setRole(app, projectId, 'maintainer', 'MAINTAINER');
-    if (app instanceof MultiplayerApp) app.db.users.find((row) => row.id === 'platform')!.isPlatformAdmin = true;
-    else await ownerTestPool()!.query("UPDATE users SET is_platform_admin=true WHERE id='platform'");
+    await ownerTestPool()!.query("UPDATE users SET is_platform_admin=true WHERE id='platform'");
   });
 
   it('saves the new name and tagline for readers, keeps the slug and stops matching the old tagline', async () => {
@@ -95,8 +92,7 @@ describe('project name and tagline edits', () => {
 
   it('matches a saved legacy value with a line break exactly', async () => {
     const legacy = { name: OLD.name, tagline: 'Old\ntagline' };
-    if (app instanceof MultiplayerApp) app.db.projects.find((row) => row.id === projectId)!.tagline = legacy.tagline;
-    else await ownerTestPool()!.query('UPDATE projects SET tagline=$2 WHERE id=$1', [projectId, legacy.tagline]);
+    await ownerTestPool()!.query('UPDATE projects SET tagline=$2 WHERE id=$1', [projectId, legacy.tagline]);
     await app.updateProjectIdentity('owner', 'identity-fixture', { expected: legacy, content: NEW });
     expect(await identity(app, 'identity-fixture', null)).toEqual(NEW);
   });
@@ -106,8 +102,7 @@ describe('project name and tagline edits', () => {
     await app.createOrganization('outsider', { name: 'Other Org', slug: 'identity-other' });
     // Created by the org admin, then handed to 'owner' so the org admin holds no project membership.
     const hidden = await app.createSeedProject('orgadmin', { ...OLD, slug: 'identity-private', descriptionMarkdown: 'Body', visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL', organizationId: org.id });
-    if (app instanceof MultiplayerApp) app.db.projectMembers = app.db.projectMembers.filter((row) => !(row.projectId === hidden.id && row.userId === 'orgadmin'));
-    else await ownerTestPool()!.query("DELETE FROM project_members WHERE project_id=$1 AND user_id='orgadmin'", [hidden.id]);
+    await ownerTestPool()!.query("DELETE FROM project_members WHERE project_id=$1 AND user_id='orgadmin'", [hidden.id]);
     await setRole(app, hidden.id, 'owner', 'OWNER');
 
     await app.updateProjectIdentity('orgadmin', 'identity-private', { expected: OLD, content: NEW });

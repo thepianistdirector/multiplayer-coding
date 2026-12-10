@@ -1,8 +1,6 @@
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp } from '../src/app.js';
-import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
 import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
 
@@ -55,7 +53,7 @@ describe('ordinary task claim publication state', () => {
     const poll = await app.createProposal('owner', projectId, 'Fixture reviewed poll', 'Saved context');
     const publication = await app.submitTaskPublication('owner', projectId, { proposalId: poll.id, optionKey: 'yes', taskIds: [task.id] });
     Object.assign(app.adapters, { taskPublicationReview: reviewer });
-    if (app instanceof MultiplayerApp) registerTaskPublicationPersistence(app, async () => {});
+    
     await app.reviewTaskPublication('owner', publication.id);
     await expect(app.claimTask('owner', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     await app.openVote('owner', poll.id);
@@ -80,7 +78,7 @@ describe('ordinary task claim publication state', () => {
       dependencies: [{ taskId: second.id, dependsOnTaskIds: [first.id] }],
     });
     Object.assign(app.adapters, { taskPublicationReview: reviewer });
-    if (app instanceof MultiplayerApp) registerTaskPublicationPersistence(app, async () => {});
+    
     await app.reviewTaskPublication('owner', publication.id);
     await app.openVote('owner', poll.id);
     await app.decideProposal('owner', poll.id, true, 'yes');
@@ -88,8 +86,7 @@ describe('ordinary task claim publication state', () => {
     expect(await available()).toEqual([first.id]);
     await expect(app.claimTask('member', second.id)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining(first.id) });
     expect((await app.getScopedTask('claim-publication', second.id, 'owner')).task.claim).toBeNull();
-    if (app instanceof MultiplayerApp) app.db.tasks.find((task) => task.id === first.id)!.status = 'DONE';
-    else await ownerTestPool()!.query("UPDATE tasks SET status = 'DONE' WHERE id = $1", [first.id]);
+    await ownerTestPool()!.query("UPDATE tasks SET status = 'DONE' WHERE id = $1", [first.id]);
     expect(await available()).toEqual([second.id]);
     expect((await app.claimTask('member', second.id)).status).toBe('CLAIMED');
   });
@@ -97,8 +94,7 @@ describe('ordinary task claim publication state', () => {
   it('preserves explicit legacy-unreviewed claim and release without a review', async () => {
     const task = await app.createTask('owner', projectId, fields);
     // Model a pre-publication legacy row, not an ordinary newly created task.
-    if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find((entry) => entry.taskId === task.id)!.state = 'LEGACY_UNREVIEWED';
-    else await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [task.id]);
+    await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [task.id]);
     expect((await app.claimTask('member', task.id)).status).toBe('CLAIMED');
     expect(await app.releaseTaskClaim('member', task.id)).toMatchObject({ status: 'READY', claim: null });
   });

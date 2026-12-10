@@ -120,6 +120,15 @@ describe.runIf(process.env.TEST_PG === '1')('postgres notification triage', () =
     expect((await harness.app.queryInbox('usr_alice')).items).toEqual([]);
     expect((await harness.app.queryInbox('usr_alice', { state: 'ARCHIVED' })).items).toHaveLength(2);
   });
+
+  it('rejects malformed cursors, limits, and oversized archive batches', async () => {
+    const invalid = { code: 'INVALID_INPUT' };
+    await expect(harness.app.queryInbox('usr_alice', { cursor: 'bad' })).rejects.toMatchObject(invalid);
+    await expect(harness.app.queryInbox('usr_alice', { limit: 0 })).rejects.toMatchObject(invalid);
+    await expect(
+      harness.app.archiveNotifications('usr_alice', Array.from({ length: 101 }, (_, index) => `ntf_${index}`)),
+    ).rejects.toMatchObject(invalid);
+  });
 });
 
 // Chat is gone, but its rows and their row-level security stay until the tables are dropped.

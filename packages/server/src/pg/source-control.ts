@@ -205,6 +205,7 @@ async function insertRepositoryConnection(
   const at = now();
   const id = existing?.id ? String(existing.id) : createId('repo');
   const visibility = facts.repository.private ? 'PRIVATE' : 'PUBLIC';
+  // The role can be revoked while GitHub answers, so the guarded save is the check that holds.
   const result = await tx.query(
     `SELECT * FROM public.save_repository_connection_guarded($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`,
     [
@@ -230,7 +231,12 @@ async function insertRepositoryConnection(
       existing?.created_at ? asEpoch(existing.created_at) : at,
       at,
     ],
-  );
+  ).catch((error: unknown) => {
+    if ((error as { code?: unknown }).code === '42501') {
+      throw new DomainError('FORBIDDEN', 'You can no longer connect a repository to this project');
+    }
+    throw error;
+  });
   return connectionRow(result.rows[0] as Record<string, unknown>);
 }
 

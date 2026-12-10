@@ -1,13 +1,7 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { loadDatabase, persistDatabase } from '../src/persist.js';
-import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
 import { PgApp } from '../src/pg/app.js';
 import { withActor } from '../src/pg/client.js';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
-import { MultiplayerApp } from '../src/app.js';
 import type { Project, Task } from '../src/models.js';
 import type { TaskPublication } from '../src/task-publication-types.js';
 import {
@@ -81,7 +75,7 @@ describe('current published project progress', () => {
       kind: 'OPEN_SOURCE',
     });
     await app.joinCommunity('member', project.id);
-    if (!(app instanceof MultiplayerApp)) await ownerTestPool()!.query('ANALYZE manifests');
+    await ownerTestPool()!.query('ANALYZE manifests');
   });
   afterAll(async () => {
     await ownerTestPool()?.end();
@@ -120,28 +114,17 @@ describe('current published project progress', () => {
     return { publication: await app.getTaskPublication(project.slug, plan.id, 'owner'), tasks };
   }
   async function status(id: string, value: TaskStatus) {
-    if (app instanceof MultiplayerApp) app.db.tasks.find((task) => task.id === id)!.status = value;
-    else await ownerTestPool()!.query('UPDATE tasks SET status=$2 WHERE id=$1', [id, value]);
+    await ownerTestPool()!.query('UPDATE tasks SET status=$2 WHERE id=$1', [id, value]);
   }
   async function changeVisibility(visibility: 'PUBLIC' | 'PRIVATE' | 'UNLISTED', draft = false) {
-    if (app instanceof MultiplayerApp) {
-      const row = app.db.projects.find((p) => p.id === project.id)!;
-      row.visibility = visibility;
-      row.status = draft ? 'DRAFT' : 'ACTIVE';
-    } else
-      await ownerTestPool()!.query('UPDATE projects SET visibility=$2,status=$3 WHERE id=$1', [
+    await ownerTestPool()!.query('UPDATE projects SET visibility=$2,status=$3 WHERE id=$1', [
         project.id,
         visibility,
         draft ? 'DRAFT' : 'ACTIVE',
       ]);
   }
   async function rebind(taskId: string, publication: TaskPublication) {
-    if (app instanceof MultiplayerApp) {
-      const entry = app.db.taskPublicationEntries.find((row) => row.taskId === taskId)!;
-      entry.publicationId = publication.id;
-      entry.state = 'PUBLISHED';
-    } else
-      await ownerTestPool()!.query(
+    await ownerTestPool()!.query(
         "UPDATE task_publication_entries SET publication_id=$2,proposal_id=$3,state='PUBLISHED' WHERE task_id=$1",
         [taskId, publication.id, publication.proposalId],
       );
@@ -168,9 +151,7 @@ describe('current published project progress', () => {
       review,
       publishedAt: 1,
     };
-    if (app instanceof MultiplayerApp) app.db.taskPublications.push(copy);
-    else
-      await ownerTestPool()!.query(
+    await ownerTestPool()!.query(
         'INSERT INTO task_publications(id,project_id,proposal_id,option_key,status,request,review,created_by,created_at,published_at) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8,$9,$10)',
         [
           copy.id,
@@ -355,9 +336,7 @@ describe('current published project progress', () => {
       created: false,
     });
     const record =
-      app instanceof MultiplayerApp
-        ? app.db.projectProgressBaselines[0]!
-        : (
+      (
             await ownerTestPool()!.query(
               'SELECT scope,confirmed_by FROM project_progress_baselines WHERE project_id=$1',
               [project.id],
@@ -396,12 +375,7 @@ describe('current published project progress', () => {
       await expect(app.confirmProjectProgressBaseline(actor, project.slug)).rejects.toMatchObject({
         code: 'FORBIDDEN',
       });
-    if (app instanceof MultiplayerApp)
-      app.db.projectMembers.find(
-        (row) => row.projectId === project.id && row.userId === 'member',
-      )!.role = 'MAINTAINER';
-    else
-      await ownerTestPool()!.query(
+    await ownerTestPool()!.query(
         "UPDATE project_members SET role='MAINTAINER' WHERE project_id=$1 AND user_id='member'",
         [project.id],
       );
@@ -412,12 +386,7 @@ describe('current published project progress', () => {
     await expect(app.confirmProjectProgressBaseline('other', project.slug)).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });
-    if (app instanceof MultiplayerApp)
-      app.db.projectMembers.find(
-        (row) => row.projectId === project.id && row.userId === 'member',
-      )!.role = 'ADMIN';
-    else
-      await ownerTestPool()!.query(
+    await ownerTestPool()!.query(
         "UPDATE project_members SET role='ADMIN' WHERE project_id=$1 AND user_id='member'",
         [project.id],
       );
@@ -443,11 +412,7 @@ describe('current published project progress', () => {
         name: 'Progress organization',
         slug: 'progress-org',
       });
-      if (app instanceof MultiplayerApp) {
-        app.db.organizationMembers.push({ organizationId: org.id, userId: 'other', role });
-        app.db.projects.find((row) => row.id === project.id)!.organizationId = org.id;
-      } else {
-        await ownerTestPool()!.query(
+      await ownerTestPool()!.query(
           'INSERT INTO org_members(organization_id,user_id,role) VALUES($1,$2,$3)',
           [org.id, 'other', role],
         );
@@ -455,7 +420,6 @@ describe('current published project progress', () => {
           project.id,
           org.id,
         ]);
-      }
       await createPlan(['DONE']);
       const saved = await app.confirmProjectProgressBaseline('other', project.slug);
       expect(saved.created).toBe(true);
@@ -483,10 +447,7 @@ describe('current published project progress', () => {
       createdBy: 'owner',
       createdAt: 1,
     };
-    if (app instanceof MultiplayerApp)
-      app.db.tasks.find((row) => row.id === task.id)!.supersession = supersession;
-    else
-      await ownerTestPool()!.query('UPDATE tasks SET supersession=$2::jsonb WHERE id=$1', [
+    await ownerTestPool()!.query('UPDATE tasks SET supersession=$2::jsonb WHERE id=$1', [
         task.id,
         JSON.stringify(supersession),
       ]);
@@ -498,39 +459,7 @@ describe('current published project progress', () => {
       code: 'INVALID_STATE',
     });
   });
-  it.skipIf(process.env.TEST_PG === '1')(
-    'does not confirm a failed file save and retains the original baseline after disk reload',
-    async () => {
-      const local = app as MultiplayerApp;
-      await createPlan(['READY']);
-      registerTaskPublicationPersistence(local, async () => {
-        throw Error('Synthetic disk failure');
-      });
-      await expect(app.confirmProjectProgressBaseline('owner', project.slug)).rejects.toThrow(
-        'Synthetic disk failure',
-      );
-      expect((await app.getProjectProgress(project.slug, 'owner')).originalBaseline).toBeNull();
-      const dir = await mkdtemp(path.join(tmpdir(), 'progress-baseline-save-'));
-      try {
-        const file = path.join(dir, 'app.json');
-        registerTaskPublicationPersistence(local, (snapshot, commit) =>
-          persistDatabase(snapshot, file, commit),
-        );
-        const saved = await app.confirmProjectProgressBaseline('owner', project.slug);
-        const restored = new MultiplayerApp(await loadDatabase(file), local.adapters);
-        expect((await restored.getProjectProgress(project.slug, null)).originalBaseline).toEqual(
-          saved.baseline,
-        );
-        expect(await restored.confirmProjectProgressBaseline('owner', project.slug)).toEqual({
-          baseline: saved.baseline,
-          created: false,
-        });
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    },
-  );
-  it.skipIf(process.env.TEST_PG !== '1')(
+  it(
     'enforces direct SQL write denial, private RLS, provenance projection and immutable counts',
     async () => {
       await createPlan(['DONE']);
@@ -577,7 +506,7 @@ describe('current published project progress', () => {
       );
     },
   );
-  it.skipIf(process.env.TEST_PG !== '1').each([
+  it.each([
     {
       scenario: 'private membership deletion before first confirmation',
       privateScope: true,

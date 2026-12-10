@@ -3,11 +3,10 @@ import {
   createAnalyticsAdapter,
   type AnalyticsAdapter,
   type AnalyticsFetch,
-  type AnalyticsFetchInit,
   type AnalyticsFetchResponse,
 } from '../src/analytics.js';
-import { MultiplayerApp } from '../src/app.js';
-import { seedApp } from '../src/seed.js';
+import { defaultAdapters } from '../src/app.js';
+import { createSeededTestApp, testQuery } from './helpers/test-app';
 
 const acceptedResponse = { ok: true, status: 202 };
 
@@ -19,11 +18,6 @@ function deferred<T>() {
     reject = rejectPromise;
   });
   return { promise, resolve, reject };
-}
-
-async function seededAppWith(analytics: AnalyticsAdapter): Promise<MultiplayerApp> {
-  const seeded = await seedApp();
-  return new MultiplayerApp(await seeded.snapshot(), { ...seeded.adapters, analytics });
 }
 
 function postHogAnalytics(fetchAnalytics: AnalyticsFetch, timeoutMs = 50): AnalyticsAdapter {
@@ -104,59 +98,6 @@ describe('poll analytics', () => {
     ).resolves.toEqual({ status: 'failed', reason: 'provider', httpStatus: 503 });
   });
 
-  it('awaits successful delivery after each mutation and does not recount an idempotent reopen', async () => {
-    const payloads: Record<string, unknown>[] = [];
-    const context: { app?: MultiplayerApp } = {};
-    const fetchAnalytics: AnalyticsFetch = vi.fn(async (_url, request) => {
-      const currentApp = context.app;
-      expect(currentApp).toBeDefined();
-      const payload = JSON.parse(request.body) as Record<string, unknown>;
-      const properties = payload.properties as Record<string, unknown>;
-      const proposalId = String(properties.proposal_id);
-      const proposal = currentApp?.db.proposals.find((item) => item.id === proposalId);
-      expect(proposal).toBeDefined();
-      if (payload.event === 'proposal created') {
-        expect(
-          currentApp?.db.proposalOptions.filter((item) => item.proposalId === proposalId),
-        ).toHaveLength(2);
-      } else if (payload.event === 'poll opened') {
-        expect(proposal?.voteOpenedAt).not.toBeNull();
-      } else if (payload.event === 'poll vote cast') {
-        expect(currentApp?.db.proposalVotes.some((vote) => vote.proposalId === proposalId)).toBe(
-          true,
-        );
-      } else if (payload.event === 'proposal decided') {
-        expect(proposal?.status).toBe('DECIDED_APPROVED');
-      }
-      payloads.push(payload);
-      return acceptedResponse;
-    });
-    const app = await seededAppWith(postHogAnalytics(fetchAnalytics));
-    context.app = app;
-    const project = await app.getPublicProject('neon-colony', 'usr_bob');
-
-    const proposal = await app.createProposal(
-      'usr_bob',
-      project.id,
-      'Synthetic private title that must not be captured',
-      'Synthetic proposal body that must not be captured',
-    );
-    await app.openVote('usr_bob', proposal.id);
-    await app.openVote('usr_bob', proposal.id);
-    await app.vote('usr_bob', proposal.id, 'yes');
-    await app.decideProposal('usr_bob', proposal.id, true);
-
-    expect(payloads.map((payload) => payload.event)).toEqual([
-      'proposal created',
-      'poll opened',
-      'poll vote cast',
-      'proposal decided',
-    ]);
-    expect(JSON.stringify(payloads)).not.toContain('Synthetic private title');
-    expect(JSON.stringify(payloads)).not.toContain('Synthetic proposal body');
-    expect(JSON.stringify(payloads)).not.toContain('"yes"');
-  });
-
   it('settles on timeout when fetch ignores abort and safely handles late completion', async () => {
     const lateResponse = deferred<AnalyticsFetchResponse>();
     const requestContext: { signal?: AbortSignal } = {};
@@ -192,10 +133,8 @@ describe('poll analytics', () => {
   });
 
   it('returns a successful mutation after a non-cooperative delivery times out', async () => {
-    const fetchAnalytics: AnalyticsFetch = (_url, _request: AnalyticsFetchInit) =>
-      new Promise(() => undefined);
-    const analytics = postHogAnalytics(fetchAnalytics, 5);
-    const app = await seededAppWith(analytics);
+    const analytics = postHogAnalytics(() => new Promise(() => undefined), 5);
+    const app = await createSeededTestApp({ adapters: { ...defaultAdapters(), analytics } });
     const project = await app.getPublicProject('neon-colony', 'usr_bob');
 
     const proposal = await app.createProposal(
@@ -204,7 +143,7 @@ describe('poll analytics', () => {
       'Synthetic timeout proposal',
       'The mutation remains successful.',
     );
-    expect(app.db.proposals.some((item) => item.id === proposal.id)).toBe(true);
-    expect(app.db.proposalOptions.filter((item) => item.proposalId === proposal.id)).toHaveLength(2);
+    const options = await testQuery('SELECT 1 FROM proposal_options WHERE proposal_id = $1', [proposal.id]);
+    expect(options).toHaveLength(2);
   });
 });

@@ -32,9 +32,7 @@ pnpm --filter @multiplayer/web test
 pnpm --filter @multiplayer/web build
 ```
 
-`test:integration` runs the server on the file backend. The Postgres suite truncates tables, so give it a throwaway database: see [local development](docs/operations/local-development.md#postgres).
-
-The web tests need PostgreSQL. By default they use `postgres://postgres:postgres@localhost:5432/tanduna_web`; set `TEST_PG_URL` to point elsewhere. Each worker creates its own database from that name and empties it.
+The server and web tests need PostgreSQL and empty its tables. The server tests use `postgres://postgres:postgres@localhost:5432/tanduna_test`; each web worker creates its own database from `postgres://postgres:postgres@localhost:5432/tanduna_web`. Set `TEST_PG_URL` to point elsewhere. See [local development](docs/operations/local-development.md#postgres).
 
 Builds and tests run on a remote box or in CI, not on the owner's Mac.
 
