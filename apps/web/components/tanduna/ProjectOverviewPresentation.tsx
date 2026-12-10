@@ -214,6 +214,8 @@ export function ProjectOverviewPresentation({
                 </dd>
                 <dt>License</dt>
                 <dd>{licenseLabel(project.licenseSpdx)}</dd>
+                <dt>Page</dt>
+                <dd><Link href={publicHref} className="td-link">{isPublic ? 'Public page' : 'About this project'}</Link></dd>
                 {isPublic ? (
                   <>
                     <dt>Repository</dt>
