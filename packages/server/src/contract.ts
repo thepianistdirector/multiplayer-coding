@@ -310,6 +310,8 @@ export interface AppContract {
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
   withdrawTaskPublication(actorId: string, projectSlug: string, input: WithdrawTaskPublicationInput): Promise<TaskPublication>;
   createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
+  /** Draft to open, with no poll or review. Requires task.create. */
+  publishQuest(userId: string, taskId: string): Promise<Task>;
   /** expectedModelRequirement, when given, must equal the saved model instructions at write time (CONFLICT otherwise). */
   setTaskPlanningRequirements(actorId: string, taskId: string, requirements: TaskPlanningRequirements | null, expectedRevision: number, expectedModelRequirement?: TaskModelRequirement | null): Promise<Task>;
   getTaskPlanningRequirements(actorId: string, taskId: string): Promise<{ task: Task; completeness: TaskPlanningCompleteness }>;

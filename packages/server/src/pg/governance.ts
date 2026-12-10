@@ -542,6 +542,28 @@ export async function createTask(
   });
 }
 
+/** Puts a draft quest on the board in one step. Asking again for a published quest changes nothing. */
+export async function publishQuest(ctx: PgContext, userId: string, taskId: string): Promise<Task> {
+  return withActor(ctx.pool, userId, async (tx) => {
+    const initial = mapTask(await loadTaskRow(tx, taskId));
+    await requireCapPg(tx, userId, initial.projectId, 'task.create');
+    const task = await lockTask(tx, taskId);
+    requireNotSuperseded(task);
+    const entry = await tx.query<{ state: string }>(
+      'SELECT state FROM task_publication_entries WHERE task_id = $1 FOR UPDATE',
+      [taskId],
+    );
+    const state = entry.rows[0]?.state;
+    if (state === 'SUBMITTED') {
+      throw new DomainError('INVALID_STATE', 'This quest is in a plan under review. Withdraw the plan, then publish.');
+    }
+    if (state === 'DRAFT') {
+      await tx.query("UPDATE task_publication_entries SET state = 'PUBLISHED' WHERE task_id = $1", [taskId]);
+    }
+    return task;
+  });
+}
+
 export async function updateTask(
   ctx: PgContext,
   userId: string,

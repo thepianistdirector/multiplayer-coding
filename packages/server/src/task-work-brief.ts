@@ -157,7 +157,9 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '### Publication',
     '',
     publication?.state === 'PUBLISHED'
-      ? 'Published after a textual task-plan review and approval of the linked poll option. This does not verify implementation or completed checks.'
+      ? publication.publicationId === null
+        ? 'Published by a maintainer.'
+        : 'Published after a textual task-plan review and approval of the linked poll option. This does not verify implementation or completed checks.'
       : publication?.state === 'LEGACY_UNREVIEWED'
         ? 'Legacy task — no Tanduna prepublication review is recorded.'
         : `Maintainer draft — ${reviewLabel}. Not published to collaborators.`,
