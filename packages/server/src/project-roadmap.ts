@@ -41,13 +41,6 @@ export interface UpdateProjectRoadmapInput {
   roadmap: ProjectRoadmap | null;
 }
 
-export interface ProjectRoadmapRecord {
-  projectId: string;
-  roadmap: ProjectRoadmap;
-  updatedBy: string | null;
-  updatedAt: number;
-}
-
 export const PROJECT_ROADMAP_LIMITS = {
   vision: 1200,
   horizons: 4,

@@ -1,5 +1,5 @@
-import { DomainError, transitionTask } from '@multiplayer/domain';
-import { TASK_EFFORT_LEVELS, type Task, type TaskModelRequirement } from './models.js';
+import { DomainError } from '@multiplayer/domain';
+import { TASK_EFFORT_LEVELS, type TaskModelRequirement } from './models.js';
 
 /** Maintainer visibility of a draft does not open it for claiming. */
 export function requireClaimablePublicationState(state: string | undefined): void {
@@ -62,17 +62,6 @@ export function normalizeTaskModelRequirement(value: unknown): TaskModelRequirem
   };
 }
 
-export function applyTaskClaim(task: Task, userId: string, note: unknown, claimedAt: number): Task {
-  if (task.status === 'CLAIMED' && task.claim?.userId === userId) return task;
-  if (task.claim || (task.status !== 'BACKLOG' && task.status !== 'READY')) {
-    throw new DomainError('INVALID_STATE', 'Task cannot be claimed in its current state');
-  }
-  const claim = { userId, claimedAt, note: normalizeTaskNote(note), previousStatus: task.status };
-  task.status = transitionTask(task.status, 'CLAIMED');
-  task.claim = claim;
-  return task;
-}
-
 export function requireCurrentTaskModelRequirement(
   current: TaskModelRequirement | null,
   expected: TaskModelRequirement | null | undefined,
@@ -81,13 +70,4 @@ export function requireCurrentTaskModelRequirement(
   if (JSON.stringify(normalizeTaskModelRequirement(current)) !== JSON.stringify(normalizeTaskModelRequirement(expected))) {
     throw new DomainError('CONFLICT', 'Model instructions changed. Reload the task and try again.');
   }
-}
-
-export function applyTaskClaimRelease(task: Task): Task {
-  if (task.status !== 'CLAIMED' || !task.claim) {
-    throw new DomainError('INVALID_STATE', 'Task is not claimed');
-  }
-  task.status = transitionTask(task.status, task.claim.previousStatus);
-  task.claim = null;
-  return task;
 }

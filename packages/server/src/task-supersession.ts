@@ -1,4 +1,4 @@
-import { canonicalize, DomainError } from '@multiplayer/domain';
+import { DomainError } from '@multiplayer/domain';
 import type { Task, TaskModelRequirement } from './models.js';
 import { TASK_EFFORT_LEVELS } from './models.js';
 
@@ -44,7 +44,6 @@ export interface SupersedeLegacyTaskInput {
   replacementPublicationId: string;
   reason: string;
 }
-export const TASK_SUPERSESSION_LIMITS = { reasonCodepoints: 2000, idCodepoints: 160 } as const;
 function object(value: unknown, keys: string[]): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== keys.length || keys.some(key => !Object.hasOwn(value, key))) throw new DomainError('INVALID_INPUT', 'Invalid task supersession fields');
   return value as Record<string, unknown>;
@@ -76,12 +75,4 @@ export function parseCloseQuestInput(value: unknown): CloseQuestInput {
 }
 export function requireNotSuperseded(task: Pick<Task, 'supersession'>): void {
   if (task.supersession) throw new DomainError('INVALID_STATE', 'Superseded task instructions are preserved. Create a new task instead.');
-}
-function requireExpected(task: Task, expected: SupersedeLegacyTaskInput['expected']): void {
-  const originalStatus = task.supersession?.previousStatus ?? task.status;
-  if (task.revisionId !== expected.revisionId || task.revisionHash !== expected.revisionHash || originalStatus !== expected.status || canonicalize(task.modelRequirement) !== canonicalize(expected.modelRequirement)) throw new DomainError('CONFLICT', 'Task changed. Reload its saved revision and model instructions.');
-}
-export function requireSupersessionExpected(task: Task, input: SupersedeLegacyTaskInput): void {
-  requireExpected(task, input.expected);
-  if (task.supersession && (task.supersession.kind === 'closed' || task.supersession.replacementPublicationId !== input.replacementPublicationId || task.supersession.reason !== input.reason)) throw new DomainError('CONFLICT', 'Task already has a different supersession record.');
 }

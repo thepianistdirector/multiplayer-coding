@@ -6,18 +6,6 @@ import type { Proposal, ProposalOption, Task } from './models.js';
 import { hasProviderPassedTaskPublicationReview, type TaskPublicationReviewState, type TaskPublicationSnapshot, type TaskPublicationSnapshotV1 } from './task-publication-review.js';
 import type { SubmitTaskPublicationInput, TaskPublication, TaskPublicationEntry, TaskPublicationReviewRecovery, TaskPublicationSummary } from './task-publication-types.js';
 
-/** Called only by legacy hydration, never by an ordinary new-task read. */
-export function legacyTaskPublicationEntries(
-  tasks: readonly Pick<Task, 'id' | 'projectId'>[],
-): TaskPublicationEntry[] {
-  return tasks.map((task) => ({
-    taskId: task.id,
-    projectId: task.projectId,
-    state: 'LEGACY_UNREVIEWED',
-    publicationId: null,
-  }));
-}
-
 /** A verdict the submitting maintainer's agent recorded is final for this frozen content; no other review replaces it. */
 export function hasFinalSelfReview(publication: TaskPublication): boolean {
   const review = publication.review;

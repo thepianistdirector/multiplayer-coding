@@ -1,6 +1,6 @@
 import { DomainError } from '@multiplayer/domain';
 import type { Notification, NotificationCategory } from './models.js';
-import type { InboxNotification, InboxPage, InboxQuery, InboxStateFilter } from './query-types.js';
+import type { InboxQuery, InboxStateFilter } from './query-types.js';
 
 export const NOTIFICATION_CATEGORIES = [
   'GENERAL',
@@ -82,46 +82,6 @@ export function compareNotificationsNewestFirst(
   right: Pick<Notification, 'createdAt' | 'id'>,
 ): number {
   return right.createdAt - left.createdAt || right.id.localeCompare(left.id);
-}
-
-export function isAfterInboxCursor(
-  item: Pick<Notification, 'createdAt' | 'id'>,
-  cursor: DecodedInboxCursor,
-): boolean {
-  return item.createdAt < cursor.createdAt || (item.createdAt === cursor.createdAt && item.id.localeCompare(cursor.id) < 0);
-}
-
-export function actionableNotification(notification: Notification): InboxNotification {
-  return {
-    ...notification,
-    category: notification.category ?? null,
-    targetUrl: notification.targetUrl ?? null,
-    readAt: notification.readAt ?? null,
-    archivedAt: notification.archivedAt ?? null,
-  };
-}
-
-export function notificationMatchesInboxState(notification: Notification, state: InboxStateFilter): boolean {
-  if (state === 'ARCHIVED') return notification.archivedAt != null;
-  if (notification.archivedAt != null) return false;
-  if (state === 'READ') return notification.read;
-  if (state === 'UNREAD') return !notification.read;
-  return true;
-}
-
-export function pageNotifications(notifications: readonly Notification[], query: InboxQuery = {}): InboxPage {
-  const normalized = normalizeInboxQuery(query);
-  const matching = notifications
-    .filter((notification) => notificationMatchesInboxState(notification, normalized.state))
-    .filter((notification) => normalized.category === null || notification.category === normalized.category)
-    .filter((notification) => normalized.cursor === null || isAfterInboxCursor(notification, normalized.cursor))
-    .sort(compareNotificationsNewestFirst);
-  const hasMore = matching.length > normalized.limit;
-  const items = matching.slice(0, normalized.limit).map(actionableNotification);
-  return {
-    items,
-    nextCursor: hasMore && items.length > 0 ? encodeInboxCursor(items[items.length - 1]!) : null,
-  };
 }
 
 export function normalizeNotificationIds(notificationIds: readonly string[]): string[] {

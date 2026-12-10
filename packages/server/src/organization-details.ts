@@ -1,6 +1,5 @@
 import { DomainError } from '@multiplayer/domain';
 import { isDeepStrictEqual } from 'node:util';
-import type { Organization } from './models.js';
 
 export interface OrganizationDetailsPatch {
   name?: string;
@@ -89,22 +88,4 @@ export function parseExpectedOrganizationFields(
   if (!isDeepStrictEqual(Object.keys(patch).sort(), Object.keys(result).sort()))
     invalid('Expected organization fields must match the submitted fields');
   return result;
-}
-export function requireExpectedOrganizationFields(
-  current: Organization,
-  expected: OrganizationDetailsPatch | undefined,
-): void {
-  if (expected === undefined) return;
-  const selected = Object.fromEntries(
-    Object.keys(expected).map((key) => [key, current[key as keyof OrganizationDetailsPatch]]),
-  );
-  if (!isDeepStrictEqual(parseExpectedOrganizationFields(expected, selected), expected))
-    throw new DomainError(
-      'CONFLICT',
-      'Organization details changed. Reload before retrying these fields.',
-    );
-}
-/** Defaults old file records without modifying their stored identity or authored name. */
-export function organizationDetails(org: Organization): Organization {
-  return { ...org, description: org.description ?? '', websiteUrl: org.websiteUrl ?? null };
 }

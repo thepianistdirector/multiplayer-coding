@@ -1,4 +1,3 @@
-import { type ProjectPricingPhase, type EffectiveEntitlements } from '@multiplayer/domain';
 import { type Project } from './models.js';
 
 export interface CreateProjectFields {
@@ -11,9 +10,4 @@ export interface CreateProjectFields {
   licenseSpdx?: string | null;
   organizationId?: string | null;
   category?: string;
-}
-
-export interface PreparedFileProjectCreation {
-  entitlements: EffectiveEntitlements | null;
-  phase: ProjectPricingPhase;
 }

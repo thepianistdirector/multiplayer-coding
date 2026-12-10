@@ -33,12 +33,6 @@ export interface StagedProjectMedia extends ProjectMedia {
   uploadKey: string;
 }
 
-export interface ProjectMediaRecord extends ProjectMedia {
-  ownerUserId: string;
-  uploadKey: string;
-  bytesBase64: string;
-}
-
 export interface ProjectMediaSelection {
   id: string;
   altText: string;

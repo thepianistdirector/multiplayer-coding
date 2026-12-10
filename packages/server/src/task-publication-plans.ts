@@ -1,5 +1,4 @@
-import { waveDates } from './wave-dates.js';
-import { emptyPublicationProgress, emptyTaskProgress, type TaskProgressCounts, type PublicationProgress, type CurrentPublishedTaskState } from './project-progress.js';
+import { type TaskProgressCounts, type CurrentPublishedTaskState } from './project-progress.js';
 import type { TaskPublication } from './task-publication-types.js';
 
 export interface PublishedTaskPlanRequest {
@@ -40,9 +39,6 @@ export function decodePlanCursor(
   } catch {
     return null;
   }
-}
-export function comparePublishedPlan(a: PublishedPlanCursor, b: PublishedPlanCursor): number {
-  return b.publishedAt - a.publishedAt || Buffer.compare(Buffer.from(b.id), Buffer.from(a.id));
 }
 export function publishedPlanPage(
   projectId: string,
@@ -173,25 +169,6 @@ export function publishedTaskNavigation(
           }),
         ).toString('base64url')
       : null,
-  };
-}
-export function publicationHeader(publication: TaskPublication, progress: PublicationProgress = emptyPublicationProgress()): PublishedTaskPlanHeader {
-  const snapshot = publication.request.snapshot;
-  return {
-    id: publication.id,
-    projectId: publication.projectId,
-    proposalId: publication.proposalId,
-    optionKey: publication.optionKey,
-    publishedAt: publication.publishedAt!,
-    title: snapshot.approval.title,
-    schemaVersion: snapshot.schemaVersion,
-    taskCount: snapshot.tasks.length,
-    progress: progress.progress,
-    unassignedProgress: progress.unassignedProgress,
-    waves:
-      snapshot.schemaVersion === 1
-        ? []
-        : snapshot.waves.map((wave) => ({ id: wave.id, name: wave.name, ...waveDates(wave), progress: progress.waves.get(wave.id) ?? emptyTaskProgress() })),
   };
 }
 /** Keep IDs deduplicated; an absent historical reference deliberately stays absent. */

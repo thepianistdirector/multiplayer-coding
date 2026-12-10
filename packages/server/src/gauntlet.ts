@@ -43,14 +43,6 @@ import type { ProjectRepositoryConnection } from './models.js';
 
 export type GauntletPublishState = 'NONE' | 'PENDING' | 'PUBLISHED' | 'FAILED';
 
-export interface QuestGauntletSettingsRecord {
-  taskId: string;
-  projectId: string;
-  settings: GauntletSettings;
-  updatedBy: string;
-  updatedAt: number;
-}
-
 export interface GauntletPullRecord {
   id: string;
   provider: 'github';
@@ -834,16 +826,4 @@ export async function reconcileGauntlet(store: GauntletStore, gate: PullRequestG
     if (outcome) outcomes.push(outcome);
   }
   return outcomes;
-}
-
-export function isUnfinishedPull(record: GauntletPullRecord): boolean {
-  // An unanswered request counts even on a row last seen closed: it may be the reopen.
-  if (record.evaluatedSeq < record.requestSeq) return true;
-  if (record.pullState !== 'open') return false;
-  return (
-    record.evaluatedAt === null ||
-    record.publishState === 'PENDING' ||
-    record.publishState === 'FAILED' ||
-    (record.rerunSeq ?? null) !== null
-  );
 }

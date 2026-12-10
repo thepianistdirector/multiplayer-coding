@@ -95,22 +95,6 @@ export function decodeTaskCursor(
     return null;
   }
 }
-export function taskIsClosed(status: string): boolean {
-  return status === 'DONE' || status === 'CANCELLED';
-}
-export function taskIsUnderway(status: string): boolean {
-  return ['CLAIMED', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW'].includes(status);
-}
-export function taskInView(status: string, view: TaskListView): boolean {
-  return view === 'all' || taskIsClosed(status) === (view === 'closed');
-}
-/** Byte ordering matches the database's C collation, including tied creation timestamps. */
-export function compareTaskKeys(
-  a: Pick<Task, 'createdAt' | 'id'>,
-  b: Pick<Task, 'createdAt' | 'id'>,
-): number {
-  return a.createdAt - b.createdAt || Buffer.compare(Buffer.from(a.id), Buffer.from(b.id));
-}
 export function taskPageNavigation(
   projectId: string,
   filters: TaskPageFilters,
