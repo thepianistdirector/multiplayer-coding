@@ -190,8 +190,8 @@ export function parseInboxSearchParams(params: Record<string, SearchParamValue>)
 
   const rawCategory = firstValue(params.category)?.trim() ?? '';
   if (rawCategory.length > 0) {
-    const upper = rawCategory.toUpperCase();
-    if (isInboxCategory(upper)) category = upper;
+    const filter = INBOX_FILTERS.find((item) => item === rawCategory.toUpperCase());
+    if (filter) category = filter;
     else problems.push(`“${shorten(rawCategory)}” is not a notification category, so this shows every category.`);
   }
 
