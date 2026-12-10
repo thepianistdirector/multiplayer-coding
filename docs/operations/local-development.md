@@ -21,7 +21,17 @@ export NEXT_PUBLIC_APP_URL=http://localhost:3000
 export AUTH_GITHUB_MODE=mock AUTH_EMAIL_MODE=mock GITHUB_MODE=mock
 export GITHUB_CONNECTION_MODE=disabled STORAGE_MODE=local
 export ANALYTICS_MODE=disabled
+```
+
+On a new database, load the demo data once (running it again fails, because the accounts already exist):
+
+```sh
 pnpm seed
+```
+
+Then start the app:
+
+```sh
 pnpm --filter @multiplayer/web dev
 ```
 
