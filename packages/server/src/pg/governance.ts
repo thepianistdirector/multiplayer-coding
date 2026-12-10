@@ -2,7 +2,7 @@ import { requireNotSuperseded } from '../task-supersession.js';
 import { approvedOptionForDecision, decidedStatus } from '../proposal-decision.js';
 import * as taskPublications from './task-publications.js';
 import { getProjectRepositoryConnection } from './source-control.js';
-import { capabilitiesForProjectRole, DomainError, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, normalizePollPolicy, normalizeProposalAnalysisUpdate, normalizeProposalPoll, snapshotPollVoters, transitionProposal, AUTHOR_TYPES, PLEDGE_STATUSES, PROPOSAL_STATUSES, TASK_STATUSES, type AuthorType, type PledgeStatus, type PollAdvisoryInput, type PollMode, type PollVoterSnapshot, type PollWeightPolicyInput, type ProposalAnalysisUpdateInput, type ProposalPollInput, type ProposalStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
+import { capabilitiesForProjectRole, DomainError, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, normalizePollPolicy, normalizeProposalAnalysisUpdate, normalizeProposalPoll, snapshotPollVoters, transitionProposal, PLEDGE_STATUSES, PROPOSAL_STATUSES, TASK_STATUSES, type PledgeStatus, type PollAdvisoryInput, type PollMode, type PollVoterSnapshot, type PollWeightPolicyInput, type ProposalAnalysisUpdateInput, type ProposalPollInput, type ProposalStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
 import { createId, now } from '../ids.js';
 import { capturePollAnalytics } from '../analytics.js';
 import type { Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
@@ -50,11 +50,6 @@ function asPledgeStatus(value: string): PledgeStatus {
 function asPollMode(value: string): PollMode {
   if (value === 'LEGACY_EQUAL' || value === 'SNAPSHOT_WEIGHTED') return value;
   throw new DomainError('INVALID_STATE', 'Invalid poll mode');
-}
-
-function asAuthorType(value: string): AuthorType {
-  if ((AUTHOR_TYPES as readonly string[]).includes(value)) return value as AuthorType;
-  throw new DomainError('INVALID_STATE', 'Invalid author type');
 }
 
 function asNetworkPolicy(value: unknown): TaskRevisionFields['networkPolicy'] {
