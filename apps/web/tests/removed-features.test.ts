@@ -5,8 +5,8 @@ import { expect, it } from 'vitest';
 
 const webRoot = fileURLToPath(new URL('..', import.meta.url));
 
-// Runners, capacity pledges, releases, the credit treasury and build jams were deleted (#203).
-const PROMISE = /fuel soon|fuel line|crowdfunding|capacity pledg|pledging agent capacity|paired (runner|program)|ship a release|every release shows|lend a capped key|partner credits|back a project with inference|build jam|community jam|jam sponsor/i;
+// Runners, capacity pledges, releases, the credit treasury, build jams, paid plans and checkout were deleted (#203).
+const PROMISE = /fuel soon|fuel line|crowdfunding|capacity pledg|pledging agent capacity|paired (runner|program)|ship a release|every release shows|lend a capped key|partner credits|back a project with inference|build jam|community jam|jam sponsor|pricing page|href="\/pricing"|creator plans?|lemon ?squeezy/i;
 
 it('promises nothing that was removed', () => {
   const hits = ['app', 'components', 'lib'].flatMap((dir) =>
