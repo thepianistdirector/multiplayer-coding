@@ -17,6 +17,11 @@ CREATE POLICY gauntlet_project_rules_update ON public.gauntlet_project_rules FOR
   WITH CHECK (public.can_manage_task_publication(project_id) AND updated_by = public.current_app_user());
 GRANT SELECT, INSERT, UPDATE ON public.gauntlet_project_rules TO app_user;
 
+-- Why a pull request is followed: true while only this rule brought it in, so that turning the rule off can
+-- forget it. Every row from before this migration named a quest.
+ALTER TABLE public.gauntlet_pulls ADD COLUMN by_rule boolean NOT NULL DEFAULT false;
+GRANT DELETE ON public.gauntlet_pulls TO app_service;
+
 -- For the webhook: which of these projects asks this GitHub author for a quest. Only a public project can,
 -- because an outsider has to be able to read its quests. Its own reviewers are never asked.
 CREATE FUNCTION public.gauntlet_quest_required(p_project_ids text[], p_author_provider_user_id text) RETURNS jsonb

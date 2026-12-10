@@ -1294,6 +1294,8 @@ export const gauntletPulls = pgTable(
       .notNull()
       .references(() => repositories.id, { onDelete: 'cascade' }),
     taskId: text('task_id').references(() => tasks.id, { onDelete: 'set null' }),
+    /** Migration 0081: only the project's quest rule brought this pull request in. */
+    byRule: boolean('by_rule').notNull().default(false),
     linkedTaskIds: text('linked_task_ids')
       .array()
       .notNull()
