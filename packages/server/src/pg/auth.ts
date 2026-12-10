@@ -850,7 +850,7 @@ export async function completeClerkSignIn(
     refreshToken: issued.refreshToken,
     user: resolved.user,
     isNewUser: resolved.isNewUser,
-    redirectTo: resolved.user.usernameClaimedAt == null ? '/auth/onboarding' : '/app',
+    redirectTo: resolved.user.usernameClaimedAt == null ? '/auth/onboarding' : '/me',
   };
 }
 

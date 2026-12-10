@@ -34,9 +34,9 @@ const PITCH: Destination[] = [
 function destinations(viewer: Viewer): Destination[] {
   if (!viewer) return [QUESTS, PROJECTS, ...PITCH, DOCS];
   return [
-    { href: '/app', label: 'Home', icon: 'home', exact: true },
-    { href: '/app/review', label: 'Review', icon: 'pull' },
-    { href: '/app/inbox', label: 'Inbox', icon: 'inbox' },
+    { href: '/me', label: 'Home', icon: 'home', exact: true },
+    { href: '/review', label: 'Review', icon: 'pull' },
+    { href: '/me/inbox', label: 'Inbox', icon: 'inbox' },
     QUESTS,
     PROJECTS,
     DOCS,
@@ -46,7 +46,7 @@ function destinations(viewer: Viewer): Destination[] {
 /** The same destinations in the small-screen menu, plus what the bar has no room for there. */
 function MenuLinks({ viewer }: { viewer: Viewer }) {
   const rest: Destination[] = viewer
-    ? [{ href: '/app/projects/new', label: 'New project', icon: 'plus' }, ...PITCH]
+    ? [{ href: '/new', label: 'New project', icon: 'plus' }, ...PITCH]
     : [
         { href: '/auth/sign-in', label: 'Sign in', icon: 'arrow-right' },
         { href: '/auth/sign-up', label: 'Create account', icon: 'plus' },
@@ -91,7 +91,7 @@ function TopBar({ viewer }: { viewer: Viewer }) {
               >
                 @{viewer.username}
               </Link>
-              <Link href="/app/projects/new" className="td-btn td-btn-hero td-sitenav-btn">
+              <Link href="/new" className="td-btn td-btn-hero td-sitenav-btn">
                 New project
               </Link>
             </>
@@ -187,7 +187,7 @@ export function SiteFooter({ viewer }: { viewer: Viewer }) {
           <div className="td-footer-group">
             <p className="td-footer-head">Account</p>
             {viewer ? (
-              <Link href="/app">Home</Link>
+              <Link href="/me">Home</Link>
             ) : (
               <>
                 <Link href="/auth/sign-in">Sign in</Link>

@@ -9,9 +9,9 @@
  * answer honestly.
  *
  * - POST sign-in    JSON {email, password}, local mode only
- *                   -> 200 {status:'signed_in', user, redirectTo:'/auth/onboarding'|'/app'};
+ *                   -> 200 {status:'signed_in', user, redirectTo:'/auth/onboarding'|'/me'};
  *                      the server sets the session cookie. A plain form POST answers 303.
- * - POST onboarding JSON {username} -> 200 {status:'ready', user, redirectTo:'/app'}.
+ * - POST onboarding JSON {username} -> 200 {status:'ready', user, redirectTo:'/me'}.
  */
 
 export const AUTH_ENDPOINTS = {
@@ -20,7 +20,7 @@ export const AUTH_ENDPOINTS = {
 } as const;
 
 /** Where a person lands when the server answers success without naming a path. */
-export const DEFAULT_AFTER_AUTH = '/app';
+export const DEFAULT_AFTER_AUTH = '/me';
 
 export type AuthMode = 'local' | 'clerk';
 

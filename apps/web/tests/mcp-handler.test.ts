@@ -195,12 +195,12 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     const call = (method: string, params: object) => POST(request({ jsonrpc: '2.0', id: 'choices', method, params }));
     const body = await responseBody(await call('tools/call', { name: 'tanduna.me.get', arguments: {} })) as { result: { structuredContent: { repositoryCandidates: unknown; projectCreationUrl: string } } };
     expect(body.result.structuredContent.repositoryCandidates).toEqual([{ id: 'choice', fullName: 'owner/repo', visibility: 'PRIVATE', installationAccount: 'owner', expiresAt: 123 }]);
-    expect(body.result.structuredContent.projectCreationUrl).toBe('/app/projects/new');
+    expect(body.result.structuredContent.projectCreationUrl).toBe('/new');
     expect(listGitHubRepositoryCandidates).toHaveBeenCalledExactlyOnceWith(actor.id);
     expect(saveApp).not.toHaveBeenCalled();
     const listed = await responseBody(await call('tools/list', {})) as { result: { tools: Array<{ name: string; description: string }> } };
     expect(listed.result.tools.find((tool) => tool.name === 'tanduna.projects.create')?.description)
-      .toContain('when that list is empty, the person authorizes a repository at /app/projects/new');
+      .toContain('when that list is empty, the person authorizes a repository at /new');
   });
 
   it('awaits project creation, passes explicit null license metadata, then saves', async () => {

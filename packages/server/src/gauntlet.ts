@@ -431,7 +431,7 @@ export function gauntletFix(
     case 'no_claim':
       return `Claim the quest on ${questPage}, then push again.`;
     case 'claimer_not_linked':
-      return `The claim holder links the GitHub account that opened this pull request in ${page('/app/settings/profile', 'Profile settings')}, then pushes again; or opens a new pull request from the account they link.`;
+      return `The claim holder links the GitHub account that opened this pull request in ${page('/me/settings', 'Profile settings')}, then pushes again; or opens a new pull request from the account they link.`;
     case 'claimed_by_other':
       return "Open the pull request from the claim holder's linked GitHub account, or ask the claim holder to release the claim so you can claim the quest yourself.";
     case 'fence_uncountable':

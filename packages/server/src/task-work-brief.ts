@@ -138,7 +138,7 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     'Claim the quest first (`tanduna.quests.claim`, or Claim on its page). The Tanduna Gauntlet then bounces a pull request that:',
     '',
     `- does not name this quest: push branch \`${questBranch(task.id)}\` (a suffix such as \`${questBranch(task.id)}-short-name\` is fine) or add the line \`Quest: ${task.id}\` to the description;`,
-    '- is not opened by the GitHub account linked on Tanduna to the person holding the claim (link it at `/app/settings/profile`);',
+    '- is not opened by the GitHub account linked on Tanduna to the person holding the claim (link it at `/me/settings`);',
     '- changes any path outside the allowed work paths, or any excluded path;',
     "- fails the repository's own CI.",
     '',

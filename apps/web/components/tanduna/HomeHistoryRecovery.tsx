@@ -7,7 +7,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 export function shouldReloadHomeHistory(previousHref: string, nextHref: string): boolean {
   const previous = new URL(previousHref);
   const next = new URL(nextHref);
-  if (next.pathname !== '/app') return false;
+  if (next.pathname !== '/me') return false;
   const fragmentOnly = previous.origin === next.origin &&
     previous.pathname === next.pathname && previous.search === next.search &&
     previous.hash !== next.hash;
@@ -16,7 +16,7 @@ export function shouldReloadHomeHistory(previousHref: string, nextHref: string):
 
 /**
  * Next 15.5.23 can apply an Explore patch after a rapid history return to Home,
- * leaving Explore under /app. A document reload on this history destination
+ * leaving Explore under Home’s address. A document reload on this history destination
  * avoids that stale client-tree restoration.
  * Ordinary Link navigation and every other route keep their normal behavior.
  */

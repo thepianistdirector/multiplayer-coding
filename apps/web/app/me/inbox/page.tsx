@@ -119,7 +119,7 @@ export default async function InboxPage({
 
   return (
     <AppFrame viewer={viewer}>
-      <Bar crumbs={[{ label: 'Home', href: '/app' }, { label: 'Inbox' }]} meta={viewLabel(query)} />
+      <Bar crumbs={[{ label: 'Home', href: '/me' }, { label: 'Inbox' }]} meta={viewLabel(query)} />
       <main className="td-content td-content-wide">
         <ContentTitle title="Inbox" />
 

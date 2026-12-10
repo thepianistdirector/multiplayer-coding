@@ -2,7 +2,7 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createSeededTestApp, testQuery } from '../../../packages/server/tests/helpers/test-app';
-import ReviewPage from '../app/app/review/page';
+import ReviewPage from '../app/review/page';
 
 const mock = vi.hoisted(() => ({ app: vi.fn(), actor: vi.fn() }));
 vi.mock('../lib/app-instance', () => ({ getApp: mock.app }));
@@ -10,7 +10,7 @@ vi.mock('../lib/actor', () => ({ currentActor: mock.actor }));
 vi.mock('next/navigation', async (original) => ({
   ...(await original<typeof import('next/navigation')>()),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
-  usePathname: () => '/app/review',
+  usePathname: () => '/review',
 }));
 
 beforeAll(() => vi.stubGlobal('React', React));
@@ -55,7 +55,7 @@ describe('review page', () => {
     expect(shown).toContain('@omar');
     expect(shown).toContain('40 of 600 lines');
     expect(shown).toContain('waiting 3 hours');
-    expect(shown).toContain('href="/app/review"');
+    expect(shown).toContain('href="/review"');
 
     const outsider = await page('usr_observer');
     expect(outsider).toContain('Nothing waits for review.');

@@ -146,7 +146,7 @@ function FirstSeat({ signedIn }: { signedIn: boolean }) {
         <p className={styles.emptyTitle}>This spot is for the first public roadmap.</p>
         <p className={styles.cardText}>Connect a public GitHub repository you own or administer, write a few quests, and contributors’ agents can start on them.</p>
         <div className={styles.actions}>
-          <Link href={signedIn ? '/app/projects/new' : '/start'} className={`${styles.btn} ${styles.btnInk}`}>
+          <Link href={signedIn ? '/new' : '/start'} className={`${styles.btn} ${styles.btnInk}`}>
             {signedIn ? 'New project' : 'Publish your roadmap'}
           </Link>
           <Link href="/projects" className={`${styles.btn} ${styles.btnOutline}`}>

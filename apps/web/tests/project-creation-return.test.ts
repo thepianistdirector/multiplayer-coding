@@ -320,7 +320,7 @@ describe('resolution', () => {
     for (const status of ['connected', 'cancelled', 'install_required', 'failed'] as const) {
       expect(resolveCreationReturn({ attempt: STATE, status, actorId: ACTOR, record: record(), now: NOW })).toMatchObject({
         kind: 'continue',
-        href: `/app/projects/new?github=${status}`,
+        href: `/new?github=${status}`,
       });
     }
   });
@@ -342,7 +342,7 @@ describe('returning from GitHub', () => {
     const storage = memoryStorage();
     const stored = persistCreationContinuation(storage, { state: STATE, actorId: ACTOR, draft: bareDraft(), now: NOW, serverExpiresAt: NOW + 600_000 });
     expect(stored).not.toBeNull();
-    expect(continueCreationReturn(storage, returning)).toMatchObject({ kind: 'continue', href: '/app/projects/new?github=connected' });
+    expect(continueCreationReturn(storage, returning)).toMatchObject({ kind: 'continue', href: '/new?github=connected' });
     expect(readProjectDraft(storage, stored!.draftKey)).toEqual(draft({ savedAt: NOW }));
     // A reload or a second effect run resolves the same attempt again; nothing was deleted.
     expect(continueCreationReturn(storage, returning)).toMatchObject({ kind: 'continue' });

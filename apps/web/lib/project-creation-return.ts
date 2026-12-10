@@ -385,7 +385,7 @@ export function resolveCreationReturn(input: {
   if (!actorId || record.actorId !== actorId) return { kind: 'failed' };
   if (!recordShapeCoherent(record) || !recordLive(record, now)) return { kind: 'failed' };
   if (!isCreationReturnStatus(status)) return { kind: 'failed' };
-  return { kind: 'continue', href: `/app/projects/new?github=${status}`, record };
+  return { kind: 'continue', href: `/new?github=${status}`, record };
 }
 
 /**

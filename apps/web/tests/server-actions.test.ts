@@ -1,5 +1,5 @@
 import React from 'react';
-import InboxPage from '../app/app/inbox/page';
+import InboxPage from '../app/me/inbox/page';
 import { InboxTriage } from '../components/tanduna/InboxTriage';
 import type { InboxActionState } from '../lib/inbox-triage';
 import { DEMO_PASSWORD } from '@multiplayer/server';

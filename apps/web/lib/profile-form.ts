@@ -48,7 +48,7 @@ export type ProfileField = 'displayName' | 'bio' | 'skills' | 'links';
 
 export const PROFILE_FIELDS: readonly ProfileField[] = ['displayName', 'bio', 'skills', 'links'];
 
-export const PROFILE_SETTINGS_PATH = '/app/settings/profile';
+export const PROFILE_SETTINGS_PATH = '/me/settings';
 
 export function publicProfilePath(username: string): string {
   return `/u/${encodeURIComponent(username)}`;

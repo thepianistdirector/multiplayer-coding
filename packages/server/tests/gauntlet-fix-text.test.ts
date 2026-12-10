@@ -35,7 +35,7 @@ describe('Gauntlet failure texts name the fix (TD-305)', () => {
     ['closed quest', { quest: { ...input().quest!, open: false } }, 'Quest link', ['open quest', 'https://tanduna.com/quests']],
     ['unpublished quest', { quest: { ...input().quest!, published: false } }, 'Quest link', ['publishes']],
     ['nobody holds the claim', { claim: null }, 'Claim', ['Claim the quest', QUEST_URL]],
-    ['holder has no linked account', { claim: { holderProviderUserId: null, holderName: 'Ada' } }, 'Claim', ['the GitHub account that opened this pull request', 'https://tanduna.com/app/settings/profile', 'new pull request']],
+    ['holder has no linked account', { claim: { holderProviderUserId: null, holderName: 'Ada' } }, 'Claim', ['the GitHub account that opened this pull request', 'https://tanduna.com/me/settings', 'new pull request']],
     ['someone else holds the claim', { authorProviderUserId: '7' }, 'Claim', ["the claim holder's linked GitHub account", 'release the claim']],
     ['paths outside the fence', { files: [{ path: 'docs/a.md', additions: 1, deletions: 0 }, { path: 'src/secret/k.ts', additions: 1, deletions: 0 }] }, 'Fence', ['Revert the changes to the 2 paths listed below', QUEST_URL]],
     ['file list truncated', { filesTruncated: true }, 'Fence', ['Split the pull request']],
@@ -83,7 +83,7 @@ describe('Gauntlet failure texts name the fix (TD-305)', () => {
 
   it('without a quest URL the fixes name Tanduna paths, not a guessed host', () => {
     const text = line({ claim: { holderProviderUserId: null, holderName: 'Ada' } }, 'Claim', null);
-    expect(text).toContain('Profile settings (/app/settings/profile on Tanduna)');
+    expect(text).toContain('Profile settings (/me/settings on Tanduna)');
     expect(line({ link: { kind: 'none' } }, 'Quest link', null)).toContain('/quests on Tanduna');
   });
 

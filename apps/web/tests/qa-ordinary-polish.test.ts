@@ -6,7 +6,7 @@ import { DiscoveryCampaigns } from '../components/tanduna/DiscoveryCampaigns';
 import { SiteFrame } from '../components/tanduna/Frame';
 import { currentRepositoryCandidate } from '../components/tanduna/GitHubRepositoryConnection';
 import SignInPage from '../app/auth/sign-in/page';
-import AppHome from '../app/app/page';
+import AppHome from '../app/me/page';
 
 const mocks = vi.hoisted(() => ({
   actor: vi.fn(),
@@ -77,7 +77,7 @@ describe('ordinary QA product polish', () => {
     const brand = html.match(/<a[^>]*class="td-brand[^>]*>/)?.[0];
     expect(brand).toContain('href="/"');
     // Signed in, the top bar is the way back to your own work.
-    if (who) expect(html).toContain('href="/app"');
+    if (who) expect(html).toContain('href="/me"');
   });
   it('announces confirmed sign-out only on the signed-out destination', async () => {
     mocks.actor.mockResolvedValue(null);

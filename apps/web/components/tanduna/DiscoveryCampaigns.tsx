@@ -289,7 +289,7 @@ export function DiscoveryCampaigns({
           </button>
         </form>
         {viewer ? (
-          <Link href="/app/projects/new" className={`td-btn td-btn-primary ${styles.start}`}>
+          <Link href="/new" className={`td-btn td-btn-primary ${styles.start}`}>
             Start a project
           </Link>
         ) : null}
@@ -374,7 +374,7 @@ export function DiscoveryCampaigns({
                   Clear filters
                 </Link>
               ) : viewer ? (
-                <Link href="/app/projects/new" className="td-btn td-btn-sm">
+                <Link href="/new" className="td-btn td-btn-sm">
                   Start a project
                 </Link>
               ) : null

@@ -134,11 +134,11 @@ function returnPath(
     // The New route matches the attempt against its own per-tab record. Without the
     // marker that route must not show a form, so the generic error page is used.
     if (!attempt) return connectionErrorPath(null);
-    return `/app/projects/new?github=${status}&attempt=${encodeURIComponent(attempt)}`;
+    return `/new?github=${status}&attempt=${encodeURIComponent(attempt)}`;
   }
   // Linking an account alone starts from profile settings, so it returns there.
-  if (purpose === 'identity') return `/app/settings/profile?github=${status}`;
-  const path = projectSlug ? `/projects/${encodeURIComponent(projectSlug)}/settings` : '/app';
+  if (purpose === 'identity') return `/me/settings?github=${status}`;
+  const path = projectSlug ? `/projects/${encodeURIComponent(projectSlug)}/settings` : '/me';
   return `${path}?github=${status}`;
 }
 

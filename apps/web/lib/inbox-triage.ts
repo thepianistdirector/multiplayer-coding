@@ -20,7 +20,7 @@ import type { InboxNotification, InboxQuery, InboxStateFilter, NotificationCateg
 
 /* Constants ------------------------------------------------------------------ */
 
-export const INBOX_PATH = '/app/inbox';
+export const INBOX_PATH = '/me/inbox';
 
 /** Rows per page. T056 defaults to 50 and caps at 100; 25 keeps a triage page scannable. */
 export const INBOX_PAGE_SIZE = 25;

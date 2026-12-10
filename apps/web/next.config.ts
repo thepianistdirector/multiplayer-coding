@@ -58,8 +58,13 @@ const nextConfig: NextConfig = {
       // The guides are part of the docs.
       { source: '/guide', destination: '/docs', permanent: false },
       { source: '/guide/:section', destination: '/docs/:section', permanent: false },
-      // The quests you hold are on the home page now.
-      { source: '/app/quests', destination: '/app', permanent: false },
+      // Your own pages moved out of /app. The quests you hold are on your home page.
+      { source: '/app', destination: '/me', permanent: false },
+      { source: '/app/quests', destination: '/me', permanent: false },
+      { source: '/app/inbox', destination: '/me/inbox', permanent: false },
+      { source: '/app/settings/profile', destination: '/me/settings', permanent: false },
+      { source: '/app/projects/new', destination: '/new', permanent: false },
+      { source: '/app/review', destination: '/review', permanent: false },
       // The project list is where its pages are: /projects.
       { source: '/explore', destination: '/projects', permanent: false },
     ];

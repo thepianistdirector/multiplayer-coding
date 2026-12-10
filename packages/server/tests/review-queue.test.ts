@@ -89,6 +89,7 @@ describe('review queue and Gauntlet notices', () => {
     await pull(3);
     await touch();
 
+    // The database writes this link (migration 0080); the web app redirects it to /review.
     const ready = { title: 'Ready for review', target_url: '/app/review' };
     expect(await notices('usr_bob')).toEqual([ready]);
     expect(await notices('usr_reviewer')).toEqual([ready]);
