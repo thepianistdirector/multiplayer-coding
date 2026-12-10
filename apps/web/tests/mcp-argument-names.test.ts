@@ -32,7 +32,6 @@ describe('MCP argument names', () => {
       expect(current.filter((key) => retired.has(key)), tool.name).toEqual([]);
       expect(required.filter((key) => properties[key]?.deprecated), tool.name).toEqual([]);
     }
-    expect(schemaOf('tanduna.tasks.set_requirements').properties).toHaveProperty('expectedModelRequirement');
   });
 
   it('lets a schema-validating client send exactly one spelling: the canonical name or the old one', () => {
@@ -73,11 +72,6 @@ describe('MCP argument names', () => {
     });
     const call = transport(app);
     const scope = { projectSlug: project.slug, taskId: task.id };
-    const requirement = { allowed: [{ provider: 'fixture', model: 'model-a', minEffort: 'high' }], note: null };
-
-    expect(await call('tanduna.tasks.set_model_requirement', { ...scope, requirement, expectedModelRequirement: null })).toMatchObject({ isError: false });
-    expect(await call('tanduna.tasks.set_model_requirement', { ...scope, requirement: null, expectedRequirement: requirement })).toMatchObject({ isError: false });
-    expect((await app.getScopedTask(project.slug, task.id, 'owner')).task.modelRequirement).toBeNull();
 
     for (const [tool, aliases] of Object.entries(MCP_DEPRECATED_ARGUMENTS)) {
       for (const [old, canonical] of Object.entries(aliases)) {

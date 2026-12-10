@@ -409,7 +409,6 @@ export default async function TaskPage({
               <Group id="planning-title" title="Planning requirements">
                 <p className="td-more !mt-0">Not set. They are optional.</p>
                 <p className="td-more"><Link className="td-btn td-btn-sm" href={`${taskPath(project.slug, task.id)}/requirements`}>Set planning requirements</Link></p>
-                <p className="td-more">Or let your agent save them with the MCP tool <code className={briefStyles.mono}>tanduna.tasks.set_requirements</code> (<Link className="td-link" href="/guide/connect-through-mcp">connect through MCP</Link>).</p>
               </Group>
             ) : null}
 

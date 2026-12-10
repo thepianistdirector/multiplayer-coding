@@ -271,9 +271,9 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html).not.toContain(notice);
     expect(html.includes(`/p/${data.project.slug}/tasks/${data.editable.id}/edit`)).toBe(maintain);
     expect(html.includes('Set model instructions')).toBe(maintain);
-    // The web cannot save planning requirements; the maintainer is told which agent tool does.
-    expect(html).toContain('tanduna.tasks.set_requirements');
-    expect(html).toContain('/guide/connect-through-mcp');
+    // Planning requirements are saved on the web; no agent tool is named for them.
+    expect(html).toContain(`/p/${data.project.slug}/tasks/${data.editable.id}/requirements`);
+    expect(html).not.toContain('tanduna.tasks.set_requirements');
     // The header already says Draft; the status line does not repeat it. Task publication comes
     // first and sits flush, so Objective below it keeps its spacing.
     expect(html).not.toContain('<p class="td-row-facts"><span>Draft</span>');

@@ -13,8 +13,7 @@ export const REQUIREMENT_EFFORTS: readonly TaskEffortLevel[] = ['low', 'medium',
 export const REQUIREMENT_SKILLS_MAX = 8;
 
 /**
- * The web form for a draft quest's planning requirements. It writes the same object
- * `tanduna.tasks.set_requirements` writes. Fields the quest already saves (repository,
+ * The web form for a draft quest's planning requirements. Fields the quest already saves (repository,
  * base commit, deliverable kind, proof commands, permitted models) come from the
  * saved quest, never from the form, so the plan always agrees with them.
  */

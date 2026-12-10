@@ -61,9 +61,6 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.projects.get` | Read a visible project's saved campaign story, members and connected repository; `repository.connectionId` is what tasks use as their repository. |
 | `tanduna.tasks.list` | List visible task summaries in bounded pages (25 by default) with optional filters. |
 | `tanduna.tasks.get` | Read a scoped task and its complete current revision fields. |
-| `tanduna.tasks.get_requirements` | Read saved structured planning requirements and completeness. |
-| `tanduna.tasks.set_requirements` | Save planning requirements against the expected task revision, within existing draft guards. An optional `expectedModelRequirement` refuses the save if the permitted models changed since the read. |
-| `tanduna.tasks.set_model_requirement` | Set permitted model metadata against the exact observed previous requirement; this is not model attestation. |
 | `tanduna.tasks.brief` | Return the exact saved Markdown work brief. |
 | `tanduna.repositories.candidates` | Read unexpired repository choices authorized through the browser flow. |
 | `tanduna.projects.create` | Create a project atomically with an authorized repository candidate; it does not create or publish a repository. |
@@ -80,8 +77,6 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.tasks.claim` | Claim an open quest, with an optional note. Joins a public project; lasts 48 hours unless a pull request is open; at most three per person per project. |
 | `tanduna.tasks.release` | Release a claim under existing claimant/maintainer rules; returns the saved task or a minimal release receipt. |
 | `tanduna.tasks.update` | Replace all fields of a scoped task with a new revision. Existing product behavior may invalidate execution pledges. |
-| `tanduna.task_plans.list_published` | Read a bounded page of published plans, each with an outline of its frozen waves and tasks (task text via `tanduna.tasks.get`). |
-| `tanduna.tasks.supersede` | Re-plan: close an unclaimed, unstarted quest because a different published plan replaces it. The quest becomes CANCELLED with a record naming the new plan, and the old plan shows it as moved. Claimed or started quests never change. |
 | `tanduna.tasks.close` | Take an unclaimed, unstarted quest off the board with a reason when nothing replaces it (built another way, or no longer wanted). It becomes CANCELLED with a closure record; it is never counted as done or shown on a profile Record. Claimed or started quests never change. |
 | `tanduna.tasks.get_gauntlet` | Read a quest's Gauntlet rules and recent pull request verdicts. |
 | `tanduna.tasks.set_gauntlet` | Set or reset a quest's Gauntlet size class and changed-line budget. A budget above the size class needs `budgetReason`, one line saying why the quest is bigger. |
@@ -90,13 +85,13 @@ The adapter does not expose invitations, member-role administration, releases, B
 
 ## Bounded task discovery
 
-Start with `tanduna.projects.search`, then `tanduna.projects.get` for a real project slug. Read separate approved plans using `tanduna.task_plans.list_published`; a plan is not proof of executed work.
+Start with `tanduna.projects.search`, then `tanduna.projects.get` for a real project slug.
 
 Every `tanduna.tasks.list` call returns one bounded page: `tasks`, `totals`, `filteredCounts` and `page`. Limit is 1–100; the default is 25. Optional `query` searches text; `view` is `open` (default), `closed` or `all`; `status` must match the current tool enum; `available:true` narrows to available work.
 
 Follow `page.nextCursor` or `page.previousCursor` as `cursor` with the same filters and limit. A stale, malformed or mismatched cursor may restart the list with `page.reset:true`; deduplicate stable task IDs. Cursors are not authorization. Read `tasks.get` and `tasks.brief` before agreeing to `tasks.claim`. Claiming coordinates work and does not execute or accept it; use `tasks.release` when stopping and read back after an uncertain release.
 
-`tasks.update` replaces complete revision fields. Preserve unchanged fields and supply the observed `expectedRevision` to detect a concurrent edit; omission remains legacy behavior, not a conflict-protection guarantee. Narrow requirements/model-requirement tools have their own observed-revision/value preconditions. Model metadata is a preference, not evidence that a model ran.
+`tasks.update` replaces complete revision fields. Preserve unchanged fields and supply the observed `expectedRevision` to detect a concurrent edit; omission remains legacy behavior, not a conflict-protection guarantee. Planning requirements and permitted models are edited on the quest's web page.
 
 ## Inbox
 
@@ -114,7 +109,7 @@ A concurrent change rejects the stale save. After a conflict or uncertain result
 
 ## Publishing quests
 
-`tanduna.tasks.create` with `publish: true` posts a quest on the board in one call; without it the quest is a maintainer draft, and `tanduna.tasks.publish` publishes it later. Plans published before this stay readable on `/projects/{projectSlug}/roadmap` and through `tanduna.task_plans.list_published`.
+`tanduna.tasks.create` with `publish: true` posts a quest on the board in one call; without it the quest is a maintainer draft, and `tanduna.tasks.publish` publishes it later. Plans published before this stay readable on `/projects/{projectSlug}/roadmap`.
 
 ## Gauntlet size budget
 
