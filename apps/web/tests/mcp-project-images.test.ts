@@ -1,14 +1,15 @@
-import { MultiplayerApp, type ProjectRepositoryConnection, type User } from '@multiplayer/server';
+import { type ProjectRepositoryConnection, type User } from '@multiplayer/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { fetchRepositoryImage, TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
 import { docsFullMarkdown } from '../lib/docs-reference';
+import { createTestApp, insertTestRow } from '../../../packages/server/tests/helpers/test-app';
 
 // The 1×1 PNG fixture the media service tests use; images are told apart by id and alt text.
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
 
 async function fixture(actor = 'image_owner') {
-  const app = new MultiplayerApp();
+  const app = await createTestApp();
   await app.createSeedUser({ id: 'image_owner', email: 'image-owner@local.test', username: 'image_owner', displayName: 'Image fixture owner', password: 'password123' });
   await app.createSeedUser({ id: 'image_guest', email: 'image-guest@local.test', username: 'image_guest', displayName: 'Image fixture guest', password: 'password123' });
   const project = await app.createSeedProject('image_owner', { name: 'Image fixture', slug: 'image-fixture', tagline: 'Local only', descriptionMarkdown: 'Images', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null });
@@ -79,7 +80,7 @@ describe('MCP project images', () => {
 
 const PNG_BYTES = Uint8Array.from(atob(PNG), (c) => c.charCodeAt(0));
 
-function connect(app: MultiplayerApp, projectId: string) {
+async function connect(projectId: string) {
   const connection: ProjectRepositoryConnection = {
     id: 'repo_images', projectId, provider: 'github', installationId: 1, providerRepositoryId: '123',
     repositoryNodeId: 'R_1', ownerProviderId: '7', ownerNodeId: 'U_7', ownerLogin: 'octo', name: 'images',
@@ -87,7 +88,7 @@ function connect(app: MultiplayerApp, projectId: string) {
     licenseKey: 'mit', licenseName: 'MIT', licenseSpdx: 'MIT', licenseHtmlUrl: null, licensePath: 'LICENSE',
     connectedByUserId: 'image_owner', createdAt: 1, refreshedAt: 1,
   };
-  app.db.repositories.push(connection);
+  await insertTestRow('repositories', connection);
 }
 
 describe('MCP project images from the connected repository', () => {
@@ -95,7 +96,7 @@ describe('MCP project images from the connected repository', () => {
 
   it('downloads a file of the connected repository, from a raw or blob link, and saves it', async () => {
     const { app, project, call } = await fixture();
-    connect(app, project.id);
+    await connect(project.id);
     const fetched: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       fetched.push(url);
@@ -115,7 +116,7 @@ describe('MCP project images from the connected repository', () => {
 
   it('never fetches another host, another repository, a non-file path, or both inputs at once', async () => {
     const { app, project, call } = await fixture();
-    connect(app, project.id);
+    await connect(project.id);
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
     for (const imageUrl of [
@@ -171,7 +172,7 @@ describe('MCP project images from the connected repository', () => {
 
   it('keeps the guest refusal when the image comes from a URL', async () => {
     const { app, project, call, persist } = await fixture('image_guest');
-    connect(app, project.id);
+    await connect(project.id);
     const fetchSpy = vi.fn(async () => new Response(PNG_BYTES, { status: 200 }));
     vi.stubGlobal('fetch', fetchSpy);
     const result = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageUrl: 'https://raw.githubusercontent.com/octo/images/main/a.png', contentType: 'image/png', altText: 'Guest' });

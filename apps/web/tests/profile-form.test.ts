@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MultiplayerApp } from '@multiplayer/server';
+
 import {
   addId,
   classifyProfileError,
@@ -19,6 +19,7 @@ import {
   type ProfileFormValues,
   type ProfileLimits,
 } from '../lib/profile-form';
+import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
 
 // Same numbers as the server's PROFILE_DETAILS_LIMITS; the page passes the real constant.
 const LIMITS: ProfileLimits = { displayName: 100, bio: 4000, skills: 30, links: 20, id: 80, skillName: 80, linkLabel: 120, url: 2048 };
@@ -168,7 +169,7 @@ describe('reload merge', () => {
 
 describe('save action core', () => {
   async function seeded() {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     await app.createSeedUser({ id: 'author', email: 'author@local.test', username: 'author', displayName: 'Author', password: 'password123', bio: '' });
     return { app, loaded: fromPublicProfile(await app.getPublicProfile('author')) };
   }

@@ -1,10 +1,11 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MultiplayerApp } from '@multiplayer/server';
+
 import { PublicQuestClaim, type PublicQuestClaimState } from '../components/tanduna/PublicQuestClaim';
 import { authReturnEntry } from '../lib/auth-return';
 import { publicClaimState } from '../lib/public-quest-claim';
+import { createTestApp, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
 const state = vi.hoisted(() => ({
   app: null as unknown,
@@ -33,12 +34,12 @@ const { publicReleaseAction } = await import('../app/projects/[projectSlug]/task
 const SLUG = 'release-fixture';
 
 async function fixture() {
-  const app = new MultiplayerApp();
+  const app = await createTestApp();
   await app.createSeedUser({ id: 'owner', email: 'release-owner@local.test', username: 'releaseowner', displayName: 'Owner', password: 'password123' });
   await app.createSeedUser({ id: 'bea', email: 'release-bea@local.test', username: 'releasebea', displayName: 'Bea', password: 'password123' });
   const project = await app.createSeedProject('owner', { name: 'Release fixture', slug: SLUG, tagline: 'Local only', descriptionMarkdown: 'Local only', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
   const task = await app.createTask('owner', project.id, { title: 'Write a help paragraph', goal: 'Explain joining', body: 'Write it.', acceptanceCriteria: ['It explains joining'], repositoryId: null, baseSha: null, allowedPaths: [], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null });
-  app.db.taskPublicationEntries.find((entry) => entry.taskId === task.id)!.state = 'LEGACY_UNREVIEWED';
+  await testQuery("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [task.id]);
   await app.joinCommunity('bea', project.id);
   state.app = app;
   return { app, task, quest: `/projects/${SLUG}/tasks/${task.id}` };
@@ -72,7 +73,7 @@ describe('release a claim from the public quest page', () => {
     await app.claimTask('bea', task.id, null);
     state.actor = { id: 'bea' };
     expect(await redirected(() => publicReleaseAction({ status: 'idle' }, form(task.id)))).toBe(`${quest}?claim=released`);
-    const back = app.db.tasks.find((item) => item.id === task.id)!;
+    const back = (await app.getScopedTask(SLUG, task.id, 'owner')).task;
     expect(back.status).toBe('READY');
     expect(back.claim).toBeNull();
     expect(state.persisted).toBe(1);
@@ -86,7 +87,7 @@ describe('release a claim from the public quest page', () => {
     await app.claimTask('bea', task.id, null);
     state.actor = { id: 'owner' };
     await redirected(() => publicReleaseAction({ status: 'idle' }, form(task.id)));
-    expect(app.db.tasks.find((item) => item.id === task.id)!.claim?.userId).toBe('bea');
+    expect((await app.getScopedTask(SLUG, task.id, 'owner')).task.claim?.userId).toBe('bea');
     expect(state.persisted).toBe(0);
   });
 
@@ -94,7 +95,7 @@ describe('release a claim from the public quest page', () => {
     const { app, task, quest } = await fixture();
     await app.claimTask('bea', task.id, null);
     expect(await redirected(() => publicReleaseAction({ status: 'idle' }, form(task.id)))).toBe(authReturnEntry('/auth/sign-in', quest));
-    expect(app.db.tasks.find((item) => item.id === task.id)!.claim?.userId).toBe('bea');
+    expect((await app.getScopedTask(SLUG, task.id, 'owner')).task.claim?.userId).toBe('bea');
   });
 });
 

@@ -1,8 +1,9 @@
-import { MultiplayerApp, type User } from '@multiplayer/server';
+import { type User } from '@multiplayer/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
 import { docsFullMarkdown } from '../lib/docs-reference';
+import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
 
 const roadmap = {
   vision: 'Every family can repair its own tools.',
@@ -11,7 +12,7 @@ const roadmap = {
 };
 
 async function fixture(actor = 'roadmap_owner') {
-  const app = new MultiplayerApp();
+  const app = await createTestApp();
   await app.createSeedUser({ id: 'roadmap_owner', email: 'roadmap-owner@local.test', username: 'roadmap_owner', displayName: 'Roadmap owner', password: 'password123' });
   await app.createSeedUser({ id: 'roadmap_guest', email: 'roadmap-guest@local.test', username: 'roadmap_guest', displayName: 'Roadmap guest', password: 'password123' });
   const project = await app.createSeedProject('roadmap_owner', { name: 'Roadmap fixture', slug: 'roadmap-fixture', tagline: 'Local only', descriptionMarkdown: 'Roadmap', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null });

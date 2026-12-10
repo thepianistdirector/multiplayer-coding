@@ -1,22 +1,21 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { MultiplayerApp, type AppContract, type User } from '@multiplayer/server';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { type AppContract, type User } from '@multiplayer/server';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { TANDUNA_MCP_TOOLS, type McpToolResult } from '../lib/mcp-tools';
-import { openPgHarness, resetHarness, PG_ENABLED, projectInput, type PgHarness } from '../../../packages/server/tests/pg/harness';
+import { projectInput } from '../../../packages/server/tests/pg/harness';
+import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
 
-for (const backend of ['file', 'PostgreSQL'] as const) describe.skipIf(backend === 'PostgreSQL' && !PG_ENABLED)(`MCP complete catalogue: ${backend}`, () => {
-  let app: AppContract, pg: PgHarness | undefined;
+describe('MCP complete catalogue', () => {
+  let app: AppContract;
   const users = new Map<string, User>();
   const save = vi.fn(async (_app: AppContract) => {});
   beforeAll(async () => {
-    if (backend === 'PostgreSQL') { pg = await openPgHarness(); await resetHarness(pg); app = pg.app; }
-    else app = new MultiplayerApp();
+    app = await createTestApp();
     for (const id of ['owner', 'member', 'outsider']) users.set(id, await app.createSeedUser({ id, username: `mcp_${id}`, email: `${id}@quality.invalid`, displayName: id, password: 'Synthetic-only-12345' }));
     const p = await app.createSeedProject('owner', projectInput('mcp-quality'));
     await app.joinCommunity('member', p.id);
     await app.createSeedProject('owner', projectInput('mcp-hidden', { visibility: 'PRIVATE' }));
   }, 60000);
-  afterAll(async () => { await pg?.close(); });
   async function call(name: string, args: object, actorId = 'owner'): Promise<McpToolResult> {
     const handlers = createTandunaMcpHandlers({ getApp: async () => app, saveApp: save, resolveActor: async () => users.get(actorId) ?? null });
     const response = await handlers.POST(new Request('https://tanduna.test/api/mcp', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 'quality', method: 'tools/call', params: { name, arguments: args } }) }));

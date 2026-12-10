@@ -2,13 +2,11 @@ import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp } from '@multiplayer/server';
-import { createTestApp, ownerTestPool, type TestApp } from '../../../packages/server/tests/helpers/test-app';
+import { createTestApp, testQuery, type TestApp } from '../../../packages/server/tests/helpers/test-app';
 import { QuestBoard } from '../components/tanduna/QuestBoard';
 import { loadQuestBoard, questFilterHref, readQuestFilters, type QuestBoardFilters } from '../lib/quest-board';
 
 // TD-211: contributors filter the public board by the quest's saved Gauntlet size class.
-// createTestApp runs on the file store, and on Postgres when TEST_PG=1.
 const SLUG = 'sized-quests';
 const fields = (title: string): TaskRevisionFields => ({
   title, goal: `Goal of ${title}`, body: 'Saved instructions.', acceptanceCriteria: ['Done'],
@@ -29,8 +27,7 @@ describe('quest board size filter', () => {
     for (const name of Object.keys(ids) as (keyof typeof ids)[]) {
       const task = await app.createTask('owner', project.id, fields(`Quest ${name}`));
       ids[name] = task.id;
-      if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find((entry) => entry.taskId === task.id)!.state = 'LEGACY_UNREVIEWED';
-      else await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [task.id]);
+      await testQuery("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [task.id]);
     }
     for (const [name, sizeClass] of [['small', 'S'], ['medium', 'M'], ['large', 'L']] as const) {
       await app.setQuestGauntletSettings('owner', SLUG, ids[name], { sizeClass, maxChangedLines: null, budgetReason: null });

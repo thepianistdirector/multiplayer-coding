@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { MultiplayerApp } from '../../../packages/server/src/app';
 import { preparePublicationReadFixture } from '../../../packages/server/tests/helpers/publication-read-fixture';
+import { createTestApp, storeSnapshot, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
 const mock = vi.hoisted(() => ({ app: vi.fn(), actor: vi.fn() }));
 vi.mock('../lib/app-instance', () => ({ getApp: mock.app }));
@@ -34,7 +34,7 @@ const fields = {
 };
 
 async function fixture() {
-  const app = new MultiplayerApp();
+  const app = await createTestApp();
   const actors = new Map<string, Awaited<ReturnType<typeof app.createSeedUser>>>();
   for (const id of [...roles.filter((role) => role !== 'anonymous'), ...orgRoles]) {
     actors.set(
@@ -58,7 +58,7 @@ async function fixture() {
     ['owner', 'ORG_MEMBER'], ['orgadmin', 'ORG_ADMIN'],
     ['orgadminmember', 'ORG_ADMIN'], ['orgmember', 'ORG_MEMBER'],
     ['orgbilling', 'ORG_BILLING_ADMIN'],
-  ] as const) app.db.organizationMembers.push({ organizationId: organization.id, userId, role });
+  ] as const) await testQuery('INSERT INTO org_members (organization_id, user_id, role) VALUES ($1, $2, $3)', [organization.id, userId, role]);
   const project = await app.createSeedProject('owner', {
     organizationId: organization.id,
     slug: 'task-reading',
@@ -81,7 +81,7 @@ async function fixture() {
   const editable = await app.createTask('owner', project.id, { ...fields, title: 'Editable task' });
   // A task that predates publication review: live without a plan, so the planning hint does not apply.
   const legacy = await app.createTask('owner', project.id, { ...fields, title: 'Legacy task' });
-  app.db.taskPublicationEntries.find((entry) => entry.taskId === legacy.id)!.state = 'LEGACY_UNREVIEWED';
+  await testQuery("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [legacy.id]);
   await preparePublicationReadFixture(app, project, [published]);
   // The native submit/review/publish rules run against synthetic observations.
   // This adapter result is local fixture data, never evidence of a real provider.
@@ -148,7 +148,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
   it.each(roles)('published task keeps reading and claim behavior for %s', async (role) => {
     const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get(role) ?? null);
-    const before = structuredClone(data.app.db);
+    const before = await storeSnapshot();
     const html = renderToStaticMarkup(
       await Page({
         params: Promise.resolve({ projectSlug: data.project.slug, taskId: data.published.id }),
@@ -172,14 +172,14 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     if (role === 'anonymous') expect(html).toContain('Sign in');
     if (role === 'member' || role === 'owner' || role === 'maintainer')
       expect(html).toContain('Claim quest');
-    expect(data.app.db).toEqual(before);
+    expect(await storeSnapshot()).toEqual(before);
   });
 
   it.each(orgRoles)('published notice follows effective native capabilities for %s', async (role) => {
     const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
     const actor = data.actors.get(role)!;
     mock.actor.mockResolvedValue(actor);
-    const before = structuredClone(data.app.db);
+    const before = await storeSnapshot();
     const effectiveEditor = ['orgowner', 'orgadmin', 'orgadminmember'].includes(role);
     const scoped = await data.app.getScopedTask(data.project.slug, data.published.id, actor.id);
     expect(scoped.task.id).toBe(data.published.id);
@@ -200,20 +200,23 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html).not.toContain('id="publication-title"');
     expect(html).not.toContain(`/p/${data.project.slug}/tasks/${data.published.id}/edit`);
     expect(html).not.toContain('Edit instructions');
-    expect(data.app.db).toEqual(before);
+    expect(await storeSnapshot()).toEqual(before);
   });
 
   it('names the connected repository instead of its internal connection ID', async () => {
     const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get('owner')!);
     // The project's one connected repository, from the publication fixture.
-    const connection = data.app.db.repositories.find((repository) => repository.projectId === data.project.id)!;
-    const [owner, name] = connection.fullName.split('/');
-    const named = await data.app.createTask('owner', data.project.id, { ...fields, title: 'Named repository task', repositoryId: connection.id });
+    const [connection] = await testQuery<{ id: string; fullName: string; htmlUrl: string }>(
+      'SELECT id, full_name AS "fullName", html_url AS "htmlUrl" FROM repositories WHERE project_id = $1',
+      [data.project.id],
+    );
+    const [owner, name] = connection!.fullName.split('/');
+    const named = await data.app.createTask('owner', data.project.id, { ...fields, title: 'Named repository task', repositoryId: connection!.id });
     const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: data.project.slug, taskId: named.id }), searchParams: Promise.resolve({}) }));
-    expect(html).toContain(`href="${connection.htmlUrl}"`);
+    expect(html).toContain(`href="${connection!.htmlUrl}"`);
     expect(html).toContain(`${owner}/<wbr/>${name}`);
-    expect(html).not.toContain(`>${connection.id}</code>`);
+    expect(html).not.toContain(`>${connection!.id}</code>`);
   });
 
   it('a legacy task does not tell maintainers to save planning requirements', async () => {
@@ -232,7 +235,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
   it.each(roles)('editable task retains existing controls for %s', async (role) => {
     const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get(role) ?? null);
-    const before = structuredClone(data.app.db);
+    const before = await storeSnapshot();
     const pending = Page({
       params: Promise.resolve({ projectSlug: data.project.slug, taskId: data.editable.id }),
       searchParams: Promise.resolve({}),
@@ -241,7 +244,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     if (!maintain) {
       // New native task drafts remain non-enumerable to non-maintainers.
       await expect(pending).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
-      expect(data.app.db).toEqual(before);
+      expect(await storeSnapshot()).toEqual(before);
       return;
     }
     const html = renderToStaticMarkup(await pending);
@@ -257,6 +260,6 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html).toContain('<section class="td-group !mt-0" aria-labelledby="publication-title">');
     expect(html).toContain('<section class="td-group" aria-labelledby="objective-title">');
     expect(html).toContain(fields.goal);
-    expect(data.app.db).toEqual(before);
+    expect(await storeSnapshot()).toEqual(before);
   });
 });

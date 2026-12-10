@@ -1,19 +1,10 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import {
-  MultiplayerApp,
-  loadDatabase,
-  persistDatabase,
-  type AppContract,
-  type TaskPublication,
-  type User,
-} from '@multiplayer/server';
+import { type AppContract, type TaskPublication, type User } from '@multiplayer/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { compactPublication, OUTLINE_TASKS, TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
 import { AGENT_SETUP_BRIEF } from '../lib/agent-setup-brief';
 import { docsFullMarkdown } from '../lib/docs-reference';
+import { countRows, createTestApp, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
 function transport(
   app: AppContract,
@@ -87,7 +78,7 @@ describe('ordinary MCP poll-bound task plans', () => {
   });
 
   it('reads, saves, reloads, rejects stale revisions and submits only the saved plan through the actual handler', async () => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     await app.createSeedUser({
       id: 'owner',
       email: 'mcp-plan@local.test',
@@ -125,81 +116,75 @@ describe('ordinary MCP poll-bound task plans', () => {
         ).id,
       );
     const poll = await app.createProposal('owner', project.id, 'Choose plan', 'Saved poll content');
-    const dir = await mkdtemp(path.join(tmpdir(), 'mcp-task-plans-'));
-    try {
-      const file = path.join(dir, 'app.json');
-      const save = vi.fn(async () => persistDatabase(app.db, file));
-      const call = transport(app, save);
-      const scoped = { projectSlug: project.slug, proposalId: poll.id };
-      expect(await call(names[0]!, scoped)).toMatchObject({
-        isError: false,
-        structuredContent: { draft: null },
-      });
-      expect(save).not.toHaveBeenCalled();
-      const initialPlan = {
-        optionKey: 'yes',
-        waves: [{ name: 'Foundation', taskIds: [taskIds[0]!] }],
-        unassignedTaskIds: [taskIds[1]!],
-        dependencies: [{ taskId: taskIds[1]!, dependsOnTaskIds: [taskIds[0]!] }],
-      };
-      const saved = await call(names[1]!, { ...scoped, expectedRevision: null, plan: initialPlan });
-      expect(saved).toMatchObject({
-        isError: false,
-        structuredContent: { draft: { revision: 1 } },
-      });
-      const draft = saved.structuredContent.draft;
-      expect(draft.plan.waves[0].id).toMatch(/^wave_/);
-      const reloaded = new MultiplayerApp(await loadDatabase(file));
-      expect((await transport(reloaded)(names[0]!, scoped)).structuredContent.draft).toEqual(draft);
-      const nextPlan = structuredClone(draft.plan);
-      nextPlan.waves[0].name = 'Confirmed foundation';
-      const second = await call(names[1]!, { ...scoped, expectedRevision: 1, plan: nextPlan });
-      expect(second.structuredContent.draft.plan.waves[0].id).toBe(draft.plan.waves[0].id);
-      const before = JSON.stringify(app.db.taskPublicationDrafts);
-      const stale = await call(names[1]!, { ...scoped, expectedRevision: 1, plan: draft.plan });
-      expect(stale.isError).toBe(true);
-      expect(stale.content[0].text).toContain('CONFLICT');
-      expect(JSON.stringify(app.db.taskPublicationDrafts)).toBe(before);
-      expect(save).toHaveBeenCalledTimes(2);
-      const staleSubmit = await call(names[2]!, { ...scoped, expectedDraftRevision: 1 });
-      expect(staleSubmit.isError).toBe(true);
-      expect(app.db.taskPublications).toHaveLength(0);
-      const submitted = await call(names[2]!, { ...scoped, expectedDraftRevision: 2 });
-      expect(submitted).toMatchObject({
-        isError: false,
-        structuredContent: {
-          publication: {
-            status: 'SUBMITTED',
-            review: { status: 'PENDING' },
-            request: { plan: { schemaVersion: 3, tasks: [expect.objectContaining({ title: 'First task', dependsOnTaskIds: [] }), expect.objectContaining({ title: 'Second task', waveId: null })] } },
-          },
+    const save = vi.fn(async () => {});
+    const call = transport(app, save);
+    const scoped = { projectSlug: project.slug, proposalId: poll.id };
+    expect(await call(names[0]!, scoped)).toMatchObject({
+      isError: false,
+      structuredContent: { draft: null },
+    });
+    expect(save).not.toHaveBeenCalled();
+    const initialPlan = {
+      optionKey: 'yes',
+      waves: [{ name: 'Foundation', taskIds: [taskIds[0]!] }],
+      unassignedTaskIds: [taskIds[1]!],
+      dependencies: [{ taskId: taskIds[1]!, dependsOnTaskIds: [taskIds[0]!] }],
+    };
+    const saved = await call(names[1]!, { ...scoped, expectedRevision: null, plan: initialPlan });
+    expect(saved).toMatchObject({
+      isError: false,
+      structuredContent: { draft: { revision: 1 } },
+    });
+    const draft = saved.structuredContent.draft;
+    expect(draft.plan.waves[0].id).toMatch(/^wave_/);
+    expect((await transport(app)(names[0]!, scoped)).structuredContent.draft).toEqual(draft);
+    const nextPlan = structuredClone(draft.plan);
+    nextPlan.waves[0].name = 'Confirmed foundation';
+    const second = await call(names[1]!, { ...scoped, expectedRevision: 1, plan: nextPlan });
+    expect(second.structuredContent.draft.plan.waves[0].id).toBe(draft.plan.waves[0].id);
+    const drafts = () => testQuery('SELECT * FROM task_publication_drafts ORDER BY proposal_id');
+    const before = await drafts();
+    const stale = await call(names[1]!, { ...scoped, expectedRevision: 1, plan: draft.plan });
+    expect(stale.isError).toBe(true);
+    expect(stale.content[0].text).toContain('CONFLICT');
+    expect(await drafts()).toEqual(before);
+    expect(save).toHaveBeenCalledTimes(2);
+    const staleSubmit = await call(names[2]!, { ...scoped, expectedDraftRevision: 1 });
+    expect(staleSubmit.isError).toBe(true);
+    expect(await countRows('task_publications')).toBe(0);
+    const submitted = await call(names[2]!, { ...scoped, expectedDraftRevision: 2 });
+    expect(submitted).toMatchObject({
+      isError: false,
+      structuredContent: {
+        publication: {
+          status: 'SUBMITTED',
+          review: { status: 'PENDING' },
+          request: { plan: { schemaVersion: 3, tasks: [expect.objectContaining({ title: 'First task', dependsOnTaskIds: [] }), expect.objectContaining({ title: 'Second task', waveId: null })] } },
         },
-      });
-      expect(submitted.structuredContent.publication.request.plan.waves[0].name).toBe(
-        'Confirmed foundation',
-      );
-      // The outline replaces the frozen snapshot: no task body or instructions in the response.
-      expect(submitted.structuredContent.publication.request.snapshot).toBeUndefined();
-      expect(JSON.stringify(submitted.structuredContent)).not.toContain('Saved instructions');
-      expect(save).toHaveBeenCalledTimes(3);
-      const disk = new MultiplayerApp(await loadDatabase(file));
-      const { snapshot: frozen, ...binding } = disk.db.taskPublications[0]!.request;
-      expect(submitted.structuredContent.publication.request).toMatchObject(binding);
-      expect(frozen.tasks[0]!.fields.body).toBe('Saved instructions');
-      expect(
-        (await call(names[3]!, { projectSlug: project.slug, limit: 1 })).structuredContent,
-      ).toEqual({ plans: [], nextCursor: null, reset: false });
-      expect(save).toHaveBeenCalledTimes(3);
-      expect(app.db.proposalVotes).toHaveLength(0);
-      expect(app.db.runs).toHaveLength(0);
-      const retry = await call(names[2]!, { ...scoped, expectedDraftRevision: 2 });
-      expect(retry.structuredContent.publication.id).toBe(
-        submitted.structuredContent.publication.id,
-      );
-      expect(app.db.taskPublications).toHaveLength(1);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
+      },
+    });
+    expect(submitted.structuredContent.publication.request.plan.waves[0].name).toBe(
+      'Confirmed foundation',
+    );
+    // The outline replaces the frozen snapshot: no task body or instructions in the response.
+    expect(submitted.structuredContent.publication.request.snapshot).toBeUndefined();
+    expect(JSON.stringify(submitted.structuredContent)).not.toContain('Saved instructions');
+    expect(save).toHaveBeenCalledTimes(3);
+    const stored = await app.getTaskPublication(project.slug, submitted.structuredContent.publication.id, 'owner');
+    const { snapshot: frozen, ...binding } = stored.request;
+    expect(submitted.structuredContent.publication.request).toMatchObject(binding);
+    expect(frozen.tasks[0]!.fields.body).toBe('Saved instructions');
+    expect(
+      (await call(names[3]!, { projectSlug: project.slug, limit: 1 })).structuredContent,
+    ).toEqual({ plans: [], nextCursor: null, reset: false });
+    expect(save).toHaveBeenCalledTimes(3);
+    expect(await countRows('votes')).toBe(0);
+    expect(await countRows('runs')).toBe(0);
+    const retry = await call(names[2]!, { ...scoped, expectedDraftRevision: 2 });
+    expect(retry.structuredContent.publication.id).toBe(
+      submitted.structuredContent.publication.id,
+    );
+    expect(await countRows('task_publications')).toBe(1);
   });
 
   it.each([

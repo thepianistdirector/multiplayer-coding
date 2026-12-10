@@ -1,9 +1,10 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { MultiplayerApp } from '@multiplayer/server';
+
 import { ProjectDetailsForm } from '../components/tanduna/ProjectDetailsForm';
 import { detailsExpectedField, readProjectDetails, saveProjectDetails, type ProjectDetailsState } from '../lib/project-details-form';
+import { createTestApp, type TestApp } from '../../../packages/server/tests/helpers/test-app';
 
 vi.mock('next/link', async () => {
   const { createElement } = await import('react');
@@ -28,14 +29,14 @@ function submitted(project: { name: string; tagline: string }, slug: string, typ
 }
 
 async function fixture() {
-  const app = new MultiplayerApp();
+  const app = await createTestApp();
   for (const id of ['owner', 'other'])
     await app.createSeedUser({ id, email: `${id}@details.test`, username: `details_${id}`, displayName: id, password: 'password123' });
   await app.createSeedProject('owner', { name: 'Civic fixture', slug: 'civic-fixture', tagline: 'Legacy\r\ncut off mid-wo', descriptionMarkdown: 'Body', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: 'MIT' });
   return app;
 }
-const deps = (app: MultiplayerApp, actor: string, calls: string[]) => ({
-  update: (input: Parameters<MultiplayerApp['updateProjectIdentity']>[2]) => app.updateProjectIdentity(actor, 'civic-fixture', input),
+const deps = (app: TestApp, actor: string, calls: string[]) => ({
+  update: (input: Parameters<TestApp['updateProjectIdentity']>[2]) => app.updateProjectIdentity(actor, 'civic-fixture', input),
   persist: async () => void calls.push('persist'),
   revalidate: () => void calls.push('revalidate'),
 });

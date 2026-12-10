@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
-import { MultiplayerApp } from '@multiplayer/server';
+
 import { guardFormAction } from '../lib/conversation-form';
 import {
   emptyTaskCreateValues, readTaskCreateValues, taskCreateUncertain, validateTaskCreateValues,
   type TaskCreateState,
 } from '../lib/task-create-form';
+import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
 
 const values = {
   ...emptyTaskCreateValues(), title: '  Add export  ', goal: 'Keep the saved task usable.',
@@ -53,7 +54,7 @@ test('task creation rejects oversize input without truncating the draft', () => 
 });
 
 test('created task and downloaded brief retain the entered acceptance criteria with the existing Ready status', async () => {
-  const app = new MultiplayerApp();
+  const app = await createTestApp();
   await app.createSeedUser({ id: 'usr_task_author', email: 'task-author@local.test', username: 'task_author', displayName: 'Task author', password: 'fixture-password' });
   const project = await app.createSeedProject('usr_task_author', { slug: 'task-authoring', name: 'Task authoring', tagline: 'Write tasks', descriptionMarkdown: '', kind: 'OPEN_SOURCE', visibility: 'PUBLIC' });
   const result = validateTaskCreateValues(values);

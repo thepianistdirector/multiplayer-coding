@@ -1,7 +1,6 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MultiplayerApp, seedApp } from '@multiplayer/server';
 import PublicProjectPage from '../app/projects/[projectSlug]/page';
 import SignInPage from '../app/auth/sign-in/page';
 import SignUpPage from '../app/auth/sign-up/page';
@@ -10,6 +9,7 @@ import { afterAuthDestination, authReturnEntry } from '../lib/auth-return';
 import { handleSignInRequest } from '../lib/sign-in';
 import { handleUsernameClaim } from '../lib/auth-http';
 import { handleClerkExchange, type ClerkGateway } from '../lib/clerk-auth';
+import { createTestApp, createSeededTestApp, countRows, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
 const state = vi.hoisted(() => ({
   app: null as unknown,
@@ -69,14 +69,15 @@ describe('project intent through sign-in and onboarding', () => {
   });
 
   it('carries the actual project join CTA into sign-in without granting membership', async () => {
-    const app = await seedApp();
+    const app = await createSeededTestApp();
     state.app = app;
-    const memberships = structuredClone(app.db.projectMembers);
+    const saved = () => testQuery('SELECT * FROM project_members ORDER BY project_id, user_id');
+    const memberships = await saved();
     const html = renderToStaticMarkup(
       await PublicProjectPage({ params: Promise.resolve({ projectSlug: 'neon-colony' }) }),
     );
     expect(html).toContain(`href="/auth/sign-in?next=${encodeURIComponent(projectPath)}"`);
-    expect(app.db.projectMembers).toEqual(memberships);
+    expect(await saved()).toEqual(memberships);
   });
 
   it('keeps the campaign creation destination in the anonymous creator CTA', () => {
@@ -102,7 +103,7 @@ describe('project intent through sign-in and onboarding', () => {
   it.each([projectPath, creationPath])(
     'returns native password sign-in to %s after saving the session',
     async (destination) => {
-      const app = new MultiplayerApp();
+      const app = await createTestApp();
       await app.createSeedUser({
         id: 'visitor',
         email: 'project-visitor@local.test',
@@ -130,12 +131,12 @@ describe('project intent through sign-in and onboarding', () => {
       );
       expect(await app.sessionUser(token)).toMatchObject({ id: 'visitor' });
       expect(state.persist).toHaveBeenCalledOnce();
-      expect(app.db.projectMembers).toHaveLength(0);
+      expect(await countRows('project_members')).toBe(0);
     },
   );
 
   it('retains the destination through a failed password attempt and an explicit retry', async () => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     await app.createSeedUser({
       id: 'retry',
       email: 'project-retry@local.test',
@@ -159,7 +160,7 @@ describe('project intent through sign-in and onboarding', () => {
   it.each([projectPath, creationPath])(
     'preserves %s through Clerk sign-in and username setup',
     async (destination) => {
-      const app = new MultiplayerApp();
+      const app = await createTestApp();
       const first = await handleClerkExchange(
         request('/api/v1/auth/clerk/exchange', { token: 'fixture', next: destination }),
         app,
@@ -179,7 +180,7 @@ describe('project intent through sign-in and onboarding', () => {
       );
       expect(await ready.json()).toMatchObject({ status: 'ready', redirectTo: destination });
       expect((await app.sessionUser(state.token))?.usernameClaimedAt).not.toBeNull();
-      expect(app.db.projectMembers).toHaveLength(0);
+      expect(await countRows('project_members')).toBe(0);
     },
   );
 

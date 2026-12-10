@@ -2,8 +2,9 @@ import React from 'react';
 import InboxPage from '../app/app/inbox/page';
 import { InboxTriage } from '../components/tanduna/InboxTriage';
 import type { InboxActionState } from '../lib/inbox-triage';
-import { DEMO_PASSWORD, seedApp, type MultiplayerApp } from '@multiplayer/server';
+import { DEMO_PASSWORD } from '@multiplayer/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createSeededTestApp, insertTestRow, testQuery, type TestApp } from '../../../packages/server/tests/helpers/test-app';
 
 const state = vi.hoisted(() => ({
   token: null as string | null,
@@ -53,7 +54,7 @@ function findInboxAction(node: React.ReactNode): InboxAction | null {
   }
   return null;
 }
-async function inboxAction(app: MultiplayerApp): Promise<InboxAction> {
+async function inboxAction(app: TestApp): Promise<InboxAction> {
   state.app = app;
   state.token = (await app.signIn('alice@local.test', DEMO_PASSWORD)).token;
   const page = await InboxPage({ searchParams: Promise.resolve({}) });
@@ -68,9 +69,10 @@ function notificationForm(id: string): FormData {
 }
 
 test('Inbox action returns nonenumerating recoverable state for another user notification and a missing one', async () => {
-  const app = await seedApp();
-  app.db.notifications.push({ id: 'private-notification', userId: 'usr_bob', title: 'Private project title', body: 'Private discussion text', read: false, createdAt: 1 });
-  const before = structuredClone(app.db.notifications);
+  const app = await createSeededTestApp();
+  await insertTestRow('notifications', { id: 'private-notification', userId: 'usr_bob', title: 'Private project title', body: 'Private discussion text', read: false, createdAt: 1 });
+  const saved = () => testQuery('SELECT * FROM notifications ORDER BY id');
+  const before = await saved();
   const action = await inboxAction(app);
   const denied = await action({ status: 'idle' }, notificationForm('private-notification'));
   const missing = await action({ status: 'idle' }, notificationForm('missing-notification'));
@@ -79,12 +81,12 @@ test('Inbox action returns nonenumerating recoverable state for another user not
   if (denied.status !== 'rejected' || missing.status !== 'rejected') throw new Error('Expected recoverable denial');
   expect(denied.message).toBe(missing.message);
   expect(JSON.stringify(denied)).not.toMatch(/Private project title|Private discussion text|usr_bob|NOT_FOUND|FORBIDDEN/);
-  expect(app.db.notifications).toEqual(before);
+  expect(await saved()).toEqual(before);
   expect(state.save).not.toHaveBeenCalled();
 });
 
 test('Inbox action rechecks sign-in after render and never mutates when the session is gone', async () => {
-  const app = await seedApp();
+  const app = await createSeededTestApp();
   const action = await inboxAction(app);
   const mutation = vi.spyOn(app, 'markNotificationRead');
   state.token = null;
@@ -96,7 +98,7 @@ test('Inbox action rechecks sign-in after render and never mutates when the sess
 });
 
 test('Inbox action preserves retry intent and hides unexpected server details without saved success', async () => {
-  const app = await seedApp();
+  const app = await createSeededTestApp();
   const action = await inboxAction(app);
   vi.spyOn(app, 'markNotificationRead').mockRejectedValue(new Error('internal private account detail'));
   const result = await action({ status: 'idle' }, notificationForm('selected-notification'));
