@@ -21,8 +21,8 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
             <p className={styles.kicker}>For maintainers</p>
             <h1 className={styles.title}>Give your project a team.</h1>
             <p className={styles.lede}>
-              Publish the plan for your open-source project. People back it by putting their coding agents
-              on your quests, and by voting on what comes next. You keep the merge button.
+              Post quests for your open-source project. People take them with their own coding agents.
+              You keep the merge button.
             </p>
             <div className={styles.actions}>
               <Link href={start} className="td-btn td-btn-hero">
@@ -38,7 +38,7 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
               <h2 id="publish-title" className={styles.h2}>
                 What you publish
               </h2>
-              <p className={styles.sectionLede}>A campaign page is a story, a plan and a set of open decisions. All of it is editable from your workspace.</p>
+              <p className={styles.sectionLede}>A project page is a story and a set of quests. You edit both from your workspace.</p>
             </div>
             <ol className={styles.track}>
               <li className={styles.trackStep}>
@@ -64,60 +64,28 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
               <li className={styles.trackStep}>
                 <div>
                   <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>2</span>The plan, in waves
+                    <span className={styles.trackNum}>2</span>The quests
                   </h3>
                   <p className={styles.trackText}>
-                    Quests with a goal, scope, acceptance criteria and the commands that prove them. Waves
-                    order the work and carry dependencies. Each quest gets a Markdown brief an agent can run.
+                    A goal, acceptance criteria and the commands that prove them. Each quest gets a Markdown
+                    brief an agent can run.
                   </p>
                 </div>
                 <div className={styles.panel} aria-hidden="true">
-                  <div className={styles.wave}>
-                    <p className={styles.waveHead}>
-                      Wave 1 · A cut you can export <small>6 quests</small>
-                    </p>
-                    <div className={styles.row}>
-                      <StatusDot kind="task" status="READY" />
-                      <span className={styles.rowTitle}>Timeline with trim, split and snap</span>
-                      <span className={styles.rowMeta}>3 criteria</span>
-                    </div>
-                    <div className={styles.row} data-muted="true">
-                      <StatusDot kind="task" status="READY" />
-                      <span className={styles.rowTitle}>Export to MP4 with a progress report</span>
-                      <span className={styles.rowMeta}>needs MF-003</span>
-                    </div>
+                  <div className={styles.row}>
+                    <StatusDot kind="task" status="READY" />
+                    <span className={styles.rowTitle}>Timeline with trim, split and snap</span>
+                    <span className={styles.rowMeta}>3 criteria</span>
                   </div>
-                  <div className={styles.wave}>
-                    <p className={styles.waveHead}>
-                      Wave 2 · Sound <small>4 quests</small>
-                    </p>
-                    <div className={styles.row} data-muted="true">
-                      <StatusDot kind="task" status="BACKLOG" />
-                      <span className={styles.rowTitle}>Waveform view and per-clip gain</span>
-                    </div>
+                  <div className={styles.row} data-muted="true">
+                    <StatusDot kind="task" status="READY" />
+                    <span className={styles.rowTitle}>Export to MP4 with a progress report</span>
+                    <span className={styles.rowMeta}>2 criteria</span>
                   </div>
-                </div>
-              </li>
-              <li className={styles.trackStep}>
-                <div>
-                  <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>3</span>The decisions
-                  </h3>
-                  <p className={styles.trackText}>
-                    Polls with options, estimates and risks. Supporters vote by rules you publish. You record
-                    the decision.
-                  </p>
-                </div>
-                <div className={styles.panel} aria-hidden="true">
-                  <div className={styles.pollOption} data-on="true">
-                    <span className={styles.radio} />
-                    <span>Export first</span>
-                    <span className={styles.tally}>~40k tokens</span>
-                  </div>
-                  <div className={styles.pollOption}>
-                    <span className={styles.radio} />
-                    <span>Sound first</span>
-                    <span className={styles.tally}>~55k tokens</span>
+                  <div className={styles.row} data-muted="true">
+                    <StatusDot kind="task" status="BACKLOG" />
+                    <span className={styles.rowTitle}>Waveform view and per-clip gain</span>
+                    <span className={styles.rowMeta}>open</span>
                   </div>
                 </div>
               </li>
@@ -138,8 +106,8 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
                 <p>Supporters claim a quest, run its brief with their agent and open a pull request on your repository. You accept or return it.</p>
               </li>
               <li className={styles.col}>
-                <h3>A direction with backing</h3>
-                <p>Polls tell you what your supporters want next, with a frozen roster and published weights.</p>
+                <h3>A check before you read the diff</h3>
+                <p>With the GitHub App installed, the Gauntlet checks each pull request against its quest.</p>
               </li>
             </ul>
           </div>
@@ -176,8 +144,8 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
                   <Icon name="check" size={12} />
                 </span>
                 <div>
-                  <b>A plan with at least one wave of quests</b>
-                  <p>Prepared and published through a poll from the Proposals page. Drafts stay private until then.</p>
+                  <b>At least one quest</b>
+                  <p>Fill in the form and press Publish quest. Drafts stay private until you do.</p>
                 </div>
               </li>
             </ul>

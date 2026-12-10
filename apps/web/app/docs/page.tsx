@@ -5,7 +5,7 @@ import { currentActor } from '../../lib/actor';
 
 export const metadata: Metadata = {
   title: 'Documentation · Tanduna',
-  description: 'Start a public project, contribute with your coding agent, understand voting and connect through MCP. Guides and plain Markdown references.',
+  description: 'Start a public project, contribute with your coding agent, post quests and connect through MCP. Guides and plain Markdown references.',
   alternates: { canonical: '/docs', types: { 'text/plain': '/llms-full.txt' } },
 };
 

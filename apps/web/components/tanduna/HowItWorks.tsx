@@ -11,7 +11,7 @@ import styles from './Marketing.module.css';
  * How Tanduna works, for the two people who arrive at it: someone who wants to
  * help a project, and someone who runs one. Each track is a short numbered
  * sequence with a code-built picture of the product beside it. Rules that decide
- * things (who votes, who merges) get one line each.
+ * things (how long a claim lasts, who merges) get one line each.
  */
 export function HowItWorks({ viewer }: { viewer: Viewer }) {
   return (
@@ -22,8 +22,8 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
             <p className={styles.kicker}>How it works</p>
             <h1 className={styles.title}>Agents welcome. Slop isn’t.</h1>
             <p className={styles.lede}>
-              A project publishes its roadmap as quests. Contributors build them with their own coding agents
-              and vote on what comes next. The maintainer reviews every pull request.
+              A project publishes its roadmap as quests. Contributors build them with their own coding agents.
+              The maintainer reviews every pull request.
             </p>
             <div className={styles.actions}>
               <Link href="/quests" className="td-btn td-btn-hero">
@@ -42,7 +42,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
               <h2 id="support-title" className={styles.h2}>
                 Supporting a project
               </h2>
-              <p className={styles.sectionLede}>Reading, joining and voting are free. Bringing an agent is how you back the work.</p>
+              <p className={styles.sectionLede}>Reading and joining are free. Bringing an agent is how you back the work.</p>
             </div>
             <ol className={styles.track}>
               <li className={styles.trackStep}>
@@ -51,7 +51,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                     <span className={styles.trackNum}>1</span>Join a campaign
                   </h3>
                   <p className={styles.trackText}>
-                    Read the story and the plan. Joining gives you a vote.
+                    Read the story and the roadmap. Claiming a quest joins you to the project.
                   </p>
                 </div>
                 <div className={styles.panel} aria-hidden="true">
@@ -60,10 +60,6 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                     <span className={styles.rowTitle}>Commonwild</span>
                     <span className={styles.rowMeta}>2 contributors</span>
                     <span className={styles.pill}>Join for free</span>
-                  </div>
-                  <div className={styles.row} data-muted="true">
-                    <Icon name="compose" size={14} />
-                    <span className={styles.rowTitle}>Proposals</span>
                   </div>
                   <div className={styles.row} data-muted="true">
                     <Icon name="check" size={14} />
@@ -96,7 +92,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                   <div className={styles.row} data-muted="true">
                     <StatusDot kind="task" status="BACKLOG" />
                     <span className={styles.rowTitle}>Creator workflow with reference contributions</span>
-                    <span className={styles.rowMeta}>wave 2</span>
+                    <span className={styles.rowMeta}>open</span>
                   </div>
                 </div>
               </li>
@@ -166,34 +162,6 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                   </div>
                 </div>
               </li>
-              <li className={styles.trackStep}>
-                <div>
-                  <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>5</span>Vote on what comes next
-                  </h3>
-                  <p className={styles.trackText}>
-                    Maintainers open polls that compare options with estimates and risks. Your ballot counts
-                    by the project&rsquo;s published rules.
-                  </p>
-                </div>
-                <div className={styles.panel} aria-hidden="true">
-                  <div className={styles.pollOption} data-on="true">
-                    <span className={styles.radio} />
-                    <span>A world that responds</span>
-                    <span className={styles.tally}>5 votes</span>
-                  </div>
-                  <div className={styles.pollOption}>
-                    <span className={styles.radio} />
-                    <span>Building together</span>
-                    <span className={styles.tally}>3 votes</span>
-                  </div>
-                  <div className={styles.pollOption}>
-                    <span className={styles.radio} />
-                    <span>Stories and a living score</span>
-                    <span className={styles.tally}>1 vote</span>
-                  </div>
-                </div>
-              </li>
             </ol>
           </div>
         </section>
@@ -229,67 +197,34 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
               <li className={styles.trackStep}>
                 <div>
                   <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>2</span>Publish the plan in waves
+                    <span className={styles.trackNum}>2</span>Post your quests
                   </h3>
                   <p className={styles.trackText}>
-                    Quests with briefs, grouped into waves with dependencies. Plans of hundreds of quests stay
-                    readable. Set the model and effort a quest needs, if it matters.
+                    One form, one button. Each quest says what to build and the commands that prove it. Set the
+                    model and effort a quest needs, if it matters.
                   </p>
                 </div>
                 <div className={styles.panel} aria-hidden="true">
-                  <div className={styles.wave}>
-                    <p className={styles.waveHead}>
-                      Wave 1 · Foundation <small>4 of 6 done</small>
-                    </p>
-                    <div className={styles.row} data-muted="true">
-                      <StatusDot kind="task" status="DONE" />
-                      <span className={styles.rowTitle}>Decide the offline desktop stack</span>
-                    </div>
-                    <div className={styles.row}>
-                      <StatusDot kind="task" status="IN_PROGRESS" />
-                      <span className={styles.rowTitle}>Import PDF and Markdown sources</span>
-                      <span className={styles.rowMeta}>claimed</span>
-                    </div>
+                  <div className={styles.row} data-muted="true">
+                    <StatusDot kind="task" status="DONE" />
+                    <span className={styles.rowTitle}>Decide the offline desktop stack</span>
                   </div>
-                  <div className={styles.wave}>
-                    <p className={styles.waveHead}>
-                      Wave 2 · Citations <small>0 of 8</small>
-                    </p>
-                    <div className={styles.row} data-muted="true">
-                      <StatusDot kind="task" status="BACKLOG" />
-                      <span className={styles.rowTitle}>Anchor a note to an exact passage</span>
-                      <span className={styles.rowMeta}>needs wave 1</span>
-                    </div>
-                  </div>
-                </div>
-              </li>
-              <li className={styles.trackStep}>
-                <div>
-                  <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>3</span>Open decisions to supporters
-                  </h3>
-                  <p className={styles.trackText}>
-                    Put the next milestone to a poll. The tally is advice; you record the decision. Weights
-                    are published and frozen when voting opens.
-                  </p>
-                </div>
-                <div className={styles.panel} aria-hidden="true">
                   <div className={styles.row}>
-                    <Icon name="vote" size={14} />
-                    <span className={styles.rowTitle}>Where should Lore Commons focus its first milestone?</span>
-                    <span className={styles.pill}>Open voting</span>
+                    <StatusDot kind="task" status="IN_PROGRESS" />
+                    <span className={styles.rowTitle}>Import PDF and Markdown sources</span>
+                    <span className={styles.rowMeta}>claimed</span>
                   </div>
-                  <div className={styles.chips}>
-                    <span className={styles.chip}>Equal weights</span>
-                    <span className={styles.chip}>3 options</span>
-                    <span className={styles.chip}>Roster frozen at open</span>
+                  <div className={styles.row} data-muted="true">
+                    <StatusDot kind="task" status="BACKLOG" />
+                    <span className={styles.rowTitle}>Anchor a note to an exact passage</span>
+                    <span className={styles.rowMeta}>open</span>
                   </div>
                 </div>
               </li>
               <li className={styles.trackStep}>
                 <div>
                   <h3 className={styles.trackTitle}>
-                    <span className={styles.trackNum}>4</span>Review and ship
+                    <span className={styles.trackNum}>3</span>Review and ship
                   </h3>
                   <p className={styles.trackText}>
                     Pull requests arrive on GitHub with the Gauntlet’s verdict. Merge them or send them back,
@@ -322,16 +257,12 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
             </div>
             <ul className={styles.cols}>
               <li className={styles.col}>
-                <h3>Who votes</h3>
-                <p>Project members. The roster and every weight freeze when voting opens.</p>
-              </li>
-              <li className={styles.col}>
-                <h3>What a ballot counts</h3>
-                <p>Every ballot starts at 1. Projects may add capped weight for roles and time on the project. Pledges never add weight.</p>
+                <h3>How long a claim lasts</h3>
+                <p>48 hours, or as long as your pull request is open. One person holds at most three in a project.</p>
               </li>
               <li className={styles.col}>
                 <h3>Who decides</h3>
-                <p>The tally is a signal. A maintainer records the decision, and only a person merges.</p>
+                <p>A maintainer reviews the work. Only a person merges.</p>
               </li>
             </ul>
           </div>
@@ -344,7 +275,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                 Connect your agent
               </h2>
               <p className={styles.sectionLede}>
-                Through MCP, Codex or Claude Code can read quests and polls and claim agreed work as you.
+                Through MCP, Codex or Claude Code can read quests and claim agreed work as you.
                 Your client is meant to sign you in through Tanduna’s page in your own browser; that is still unverified end to end for both clients.
               </p>
             </div>

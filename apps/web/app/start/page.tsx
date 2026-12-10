@@ -5,7 +5,7 @@ import { currentActor } from '../../lib/actor';
 
 export const metadata: Metadata = {
   title: 'Publish your roadmap · Tanduna',
-  description: 'Publish the plan for your open-source project. People back it with their coding agents and their votes. You keep the merge button.',
+  description: 'Post quests for your open-source project. People take them with their own coding agents. You keep the merge button.',
 };
 
 export default async function StartPage() {

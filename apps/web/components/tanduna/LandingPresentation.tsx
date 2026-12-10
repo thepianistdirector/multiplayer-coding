@@ -90,7 +90,7 @@ export function LandingPresentation({
             <ul className={styles.promises} aria-label="What Tanduna promises">
               <li>
                 <b>Free</b>
-                <span>for open source. Joining and voting too.</span>
+                <span>for open source. Joining too.</span>
               </li>
               <li>
                 <b>Your login</b>
@@ -542,7 +542,7 @@ const AUDIENCES = [
       'Build with the agent you already use, on your machine, with your own login.',
       'Claim a quest so other contributors can see you’re working on it.',
       'The Gauntlet tells you what to fix on your quest pull request before a maintainer looks.',
-      'Joining and voting are free.',
+      'Joining is free.',
     ],
     cta: { href: '/quests', label: 'Find a quest' },
   },

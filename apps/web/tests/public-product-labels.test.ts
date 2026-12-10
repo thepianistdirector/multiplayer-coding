@@ -6,7 +6,6 @@ import {
   isPublicProject,
   kindLabel,
   licenseLabel,
-  participationLabel,
   visibilityLabel,
   type ProjectFacts,
 } from '../components/tanduna/labels';
@@ -48,19 +47,6 @@ test('kind is labelled independently of visibility and never as a price or eligi
   }
 });
 
-test('participation is free for a public project and by membership or invitation otherwise, with no plan or price', () => {
-  const publicWording = participationLabel(facts('OPEN_SOURCE', 'PUBLIC'));
-  expect(publicWording).toBe('Free to join and vote');
-  expect(participationLabel(facts('COMMUNITY_JAM', 'PUBLIC'))).toBe(publicWording);
-  expect(participationLabel(facts('PRIVATE_COMMERCIAL', 'PUBLIC'))).toBe(publicWording);
-
-  for (const visibility of ['UNLISTED', 'PRIVATE']) {
-    const wording = participationLabel(facts('OPEN_SOURCE', visibility));
-    expect(wording).toBe('Members and invited people');
-    expect(wording).not.toMatch(/paid|plan|price|\$/i);
-  }
-});
-
 test('the declared license is shown exactly as saved, and its absence is stated rather than inferred', () => {
   expect(licenseLabel('MIT')).toBe('MIT');
   expect(licenseLabel('Apache-2.0')).toBe('Apache-2.0');
@@ -79,7 +65,7 @@ test('no project fact helper produces campaign, free-for-open-source, paid-priva
   for (const visibility of VISIBILITIES) {
     for (const kind of KINDS) {
       const project = facts(kind, visibility);
-      outputs.push(campaignLabel(project), participationLabel(project), kindLabel(kind));
+      outputs.push(campaignLabel(project), kindLabel(kind));
     }
   }
   for (const output of outputs) {
