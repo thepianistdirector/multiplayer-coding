@@ -1,16 +1,3 @@
-import {
-  resolveMessageMentions,
-  mentionNotifications,
-  messageWithMentions,
-} from './message-mentions.js';
-import { canReadReplyNotification } from './message-threads.js';
-import * as messageThreads from './message-threads-file.js';
-import type { MessageThreadQuery } from './message-threads.js';
-import * as messageReactions from './message-reactions-file.js';
-import type { MessageReactionKey } from './message-reactions.js';
-import * as channelHistory from './channel-history-file.js';
-import type { ChannelHistoryQuery } from './channel-history.js';
-import { appendChannelMessage, insertChannelHistoryMember } from './channel-history-file-state.js';
 import { getProjectProgress, confirmProjectProgressBaseline, listPublicProjectCards } from './project-progress.js';
 import * as projectRoadmap from './project-roadmap.js';
 import type { UpdateProjectRoadmapInput } from './project-roadmap.js';
@@ -19,9 +6,7 @@ import { fileFeedbackStore } from './feedback-file.js';
 import { feedbackAdapterFromEnv } from './feedback-adapter.js';
 import { organizationDetails, updateOrganizationDetails, type OrganizationDetailsPatch } from './organization-details.js';
 import { updateProfile, type ProfileDetailsPatch } from './profile-details.js';
-import * as channelConversation from './channel-conversation.js';
-import type { ChannelConversationQuery } from './channel-conversation.js';
-import { withTaskPublicationWrite, taskPublicationPersistence } from './task-publication-file-persistence.js';
+import { withTaskPublicationWrite } from './task-publication-file-persistence.js';
 import * as taskPlanning from './task-planning-persistence.js';
 import type { TaskPlanningRequirements } from './task-planning-requirements.js';
 import * as projectMedia from './project-media.js';
@@ -57,7 +42,6 @@ import { assertCanViewProject, assertCapability, assertExternalBuilderQuota, can
 import { createGitHubAdapter, createMockPullRequestGate, gateTriggerFromWebhook, type GitHubAdapter, type NormalizedGitHubEvent, type PullRequestGatePort } from '@multiplayer/github';
 import { handleGauntletTrigger, reconcileGauntlet, type GauntletOutcome } from './gauntlet.js';
 import * as gauntletFile from './gauntlet-file.js';
-import { createInProcessRealtime, type RealtimeTransport } from '@multiplayer/realtime';
 import { createMemoryObjectStore, type ObjectStore } from '@multiplayer/storage';
 import { configuredWebhookSecret, loadConfig } from '@multiplayer/config';
 import type { AppContract, MemorySnapshot, TrustedSeeding } from './contract.js';
@@ -90,7 +74,7 @@ import {
   normalizeNotificationIds,
   pageNotifications,
 } from './notification-triage.js';
-import { emptyDatabase, hydrateDatabase, type AppDatabase, type Project, type ProposalOption, type Task, type TaskModelRequirement, type TaskReleaseReceipt, type User } from './models.js';
+import { emptyDatabase, hydrateDatabase, insertProjectMember, type AppDatabase, type Project, type ProposalOption, type Task, type TaskModelRequirement, type TaskReleaseReceipt, type User } from './models.js';
 import { requireClaimablePublicationState, requireClosedPrerequisites, applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
 import { defaultBio, isDefaultBio } from './default-bio.js';
 import { CLOSED_TASK_STATUSES, PUBLIC_QUEST_LIMIT, type PublicQuest } from './public-quests.js';
@@ -105,7 +89,6 @@ export interface AppAdapters {
   /** Reads pull requests and publishes the Gauntlet check run. Absent: the Gauntlet does not run. */
   pullRequestGate?: PullRequestGatePort;
   storage: ObjectStore;
-  realtime: RealtimeTransport;
   analytics?: AnalyticsAdapter;
   auth: { github: GitHubOAuthProvider; email: EmailAdapter };
 }
@@ -122,7 +105,6 @@ export function defaultAdapters(): AppAdapters {
     pullRequestGate: createMockPullRequestGate(),
     githubConnection: sourceControl.createDisabledGitHubConnectionAdapter(),
     storage: createMemoryObjectStore(),
-    realtime: createInProcessRealtime(),
     analytics: createAnalyticsAdapter(),
     auth: {
       github:
@@ -641,7 +623,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       await this.requireView(userId, project);
     }
     if (!this.db.projectMembers.some((m) => m.projectId === projectId && m.userId === userId)) {
-      insertChannelHistoryMember(this.db, {
+      insertProjectMember(this.db, {
         projectId,
         userId,
         role: 'MEMBER',
@@ -731,7 +713,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
           sponsored: false,
         });
       }
-      insertChannelHistoryMember(this.db, {
+      insertProjectMember(this.db, {
         projectId: invite.projectId,
         userId,
         role: invite.role,
@@ -838,59 +820,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       const project = this.project(m.projectId);
       return project.ownerUserId !== userId;
     }).length;
-  }
-
-  async postMessage(userId: string, channelId: string, body: string, nonce = createId('nce')) {
-    return withTaskPublicationWrite(this, async () => {
-      const channel = this.db.channels.find((item) => item.id === channelId);
-      if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
-      const project = this.project(channel.projectId);
-      await this.requireCap(userId, project, 'channel.write');
-      const existing = this.db.messages.find((m) => m.nonce === nonce && m.channelId === channelId);
-      if (existing) {
-        if (existing.threadRootId || existing.authorUserId !== userId)
-          throw new DomainError('CONFLICT', 'Message nonce already used', {
-            kind: 'THREAD_NONCE_SCOPE',
-          });
-        return messageWithMentions(this.db, existing);
-      }
-      const message = {
-        threadRootId: null,
-        id: createId('msg'),
-        projectId: project.id,
-        channelId,
-        authorUserId: userId,
-        authorType: 'HUMAN' as const,
-        body,
-        createdAt: now(),
-        deletedAt: null,
-        nonce,
-      };
-      const mentions = resolveMessageMentions(this.db, message);
-      const notifications = mentionNotifications(this.db, message, mentions);
-      const staged = {
-        ...this.db,
-        messageMentions: [...this.db.messageMentions, mentions],
-        notifications: [...this.db.notifications, ...notifications],
-        messages: [...this.db.messages],
-        projectMessageCounters: this.db.projectMessageCounters.map((c) => ({ ...c })),
-        messageArrivalPositions: [...this.db.messageArrivalPositions],
-      };
-      appendChannelMessage(staged, message);
-      await taskPublicationPersistence(this)(staged, () => {
-        this.db.messageMentions = staged.messageMentions;
-        this.db.notifications.push(...notifications);
-        this.db.messages = staged.messages;
-        this.db.projectMessageCounters = staged.projectMessageCounters;
-        this.db.messageArrivalPositions = staged.messageArrivalPositions;
-      });
-      void this.adapters.realtime.publish(
-        `project:${project.id}`,
-        'message.created',
-        messageWithMentions(this.db, message),
-      );
-      return messageWithMentions(this.db, message);
-    });
   }
   async createProposal(
     userId: string,
@@ -1328,14 +1257,14 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   async inbox(userId: string) {
     return this.db.notifications
-      .filter((item) => item.userId === userId && canReadReplyNotification(this.db,item,userId))
+      .filter((item) => item.userId === userId)
       .map(actionableNotification)
       .sort(compareNotificationsNewestFirst);
   }
 
   async queryInbox(userId: string, query: InboxQuery = {}) {
     return pageNotifications(
-      this.db.notifications.filter((item) => item.userId === userId && canReadReplyNotification(this.db,item,userId)),
+      this.db.notifications.filter((item) => item.userId === userId),
       query,
     );
   }
@@ -1343,7 +1272,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   async markNotificationRead(userId: string, notificationId: string, read: boolean) {
     if (typeof read !== 'boolean') throw new DomainError('INVALID_INPUT', 'Invalid notification read state');
     const notification = this.db.notifications.find(
-      (item) => item.id === notificationId && item.userId === userId && canReadReplyNotification(this.db,item,userId),
+      (item) => item.id === notificationId && item.userId === userId,
     );
     if (!notification) throw new DomainError('NOT_FOUND', 'Notification not found');
     notification.read = read;
@@ -1356,7 +1285,7 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (ids.size === 0) return [];
     const archivedAt = now();
     const notifications = this.db.notifications.filter(
-      (item) => item.userId === userId && ids.has(item.id) && canReadReplyNotification(this.db,item,userId),
+      (item) => item.userId === userId && ids.has(item.id),
     );
     for (const notification of notifications) {
       notification.archivedAt ??= archivedAt;
@@ -1455,22 +1384,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   }
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return queries.listProjectTasks(this, projectSlug, viewerId);
-  }
-  getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null) { return channelHistory.getScopedChannelMetadata(this, slug, channelId, viewerId); }
-  readMessageThread(slug:string,threadId:string,viewerId:string|null,query?:MessageThreadQuery) { return messageThreads.readMessageThread(this,slug,threadId,viewerId,query); }
-  postThreadReply(actorId:string,slug:string,threadId:string,body:string,nonce:string) { return messageThreads.postThreadReply(this,actorId,slug,threadId,body,nonce); }
-  setThreadSubscription(actorId:string,slug:string,threadId:string,active:boolean) { return messageThreads.setThreadSubscription(this,actorId,slug,threadId,active); }
-  setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean) { return messageReactions.setMessageReaction(this, actorId, slug, channelId, messageId, key, active); }
-  readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery) { return channelHistory.readChannelHistory(this, slug, channelId, viewerId, query); }
-  advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string) { return channelHistory.advanceChannelRead(this, actorId, slug, channelId, throughMessageId); }
-  listChannelUnread(slug: string, viewerId: string | null) { return channelHistory.listChannelUnread(this, slug, viewerId); }
-
-  readChannelConversation(projectSlug: string, channelId: string, viewerId: string | null, query?: ChannelConversationQuery) {
-    return channelConversation.readChannelConversation(this, projectSlug, channelId, viewerId, query);
-  }
-
-  getScopedChannel(projectSlug: string, channelId: string, viewerId: string | null) {
-    return queries.getScopedChannel(this, projectSlug, channelId, viewerId);
   }
   getScopedTaskView(projectSlug: string, taskId: string, viewerId: string | null) {
     return queries.getScopedTaskView(this, projectSlug, taskId, viewerId);

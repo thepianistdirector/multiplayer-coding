@@ -1,5 +1,3 @@
-import { mentionsForMessage } from './message-mentions.js';
-import { getScopedChannelMetadata } from './channel-history-file.js';
 import { parseProfileDetailsPatch } from './profile-details.js';
 import { canReadTaskPublication, getTaskPublicationSummary, reviewedTaskHash, publicationForProposal, publicationIsPublic, requireProposalPublicationVisible, requireTaskPublicationVisible } from './task-publications.js';
 import {
@@ -13,7 +11,7 @@ import { hashPassword, type MultiplayerApp } from './app.js';
 import { isPlaceholderEmail, isTransportSafeEmail, normalizeEmail } from './auth/constants.js';
 import { createId, now } from './ids.js';
 import { publicUser, type Project, type StoredUser, type User } from './models.js';
-import type { CreateLocalUserInput, SeedUserInput, OrganizationMembersView, ProjectCampaignContentView, ProjectHomeView, ProjectOverviewView, ProjectProposalListView, ProjectTaskListView, ProjectWorkspaceView, PublicProfileView, ScopedChannelView, ScopedProposalView, ScopedTaskView } from './query-types.js';
+import type { CreateLocalUserInput, SeedUserInput, OrganizationMembersView, ProjectCampaignContentView, ProjectHomeView, ProjectOverviewView, ProjectProposalListView, ProjectTaskListView, ProjectWorkspaceView, PublicProfileView, ScopedProposalView, ScopedTaskView } from './query-types.js';
 import { resolveProjectCampaignContent } from './project-campaign.js';
 import { createTaskWorkBrief, type TaskWorkBrief } from './task-work-brief.js';
 import { toProposalSummary, toTaskSummary } from './query-types.js';
@@ -124,9 +122,6 @@ export async function loadProjectWorkspace(
   viewerId: string | null,
 ): Promise<ProjectWorkspaceView> {
   const project = await app.getPublicProject(projectSlug, viewerId);
-  const channels = app.db.channels
-    .filter((channel) => channel.projectId === project.id)
-    .map((channel) => ({ id: channel.id, name: channel.name }));
   const members = app.db.projectMembers
     .filter((member) => member.projectId === project.id)
     .map((member) => ({
@@ -138,7 +133,6 @@ export async function loadProjectWorkspace(
     }));
   return {
     project,
-    channels,
     members,
     rail: (await app.searchProjects(viewerId)).slice(0, 8),
   };
@@ -171,29 +165,6 @@ export async function listProjectTasks(
       publication: getTaskPublicationSummary(app.db, task),
     })),
   };
-}
-
-export async function getScopedChannel(
-  app: MultiplayerApp,
-  projectSlug: string,
-  channelId: string,
-  viewerId: string | null,
-): Promise<ScopedChannelView> {
-  const {project,channel}=await getScopedChannelMetadata(app,projectSlug,channelId,viewerId);
-  const messages = app.db.messages
-    .filter((message) => message.projectId === project.id && message.channelId === channel.id && !message.threadRootId && message.deletedAt === null)
-    .map((message) => ({
-      id: message.id,
-      body: message.body,
-      mentions: mentionsForMessage(app.db,message),
-      createdAt: message.createdAt,
-      authorType: message.authorType,
-      authorDisplayName: message.authorUserId
-        ? (app.db.users.find((user) => user.id === message.authorUserId)?.displayName ??
-          message.authorType)
-        : message.authorType,
-    }));
-  return { project, channel: { id: channel.id, name: channel.name }, messages };
 }
 
 export async function getScopedTaskView(

@@ -715,8 +715,6 @@ export async function createProjectWithRepository(
     const lengths = {
       projects: app.db.projects.length,
       projectMembers: app.db.projectMembers.length,
-      projectMessageCounters: app.db.projectMessageCounters.length,
-      projectMemberReadBaselines: app.db.projectMemberReadBaselines.length,
       grants: app.db.grants.length,
       creditAccounts: app.db.creditAccounts.length,
       channels: app.db.channels.length,
@@ -736,8 +734,6 @@ export async function createProjectWithRepository(
       if (committed) return;
       app.db.projects.push(...structuredClone(staged.db.projects.slice(lengths.projects)));
       app.db.projectMembers.push(...structuredClone(staged.db.projectMembers.slice(lengths.projectMembers)));
-      app.db.projectMessageCounters.push(...structuredClone(staged.db.projectMessageCounters.slice(lengths.projectMessageCounters)));
-      app.db.projectMemberReadBaselines.push(...structuredClone(staged.db.projectMemberReadBaselines.slice(lengths.projectMemberReadBaselines)));
       app.db.grants.push(...structuredClone(staged.db.grants.slice(lengths.grants)));
       app.db.creditAccounts.push(...structuredClone(staged.db.creditAccounts.slice(lengths.creditAccounts)));
       app.db.channels.push(...structuredClone(staged.db.channels.slice(lengths.channels)));

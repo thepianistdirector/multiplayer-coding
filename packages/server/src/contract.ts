@@ -1,14 +1,10 @@
 import type { MaintainerReviewBrief, SubmitMaintainerReviewInput } from './task-publication-maintainer-review.js';
-import type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
-import type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
-import type { ScopedChannelMetadata, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
 import type { ProjectProgress, ConfirmProjectProgressBaselineResult, PublicProjectCard } from './project-progress.js';
 import type { ProjectRoadmapView, UpdateProjectRoadmapInput } from './project-roadmap.js';
 import type { ContactEmailService } from './contact-email.js';
 import type { FeedbackInput, FeedbackContext, FeedbackResult } from './feedback.js';
 import type { OrganizationDetailsPatch } from './organization-details.js';
 import type { ProfileDetailsPatch } from './profile-details.js';
-import type { ChannelConversationPage, ChannelConversationQuery } from './channel-conversation.js';
 import type { TaskPlanningRequirements, TaskPlanningCompleteness } from './task-planning-requirements.js';
 import type { CreateStagedProjectMediaInput, ProjectMedia, ProjectMediaSelection, StagedProjectMedia, UpdateProjectMediaInput } from './project-media.js';
 import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionResult, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';
@@ -35,7 +31,7 @@ import type {
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import type { TaskWorkBrief } from './task-work-brief.js';
 import type { ClerkIdentity } from './auth/clerk-provider.js';
-import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, AppDatabase, Notification, Message, Organization, JoinRequest, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
+import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, AppDatabase, Notification, Organization, JoinRequest, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
 import type {
   AuthSessionResult,
   CreateLocalUserInput,
@@ -53,7 +49,6 @@ import type {
   ProjectWorkspaceView,
   PublicProfileView,
   SessionSummary,
-  ScopedChannelView,
   ScopedProposalView,
   ScopedTaskView,
 } from './query-types.js';
@@ -294,12 +289,6 @@ export interface AppContract {
   grantBuilder(actorId: string, projectId: string, userId: string): Promise<ProjectMember>;
   sponsorBuilder(actorId: string, projectId: string, userId: string): Promise<ProjectMember>;
   externalUnsponsoredBuilderCount(userId: string): Promise<number>;
-  postMessage(
-    userId: string,
-    channelId: string,
-    body: string,
-    nonce?: string,
-  ): Promise<import('./models.js').Message>;
   createProposal(
     userId: string,
     projectId: string,
@@ -387,20 +376,6 @@ export interface AppContract {
    */
   listPublicQuests(): Promise<PublicQuest[]>;
   listProjectTasks(projectSlug: string, viewerId: string | null): Promise<ProjectTaskListView>;
-  getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null): Promise<ScopedChannelMetadata>;
-  setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean): Promise<MessageReactionState>;
-  readMessageThread(slug:string,threadId:string,viewerId:string|null,query?:MessageThreadQuery):Promise<MessageThreadPage>;
-  postThreadReply(actorId:string,slug:string,threadId:string,body:string,nonce:string):Promise<Message>;
-  setThreadSubscription(actorId:string,slug:string,threadId:string,active:boolean):Promise<MessageThreadSummary>;
-  readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery): Promise<ChannelHistoryPage>;
-  advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string): Promise<ChannelReadState>;
-  listChannelUnread(slug: string, viewerId: string | null): Promise<ChannelUnreadList>;
-  readChannelConversation(projectSlug: string, channelId: string, viewerId: string | null, query?: ChannelConversationQuery): Promise<ChannelConversationPage>;
-  getScopedChannel(
-    projectSlug: string,
-    channelId: string,
-    viewerId: string | null,
-  ): Promise<ScopedChannelView>;
   getScopedTaskView(
     projectSlug: string,
     taskId: string,
@@ -451,7 +426,6 @@ export type {
   ProjectWorkspaceView,
   PublicProfileView,
   SessionSummary,
-  ScopedChannelView,
   ScopedProposalView,
   ScopedTaskView,
 } from './query-types.js';

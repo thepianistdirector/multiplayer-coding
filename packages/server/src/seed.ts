@@ -150,17 +150,6 @@ export async function seedApp(app?: AppContract & TrustedSeeding): Promise<AppCo
 
   await target.createTask('usr_bob', neon.id, fields());
 
-  const workspace = await target.loadProjectWorkspace(neon.slug, 'usr_bob');
-  const general = workspace.channels.find((channel) => channel.name === 'current-build');
-  if (general) {
-    await target.postMessage(
-      'usr_bob',
-      general.id,
-      'Welcome to the Neon Colony current-build room. Claim a quest before you start on it.',
-      'seed-1',
-    );
-  }
-
   const proposal = await target.createProposal(
     'usr_bob',
     neon.id,

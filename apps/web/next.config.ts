@@ -17,7 +17,6 @@ const nextConfig: NextConfig = {
     '@multiplayer/config',
     '@multiplayer/github',
     '@multiplayer/storage',
-    '@multiplayer/realtime',
   ],
   experimental: {
     serverActions: {

@@ -539,10 +539,6 @@ export async function loadProjectWorkspace(
 ): Promise<ProjectWorkspaceView> {
   return withActor(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
-    const channelRows = await tx.query<{ id: string; name: string }>(
-      'SELECT id, name FROM channels WHERE project_id = $1 ORDER BY name ASC, id ASC',
-      [project.id],
-    );
     const memberRows = await tx.query('SELECT * FROM project_members WHERE project_id = $1', [
       project.id,
     ]);
@@ -570,7 +566,6 @@ export async function loadProjectWorkspace(
     const rail = (railRows.rows as Record<string, unknown>[]).map(mapProject);
     return {
       project,
-      channels: channelRows.rows.map((channel) => ({ id: channel.id, name: channel.name })),
       members: members.map((member) => ({
         userId: member.userId,
         role: member.role,

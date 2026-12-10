@@ -79,11 +79,6 @@ export interface SeedUserInput extends CreateLocalUserInput {
   isJamHost?: boolean;
 }
 
-export interface ChannelSummary {
-  id: string;
-  name: string;
-}
-
 export interface MemberSummary {
   userId: string;
   role: string;
@@ -97,15 +92,6 @@ export interface OrgMemberSummary {
   displayName: string;
   /** Exact public profile username, or null when no verified profile is available. */
   username: string | null;
-}
-
-export interface MessageSummary {
-  mentions?: import('./message-mentions.js').MessageMention[];
-  id: string;
-  body: string;
-  createdAt: number;
-  authorType: string;
-  authorDisplayName: string;
 }
 
 export interface TaskSummary {
@@ -187,7 +173,6 @@ export interface PublicProfileView {
 
 export interface ProjectWorkspaceView {
   project: Project;
-  channels: ChannelSummary[];
   members: MemberSummary[];
   rail: Project[];
 }
@@ -200,12 +185,6 @@ export interface ProjectHomeView {
 export interface ProjectTaskListView {
   project: Project;
   tasks: TaskSummary[];
-}
-
-export interface ScopedChannelView {
-  project: Project;
-  channel: ChannelSummary;
-  messages: MessageSummary[];
 }
 
 export interface ScopedTaskView {

@@ -234,27 +234,6 @@ importers:
         specifier: 4.1.12
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1))
 
-  packages/realtime:
-    devDependencies:
-      '@multiplayer/eslint-config':
-        specifier: workspace:*
-        version: link:../eslint-config
-      '@types/node':
-        specifier: 24.3.0
-        version: 24.3.0
-      eslint:
-        specifier: 9.39.5
-        version: 9.39.5(jiti@1.21.7)
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-      vite:
-        specifier: 7.3.8
-        version: 7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1)
-      vitest:
-        specifier: 4.1.12
-        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1))
-
   packages/server:
     dependencies:
       '@anthropic-ai/sdk':
@@ -272,9 +251,6 @@ importers:
       '@multiplayer/github':
         specifier: workspace:*
         version: link:../github
-      '@multiplayer/realtime':
-        specifier: workspace:*
-        version: link:../realtime
       '@multiplayer/storage':
         specifier: workspace:*
         version: link:../storage

@@ -1,10 +1,4 @@
 import * as gauntlet from './gauntlet.js';
-import * as messageThreads from './message-threads.js';
-import type { MessageThreadQuery } from '../message-threads.js';
-import * as messageReactions from './message-reactions.js';
-import type { MessageReactionKey } from '../message-reactions.js';
-import * as channelHistory from './channel-history.js';
-import type { ChannelHistoryQuery } from '../channel-history.js';
 import { getProjectProgress, confirmProjectProgressBaseline, listPublicProjectCards } from './project-progress.js';
 import * as projectRoadmap from './project-roadmap.js';
 import type { UpdateProjectRoadmapInput } from '../project-roadmap.js';
@@ -12,8 +6,6 @@ import * as feedback from '../feedback.js';
 import { pgFeedbackStore } from './feedback.js';
 import type { OrganizationDetailsPatch } from '../organization-details.js';
 import type { ProfileDetailsPatch } from '../profile-details.js';
-import * as channelConversation from './channel-conversation.js';
-import type { ChannelConversationQuery } from '../channel-conversation.js';
 import * as taskPlanning from './task-planning-requirements.js';
 import type { TaskPlanningRequirements } from '../task-planning-requirements.js';
 import * as projectMedia from './project-media.js';
@@ -319,10 +311,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   externalUnsponsoredBuilderCount(userId: string) {
     return social.externalUnsponsoredBuilderCount(this.ctx(), userId);
   }
-
-  postMessage(userId: string, channelId: string, body: string, nonce?: string) {
-    return governance.postMessage(this.ctx(), userId, channelId, body, nonce);
-  }
   createProposal(userId: string, projectId: string, title: string, body: string, poll?: ProposalPollInput) {
     return governance.createProposal(this.ctx(), userId, projectId, title, body, poll);
   }
@@ -512,22 +500,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   listProjectTasks(projectSlug: string, viewerId: string | null) {
     return governance.listProjectTasks(this.ctx(), projectSlug, viewerId);
-  }
-  getScopedChannelMetadata(slug: string, channelId: string, viewerId: string | null) { return channelHistory.getScopedChannelMetadata(this.ctx(), slug, channelId, viewerId); }
-  readMessageThread(slug:string,threadId:string,viewerId:string|null,query?:MessageThreadQuery) { return messageThreads.readMessageThread(this.ctx(),slug,threadId,viewerId,query); }
-  postThreadReply(actorId:string,slug:string,threadId:string,body:string,nonce:string) { return messageThreads.postThreadReply(this.ctx(),actorId,slug,threadId,body,nonce); }
-  setThreadSubscription(actorId:string,slug:string,threadId:string,active:boolean) { return messageThreads.setThreadSubscription(this.ctx(),actorId,slug,threadId,active); }
-  setMessageReaction(actorId: string, slug: string, channelId: string, messageId: string, key: MessageReactionKey, active: boolean) { return messageReactions.setMessageReaction(this.ctx(), actorId, slug, channelId, messageId, key, active); }
-  readChannelHistory(slug: string, channelId: string, viewerId: string | null, query?: ChannelHistoryQuery) { return channelHistory.readChannelHistory(this.ctx(), slug, channelId, viewerId, query); }
-  advanceChannelRead(actorId: string, slug: string, channelId: string, throughMessageId: string) { return channelHistory.advanceChannelRead(this.ctx(), actorId, slug, channelId, throughMessageId); }
-  listChannelUnread(slug: string, viewerId: string | null) { return channelHistory.listChannelUnread(this.ctx(), slug, viewerId); }
-
-  readChannelConversation(projectSlug: string, channelId: string, viewerId: string | null, query?: ChannelConversationQuery) {
-    return channelConversation.readChannelConversation(this.ctx(), projectSlug, channelId, viewerId, query);
-  }
-
-  getScopedChannel(projectSlug: string, channelId: string, viewerId: string | null) {
-    return governance.getScopedChannel(this.ctx(), projectSlug, channelId, viewerId);
   }
   getScopedTaskView(projectSlug: string, taskId: string, viewerId: string | null) {
     return governance.getScopedTaskView(this.ctx(), projectSlug, taskId, viewerId);
