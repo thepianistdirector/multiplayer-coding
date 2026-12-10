@@ -1625,8 +1625,3 @@ export function verifyPassword(password: string, stored: string): boolean {
   if (actual.length !== expected.length) return false;
   return timingSafeEqual(actual, expected);
 }
-
-function average(values: number[]): number | null {
-  if (values.length === 0) return null;
-  return values.reduce((a, b) => a + b, 0) / values.length;
-}
