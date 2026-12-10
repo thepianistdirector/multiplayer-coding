@@ -77,6 +77,8 @@ export interface GitHubIssue {
   nodeId: string;
   number: number;
   title: string;
+  /** Markdown as written; '' when the issue has no description. */
+  body: string;
   state: 'open' | 'closed';
   htmlUrl: string;
   author: GitHubActor | null;
@@ -207,7 +209,13 @@ export interface GitHubAppClient {
     repository: string,
     username: string,
   ): Promise<GitHubRepositoryUserPermission | null>;
-  listIssues(installationId: number, owner: string, repository: string, state?: 'open' | 'closed' | 'all'): Promise<GitHubIssue[]>;
+  /**
+   * Open issues of one public repository, most recently updated first: one page, pull requests left
+   * out. Null when `repositoryId` is no longer the public repository at that name.
+   */
+  listPublicIssues(installationId: number, repositoryId: number, owner: string, repository: string): Promise<GitHubIssue[] | null>;
+  /** One issue of that repository; null when the number is not one of its issues or it is not public. */
+  getPublicIssue(installationId: number, repositoryId: number, owner: string, repository: string, number: number): Promise<GitHubIssue | null>;
   listPullRequests(
     installationId: number,
     owner: string,
@@ -363,6 +371,7 @@ function issue(value: unknown): GitHubIssue | null {
     nodeId: text(item.node_id, 'issue node id'),
     number: integer(item.number, 'issue number'),
     title: text(item.title, 'issue title'),
+    body: typeof item.body === 'string' ? item.body : '',
     state,
     htmlUrl: text(item.html_url, 'issue html url'),
     author: actor(item.user),
@@ -604,6 +613,17 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
     return values;
   }
 
+  /**
+   * A token for one repository, and only while that id is still the public repository at this name:
+   * a name can change hands, and a repository can be made private after it was connected.
+   */
+  async function publicRepository(installationId: number, repositoryId: number, owner: string, repositoryName: string) {
+    const base = `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}`;
+    const { token } = await client.createInstallationToken(installationId, [repositoryId]);
+    const found = repository((await send({ method: 'GET', url: base, token })).body);
+    return found.id === repositoryId && !found.private ? { base, token } : null;
+  }
+
   const client: GitHubAppClient = {
     async createInstallationToken(installationId, repositoryIds, requestedPermissions) {
       positiveInteger(installationId, 'GitHub installation id');
@@ -677,12 +697,25 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
       return { userId: integer(user.id, 'repository permission user id'), permission };
     },
 
-    async listIssues(installationId, owner, repositoryName, state = 'open') {
-      const values = await installationPages(
-        installationId,
-        `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}/issues?state=${state}&per_page=100`,
-      );
-      return values.map(issue).filter((value): value is GitHubIssue => value !== null);
+    async listPublicIssues(installationId, repositoryId, owner, repositoryName) {
+      const source = await publicRepository(installationId, repositoryId, owner, repositoryName);
+      if (!source) return null;
+      // One page: this fills a picker, and an older issue can be named by its number.
+      const response = await send({ method: 'GET', url: `${source.base}/issues?state=open&sort=updated&per_page=100`, token: source.token });
+      return array(response.body, 'issues').map(issue).filter((value): value is GitHubIssue => value !== null);
+    },
+
+    async getPublicIssue(installationId, repositoryId, owner, repositoryName, number) {
+      positiveInteger(number, 'GitHub issue number');
+      const source = await publicRepository(installationId, repositoryId, owner, repositoryName);
+      if (!source) return null;
+      try {
+        return issue((await send({ method: 'GET', url: `${source.base}/issues/${number}`, token: source.token })).body);
+      } catch (error) {
+        // 410 is an issue GitHub deleted.
+        if (error instanceof GitHubApiError && (error.status === 404 || error.status === 410)) return null;
+        throw error;
+      }
     },
 
     async listPullRequests(installationId, owner, repositoryName, state = 'open') {

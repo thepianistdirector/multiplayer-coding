@@ -101,6 +101,9 @@ export interface AppContract {
   verifyGitHubRepositoryCandidate(actorId: string, candidateId: string): Promise<GitHubRepositoryCandidateRecord>;
   connectGitHubRepository(actorId: string, input: { projectSlug: string; candidateId: string }): Promise<ProjectRepositoryConnection>;
   getProjectRepositoryConnection(projectSlug: string, viewerId: string | null): Promise<ProjectRepositoryConnection | null>;
+  /** Open issues of the project's public repository, for a maintainer to start a quest from. */
+  listRepositoryIssues(actorId: string, projectSlug: string): Promise<import('./source-control.js').RepositoryIssue[]>;
+  getRepositoryIssue(actorId: string, projectSlug: string, number: number): Promise<import('./source-control.js').RepositoryIssue>;
 
   viewer(userId: string | null): Promise<ViewerContext>;
   capabilitiesFor(userId: string, project: Project): Promise<Set<Capability>>;

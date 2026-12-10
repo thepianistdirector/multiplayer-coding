@@ -62,6 +62,14 @@ export interface LiveGitHubConnectionOptions {
   userAgent: string;
 }
 
+/** An issue of a project's repository, as a maintainer turns it into a quest. */
+export interface RepositoryIssue {
+  number: number;
+  title: string;
+  body: string;
+  url: string;
+}
+
 export interface GitHubConnectionCompletion {
   connectionId: string;
   projectSlug: string | null;

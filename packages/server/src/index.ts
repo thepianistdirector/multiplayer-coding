@@ -117,6 +117,7 @@ export { createDisabledGitHubConnectionAdapter, createLiveGitHubConnectionAdapte
 export { pullRequestGateFromEnv, type ConfiguredPullRequestGate, type GauntletMode } from './gauntlet-mode.js';
 export type { GitHubConnectionAdapter, GitHubConnectionCompletion, GitHubConnectionPurpose, LiveGitHubConnectionOptions } from './source-control.js';
 export type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
+export type { RepositoryIssue } from './source-control.js';
 export type { CreateProjectFields } from './project-create.js';
 
 export type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeader, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
