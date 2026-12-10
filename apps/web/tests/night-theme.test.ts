@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -52,5 +52,20 @@ describe('the night theme', () => {
       .filter(({ ratio }) => ratio < 4.5)
       .map(({ text, surface, ratio }) => `${text} on ${surface}: ${ratio.toFixed(2)}`);
     expect(failing).toEqual([]);
+  });
+});
+
+describe('theme variables', () => {
+  // An undefined variable falls back to the text colour: black outlines by day, white ones by night.
+  it('are all defined before a screen uses them', () => {
+    const sources = ['../app', '../components'].flatMap((root) =>
+      (readdirSync(join(__dirname, root), { recursive: true }) as string[])
+        .filter((file) => /\.(css|tsx)$/.test(file))
+        .map((file) => readFileSync(join(__dirname, root, file), 'utf8')),
+    );
+    const all = sources.join('\n');
+    const defined = new Set([...all.matchAll(/(--[\w-]+)['"]?\s*:/g)].map((m) => m[1]));
+    const used = [...all.matchAll(/var\((--[\w-]+)\s*\)/g)].map((m) => m[1]!);
+    expect([...new Set(used.filter((name) => !defined.has(name)))]).toEqual([]);
   });
 });
