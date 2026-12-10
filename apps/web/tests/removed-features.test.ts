@@ -94,3 +94,8 @@ it('keeps no chat in the server', () => {
     ),
   ).toEqual([]);
 });
+
+// One store: web tests talk to PostgreSQL, as production does.
+it('builds no in-memory store in the web tests', () => {
+  expect(linesMatching(/new\s+MultiplayerApp\b/, ['tests'])).toEqual([]);
+});
