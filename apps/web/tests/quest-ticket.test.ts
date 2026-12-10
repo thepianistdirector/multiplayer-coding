@@ -93,6 +93,16 @@ describe('the quest page reads as a ticket', () => {
     expect(html).toContain('data-stamp="draft">Unconfirmed<');
   });
 
+  it('keeps the saved network and permission limits in the details', () => {
+    const limited = { ...open, fields: { ...fields, networkPolicy: 'restricted', maxExecutionPermissions: ['read-files', 'run-tests'] } } as unknown as SavedTask;
+    const html = render({ task: limited });
+    expect(html).toContain('Network');
+    expect(html).toContain('Restricted');
+    expect(html).toContain('read-files, run-tests');
+    expect(unfolded(html)).not.toContain('read-files');
+    expect(render()).not.toContain('Permissions');
+  });
+
   it('names a prerequisite the reader cannot see without printing its id up front', () => {
     const html = render({ publication: publication('PUBLISHED', ['tsk_secret0000']), prerequisites: [{ taskId: 'tsk_secret0000', title: null, status: null, read: 'unavailable' }] });
     expect(unfolded(html)).toContain('Unavailable prerequisite');
@@ -126,6 +136,11 @@ describe('the quest page reads as a ticket', () => {
 
   it('does not make handing over a draft the main action', () => {
     expect(render({ publication: publication('DRAFT'), claim: null })).toMatch(/<button[^>]*class="td-btn td-btn-lg "[^>]*>Copy for my agent</);
+  });
+
+  it('links the pull request that merged it', () => {
+    const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, claim: null, mergedHref: 'https://github.com/acme/neon-colony/pull/12' });
+    expect(html).toContain('<a href="https://github.com/acme/neon-colony/pull/12">Merged in pull request #12</a>');
   });
 
   it('drops the claim and the hand-off once the work is over', () => {

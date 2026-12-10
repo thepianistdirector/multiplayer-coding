@@ -37,5 +37,5 @@ export async function updateTaskAction(_previous: TaskEditState, data: FormData)
   revalidatePath(`/p/${project.slug}/tasks`);
   revalidatePath(`/p/${project.slug}`);
   revalidatePath(`/projects/${project.slug}`);
-  redirect(`/p/${project.slug}/tasks/${updated.saved.id}`);
+  redirect(`/projects/${project.slug}/tasks/${updated.saved.id}`);
 }

@@ -74,7 +74,9 @@ describe('public task brief roadmap navigation',()=>{
     // Navigation only: no fragment, query, or plan selector on the roadmap target.
     expect(html).not.toContain(`${ROADMAP_HREF}#`);expect(html).not.toContain(`${ROADMAP_HREF}?`);
     // Existing Backlog behaviour, facts and disclosures survive alongside the new link.
-    for(const text of ['How to ship it','Revision 3','<dt>Roadmap position</dt><dd>2</dd>','1. First wave','task-0','fixture-model','Frozen model note','repo-saved','base-commit','src/help','src/billing','pnpm test:help','Reviewed','Open in the workspace'])expect(html).toContain(text);
+    for(const text of ['How to ship it','Revision 3','<dt>Roadmap position</dt><dd>2</dd>','1. First wave','task-0','fixture-model','Frozen model note','repo-saved','base-commit','src/help','src/billing','pnpm test:help','Reviewed'])expect(html).toContain(text);
+    // This page is the quest's only one; there is no second view to send anyone to.
+    expect(html).not.toContain('Open in the workspace');
   });
 
   it('renders the saved model and effort with an accessible instruction disclosure',()=>{
@@ -86,7 +88,7 @@ describe('public task brief roadmap navigation',()=>{
     const claimed=render(active,bound);
     expect(roadmapAnchors(claimed)).toHaveLength(1);
     expectExistingActions(claimed,active);
-    expect(claimed).toContain('data-stamp="claimed">Claimed<');expect(claimed).toContain('Open in the workspace</a>');
+    expect(claimed).toContain('data-stamp="claimed">Claimed<');
     const old=render(superseded,bound);
     expect(roadmapAnchors(old)).toHaveLength(1);
     expectExistingActions(old,superseded);

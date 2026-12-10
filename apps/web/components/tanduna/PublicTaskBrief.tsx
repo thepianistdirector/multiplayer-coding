@@ -17,6 +17,7 @@ import { Icon } from './Icon';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
 import { humanize, licenseLabel, isOpenTask } from './labels';
+import { RepositoryName } from './RepositoryName';
 import { questBranch } from '@multiplayer/domain';
 import styles from './PublicTaskBrief.module.css';
 
@@ -72,16 +73,16 @@ function Terms({ values, none }: { values: readonly string[]; none: string }) {
  * the stamp and the one thing the reader can do now. Under it, one column: what done means,
  * what to do, how to ship it and the Gauntlet. Ids, the source commit and the rest of the saved
  * record sit folded in "Quest details". The Roadmap link there shows only when the publication
- * is genuinely bound, and opens the project's current roadmap.
+ * is genuinely bound, and opens the project's current roadmap. `publish` and `controls` are the
+ * maintainer's actions; `mergedHref` is the pull request that finished the quest.
  */
-export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [] }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[] }) {
+export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], notice, publish, controls, mergedHref }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined }) {
   const fields = task.fields;
   const goal = fields.goal.trim();
   const body = fields.body.trim();
   const criteria = fields.acceptanceCriteria;
   const projectHref = `/projects/${project.slug}`;
   const briefHref = `/p/${project.slug}/tasks/${task.id}/brief`;
-  const workspaceHref = `/p/${project.slug}/tasks/${task.id}`;
   // Same gate the status label uses for "Reviewed": state alone is not a binding.
   const showRoadmap = hasPublishedProviderReview(publication);
   // Nothing to hand to an agent once a quest is done, cancelled or replaced.
@@ -96,11 +97,12 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const workStatus = humanize(taskWorkStatus(task.status, publication));
   // One rule covering the repository makes the others moot; excluded paths still bind.
   const anyFile = fields.allowedPaths.length === 0 || fields.allowedPaths.includes('**');
-  const repositoryLink = repository ? <a href={repository.htmlUrl}>{repository.fullName}</a> : null;
+  const repositoryLink = repository ? <a href={repository.htmlUrl}><RepositoryName fullName={repository.fullName} /></a> : null;
+  const merged = task.completion ? `Merged in pull request #${task.completion.pullNumber}` : null;
   const closedLine = task.supersession
     ? `${task.supersession.kind === 'closed' ? 'Closed' : 'Superseded'}. Unavailable to claim.`
-    : task.completion
-      ? `Merged in pull request #${task.completion.pullNumber}.`
+    : merged
+      ? <>{mergedHref ? <a href={mergedHref}>{merged}</a> : merged}.</>
       : unpublished && !finished
         ? 'Unpublished. Claims open after publication.'
         : null;
@@ -127,6 +129,8 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         </ol>
       </nav>
 
+      {notice ?? null}
+
       {/* The stub follows the title, so on a phone the claim is in the first screen however long the rest is. */}
       <div className={styles.ticket}>
         <header className={styles.head}>
@@ -139,6 +143,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         <div className={styles.stub}>
           <p className={styles.stampLine}><span className={styles.stamp} data-stamp={stamp.tone}>{stamp.label}</span></p>
           {closedLine ? <p className={styles.stubLine}>{closedLine}</p> : null}
+          {publish ?? null}
           {claim ?? null}
           {/* Claiming is the primary action while the quest is free; once it is taken, handing it over is. */}
           {finished ? null : <CopyForAgentButton briefHref={briefHref} className={`td-btn td-btn-lg ${task.claim ? 'td-btn-primary' : ''}`} />}
@@ -225,6 +230,8 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
 
         {gauntlet ?? null}
 
+        {controls ?? null}
+
         <details className={styles.more} data-quest-details="">
           <summary>Quest details</summary>
           <div className={styles.status}>
@@ -244,6 +251,8 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
             <Fact label="Allowed paths"><CodeList values={fields.allowedPaths} /></Fact>
             <Fact label="Excluded paths"><CodeList values={fields.prohibitedPaths} /></Fact>
             <Fact label="Proof commands"><CodeList values={fields.requiredCommands} ordered /></Fact>
+            <Fact label="Network">{humanize(fields.networkPolicy)}</Fact>
+            {fields.maxExecutionPermissions.length > 0 ? <Fact label="Permissions">{fields.maxExecutionPermissions.join(', ')}</Fact> : null}
             {fields.expectedArtifactType ? <Fact label="Expected artifact"><code className={styles.mono}>{fields.expectedArtifactType}</code></Fact> : null}
           </dl>
           {task.planningRequirements ? (
@@ -257,7 +266,6 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
             <a href={briefHref}>Download Markdown brief</a>
             {showRoadmap ? <Link href={`/projects/${project.slug}/roadmap`} prefetch={false}>Roadmap</Link> : null}
             <Link href={projectHref}>Back to project</Link>
-            <Link href={workspaceHref}>Open in the workspace</Link>
           </p>
         </details>
       </div>

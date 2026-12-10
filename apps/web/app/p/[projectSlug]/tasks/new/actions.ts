@@ -39,5 +39,5 @@ export async function createQuestAction(_previous: TaskCreateState, formData: Fo
     clearPublicReadCache();
     revalidatePath('/quests');
   }
-  redirect(`/p/${project.slug}/tasks/${created.task.id}${publish ? '?notice=published' : ''}`);
+  redirect(`/projects/${project.slug}/tasks/${created.task.id}${publish ? '?notice=published' : ''}`);
 }

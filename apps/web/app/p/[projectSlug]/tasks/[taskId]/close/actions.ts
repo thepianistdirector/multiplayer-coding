@@ -40,5 +40,5 @@ export async function closeQuestAction(_previous: CloseQuestState, data: FormDat
     `/projects/${project.slug}/tasks/${task.id}`,
   ])
     revalidatePath(path);
-  redirect(`/p/${project.slug}/tasks/${task.id}?notice=quest-closed`);
+  redirect(`/projects/${project.slug}/tasks/${task.id}?notice=quest-closed`);
 }

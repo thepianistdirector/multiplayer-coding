@@ -14,8 +14,9 @@ import { loadOrNotFound } from '../../../../../lib/not-found';
 import { clearPublicReadCache } from '../../../../../lib/public-read-cache';
 import type { TaskActionState } from '../../../../../lib/task-form';
 
+/** The quest's one page. */
 function taskPath(slug: string, taskId: string): string {
-  return `/p/${slug}/tasks/${taskId}`;
+  return `/projects/${slug}/tasks/${taskId}`;
 }
 
 function refreshTask(slug: string, taskId: string): void {
@@ -62,37 +63,9 @@ export async function markDoneAction(formData: FormData): Promise<void> {
   }
   await saveApp(app);
   refreshTask(slug, taskId);
-  revalidatePath(`/projects/${slug}/tasks/${taskId}`);
   clearPublicReadCache();
   revalidatePath('/quests');
   redirect(`${taskPath(slug, taskId)}?notice=done`);
-}
-
-export async function claimAction(
-  _state: TaskActionState,
-  formData: FormData,
-): Promise<TaskActionState> {
-  const user = await requireActor();
-  const app = await getApp();
-  const slug = String(formData.get('slug'));
-  const taskId = String(formData.get('taskId'));
-  const rawNote = formData.get('note');
-  const note = typeof rawNote === 'string' && rawNote.trim() ? rawNote.trim().slice(0, 280) : null;
-  try {
-    await loadOrNotFound(() => app.claimTask(user.id, taskId, note));
-  } catch (error) {
-    if (isDomainError(error) && error.details.reason === 'claim-limit') return { status: 'error', message: error.message };
-    if (isStaleError(error))
-      return {
-        status: 'error',
-        message:
-          'This task can no longer be claimed. Check its current status before trying again.',
-      };
-    throw error;
-  }
-  await saveApp(app);
-  refreshTask(slug, taskId);
-  redirect(`${taskPath(slug, taskId)}?notice=claimed`);
 }
 
 export async function releaseAction(

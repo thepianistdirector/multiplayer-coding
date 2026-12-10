@@ -48,62 +48,23 @@ function useTaskAction(action: TaskFormAction) {
 
 type CommonProps = { action: TaskFormAction; slug: string; taskId: string };
 
-export function TaskClaimForm({
-  action,
-  slug,
-  taskId,
-  release = false,
-}: CommonProps & { release?: boolean }) {
-  const { state, formAction, pending, errorRef } = useTaskAction(action);
-  const [note, setNote] = useState('');
+/** A maintainer releasing a claim someone else holds. */
+export function TaskReleaseForm({ action, slug, taskId }: CommonProps) {
+  const { state, formAction, errorRef } = useTaskAction(action);
   return (
-    <form
-      key={state.responseNumber}
-      action={formAction}
-      // The release button keeps its own width; an error message beside the claim wraps within half of it.
-      className={release ? 'grid max-w-[50%] shrink-0 gap-2' : 'td-box grid gap-2'}
-    >
+    <form key={state.responseNumber} action={formAction} className="grid gap-2">
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="taskId" value={taskId} />
       {state.status === 'error' ? (
-        <div
-          ref={errorRef}
-          tabIndex={-1}
-          role="alert"
-          className="td-notice outline-none"
-          data-tone="danger"
-        >
+        <div ref={errorRef} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
           {state.message}{' '}
-          <a href={`/p/${slug}/tasks/${taskId}`} target="_blank" rel="noreferrer">
+          <a href={`/projects/${slug}/tasks/${taskId}`} target="_blank" rel="noreferrer">
             Check saved quest
           </a>
         </div>
       ) : null}
-      {!release ? (
-        <>
-          <p className="td-box-title">Nobody yet</p>
-          <p className="td-box-text">
-            Claim it so nobody doubles up. It’s yours for 48 hours, or as long as your pull request is open.
-          </p>
-          <input
-            className="td-input"
-            name="note"
-            maxLength={280}
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            disabled={pending}
-            placeholder="Optional note for the team"
-            aria-label="Note for the team"
-          />
-        </>
-      ) : null}
       <div>
-        <SubmitButton
-          pendingLabel={release ? 'Releasing…' : 'Claiming…'}
-          className={release ? 'td-btn td-btn-ghost td-btn-sm' : 'td-btn td-btn-primary'}
-        >
-          {release ? 'Release' : 'Claim quest'}
-        </SubmitButton>
+        <SubmitButton pendingLabel="Releasing…" className="td-btn">Release their claim</SubmitButton>
       </div>
     </form>
   );
@@ -138,7 +99,7 @@ export function TaskModelForm({
           data-tone="danger"
         >
           {state.message}{' '}
-          <a href={`/p/${slug}/tasks/${taskId}`} target="_blank" rel="noreferrer">
+          <a href={`/projects/${slug}/tasks/${taskId}`} target="_blank" rel="noreferrer">
             Check saved quest
           </a>
         </div>

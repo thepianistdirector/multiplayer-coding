@@ -1,14 +1,12 @@
 import { DomainError } from '@multiplayer/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  claimAction,
   releaseAction,
   modelRequirementAction,
 } from '../app/p/[projectSlug]/tasks/[taskId]/actions';
 import { guardFormAction } from '../lib/conversation-form';
 import type { TaskActionState } from '../lib/task-form';
 const state = vi.hoisted(() => ({
-  claimTask: vi.fn(),
   releaseTaskClaim: vi.fn(),
   getScopedTask: vi.fn(),
   setTaskModelRequirement: vi.fn(),
@@ -123,26 +121,20 @@ describe('ordinary task form actions', () => {
     expect(state.setTaskModelRequirement).toHaveBeenCalledOnce();
     expect(state.save).not.toHaveBeenCalled();
   });
-  it('claims and releases only after the authoritative action and save succeed', async () => {
-    await expect(claimAction(idle, form({ note: '  coordinating  ' }))).rejects.toThrow(
-      'notice=claimed',
-    );
-    expect(state.claimTask).toHaveBeenCalledWith('user', 'task', 'coordinating');
-    await expect(releaseAction(idle, form({}))).rejects.toThrow('notice=released');
+  it('releases only after the authoritative action and save succeed, and returns to the quest page', async () => {
+    await expect(releaseAction(idle, form({}))).rejects.toThrow('/projects/project/tasks/task?notice=released');
     expect(state.releaseTaskClaim).toHaveBeenCalledWith('user', 'task');
-    expect(state.save).toHaveBeenCalledTimes(2);
+    expect(state.save).toHaveBeenCalledTimes(1);
   });
-  it('returns ordinary stale claim and release errors inline', async () => {
-    state.claimTask.mockRejectedValue(new DomainError('INVALID_STATE', 'Changed'));
+  it('returns an ordinary stale release error inline', async () => {
     state.releaseTaskClaim.mockRejectedValue(new DomainError('INVALID_STATE', 'Changed'));
-    expect((await claimAction(idle, form({ note: 'draft' }))).status).toBe('error');
     expect((await releaseAction(idle, form({}))).status).toBe('error');
     expect(state.save).not.toHaveBeenCalled();
   });
   it('lets the existing transport guard recover unexpected failure without asserting no write', async () => {
     state.save.mockRejectedValue(new Error('connection lost'));
     const data = form({ note: 'keep me' });
-    const guarded = guardFormAction<TaskActionState>(claimAction, () => ({
+    const guarded = guardFormAction<TaskActionState>(releaseAction, () => ({
       status: 'error',
       message: 'Not confirmed',
     }));
