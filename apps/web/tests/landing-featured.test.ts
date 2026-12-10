@@ -1,11 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppContract, Project } from '@multiplayer/server';
 import {
-  CHANNEL_LIMIT,
   VIEW_LIMIT,
   loadCampaign,
   loadFeaturedCampaigns,
-  readBusiestThread,
 } from '../lib/landing-featured';
 
 /*
@@ -57,7 +55,6 @@ function controlledApp() {
     listProjectProposals: (slug: string, viewer: string | null) => read(`proposals:${slug}`, viewer),
     loadProjectWorkspace: (slug: string, viewer: string | null) => read(`workspace:${slug}`, viewer),
     getScopedProposalView: (slug: string, id: string, viewer: string | null) => read(`poll:${slug}:${id}`, viewer),
-    getScopedChannel: (slug: string, id: string, viewer: string | null) => read(`channel:${slug}:${id}`, viewer),
   } as unknown as AppContract;
   return {
     app,
@@ -91,9 +88,8 @@ const view = (slug: string, id: string, status = 'VOTING') => ({
 });
 const progress = (slug: string) => ({ project: project(slug), progress: { total: 10, done: 3, active: 2, blocked: 1, cancelled: 4 }, waves: { total: 2, done: 0 }, originalBaseline: { projectId: `id-${slug}`, taskCount: 5, waveCount: 1, confirmedAt: 1 } });
 const task = (id: string, projectId: string, status = 'READY') => ({ id, projectId, title: `Task ${id}`, status });
-const workspace = (owner: string, channels: { id: string; name: string }[] = []) => ({
+const workspace = (owner: string) => ({
   members: [{ role: 'OWNER', displayName: owner }, { role: 'MEMBER', displayName: 'someone' }],
-  channels,
 });
 
 /** Answers every non-poll read of one project with plain rows that belong to it. */
@@ -230,7 +226,7 @@ describe('featured landing reads', () => {
       project: { slug: 'alpha' },
       tasks: [task('t1', 'id-alpha'), task('t2', 'id-omega'), task('t3', 'id-alpha', 'DONE')],
     });
-    fake.resolve('workspace:alpha', workspace('alpha owner', [{ id: 'c1', name: 'general' }]));
+    fake.resolve('workspace:alpha', workspace('alpha owner'));
     fake.resolve('media:alpha', []);
     fake.resolve('progress:alpha', progress('alpha'));
 
@@ -238,7 +234,6 @@ describe('featured landing reads', () => {
     expect(loaded.views.map((v) => v.proposal.id)).toEqual(['p1', 'p3', 'p4']);
     expect(loaded.proposals).toHaveLength(6);
     expect(loaded.tasks.map((t) => t.id)).toEqual(['t1', 't3']);
-    expect(loaded.channels).toEqual([{ id: 'c1', name: 'general' }]);
     expect(warn).toHaveBeenCalledWith('[landing] poll p2 for alpha came back for omega; dropped');
     expect(warn).toHaveBeenCalledWith('[landing] task t2 listed under alpha belongs to project id-omega');
     expect(warn).toHaveBeenCalledTimes(2);
@@ -272,37 +267,5 @@ describe('featured landing reads', () => {
     await settle();
     fake.reject('poll:alpha:p1', new Error('poll unavailable'));
     await expect(pending).rejects.toThrow('poll unavailable');
-  });
-
-  it('reads at most four channels at once and keeps the earliest of equally busy ones', async () => {
-    const fake = controlledApp();
-    const channels = ['c1', 'c2', 'c3', 'c4', 'c5'].map((id) => ({ id, name: id }));
-    const pending = readBusiestThread(fake.app, { slug: 'alpha' }, channels as never);
-    await settle();
-    const reads = fake.keys();
-    expect(reads).toEqual(['channel:alpha:c1', 'channel:alpha:c2', 'channel:alpha:c3', 'channel:alpha:c4']);
-    expect(reads).toHaveLength(CHANNEL_LIMIT);
-    expect(fake.started.every((entry) => entry.viewer === null)).toBe(true);
-
-    // Answer backwards; c2 and c4 tie at two messages, c2 comes first in the project's order.
-    fake.resolve('channel:alpha:c4', { messages: [{ id: 'm1' }, { id: 'm2' }] });
-    fake.resolve('channel:alpha:c3', { messages: [] });
-    fake.resolve('channel:alpha:c2', { messages: [{ id: 'm3' }, { id: 'm4' }] });
-    fake.resolve('channel:alpha:c1', { messages: [{ id: 'm5' }] });
-    const thread = await pending;
-    expect(thread?.channel.id).toBe('c2');
-    expect(thread?.messages.map((m) => (m as { id: string }).id)).toEqual(['m3', 'm4']);
-  });
-
-  it('returns null when no channel has a message or there are no channels', async () => {
-    const fake = controlledApp();
-    const silent = readBusiestThread(fake.app, { slug: 'alpha' }, [{ id: 'c1', name: 'c1' }] as never);
-    await settle();
-    fake.resolve('channel:alpha:c1', { messages: [] });
-    expect(await silent).toBeNull();
-
-    const none = controlledApp();
-    expect(await readBusiestThread(none.app, { slug: 'alpha' }, [])).toBeNull();
-    expect(none.started).toHaveLength(0);
   });
 });

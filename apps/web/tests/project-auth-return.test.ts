@@ -36,8 +36,6 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 
 const projectPath = '/projects/neon-colony';
 const creationPath = '/app/projects/new';
-const threadPath = '/p/neon-colony/threads/msg_root';
-const replyPath = '/p/neon-colony/threads/msg_root?reply=msg_saved';
 const clerkId = 'user_2ProjectReturn000000000000';
 const gateway: ClerkGateway = {
   verifySessionToken: async () => ({ userId: clerkId, sessionId: 'sess_project' }),
@@ -86,7 +84,7 @@ describe('project intent through sign-in and onboarding', () => {
     expect(html).toContain(`href="/auth/sign-up?next=${encodeURIComponent(creationPath)}"`);
   });
 
-  it.each([projectPath, creationPath, threadPath, replyPath])(
+  it.each([projectPath, creationPath])(
     'keeps %s in the sign-in form and on the way over from sign-up',
     async (destination) => {
       const signIn = renderToStaticMarkup(
@@ -97,11 +95,11 @@ describe('project intent through sign-in and onboarding', () => {
       );
       expect(signIn).toContain(`name="next" value="${destination}"`);
       expect(signUp).toContain(`/auth/sign-in?next=${encodeURIComponent(destination)}`);
-      expect(signIn + signUp).not.toContain('this conversation');
+      expect(signIn).toMatch(/<a[^>]*href="\/auth\/sign-in"[^>]*>Continue without returning<\/a>/);
     },
   );
 
-  it.each([projectPath, creationPath, threadPath, replyPath])(
+  it.each([projectPath, creationPath])(
     'returns native password sign-in to %s after saving the session',
     async (destination) => {
       const app = new MultiplayerApp();
@@ -136,7 +134,29 @@ describe('project intent through sign-in and onboarding', () => {
     },
   );
 
-  it.each([projectPath, creationPath, threadPath, replyPath])(
+  it('retains the destination through a failed password attempt and an explicit retry', async () => {
+    const app = new MultiplayerApp();
+    await app.createSeedUser({
+      id: 'retry',
+      email: 'project-retry@local.test',
+      username: 'project_retry',
+      displayName: 'Retry',
+      password: 'password123',
+    });
+    const payload = { email: 'project-retry@local.test', password: 'wrong', next: projectPath };
+    const failed = await handleSignInRequest(request('/api/v1/auth/sign-in', payload), app, state.persist);
+    expect(failed.status).toBe(401);
+    expect(failed.headers.get('location')).toBeNull();
+    expect(state.persist).not.toHaveBeenCalled();
+    const saved = await handleSignInRequest(
+      request('/api/v1/auth/sign-in', { ...payload, password: 'password123' }),
+      app,
+      state.persist,
+    );
+    expect(saved.headers.get('location')).toBe(projectPath);
+  });
+
+  it.each([projectPath, creationPath])(
     'preserves %s through Clerk sign-in and username setup',
     async (destination) => {
       const app = new MultiplayerApp();
@@ -171,9 +191,8 @@ describe('project intent through sign-in and onboarding', () => {
     '/projects/%2e%2e/app',
     '/projects/neon?next=//other.test',
     '/projects/neon#target',
-    '/p/neon/threads/msg_root?next=//other.test',
-    '/p/neon/threads/../app',
-    '/p/neon/threads/msg_root/extra',
+    '/p/neon/channels/chn_root',
+    '/p/neon/threads/msg_root',
     '/api/v1/auth/sign-out',
     '/app/settings/profile',
     `/projects/${'a'.repeat(601)}`,
