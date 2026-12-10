@@ -1,6 +1,5 @@
 .page { max-width: 1040px; margin: 0 auto; padding: 48px 32px 88px; min-width: 0; }
 .header { max-width: 740px; }
-.eyebrow { color: var(--accent-primary); font-family: var(--font-mono); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin: 0 0 14px; }
 .header h1 { font-size: clamp(34px, 4.6vw, 58px); line-height: 1; letter-spacing: -0.03em; font-weight: 800; font-stretch: 112%; text-wrap: balance; }
 .lede { margin-top: 16px; font-size: 17px; color: var(--text-secondary); }
 .links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 16px; font-size: 13px; }
