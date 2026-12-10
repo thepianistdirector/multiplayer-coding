@@ -46,7 +46,7 @@ export default async function ReviewPage() {
       <main className="td-content">
         <ContentTitle title="Review" sub="Pull requests that passed the Gauntlet in your projects. The longest wait is first." />
         {items.length > 0 ? (
-          <ul className="td-list">
+          <ul className="td-list mt-4">
             {items.map((item) => (
               <li key={`${item.projectSlug}-${item.pullNumber}`} className="td-row">
                 <div className="td-row-main">
@@ -54,7 +54,7 @@ export default async function ReviewPage() {
                   <a href={`${item.htmlUrl}/files`} className="td-row-title" target="_blank" rel="noreferrer">
                     {`${item.title} #${item.pullNumber}`}
                   </a>
-                  <p className="td-row-sub">
+                  <p className="td-row-sub !line-clamp-none">
                     {`${item.projectName} · `}
                     <Link href={`/p/${item.projectSlug}/tasks/${item.taskId}`} className="td-link">
                       {item.questTitle}
