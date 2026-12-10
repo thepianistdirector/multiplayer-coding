@@ -142,6 +142,7 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.proposals.open_vote',
       'tanduna.proposals.vote',
       'tanduna.tasks.create',
+      'tanduna.tasks.publish',
       'tanduna.tasks.claim',
       'tanduna.tasks.release',
       'tanduna.tasks.update',
@@ -324,6 +325,32 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     expect(getScopedTask).toHaveBeenCalledExactlyOnceWith('commonwild', 'tsk_1', actor.id);
     expect(updateTask).toHaveBeenCalledExactlyOnceWith(actor.id, 'tsk_1', fields);
     expect(saveApp).toHaveBeenCalledExactlyOnceWith(app);
+  });
+
+  it('creates a published quest in one call, or a draft to publish later', async () => {
+    const fields: TaskRevisionFields = {
+      title: 'New quest', goal: 'Ship it', body: 'Do the work.', acceptanceCriteria: ['It works.'],
+      repositoryId: null, baseSha: null, allowedPaths: [], prohibitedPaths: [], requiredCommands: [],
+      networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null,
+    };
+    const publishQuest = vi.fn().mockResolvedValue({ id: 'tsk_1', status: 'READY' });
+    const { POST } = setup(fakeApp({
+      getProjectBySlug: vi.fn().mockResolvedValue({ id: 'prj_1' }),
+      createTask: vi.fn().mockResolvedValue({ id: 'tsk_1' }),
+      publishQuest,
+    }));
+    const call = (name: string, args: Record<string, unknown>) =>
+      POST(request({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }));
+
+    await call('tanduna.tasks.create', { projectSlug: 'commonwild', fields });
+    expect(publishQuest).not.toHaveBeenCalled();
+
+    await call('tanduna.tasks.create', { projectSlug: 'commonwild', fields, publish: true });
+    expect(publishQuest).toHaveBeenLastCalledWith(actor.id, 'tsk_1');
+
+    await call('tanduna.tasks.publish', { taskId: 'tsk_2' });
+    expect(publishQuest).toHaveBeenLastCalledWith(actor.id, 'tsk_2');
+    expect(publishQuest).toHaveBeenCalledTimes(2);
   });
 
   it('returns tool execution failures without saving or reporting success', async () => {

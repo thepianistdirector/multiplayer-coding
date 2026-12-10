@@ -33,7 +33,7 @@ describe('ordinary public documentation', () => {
       'tanduna.proposals.get', 'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.update_identity', 'tanduna.projects.set_category', 'tanduna.projects.update_roadmap', 'tanduna.projects.add_image', 'tanduna.projects.remove_image', 'tanduna.projects.join',
       'tanduna.inbox.list',
       'tanduna.proposals.create', 'tanduna.proposals.open_vote',
-      'tanduna.proposals.vote', 'tanduna.tasks.create', 'tanduna.tasks.claim',
+      'tanduna.proposals.vote', 'tanduna.tasks.create', 'tanduna.tasks.publish', 'tanduna.tasks.claim',
       'tanduna.tasks.release', 'tanduna.tasks.update',
       'tanduna.task_plans.get_draft',
       'tanduna.task_plans.save_draft',
@@ -43,7 +43,7 @@ describe('ordinary public documentation', () => {
       'tanduna.tasks.get_gauntlet', 'tanduna.tasks.set_gauntlet',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(42);
+    expect(schemas).toHaveLength(43);
     const schemaByName = new Map(names.map((name, index) => [name, schemas[index]]));
     expect(TANDUNA_MCP_TOOLS.map(tool => tool.name)).toEqual(names);
     for (const tool of TANDUNA_MCP_TOOLS) expect(schemaByName.get(tool.name), tool.name).toEqual(tool.inputSchema);

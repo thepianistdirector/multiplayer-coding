@@ -960,10 +960,14 @@ const tools: RegisteredTool[] = [
   {
     definition: {
       name: 'tanduna.tasks.create',
-      title: 'Create a project task',
-      description: 'Create an unpublished maintainer draft with saved task fields. The web publication flow must review and approve it before it is available to collaborators.',
+      title: 'Create a quest',
+      description: 'Create a quest from saved task fields. With publish true it goes straight to the quest board, where anyone can claim it; its paths and proof commands are fixed from then on. Without it the quest is a draft only maintainers can see. Publish only with the person’s agreement.',
       inputSchema: objectSchema(
-        { projectSlug: stringSchema('Project slug.', 200), fields: taskFieldsSchema },
+        {
+          projectSlug: stringSchema('Project slug.', 200),
+          fields: taskFieldsSchema,
+          publish: { type: 'boolean', description: 'true publishes the quest in the same call. Default false.' },
+        },
         ['projectSlug', 'fields'],
       ),
       annotations: writeAnnotations(),
@@ -971,9 +975,28 @@ const tools: RegisteredTool[] = [
     mutates: true,
     async run({ app, actorId }, value) {
       const input = record(value);
-      exactKeys(input, ['projectSlug', 'fields']);
+      exactKeys(input, ['projectSlug', 'fields', 'publish']);
+      if (input.publish !== undefined && typeof input.publish !== 'boolean') {
+        throw new ToolInputError('publish must be true or false');
+      }
       const project = await app.getProjectBySlug(text(input.projectSlug, 'projectSlug', 200), actorId);
-      return { task: await app.createTask(actorId, project.id, taskFields(input.fields)) };
+      const task = await app.createTask(actorId, project.id, taskFields(input.fields));
+      return { task: input.publish === true ? await app.publishQuest(actorId, task.id) : task };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.tasks.publish',
+      title: 'Publish a draft quest',
+      description: 'Put a draft quest on the quest board, where anyone can claim it; its paths and proof commands are fixed from then on. Publishing an already published quest changes nothing. Publish only with the person’s agreement.',
+      inputSchema: objectSchema({ taskId: stringSchema('Task ID of the draft.', 300) }, ['taskId']),
+      annotations: writeAnnotations({ idempotent: true }),
+    },
+    mutates: true,
+    async run({ app, actorId }, value) {
+      const input = record(value);
+      exactKeys(input, ['taskId']);
+      return { task: await app.publishQuest(actorId, text(input.taskId, 'taskId', 300)) };
     },
   },
   {
