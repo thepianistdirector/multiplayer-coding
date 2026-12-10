@@ -234,6 +234,16 @@ describe('Gauntlet v0 across storage backends', () => {
       expect(gate.published.map((check) => check.headSha)).toEqual([HEAD_A]);
     });
 
+    it('never judges a pull request it had not managed to read before being turned off', async () => {
+      gate.failNext.read = new Error('GitHub timed out');
+      await open(unlinked());
+      await app.setQuestRule('owner', SLUG, false);
+
+      expect(await app.reconcileGauntlet()).toEqual([]);
+      expect(await app.reconcileGauntlet()).toEqual([]);
+      expect(gate.published).toHaveLength(0);
+    });
+
     it('can be changed by a maintainer only', async () => {
       await expect(app.setQuestRule('member', SLUG, false)).rejects.toMatchObject({ code: 'FORBIDDEN' });
       expect(await app.getQuestRule(SLUG, 'member')).toEqual({ requireQuest: true, canChange: false });
@@ -245,6 +255,8 @@ describe('Gauntlet v0 across storage backends', () => {
     const stripped = (headSha: string) => pull({ headRef: 'feature/other', body: 'No quest here', headSha });
     await push(pull());
     await push(stripped(HEAD_B), 'synchronize');
+    // Rows saved before migration 0081 hold no quest id once the line is gone; the rule being off must not mute them.
+    await ownerTestPool()!.query("UPDATE gauntlet_pulls SET linked_task_ids = '{}'");
     await push(stripped('c'.repeat(40)), 'synchronize');
 
     expect(gate.published.map((check) => check.conclusion)).toEqual(['success', 'failure', 'failure']);
