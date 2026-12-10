@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ projectSl
 }
 
 /**
- * Chrome for everything under /p/[slug]: the top bar, the project bar with its
+ * Chrome for a project’s work pages: the top bar, the project bar with its
  * sections, and a sheet where each page renders its own location bar.
  */
 export default async function ProjectLayout({

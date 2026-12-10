@@ -54,7 +54,7 @@ export function ProjectDetailsForm({
         </div>
         <div className="grid gap-2">
           <label htmlFor="details-tagline" className="td-label">Tagline</label>
-          <p id="details-tagline-hint" className="td-hint !mt-0">One line, shown in Explore, on the quest board and under the project name.</p>
+          <p id="details-tagline-hint" className="td-hint !mt-0">One line, shown in the project list, on the quest board and under the project name.</p>
           <input id="details-tagline" name="tagline" className="td-input" required aria-describedby="details-tagline-hint" value={values.tagline} onChange={(event) => setValues({ ...values, tagline: event.target.value })} />
         </div>
         <p className="td-hint !mt-0">The address (/projects/{slug}) stays the same.</p>

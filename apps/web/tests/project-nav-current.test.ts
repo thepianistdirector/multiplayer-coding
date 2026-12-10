@@ -32,7 +32,7 @@ it('offers the same sections on every project page, and settings only to maintai
     ['Overview', '/projects/demo'],
     ['Roadmap', '/projects/demo/roadmap'],
     ['Quests', '/projects/demo/quests'],
-    ['Members', '/p/demo/members'],
+    ['Members', '/projects/demo/members'],
   ];
   expect(tabs(render())).toEqual(everyone);
   expect(tabs(render(true))).toEqual([...everyone, ['Settings', '/projects/demo/settings']]);
@@ -46,19 +46,19 @@ it('marks the section you are on, on public and work pages alike', () => {
     ['/projects/demo/quests', 'Quests'],
     ['/projects/demo/quests/new', 'Quests'],
     ['/projects/demo/quests/tsk_1/edit', 'Quests'],
-    ['/p/demo/members', 'Members'],
+    ['/projects/demo/members', 'Members'],
     ['/projects/demo/settings', 'Settings'],
-    ['/p/demo/story', 'Settings'],
-    ['/p/demo/images', 'Settings'],
-    ['/p/demo/details', 'Settings'],
+    ['/projects/demo/settings/story', 'Settings'],
+    ['/projects/demo/settings/images', 'Settings'],
+    ['/projects/demo/settings/details', 'Settings'],
   ] as const) {
     expect(current(path), path).toEqual([tab]);
   }
-  expect(current('/p/demo/storyline')).toEqual([]);
+  expect(current('/projects/demo/settings-old')).toEqual([]);
 });
 
 it('still says where a member without settings is on the project’s work pages', () => {
-  for (const path of ['/projects/demo/settings', '/p/demo/images', '/p/demo/story', '/p/demo/details']) {
+  for (const path of ['/projects/demo/settings', '/projects/demo/settings/images', '/projects/demo/settings/story', '/projects/demo/settings/details']) {
     expect(current(path, false), path).toEqual(['Overview']);
   }
 });

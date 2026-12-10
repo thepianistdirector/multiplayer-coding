@@ -240,7 +240,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
               <TaskPlanningRequirementsView requirements={task.planningRequirements} evidence={task.planningSourceEvidence ?? null} />
             </section>
           ) : null}
-          {repository || task.planningSourceEvidence?.repository ? null : <p className={styles.hint}>No repository URL saved. Ask a <Link href={`/p/${project.slug}/members`}>maintainer</Link>.</p>}
+          {repository || task.planningSourceEvidence?.repository ? null : <p className={styles.hint}>No repository URL saved. Ask a <Link href={`/projects/${project.slug}/members`}>maintainer</Link>.</p>}
           <p className={styles.links}>
             <a href={briefHref}>Download Markdown brief</a>
             {showRoadmap ? <Link href={`/projects/${project.slug}/roadmap`} prefetch={false}>Roadmap</Link> : null}

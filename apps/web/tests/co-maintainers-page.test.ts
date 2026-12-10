@@ -2,8 +2,8 @@ import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createSeededTestApp } from '../../../packages/server/tests/helpers/test-app';
-import { setCoMaintainerAction } from '../app/p/[projectSlug]/members/actions';
-import MembersPage from '../app/p/[projectSlug]/members/page';
+import { setCoMaintainerAction } from '../app/projects/[projectSlug]/members/actions';
+import MembersPage from '../app/projects/[projectSlug]/members/page';
 
 const mock = vi.hoisted(() => ({ app: vi.fn(), actor: vi.fn() }));
 vi.mock('../lib/app-instance', () => ({ getApp: mock.app }));
@@ -12,7 +12,7 @@ vi.mock('next/cache', async (original) => ({ ...(await original<typeof import('n
 vi.mock('next/navigation', async (original) => ({
   ...(await original<typeof import('next/navigation')>()),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
-  usePathname: () => '/p/neon-colony/members',
+  usePathname: () => '/projects/neon-colony/members',
   redirect: (url: string) => {
     throw new Error(`redirect:${url}`);
   },
@@ -47,15 +47,15 @@ describe('co-maintainers on the members page', () => {
     expect(await page('usr_observer')).not.toContain('Add maintainer');
     expect(await page('usr_bob')).toContain('Add maintainer');
 
-    await expect(submit({ username: 'astermember' })).rejects.toThrow('redirect:/p/neon-colony/members?notice=added');
+    await expect(submit({ username: 'astermember' })).rejects.toThrow('redirect:/projects/neon-colony/members?notice=added');
     expect(await page('usr_bob')).toContain('Remove Aster Member as maintainer');
     expect(await page('usr_observer')).not.toContain('Remove Aster Member as maintainer');
 
-    await expect(submit({ username: 'nobody-here' })).rejects.toThrow('redirect:/p/neon-colony/members?notice=no-user');
+    await expect(submit({ username: 'nobody-here' })).rejects.toThrow('redirect:/projects/neon-colony/members?notice=no-user');
     expect(await page('usr_bob', 'no-user')).toContain('No Tanduna account has that username.');
-    await expect(submit({ userId: 'usr_bob' })).rejects.toThrow('redirect:/p/neon-colony/members?notice=refused');
+    await expect(submit({ userId: 'usr_bob' })).rejects.toThrow('redirect:/projects/neon-colony/members?notice=refused');
 
-    await expect(submit({ userId: 'usr_private-member' })).rejects.toThrow('redirect:/p/neon-colony/members?notice=removed');
+    await expect(submit({ userId: 'usr_private-member' })).rejects.toThrow('redirect:/projects/neon-colony/members?notice=removed');
     expect(await page('usr_bob')).not.toContain('Remove Aster Member as maintainer');
   });
 });

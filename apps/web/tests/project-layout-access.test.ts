@@ -1,7 +1,7 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import ProjectLayout from '../app/p/[projectSlug]/layout';
+import ProjectLayout from '../app/projects/[projectSlug]/work-layout';
 import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
 
 const state = vi.hoisted(() => ({ app: null as unknown, actor: null as { id: string; displayName: string; username: string } | null }));

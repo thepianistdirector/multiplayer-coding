@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { Empty } from '../../../../components/tanduna/Empty';
-import { Bar, ContentTitle } from '../../../../components/tanduna/LocationBar';
-import { ProjectStoryForm } from '../../../../components/tanduna/ProjectStoryForm';
-import { requireActor } from '../../../../lib/actor';
-import { getApp } from '../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../lib/not-found';
-import { storyContent } from '../../../../lib/project-story-form';
+import { Empty } from '../../../../../../components/tanduna/Empty';
+import { Bar, ContentTitle } from '../../../../../../components/tanduna/LocationBar';
+import { ProjectStoryForm } from '../../../../../../components/tanduna/ProjectStoryForm';
+import { requireActor } from '../../../../../../lib/actor';
+import { getApp } from '../../../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../../../lib/not-found';
+import { storyContent } from '../../../../../../lib/project-story-form';
 import { updateStoryAction } from './actions';
 import type { Metadata } from 'next';
 

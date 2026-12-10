@@ -5,20 +5,19 @@ export type ProjectNavProject = { slug: string; name: string; visibility: string
 
 /**
  * The sections of a project, the same on its public and its work pages. Story, images and
- * details are edited from Settings. Someone without the Settings tab can still reach those
+ * details are edited under Settings. Someone without the Settings tab can still reach those
  * pages by link, and they count as the overview.
  */
 function sections(slug: string, canManage: boolean): { label: string; href: string; exact: boolean; also: string[] }[] {
   const overview = `/projects/${slug}`;
-  const work = `/p/${slug}`;
   const settings = `${overview}/settings`;
-  const editing = ['story', 'images', 'details'].map((path) => `${work}/${path}`);
+  const editing = ['story', 'images', 'details'].map((page) => `${settings}/${page}`);
   return [
     { label: 'Overview', href: overview, exact: true, also: canManage ? [] : [settings, ...editing] },
     { label: 'Roadmap', href: `${overview}/roadmap`, exact: false, also: [] },
     { label: 'Quests', href: `${overview}/quests`, exact: false, also: [] },
-    { label: 'Members', href: `${work}/members`, exact: false, also: [] },
-    ...(canManage ? [{ label: 'Settings', href: settings, exact: true, also: editing }] : []),
+    { label: 'Members', href: `${overview}/members`, exact: false, also: [] },
+    ...(canManage ? [{ label: 'Settings', href: settings, exact: false, also: [] }] : []),
   ];
 }
 

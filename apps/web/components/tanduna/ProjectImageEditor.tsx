@@ -1023,7 +1023,7 @@ function ImageItem({
           type="button"
           className="td-btn td-btn-sm"
           disabled={controlsDisabled || index === 0}
-          aria-label={`Move ${label} up`}
+          aria-label={`Move up ${label}`}
           onClick={() => onMove(-1)}
         >
           Move up
@@ -1033,7 +1033,7 @@ function ImageItem({
           type="button"
           className="td-btn td-btn-sm"
           disabled={controlsDisabled || index === count - 1}
-          aria-label={`Move ${label} down`}
+          aria-label={`Move down ${label}`}
           onClick={() => onMove(1)}
         >
           Move down

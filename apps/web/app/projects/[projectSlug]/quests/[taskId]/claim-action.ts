@@ -49,7 +49,7 @@ export async function publicClaimAction(_state: TaskActionState, formData: FormD
   await saveApp(app);
   revalidatePath(questPath);
   revalidatePath(`/projects/${project.slug}`);
-  if (joining) revalidatePath(`/p/${project.slug}`, 'layout');
+  if (joining) revalidatePath(`/projects/${project.slug}`, 'layout');
   revalidatePath('/app');
   redirect(`${questPath}?claim=claimed`);
 }

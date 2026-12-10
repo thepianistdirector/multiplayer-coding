@@ -16,8 +16,8 @@ export async function PUT(request: Request, context: Context) {
     revalidatePath('/');
     revalidatePath(`/projects/${encodeURIComponent(projectSlug)}`);
     revalidatePath(`/projects/${encodeURIComponent(projectSlug)}/settings`);
-    revalidatePath(`/p/${encodeURIComponent(projectSlug)}/images`);
-    revalidatePath(`/p/${encodeURIComponent(projectSlug)}/story`);
+    revalidatePath(`/projects/${encodeURIComponent(projectSlug)}/settings/images`);
+    revalidatePath(`/projects/${encodeURIComponent(projectSlug)}/settings/story`);
   }
   return response;
 }

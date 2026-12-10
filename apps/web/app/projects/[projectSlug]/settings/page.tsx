@@ -54,12 +54,12 @@ export default async function ProjectSettings({
   const { github } = await searchParams;
   const editors = [
     canEditDetails
-      ? { href: `/p/${project.slug}/details`, label: 'Name and category', hint: 'Name, tagline and category.' }
+      ? { href: `/projects/${project.slug}/settings/details`, label: 'Name and category', hint: 'Name, tagline and category.' }
       : null,
     canConfigure && isPublic
-      ? { href: `/p/${project.slug}/story`, label: 'Story', hint: 'The description and links on the project page.' }
+      ? { href: `/projects/${project.slug}/settings/story`, label: 'Story', hint: 'The description and links on the project page.' }
       : null,
-    canConfigure ? { href: `/p/${project.slug}/images`, label: 'Images', hint: 'The cover and the gallery.' } : null,
+    canConfigure ? { href: `/projects/${project.slug}/settings/images`, label: 'Images', hint: 'The cover and the gallery.' } : null,
   ].filter((editor) => editor !== null);
 
   return (

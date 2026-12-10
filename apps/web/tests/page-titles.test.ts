@@ -55,15 +55,22 @@ describe('page titles', () => {
   });
 
   it('titles the work pages by section and project', async () => {
-    const layout = await import('../app/p/[projectSlug]/layout');
+    const layout = await import('../app/projects/[projectSlug]/work-layout');
     expect(await layout.generateMetadata(params({ projectSlug: 'demo' }))).toEqual({
       title: { default: 'Demo · Tanduna', template: '%s · Demo · Tanduna' },
     });
     expect(await layout.generateMetadata(params({ projectSlug: 'secret' }))).toEqual({
       title: { default: 'Tanduna', template: '%s · Tanduna' },
     });
-    expect((await import('../app/projects/[projectSlug]/quests/(work)/page')).metadata.title).toBe('Quests');
-    expect((await import('../app/p/[projectSlug]/members/page')).metadata.title).toBe('Members');
+  });
+
+  // These two sit beside their layout, where its title template does not reach.
+  it('names the project on the quest list and the members page themselves', async () => {
+    const quests = await import('../app/projects/[projectSlug]/quests/(work)/page');
+    const members = await import('../app/projects/[projectSlug]/members/page');
+    expect(await quests.generateMetadata(params({ projectSlug: 'demo' }))).toEqual({ title: 'Quests · Demo · Tanduna' });
+    expect(await members.generateMetadata(params({ projectSlug: 'demo' }))).toEqual({ title: 'Members · Demo · Tanduna' });
+    expect(await members.generateMetadata(params({ projectSlug: 'secret' }))).toEqual({ title: 'Members · Tanduna' });
   });
 
   it('names the signed-in pages and the project list', async () => {

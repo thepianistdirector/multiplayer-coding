@@ -31,7 +31,7 @@ async function join(formData: FormData) {
   // same round trip and drops cached membership views, so the workspace and home read
   // current data on their next visit.
   revalidatePath(`/projects/${project.slug}`);
-  revalidatePath(`/p/${project.slug}`, 'layout');
+  revalidatePath(`/projects/${project.slug}`, 'layout');
   revalidatePath('/app');
 }
 

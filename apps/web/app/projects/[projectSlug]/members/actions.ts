@@ -12,7 +12,7 @@ export async function setCoMaintainerAction(formData: FormData): Promise<void> {
   const app = await getApp();
   const slug = String(formData.get('slug'));
   const maintainer = formData.get('maintainer') === 'true';
-  const path = `/p/${slug}/members`;
+  const path = `/projects/${slug}/members`;
   try {
     if (maintainer) await app.addCoMaintainer(user.id, slug, String(formData.get('username') ?? ''));
     else await app.removeCoMaintainer(user.id, slug, String(formData.get('userId') ?? ''));

@@ -33,7 +33,7 @@ const connection = {
   visibility: 'PUBLIC',
   licenseSpdx: null,
 };
-const editors = ['/p/fixture/details', '/p/fixture/story', '/p/fixture/images'];
+const editors = ['/projects/fixture/settings/details', '/projects/fixture/settings/story', '/projects/fixture/settings/images'];
 const page = (github?: string) =>
   ProjectSettings({
     params: Promise.resolve({ projectSlug: 'fixture' }),
@@ -81,8 +81,8 @@ describe('project settings', () => {
   it('has no story editor or quest rule on a private project', async () => {
     fixture.app.getPublicProject.mockResolvedValue({ ...project, visibility: 'PRIVATE' });
     const markup = await html();
-    expect(markup).not.toContain('href="/p/fixture/story"');
-    expect(markup).toContain('href="/p/fixture/images"');
+    expect(markup).not.toContain('href="/projects/fixture/settings/story"');
+    expect(markup).toContain('href="/projects/fixture/settings/images"');
     expect(fixture.app.getQuestRule).not.toHaveBeenCalled();
   });
 

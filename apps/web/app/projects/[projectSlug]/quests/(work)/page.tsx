@@ -18,9 +18,12 @@ import { currentActor } from '../../../../../lib/actor';
 import { getApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../lib/not-found';
 import { listProjectTaskPage } from '../../../../../lib/scoped';
+import { projectSectionMetadata } from '../../../../../lib/page-title';
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = { title: 'Quests' };
+export async function generateMetadata({ params }: { params: Promise<{ projectSlug: string }> }): Promise<Metadata> {
+  return projectSectionMetadata('Quests', (await params).projectSlug);
+}
 
 export default async function TasksPage({
   params,

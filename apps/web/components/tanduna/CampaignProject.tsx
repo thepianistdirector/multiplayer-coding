@@ -323,7 +323,7 @@ export function CampaignProject({
           <section className={styles.people} aria-labelledby="people-title">
             <div className={styles.sideHead}>
               <h2 id="people-title">Maintainers</h2>
-              <Link href={`/p/${project.slug}/members`}>All members</Link>
+              <Link href={`/projects/${project.slug}/members`}>All members</Link>
             </div>
             {maintainers.length > 0 ? (
               <ul>
