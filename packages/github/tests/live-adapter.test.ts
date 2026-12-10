@@ -23,6 +23,7 @@ function fakeClient(createDraftPullRequest = vi.fn(async () => confirmedPull)): 
     createInstallationToken: vi.fn(),
     listInstallationRepositories: vi.fn(),
     getRepositoryFacts: vi.fn(),
+    getUserRepositoryPermission: vi.fn(),
     listIssues: vi.fn(),
     listPullRequests: vi.fn(async () => [confirmedPull]),
     listPullRequestReviews: vi.fn(),
