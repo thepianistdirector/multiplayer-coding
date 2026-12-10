@@ -1256,24 +1256,18 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   }
 
   async inbox(userId: string) {
-    return this.db.notifications
-      .filter((item) => item.userId === userId)
+    return this.readableNotifications(userId)
       .map(actionableNotification)
       .sort(compareNotificationsNewestFirst);
   }
 
   async queryInbox(userId: string, query: InboxQuery = {}) {
-    return pageNotifications(
-      this.db.notifications.filter((item) => item.userId === userId),
-      query,
-    );
+    return pageNotifications(this.readableNotifications(userId), query);
   }
 
   async markNotificationRead(userId: string, notificationId: string, read: boolean) {
     if (typeof read !== 'boolean') throw new DomainError('INVALID_INPUT', 'Invalid notification read state');
-    const notification = this.db.notifications.find(
-      (item) => item.id === notificationId && item.userId === userId,
-    );
+    const notification = this.readableNotifications(userId).find((item) => item.id === notificationId);
     if (!notification) throw new DomainError('NOT_FOUND', 'Notification not found');
     notification.read = read;
     notification.readAt = read ? (notification.readAt ?? now()) : null;
@@ -1284,13 +1278,24 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     const ids = new Set(normalizeNotificationIds(notificationIds));
     if (ids.size === 0) return [];
     const archivedAt = now();
-    const notifications = this.db.notifications.filter(
-      (item) => item.userId === userId && ids.has(item.id),
-    );
+    const notifications = this.readableNotifications(userId).filter((item) => ids.has(item.id));
     for (const notification of notifications) {
       notification.archivedAt ??= archivedAt;
     }
     return notifications.map(actionableNotification).sort(compareNotificationsNewestFirst);
+  }
+
+  /** A notice saved for a chat reply or mention is readable only while its reader belongs to that project. */
+  private readableNotifications(userId: string) {
+    return this.db.notifications.filter((item) => {
+      if (item.userId !== userId) return false;
+      const messageId = item.mentionMessageId ?? item.replyMessageId;
+      if (!messageId) return true;
+      const message = this.db.messages.find((row) => row.id === messageId);
+      return !!message && !message.deletedAt && this.db.projectMembers.some(
+        (member) => member.projectId === message.projectId && member.userId === userId,
+      );
+    });
   }
 
   private notify(userId: string, title: string, body: string) {
