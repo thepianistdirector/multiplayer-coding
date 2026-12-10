@@ -248,7 +248,7 @@ export function ProjectProgress({
           <p className={styles.caption}>
             {scopeChanged && original !== null
               ? `Counted from completed quests. The confirmed original plan listed ${original}; the current published scope holds ${progress.total}.`
-              : 'Counted from completed quests in the published plan.'}
+              : 'Counted from completed quests.'}
             {progress.cancelled > 0
               ? ` Excluded: ${plural(progress.cancelled, 'cancelled or replaced quest')}.`
               : ' Cancelled or replaced quests are excluded.'}
