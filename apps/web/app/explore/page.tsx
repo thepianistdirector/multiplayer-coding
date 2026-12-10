@@ -8,7 +8,7 @@ import { isOpenProposal } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
 import { firstParam, isPublicProject } from '../../lib/campaign-discovery';
-import { getScopedProposalView, listProjectProposals, listPublicJams } from '../../lib/scoped';
+import { getScopedProposalView, listProjectProposals } from '../../lib/scoped';
 
 function hasPlanningEstimate(view: ScopedProposalView): boolean {
   return view.options.some(
@@ -61,7 +61,7 @@ export default async function ExplorePage({
   const user = await currentActor();
   const app = await getApp();
   const viewerId = user?.id ?? null;
-  const [matches, jams] = await Promise.all([app.searchProjects(viewerId, q), listPublicJams(app)]);
+  const matches = await app.searchProjects(viewerId, q);
   const kinds = [...new Set(matches.map((project) => project.kind))].sort();
   const categories = [
     ...new Set(matches.map((project) => project.category).filter((item) => item.length > 0)),
@@ -87,8 +87,6 @@ export default async function ExplorePage({
   ]);
   const covers = cards.covers;
   const progressByProject = { ...cards.progress, ...otherProgress };
-  const now = Date.now();
-  const openJams = jams.filter((jam) => jam.endsAt > now).slice(0, 3);
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
 
   return (
@@ -104,7 +102,6 @@ export default async function ExplorePage({
         filters={{ q, kind, category, needs, needKind, skill }}
         needsByProject={needsByProject}
         needsError={needsError}
-        jams={openJams}
         viewer={Boolean(user)}
       />
     </SiteFrame>

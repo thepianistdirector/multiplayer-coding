@@ -16,7 +16,6 @@ export default async function NewOrganization() {
   const nav = (
     <AppNavLinks
       projects={projects.map((project) => ({ slug: project.slug, name: project.name, visibility: project.visibility }))}
-      isJamHost={user.isJamHost}
       viewer={viewer}
     />
   );

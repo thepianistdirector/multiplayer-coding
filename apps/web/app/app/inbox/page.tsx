@@ -11,7 +11,7 @@ import { requireActor } from '../../../lib/actor';
 import { getApp, saveApp } from '../../../lib/app-instance';
 import {
   CURSOR_PROBLEM,
-  INBOX_CATEGORIES,
+  INBOX_FILTERS,
   INBOX_PATH,
   INBOX_STATES,
   buildInboxHref,
@@ -124,7 +124,6 @@ export default async function InboxPage({
         name: project.name,
         visibility: project.visibility,
       }))}
-      isJamHost={user.isJamHost}
       viewer={viewer}
     />
   );
@@ -171,7 +170,7 @@ export default async function InboxPage({
             >
               Any category
             </Link>
-            {INBOX_CATEGORIES.map((category) => (
+            {INBOX_FILTERS.map((category) => (
               <Link
                 key={category}
                 href={categoryHref(query, category)}

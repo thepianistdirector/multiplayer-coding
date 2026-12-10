@@ -505,30 +505,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   ) {
     return economy.applyPlan(this.ctx(), actorUserId, subjectType, subjectId, planKey);
   }
-  createJam(
-    actorId: string,
-    input: { slug: string; name: string; description: string; startsAt: number; endsAt: number },
-  ) {
-    return economy.createJam(this.ctx(), actorId, input);
-  }
-  addJamTrack(actorId: string, jamId: string, name: string) {
-    return economy.addJamTrack(this.ctx(), actorId, jamId, name);
-  }
-  registerJamTeam(userId: string, jamId: string, name: string, projectId: string) {
-    return economy.registerJamTeam(this.ctx(), userId, jamId, name, projectId);
-  }
-  listOwnJamTeams(userId: string, jamId: string) {
-    return economy.listOwnJamTeams(this.ctx(), userId, jamId);
-  }
-  submitJam(userId: string, teamId: string, title: string, demoUrl: string) {
-    return economy.submitJam(this.ctx(), userId, teamId, title, demoUrl);
-  }
-  scoreSubmission(judgeId: string, submissionId: string, score: number, rubric: string) {
-    return economy.scoreSubmission(this.ctx(), judgeId, submissionId, score, rubric);
-  }
-  jamGallery(jamId: string) {
-    return economy.jamGallery(this.ctx(), jamId);
-  }
   inbox(userId: string) {
     return notificationTriage.inbox(this.ctx(), userId);
   }
@@ -548,12 +524,6 @@ export class PgApp implements AppContract, TrustedSeeding {
 
   createSeedUser(input: SeedUserInput) {
     return identity.createSeedUser(this.ctx(), input);
-  }
-  listPublicJams() {
-    return economy.listPublicJams(this.ctx());
-  }
-  getJamBySlug(jamSlug: string) {
-    return economy.getJamBySlug(this.ctx(), jamSlug);
   }
   listActorProjects(userId: string) {
     return identity.listActorProjects(this.ctx(), userId);

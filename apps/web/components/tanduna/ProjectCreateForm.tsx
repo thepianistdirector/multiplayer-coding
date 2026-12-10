@@ -69,7 +69,7 @@ const VISIBILITY_HELP: Record<string, string> = {
 const KIND_HELP: Record<string, string> = {
   OPEN_SOURCE:
     'Code published under an open license. MIT unless you name another under More details.',
-  COMMUNITY_JAM: 'A community build, for example for a jam.',
+  COMMUNITY_JAM: 'A community build.',
   PRIVATE_COMMERCIAL: 'A commercial product built by a company or startup.',
 };
 

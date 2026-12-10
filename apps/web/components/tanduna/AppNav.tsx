@@ -12,11 +12,9 @@ export type NavProject = { slug: string; name: string; visibility: string };
  */
 export function AppNavLinks({
   projects,
-  isJamHost = false,
   viewer = null,
 }: {
   projects: NavProject[];
-  isJamHost?: boolean;
   viewer?: Viewer;
 }) {
   return (
@@ -73,12 +71,6 @@ export function AppNavLinks({
             <Icon name="users" />
             <span className="td-nav-label">New organization</span>
           </NavLink>
-          {isJamHost ? (
-            <NavLink href="/app/jams/new" className="td-nav-link">
-              <Icon name="flag" />
-              <span className="td-nav-label">New build jam</span>
-            </NavLink>
-          ) : null}
         </nav>
       </div>
       <div className="td-nav-group td-nav-foot">

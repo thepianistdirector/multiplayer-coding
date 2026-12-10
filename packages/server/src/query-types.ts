@@ -79,27 +79,6 @@ export interface SeedUserInput extends CreateLocalUserInput {
   isJamHost?: boolean;
 }
 
-export interface JamSummary {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  startsAt: number;
-  endsAt: number;
-}
-
-export interface JamTrackSummary {
-  id: string;
-  name: string;
-}
-
-export interface JamGalleryItem {
-  id: string;
-  title: string;
-  demoUrl: string;
-  averageScore: number;
-}
-
 export interface ChannelSummary {
   id: string;
   name: string;
@@ -204,12 +183,6 @@ export interface PublicProfileView {
   displayName: string;
   bio: string;
   projects: Project[];
-}
-
-export interface JamDetailView {
-  jam: JamSummary;
-  tracks: JamTrackSummary[];
-  gallery: JamGalleryItem[];
 }
 
 export interface ProjectWorkspaceView {
@@ -354,24 +327,6 @@ export function toProposalSummary(proposal: {
     advisory: proposal.advisory,
     voteOpenedAt: proposal.voteOpenedAt,
     voteSnapshot: proposal.voteSnapshot,
-  };
-}
-
-export function toJamSummary(jam: {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  startsAt: number;
-  endsAt: number;
-}): JamSummary {
-  return {
-    id: jam.id,
-    slug: jam.slug,
-    name: jam.name,
-    description: jam.description,
-    startsAt: jam.startsAt,
-    endsAt: jam.endsAt,
   };
 }
 

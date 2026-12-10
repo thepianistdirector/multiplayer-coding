@@ -89,7 +89,7 @@ export async function seedApp(app?: AppContract & TrustedSeeding): Promise<AppCo
       owner: 'usr_alice',
       slug: 'pixel-commons',
       name: 'Pixel Commons',
-      tagline: 'A collaborative pixel world community jam.',
+      tagline: 'A collaborative pixel world.',
       visibility: 'PUBLIC' as const,
       kind: 'COMMUNITY_JAM' as const,
       category: 'games',
@@ -168,18 +168,6 @@ export async function seedApp(app?: AppContract & TrustedSeeding): Promise<AppCo
     'Should flora become a simulated ecosystem before combat systems?',
   );
   await target.openVote('usr_bob', proposal.id);
-
-  const at = Date.now();
-  const jam = await target.createJam('usr_sponsor', {
-    slug: 'agentic-game-jam-2026',
-    name: 'Agentic Game Jam 2026',
-    description: 'Build a playable game with humans and local agents.',
-    startsAt: at - 86400_000,
-    endsAt: at + 14 * 86400_000,
-  });
-  await target.addJamTrack('usr_sponsor', jam.id, 'Systems');
-  await target.addJamTrack('usr_sponsor', jam.id, 'Narrative');
-  await target.addJamTrack('usr_sponsor', jam.id, 'Tools');
 
   return target;
 }

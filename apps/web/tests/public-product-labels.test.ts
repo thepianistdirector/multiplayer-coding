@@ -41,7 +41,7 @@ test('no helper presents a public project as a campaign; visibility words stay p
 
 test('kind is labelled independently of visibility and never as a price or eligibility', () => {
   expect(kindLabel('OPEN_SOURCE')).toBe('Open source');
-  expect(kindLabel('COMMUNITY_JAM')).toBe('Community jam');
+  expect(kindLabel('COMMUNITY_JAM')).toBe('Community');
   expect(kindLabel('PRIVATE_COMMERCIAL')).toBe('Commercial');
   for (const kind of KINDS) {
     expect(kindLabel(kind)).not.toMatch(/free|paid|\$|ready|eligible/i);

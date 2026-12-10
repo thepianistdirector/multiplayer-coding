@@ -212,7 +212,7 @@ describe.skipIf(!PG_ENABLED)('economy pg', () => {
     });
   });
 
-  it('guards applyPlan, createJam, addJamTrack, and scoreSubmission like app.ts', async () => {
+  it('guards applyPlan like app.ts', async () => {
     await insertUser(harness.owner, {
       id: 'usr_alice',
       email: 'alice@local.test',
@@ -224,83 +224,16 @@ describe.skipIf(!PG_ENABLED)('economy pg', () => {
       username: 'bob',
     });
     await insertUser(harness.owner, {
-      id: 'usr_sponsor',
-      email: 'sponsor@local.test',
-      username: 'sponsor',
-      isJamHost: true,
-    });
-    await insertUser(harness.owner, {
-      id: 'usr_named_sponsor',
-      email: 'named@local.test',
-      username: 'namedsponsor',
-    });
-    await insertUser(harness.owner, {
       id: 'usr_founder',
       email: 'founder@local.test',
       username: 'founder',
     });
 
     const project = await harness.app.createSeedProject('usr_bob', projectInput('neon-colony'));
-    const pixel = await harness.app.createSeedProject('usr_alice', projectInput('pixel-commons'));
     const org = await harness.app.createOrganization('usr_founder', {
       name: 'Aster Labs',
       slug: 'aster-labs',
     });
-
-    await expect(
-      harness.app.createJam('usr_alice', {
-        slug: 'nope',
-        name: 'Nope',
-        description: 'd',
-        startsAt: 1,
-        endsAt: 2,
-      }),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(
-      harness.app.createJam('usr_named_sponsor', {
-        slug: 'still-nope',
-        name: 'Nope',
-        description: 'd',
-        startsAt: 1,
-        endsAt: 2,
-      }),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-
-    const jam = await harness.app.createJam('usr_sponsor', {
-      slug: 'hosted-jam',
-      name: 'Hosted',
-      description: 'd',
-      startsAt: Date.now() - 1000,
-      endsAt: Date.now() + 86_400_000,
-    });
-    expect(jam.slug).toBe('hosted-jam');
-
-    await expect(harness.app.addJamTrack('usr_alice', jam.id, 'Illegal')).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-    });
-    expect((await harness.app.addJamTrack('usr_sponsor', jam.id, 'Audio')).name).toBe('Audio');
-
-    const team = await harness.app.registerJamTeam('usr_alice', jam.id, 'Lanterns', pixel.id);
-    const submission = await harness.app.submitJam(
-      'usr_alice',
-      team.id,
-      'Lantern District',
-      'https://demo.local/lanterns',
-    );
-    await expect(
-      harness.app.scoreSubmission('usr_alice', submission.id, 1, 'nope'),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect((await harness.app.scoreSubmission('usr_sponsor', submission.id, 9, 'playable')).score).toBe(
-      9,
-    );
-    expect((await harness.app.scoreSubmission('usr_sponsor', submission.id, 8, 'revised')).score).toBe(
-      8,
-    );
-
-    const gallery = await harness.app.jamGallery(jam.id);
-    expect(gallery).toHaveLength(1);
-    expect(gallery[0]?.averageScore).toBe(8);
-    expect(gallery[0]?.title).toBe('Lantern District');
 
     await expect(
       harness.app.applyPlan('usr_alice', 'project', project.id, 'project_boost'),

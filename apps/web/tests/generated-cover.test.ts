@@ -224,7 +224,6 @@ describe('generated cover call sites', () => {
         kinds: [],
         categories: [],
         filters: { q: '', kind: '', category: '' },
-        jams: [],
         viewer: true,
       }),
     );

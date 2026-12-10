@@ -1406,122 +1406,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     );
   }
 
-  async createJam(actorId: string, input: { slug: string; name: string; description: string; startsAt: number; endsAt: number }) {
-    await this.requireCap(actorId, 'jam.host');
-    if (this.db.jams.some((jam) => jam.slug === input.slug)) {
-      throw new DomainError('CONFLICT', 'Jam slug taken');
-    }
-    const jam = {
-      id: createId('jam'),
-      slug: input.slug,
-      name: input.name,
-      description: input.description,
-      startsAt: input.startsAt,
-      endsAt: input.endsAt,
-      sponsorUserId: actorId,
-    };
-    this.db.jams.push(jam);
-    return jam;
-  }
-
-  async addJamTrack(actorId: string, jamId: string, name: string) {
-    const jam = this.db.jams.find((item) => item.id === jamId);
-    if (!jam) throw new DomainError('NOT_FOUND', 'Jam not found');
-    await this.requireCap(actorId, 'jam.host');
-    if (jam.sponsorUserId !== actorId && !this.user(actorId).isPlatformAdmin) {
-      throw new DomainError('FORBIDDEN', 'Missing capability', { required: 'jam.host' });
-    }
-    const track = { id: createId('trk'), jamId, name };
-    this.db.jamTracks.push(track);
-    return track;
-  }
-
-  async registerJamTeam(userId: string, jamId: string, name: string, projectId: string) {
-    const jam = this.db.jams.find((item) => item.id === jamId);
-    if (!jam) throw new DomainError('NOT_FOUND', 'Jam not found');
-    await this.requireView(userId, this.project(projectId));
-    const existing = this.db.jamTeams
-      .filter((item) => item.jamId === jamId && item.projectId === projectId && item.name === name)
-      .sort((left, right) => left.id.localeCompare(right.id))[0];
-    if (existing) return existing;
-    const team = { id: createId('team'), jamId, name, projectId };
-    this.db.jamTeams.push(team);
-    const at = now();
-    if (at >= jam.startsAt && at <= jam.endsAt) {
-      const grants = grantFromPlan({
-        id: createId('grn'),
-        source: 'build_jam',
-        planKey: 'project_boost',
-        subjectType: 'project',
-        subjectId: projectId,
-        startsAt: jam.startsAt,
-        expiresAt: jam.endsAt,
-      });
-      this.db.grants.push(
-        ...grants.filter(
-          (grant) =>
-            !this.db.grants.some(
-              (saved) =>
-                saved.source === grant.source &&
-                saved.planKey === grant.planKey &&
-                saved.key === grant.key &&
-                saved.subjectType === grant.subjectType &&
-                saved.subjectId === grant.subjectId &&
-                saved.startsAt === grant.startsAt &&
-                saved.expiresAt === grant.expiresAt,
-            ),
-        ),
-      );
-    }
-    return team;
-  }
-
-  async submitJam(userId: string, teamId: string, title: string, demoUrl: string) {
-    const team = this.db.jamTeams.find((item) => item.id === teamId);
-    if (!team) throw new DomainError('NOT_FOUND', 'Team not found');
-    await this.requireView(userId, this.project(team.projectId));
-    const submission = {
-      id: createId('sub'),
-      jamId: team.jamId,
-      teamId: team.id,
-      projectId: team.projectId,
-      title,
-      demoUrl,
-      releaseId: null,
-    };
-    this.db.jamSubmissions.push(submission);
-    return submission;
-  }
-
-  async scoreSubmission(judgeId: string, submissionId: string, score: number, rubric: string) {
-    const submission = this.db.jamSubmissions.find((item) => item.id === submissionId);
-    if (!submission) throw new DomainError('NOT_FOUND', 'Submission not found');
-    const jam = this.db.jams.find((item) => item.id === submission.jamId);
-    if (!jam) throw new DomainError('NOT_FOUND', 'Jam not found');
-    await this.requireCap(judgeId, 'jam.host');
-    if (jam.sponsorUserId !== judgeId && !this.user(judgeId).isPlatformAdmin) {
-      throw new DomainError('FORBIDDEN', 'Missing capability', { required: 'jam.host' });
-    }
-    this.db.jamScores = this.db.jamScores.filter(
-      (item) => !(item.submissionId === submissionId && item.judgeUserId === judgeId),
-    );
-    const row = { submissionId, judgeUserId: judgeId, score, rubric };
-    this.db.jamScores.push(row);
-    return row;
-  }
-
-  async jamGallery(jamId: string) {
-    return this.db.jamSubmissions
-      .filter((item) => item.jamId === jamId)
-      .map((submission) => ({
-        ...submission,
-        averageScore:
-          average(
-            this.db.jamScores.filter((score) => score.submissionId === submission.id).map((score) => score.score),
-          ) ?? 0,
-      }));
-  }
-
   async inbox(userId: string) {
     return this.db.notifications
       .filter((item) => item.userId === userId && canReadReplyNotification(this.db,item,userId))
@@ -1597,15 +1481,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
 
   createSeedUser(input: SeedUserInput) {
     return queries.createSeedUser(this, input);
-  }
-  listPublicJams() {
-    return queries.listPublicJams(this);
-  }
-  getJamBySlug(jamSlug: string) {
-    return queries.getJamBySlug(this, jamSlug);
-  }
-  listOwnJamTeams(userId: string, jamId: string) {
-    return queries.listOwnJamTeams(this, userId, jamId);
   }
   listActorProjects(userId: string) {
     return queries.listActorProjects(this, userId);

@@ -90,7 +90,7 @@ test('a valid repository-first form carries its candidate and optional project k
 
 test('all three visibilities and all three kinds remain offered', () => {
   expect([...VISIBILITIES]).toEqual(['PUBLIC', 'UNLISTED', 'PRIVATE']);
-  expect([...KINDS]).toEqual(['OPEN_SOURCE', 'COMMUNITY_JAM', 'PRIVATE_COMMERCIAL']);
+  expect([...KINDS]).toEqual(['OPEN_SOURCE', 'PRIVATE_COMMERCIAL']);
   expect(emptyProjectFormValues()).toMatchObject({ visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
 });
 
