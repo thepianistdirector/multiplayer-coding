@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { AGENT_SETUP_BRIEF } from '../../lib/agent-setup-brief';
 
-export function AgentSetupButton() {
+export function AgentSetupButton({ className = 'td-btn td-btn-primary' }: { className?: string } = {}) {
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState(false);
   const text = useRef<HTMLTextAreaElement>(null);
@@ -20,7 +20,7 @@ export function AgentSetupButton() {
   }
 
   return <div className="mt-3">
-    <button type="button" className="td-btn td-btn-primary" onClick={copy}>
+    <button type="button" className={className} onClick={copy}>
       {copied ? 'Copied — paste into your agent' : 'Copy setup for my agent'}
     </button>
     <span className="sr-only" role="status">{copied ? 'Setup brief copied to clipboard.' : manual ? 'Automatic copy is unavailable. Select and copy the brief below.' : ''}</span>

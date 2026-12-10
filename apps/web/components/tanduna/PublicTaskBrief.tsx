@@ -15,7 +15,7 @@ import { Icon } from './Icon';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
 import { StatusTag, Tag } from './Tag';
-import { licenseLabel } from './labels';
+import { licenseLabel, isOpenTask } from './labels';
 import styles from './PublicTaskBrief.module.css';
 
 /**
@@ -86,8 +86,8 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const showRoadmap = hasPublishedProviderReview(publication);
   // BACKLOG is the saved planning state; the task vocabulary has no draft value.
   const inBacklog = task.status === 'BACKLOG';
-  // Nothing to hand to an agent once a quest is done, closed or replaced.
-  const finished = Boolean(task.supersession) || task.status === 'DONE';
+  // Nothing to hand to an agent once a quest is done, cancelled or replaced.
+  const finished = Boolean(task.supersession) || !isOpenTask(task.status);
   const unpublished = publication?.state === 'DRAFT' || publication?.state === 'SUBMITTED';
 
   return (
@@ -230,7 +230,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
                 </li>
               </ol>
             )}
-            {task.supersession ? null : <AgentSetupButton />}
+            {task.supersession ? null : <AgentSetupButton className="td-btn" />}
             <p className={styles.fine}>
               License: <b>{licenseLabel(project.licenseSpdx)}</b>
             </p>

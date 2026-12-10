@@ -195,6 +195,7 @@ export default async function TaskPage({
         meta={<span>rev {task.revision}</span>}
         actions={
           <>
+            {task.supersession || !isOpenTask(task.status) ? null : <CopyForAgentButton briefHref={briefHref} className="td-btn td-btn-primary td-btn-sm" />}
             {canMaintain && !frozen && !task.supersession ? (
               <Link href={`${taskPath(project.slug, task.id)}/edit`} className="td-btn td-btn-sm">
                 Edit quest
@@ -205,7 +206,6 @@ export default async function TaskPage({
             <Link href={publicHref} className="td-btn td-btn-ghost td-btn-sm">
               {unpublished ? 'Preview page' : 'Public page'}
             </Link>
-            {task.supersession || task.status === 'DONE' ? null : <CopyForAgentButton briefHref={briefHref} className="td-btn td-btn-primary td-btn-sm" />}
             <a href={briefHref} className="td-btn td-btn-sm" title="Download the saved brief (Markdown)">
               <Icon name="list" size={14} />
               Download brief
