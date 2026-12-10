@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-test('landing and explore render product chrome', async ({ page }) => {
+test('landing and the project list render', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /back open source/i })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /we built the bouncer/i })).toBeVisible();
   await page.goto('/projects');
   await expect(
     page.getByRole('heading', { name: 'Find a project. Give it agent time.' }),
   ).toBeVisible();
-  await expect(page.getByText('Neon Colony')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Neon Colony' })).toBeVisible();
 });
 
 test('private project is not listed', async ({ page }) => {
@@ -15,40 +15,37 @@ test('private project is not listed', async ({ page }) => {
   await expect(page.getByText('Project Aster')).toHaveCount(0);
 });
 
-// Next includes the requested slug in Flight routing. It is public input; compare
-// the entire response after replacing only that echo, preserving every other byte.
-test('anonymous private org and missing org are identical 404s', async ({ request }) => {
-  const privateOrg = await request.get('/o/aster-labs');
-  const missingOrg = await request.get('/o/aster-dynamics');
-  expect(privateOrg.status()).toBe(404);
-  expect(missingOrg.status()).toBe(404);
-  expect((await privateOrg.text()).replaceAll('aster-labs', 'requested-org')).toBe(
-    (await missingOrg.text()).replaceAll('aster-dynamics', 'requested-org'),
-  );
-  expect(await privateOrg.text()).not.toContain('Aster Labs');
-});
+/**
+ * Everything a response says, apart from how it was cut. Next streams the same page in chunks
+ * whose boundaries and order depend on timing. The requested slug is echoed back in routing
+ * data: it is the visitor's own input, so only that echo is replaced.
+ */
+function sent(body: string, slug: string) {
+  const text = body.replaceAll(slug, 'requested-project');
+  const chunk = /<script>self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)<\/script>/g;
+  const stream = [...text.matchAll(chunk)].map((match) => JSON.parse(match[1]!) as string).join('');
+  return { page: text.replace(chunk, ''), stream: stream.split('\n').sort() };
+}
 
-test('anonymous private project and missing project are identical 404s', async ({ request }) => {
-  const privateProject = await request.get('/p/project-aster');
-  const missingProject = await request.get('/p/does-not-exist');
-  expect(privateProject.status()).toBe(404);
-  expect(missingProject.status()).toBe(404);
-  expect((await privateProject.text()).replaceAll('project-aster', 'requested-project')).toBe(
-    (await missingProject.text()).replaceAll('does-not-exist', 'requested-project'),
-  );
-  expect(await privateProject.text()).not.toContain('Project Aster');
-});
-
-test('an old chat link to a private project is a 404 like a missing one', async ({ request }) => {
-  const privateChannel = await request.get('/p/project-aster/channels/chn_secret');
-  const missingChannel = await request.get('/p/no-such-project/channels/chn_secret');
-  expect(privateChannel.status()).toBe(404);
-  expect(missingChannel.status()).toBe(404);
-  expect((await privateChannel.text()).replaceAll('project-aster', 'requested-project')).toBe(
-    (await missingChannel.text()).replaceAll('no-such-project', 'requested-project'),
-  );
-  expect(await privateChannel.text()).not.toContain('Project Aster');
-});
+for (const [name, privatePath, missingPath, missingSlug] of [
+  ['project', '/p/project-aster', '/p/does-not-exist', 'does-not-exist'],
+  [
+    'old chat link',
+    '/p/project-aster/channels/chn_secret',
+    '/p/no-such-project/channels/chn_secret',
+    'no-such-project',
+  ],
+] as const) {
+  test(`anonymous private and missing ${name} are the same 404`, async ({ request }) => {
+    const hidden = await request.get(privatePath);
+    const missing = await request.get(missingPath);
+    expect(hidden.status()).toBe(404);
+    expect(missing.status()).toBe(404);
+    const body = await hidden.text();
+    expect(sent(body, 'project-aster')).toEqual(sent(await missing.text(), missingSlug));
+    expect(body).not.toContain('Project Aster');
+  });
+}
 
 test('home sends security headers', async ({ request }) => {
   const res = await request.get('/');

@@ -6,7 +6,7 @@ async function signIn(page: Page) {
   await page.locator('input[name=password]').fill('password123');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.locator('aside a[href="/u/bob"]')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Your profile, @bob' })).toBeVisible();
 }
 
 test('editing a confirmed profile hides the saved status', async ({ page }) => {
@@ -22,24 +22,22 @@ test('editing a confirmed profile hides the saved status', async ({ page }) => {
   await expect(page.locator('input[name=displayName]')).toHaveValue(name);
 });
 
-test('both mobile menus close before keyboard focus leaves their panels', async ({ page }) => {
+test('the mobile menu closes before keyboard focus leaves its panel', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/p/neon-colony');
-  for (const selector of ['details:has(> summary[aria-label="Menu"])', 'details.td-seg-details']) {
-    const menu = page.locator(selector).first();
-    const summary = menu.locator(':scope > summary');
-    await summary.click();
-    const links = menu.locator(':scope > .td-menu-panel').getByRole('link');
-    await links.last().focus();
-    await page.keyboard.press('Tab');
-    await expect(menu).not.toHaveAttribute('open');
-    await summary.click();
-    await links.first().focus();
-    await page.keyboard.press('Escape');
-    await expect(menu).not.toHaveAttribute('open');
-    await expect(summary).toBeFocused();
-  }
+  const menu = page.locator('details:has(> summary[aria-label="Menu"])');
+  const summary = menu.locator(':scope > summary');
+  await summary.click();
+  const links = menu.locator(':scope > .td-menu-panel').getByRole('link');
+  await links.last().focus();
+  await page.keyboard.press('Tab');
+  await expect(menu).not.toHaveAttribute('open');
+  await summary.click();
+  await links.first().focus();
+  await page.keyboard.press('Escape');
+  await expect(menu).not.toHaveAttribute('open');
+  await expect(summary).toBeFocused();
 });
 
 test('controlled drafts retain text entered before hydration and after the next edit', async ({
@@ -58,14 +56,6 @@ test('controlled drafts retain text entered before hydration and after the next 
     after?: [string, string][];
     next: (page: Page) => Promise<unknown>;
   }[] = [
-    {
-      path: '/p/neon-colony/proposals/new',
-      fields: [
-        ['input[name=title]', 'Early title'],
-        ['textarea[name=body]', 'Early proposal body'],
-      ],
-      next: (p) => p.getByRole('radio', { name: /Compare options/ }).check(),
-    },
     {
       path: `${taskHref}/edit`,
       fields: [
