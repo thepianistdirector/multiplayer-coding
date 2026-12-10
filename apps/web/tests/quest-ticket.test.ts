@@ -20,6 +20,9 @@ const render = (props: Partial<Parameters<typeof PublicTaskBrief>[0]> = {}) =>
 /** The page without the folded "Quest details", which is where reference data lives. */
 const unfolded = (html: string) => html.replace(/<details[^>]*data-quest-details[\s\S]*?<\/details><\/div><\/main>/, '</div></main>');
 
+const publication = (state: 'DRAFT' | 'SUBMITTED' | 'PUBLISHED' | 'LEGACY_UNREVIEWED', dependsOnTaskIds: string[] = []) =>
+  ({ state, publicationId: null, reviewStatus: null, reviewEvidenceKind: null, snapshotHash: null, roadmapPosition: null, dependsOnTaskIds });
+
 describe('the quest page reads as a ticket', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
@@ -31,6 +34,12 @@ describe('the quest page reads as a ticket', () => {
     expect(claim).toBeLessThan(html.indexOf('Done when'));
     expect(html).toContain('data-stamp="open">Open<');
     expect(html).toContain('Copy for my agent');
+  });
+
+  it('puts the claim before the objective, so a long one cannot push it off a phone screen', () => {
+    const html = render();
+    expect(html.indexOf('Claim slot')).toBeLessThan(html.indexOf(fields.goal));
+    expect(html.indexOf('Claim slot')).toBeLessThan(html.indexOf('Change only'));
   });
 
   it('states the three terms of the work in plain words', () => {
@@ -55,16 +64,41 @@ describe('the quest page reads as a ticket', () => {
     expect(html).toContain('A manual check');
   });
 
+  it('calls the fence "Any file" when one rule covers the repository, and still names what is off limits', () => {
+    const seen = unfolded(render({ task: { ...open, fields: { ...fields, allowedPaths: ['**', 'src/flora/**'] } } as SavedTask }));
+    expect(seen).toContain('Any file');
+    expect(seen).toContain('Never touch');
+    expect(seen).toContain('secrets/**');
+  });
+
   it('names the repository the pull request goes to', () => {
     const html = render({ repository: { fullName: 'acme/neon-colony', htmlUrl: 'https://github.com/acme/neon-colony' } });
     expect(unfolded(html)).toContain('href="https://github.com/acme/neon-colony"');
   });
 
   it('keeps review bookkeeping in the details unless something has to be done first', () => {
-    const publication = { state: 'LEGACY_UNREVIEWED' as const, publicationId: null, reviewStatus: null, reviewEvidenceKind: null, snapshotHash: null, roadmapPosition: null, dependsOnTaskIds: [] as string[] };
-    expect(render({ publication })).toContain('Unreviewed');
-    expect(unfolded(render({ publication }))).not.toContain('Unreviewed');
-    expect(unfolded(render({ publication: { ...publication, dependsOnTaskIds: ['tsk_first'] } }))).toContain('1 prerequisite');
+    expect(render({ publication: publication('LEGACY_UNREVIEWED') })).toContain('Unreviewed');
+    expect(unfolded(render({ publication: publication('LEGACY_UNREVIEWED') }))).not.toContain('Unreviewed');
+    expect(unfolded(render({ publication: publication('LEGACY_UNREVIEWED', ['tsk_first']) }))).toContain('Prerequisites');
+  });
+
+  it('does not stamp a quest Open while the one before it is unfinished', () => {
+    const waitingOn = (status: string) => render({ publication: publication('PUBLISHED', ['tsk_first']), prerequisites: [{ taskId: 'tsk_first', title: 'Plant the seeds', status, read: 'available' }] });
+    expect(waitingOn('READY')).toContain('data-stamp="draft">Waiting<');
+    expect(waitingOn('DONE')).toContain('data-stamp="open">Open<');
+  });
+
+  it('names a prerequisite the reader cannot see without printing its id up front', () => {
+    const html = render({ publication: publication('PUBLISHED', ['tsk_secret0000']), prerequisites: [{ taskId: 'tsk_secret0000', title: null, status: null, read: 'unavailable' }] });
+    expect(unfolded(html)).toContain('Unavailable prerequisite');
+    expect(unfolded(html)).not.toContain('tsk_secret0000');
+    expect(html).toContain('tsk_secret0000');
+  });
+
+  it('keeps the saved work status readable when a verdict takes the stamp', () => {
+    const html = render({ task: { ...open, status: 'BLOCKED' } as SavedTask, pulls: [{ pullState: 'open', status: 'PASSED' }] });
+    expect(html).toContain('data-stamp="passed">Passed<');
+    expect(html).toContain('<dt>Status</dt><dd>Blocked</dd>');
   });
 
   it('gives a signed-out visitor a button, not a sentence with a link in it', () => {
@@ -79,9 +113,14 @@ describe('the quest page reads as a ticket', () => {
     expect(html).toContain('<summary>The five checks</summary>');
   });
 
+  it('states the same fence in the five checks as on the ticket', () => {
+    const view = { pulls: [], settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, budget: 600, canManage: false, isDefault: true } as unknown as Parameters<typeof QuestGauntlet>[0]['view'];
+    const html = renderToStaticMarkup(createElement(QuestGauntlet, { view, projectSlug: 'neon-colony', taskId: open.id, questUrl: 'https://tanduna.com/q', allowedPaths: ['**', 'src/flora/**'], notice: null }));
+    expect(html).toContain('Any path in the repository, except excluded paths.');
+  });
+
   it('does not make handing over a draft the main action', () => {
-    const publication = { state: 'DRAFT' as const, publicationId: null, reviewStatus: null, reviewEvidenceKind: null, snapshotHash: null, roadmapPosition: null, dependsOnTaskIds: [] };
-    expect(render({ publication, claim: null })).toMatch(/<button[^>]*class="td-btn td-btn-lg "[^>]*>Copy for my agent</);
+    expect(render({ publication: publication('DRAFT'), claim: null })).toMatch(/<button[^>]*class="td-btn td-btn-lg "[^>]*>Copy for my agent</);
   });
 
   it('drops the claim and the hand-off once the work is over', () => {
@@ -111,7 +150,26 @@ describe('the stamp says where a quest stands', () => {
     ['closed', { status: 'BACKLOG', supersession: { reason: 'replaced' } }, null, [], 'Replaced'],
     ['draft', { status: 'BACKLOG' }, 'DRAFT', [], 'Draft'],
     ['draft', { status: 'BACKLOG' }, 'SUBMITTED', [], 'Awaiting review'],
-  ] as const)('%s: %o, publication %s', (tone, task, publication, pulls, label) => {
-    expect(questStamp(task as never, publication, pulls as never)).toEqual({ tone, label });
+    ['claimed', { status: 'IN_PROGRESS' }, null, [], 'In progress'],
+    ['claimed', { status: 'IN_REVIEW' }, null, [], 'In review'],
+    ['draft', { status: 'BLOCKED' }, null, [], 'Blocked'],
+  ] as const)('%s: %o, publication %s', (tone, task, state, pulls, label) => {
+    expect(questStamp(task as never, state ? publication(state) : null, pulls as never)).toEqual({ tone, label });
+  });
+
+  it.each([
+    ['RUNNING', 'Review running'],
+    ['CHANGES_REQUESTED', 'Changes requested'],
+    ['FAILED', 'Review failed'],
+    ['PASSED', 'Awaiting approval'],
+    ['PENDING', 'Awaiting review'],
+  ] as const)('a submitted quest whose review is %s says %s', (reviewStatus, label) => {
+    const reviewed = { ...publication('SUBMITTED'), reviewStatus, reviewEvidenceKind: 'provider' as const, publicationId: 'pub_1', snapshotHash: 'hash' };
+    expect(questStamp({ status: 'BACKLOG' } as never, reviewed, [])).toEqual({ tone: 'draft', label });
+  });
+
+  it('says a free quest is waiting when something has to be finished first', () => {
+    expect(questStamp({ status: 'READY' } as never, null, [], true)).toEqual({ tone: 'draft', label: 'Waiting' });
+    expect(questStamp({ status: 'CLAIMED' } as never, null, [], true)).toEqual({ tone: 'claimed', label: 'Claimed' });
   });
 });
