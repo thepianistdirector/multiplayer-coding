@@ -27,7 +27,7 @@ describe('the public quest board read', () => {
         ids[title] = task.id;
       }
     }
-    await testQuery("UPDATE projects SET category = 'science' WHERE slug = 'beta'");
+    await testQuery("UPDATE projects SET category = CASE slug WHEN 'beta' THEN 'science' ELSE 'tools' END");
   });
   afterEach(() => vi.useRealTimers());
 
@@ -46,6 +46,6 @@ describe('the public quest board read', () => {
   });
 
   it('counts every open quest and names the categories without reading them all', async () => {
-    expect(await app.getPublicQuestFacets()).toEqual({ open: 4, categories: ['science'] });
+    expect(await app.getPublicQuestFacets()).toEqual({ open: 4, categories: ['science', 'tools'] });
   });
 });
