@@ -235,6 +235,23 @@ describe('GitHub App client', () => {
     expect(fake.transport).toHaveBeenCalledTimes(2);
   });
 
+  it('reads what one user may do on a repository, and reads an unknown user as nothing', async () => {
+    const user = { id: 7, node_id: 'U_7', login: 'octo', html_url: 'https://github.com/octo' };
+    const known = queued(token, { status: 200, body: { permission: 'admin', role_name: 'admin', user } });
+    await expect(client(known.transport).getUserRepositoryPermission(99, 42, 'acme', 'project', 'octo'))
+      .resolves.toEqual({ userId: 7, permission: 'admin' });
+    // The token reaches that repository id only, so a name that changed hands cannot answer for it.
+    expect(JSON.parse(known.requests[0]!.body!)).toEqual({ repository_ids: [42] });
+    expect(known.requests[1]?.url).toBe('https://api.example.test/repos/acme/project/collaborators/octo/permission');
+
+    const unknown = queued(token, { status: 404, body: { message: 'Not Found' } });
+    await expect(client(unknown.transport).getUserRepositoryPermission(99, 42, 'acme', 'project', 'gone')).resolves.toBeNull();
+
+    const denied = queued(token, { status: 403, body: { message: 'denied' } });
+    await expect(client(denied.transport).getUserRepositoryPermission(99, 42, 'acme', 'project', 'octo'))
+      .rejects.toBeInstanceOf(GitHubApiError);
+  });
+
   it('surfaces API and malformed responses without retrying or manufacturing data', async () => {
     const denied = queued(token, { status: 403, body: { message: 'denied' } });
     await expect(client(denied.transport).listPullRequests(99, 'octo', 'project')).rejects.toBeInstanceOf(GitHubApiError);

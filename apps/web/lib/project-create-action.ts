@@ -36,7 +36,7 @@ function rejection(error: unknown, values: ProjectFormValues, phase: 'media' | '
     'GitHub repository identity changed': { reason: 'repository', message: 'The repository changed since it was chosen. Reload choices and confirm it again.' },
     'GitHub repository candidate is invalid or expired': { reason: 'repository', message: 'That repository choice is no longer available. Reload choices and confirm it again.' },
     'Public projects require a public GitHub repository': { reason: 'repository', message: 'A public project needs a public repository. Choose a public repository or change project visibility.' },
-    'Choose a repository owned by your linked GitHub account. Organization repositories are not supported.': { reason: 'repository', message: 'Choose a repository owned by your linked GitHub account. Organization repositories are not supported.' },
+    'Choose a repository you own, or an organization repository where you are an admin.': { reason: 'repository', message: 'Choose a repository you own, or an organization repository where you are an admin.' },
     'This repository choice was already used for a different project': { reason: 'stale', message: 'This repository choice already created a project with different details. Check your projects before starting another creation.' },
     'The previously created project could not be recovered': { reason: 'stale', message: 'The earlier creation could not be recovered. Check your projects and reload choices before retrying.' },
   };

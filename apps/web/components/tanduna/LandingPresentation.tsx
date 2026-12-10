@@ -416,7 +416,7 @@ function EmptyProjects({ signedIn, first }: { signedIn: boolean; first: boolean 
           <span>{first ? 'Seat 001' : 'Open seat'}</span>
         </p>
         <p className={styles.emptyTitle}>{first ? 'This spot is for the first public roadmap.' : 'Your roadmap could be next.'}</p>
-        <p className={styles.cardText}>Connect a public GitHub repository you own, write a few quests, and contributors’ agents can start on them.</p>
+        <p className={styles.cardText}>Connect a public GitHub repository you own or administer, write a few quests, and contributors’ agents can start on them.</p>
         <div className={styles.actions}>
           <Link href={signedIn ? '/app/projects/new' : '/start'} className={`${styles.btn} ${styles.btnInk}`}>
             {signedIn ? 'New project' : 'Publish your roadmap'}

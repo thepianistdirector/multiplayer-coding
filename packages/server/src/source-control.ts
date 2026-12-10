@@ -13,12 +13,40 @@ export const GITHUB_REPOSITORY_CANDIDATE_TTL_MS = 24 * 60 * 60 * 1_000;
 
 export type GitHubConnectionPurpose = 'identity' | 'project_creation' | 'project_connection';
 
+export const REPOSITORY_NOT_ADMINISTERED =
+  'Choose a repository you own, or an organization repository where you are an admin.';
+
 /** Personal ownership uses the refreshed stable owner ID, never installation access or login text. */
 export function isPersonallyOwnedRepository(
-  repository: { private: boolean; owner: { id: number } },
+  repository: { owner: { id: number } },
   providerUserId: string,
 ): boolean {
   return String(repository.owner.id) === providerUserId;
+}
+
+/**
+ * The linked GitHub account may connect a repository it owns, or one where GitHub says right now that it is
+ * an admin (a listed choice can be a day old). The user ID is compared, never the login alone, because a
+ * login can be renamed and then taken by someone else. Returns the user ID that passed.
+ */
+export async function requireRepositoryAdmin(
+  appClient: GitHubAppClient,
+  installationId: number,
+  identity: SourceControlIdentityRecord | null,
+  repository: { id: number; name: string; owner: { id: number; nodeId: string; login: string } },
+): Promise<string> {
+  if (identity) {
+    const owns = isPersonallyOwnedRepository(repository, identity.providerUserId)
+      && repository.owner.nodeId === identity.providerNodeId;
+    if (owns) return identity.providerUserId;
+    const access = await appClient.getUserRepositoryPermission(
+      installationId, repository.id, repository.owner.login, repository.name, identity.login,
+    );
+    if (access?.permission === 'admin' && String(access.userId) === identity.providerUserId) {
+      return identity.providerUserId;
+    }
+  }
+  throw new DomainError('INVALID_INPUT', REPOSITORY_NOT_ADMINISTERED);
 }
 
 export type GitHubConnectionAdapter =

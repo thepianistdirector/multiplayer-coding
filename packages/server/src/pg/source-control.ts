@@ -13,6 +13,8 @@ import {
   exchangeGitHubConnection,
   requireLiveGitHubConnectionAdapter,
   isPersonallyOwnedRepository,
+  REPOSITORY_NOT_ADMINISTERED,
+  requireRepositoryAdmin,
   assertRepositoryVisibilityCompatible,
   normalizeRepositoryFirstCreationIntent,
   sameRepositoryFirstCreationIntent,
@@ -178,19 +180,10 @@ function assertStableCandidate(
   }
 }
 
-function assertPersonalIdentity(
-  identity: SourceControlIdentityRecord | null,
-  facts: GitHubRepositoryFacts,
-): asserts identity is SourceControlIdentityRecord {
-  if (
-    !identity ||
-    !isPersonallyOwnedRepository(facts.repository, identity.providerUserId) ||
-    facts.repository.owner.nodeId !== identity.providerNodeId
-  ) {
-    throw new DomainError(
-      'INVALID_INPUT',
-      'Choose a repository owned by your linked GitHub account. Organization repositories are not supported.',
-    );
+/** The GitHub account that passed the admin check must still be the linked one when the result is used. */
+function assertSameIdentity(identity: SourceControlIdentityRecord | null, verifiedUserId: string): void {
+  if (identity?.providerUserId !== verifiedUserId) {
+    throw new DomainError('INVALID_INPUT', REPOSITORY_NOT_ADMINISTERED);
   }
 }
 
@@ -399,7 +392,9 @@ export async function completeGitHubRepositoryConnection(
     ]);
     const seen = new Set<string>();
     for (const item of accessible) {
-      if (!isPersonallyOwnedRepository(item.repository, String(githubUser.id)) || (project?.visibility === 'PUBLIC' && item.repository.private)) continue;
+      const administers = isPersonallyOwnedRepository(item.repository, String(githubUser.id))
+        || item.repository.permissions?.admin === true;
+      if (!administers || (project?.visibility === 'PUBLIC' && item.repository.private)) continue;
       const key = `${item.installationId}:${item.repository.id}`;
       if (seen.has(key)) continue;
       seen.add(key);
@@ -548,6 +543,9 @@ export async function verifyGitHubRepositoryCandidate(
     candidate.installationId, candidate.ownerLogin, candidate.name,
   );
   assertStableCandidate(candidate, facts);
+  const adminUserId = await requireRepositoryAdmin(
+    adapter.appClient, candidate.installationId, await getSourceControlIdentity(ctx, actorId), facts.repository,
+  );
   return withService(ctx.servicePool, actorId, async (tx) => {
     const current = await readCandidate(tx);
     assertStableCandidate(current, facts);
@@ -555,7 +553,7 @@ export async function verifyGitHubRepositoryCandidate(
       `SELECT * FROM source_control_identities WHERE user_id = $1 AND provider = 'github'`, [actorId],
     );
     const identity = identityResult.rows[0] as Record<string, unknown> | undefined;
-    assertPersonalIdentity(identity ? identityRow(identity) : null, facts);
+    assertSameIdentity(identity ? identityRow(identity) : null, adminUserId);
     if (current.projectId) {
       const project = await loadProjectById(tx, current.projectId);
       await withActor(ctx.pool, actorId, (actorTx) => requireViewPg(actorTx, actorId, project));
@@ -598,8 +596,9 @@ export async function connectGitHubRepository(
   );
   assertStableCandidate(candidate, facts);
   assertRepositoryVisibilityCompatible(project.visibility, facts.repository);
-  const identity = await getSourceControlIdentity(ctx, actorId);
-  assertPersonalIdentity(identity, facts);
+  const adminUserId = await requireRepositoryAdmin(
+    adapter.appClient, candidate.installationId, await getSourceControlIdentity(ctx, actorId), facts.repository,
+  );
   return withService(ctx.servicePool, actorId, async (tx) => {
     const current = await loadProjectById(tx, project.id);
     assertRepositoryVisibilityCompatible(current.visibility, facts.repository);
@@ -621,7 +620,7 @@ export async function connectGitHubRepository(
       [actorId],
     );
     const currentIdentityRow = currentIdentityResult.rows[0] as Record<string, unknown> | undefined;
-    assertPersonalIdentity(currentIdentityRow ? identityRow(currentIdentityRow) : null, facts);
+    assertSameIdentity(currentIdentityRow ? identityRow(currentIdentityRow) : null, adminUserId);
     const existing = await tx.query(
       `SELECT * FROM public.lookup_repository_connection_guarded($1)`,
       [current.id],
@@ -684,8 +683,9 @@ export async function createProjectWithRepository(
   );
   assertStableCandidate(candidate, facts);
   assertRepositoryVisibilityCompatible(input.project.visibility, facts.repository);
-  const identity = await getSourceControlIdentity(ctx, actorId);
-  assertPersonalIdentity(identity, facts);
+  const adminUserId = await requireRepositoryAdmin(
+    adapter.appClient, candidate.installationId, await getSourceControlIdentity(ctx, actorId), facts.repository,
+  );
 
   return withService(ctx.servicePool, actorId, async (tx) => {
     const lockedResult = await tx.query(
@@ -712,7 +712,7 @@ export async function createProjectWithRepository(
       [actorId],
     );
     const currentIdentityRow = identityResult.rows[0] as Record<string, unknown> | undefined;
-    assertPersonalIdentity(currentIdentityRow ? identityRow(currentIdentityRow) : null, facts);
+    assertSameIdentity(currentIdentityRow ? identityRow(currentIdentityRow) : null, adminUserId);
     const project = await createProjectInTransaction(tx, actorId, input.project);
     const repository = await insertRepositoryConnection(tx, actorId, project.id, locked, facts);
     await attachProjectMedia(tx, actorId, project.id, input.orderedMediaIds ?? []);

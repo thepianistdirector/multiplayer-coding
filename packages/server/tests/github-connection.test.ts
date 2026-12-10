@@ -77,9 +77,32 @@ function connectionAdapter(over: { privateFacts?: boolean } = {}) {
         path: 'LICENSE',
       },
     })),
+    getUserRepositoryPermission: vi.fn(async () => null),
   } as unknown as GitHubAppClient;
   const adapter: GitHubConnectionAdapter = { mode: 'live', userClient, appClient };
   return { adapter, userClient, appClient };
+}
+
+const organization = { id: 8, nodeId: 'O_8', login: 'acme', htmlUrl: 'https://github.com/acme' };
+const organizationRepository = {
+  ...publicRepository,
+  owner: organization,
+  fullName: 'acme/neon-colony',
+  htmlUrl: 'https://github.com/acme/neon-colony',
+  permissions: { admin: true },
+};
+const notYours = {
+  code: 'INVALID_INPUT',
+  message: 'Choose a repository you own, or an organization repository where you are an admin.',
+};
+
+function organizationAdapter() {
+  const fake = connectionAdapter();
+  vi.mocked(fake.userClient.listInstallationRepositories).mockResolvedValue([
+    { installationId: 99, installationAccount: organization, repository: organizationRepository },
+  ]);
+  vi.mocked(fake.appClient.getRepositoryFacts).mockResolvedValue({ repository: organizationRepository, license: null });
+  return fake;
 }
 
 function stateFrom(authorizationUrl: string): string {
@@ -89,22 +112,76 @@ function stateFrom(authorizationUrl: string): string {
 }
 
 describe('GitHub repository connection', () => {
-  it('discovers public and private repositories personally owned by the linked GitHub user', async () => {
+  it('offers repositories the linked user owns, and organization repositories only where they are an admin', async () => {
     const fake = connectionAdapter();
+    const listed = (repository: Record<string, unknown>) => ({
+      installationId: 100,
+      installationAccount: organization,
+      repository: { ...organizationRepository, ...repository },
+    });
     vi.mocked(fake.userClient.listInstallationRepositories).mockResolvedValue([
       { installationId: 99, installationAccount: account, repository: publicRepository },
       { installationId: 99, installationAccount: account, repository: { ...publicRepository, id: 43, private: true } },
-      { installationId: 99, installationAccount: account, repository: { ...publicRepository, id: 44, owner: { ...account, id: 8, login: 'organization' }, fullName: 'organization/repo', permissions: { admin: true } } },
-      { installationId: 99, installationAccount: account, repository: { ...publicRepository, id: 45, owner: { ...account, id: 9 }, permissions: { admin: true } } },
+      listed({ id: 44 }),
+      listed({ id: 45, permissions: { admin: false, maintain: true, push: true } }),
+      listed({ id: 46, permissions: null }),
     ]);
     const app = await createSeededTestApp({ adapters: { ...defaultAdapters(), githubConnection: fake.adapter } });
     const begun = await app.beginGitHubRepositoryConnection('usr_bob', null, 'project_creation');
     const result = await app.completeGitHubRepositoryConnection('usr_bob', { state: stateFrom(begun.authorizationUrl), code: 'fixture-code' });
-    expect(result.candidates.map((candidate) => [candidate.repositoryId, candidate.visibility])).toEqual([
+    expect(result.candidates.map((candidate) => [candidate.repositoryId, candidate.visibility]).sort()).toEqual([
       [42, 'PUBLIC'],
       [43, 'PRIVATE'],
+      [44, 'PUBLIC'],
     ]);
     expect(result.identity.providerUserId).toBe('7');
+  });
+
+  it('connects an organization repository only while GitHub reports the linked user as its admin', async () => {
+    const fake = organizationAdapter();
+    const permission = vi.mocked(fake.appClient.getUserRepositoryPermission);
+    const app = await createSeededTestApp({ adapters: { ...defaultAdapters(), githubConnection: fake.adapter } });
+    const begun = await app.beginGitHubRepositoryConnection('usr_bob', 'neon-colony');
+    const result = await app.completeGitHubRepositoryConnection('usr_bob', { state: stateFrom(begun.authorizationUrl), code: 'fixture-code' });
+    const connect = () => app.connectGitHubRepository('usr_bob', { projectSlug: 'neon-colony', candidateId: result.candidates[0]!.id });
+
+    // Demoted since the list was made.
+    permission.mockResolvedValueOnce({ userId: 7, permission: 'write' });
+    await expect(connect()).rejects.toMatchObject(notYours);
+    // The linked login now belongs to someone else, who is an admin.
+    permission.mockResolvedValueOnce({ userId: 900, permission: 'admin' });
+    await expect(connect()).rejects.toMatchObject(notYours);
+    // GitHub does not know the login.
+    permission.mockResolvedValueOnce(null);
+    await expect(connect()).rejects.toMatchObject(notYours);
+
+    permission.mockResolvedValueOnce({ userId: 7, permission: 'admin' });
+    await expect(connect()).resolves.toMatchObject({ ownerProviderId: '8', fullName: 'acme/neon-colony' });
+    expect(permission).toHaveBeenLastCalledWith(99, organizationRepository.id, 'acme', 'neon-colony', 'octo');
+  });
+
+  it('creates a project from an organization repository for its admin and nobody else', async () => {
+    const fake = organizationAdapter();
+    const permission = vi.mocked(fake.appClient.getUserRepositoryPermission);
+    const app = await createSeededTestApp({ adapters: { ...defaultAdapters(), githubConnection: fake.adapter } });
+    const begun = await app.beginGitHubRepositoryConnection('usr_bob', null, 'project_creation');
+    const result = await app.completeGitHubRepositoryConnection('usr_bob', { state: stateFrom(begun.authorizationUrl), code: 'fixture-code' });
+    const candidateId = result.candidates[0]!.id;
+    const create = () => app.createProjectWithRepository('usr_bob', {
+      project: {
+        name: 'Organization project', slug: 'organization-project', tagline: 'Fixture',
+        descriptionMarkdown: 'A project tied to an organization repository',
+        visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
+      },
+      repositoryCandidateId: candidateId,
+    });
+
+    await expect(app.verifyGitHubRepositoryCandidate('usr_bob', candidateId)).rejects.toMatchObject(notYours);
+    await expect(create()).rejects.toMatchObject(notYours);
+
+    permission.mockResolvedValue({ userId: 7, permission: 'admin' });
+    await expect(app.verifyGitHubRepositoryCandidate('usr_bob', candidateId)).resolves.toMatchObject({ ownerLogin: 'acme' });
+    await expect(create()).resolves.toMatchObject({ repository: { ownerProviderId: '8' } });
   });
 
   it('rechecks refreshed personal ownership before saving a selected repository', async () => {

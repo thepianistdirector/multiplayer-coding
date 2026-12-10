@@ -270,7 +270,7 @@ describe('fixed organization repository-first creation', () => {
     expect(created.project.organizationId).toBe(org.id);
     expect(await app.listOrganizationProjects(org.id, 'member')).toEqual([created.project]);
   });
-  it('excludes GitHub organization repositories even for a Tanduna organization member', async () => {
+  it('excludes a GitHub organization repository the person does not administer, even for a Tanduna organization member', async () => {
     const { app, fake, org } = await fixture();
     const organizationAccount = {
       ...account,

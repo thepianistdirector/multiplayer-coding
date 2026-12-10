@@ -254,7 +254,7 @@ export function GitHubRepositoryConnection({
       ) : null}
       {canConnect && enabled ? (
         <div className="space-y-3">
-          <p className="text-sm">Connect a public repository owned by your GitHub account.</p>
+          <p className="text-sm">Connect a public repository you own or administer on GitHub.</p>
           {callbackStatus === 'connected' && !confirmed ? (
             <p role="status" className="text-sm">
               GitHub authorized. Choose a repository.
