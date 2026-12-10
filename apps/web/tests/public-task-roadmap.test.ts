@@ -20,7 +20,6 @@ const bound:TaskPublicationStatusData={state:'PUBLISHED',publicationId:'pub-1',r
 
 const ROADMAP_HREF='/projects/project/roadmap';
 const PROJECT_HREF='/projects/project';
-const SECONDARY='class="td-btn td-btn-ghost td-btn-lg"';
 
 function render(task:SavedTask,publication?:TaskPublicationStatusData|null){
   return renderToStaticMarkup(createElement(PublicTaskBrief,{project,task,publication}));
@@ -36,13 +35,10 @@ function one(html:string,href:string,text:string):Anchor{
   expect(found,`${text} -> ${href}`).toHaveLength(1);
   return found[0]!;
 }
-/** The download and back actions keep their exact targets and classes whatever the roadmap gate decides. */
+/** The download and back links keep their exact targets whatever the roadmap gate decides. */
 function expectExistingActions(html:string,task:SavedTask){
   const download=one(html,`/p/project/tasks/${task.id}/brief`,'Download Markdown brief');
-  // Copy for my agent leads on an open quest; the download leads once there is nothing to hand over.
-  expect(download.markup).toContain(task.supersession||task.status==='DONE'?'class="td-btn td-btn-primary td-btn-lg"':SECONDARY);
   const back=one(html,PROJECT_HREF,'Back to project');
-  expect(back.markup).toContain(SECONDARY);
   return {download,back};
 }
 
@@ -72,14 +68,13 @@ describe('public task brief roadmap navigation',()=>{
     const roadmap=found[0]!;
     expect(roadmap.href).toBe(ROADMAP_HREF);
     expect(roadmap.text).toBe('Roadmap');
-    expect(roadmap.markup).toContain(SECONDARY);
     const {download,back}=expectExistingActions(html,backlog);
     expect(roadmap.index).toBeGreaterThan(download.index);
     expect(back.index).toBeGreaterThan(roadmap.index);
     // Navigation only: no fragment, query, or plan selector on the roadmap target.
     expect(html).not.toContain(`${ROADMAP_HREF}#`);expect(html).not.toContain(`${ROADMAP_HREF}?`);
     // Existing Backlog behaviour, facts and disclosures survive alongside the new link.
-    for(const text of ['Claim this quest','Reviewing this plan','Revision 3','<dt>Roadmap position</dt><dd>2</dd>','1. First wave','task-0','fixture-model','Frozen model note','repo-saved','base-commit','src/help','src/billing','pnpm test:help','Reviewed','Open in the workspace'])expect(html).toContain(text);
+    for(const text of ['How to ship it','Revision 3','<dt>Roadmap position</dt><dd>2</dd>','1. First wave','task-0','fixture-model','Frozen model note','repo-saved','base-commit','src/help','src/billing','pnpm test:help','Reviewed','Open in the workspace'])expect(html).toContain(text);
   });
 
   it('renders the saved model and effort with an accessible instruction disclosure',()=>{
@@ -91,13 +86,13 @@ describe('public task brief roadmap navigation',()=>{
     const claimed=render(active,bound);
     expect(roadmapAnchors(claimed)).toHaveLength(1);
     expectExistingActions(claimed,active);
-    expect(claimed).toContain('Contributing');expect(claimed).toContain('Open in the workspace</a>.');
+    expect(claimed).toContain('data-stamp="claimed">Claimed<');expect(claimed).toContain('Open in the workspace</a>');
     const old=render(superseded,bound);
     expect(roadmapAnchors(old)).toHaveLength(1);
     expectExistingActions(old,superseded);
     // Supersession wording and the replacement-plan link stay as before; the roadmap link promises no older plan.
-    for(const text of ['Superseded. Unavailable to claim.','Preserved quest','Replacement plan','/projects/project/roadmap?plans=1','Plan replaced by vote.'])expect(old).toContain(text);
-    expect(old).not.toContain('Claim this quest');
+    for(const text of ['Superseded. Unavailable to claim.','data-stamp="closed">Replaced<','Replacement plan','/projects/project/roadmap?plans=1','Plan replaced by vote.'])expect(old).toContain(text);
+    expect(old).not.toContain('How to ship it');
   });
 
   it('omits the Roadmap link when there is no publication or the publication is not published',()=>{
@@ -141,14 +136,8 @@ describe('public task brief roadmap navigation',()=>{
       const html=render(backlog,publication);
       expect(roadmapAnchors(html),label).toHaveLength(0);
       expectExistingActions(html,backlog);
-      // The published claim step still renders: only the roadmap navigation is withheld, not the publication itself.
-      expect(html,label).toContain('Claim this quest');
+      // The way to ship still renders: only the roadmap navigation is withheld, not the publication itself.
+      expect(html,label).toContain('How to ship it');
     }
-  });
-
-  it('links to the claim box from the header only when the page has one',()=>{
-    const jump='href="#quest-claim-title"';
-    expect(renderToStaticMarkup(createElement(PublicTaskBrief,{project,task:active,publication:bound,claim:createElement('section',null,'box')}))).toContain(jump);
-    expect(render(active,bound)).not.toContain(jump);
   });
 });

@@ -32,10 +32,9 @@ export function PublicQuestClaim({
   justReleased?: boolean;
 }) {
   return (
-    <section className="td-group !mt-0" aria-labelledby="quest-claim-title">
-      <div className="td-group-head">
-        <h2 id="quest-claim-title" className="scroll-mt-20">Who’s on it</h2>
-      </div>
+    <section className="min-w-0" aria-labelledby="quest-claim-title">
+      {/* The stamp above says where the quest stands; the heading is for screen readers. */}
+      <h2 id="quest-claim-title" className="sr-only">Who’s on it</h2>
       {justReleased && state.kind !== 'claimed' ? (
         <p role="status" className="td-notice mb-3 text-sm" data-tone="success">
           Released. The quest is back on the board.

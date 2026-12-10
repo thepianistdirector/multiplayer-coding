@@ -52,6 +52,8 @@ export default async function PublicTaskPage({
         task={task}
         publication={summary.publication ?? null}
         prerequisites={prerequisites}
+        size={{ sizeClass: gauntlet.settings.maxChangedLines === null ? gauntlet.settings.sizeClass : null, budget: gauntlet.budget }}
+        pulls={gauntlet.pulls}
         claim={
           claimState ? (
             <PublicQuestClaim
