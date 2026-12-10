@@ -1,4 +1,4 @@
-import type { GauntletPullView } from '@multiplayer/server';
+import type { AppContract, GauntletPullView } from '@multiplayer/server';
 
 /** Where a quest stands, as the one word stamped on its ticket. */
 export type QuestStamp = {
@@ -8,12 +8,7 @@ export type QuestStamp = {
 
 export type StampPull = Pick<GauntletPullView, 'pullState' | 'status'>;
 
-type StampTask = {
-  status: string;
-  claim?: unknown;
-  completion?: unknown;
-  supersession?: { kind?: string } | null | undefined;
-};
+type StampTask = Pick<Awaited<ReturnType<AppContract['getScopedTask']>>['task'], 'status' | 'claim' | 'completion' | 'supersession'>;
 
 /**
  * A finished state wins over everything; then publication; then the verdict on an open pull

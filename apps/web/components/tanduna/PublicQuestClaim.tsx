@@ -64,7 +64,7 @@ function ClaimBody({
         <>
           {state.justClaimed ? (
             <p role="status" className="td-notice mb-3 text-sm" data-tone="success">
-              Claimed. Download the brief and hand it to your agent.
+              Claimed. Copy the brief and hand it to your agent.
             </p>
           ) : null}
           <p className="td-more !mt-0">
