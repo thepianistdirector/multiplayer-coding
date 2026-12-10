@@ -125,3 +125,8 @@ describe('quest Gauntlet section', () => {
     expect(render(view(), gauntletNotice('forbidden'))).toContain('role="alert"');
   });
 });
+
+it('does not let saving the size rule compete with the claim for attention', () => {
+  const save = render(view({ canManage: true })).match(/<button[^>]*value="save"[^>]*>/)?.[0];
+  expect(save).toContain('class="td-btn"');
+});
