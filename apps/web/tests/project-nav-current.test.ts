@@ -31,7 +31,7 @@ it('offers the same sections on every project page, and settings only to maintai
   const everyone: [string, string][] = [
     ['Overview', '/projects/demo'],
     ['Roadmap', '/projects/demo/roadmap'],
-    ['Quests', '/p/demo/tasks'],
+    ['Quests', '/projects/demo/quests'],
     ['Members', '/p/demo/members'],
   ];
   expect(tabs(render())).toEqual(everyone);
@@ -43,7 +43,8 @@ it('marks the section you are on, on public and work pages alike', () => {
     ['/projects/demo', 'Overview'],
     ['/projects/demo/roadmap', 'Roadmap'],
     ['/projects/demo/tasks/tsk_1', 'Quests'],
-    ['/p/demo/tasks', 'Quests'],
+    ['/projects/demo/quests', 'Quests'],
+    ['/projects/demo/quests/new', 'Quests'],
     ['/p/demo/tasks/tsk_1/edit', 'Quests'],
     ['/p/demo/members', 'Members'],
     ['/projects/demo/settings', 'Settings'],
