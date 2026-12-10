@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
 import { plural } from './labels';
-import { QUEST_PAGE_SIZE, QUEST_SIZES, categoryLabel, openQuestCount, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
+import { QUEST_SIZES, categoryLabel, openQuestCount, questFilterHref, type QuestBoard as Board, type QuestBoardEntry, type QuestBoardFilters } from '../../lib/quest-board';
 import styles from './QuestBoard.module.css';
 
 /**
@@ -13,8 +13,6 @@ import styles from './QuestBoard.module.css';
  */
 export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: Board; filters: QuestBoardFilters }) {
   const filtered = Boolean(filters.q || filters.category || filters.unclaimed || filters.size);
-  const shown = filters.all ? board.quests : board.quests.slice(0, QUEST_PAGE_SIZE);
-  const hidden = board.quests.length - shown.length;
   return (
     <SiteFrame viewer={viewer}>
       <main className={styles.page}>
@@ -38,7 +36,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
             </form>
             <nav aria-label="Quest filters" className={styles.chips}>
               <Link href={questFilterHref(filters, { unclaimed: !filters.unclaimed })} className={styles.chip} aria-current={filters.unclaimed ? 'true' : undefined} data-on={filters.unclaimed ? 'true' : undefined}>
-                Unclaimed only
+                Ready to claim
               </Link>
               <span className={styles.sep} aria-hidden="true" />
               <Link href={questFilterHref(filters, { category: '' })} className={styles.chip} aria-current={!filters.category ? 'true' : undefined} data-on={!filters.category ? 'true' : undefined}>
@@ -80,7 +78,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
         <section className={styles.board} aria-labelledby="quest-count">
           <div className="td-wrap">
             <p id="quest-count" className={styles.count} aria-live="polite">
-              {filtered ? `${board.quests.length} of ${openQuestCount(board.total, board.capped)}` : openQuestCount(board.total, board.capped)}
+              {filtered ? `${board.matching.toLocaleString('en-US')} of ${openQuestCount(board.open)}` : openQuestCount(board.open)}
               {filtered ? (
                 <Link href="/quests" className={styles.clear}>
                   Clear filters
@@ -89,34 +87,44 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
             </p>
             {board.quests.length > 0 ? (
               <ul className={styles.grid}>
-                {shown.map((entry) => (
+                {board.quests.map((entry) => (
                   <QuestTicket key={entry.task.id} entry={entry} />
                 ))}
               </ul>
             ) : null}
-            {hidden > 0 ? (
-              <p className={styles.more}>
-                <Link href={questFilterHref(filters, { all: true })} className="td-btn td-btn-lg">
-                  Show all {board.quests.length}
-                </Link>
-              </p>
+            {board.pages > 1 ? (
+              <nav aria-label="Quest pages" className={styles.pages}>
+                {board.page > 1 ? (
+                  <Link href={questFilterHref(filters, { page: board.page - 1 })} className="td-btn td-btn-lg" rel="prev">
+                    Previous
+                  </Link>
+                ) : null}
+                <span>
+                  Page {board.page} of {board.pages}
+                </span>
+                {board.page < board.pages ? (
+                  <Link href={questFilterHref(filters, { page: board.page + 1 })} className="td-btn td-btn-lg" rel="next">
+                    Next
+                  </Link>
+                ) : null}
+              </nav>
             ) : null}
             {board.quests.length > 0 ? null : (
               <div className={styles.empty}>
                 <div className={styles.emptyBody}>
-                  <p className={styles.emptyTitle}>{board.total > 0 ? 'No quest matches.' : 'No open quests yet.'}</p>
-                  <p>{board.total > 0 ? 'Try another word or clear the filters.' : 'A quest shows up here when a maintainer publishes it.'}</p>
+                  <p className={styles.emptyTitle}>{board.open > 0 ? 'No quest matches.' : 'No open quests yet.'}</p>
+                  <p>{board.open > 0 ? 'Try another word or clear the filters.' : 'A quest shows up here when a maintainer publishes it.'}</p>
                   <div className={styles.emptyActions}>
-                    {board.total > 0 ? (
+                    {board.open > 0 ? (
                       <Link href="/quests" className="td-btn td-btn-lg">
                         Clear filters
                       </Link>
                     ) : null}
-                    <Link href="/start" className={board.total > 0 ? 'td-btn td-btn-ghost td-btn-lg' : 'td-btn td-btn-hero'}>
+                    <Link href="/start" className={board.open > 0 ? 'td-btn td-btn-ghost td-btn-lg' : 'td-btn td-btn-hero'}>
                       Publish your roadmap
                       <Icon name="arrow-right" size={12} />
                     </Link>
-                    {board.total > 0 ? null : (
+                    {board.open > 0 ? null : (
                       <Link href="/explore" className="td-btn td-btn-lg">
                         Explore projects
                       </Link>

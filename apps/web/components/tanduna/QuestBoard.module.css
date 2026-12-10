@@ -330,8 +330,13 @@
     display: none;
   }
 }
-.more {
+.pages {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
+  gap: 16px;
   margin: 28px 0 0;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
 }

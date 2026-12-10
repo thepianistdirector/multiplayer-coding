@@ -57,8 +57,8 @@ async function liveLanding(viewer: Viewer) {
   // for a few seconds instead of each visit reading every featured project from Postgres.
   // The open-quest count has its own cached read, shared with /quests, so it ages only once.
   const { projects, ...data } = await cachedPublicRead('landing', () => loadLandingData(app));
-  const quests = projects > 0 ? await countOpenQuests(app) : { total: 0, capped: false };
-  const count = quests.total > 0 ? openQuestCount(quests.total, quests.capped) : null;
+  const open = projects > 0 ? await countOpenQuests(app) : 0;
+  const count = open > 0 ? openQuestCount(open) : null;
   return <LandingPresentation viewer={viewer} {...data} totals={{ projects, quests: count }} />;
 }
 
