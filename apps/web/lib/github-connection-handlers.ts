@@ -138,7 +138,7 @@ function returnPath(
   }
   // Linking an account alone starts from profile settings, so it returns there.
   if (purpose === 'identity') return `/app/settings/profile?github=${status}`;
-  const path = projectSlug ? `/p/${encodeURIComponent(projectSlug)}` : '/app';
+  const path = projectSlug ? `/projects/${encodeURIComponent(projectSlug)}/settings` : '/app';
   return `${path}?github=${status}`;
 }
 

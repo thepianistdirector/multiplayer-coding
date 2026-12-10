@@ -414,7 +414,7 @@ export function ProjectImagesForm({
               ) : null}
             </>
           ) : null}
-          <Link href={`/p/${projectSlug}`} target="_blank" rel="noreferrer">
+          <Link href={`/projects/${projectSlug}`} target="_blank" rel="noreferrer">
             View the saved project page in another tab
           </Link>
         </div>
@@ -540,7 +540,7 @@ export function ProjectImagesForm({
               {pending === 'saving' ? 'Saving…' : "Save my entries over the server's gallery"}
             </button>
           </div>
-          <Link href={`/p/${projectSlug}`} target="_blank" rel="noreferrer">
+          <Link href={`/projects/${projectSlug}`} target="_blank" rel="noreferrer">
             View the saved project page in another tab
           </Link>
         </div>
@@ -665,7 +665,7 @@ export function ProjectImagesForm({
           <button type="submit" className="td-btn td-btn-primary" disabled={busy || !dirty}>
             {pending === 'saving' ? 'Saving…' : 'Save gallery'}
           </button>
-          <Link href={`/p/${projectSlug}`} className="td-btn td-btn-ghost">
+          <Link href={`/projects/${projectSlug}/settings`} className="td-btn td-btn-ghost">
             Cancel
           </Link>
         </div>

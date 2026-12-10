@@ -14,7 +14,7 @@ export function PublicProjectPresentation({ campaign, viewer, isMember, canManag
   campaign: Omit<ComponentProps<typeof CampaignProject>, 'actions'>;
   viewer: Viewer;
   isMember: boolean;
-  /** Shows the Settings tab. */
+  /** Shows the Settings tab, and how to publish a quest when none is open. */
   canManage?: boolean;
   join: (formData: FormData) => Promise<void>;
 }) {
@@ -29,6 +29,8 @@ export function PublicProjectPresentation({ campaign, viewer, isMember, canManag
   const actions = isMember ? (
     openTasks > 0 ? (
       <Link href={`/p/${project.slug}/tasks`} className="td-btn td-btn-primary td-btn-lg">Take a quest</Link>
+    ) : canManage ? (
+      <Link href={`/p/${project.slug}/tasks/new`} className="td-btn td-btn-primary td-btn-lg">Publish a quest</Link>
     ) : null
   ) : viewer ? (
     <form action={join}>

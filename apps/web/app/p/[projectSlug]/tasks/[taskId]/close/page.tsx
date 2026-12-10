@@ -73,7 +73,7 @@ export default async function CloseQuestPage({ params }: { params: Promise<{ pro
     <>
       <Bar
         crumbs={[
-          { label: project.name, href: `/p/${project.slug}` },
+          { label: project.name, href: `/projects/${project.slug}` },
           { label: 'Quests', href: `/p/${project.slug}/tasks` },
           { label: task.title, href: taskPath },
           { label: 'Close quest' },

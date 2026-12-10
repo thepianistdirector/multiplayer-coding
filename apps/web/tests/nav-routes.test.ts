@@ -18,9 +18,9 @@ test('filesystem still exposes the handmade product slices', () => {
     '/projects',
     '/app',
     '/auth/sign-in',
-    '/p/[projectSlug]',
     '/p/[projectSlug]/tasks',
     '/projects/[projectSlug]',
+    '/projects/[projectSlug]/settings',
   ]) {
     expect(routes).toContain(required);
   }

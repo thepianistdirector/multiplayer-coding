@@ -109,6 +109,23 @@ describe('PR #2 review corrections', () => {
     expect(closed).not.toContain('Take a quest');
   });
 
+  it('shows a maintainer with nothing open how to publish a quest', () => {
+    const render = (canManage: boolean, tasks: TaskSummary[]) =>
+      renderToStaticMarkup(
+        createElement(PublicProjectPresentation, {
+          campaign: { ...campaignBase, project: project('fixture', 'UNLISTED'), tasks },
+          viewer: { displayName: 'Member', username: 'member' },
+          isMember: true,
+          canManage,
+          join: async () => {},
+        }),
+      );
+    const publish = /href="\/p\/fixture\/tasks\/new"[^>]*>Publish a quest</;
+    expect(render(true, [])).toMatch(publish);
+    expect(render(false, [])).not.toMatch(publish);
+    expect(render(true, [task('t-3', 'READY', 'PUBLISHED')])).not.toMatch(publish);
+  });
+
   it('retains the same Roadmap destination before and after joining', () => {
     for (const [viewer, isMember] of [[null, false], [{ displayName: 'Visitor', username: 'visitor' }, false], [{ displayName: 'Member', username: 'member' }, true]] as const) {
       const html = renderToStaticMarkup(

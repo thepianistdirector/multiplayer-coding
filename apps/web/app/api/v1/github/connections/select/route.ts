@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const response = await handleGitHubConnectionSelect(request, await getApp(), await readSessionToken(), saveApp);
   if (response.ok) {
     const { projectSlug } = await input.json() as { projectSlug: string };
-    revalidatePath(`/p/${encodeURIComponent(projectSlug.trim())}`);
+    revalidatePath(`/projects/${encodeURIComponent(projectSlug.trim())}/settings`);
     revalidatePath(`/projects/${encodeURIComponent(projectSlug.trim())}`);
   }
   return response;

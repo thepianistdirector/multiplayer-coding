@@ -200,8 +200,8 @@ export type ProjectFormState =
  * for recovery when the submitted image details were not applied.
  */
 export function createdProjectHref(state: Extract<ProjectFormState, { status: 'created' }>): string {
-  const base = `/p/${encodeURIComponent(state.projectSlug)}`;
-  return state.imageDetailsApplied ? base : `${base}/images?creationRecovered=1`;
+  const slug = encodeURIComponent(state.projectSlug);
+  return state.imageDetailsApplied ? `/projects/${slug}` : `/p/${slug}/images?creationRecovered=1`;
 }
 
 /** The sessionStorage key of one actor's new-project draft. */
