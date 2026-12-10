@@ -26,6 +26,9 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
 ## B. The loop
 
 - [ ] B1 Publish in one step
+  - [x] One-step publishing in the web app and MCP (migration 0077; apply it before deploying)
+  - [ ] Remove polls and plan review
+  - [ ] Waves, order and dependencies move onto the quest
 - [ ] B2 Organization repositories and co-maintainers
 - [ ] B3 Claims that end
 - [ ] B4 Review queue and notifications

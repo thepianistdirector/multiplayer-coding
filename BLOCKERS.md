@@ -82,9 +82,11 @@ Last updated: 2026-12-09 22:00 UTC (item 15 now covers TD-202, TD-203 and TD-204
 - **Blocked:** closing a quest is a write that needs the owner's agreement.
 - **Action:** say "close TD-202, TD-203 and TD-204", or paste into a Claude session connected to Tanduna's MCP: "For each of these, in order, call tanduna.tasks.get with projectSlug tanduna and the taskId. Continue only if its title starts with the label shown, it is unclaimed and its revision is 1; otherwise report what you see and stop. Then call tanduna.tasks.close with projectSlug tanduna, that taskId, expectedRevision 1 and the reason shown. [TD-202] tsk_b0e10d9aaf81abf5a34c25d17033abd4, reason 'Built in #190 (maintainer PR: the fence lacked apps/web/lib/auth-return.ts).' [TD-203] tsk_ac737242fe9a6920d29fe0b4edae9a4e, reason 'Built in #198 (maintainer PR with migration 0076: the fence lacked apps/web/lib and packages).' [TD-204] tsk_d685cd2801784f1cac020f6ee5461401, reason 'Built in #199 (maintainer PR: the fence lacked packages/server).'"
 
-### 17. Database access, to back up production before tables are dropped
+### 17. Database access, to ship one-step publishing and then drop the old tables
 
-- **Blocked:** slice A5 of #203 drops the tables of the deleted features. An agent first has to take a full dump of the production database and check that it restores, and there is no connection string for it. Slices before A5 do not need it.
+- **Blocked:** there is no connection string for the production database. Two things wait for it:
+  - One-step publishing (slice B1 of #203) cannot be deployed until migration 0077 is applied. It only relaxes one constraint and replaces two functions, so the live code keeps working with it. Until then no deploy can go out from `main`.
+  - Slice A5 drops the tables of the deleted features, after a full dump that is checked to restore.
 - **Why the owner:** it is your Neon account's owner credential.
 - **Action:** in the Neon console, open the production project, Connect, choose the owner role with pooling off, and copy the connection string. Then run in a Mac terminal: `pbpaste > ~/.config/tanduna/database_url && chmod 600 ~/.config/tanduna/database_url`
 
