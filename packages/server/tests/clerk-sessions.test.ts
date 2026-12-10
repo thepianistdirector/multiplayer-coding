@@ -50,11 +50,11 @@ describe('Clerk-backed app sessions', () => {
     const verifiedAt = Date.parse('2026-09-05T12:00:00.000Z');
     const first = await app.completeClerkSignIn({ identity: identity('sess_one', { verifiedAt }) });
     const second = await app.completeClerkSignIn({ identity: identity('sess_two', { verifiedAt }) });
-    expect(first.user).toMatchObject({
-      email: 'clerk-member@example.com',
-      usernameClaimedAt: null,
-      emailVerifiedAt: verifiedAt,
-    });
+    expect(first.user).toMatchObject({ email: 'clerk-member@example.com', usernameClaimedAt: null });
+    // Postgres dates the proof with its own clock (migration 0026); the file backend keeps Clerk's time.
+    if (process.env.TEST_PG === '1') expect(first.user.emailVerifiedAt).toBeGreaterThan(verifiedAt);
+    else expect(first.user.emailVerifiedAt).toBe(verifiedAt);
+    expect(second.user.emailVerifiedAt).toBe(first.user.emailVerifiedAt);
     expect(second.user.id).toBe(first.user.id);
     expect(second.isNewUser).toBe(false);
     await expect(app.sessionUser(first.token)).resolves.toMatchObject({ id: first.user.id });
