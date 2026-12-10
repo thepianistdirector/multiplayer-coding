@@ -219,7 +219,7 @@ describe('ordinary public project story form', () => {
       }),
     );
     expect(html).toContain('name="descriptionMarkdown"');
-    expect(html).toContain('Move section 2 up');
+    expect(html).toContain('Move up section 2');
     expect(html).toContain('name="expected"');
     expect(html).not.toContain('name="content"');
     expect(html).toContain('Replace entries with saved story');
