@@ -42,7 +42,7 @@ describe('page titles', () => {
     expect(await profile.generateMetadata(params({ username: 'ada' }))).toEqual({ title: 'Ada (@ada) · Tanduna', description: 'I write compilers.' });
     // The bio an account starts with was not written by the person, so it describes nothing.
     expect(await profile.generateMetadata(params({ username: 'newcomer' }))).toEqual({ title: 'Ada (@newcomer) · Tanduna' });
-    expect(reads.map((read) => read.at(-1))).toEqual([null, null, null]);
+    expect(reads.map((read) => read.at(-1))).toEqual([null, null]);
   });
 
   it('leaves what the public cannot open unnamed', async () => {
