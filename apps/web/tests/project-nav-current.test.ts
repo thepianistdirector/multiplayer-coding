@@ -19,7 +19,7 @@ function current(pathname: string): string[] {
 }
 
 it('keeps Overview current on the pages reached from it', () => {
-  for (const path of ['builds', 'builds/slt_1', 'treasury', 'story', 'images']) {
+  for (const path of ['story', 'images']) {
     expect(current(`/p/demo/${path}`), path).toEqual(['Overview']);
   }
 });

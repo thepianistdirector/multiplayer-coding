@@ -2,11 +2,8 @@ import React from 'react';
 import InboxPage from '../app/app/inbox/page';
 import { InboxTriage } from '../components/tanduna/InboxTriage';
 import type { InboxActionState } from '../lib/inbox-triage';
-import { DomainError } from '@multiplayer/domain';
 import { DEMO_PASSWORD, seedApp, type MultiplayerApp } from '@multiplayer/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { SESSION_COOKIE } from '../lib/session';
-import { cancelRun, startSim } from '../app/p/[projectSlug]/runs/[runId]/actions';
 
 const state = vi.hoisted(() => ({
   token: null as string | null,
@@ -37,59 +34,6 @@ async function thrown(fn: () => Promise<unknown>): Promise<{ error: unknown; dig
   }
 }
 
-function runForm(slug: string, runId: string): FormData {
-  const form = new FormData();
-  form.set('slug', slug);
-  form.set('runId', runId);
-  return form;
-}
-
-async function createRun(
-  app: MultiplayerApp,
-  actorId: string,
-  accepterId: string,
-  projectSlug: string,
-  existingTaskId?: string,
-) {
-  const project = app.db.projects.find((item) => item.slug === projectSlug)!;
-  const task = existingTaskId
-    ? app.db.tasks.find((item) => item.id === existingTaskId)!
-    : await app.createTask(actorId, project.id, {
-        title: 'Guarded task',
-        goal: 'Guarded task',
-        body: 'body',
-        acceptanceCriteria: ['tests pass'],
-        repositoryId: null,
-        baseSha: null,
-        allowedPaths: ['src/**'],
-        prohibitedPaths: ['.env'],
-        requiredCommands: ['pnpm test'],
-        networkPolicy: 'none',
-        secretScope: [],
-        maxExecutionPermissions: ['workspace-write'],
-        expectedArtifactType: 'pull_request',
-      });
-  const runner = await app.pairRunner(actorId, {
-    name: 'Test runner',
-    ownership: 'PERSONAL',
-    publicKey: `pk-${actorId}`,
-  });
-  const pledge = await app.offerPledge(actorId, {
-    taskId: task.id,
-    runnerId: runner.id,
-    adapter: 'simulated',
-    capabilityLabel: 'codex-sim',
-    maxDurationMs: 3600_000,
-    maxAttempts: 1,
-    autoStart: false,
-    workspaceWrite: true,
-    networkPolicy: 'none',
-    signature: 'sig',
-  });
-  const accepted = await app.acceptPledge(accepterId, pledge.id);
-  return accepted.run;
-}
-
 beforeEach(() => {
   vi.stubGlobal('React', React);
   vi.clearAllMocks();
@@ -98,65 +42,6 @@ beforeEach(() => {
 });
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-
-test('startSim without a session redirects to sign-in and does not mutate the run', async () => {
-  const app = await seedApp();
-  const neon = app.db.projects.find((item) => item.slug === 'neon-colony')!;
-  await app.joinCommunity('usr_alice', neon.id);
-  await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-  const { tasks } = await app.listProjectTasks('neon-colony', 'usr_bob');
-  const flora = tasks.find((task) => task.title.toLowerCase().includes('flora'));
-  const run = await createRun(app, 'usr_alice', 'usr_bob', 'neon-colony', flora?.id);
-  const statusBefore = app.db.runs.find((item) => item.id === run.id)!.status;
-  state.app = app;
-  state.token = null;
-
-  const { digest } = await thrown(() => startSim(runForm('neon-colony', run.id)));
-  expect(digest).toContain('NEXT_REDIRECT');
-  expect(digest).toContain('/auth/sign-in');
-  expect(app.db.runs.find((item) => item.id === run.id)!.status).toBe(statusBefore);
-});
-
-test('outsider startSim on a private project run is a generic 404 and does not mutate', async () => {
-  const app = await seedApp();
-  const run = await createRun(app, 'usr_founder', 'usr_founder', 'project-aster');
-  const statusBefore = app.db.runs.find((item) => item.id === run.id)!.status;
-  state.app = app;
-  state.token = (await app.signIn('alice@local.test', DEMO_PASSWORD)).token;
-
-  const { error, digest } = await thrown(() => startSim(runForm('project-aster', run.id)));
-  expect(error).not.toBeInstanceOf(DomainError);
-  expect(digest).toMatch(/NEXT_NOT_FOUND|404/);
-  expect(app.db.runs.find((item) => item.id === run.id)!.status).toBe(statusBefore);
-});
-
-test('outsider cancelRun on a private project collapses to 404, never PRIVATE_PROJECT/FORBIDDEN', async () => {
-  const app = await seedApp();
-  const run = await createRun(app, 'usr_founder', 'usr_founder', 'project-aster');
-  state.app = app;
-  state.token = (await app.signIn('alice@local.test', DEMO_PASSWORD)).token;
-
-  const { error, digest } = await thrown(() => cancelRun(runForm('project-aster', run.id)));
-  expect(error).not.toBeInstanceOf(DomainError);
-  expect(digest).toMatch(/NEXT_NOT_FOUND|404/);
-  expect(app.db.runs.find((item) => item.id === run.id)!.status).not.toBe('CANCELLED');
-});
-
-test('member with capability can cancel through the action', async () => {
-  const app = await seedApp();
-  const neon = app.db.projects.find((item) => item.slug === 'neon-colony')!;
-  await app.joinCommunity('usr_alice', neon.id);
-  await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-  const { tasks } = await app.listProjectTasks('neon-colony', 'usr_bob');
-  const flora = tasks.find((task) => task.title.toLowerCase().includes('flora'));
-  const run = await createRun(app, 'usr_alice', 'usr_bob', 'neon-colony', flora?.id);
-  state.app = app;
-  state.token = (await app.signIn('bob@local.test', DEMO_PASSWORD)).token;
-
-  await cancelRun(runForm('neon-colony', run.id));
-  await cancelRun(runForm('neon-colony', run.id));
-  expect(app.db.runs.find((item) => item.id === run.id)!.status).toBe('CANCELLED');
-});
 
 type InboxAction = (previous: InboxActionState, data: FormData) => Promise<InboxActionState>;
 function findInboxAction(node: React.ReactNode): InboxAction | null {

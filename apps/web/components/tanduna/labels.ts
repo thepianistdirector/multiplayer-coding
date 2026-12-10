@@ -56,11 +56,6 @@ const ROLE_RANK: Record<string, number> = {
 const STATUS_OVERRIDES: Record<string, string> = {
   DECIDED_APPROVED: 'Approved',
   DECIDED_REJECTED: 'Rejected',
-  BLOCKED_PROVIDER_LIMIT: 'Blocked: provider limit',
-  BLOCKED_POLICY: 'Blocked: policy',
-  BLOCKED_INPUT: 'Blocked: input',
-  UPDATE_REQUIRED: 'Update required',
-  TIMED_OUT: 'Timed out',
   IN_REVIEW: 'In review',
   IN_PROGRESS: 'In progress',
 };
@@ -73,32 +68,6 @@ const TASK_TONE: Record<string, Tone> = {
   BLOCKED: 'warning',
   IN_REVIEW: 'accent',
   DONE: 'success',
-  CANCELLED: 'muted',
-};
-
-const RUN_TONE: Record<string, Tone> = {
-  QUEUED: 'warning',
-  LEASED: 'info',
-  STARTING: 'info',
-  RUNNING: 'info',
-  PAUSED: 'warning',
-  BLOCKED_PROVIDER_LIMIT: 'warning',
-  BLOCKED_POLICY: 'warning',
-  BLOCKED_INPUT: 'warning',
-  COMPLETED: 'success',
-  FAILED: 'danger',
-  CANCELLED: 'muted',
-  TIMED_OUT: 'danger',
-  LOST: 'danger',
-};
-
-const SLOT_TONE: Record<string, Tone> = {
-  QUEUED: 'warning',
-  ACTIVE: 'info',
-  PAUSED: 'warning',
-  BLOCKED: 'warning',
-  IN_REVIEW: 'accent',
-  COMPLETED: 'success',
   CANCELLED: 'muted',
 };
 
@@ -115,21 +84,10 @@ const PROPOSAL_TONE: Record<string, Tone> = {
   CANCELLED: 'muted',
 };
 
-const RUNNER_TONE: Record<string, Tone> = {
-  PAIRING: 'warning',
-  ONLINE: 'success',
-  BUSY: 'info',
-  DEGRADED: 'warning',
-  OFFLINE: 'muted',
-  REVOKED: 'danger',
-  UPDATE_REQUIRED: 'warning',
-};
-
-const TERMINAL_RUN = new Set(['COMPLETED', 'FAILED', 'CANCELLED', 'TIMED_OUT', 'LOST']);
 const CLOSED_TASK = new Set(['DONE', 'CANCELLED']);
 const OPEN_PROPOSAL = new Set(['DISCUSSION', 'VOTING']);
 
-export type StatusKind = 'task' | 'run' | 'slot' | 'proposal' | 'runner';
+export type StatusKind = 'task' | 'proposal';
 
 export function visibilityLabel(visibility: string): string {
   return VISIBILITY[visibility] ?? humanize(visibility);
@@ -204,16 +162,7 @@ export function humanize(status: string): string {
 }
 
 export function statusTone(kind: StatusKind, status: string): Tone {
-  const table =
-    kind === 'task'
-      ? TASK_TONE
-      : kind === 'run'
-        ? RUN_TONE
-        : kind === 'slot'
-          ? SLOT_TONE
-          : kind === 'proposal'
-            ? PROPOSAL_TONE
-            : RUNNER_TONE;
+  const table = kind === 'task' ? TASK_TONE : PROPOSAL_TONE;
   return table[status] ?? 'neutral';
 }
 

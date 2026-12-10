@@ -56,7 +56,6 @@ function controlledApp() {
     listProjectTasks: (slug: string, viewer: string | null) => read(`tasks:${slug}`, viewer),
     listProjectProposals: (slug: string, viewer: string | null) => read(`proposals:${slug}`, viewer),
     loadProjectWorkspace: (slug: string, viewer: string | null) => read(`workspace:${slug}`, viewer),
-    listProjectReleases: (slug: string, viewer: string | null) => read(`releases:${slug}`, viewer),
     getScopedProposalView: (slug: string, id: string, viewer: string | null) => read(`poll:${slug}:${id}`, viewer),
     getScopedChannel: (slug: string, id: string, viewer: string | null) => read(`channel:${slug}:${id}`, viewer),
   } as unknown as AppContract;
@@ -107,7 +106,6 @@ function answerProject(
   fake.resolve(`workspace:${p.slug}`, workspace(`${p.slug} owner`));
   fake.resolve(`media:${p.slug}`, []);
   fake.resolve(`progress:${p.slug}`, progress(p.slug));
-  fake.resolve(`releases:${p.slug}`, { releases: [{ id: `${p.slug}-r1` }] });
   fake.resolve(`proposals:${p.slug}`, { project: { slug: p.slug }, proposals });
 }
 
@@ -140,16 +138,15 @@ describe('featured landing reads', () => {
     const pending = loadFeaturedCampaigns(fake.app, [a, b, c, d]);
     await settle();
 
-    // Nothing has been answered, yet all six independent reads of every project are in flight.
+    // Nothing has been answered, yet all five independent reads of every project are in flight.
     for (const p of [a, b, c, d]) {
       expect(fake.keys()).toContain(`tasks:${p.slug}`);
       expect(fake.keys()).toContain(`proposals:${p.slug}`);
       expect(fake.keys()).toContain(`workspace:${p.slug}`);
-      expect(fake.keys()).toContain(`releases:${p.slug}`);
       expect(fake.keys()).toContain(`media:${p.slug}`);
       expect(fake.keys()).toContain(`progress:${p.slug}`);
     }
-    expect(fake.started).toHaveLength(24);
+    expect(fake.started).toHaveLength(20);
     // Every read is anonymous.
     expect(fake.started.every((entry) => entry.viewer === null)).toBe(true);
 
@@ -169,7 +166,6 @@ describe('featured landing reads', () => {
       ['delta-p1'],
     ]);
     expect(loaded.map((entry) => entry.tasks.map((t) => t.id))).toEqual([['alpha-t1'], ['beta-t1'], ['gamma-t1'], ['delta-t1']]);
-    expect(loaded.map((entry) => entry.releases)).toEqual([1, 1, 1, 1]);
     expect(loaded.map((entry) => entry.members)).toEqual([2, 2, 2, 2]);
     expect(loaded.map(entry => entry.projectProgress)).toEqual([a, b, c, d].map(p => progress(p.slug)));
     expect(loaded.every(entry => entry.projectProgress.progress.total !== entry.tasks.length)).toBe(true);
@@ -192,7 +188,6 @@ describe('featured landing reads', () => {
     fake.resolve('workspace:beta', workspace('beta owner'));
     fake.resolve('media:beta', []);
     fake.resolve('progress:beta', progress('beta'));
-    fake.resolve('releases:beta', { releases: [] });
     await settle();
     fake.resolve('poll:alpha:alpha-p1', view('alpha', 'alpha-p1'));
     fake.resolve('poll:beta:beta-p1', view('beta', 'beta-p1', 'DISCUSSION'));
@@ -221,7 +216,7 @@ describe('featured landing reads', () => {
     });
     await settle();
     const polls = fake.keys().filter((key) => key.startsWith('poll:'));
-    // All chosen views are in flight at once, in the chosen order, while tasks, workspace and releases are still open.
+    // All chosen views are in flight at once, in the chosen order, while tasks and workspace are still open.
     expect(polls).toEqual(['poll:alpha:p1', 'poll:alpha:p2', 'poll:alpha:p3', 'poll:alpha:p4']);
     expect(polls).toHaveLength(VIEW_LIMIT);
 
@@ -238,7 +233,6 @@ describe('featured landing reads', () => {
     fake.resolve('workspace:alpha', workspace('alpha owner', [{ id: 'c1', name: 'general' }]));
     fake.resolve('media:alpha', []);
     fake.resolve('progress:alpha', progress('alpha'));
-    fake.resolve('releases:alpha', { releases: [] });
 
     const loaded = await pending;
     expect(loaded.views.map((v) => v.proposal.id)).toEqual(['p1', 'p3', 'p4']);
@@ -260,7 +254,6 @@ describe('featured landing reads', () => {
     fake.resolve('workspace:alpha', workspace('alpha owner'));
     fake.resolve('media:alpha', []);
     fake.resolve('progress:alpha', progress('alpha'));
-    fake.resolve('releases:alpha', { releases: [] });
     const loaded = await pending;
     expect(loaded.proposals).toEqual([]);
     expect(loaded.views).toEqual([]);

@@ -2,13 +2,7 @@ import { DomainError } from '@multiplayer/domain';
 import { seedApp } from '@multiplayer/server';
 import { expect, test } from 'vitest';
 import { isCollapsibleAuthError } from '../lib/not-found';
-import {
-  getScopedChannel,
-  getScopedRelease,
-  listOrganizationMembers,
-  listProjectTasks,
-  loadProjectWorkspace,
-} from '../lib/scoped';
+import { getScopedChannel, listOrganizationMembers, listProjectTasks, loadProjectWorkspace } from '../lib/scoped';
 
 async function thrown(fn: () => Promise<unknown>): Promise<unknown> {
   try {
@@ -70,15 +64,4 @@ test('member can load org and channel after requireView', async () => {
   expect(channel).toBeTruthy();
   const view = await getScopedChannel(app, 'neon-colony', channel!.id, null);
   expect(view.messages.length).toBeGreaterThan(0);
-});
-
-test('release helper is scoped to a viewable project', async () => {
-  const app = await seedApp();
-  const { releases } = await (await import('../lib/scoped')).listProjectReleases(app, 'neon-colony', null);
-  const release = releases[0];
-  expect(release).toBeTruthy();
-  const view = await getScopedRelease(app, 'neon-colony', release!.id, null);
-  expect(view.release.title).toContain('Night Market');
-  const hidden = await thrown(() => getScopedRelease(app, 'project-aster', release!.id, null));
-  expect(isCollapsibleAuthError(hidden)).toBe(true);
 });

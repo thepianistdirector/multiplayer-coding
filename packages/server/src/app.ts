@@ -57,7 +57,7 @@ import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, Ta
 import * as publicationWithdrawal from './task-publication-withdrawal.js';
 import type { TaskPublicationReviewAdapter } from './task-publication-review.js';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
-import { assertCanViewProject, assertCapability, assertExternalBuilderQuota, canEnumerateInSearch, canViewProject, capabilitiesForOrgRole, capabilitiesForProjectRole, CAPABILITIES, DomainError, grantFromPlan, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, isActiveBuilderRole, numericEntitlement, normalizeProposalAnalysisUpdate, normalizeProposalPoll, PROJECT_ROLES, resolveEffectiveEntitlements, snapshotPollVoters, TERMINAL_RUN_STATUSES, transitionProposal, unionCapabilities, type Capability, type ProjectRole, type ProposalAnalysisUpdateInput, type ProposalPollInput, type RunStatus, type TaskRevisionFields, GAUNTLET_CHECK_NAME, type GauntletSettings } from '@multiplayer/domain';
+import { assertCanViewProject, assertCapability, assertExternalBuilderQuota, canEnumerateInSearch, canViewProject, capabilitiesForOrgRole, capabilitiesForProjectRole, CAPABILITIES, DomainError, grantFromPlan, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, isActiveBuilderRole, numericEntitlement, normalizeProposalAnalysisUpdate, normalizeProposalPoll, PROJECT_ROLES, resolveEffectiveEntitlements, snapshotPollVoters, TERMINAL_RUN_STATUSES, transitionProposal, unionCapabilities, type Capability, type ProjectRole, type ProposalAnalysisUpdateInput, type ProposalPollInput, type TaskRevisionFields, GAUNTLET_CHECK_NAME, type GauntletSettings } from '@multiplayer/domain';
 import {
   applyBillingEvent,
   createBillingAdapter,
@@ -1749,17 +1749,6 @@ export function verifyPassword(password: string, stored: string): boolean {
   const actual = scryptSync(password, salt, SCRYPT_KEYLEN, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P });
   if (actual.length !== expected.length) return false;
   return timingSafeEqual(actual, expected);
-}
-
-function isInFlightRun(status: RunStatus): boolean {
-  return (
-    status === 'STARTING' ||
-    status === 'RUNNING' ||
-    status === 'PAUSED' ||
-    status === 'BLOCKED_PROVIDER_LIMIT' ||
-    status === 'BLOCKED_POLICY' ||
-    status === 'BLOCKED_INPUT'
-  );
 }
 
 function average(values: number[]): number | null {

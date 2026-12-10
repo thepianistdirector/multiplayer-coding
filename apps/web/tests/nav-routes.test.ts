@@ -23,10 +23,7 @@ test('filesystem still exposes the handmade product slices', () => {
     '/p/[projectSlug]',
     '/p/[projectSlug]/tasks',
     '/p/[projectSlug]/channels/[channelId]',
-    '/p/[projectSlug]/runs/[runId]',
     '/p/[projectSlug]/proposals',
-    '/p/[projectSlug]/builds',
-    '/p/[projectSlug]/pulls',
     '/projects/[projectSlug]',
     '/o/[orgSlug]',
   ]) {
@@ -36,4 +33,5 @@ test('filesystem still exposes the handmade product slices', () => {
   expect(routes.some((route) => route.startsWith('/manage'))).toBe(false);
   expect(routes).not.toContain('/search');
   expect(routes).not.toContain('/onboarding');
+  expect(routes.filter((route) => /\/(runners|runs|pulls|builds|releases|treasury)(\/|$)/.test(route))).toEqual([]);
 });

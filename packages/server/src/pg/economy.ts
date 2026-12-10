@@ -8,7 +8,7 @@ import {
 import { assertCapability, CAPABILITIES, capabilitiesForOrgRole, DomainError, type Capability } from '@multiplayer/domain';
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import { createId, now } from '../ids.js';
-import type { BuildJam, CreditAccount, JamScore, JamSubmission, JamTeam, JamTrack } from '../models.js';
+import type { BuildJam, JamScore, JamSubmission, JamTeam, JamTrack } from '../models.js';
 import type { JamDetailView, JamSummary, ProjectCampaignContentView, ProjectOverviewView } from '../query-types.js';
 import { resolveProjectCampaignContent } from '../project-campaign.js';
 import { toJamSummary, toTaskSummary } from '../query-types.js';
@@ -516,16 +516,6 @@ async function loadJamSubmission(tx: PoolClient, submissionId: string): Promise<
   return mapJamSubmission(row);
 }
 
-async function ledgerBalance(tx: PoolClient, accountId: string): Promise<number> {
-  const result = await tx.query<{ balance_micro: number | string | bigint }>(
-    `SELECT COALESCE(SUM(amount_micro), 0)::bigint AS balance_micro
-     FROM credit_ledger
-     WHERE account_id = $1`,
-    [accountId],
-  );
-  return asEpoch(result.rows[0]?.balance_micro ?? 0);
-}
-
 function mapJam(row: Record<string, unknown>): BuildJam {
   return {
     id: asText(row.id, 'id'),
@@ -565,11 +555,6 @@ function mapJamSubmission(row: Record<string, unknown>): JamSubmission {
 function asText(value: unknown, field: string): string {
   if (typeof value === 'string') return value;
   throw new DomainError('INVALID_STATE', `Invalid ${field}`);
-}
-
-function asOwnerType(value: string): CreditAccount['ownerType'] {
-  if (value === 'project' || value === 'organization') return value;
-  throw new DomainError('INVALID_STATE', 'Invalid credit account owner type');
 }
 
 function average(values: number[]): number | null {

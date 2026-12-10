@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
   actor: vi.fn(),
   inbox: vi.fn(),
   projects: vi.fn(),
-  runners: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
@@ -25,7 +24,6 @@ vi.mock('../lib/app-instance', () => ({
 }));
 vi.mock('../lib/scoped', () => ({
   listActorProjects: mocks.projects,
-  listPersonalRunners: mocks.runners,
 }));
 const viewer = {
   id: 'local-person',
@@ -79,7 +77,6 @@ describe('ordinary QA product polish', () => {
   beforeEach(() => {
     mocks.actor.mockResolvedValue(viewer);
     mocks.projects.mockResolvedValue([]);
-    mocks.runners.mockResolvedValue([]);
     mocks.inbox.mockResolvedValue([]);
   });
 
