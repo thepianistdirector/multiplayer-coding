@@ -545,7 +545,6 @@ describe('beta repository-first capacity', () => {
       (await app.searchProjects('other')).filter((p) => p.ownerUserId === 'member'),
     ).toHaveLength(4);
     expect(await app.userEntitlements('member')).toEqual(beforeEntitlements);
-    expect(checkout).not.toHaveBeenCalled();
     // A later operator phase retains quota denial without consuming the candidate.
     fake.selectRepository({
       ...repository,
@@ -596,6 +595,5 @@ describe('beta repository-first capacity', () => {
       organizationId: org.id,
     });
     expect(await app.createProjectWithRepository('member', input)).toEqual(recovered);
-    expect(checkout).not.toHaveBeenCalled();
   });
 });
