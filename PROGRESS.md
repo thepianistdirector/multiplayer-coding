@@ -6,9 +6,10 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
 
 - [x] A1 Clean repo, honest CI (#204)
 - [ ] A2 Dormant features
-  - [ ] Runners, runs, pull pages, build slots, releases, treasury (in review)
-  - [ ] Jams
-  - [ ] Billing, `/pricing`, Supabase
+  - [x] Runners, runs, pull pages, build slots, releases, treasury (#205)
+  - [x] Jams (#206)
+  - [ ] Billing and `/pricing` (#207)
+  - [ ] Supabase sign-in
   - [ ] Organizations, needs
 - [ ] A3 Conversation features
 - [ ] A4 One backend
