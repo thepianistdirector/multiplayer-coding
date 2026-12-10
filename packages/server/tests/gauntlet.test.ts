@@ -629,6 +629,24 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(gate.published[0]!.detailsUrl).toBeNull();
   });
 
+  it('never fills in the ID of a hidden quest from its short branch name', async () => {
+    const draft = await app.createTask('owner', projectId, { ...fields, repositoryId: await connectionId() });
+    await push(pull({ headRef: `quest/${draft.id.slice(4, 12)}` }));
+    expect(gate.published[0]!.summary).toContain('does not exist or is not public');
+    expect(gate.published[0]!.summary).not.toContain(draft.id);
+
+    await setProjectVisibility('PRIVATE');
+    await push(pull({ number: 8, headRef: `quest/${taskId.slice(4, 12)}` }));
+    expect(gate.published[1]!.summary).toContain('does not exist or is not public');
+    expect(gate.published[1]!.summary).not.toContain(taskId);
+  });
+
+  it('completes only the short branch form: a cut-off ID in the description names nothing', async () => {
+    await push(pull({ headRef: 'feature/parser', body: `Quest: ${taskId.slice(0, 12)}` }));
+    expect(gate.published[0]).toMatchObject({ conclusion: 'failure' });
+    expect(gate.published[0]!.summary).not.toContain(taskId);
+  });
+
   it('bounces a quest of the connected project whose plan names no repository, with that reason', async () => {
     const unplanned = await app.createTask('owner', projectId, fields);
     await markPublished(unplanned.id);

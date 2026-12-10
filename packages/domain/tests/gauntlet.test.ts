@@ -44,7 +44,9 @@ describe('quest link', () => {
   it('reads the short branch name, which starts the quest ID', () => {
     const short = TASK.slice(0, 12);
     expect(questBranch(TASK)).toBe('quest/7bc433b0');
-    expect(parseQuestLink({ branch: 'quest/7bc433b0', body: null })).toEqual({ kind: 'linked', taskId: short, via: 'branch' });
+    expect(parseQuestLink({ branch: 'quest/7bc433b0', body: null })).toEqual({ kind: 'linked', taskId: short, via: 'branch', short: true });
+    // Only the short branch is a start to look up; an ID written in the description is taken as written.
+    expect(parseQuestLink({ branch: 'feature/x', body: `Quest: ${short}` })).toEqual({ kind: 'linked', taskId: short, via: 'body' });
     expect(parseQuestLink({ branch: 'quest/7bc433b0-fix-parser', body: null })).toMatchObject({ taskId: short });
     // Named twice, short in the branch and in full in the description: one quest.
     expect(parseQuestLink({ branch: 'quest/7bc433b0', body: `Quest: ${TASK}` })).toEqual({ kind: 'linked', taskId: TASK, via: 'both' });
