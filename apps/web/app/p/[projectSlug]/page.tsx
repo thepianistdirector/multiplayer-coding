@@ -1,5 +1,7 @@
 import { projectProgressDisplay } from '../../../lib/project-progress';
 import { ProjectOverviewPresentation } from '../../../components/tanduna/ProjectOverviewPresentation';
+import { QuestRuleSetting } from '../../../components/tanduna/QuestRuleSetting';
+import { setQuestRuleAction } from './quest-rule-actions';
 import { publicRepositoryConnection } from '../../../lib/github-connection-handlers';
 import { readinessLink, readinessSummary, taskReadiness } from '../../../components/tanduna/ProjectWorkList';
 import { isOpenTask, isPublicProject } from '../../../components/tanduna/labels';
@@ -35,6 +37,8 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
   const canEditStory = isPublic && Boolean(capabilities?.has('project.configure'));
   const canEditDetails = viewerId ? await app.canEditProjectIdentity(viewerId, project.slug) : false;
   const callbackStatus = (await searchParams).github;
+  // The rule only bites on a published public project with a connected repository.
+  const questRule = connection && isPublic && project.status !== 'DRAFT' ? await loadOrNotFound(() => app.getQuestRule(projectSlug, viewerId)) : null;
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   // Readiness comes from saved task status only; no repository or license fact is read here.
   const readiness = taskReadiness(tasks);
@@ -51,6 +55,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
     availableTasks={availableTasks.slice(0, 5)} availableCount={availableTasks.length}
     openTasks={openTasks.slice(0, 8)} openTaskCount={openTasks.length}
     hasPublishedPlan={hasPublishedPlan}
+    questRule={questRule?.canChange ? <QuestRuleSetting projectSlug={project.slug} requireQuest={questRule.requireQuest} action={setQuestRuleAction} /> : null}
     connection={publicRepositoryConnection(connection)} canConnect={canConnect} canEditStory={canEditStory}
     images={images} canEditImages={Boolean(capabilities?.has('project.configure'))} canEditDetails={canEditDetails}
     connectionEnabled={process.env.GITHUB_CONNECTION_MODE === 'live'} callbackStatus={callbackStatus ?? null}

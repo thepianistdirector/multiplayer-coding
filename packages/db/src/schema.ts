@@ -1294,6 +1294,8 @@ export const gauntletPulls = pgTable(
       .notNull()
       .references(() => repositories.id, { onDelete: 'cascade' }),
     taskId: text('task_id').references(() => tasks.id, { onDelete: 'set null' }),
+    /** Migration 0081: only the project's quest rule brought this pull request in. */
+    byRule: boolean('by_rule').notNull().default(false),
     linkedTaskIds: text('linked_task_ids')
       .array()
       .notNull()
@@ -1372,7 +1374,20 @@ export const questRecords = pgTable(
   ],
 );
 
+/** Migration 0081. No row means the project does not require a quest. */
+export const gauntletProjectRules = pgTable('gauntlet_project_rules', {
+  projectId: text('project_id')
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  requireQuest: boolean('require_quest').notNull(),
+  updatedBy: text('updated_by')
+    .notNull()
+    .references(() => users.id),
+  updatedAt: epochMs('updated_at').notNull(),
+});
+
 export const schema = {
+  gauntletProjectRules,
   projectNeeds,
   questRecords,
   questGauntletSettings,
@@ -1458,6 +1473,7 @@ export const TENANT_TABLES = [
   'project_media',
   'project_needs',
   'quest_gauntlet_settings',
+  'gauntlet_project_rules',
   'gauntlet_pulls',
   'project_progress_baselines',
   'project_roadmaps',

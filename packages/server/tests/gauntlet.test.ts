@@ -175,6 +175,102 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(gate.published).toHaveLength(1);
   });
 
+  describe('where a project requires a quest', () => {
+    const unlinked = (overrides: Partial<Facts> = {}) =>
+      pull({ headRef: 'feature/other', body: 'No quest here', author: { providerUserId: '900', login: 'drive-by' }, ...overrides });
+
+    /** A pull request event as GitHub sends it for someone outside the repository, unless told otherwise. */
+    function open(facts: Facts, sent: Record<string, unknown> = {}, action = 'opened') {
+      gate.putPullRequest(facts);
+      const event = pullEvent(facts, action);
+      const author = { user: { id: 900, login: 'drive-by', type: 'User' }, author_association: 'NONE' };
+      return deliver('pull_request', { ...event, pull_request: { ...event.pull_request, ...author, ...sent } });
+    }
+
+    beforeEach(async () => {
+      await app.setQuestRule('owner', SLUG, true);
+    });
+
+    it('bounces an outside pull request that names none, and links the project’s open quests', async () => {
+      expect((await open(unlinked())).gauntlet).toEqual([{ pullNumber: 7, status: 'BOUNCED', publishState: 'PUBLISHED' }]);
+      expect(gate.published[0]!.detailsUrl).toMatch(new RegExp(`/projects/${SLUG}#activity-title$`));
+      expect(gate.published[0]!.summary).toContain(`/projects/${SLUG}#activity-title`);
+    });
+
+    it.each([
+      ['a repository member', { author_association: 'MEMBER' }],
+      ['a dependency bot', { user: { id: 1, login: 'dependabot[bot]', type: 'Bot' } }],
+    ])('leaves %s alone', async (_who, sent) => {
+      expect((await open(unlinked(), sent)).gauntlet).toEqual([]);
+      expect(gate.published).toHaveLength(0);
+    });
+
+    it('leaves a project maintainer alone, even when GitHub does not report their membership', async () => {
+      await linkIdentity('owner', '900');
+      expect((await open(unlinked())).gauntlet).toEqual([]);
+    });
+
+    it('leaves a project reviewer alone too', async () => {
+      await ownerTestPool()!.query("UPDATE project_members SET role = 'REVIEWER' WHERE project_id = $1 AND user_id = 'other'", [projectId]);
+      await linkIdentity('other', '900');
+      expect((await open(unlinked())).gauntlet).toEqual([]);
+    });
+
+    it('does not start on a pull request that is already closed', async () => {
+      expect((await open(unlinked({ state: 'closed' }), {}, 'closed')).gauntlet).toEqual([]);
+    });
+
+    it('ignores them again once turned off', async () => {
+      await app.setQuestRule('owner', SLUG, false);
+      expect((await open(unlinked())).gauntlet).toEqual([]);
+    });
+
+    it('says nothing more about a pull request it had bounced once turned off', async () => {
+      await open(unlinked());
+      await app.setQuestRule('owner', SLUG, false);
+
+      expect((await open(unlinked({ headSha: HEAD_B }), {}, 'synchronize')).gauntlet).toEqual([]);
+      await deliver('check_run', { action: 'completed', check_run: { name: 'test', head_sha: HEAD_B, pull_requests: [{ number: 7 }] } });
+      expect(gate.published.map((check) => check.headSha)).toEqual([HEAD_A]);
+    });
+
+    it('never judges a pull request it had not managed to read before being turned off', async () => {
+      gate.failNext.read = new Error('GitHub timed out');
+      await open(unlinked());
+      await app.setQuestRule('owner', SLUG, false);
+
+      expect(await app.reconcileGauntlet()).toEqual([]);
+      expect(await app.reconcileGauntlet()).toEqual([]);
+      expect(gate.published).toHaveLength(0);
+    });
+
+    it('keeps judging a pull request once it has named a quest, even if GitHub could not be read then', async () => {
+      await open(unlinked());
+      gate.failNext.read = new Error('GitHub timed out');
+      await open(unlinked({ body: `Quest: ${taskId}` }), {}, 'edited');
+      await app.setQuestRule('owner', SLUG, false);
+
+      expect((await open(unlinked({ headSha: HEAD_B }), {}, 'synchronize')).gauntlet).toEqual([{ pullNumber: 7, status: 'BOUNCED', publishState: 'PUBLISHED' }]);
+    });
+
+    it('can be changed by a maintainer only', async () => {
+      await expect(app.setQuestRule('member', SLUG, false)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      expect(await app.getQuestRule(SLUG, 'member')).toEqual({ requireQuest: true, canChange: false });
+      expect(await app.getQuestRule(SLUG, 'owner')).toEqual({ requireQuest: true, canChange: true });
+    });
+  });
+
+  it('keeps bouncing a pull request whose quest line was removed', async () => {
+    const stripped = (headSha: string) => pull({ headRef: 'feature/other', body: 'No quest here', headSha });
+    await push(pull());
+    await push(stripped(HEAD_B), 'synchronize');
+    // Rows saved before migration 0081 hold no quest id once the line is gone; the rule being off must not mute them.
+    await ownerTestPool()!.query("UPDATE gauntlet_pulls SET linked_task_ids = '{}'");
+    await push(stripped('c'.repeat(40)), 'synchronize');
+
+    expect(gate.published.map((check) => check.conclusion)).toEqual(['success', 'failure', 'failure']);
+  });
+
   it('bounces fence and claim violations, then passes on a fixed push with a new check run', async () => {
     await linkIdentity('other', '900');
     const bad = pull({ author: { providerUserId: '900', login: 'other-gh' }, files: [{ path: 'package.json', previousPath: null, additions: 1, deletions: 0 }] });

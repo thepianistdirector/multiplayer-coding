@@ -16,11 +16,13 @@ import {
   type ReviewQueueItem,
   type PublicQuestRecord,
   type QuestGauntletView,
+  type QuestRule,
 } from '../gauntlet.js';
 import { requireNotSuperseded } from '../task-supersession.js';
 import { projectOrgCapabilitiesPg } from './authz.js';
 import { withActor, withService, type PgContext, type PoolClient } from './client.js';
 import { getScopedTask } from './governance.js';
+import { getPublicProject } from './identity.js';
 import { questGauntletSettingsFor, saveQuestGauntletSettings, settingsFrom } from './gauntlet-settings.js';
 import { connectionRow } from './source-control.js';
 
@@ -28,7 +30,7 @@ const PULL_COLUMNS = `id, provider, provider_repository_id, pull_number, project
   pull_state, draft, head_sha, author_login, author_provider_user_id, status, checks, changed_lines, budget, evaluated_sha,
   requested_at, evaluated_at, evaluation_error, check_run_id, check_run_sha, publish_state, publish_error, published_at, created_at, updated_at`;
 /** Writes go through PULL_COLUMNS; reads also return the re-run request (0060), which only requestPull and clearRerun write. */
-const READ_COLUMNS = `${PULL_COLUMNS}, rerun_seq, request_seq, evaluated_seq, rerun_attempt_seq, rerun_attempt_base`;
+const READ_COLUMNS = `${PULL_COLUMNS}, by_rule, rerun_seq, request_seq, evaluated_seq, rerun_attempt_seq, rerun_attempt_base`;
 const PULL_KEY = `provider = 'github' AND provider_repository_id = $1 AND pull_number = $2`;
 /** What app_user may read (0059 column grants): no error text, connection or author ids. */
 const PUBLIC_PULL_COLUMNS = `id, provider, provider_repository_id, pull_number, project_id, task_id, title, html_url, pull_state, draft, head_sha,
@@ -46,6 +48,7 @@ function mapPull(row: Record<string, unknown>): GauntletPullRecord {
     connectionId: row.connection_id === undefined ? '' : String(row.connection_id),
     taskId: (row.task_id as string | null) ?? null,
     linkedTaskIds: (row.linked_task_ids as string[] | undefined) ?? [],
+    byRule: row.by_rule === true,
     title: String(row.title),
     htmlUrl: String(row.html_url),
     pullState: row.pull_state as GauntletPullRecord['pullState'],
@@ -84,6 +87,11 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
       service(async (tx) => {
         const result = await tx.query('SELECT * FROM gauntlet_repository_connections($1)', [providerRepositoryId]);
         return result.rows.map((row) => connectionRow(row as Record<string, unknown>));
+      }),
+    questRequiredBy: (projectIds, authorProviderUserId) =>
+      service(async (tx) => {
+        const result = await tx.query<{ rule: { projectId: string; projectSlug: string } | null }>('SELECT gauntlet_quest_required($1, $2) AS rule', [projectIds, authorProviderUserId]);
+        return result.rows[0]?.rule ?? null;
       }),
     quest: (taskId) =>
       service(async (tx) => {
@@ -130,8 +138,8 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
     savePull: (record, { holder, clearRerunUpTo = null, questRecord = null } = {}) =>
       service(async (tx) => {
         const result = await tx.query(
-          `INSERT INTO gauntlet_pulls (${PULL_COLUMNS}, evaluated_seq, rerun_attempt_seq, rerun_attempt_base)
-           VALUES ($1,'github',$2,$3,$4,$5,$6,$7::text[],$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$31,$33,$34)
+          `INSERT INTO gauntlet_pulls (${PULL_COLUMNS}, evaluated_seq, rerun_attempt_seq, rerun_attempt_base, by_rule)
+           VALUES ($1,'github',$2,$3,$4,$5,$6,$7::text[],$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$31,$33,$34,$35)
            ON CONFLICT (provider, provider_repository_id, pull_number) DO UPDATE SET
              project_id = EXCLUDED.project_id, connection_id = EXCLUDED.connection_id, task_id = EXCLUDED.task_id,
              linked_task_ids = EXCLUDED.linked_task_ids, title = EXCLUDED.title, html_url = EXCLUDED.html_url,
@@ -145,6 +153,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
              evaluated_seq = GREATEST(gauntlet_pulls.evaluated_seq, EXCLUDED.evaluated_seq),
              rerun_attempt_seq = EXCLUDED.rerun_attempt_seq,
              rerun_attempt_base = EXCLUDED.rerun_attempt_base,
+             by_rule = gauntlet_pulls.by_rule AND EXCLUDED.by_rule,
              rerun_seq = CASE WHEN $30::bigint IS NOT NULL AND gauntlet_pulls.rerun_seq <= $30::bigint
                THEN NULL ELSE gauntlet_pulls.rerun_seq END
            WHERE $32::text IS NULL OR gauntlet_pulls.lease_holder = $32::text`,
@@ -183,6 +192,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
             holder ?? null,
             record.rerunAttemptSeq,
             record.rerunAttemptBase,
+            record.byRule,
           ],
         );
         // No row means another worker holds the pull request now: nothing was written.
@@ -226,12 +236,13 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
         // Only the request is written on an existing row: a worker may be mid-pass on the rest of it.
         await tx.query(
           `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, linked_task_ids,
-             title, html_url, pull_state, draft, head_sha, checks, requested_at, publish_state, rerun_seq, created_at, updated_at, request_seq)
-           VALUES ($1,'github',$2,$3,$4,$5,$6,$7::text[],$8,$9,$10,$11,$12,'[]'::jsonb,$13,'NONE',$14,$15,$13,1)
+             title, html_url, pull_state, draft, head_sha, checks, requested_at, publish_state, rerun_seq, created_at, updated_at, request_seq, by_rule)
+           VALUES ($1,'github',$2,$3,$4,$5,$6,$7::text[],$8,$9,$10,$11,$12,'[]'::jsonb,$13,'NONE',$14,$15,$13,1,$17)
            ON CONFLICT (provider, provider_repository_id, pull_number) DO UPDATE SET
              requested_at = GREATEST(gauntlet_pulls.requested_at, EXCLUDED.requested_at),
              request_seq = gauntlet_pulls.request_seq + 1,
              updated_at = GREATEST(gauntlet_pulls.updated_at, EXCLUDED.requested_at),
+             by_rule = gauntlet_pulls.by_rule AND EXCLUDED.by_rule,
              rerun_seq = CASE WHEN $16::boolean THEN gauntlet_pulls.request_seq + 1 ELSE gauntlet_pulls.rerun_seq END`,
           [
             stub.id,
@@ -251,8 +262,18 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
             rerun ? 1 : null,
             stub.createdAt,
             rerun,
+            stub.byRule,
           ],
         );
+      }),
+    dropPull: (record, holder) =>
+      service(async (tx) => {
+        const result = await tx.query('DELETE FROM gauntlet_pulls WHERE id = $1 AND lease_holder = $2 AND request_seq = $3', [
+          record.id,
+          holder,
+          record.requestSeq,
+        ]);
+        return (result.rowCount ?? 0) === 1;
       }),
     acquirePull: (providerRepositoryId, pullNumber, holder, at, leaseMs) =>
       service(async (tx) => {
@@ -323,6 +344,29 @@ export async function getQuestGauntlet(ctx: PgContext, projectSlug: string, task
   return withActor(ctx.pool, viewerId, async (tx) => {
     const canManage = viewerId !== null && (await projectOrgCapabilitiesPg(tx, viewerId, project)).has('task.create');
     return readView(tx, task.id, canManage);
+  });
+}
+
+export async function getQuestRule(ctx: PgContext, projectSlug: string, viewerId: string | null): Promise<QuestRule> {
+  const project = await getPublicProject(ctx, projectSlug, viewerId);
+  return withActor(ctx.pool, viewerId, async (tx) => {
+    const saved = await tx.query<{ require_quest: boolean }>('SELECT require_quest FROM gauntlet_project_rules WHERE project_id = $1', [project.id]);
+    const canChange = viewerId !== null && (await projectOrgCapabilitiesPg(tx, viewerId, project)).has('task.create');
+    return { requireQuest: saved.rows[0]?.require_quest ?? false, canChange };
+  });
+}
+
+export async function setQuestRule(ctx: PgContext, actorId: string, projectSlug: string, requireQuest: boolean): Promise<void> {
+  const project = await getPublicProject(ctx, projectSlug, actorId);
+  await withActor(ctx.pool, actorId, async (tx) => {
+    if (!(await projectOrgCapabilitiesPg(tx, actorId, project)).has('task.create')) {
+      throw new DomainError('FORBIDDEN', 'Only maintainers can change which pull requests need a quest');
+    }
+    await tx.query(
+      `INSERT INTO gauntlet_project_rules (project_id, require_quest, updated_by, updated_at) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (project_id) DO UPDATE SET require_quest = EXCLUDED.require_quest, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at`,
+      [project.id, requireQuest, actorId, Date.now()],
+    );
   });
 }
 
