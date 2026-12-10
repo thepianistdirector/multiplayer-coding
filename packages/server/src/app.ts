@@ -616,30 +616,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return applyFileProjectCreation(this, userId, input, prepared);
   }
 
-  async followProject(userId: string, projectId: string) {
-    const project = this.project(projectId);
-    if (project.visibility !== 'PUBLIC') await this.requireView(userId, project);
-    if (!this.db.projectFollows.some((f) => f.projectId === projectId && f.userId === userId)) {
-      this.db.projectFollows.push({ projectId, userId });
-    }
-  }
-
-  async unfollowProject(userId: string, projectId: string) {
-    const project = this.project(projectId);
-    if (project.visibility !== 'PUBLIC') await this.requireView(userId, project);
-    this.db.projectFollows = this.db.projectFollows.filter(
-      (follow) => follow.projectId !== projectId || follow.userId !== userId,
-    );
-  }
-
-  async isFollowingProject(userId: string, projectId: string): Promise<boolean> {
-    const project = this.project(projectId);
-    if (project.visibility !== 'PUBLIC') await this.requireView(userId, project);
-    return this.db.projectFollows.some(
-      (follow) => follow.projectId === projectId && follow.userId === userId,
-    );
-  }
-
   async joinCommunity(userId: string, projectId: string) {
     const project = this.db.projects.find((item) => item.id === projectId);
     if (
@@ -1434,10 +1410,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return this.db.organizations.filter((org) => memberIds.has(org.id))
       .map(({ id, slug, name }) => ({ id, slug, name }))
       .sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug));
-  }
-  async listFollowedPublicProjects(userId: string): Promise<Project[]> {
-    const followedIds = new Set(this.db.projectFollows.filter((follow) => follow.userId === userId).map((follow) => follow.projectId));
-    return (await this.searchProjects(userId)).filter((project) => project.visibility === 'PUBLIC' && followedIds.has(project.id));
   }
   updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch) {
     return updateProfile(this, actorId, input, expected);

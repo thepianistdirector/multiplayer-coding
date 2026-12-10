@@ -58,7 +58,6 @@ import * as auth from './auth.js';
 import * as economy from './economy.js';
 import * as governance from './governance.js';
 import * as identity from './identity.js';
-import { listFollowedPublicProjects } from './followed-projects.js';
 import * as membership from './membership.js';
 import * as notificationTriage from './notification-triage.js';
 import * as sessions from './sessions.js';
@@ -299,16 +298,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   removeMember(sessionToken: string, projectId: string, userId: string) {
     return membership.removeMember(this.ctx(), sessionToken, projectId, userId);
   }
-
-  followProject(userId: string, projectId: string) {
-    return social.followProject(this.ctx(), userId, projectId);
-  }
-  unfollowProject(userId: string, projectId: string) {
-    return social.unfollowProject(this.ctx(), userId, projectId);
-  }
-  isFollowingProject(userId: string, projectId: string) {
-    return social.isFollowingProject(this.ctx(), userId, projectId);
-  }
   joinCommunity(userId: string, projectId: string) {
     return social.joinCommunity(this.ctx(), userId, projectId);
   }
@@ -496,9 +485,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   listActorOrganizations(userId: string) {
     return identity.listActorOrganizations(this.ctx(), userId);
-  }
-  listFollowedPublicProjects(userId: string) {
-    return listFollowedPublicProjects(this.ctx(), userId);
   }
   updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch) {
     return identity.updateProfile(this.ctx(), actorId, input, expected);

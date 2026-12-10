@@ -17,7 +17,7 @@ export function shouldReloadHomeHistory(previousHref: string, nextHref: string):
 /**
  * Next 15.5.23 can apply an Explore patch after a rapid history return to Home,
  * leaving Explore under /app. A document reload on this history destination
- * avoids that stale client-tree restoration and reads saved follows afresh.
+ * avoids that stale client-tree restoration.
  * Ordinary Link navigation and every other route keep their normal behavior.
  */
 export function HomeHistoryRecovery() {

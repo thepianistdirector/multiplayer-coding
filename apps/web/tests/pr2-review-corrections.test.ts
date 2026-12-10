@@ -156,9 +156,7 @@ describe('PR #2 review corrections', () => {
           campaign: { ...campaignBase, project: project('fixture', 'UNLISTED'), tasks },
           viewer: { displayName: 'Member', username: 'member' },
           isMember: true,
-          following: false,
           join: async () => {},
-          follow: (async () => ({ status: 'idle', following: false })) as never,
         }),
       );
     // Raw BACKLOG/READY statuses are open, but a DRAFT or SUBMITTED publication is not takeable work.
@@ -181,9 +179,7 @@ describe('PR #2 review corrections', () => {
           campaign: { ...campaignBase, project: project('fixture', 'UNLISTED'), tasks: [task('t-1', 'READY', 'PUBLISHED')] },
           viewer,
           isMember,
-          following: false,
           join: async () => {},
-          follow: (async () => ({ status: 'idle', following: false })) as never,
         }),
       );
       expect(html).toContain('href="/projects/fixture/roadmap"');

@@ -1,26 +1,12 @@
 import { projectProgressDisplay } from '../../../lib/project-progress';
 import { PublicProjectPresentation } from '../../../components/tanduna/PublicProjectPresentation';
 import { revalidatePath } from 'next/cache';
-import { saveProjectFollow, type ProjectFollowState } from '../../../lib/project-follow';
 import { roleLabel } from '../../../components/tanduna/labels';
 import { currentActor, requireActor } from '../../../lib/actor';
 import { getApp, saveApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
 import { loadProjectPresentationReads } from '../../../lib/project-presentation-reads';
 import { listPublicProjectOverview } from '../../../lib/scoped';
-
-async function follow(previous: ProjectFollowState, formData: FormData) {
-  'use server';
-  return saveProjectFollow(previous, formData, {
-    actorId: async () => (await requireActor()).id,
-    app: getApp,
-    persist: saveApp,
-    revalidate: (slug) => {
-      revalidatePath(`/projects/${slug}`);
-      revalidatePath('/app');
-    },
-  });
-}
 
 async function join(formData: FormData) {
   'use server';
@@ -54,7 +40,7 @@ export default async function PublicProjectPage({
   // sections come from the existing scoped content read, with the same viewer and
   // not-found handling. The optional cover stays unrendered here. The independent
   // reads start together; the capacity preview follows the proposal list.
-  const { channels, members, proposals, storySections, links, repository, images, capacityProposal, following, projectProgress } =
+  const { channels, members, proposals, storySections, links, repository, images, capacityProposal, projectProgress } =
     await loadProjectPresentationReads({
       app,
       projectSlug,
@@ -67,9 +53,7 @@ export default async function PublicProjectPage({
   return <PublicProjectPresentation
     viewer={viewer}
     isMember={membership !== null}
-    following={following}
     join={join}
-    follow={follow}
     campaign={{
       publishedProgress: projectProgressDisplay(projectProgress),
       images,

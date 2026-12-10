@@ -55,7 +55,6 @@ function fixture(guard: ReadGuard = passThroughGuard) {
   const repository = deferred<unknown>();
   const images = deferred<unknown>();
   const progress = deferred<unknown>();
-  const following = deferred<boolean>();
   const details = new Map<string, Deferred<ScopedProposalView>>();
   const detailOrder: string[] = [];
   const app = {
@@ -71,7 +70,6 @@ function fixture(guard: ReadGuard = passThroughGuard) {
       detailOrder.push(proposalId);
       return pending.promise;
     }),
-    isFollowingProject: vi.fn(() => following.promise),
   };
   const run = (project = PROJECT, viewerId: string | null = VIEWER) =>
     loadProjectPresentationReads({
@@ -88,7 +86,7 @@ function fixture(guard: ReadGuard = passThroughGuard) {
     images.resolve(IMAGES);
     progress.resolve(PROGRESS);
   };
-  return { app, workspace, proposals, content, repository, images, progress, following, details, detailOrder, run, answerIndependent };
+  return { app, workspace, proposals, content, repository, images, progress, details, detailOrder, run, answerIndependent };
 }
 
 describe('project presentation reads', () => {
@@ -105,7 +103,6 @@ describe('project presentation reads', () => {
     expect(f.app.getScopedProposalView).not.toHaveBeenCalled();
     f.answerIndependent();
     f.proposals.resolve(proposalsAnswer([]));
-    f.following.resolve(false);
     await result;
   });
 
@@ -114,7 +111,6 @@ describe('project presentation reads', () => {
     const result = f.run();
     f.answerIndependent();
     f.proposals.resolve(proposalsAnswer([summary('p1')]));
-    f.following.resolve(true);
     await settle();
     f.details.get('p1')!.resolve(detail('p1', true));
     await result;
@@ -129,7 +125,6 @@ describe('project presentation reads', () => {
       expect(read).toHaveBeenCalledWith(SLUG, VIEWER);
     }
     expect(f.app.getScopedProposalView).toHaveBeenCalledWith(SLUG, 'p1', VIEWER);
-    expect(f.app.isFollowingProject).toHaveBeenCalledWith(VIEWER, PROJECT.id);
   });
 
   it('begins the capacity scan when the proposal list answers, while other reads are still pending', async () => {
@@ -141,14 +136,12 @@ describe('project presentation reads', () => {
     expect(f.app.loadProjectWorkspace).toHaveBeenCalledTimes(1);
     f.details.get('p1')!.resolve(detail('p1', true));
     f.answerIndependent();
-    f.following.resolve(false);
     expect((await result).capacityProposal).toEqual(detail('p1', true));
   });
 
   it('maps fields correctly when reads answer in reverse order', async () => {
     const f = fixture();
     const result = f.run();
-    f.following.resolve(true);
     f.progress.resolve(PROGRESS);
     f.images.resolve(IMAGES);
     f.repository.resolve(REPOSITORY);
@@ -167,7 +160,6 @@ describe('project presentation reads', () => {
       images: IMAGES,
       projectProgress: PROGRESS,
       capacityProposal: detail('p1', false),
-      following: true,
     });
   });
 
@@ -176,7 +168,6 @@ describe('project presentation reads', () => {
       const f = fixture();
       const result = f.run();
       f.answerIndependent();
-      f.following.resolve(false);
       f.proposals.resolve(
         proposalsAnswer([summary('old', 'VOTING'), summary('closed', 'DELIVERED'), summary('mid', 'DISCUSSION'), summary('new', 'VOTING')]),
       );
@@ -196,7 +187,6 @@ describe('project presentation reads', () => {
       const f = fixture();
       const result = f.run();
       f.answerIndependent();
-      f.following.resolve(false);
       const ids = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8'];
       f.proposals.resolve(proposalsAnswer(ids.map((id) => summary(id))));
       for (const id of [...ids].reverse()) {
@@ -213,7 +203,6 @@ describe('project presentation reads', () => {
       const f = fixture();
       const result = f.run();
       f.answerIndependent();
-      f.following.resolve(false);
       f.proposals.resolve(proposalsAnswer([summary('done', 'DELIVERED')]));
       expect((await result).capacityProposal).toBeNull();
       expect(f.app.getScopedProposalView).not.toHaveBeenCalled();
@@ -230,39 +219,8 @@ describe('project presentation reads', () => {
     });
   });
 
-  describe('following', () => {
-    it('starts with the independent reads for an authenticated viewer of a public project', async () => {
-      const f = fixture();
-      const result = f.run();
-      await settle();
-      expect(f.app.isFollowingProject).toHaveBeenCalledTimes(1);
-      f.following.resolve(true);
-      f.answerIndependent();
-      f.proposals.resolve(proposalsAnswer([]));
-      expect((await result).following).toBe(true);
-    });
-
-    it('is false with no call for an anonymous viewer', async () => {
-      const f = fixture();
-      const result = f.run(PROJECT, null);
-      f.answerIndependent();
-      f.proposals.resolve(proposalsAnswer([]));
-      expect((await result).following).toBe(false);
-      expect(f.app.isFollowingProject).not.toHaveBeenCalled();
-    });
-
-    it('is false with no call for a non-public project', async () => {
-      const f = fixture();
-      const result = f.run(PRIVATE);
-      f.answerIndependent();
-      f.proposals.resolve(proposalsAnswer([]));
-      expect((await result).following).toBe(false);
-      expect(f.app.isFollowingProject).not.toHaveBeenCalled();
-    });
-  });
-
   describe('errors', () => {
-    it('applies the injected guard to every scoped read and to each capacity detail, not to following', async () => {
+    it('applies the injected guard to every scoped read and to each capacity detail', async () => {
       const guarded: string[] = [];
       const guard: ReadGuard = (fn) => {
         guarded.push('guard');
@@ -271,7 +229,6 @@ describe('project presentation reads', () => {
       const f = fixture(guard);
       const result = f.run();
       f.answerIndependent();
-      f.following.resolve(false);
       f.proposals.resolve(proposalsAnswer([summary('p1'), summary('p2')]));
       await settle();
       f.details.get('p2')!.resolve(detail('p2', false));
@@ -292,28 +249,16 @@ describe('project presentation reads', () => {
       await expect(result).rejects.toBeInstanceOf(NotFoundSignal);
       f.answerIndependent();
       f.proposals.resolve(proposalsAnswer([]));
-      f.following.resolve(false);
     });
 
     it('propagates a failed capacity detail read', async () => {
       const f = fixture();
       const result = f.run();
       f.answerIndependent();
-      f.following.resolve(false);
       f.proposals.resolve(proposalsAnswer([summary('p1')]));
       await settle();
       const failure = new Error('detail unavailable');
       f.details.get('p1')!.reject(failure);
-      await expect(result).rejects.toBe(failure);
-    });
-
-    it('propagates a failed following read', async () => {
-      const f = fixture();
-      const result = f.run();
-      f.answerIndependent();
-      f.proposals.resolve(proposalsAnswer([]));
-      const failure = new Error('follow read unavailable');
-      f.following.reject(failure);
       await expect(result).rejects.toBe(failure);
     });
   });

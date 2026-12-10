@@ -711,7 +711,6 @@ export interface AppDatabase extends TaskPublicationStore {
   projectCampaignContents: ProjectCampaignContentRecord[];
   projectMembers: ProjectMember[];
   projectInvites: StoredProjectInvite[];
-  projectFollows: Array<{ projectId: string; userId: string }>;
   channels: Channel[];
   messages: Message[];
   messageMentions: import('./message-mentions.js').SavedMessageMentions[];
@@ -1008,7 +1007,6 @@ export function emptyDatabase(): AppDatabase {
     projectCampaignContents: [],
     projectMembers: [],
     projectInvites: [],
-    projectFollows: [],
     channels: [],
     messages: [],
     messageMentions: [],

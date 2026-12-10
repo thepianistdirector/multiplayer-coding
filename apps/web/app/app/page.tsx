@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { AppNavLinks } from '../../components/tanduna/AppNav';
-import { FollowedProjects } from '../../components/tanduna/FollowedProjects';
 import { Empty } from '../../components/tanduna/Empty';
 import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
 import { Icon } from '../../components/tanduna/Icon';
@@ -9,7 +8,6 @@ import { ProjectListItem } from '../../components/tanduna/ProjectListItem';
 import { formatDate, isPublicProject } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
-import { loadFollowedProjectPublications } from '../../lib/followed-project-publications';
 import { listActorProjects } from '../../lib/scoped';
 
 export default async function AppHome() {
@@ -22,7 +20,7 @@ export default async function AppHome() {
           <div className="max-w-lg">
             <h1 className="td-title !text-[24px] !leading-[30px]">Sign in to see your home</h1>
             <p className="td-sub">
-              Your projects, followed projects and inbox are here. Public projects can be read without an account.
+              Your projects and inbox are here. Public projects can be read without an account.
             </p>
             <div className="td-form-actions mt-5">
               <Link href="/auth/sign-in" className="td-btn td-btn-primary">
@@ -38,12 +36,10 @@ export default async function AppHome() {
     );
   }
 
-  const [projects, inbox, followedProjects] = await Promise.all([
+  const [projects, inbox] = await Promise.all([
     listActorProjects(app, user.id),
     app.inbox(user.id),
-    app.listFollowedPublicProjects(user.id),
   ]);
-  const followedPublications = await loadFollowedProjectPublications(app, followedProjects, user.id);
   const activeInbox = inbox.filter((item) => item.archivedAt == null);
   const unread = activeInbox.filter((item) => !item.read).length;
   const recent = [...activeInbox].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
@@ -115,8 +111,6 @@ export default async function AppHome() {
             </ul>
           </Group>
         ) : null}
-
-        <FollowedProjects projects={followedProjects} publications={followedPublications} />
 
         <Group
           id="inbox-title"
