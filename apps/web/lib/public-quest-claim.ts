@@ -1,6 +1,7 @@
-import { capabilitiesForProjectRole, type ProjectRole } from '@multiplayer/domain';
+import { capabilitiesForProjectRole, CLAIM_LASTS_MS, type ProjectRole } from '@multiplayer/domain';
 import type { AppContract, TaskSummary } from '@multiplayer/server';
 import type { PublicQuestClaimState } from '../components/tanduna/PublicQuestClaim';
+import { formatMoment } from '../components/tanduna/labels';
 import { authReturnEntry } from './auth-return';
 import { prerequisiteClosed, type TaskPrerequisite } from './task-prerequisites';
 
@@ -45,6 +46,12 @@ export async function publicClaimState({
       name: claim.displayName && claim.displayName !== claim.userId ? claim.displayName : 'A contributor',
       mine,
       since: new Date(claim.claimedAt).toISOString().slice(0, 10),
+      // Only a plain claim runs out; work underway or in review keeps it.
+      ends: task.status !== 'CLAIMED'
+        ? null
+        : Date.now() < claim.claimedAt + CLAIM_LASTS_MS
+          ? `Ends ${formatMoment(claim.claimedAt + CLAIM_LASTS_MS)} unless a pull request is open`
+          : 'Past 48 hours: only an open or merged pull request keeps it',
       note: claim.note ?? null,
       needsGitHub: mine && working && viewerId !== null && (await app.getSourceControlIdentity(viewerId)) === null,
       justClaimed: mine && justClaimed,

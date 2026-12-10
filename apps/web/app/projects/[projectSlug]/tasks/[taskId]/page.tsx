@@ -9,12 +9,14 @@ import { rerunGauntletAction, saveGauntletRulesAction } from './gauntlet-actions
 import { PublicQuestClaim } from '../../../../../components/tanduna/PublicQuestClaim';
 import { publicClaimState } from '../../../../../lib/public-quest-claim';
 import { publicClaimAction, publicReleaseAction } from './claim-action';
+import { QuestControls, QuestNotice, QuestPublishForm } from '../../../../../components/tanduna/QuestControls';
+import { questControls } from '../../../../../lib/quest-controls';
+import { markDoneAction, modelRequirementAction, publishAction, releaseAction } from '../../../../p/[projectSlug]/tasks/[taskId]/actions';
 
 /**
- * Public task detail: /projects/:projectSlug/tasks/:taskId. Reads the saved project
- * and full task through the scoped contract with the current viewer, so private,
- * forbidden and missing tasks collapse to the ordinary 404. The workspace execution
- * surface at /p/:projectSlug/tasks/:taskId is separate and unchanged.
+ * The quest page: /projects/:projectSlug/tasks/:taskId, for visitors, contributors and
+ * maintainers alike. Reads the saved project and full task through the scoped contract with
+ * the current viewer, so private, forbidden and missing tasks collapse to the ordinary 404.
  */
 export default async function PublicTaskPage({
   params,
@@ -30,7 +32,7 @@ export default async function PublicTaskPage({
   const { project, task } = await loadOrNotFound(() =>
     app.getScopedTask(projectSlug, taskId, user?.id ?? null),
   );
-  const { task: summary } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, user?.id ?? null));
+  const { task: summary, pledges } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, user?.id ?? null));
   const prerequisites = await loadTaskPrerequisites(app, project.slug, summary.publication?.dependsOnTaskIds ?? [], user?.id ?? null);
   const gauntlet = await loadOrNotFound(() => app.getQuestGauntlet(project.slug, task.id, user?.id ?? null));
   // An unreadable connection only means the page cannot name the repository.
@@ -47,6 +49,7 @@ export default async function PublicTaskPage({
     questPath: `/projects/${project.slug}/tasks/${task.id}`,
     justClaimed: query.claim === 'claimed',
   });
+  const controls = await questControls({ app, project, task, publication: summary.publication ?? null, pledgeCount: pledges.length, viewerId: user?.id ?? null });
   return (
     <SiteFrame viewer={viewer}>
       <PublicTaskBrief
@@ -57,6 +60,23 @@ export default async function PublicTaskPage({
         size={{ sizeClass: gauntlet.settings.maxChangedLines === null ? gauntlet.settings.sizeClass : null, budget: gauntlet.budget }}
         pulls={gauntlet.pulls}
         repository={connection && task.fields.repositoryId === connection.id ? { fullName: connection.fullName, htmlUrl: connection.htmlUrl } : null}
+        mergedHref={connection && task.completion ? `${connection.htmlUrl}/pull/${task.completion.pullNumber}` : null}
+        notice={<QuestNotice notice={query.notice} />}
+        publish={controls?.publish ? <QuestPublishForm slug={project.slug} taskId={task.id} action={publishAction} /> : null}
+        controls={
+          controls ? (
+            <QuestControls
+              controls={controls}
+              slug={project.slug}
+              taskId={task.id}
+              requirement={task.modelRequirement ?? null}
+              hasPlanningRequirements={Boolean(task.planningRequirements)}
+              markDoneAction={markDoneAction}
+              releaseAction={releaseAction}
+              modelAction={modelRequirementAction}
+            />
+          ) : null
+        }
         claim={
           claimState ? (
             <PublicQuestClaim

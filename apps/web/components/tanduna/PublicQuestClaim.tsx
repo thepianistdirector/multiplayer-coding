@@ -8,7 +8,7 @@ import { SubmitButton } from './SubmitButton';
 
 /** What the public quest page can say about its claim, decided on the server from saved state. */
 export type PublicQuestClaimState =
-  | { kind: 'claimed'; name: string; mine: boolean; since: string; note: string | null; needsGitHub: boolean; justClaimed: boolean; canRelease: boolean }
+  | { kind: 'claimed'; name: string; mine: boolean; since: string; ends?: string | null; note: string | null; needsGitHub: boolean; justClaimed: boolean; canRelease: boolean }
   | { kind: 'waiting' }
   | { kind: 'unavailable' }
   | { kind: 'sign-in'; href: string }
@@ -70,6 +70,7 @@ function ClaimBody({
           <p className="td-more !mt-0">
             <b>{state.mine ? 'You' : state.name}</b> · {state.note ?? `since ${state.since}`}
           </p>
+          {state.ends ? <p className="td-more text-[12px]">{state.ends}</p> : null}
           {state.needsGitHub ? (
             <p className="td-notice mt-3 text-sm" data-tone="warning">
               Link your GitHub account before you open the pull request: the Gauntlet bounces one whose author is not you.{' '}
