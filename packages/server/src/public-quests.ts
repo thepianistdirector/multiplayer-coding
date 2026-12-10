@@ -9,17 +9,15 @@ export interface PublicQuest {
   sizeClass: GauntletSizeClass | null;
 }
 
-/**
- * Upper bound on quests returned in one read. The board shows at most a few dozen and
- * filters in memory; the cap keeps one read bounded as projects grow.
- */
-export const PUBLIC_QUEST_LIMIT = 500;
-
 export interface PublicQuestQuery {
   /** Matched against the title, the goal and the project name; '' matches every quest. */
   q: string;
   /** Only quests a contributor can claim now. */
   available: boolean;
+  /** Only quests of projects in this category; '' or absent matches every one. */
+  category?: string;
+  /** Only quests whose saved Gauntlet size class is this one; '' or absent matches every one. */
+  size?: GauntletSizeClass | '';
   limit: number;
   offset: number;
 }
@@ -28,4 +26,10 @@ export interface PublicQuestPage {
   /** Every match, not only this page. */
   total: number;
   quests: PublicQuest[];
+}
+
+/** What the board shows around a page: every open quest, counted, and the categories they come from. */
+export interface PublicQuestFacets {
+  open: number;
+  categories: string[];
 }

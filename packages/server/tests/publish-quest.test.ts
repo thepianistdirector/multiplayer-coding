@@ -27,7 +27,7 @@ describe('publishing a quest in one step', () => {
   });
 
   const draft = () => app.createTask('usr_bob', projectId, fields);
-  const boardIds = async () => (await app.listPublicQuests()).map((quest) => quest.task.id);
+  const boardIds = async () => (await app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0 })).quests.map((quest) => quest.task.id);
 
   it('puts a draft on the public board with no poll, plan or review', async () => {
     const task = await draft();
@@ -35,7 +35,7 @@ describe('publishing a quest in one step', () => {
 
     await app.publishQuest('usr_bob', task.id);
 
-    const quest = (await app.listPublicQuests()).find((item) => item.task.id === task.id);
+    const quest = (await app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0 })).quests.find((item) => item.task.id === task.id);
     expect(quest?.task.publication).toMatchObject({ state: 'PUBLISHED', publicationId: null, dependsOnTaskIds: [] });
     const brief = await app.getTaskWorkBrief('neon-colony', task.id, null);
     expect(brief.markdown).not.toContain('Draft:');

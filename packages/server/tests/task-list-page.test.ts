@@ -1,7 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { ProjectTaskPage, TaskPageRequest } from '../src/task-list-page.js';
 import { encodeTaskCursor, normalizeTaskPage } from '../src/task-list-page.js';
-import { PUBLIC_QUEST_LIMIT } from '../src/public-quests.js';
 import { taskPageFields, taskPageFixture } from './helpers/task-page-fixture.js';
 
 describe('bounded task pagination', () => {
@@ -24,25 +23,27 @@ describe('bounded task pagination', () => {
     return pages;
   }
 
-  it('lists public quests exactly as the anonymous open pages show them, capped', async () => {
-    // The public board's single read must match what an anonymous visitor pages through:
-    // no drafts, no closed tasks, the same summaries, in the same order, at most the cap.
+  it('lists public quests exactly as the anonymous open pages show them', async () => {
+    // The public board must match what an anonymous visitor pages through: no drafts, no closed
+    // tasks, the same summaries.
     const anonymousOpen = (await traverse({ view: 'open', pageSize: 100 }, null)).flatMap((page) => page.tasks);
-    const quests = await fixture.app.listPublicQuests();
-    expect(anonymousOpen.length).toBeGreaterThan(PUBLIC_QUEST_LIMIT);
-    expect(quests).toHaveLength(PUBLIC_QUEST_LIMIT);
-    expect(quests.map((quest) => quest.task)).toEqual(anonymousOpen.slice(0, PUBLIC_QUEST_LIMIT));
+    const quests = [];
+    for (let offset = 0; offset < anonymousOpen.length; offset += 100) {
+      quests.push(...(await fixture.app.searchPublicQuests({ q: '', available: false, limit: 100, offset })).quests);
+    }
+    const byId = <T extends { id: string }>(tasks: T[]) => [...tasks].sort((a, b) => a.id.localeCompare(b.id));
+    expect(byId(quests.map((quest) => quest.task))).toEqual(byId(anonymousOpen));
     for (const quest of quests) {
       expect(quest.project).toEqual({ slug: fixture.project.slug, name: fixture.project.name, category: fixture.project.category });
     }
   });
 
-  it('searches every open public quest, past the cap of the single board read', async () => {
+  it('searches every open public quest, however far down the list', async () => {
     const anonymous = async (input: TaskPageRequest) => (await traverse({ ...input, pageSize: 100 }, null)).flatMap((page) => page.tasks);
     const search = (query: { q?: string; available?: boolean; offset?: number } = {}) =>
       fixture.app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0, ...query });
     const open = await anonymous({ view: 'open' });
-    expect(open.length).toBeGreaterThan(PUBLIC_QUEST_LIMIT);
+    expect(open.length).toBeGreaterThan(500);
 
     // Paging reaches every quest exactly once, the unclaimed ones first.
     const seen = [];
@@ -52,7 +53,7 @@ describe('bounded task pagination', () => {
     expect(claimed).toEqual([...claimed].sort());
     expect((await search()).total).toBe(open.length);
 
-    // The filter applies before the bound: a quest the capped read never reaches is still found.
+    // The filter applies before the bound: the last quest of a long list is still found.
     const unreached = open.at(-1)!;
     expect((await search({ q: unreached.title.toUpperCase() })).quests.map((quest) => quest.task.id)).toEqual([unreached.id]);
     // "Available" means what it means on a project's own list.

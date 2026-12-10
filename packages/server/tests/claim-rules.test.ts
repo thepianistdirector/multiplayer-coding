@@ -83,7 +83,7 @@ describe('claiming a quest', () => {
     vi.setSystemTime(START + 49 * HOUR);
     await expect(app.releaseExpiredClaims()).resolves.toBe(1);
     expect(await holder(task.id)).toBeNull();
-    expect((await app.listPublicQuests()).find((item) => item.task.id === task.id)?.task.status).toBe('READY');
+    expect((await app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0 })).quests.find((item) => item.task.id === task.id)?.task.status).toBe('READY');
   });
 
   it('lets someone else take an expired claim without waiting for the sweep', async () => {
@@ -102,7 +102,7 @@ describe('claiming a quest', () => {
     await expect(app.markQuestDone('usr_alice', task.id, 12)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     await expect(app.markQuestDone('usr_bob', task.id, 12)).resolves.toMatchObject({ status: 'DONE', claim: null });
 
-    expect((await app.listPublicQuests()).map((item) => item.task.id)).not.toContain(task.id);
+    expect((await app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0 })).quests.map((item) => item.task.id)).not.toContain(task.id);
     // Asking again changes nothing.
     await expect(app.markQuestDone('usr_bob', task.id, 12)).resolves.toMatchObject({ status: 'DONE' });
   });

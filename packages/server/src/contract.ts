@@ -13,7 +13,7 @@ import type { UpdateProjectCampaignContentInput } from './project-campaign-write
 import type { UpdateProjectIdentityInput } from './project-identity.js';
 import type { UpdateProjectCategoryInput } from './project-category.js';
 import type { TaskPageRequest, ProjectTaskPage } from './task-list-page.js';
-import type { PublicQuest, PublicQuestPage, PublicQuestQuery } from './public-quests.js';
+import type { PublicQuestFacets, PublicQuestPage, PublicQuestQuery } from './public-quests.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import type { GitHubConnectionCompletion } from './source-control.js';
 import type { CloseQuestInput, SupersedeLegacyTaskInput } from './task-supersession.js';
@@ -381,12 +381,13 @@ export interface AppContract {
   updateProjectRoadmap(actorId: string, projectSlug: string, input: UpdateProjectRoadmapInput): Promise<ProjectRoadmapView>;
   listProjectTaskPage(projectSlug: string, viewerId: string | null, input?: TaskPageRequest): Promise<ProjectTaskPage>;
   /**
-   * Open tasks of every public project, read as an anonymous visitor (drafts and private
-   * projects never appear), at most PUBLIC_QUEST_LIMIT, ordered by project name then creation.
+   * Open tasks of every public project, read as an anonymous visitor (drafts and private projects
+   * never appear), filtered before they are paged so none is out of reach. Unclaimed ones first,
+   * taking one per project in turn.
    */
-  listPublicQuests(): Promise<PublicQuest[]>;
-  /** The same quests, filtered before they are paged so none is out of reach; unclaimed ones first. */
   searchPublicQuests(query: PublicQuestQuery): Promise<PublicQuestPage>;
+  /** How many open public quests there are, and the categories they come from. */
+  getPublicQuestFacets(): Promise<PublicQuestFacets>;
   listProjectTasks(projectSlug: string, viewerId: string | null): Promise<ProjectTaskListView>;
   getScopedTaskView(
     projectSlug: string,
