@@ -125,14 +125,6 @@
   box-shadow: var(--ticket-shadow);
 }
 
-.snapshotLabel {
-  color: var(--accent-primary);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 /*
  * The Contributors / Open decisions / Releases list is a direct child of the
  * snapshot. Direct-child selectors keep these rules off the nested progress

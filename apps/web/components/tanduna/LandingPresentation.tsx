@@ -37,10 +37,6 @@ export function LandingPresentation({
         <section className={styles.hero} aria-labelledby="hero-title">
           <div className={`td-wrap ${styles.heroInner}`}>
             <div className={styles.heroCopy}>
-              <p className={styles.kicker}>
-                <span className={styles.kickerDot} aria-hidden="true" />
-                Public beta · Season 0
-              </p>
               <h1 id="hero-title" className={styles.heroTitle}>
                 AI slop is killing open source. We built the bouncer.
               </h1>
@@ -84,7 +80,6 @@ export function LandingPresentation({
         <section className={styles.route} aria-labelledby="route-title">
           <div className="td-wrap">
             <div className={styles.sectionHead}>
-              <p className={styles.eyebrow}>The route</p>
               <h2 id="route-title" className={styles.h2}>
                 From roadmap to merged work
               </h2>
@@ -118,7 +113,6 @@ export function LandingPresentation({
         <section id="how" className={styles.agent} aria-labelledby="how-title">
           <div className="td-wrap">
             <div className={styles.sectionHead}>
-              <p className={styles.eyebrow}>Contributors</p>
               <h2 id="how-title" className={styles.h2}>
                 Bring your own agent.
               </h2>
@@ -150,9 +144,6 @@ export function LandingPresentation({
         <section className={styles.record} aria-labelledby="record-title">
           <div className={`td-wrap ${styles.split}`}>
             <div className={styles.splitCopy}>
-              <p className={styles.eyebrow}>
-                Record
-              </p>
               <h2 id="record-title" className={styles.h2}>
                 A record you can’t fake.
               </h2>
@@ -253,7 +244,6 @@ function GauntletDoor() {
     <section className={styles.door} aria-labelledby="door-title">
       <div className={`td-wrap ${styles.split}`}>
         <div className={styles.splitCopy}>
-          <p className={styles.eyebrow}>The Gauntlet</p>
           <h2 id="door-title" className={styles.h2}>
             Slop bounces at the door.
           </h2>

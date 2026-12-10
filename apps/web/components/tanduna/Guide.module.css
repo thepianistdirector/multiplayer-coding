@@ -146,16 +146,6 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.kicker {
-  margin: 0 0 14px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent-primary);
-}
-
 .title {
   margin: 0;
   font-size: clamp(32px, 4.2vw, 54px);

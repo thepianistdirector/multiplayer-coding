@@ -49,18 +49,6 @@
   line-height: 1.15;
   letter-spacing: -0.012em;
 }
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--cobalt);
-}
 .sectionHead {
   display: grid;
   gap: 14px;
@@ -209,28 +197,6 @@
 .heroCopy {
   display: grid;
   gap: 22px;
-}
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  justify-self: start;
-  margin: 0;
-  padding: 6px 12px;
-  border: 1.5px solid rgba(255, 255, 255, 0.55);
-  border-radius: 999px;
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-.kickerDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--highlight);
-  box-shadow: 0 0 0 3px rgba(255, 225, 74, 0.25);
 }
 .heroTitle {
   margin: 0;
