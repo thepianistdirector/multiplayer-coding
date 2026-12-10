@@ -81,7 +81,7 @@ describe('sign-in return to a public quest', () => {
   it('accepts exactly a public quest path', () => {
     expect(authReturnPath(QUEST)).toBe(QUEST);
     expect(authReturnEntry('/auth/sign-in', QUEST)).toBe(`/auth/sign-in?next=${encodeURIComponent(QUEST)}`);
-    for (const bad of [`${QUEST}/brief`, `${QUEST}?x=1`, '/projects/demo/quests/', '//evil.test/projects/a/tasks/b']) {
+    for (const bad of [`${QUEST}/brief`, `${QUEST}?x=1`, '/projects/demo/quests/', '/projects/demo/quests/new', '/projects/demo/tasks/new', '//evil.test/projects/a/tasks/b']) {
       expect(authReturnPath(bad), bad).toBeNull();
     }
   });
