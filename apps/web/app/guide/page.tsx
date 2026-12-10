@@ -7,7 +7,7 @@ import { currentActor } from '../../lib/actor';
 export const metadata: Metadata = {
   title: 'Guide · Tanduna',
   description:
-    'How Tanduna works: support an open-source project, start one, work with your own coding agent, how voting works, and connecting through MCP.',
+    'How Tanduna works: support an open-source project, start one, work with your own coding agent, and connect through MCP.',
 };
 
 export default async function GuidePage() {

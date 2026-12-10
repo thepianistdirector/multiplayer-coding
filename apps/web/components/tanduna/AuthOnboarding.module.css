@@ -131,16 +131,6 @@
   letter-spacing: -0.01em;
 }
 
-.statusGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px 48px;
-}
-
-.statusHead {
-  margin: 0 0 10px;
-}
-
 .statusList {
   display: grid;
   gap: 6px;
@@ -192,10 +182,6 @@
 @media (max-width: 650px) {
   .page {
     padding: 24px 16px 64px;
-  }
-
-  .statusGrid {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .foot > * {

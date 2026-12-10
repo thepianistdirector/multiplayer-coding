@@ -81,6 +81,11 @@ describe('public task brief roadmap navigation',()=>{
     for(const text of ['Claim this quest','Reviewing this plan','Revision 3','<dt>Roadmap position</dt><dd>2</dd>','1. First wave','task-0','fixture-model','Frozen model note','repo-saved','base-commit','src/help','src/billing','pnpm test:help','Reviewed','Open in the workspace'])expect(html).toContain(text);
   });
 
+  it('renders the saved model and effort with an accessible instruction disclosure',()=>{
+    const html=render({...backlog,modelRequirement:{allowed:[{provider:'anthropic',model:'claude-fable-5-1',minEffort:'medium'}],note:'Use the saved brief'}} as SavedTask);
+    for(const text of ['Claude Fable 5.1','effort medium or higher','Use the saved brief','<summary>About model instructions</summary>','does not yet verify which model ran'])expect(html).toContain(text);
+  });
+
   it('keeps the same single Roadmap link for an active claimed task and a historically published superseded task',()=>{
     const claimed=render(active,bound);
     expect(roadmapAnchors(claimed)).toHaveLength(1);
@@ -90,7 +95,7 @@ describe('public task brief roadmap navigation',()=>{
     expect(roadmapAnchors(old)).toHaveLength(1);
     expectExistingActions(old,superseded);
     // Supersession wording and the replacement-plan link stay as before; the roadmap link promises no older plan.
-    for(const text of ['Superseded. Unavailable to claim.','Preserved quest','Replacement plan','/p/project/proposals/poll-9','Plan replaced by vote.'])expect(old).toContain(text);
+    for(const text of ['Superseded. Unavailable to claim.','Preserved quest','Replacement plan','/projects/project/roadmap?plans=1','Plan replaced by vote.'])expect(old).toContain(text);
     expect(old).not.toContain('Claim this quest');
   });
 

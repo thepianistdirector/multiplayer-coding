@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { Icon } from './Icon';
-import { Tag } from './Tag';
 import { plural } from './labels';
 import styles from './AuthOnboarding.module.css';
 
@@ -36,7 +35,7 @@ export function AuthOnboarding({
             <Icon name="compass" />
           </div>
           <h2 className={styles.pathTitle}>Support a project</h2>
-          <p className={styles.pathText}>Read a project’s plan, join for free and vote.</p>
+          <p className={styles.pathText}>Read a project’s roadmap and join for free.</p>
           <Link href="/explore" className="td-btn td-btn-primary">
             Explore projects
             <Icon name="arrow-right" size={14} />
@@ -64,7 +63,7 @@ export function AuthOnboarding({
             <Icon name="compose" />
           </div>
           <h2 className={styles.pathTitle}>Start a project</h2>
-          <p className={styles.pathText}>Write the story, open the first decisions as polls, publish the plan.</p>
+          <p className={styles.pathText}>Write the story, connect the repository, post the first quest.</p>
           <Link href="/app/projects/new" className="td-btn">
             New project
             <Icon name="arrow-right" size={14} />
@@ -77,31 +76,16 @@ export function AuthOnboarding({
 
       <section className={styles.status} aria-labelledby="status-title">
         <h2 id="status-title" className={styles.statusTitle}>
-          Today and soon
+          Ready today
         </h2>
-        <div className={styles.statusGrid}>
-          <div>
-            <p className={styles.statusHead}>
-              <Tag tone="success">Ready now</Tag>
-            </p>
-            <ul className={styles.statusList}>
-              <li>Read, join and vote.</li>
-              <li>Download quest briefs for your agent.</li>
-              <li>Start a project and publish its plan.</li>
-              <li>
-                Connect Codex or Claude Code through MCP (beta). <Link href="/guide/connect-through-mcp">Setup</Link>.
-              </li>
-            </ul>
-          </div>
-          <div>
-            <p className={styles.statusHead}>
-              <Tag tone="info">Soon</Tag>
-            </p>
-            <ul className={styles.statusList}>
-              <li>Voting weight for accepted work</li>
-            </ul>
-          </div>
-        </div>
+        <ul className={styles.statusList}>
+          <li>Read and join projects.</li>
+          <li>Download quest briefs for your agent.</li>
+          <li>Start a project and post its quests.</li>
+          <li>
+            Connect Codex or Claude Code through MCP (beta). <Link href="/guide/connect-through-mcp">Setup</Link>.
+          </li>
+        </ul>
       </section>
 
       <div className={styles.foot}>

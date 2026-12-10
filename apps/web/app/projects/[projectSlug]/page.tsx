@@ -39,12 +39,11 @@ export default async function PublicProjectPage({
   // Only after the overview has authorized the viewer. The saved campaign story
   // sections come from the existing scoped content read, with the same viewer and
   // not-found handling. The optional cover stays unrendered here. The independent
-  // reads start together; the capacity preview follows the proposal list.
-  const { members, proposals, storySections, links, repository, images, capacityProposal, projectProgress } =
+  // reads start together.
+  const { members, storySections, links, repository, images, projectProgress } =
     await loadProjectPresentationReads({
       app,
       projectSlug,
-      project,
       viewerId,
       guard: (fn) => loadOrNotFound(fn),
     });
@@ -58,9 +57,9 @@ export default async function PublicProjectPage({
       publishedProgress: projectProgressDisplay(projectProgress),
       images,
       repository: repository ? { htmlUrl: repository.htmlUrl, fullName: repository.fullName, licenseSpdx: repository.licenseSpdx } : null,
-      project, tasks, proposals, members, storySections, relatedLinks: links, capacityProposal,
+      project, tasks, members, storySections, relatedLinks: links,
       membershipLabel: membership ? (membership.role === 'MEMBER' ? 'Member' : `Member · ${roleLabel(membership.role)}`) : null,
-      joinHint: membership ? null : user ? 'Joining is free and gives you a vote.' : null,
+      joinHint: membership ? null : user ? 'Joining is free.' : null,
     }}
   />;
 }

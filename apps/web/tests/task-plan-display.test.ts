@@ -4,7 +4,6 @@ import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence, TaskPublication } from '@multiplayer/server';
 import { taskPlanDisplay, taskPlanDisplayReview, type TaskPlanDisplay } from '../lib/task-plan-display';
-import { TaskPublicationPlan } from '../components/tanduna/TaskPublicationPlan';
 import { modelName } from '../components/tanduna/TaskModel';
 import { TaskPublicationPlanView } from '../components/tanduna/TaskPublicationPlanView';
 
@@ -311,28 +310,18 @@ function displayedValues(item: TaskPublication): string[] {
   return values;
 }
 
-function wrapperElement(item: TaskPublication, projectSlug: string) {
-  // Calling the server component directly yields the element it returns: the client view with its actual props.
-  return TaskPublicationPlan({ publication: item, optionLabel: 'Option label', projectSlug });
-}
-
-function wrapperProps(item: TaskPublication, projectSlug: string): { plan: TaskPlanDisplay; optionLabel: string; projectSlug?: string } {
-  const element = wrapperElement(item, projectSlug);
-  assert.equal(element.type, TaskPublicationPlanView, 'the server wrapper must render the client view');
-  const props: unknown = element.props;
-  assert.ok(props !== null && typeof props === 'object', 'client props must be an object');
-  assert.deepEqual(Object.keys(props as object).sort(), ['optionLabel', 'plan', 'projectSlug']);
-  return props as { plan: TaskPlanDisplay; optionLabel: string; projectSlug?: string };
-}
-
-function ssrWrapper(item: TaskPublication, projectSlug?: string): string {
-  const props = { publication: item, optionLabel: 'Option label', ...(projectSlug === undefined ? {} : { projectSlug }) };
-  return renderToStaticMarkup(createElement(TaskPublicationPlan, props));
+/** What a page hands the client view: the projection and nothing else from the backend record. */
+function viewProps(item: TaskPublication, projectSlug: string) {
+  return { plan: taskPlanDisplay(item), optionLabel: 'Option label', projectSlug };
 }
 
 function ssrView(plan: TaskPlanDisplay, projectSlug?: string): string {
   const props = { plan, optionLabel: 'Option label', ...(projectSlug === undefined ? {} : { projectSlug }) };
   return renderToStaticMarkup(createElement(TaskPublicationPlanView, props));
+}
+
+function ssr(item: TaskPublication, projectSlug?: string): string {
+  return ssrView(taskPlanDisplay(item), projectSlug);
 }
 
 function assertNoSentinel(serialized: string, where: string) {
@@ -353,12 +342,9 @@ test('the fixtures really carry every sentinel before projection', () => {
   assert.ok(JSON.stringify(v1).includes(`${UNUSED}RESPONSE_ID`), 'responses evidence sentinel present');
 });
 
-test('server wrapper hands the client view only the display projection', () => {
+test('the projection carries no unused backend field and is plain data', () => {
   for (const fixture of fixtures) {
-    const props = wrapperProps(fixture.publication, fixture.projectSlug);
-    assert.equal(props.optionLabel, 'Option label');
-    assert.equal(props.projectSlug, fixture.projectSlug);
-    assert.deepEqual(props.plan, taskPlanDisplay(fixture.publication), `${fixture.name}: wrapper props equal the pure projection`);
+    const props = viewProps(fixture.publication, fixture.projectSlug);
     assertNoSentinel(JSON.stringify(props), `${fixture.name}: client props`);
     // Flight can only carry plain data; the projection must survive a JSON round trip unchanged.
     assert.deepEqual(JSON.parse(JSON.stringify(props.plan)), props.plan, `${fixture.name}: props are plain serializable data`);
@@ -418,9 +404,9 @@ test('version 3 planning requirements and source evidence keep their exact value
 
 test('every displayed value survives into client props and SSR HTML while sentinels do not', () => {
   for (const fixture of fixtures) {
-    const props = wrapperProps(fixture.publication, fixture.projectSlug);
+    const props = viewProps(fixture.publication, fixture.projectSlug);
     const serialized = JSON.stringify(props);
-    const html = ssrWrapper(fixture.publication, fixture.projectSlug);
+    const html = ssr(fixture.publication, fixture.projectSlug);
     assertNoSentinel(html, `${fixture.name}: SSR HTML`);
     for (const value of displayedValues(fixture.publication)) {
       assert.ok(serialized.includes(JSON.stringify(value).slice(1, -1)), `${fixture.name}: client props lost "${value}"`);
@@ -431,13 +417,13 @@ test('every displayed value survives into client props and SSR HTML while sentin
     }
   }
   // Fields rendered through a transform keep their meaning.
-  const html3 = ssrWrapper(v3, 'demo');
+  const html3 = ssr(v3, 'demo');
   assert.ok(html3.includes('pull request'), 'expected artifact prints with the underscore replaced');
   assert.ok(html3.includes('Revision 3.'), 'task revision prints');
   assert.ok(html3.includes('Depends on: Planned first task.'), 'dependencies print by title');
   assert.ok(html3.includes('Planning requirements'), 'version 3 planning section prints');
   assert.ok(html3.includes('This matches the saved baseline.'), 'matching source observation prints');
-  const html1 = ssrWrapper(v1, 'demo');
+  const html1 = ssr(v1, 'demo');
   assert.ok(html1.includes('Required change · Legacy second task: Add a checkable acceptance criterion.'), 'blocking finding prints with its task title');
   assert.ok(html1.includes('Suggestion: Consider naming the release branch.'), 'advisory finding without a task prints');
   assert.ok(html1.includes('Review summary: Correct the listed task before resubmitting.'), 'review summary prints');
@@ -445,23 +431,22 @@ test('every displayed value survives into client props and SSR HTML while sentin
   assert.ok(html1.includes('No model instructions saved.'), 'null model requirement prints its placeholder');
 });
 
-test('wrapper SSR equals the client view rendered from the projection, before and after a JSON round trip', () => {
+test('the view renders the same HTML after a JSON round trip', () => {
   for (const fixture of fixtures) {
     const plan = taskPlanDisplay(fixture.publication);
-    const fromWrapper = ssrWrapper(fixture.publication, fixture.projectSlug);
-    assert.equal(fromWrapper, ssrView(plan, fixture.projectSlug), `${fixture.name}: wrapper and view HTML differ`);
-    assert.equal(fromWrapper, ssrView(JSON.parse(JSON.stringify(plan)) as TaskPlanDisplay, fixture.projectSlug), `${fixture.name}: HTML differs after serialization`);
-    assert.ok(fromWrapper.startsWith('<section class="td-group min-w-0 space-y-4 break-words" aria-labelledby="'), `${fixture.name}: section root and labelling preserved`);
+    const html = ssrView(plan, fixture.projectSlug);
+    assert.equal(html, ssrView(JSON.parse(JSON.stringify(plan)) as TaskPlanDisplay, fixture.projectSlug), `${fixture.name}: HTML differs after serialization`);
+    assert.ok(html.startsWith('<section class="td-group min-w-0 space-y-4 break-words" aria-labelledby="'), `${fixture.name}: section root and labelling preserved`);
   }
 });
 
 test('wave ordering, legacy grouping and published links are preserved', () => {
-  const html1 = ssrWrapper(v1, 'demo');
+  const html1 = ssr(v1, 'demo');
   assert.ok(html1.includes('Unassigned — no wave was recorded.'), 'version 1 shows the legacy group label');
   assert.ok(html1.indexOf('1. Legacy first task') < html1.indexOf('2. Legacy second task'), 'version 1 keeps roadmap order');
   assert.ok(html1.includes('href="/projects/demo/tasks/legacy-task-1"'), 'published version 1 links task briefs');
 
-  const html2 = ssrWrapper(v2, 'demo');
+  const html2 = ssr(v2, 'demo');
   const wave1 = html2.indexOf('Wave 1: Foundations');
   const wave2 = html2.indexOf('Wave 2: Follow through');
   const unassigned = html2.indexOf('>Unassigned<');
@@ -469,11 +454,11 @@ test('wave ordering, legacy grouping and published links are preserved', () => {
   assert.ok(html2.indexOf('1. Wave one task') < html2.indexOf('2. Wave two task') && html2.indexOf('2. Wave two task') < html2.indexOf('3. Unassigned wave task'), 'version 2 keeps roadmap numbering');
   assert.ok(!html2.includes('/projects/demo/tasks/'), 'a reviewed but unpublished plan never links task briefs');
 
-  const html3 = ssrWrapper(v3, 'demo');
+  const html3 = ssr(v3, 'demo');
   assert.ok(html3.indexOf('Wave 1: Planning wave') < html3.indexOf('Wave 2: Delivery wave'), 'version 3 prints waves in order');
   assert.ok(!html3.includes('>Unassigned<'), 'version 3 omits an empty unassigned group');
   assert.ok(html3.includes('href="/projects/demo/tasks/planned-task-2"'), 'published version 3 links task briefs');
-  assert.ok(!ssrWrapper(v3).includes('/projects/'), 'no project slug means no task links');
+  assert.ok(!ssr(v3).includes('/projects/'), 'no project slug means no task links');
 });
 
 test('reviews without an outcome carry only their status', () => {
@@ -482,10 +467,10 @@ test('reviews without an outcome carry only their status', () => {
   assert.deepEqual(taskPlanDisplayReview({ ...binding, status: 'RUNNING', startedAt: UNUSED_NUMBER }), { status: 'RUNNING' });
   assert.deepEqual(taskPlanDisplayReview({ ...binding, status: 'FAILED', reason: 'timeout', httpStatus: 504 }), { status: 'FAILED' });
   const failed: TaskPublication = { ...v2, review: { ...binding, status: 'FAILED', reason: 'provider' } };
-  const html = ssrWrapper(failed, 'demo');
+  const html = ssr(failed, 'demo');
   assert.ok(!html.includes('Review summary:'), 'no review text prints for a failed review');
   assert.ok(html.includes('Wave one task'), 'the plan still prints without a review outcome');
-  assertNoSentinel(JSON.stringify(wrapperProps(failed, 'demo')), 'failed review client props');
+  assertNoSentinel(JSON.stringify(viewProps(failed, 'demo')), 'failed review client props');
 });
 
 test('projection copies rather than aliases backend arrays', () => {

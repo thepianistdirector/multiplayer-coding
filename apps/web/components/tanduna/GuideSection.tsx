@@ -9,7 +9,6 @@ import {
 } from './GuideContent';
 import { GuideMcpSetup } from './GuideMcpSetup';
 import { AgentSetupButton } from './AgentSetupButton';
-import { GuideVotingExample } from './GuideVotingExample';
 import { Icon } from './Icon';
 import { Tag } from './Tag';
 import styles from './Guide.module.css';
@@ -99,7 +98,6 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
         </ol>
       </section>
 
-      {section.extra === 'voting-example' ? <GuideVotingExample /> : null}
       {section.extra === 'mcp-setup' ? <GuideMcpSetup /> : null}
       {section.extra === 'creator-plans' ? <CreatorPlans /> : null}
       {section.extra === 'prepared-projects' ? <PreparedProjects /> : null}
@@ -199,7 +197,7 @@ function CreatorPlans() {
       </div>
       <p className={styles.sectionLede}>
         During beta, everyone may create unlimited public and private projects for free. Public projects created
-        during beta stay free after it. Reading, joining and voting are free. Nothing is charged
+        during beta stay free after it. Reading and joining are free. Nothing is charged
         during beta.
       </p>
       <table className={styles.table}>

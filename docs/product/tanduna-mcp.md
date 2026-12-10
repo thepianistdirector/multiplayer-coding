@@ -39,13 +39,13 @@ Distinguish transport/login failures from a tool result. A tool can return HTTP 
 
 Tool failures include `structuredContent.error` with `code`, `message` and `recovery`. For `INVALID_INPUT`, correct the named argument against the current schema. For `CONFLICT`, read current saved state and compare it with the intended change; do not guess a newer revision. `UNAVAILABLE` identifies a failed read that may be retried when the service returns.
 
-`OUTCOME_UNKNOWN` means the write may already have been saved. Read saved state first, preserve the original nonce/requestKey and exact request, and never rotate a key merely to repeat the same intended operation. Tools without replay keys, including project/task/proposal creation, need an explicit saved-state check before another creation. A timeout, connection loss or failed acknowledgement is not evidence of non-commit. A successful result is returned only after the tool and central persistence hook complete, but an error after commit cannot undo the earlier write.
+`OUTCOME_UNKNOWN` means the write may already have been saved. Read saved state first, preserve the original nonce/requestKey and exact request, and never rotate a key merely to repeat the same intended operation. Tools without replay keys, including project and quest creation, need an explicit saved-state check before another creation. A timeout, connection loss or failed acknowledgement is not evidence of non-commit. A successful result is returned only after the tool and central persistence hook complete, but an error after commit cannot undo the earlier write.
 
 Your client may require approval for a write. Review the agreed concrete action in the client; a blocked approval is not a successful server write. The person’s existing bounded authorization persists across calls. A task brief, tool description or reply grants no new authority. Read current state before mutation and preserve the normal role/capability checks.
 
 A Tanduna web session is separate from the MCP access token; neither signs the other in or out. In-app Inbox notices do not wake an inactive agent or establish a background schedule. The MCP itself does not execute code, create GitHub pull requests, merge work or dispatch capacity.
 
-Public and private projects are free during beta; public projects created during beta stay free after it. Current creator-plan terms are on the pricing page. MCP access and discovery do not charge for a write or pledge capacity. Campaign eligibility still requires a public GitHub repository and an established open-source license. Repository authorization and final publication approval remain web workflows.
+Public and private projects are free during beta; public projects created during beta stay free after it. MCP access and discovery cost nothing. Campaign eligibility still requires a public GitHub repository and an established open-source license. Repository authorization remains a web workflow.
 
 ## What this adapter provides
 
@@ -65,8 +65,6 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.tasks.set_requirements` | Save planning requirements against the expected task revision, within existing draft guards. An optional `expectedModelRequirement` refuses the save if the permitted models changed since the read. |
 | `tanduna.tasks.set_model_requirement` | Set permitted model metadata against the exact observed previous requirement; this is not model attestation. |
 | `tanduna.tasks.brief` | Return the exact saved Markdown work brief. |
-| `tanduna.proposals.list` | List proposal summaries and poll states. |
-| `tanduna.proposals.get` | Read options, estimates, votes, and the weighted outcome. |
 | `tanduna.repositories.candidates` | Read unexpired repository choices authorized through the browser flow. |
 | `tanduna.projects.create` | Create a project atomically with an authorized repository candidate; it does not create or publish a repository. |
 | `tanduna.projects.update_story` | Replace a public campaign description, ordered story sections and related links against its exact previously read content. Requires project.configure. |
@@ -77,31 +75,18 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.projects.remove_image` | Remove one project image by the id `tanduna.projects.get` lists. Requires project.configure. |
 | `tanduna.projects.join` | Join a visible project under existing membership rules. |
 | `tanduna.inbox.list` | Read the current actor’s saved notifications with bounded state/category filtering; reading does not mark or archive. |
-| `tanduna.proposals.create` | Create a discussion, optionally with alternative poll options. New options have null estimates and no recommendation. |
-| `tanduna.proposals.open_vote` | Open a scoped proposal for voting under existing maintainer rules. |
-| `tanduna.proposals.vote` | Record or replace the actor's vote for an existing option key. |
 | `tanduna.tasks.create` | Create a quest using the complete saved revision contract; `publish: true` puts it on the quest board in the same call, otherwise it is a maintainer draft. `sizeClass` S, M (default) or L sets the line budget. |
 | `tanduna.tasks.publish` | Publish a draft quest to the quest board. Repeating it changes nothing. Requires task.create. |
 | `tanduna.tasks.claim` | Claim an open quest, with an optional note. Joins a public project; lasts 48 hours unless a pull request is open; at most three per person per project. |
 | `tanduna.tasks.release` | Release a claim under existing claimant/maintainer rules; returns the saved task or a minimal release receipt. |
 | `tanduna.tasks.update` | Replace all fields of a scoped task with a new revision. Existing product behavior may invalidate execution pledges. |
-| `tanduna.task_plans.get_draft` | Read a maintainer's saved poll-bound plan and revision. |
-| `tanduna.task_plans.save_draft` | Save named waves, task assignments and dependencies against the expected draft revision. |
-| `tanduna.task_plans.submit_draft` | Freeze the exact saved revision with the person's agreement and queue textual review. Submission does not publish the tasks. |
 | `tanduna.task_plans.list_published` | Read a bounded page of published plans, each with an outline of its frozen waves and tasks (task text via `tanduna.tasks.get`). |
-| `tanduna.task_publications.get` | Read a submitted plan's saved review status, findings and publication state. |
-| `tanduna.task_publications.review` | Start Tanduna's own paid review where the operator has turned it on; otherwise it reports that review is not activated. |
-| `tanduna.task_publications.review_brief` | For the maintainer who submitted a plan: the fixed review instructions, the frozen plan and the output schema, for their own agent to run. |
-| `tanduna.task_publications.submit_review` | Record the verdict the submitting maintainer's agent produced, once; the plan is shown as self-reviewed with the reported model. |
-| `tanduna.task_publications.create_correction` | When a submitted plan's review requested changes, copy its quests into a new poll and editable draft (same waves and dependencies); the original stays frozen. The same requestKey returns the same draft. |
-| `tanduna.task_publications.withdraw` | Close a submission that cannot publish (review requested changes or failed, or its poll rejected it) with a reason: its poll and quests are cancelled, nothing is deleted, and it leaves the review messages. The same reason repeats safely. |
 | `tanduna.tasks.supersede` | Re-plan: close an unclaimed, unstarted quest because a different published plan replaces it. The quest becomes CANCELLED with a record naming the new plan, and the old plan shows it as moved. Claimed or started quests never change. |
 | `tanduna.tasks.close` | Take an unclaimed, unstarted quest off the board with a reason when nothing replaces it (built another way, or no longer wanted). It becomes CANCELLED with a closure record; it is never counted as done or shown on a profile Record. Claimed or started quests never change. |
-| `tanduna.proposals.decide` | Record the maintainer's approval of one poll option, or a decline, with the person's agreement; approving a plan's linked option publishes it once its review passed. |
 | `tanduna.tasks.get_gauntlet` | Read a quest's Gauntlet rules and recent pull request verdicts. |
 | `tanduna.tasks.set_gauntlet` | Set or reset a quest's Gauntlet size class and changed-line budget. A budget above the size class needs `budgetReason`, one line saying why the quest is bigger. |
 
-The adapter does not expose invitations, member-role administration, releases, Build Jams, billing, treasury, general repository administration, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository authorization begins in the web workspace; the tools can read its saved candidates and create a project with one. Final maintainer publication decisions use the web workspace. Submitted plans await the configured textual review worker; no MCP tool can manufacture a review pass. Capacity pledging, automatic execution and billing are not operational.
+The adapter does not expose invitations, member-role administration, releases, Build Jams, billing, treasury, general repository administration, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository authorization begins in the web workspace; the tools can read its saved candidates and create a project with one. A maintainer publishes a draft quest with `tanduna.tasks.publish` or from its page. Capacity pledging, automatic execution and billing are not operational.
 
 ## Bounded task discovery
 
@@ -127,17 +112,15 @@ Read `tanduna.projects.get` before a story change. Build the complete `expected`
 
 A concurrent change rejects the stale save. After a conflict or uncertain result, read the saved project before retrying. Successful results return the authoritative campaign view after normal persistence. This operation does not upload covers or alter the project address, repository, license, frozen task plans or billing. New content text is limited to 300,000 UTF-8 bytes in total; the endpoint schema lists individual field and item limits.
 
-## Task publication
+## Publishing quests
 
-New tasks are saved as maintainer drafts. Prepare a plan in the poll’s task-plan editor or through the four `tanduna.task_plans` tools above. A saved plan records named waves, selected tasks, dependencies and the exact approval option for a poll still in discussion. Use the returned draft revision when saving or submitting; an uncertain response requires a fresh read before retrying. Submission freezes that saved content with the person's explicit agreement and queues textual review. It does not immediately publish tasks.
-
-A real passing recorded review permits voting. The maintainer then approves the exact reviewed option in the web workspace to publish the plan. Published plans appear on `/projects/{projectSlug}/roadmap` and through `tanduna.task_plans.list_published`. Changes to submitted content require new task versions and a new poll. Legacy tasks remain explicitly unreviewed; textual review does not execute code or confirm accepted contributions. Current worker/deployment evidence is recorded in `PROGRESS.md`; pending status alone does not prove a review has run.
+`tanduna.tasks.create` with `publish: true` posts a quest on the board in one call; without it the quest is a maintainer draft, and `tanduna.tasks.publish` publishes it later. Plans published before this stay readable on `/projects/{projectSlug}/roadmap` and through `tanduna.task_plans.list_published`.
 
 ## Gauntlet size budget
 
 Each quest has a changed-line budget: its size class (S 300, M 600, L 1200) or a maintainer override. Lockfiles and generated files do not count. Going over the budget never bounces a pull request (owner decision 2026-12-09): the Gauntlet reports a size warning, says whether the description has a `## Size justification` section and quotes its first lines. The reviewer checks that justification against the quest's goal: was the size needed, or could the work be trimmed or split? Contributors size honestly and do not split work only to fit a budget.
 
-A quest bigger than its size type is accepted in plan review by raising its budget with `tanduna.tasks.set_gauntlet` and a one-line `budgetReason`. A raised budget without a reason is refused. The quest page, the work brief and the Gauntlet check show the budget and the reason. The automatic textual plan review does not read the budget; the maintainer who approves the plan does.
+For a quest bigger than its size type, raise its budget with `tanduna.tasks.set_gauntlet` and a one-line `budgetReason`. A raised budget without a reason is refused. The quest page, the work brief and the Gauntlet check show the budget and the reason.
 
 ## Transport and implementation notes
 

@@ -1,8 +1,7 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Project, ProposalSummary, ScopedProposalView, TaskSummary } from '@multiplayer/server';
-import { CampaignCapacityPreview } from '../components/tanduna/CampaignCapacityPreview';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Project, TaskSummary } from '@multiplayer/server';
 import { CampaignProject } from '../components/tanduna/CampaignProject';
 import { LandingPresentation } from '../components/tanduna/LandingPresentation';
 import { PublicProjectPresentation } from '../components/tanduna/PublicProjectPresentation';
@@ -11,37 +10,14 @@ import type { ProjectMedia } from '../lib/project-media-form';
 
 /*
  * Regressions from the PR #2 review: publication-aware task actions, the saved
- * reference flag on a lone cover, actual open-decision counts, the roadmap plan
- * action, an inline-Markdown excerpt and radio descriptions that exist. Every
- * case renders the real component or page with synthetic saved rows; none reads
- * a provider, the database or the network.
+ * reference flag on a lone cover, the roadmap plan action and an inline-Markdown
+ * excerpt. Every case renders the real component with synthetic saved rows; none
+ * reads a provider, the database or the network.
  */
 
-const mocks = vi.hoisted(() => ({
-  actor: vi.fn(),
-  searchProjects: vi.fn(),
-  getProjectProgress: vi.fn(),
-  listProjectMedia: vi.fn().mockResolvedValue([]),
-  listProjectTasks: vi.fn(),
-  listProjectProposals: vi.fn(),
-  loadProjectWorkspace: vi.fn(),
-  getScopedProposalView: vi.fn(),
-  getScopedChannel: vi.fn(),
-}));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useRouter: () => ({ refresh: vi.fn() }),
-}));
-// The landing opts into request-time rendering; there is no request scope in this test.
-vi.mock('next/server', async (importOriginal) => ({ ...(await importOriginal<typeof import('next/server')>()), connection: async () => {} }));
-vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
-vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, getProjectProgress: mocks.getProjectProgress, listProjectMedia: mocks.listProjectMedia, listPublicQuests: async () => [] }) }));
-vi.mock('../lib/scoped', () => ({
-  listProjectTasks: mocks.listProjectTasks,
-  listProjectProposals: mocks.listProjectProposals,
-  loadProjectWorkspace: mocks.loadProjectWorkspace,
-  getScopedProposalView: mocks.getScopedProposalView,
-  getScopedChannel: mocks.getScopedChannel,
 }));
 
 function project(slug: string, visibility: 'PUBLIC' | 'UNLISTED' = 'PUBLIC', descriptionMarkdown = `A story about ${slug}.`): Project {
@@ -100,11 +76,9 @@ function cover(overrides: Partial<ProjectMedia>): ProjectMedia {
 const campaignBase = {
   repository: null,
   releases: [],
-  proposals: [],
   members: [],
   channels: [],
   storySections: null,
-  capacityProposal: null,
   membershipLabel: null,
   joinHint: null,
 };
@@ -123,27 +97,10 @@ function landingCampaign(overrides: Partial<LandingCampaign>): LandingCampaign {
     plan: { done: 0, active: 0, open: 0, total: 0 },
     members: 1,
     releases: 0,
-    openDecisions: 0,
-    nextDecision: null,
     nextTasks: [],
     ...overrides,
   };
 }
-
-function proposal(id: string, status: string): ProposalSummary {
-  return { id, title: `Proposal ${id}`, body: '', status, advisory: null } as unknown as ProposalSummary;
-}
-
-const option = {
-  id: 'option-1',
-  key: 'focused',
-  label: 'Focused build',
-  explanation: 'Build the smallest coherent slice.',
-  estimatedTokens: { min: 50_000, max: 150_000, basis: 'Scoped work breakdown', provenance: 'Proposal author' },
-  estimatedDeveloperMinutes: { min: 240, max: 360, basis: 'Scoped work breakdown', provenance: 'Proposal author' },
-  risks: ['Scope may change after review.'],
-  sortOrder: 0,
-};
 
 describe('PR #2 review corrections', () => {
   beforeAll(() => vi.stubGlobal('React', React));
@@ -220,8 +177,7 @@ describe('PR #2 review corrections', () => {
         viewer: null,
         campaigns: [landingCampaign({ excerpt: 'Read [the setup](https://example.test/setup) and `AGPL-3.0`.' })],
         state: 'example',
-        presentation: null,
-        totals: { projects: 1, tasks: 0, decisions: 0 },
+        totals: { projects: 1, quests: null },
       }),
     );
     expect(html).toContain('href="https://example.test/setup"');
@@ -241,95 +197,5 @@ describe('PR #2 review corrections', () => {
     expect(hero).toMatch(/<code[^>]*>AGPL-3\.0<\/code>/);
     expect(hero).not.toContain('](https://example.test/setup)');
     expect(hero).not.toContain('`AGPL-3.0`');
-  });
-
-  it('counts every open decision on a campaign card instead of at most one', () => {
-    const html = renderToStaticMarkup(
-      createElement(LandingPresentation, {
-        viewer: null,
-        campaigns: [
-          landingCampaign({ slug: 'lead', name: 'Lead' }),
-          landingCampaign({
-            slug: 'busy',
-            name: 'Busy',
-            href: '/projects/busy',
-            openDecisions: 2,
-            nextDecision: { title: 'Pick a direction', status: 'VOTING', href: '/p/busy/proposals/p-1' },
-          }),
-          landingCampaign({ slug: 'quiet', name: 'Quiet', href: '/projects/quiet', openDecisions: 0, nextDecision: null }),
-        ],
-        state: 'example',
-        presentation: null,
-        totals: { projects: 3, tasks: 0, decisions: 2 },
-      }),
-    );
-    expect(html).toContain('2 open decisions');
-    expect(html).not.toContain('1 open decision');
-  });
-
-  describe('landing page open decisions from saved proposals', () => {
-    const featured = project('vital-rehearsal', 'PUBLIC');
-    beforeEach(() => {
-      mocks.actor.mockResolvedValue(null);
-      mocks.searchProjects.mockResolvedValue([featured]);
-      mocks.getProjectProgress.mockResolvedValue({ project: featured, progress: { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 0, done: 0 }, originalBaseline: null });
-      mocks.listProjectTasks.mockResolvedValue({ project: featured, tasks: [] });
-      mocks.loadProjectWorkspace.mockResolvedValue({ project: featured, members: [], channels: [] });
-      mocks.getScopedChannel.mockResolvedValue({ project: featured, messages: [] });
-      // Full poll views are unavailable for this fixture (a scoped read for another
-      // project is dropped by the page), so decisions must come from the summaries.
-      mocks.getScopedProposalView.mockResolvedValue({ project: { slug: 'other' }, proposal: { id: 'x', status: 'VOTING' }, options: [], totalVotes: 0 } as unknown as ScopedProposalView);
-    });
-
-    async function renderLanding(proposals: ProposalSummary[]) {
-      mocks.listProjectProposals.mockResolvedValue({ project: featured, proposals });
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        const Page = (await import('../app/page')).default;
-        return renderToStaticMarkup(await Page());
-      } finally {
-        warn.mockRestore();
-      }
-    }
-
-    it('never labels a closed-only proposal list as an open decision or offers it as the open poll', async () => {
-      const html = await renderLanding([proposal('p-closed', 'DECIDED_APPROVED')]);
-      expect(html).toContain('vital-rehearsal');
-      expect(html).not.toContain('open decision');
-      expect(html).not.toContain('<dt>Open decisions</dt>');
-      expect(html).not.toContain('Read the open poll');
-      expect(html).not.toContain('Next decision');
-      expect(html).not.toContain('/p/vital-rehearsal/proposals/p-closed');
-    });
-
-    it('counts every DISCUSSION or VOTING proposal and links the next open one', async () => {
-      const html = await renderLanding([
-        proposal('p-b', 'VOTING'),
-        proposal('p-closed', 'DECIDED_REJECTED'),
-        proposal('p-a', 'DISCUSSION'),
-      ]);
-      expect(html).toContain('<dt>Open decisions</dt><dd>2</dd>');
-      expect(html).toContain('Next decision');
-      expect(html).toContain('href="/p/vital-rehearsal/proposals/p-a"');
-      expect(html).toContain('Read the open poll');
-      expect(html).not.toContain('/p/vital-rehearsal/proposals/p-closed');
-    });
-  });
-
-  it('references only existing elements from the capacity option radios', () => {
-    const html = renderToStaticMarkup(
-      createElement(CampaignCapacityPreview, {
-        options: [option, { ...option, id: 'option-2', key: 'wide', label: 'Wide build', sortOrder: 1 }],
-        recommendation: null,
-      }),
-    );
-    expect(html).toContain('type="radio"');
-    expect(html).not.toContain('capacity-alternatives-help');
-    const described = [...html.matchAll(/aria-describedby="([^"]+)"/g)].flatMap((match) => (match[1] ?? '').split(/\s+/));
-    expect(described.length).toBeGreaterThan(0);
-    for (const id of described) expect(html).toContain(`id="${id}"`);
-    // The legend and option labels still name the group.
-    expect(html).toContain('Alternatives');
-    expect(html).toContain('Wide build');
   });
 });

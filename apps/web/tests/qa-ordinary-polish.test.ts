@@ -1,7 +1,7 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Project, ScopedProposalView } from '@multiplayer/server';
+import type { Project } from '@multiplayer/server';
 import { DiscoveryCampaigns } from '../components/tanduna/DiscoveryCampaigns';
 import { SiteFrame } from '../components/tanduna/Frame';
 import { currentRepositoryCandidate } from '../components/tanduna/GitHubRepositoryConnection';
@@ -42,25 +42,12 @@ const project = {
   category: '',
   licenseSpdx: null,
 } as Project;
-function discovery(
-  estimatedTokens: { min: number; max: number; basis: string; provenance: string } | null,
-) {
-  const proposal = {
-    proposal: { title: 'Help alternatives', status: 'DISCUSSION' },
-    options: [
-      {
-        key: 'help',
-        label: 'Help copy',
-        estimatedTokens,
-        estimatedDeveloperMinutes: { min: 1, max: 2, basis: 'fixture', provenance: 'fixture' },
-      },
-    ],
-  } as unknown as ScopedProposalView;
+function discovery() {
   return renderToStaticMarkup(
     createElement(DiscoveryCampaigns, {
       publicProjects: [project],
       otherProjects: [],
-      featured: { project, proposal },
+      featured: { project },
       kinds: [],
       categories: [],
       filters: { q: '', kind: '', category: '' },
@@ -78,18 +65,12 @@ describe('ordinary QA product polish', () => {
     mocks.inbox.mockResolvedValue([]);
   });
 
-  it('describes supported search fields and offers reading when only a developer-time estimate exists', () => {
-    const html = discovery(null);
+  it('describes supported search fields and opens the featured project', () => {
+    const html = discovery();
     expect(html).toContain('placeholder="Name, tagline or slug"');
     expect(html).not.toContain('Search names, stories');
-    expect(html).toContain('Read the open poll');
-    expect(html).toContain('href="/projects/project-one#capacity-title"');
-    expect(html).toContain('Read the open poll');
-  });
-  it('offers an interactive capacity preview only for a nonzero token range', () => {
-    const range = { min: 0, max: 0, basis: 'Fixture', provenance: 'Fixture' };
-    expect(discovery(range)).toContain('Read the open poll');
-    expect(discovery({ ...range, max: 100 })).toContain('Read the open poll');
+    expect(html).toContain('Explore the project');
+    expect(html).toContain('href="/projects/project-one"');
   });
   it.each([null, viewer])('keeps the public brand on the landing for viewer %s', (who) => {
     const html = renderToStaticMarkup(

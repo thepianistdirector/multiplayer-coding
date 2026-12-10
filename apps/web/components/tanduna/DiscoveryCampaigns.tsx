@@ -1,14 +1,14 @@
 import React from 'react';
 import Link from 'next/link';
-import type { Project, ScopedProposalView } from '@multiplayer/server';
+import type { Project } from '@multiplayer/server';
 import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { PlanMeter } from './PlanMeter';
 import type { ProgressSummary } from './ProjectProgress';
-import { StatusTag, Tag } from './Tag';
-import { exploreHref, firstStoryParagraph, formatInteger, type ExploreFilters } from '../../lib/campaign-discovery';
+import { Tag } from './Tag';
+import { exploreHref, firstStoryParagraph, type ExploreFilters } from '../../lib/campaign-discovery';
 import type { PlanProgress } from '../../lib/landing-campaigns';
 import type { ProjectMedia } from '../../lib/project-media-form';
 import { kindLabel, plural, visibilityLabel } from './labels';
@@ -16,7 +16,6 @@ import styles from './DiscoveryCampaigns.module.css';
 
 export type DiscoveryFeaturedProject = {
   project: Project;
-  proposal: ScopedProposalView | null;
 };
 
 /** Earlier name kept for existing imports. */
@@ -270,14 +269,6 @@ function CardProgress({ summary, size }: { summary: ProgressSummary; size: 'sm' 
   );
 }
 
-function featuredEstimate(proposal: ScopedProposalView | null) {
-  return (
-    proposal?.options.find(
-      (option) => option.estimatedTokens !== null || option.estimatedDeveloperMinutes !== null,
-    ) ?? null
-  );
-}
-
 /**
  * Public discovery. Every PUBLIC project is listed; the records shown here carry
  * no observed repository or license evidence, so no card, count or label calls a
@@ -320,7 +311,6 @@ export function DiscoveryCampaigns({
   const remaining = featured
     ? publicProjects.filter((project) => project.id !== featured.project.id)
     : publicProjects;
-  const option = featuredEstimate(featured?.proposal ?? null);
   const featuredProgress = featured ? progressFor(featured.project) : null;
   const featuredStory = featured
     ? firstStoryParagraph(featured.project.descriptionMarkdown, featured.project.tagline)
@@ -424,8 +414,8 @@ export function DiscoveryCampaigns({
           </Link>
           {/*
             Identity, tagline and the primary action come first in DOM and on screen
-            so a 320x700 viewport reaches them before y=650. Story, facts and the
-            proposal signal with its preview link follow as details.
+            so a 320x700 viewport reaches them before y=650. Story and facts follow
+            as details.
           */}
           <div className={styles.stageBody}>
             <p className={styles.stageEyebrow}>
@@ -452,26 +442,6 @@ export function DiscoveryCampaigns({
                 <li>{declaredLicense(featured.project.licenseSpdx)}</li>
                 {featured.project.category ? <li>{featured.project.category}</li> : null}
               </ul>
-              {featured.proposal ? (
-                <div className={styles.stageProposal}>
-                  <div>
-                    <StatusTag kind="proposal" status={featured.proposal.proposal.status} />
-                    <b>{featured.proposal.proposal.title}</b>
-                  </div>
-                  {option ? (
-                    <p>
-                      Preview alternative: {option.label}
-                      {option.estimatedTokens
-                        ? ` · ${formatInteger(option.estimatedTokens.min)} - ${formatInteger(option.estimatedTokens.max)} tokens`
-                        : ' · token estimate not recorded'}
-                    </p>
-                  ) : null}
-                  <Link href={`/projects/${featured.project.slug}#capacity-title`} className={styles.stageProposalLink}>
-                    Read the open poll
-                    <Icon name="arrow-right" size={14} />
-                  </Link>
-                </div>
-              ) : null}
             </div>
           </div>
         </section>

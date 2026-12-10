@@ -96,7 +96,7 @@ describe('quest Gauntlet section', () => {
     expect(html).toContain('(set by a maintainer)');
   });
 
-  it('names a budget raised in plan review with its reason, and quotes an over-budget justification as text', () => {
+  it('names a budget raised above its size with the reason, and quotes an over-budget justification as text', () => {
     const html = render(
       view({
         isDefault: false,
@@ -112,7 +112,7 @@ describe('quest Gauntlet section', () => {
         ],
       }),
     );
-    expect(html).toContain('(raised in plan review above size S: Migration plus UI)');
+    expect(html).toContain('(raised above size S: Migration plus UI)');
     expect(html).toContain('Size justification: present.');
     expect(html).toContain('&lt;b&gt;Parser&lt;/b&gt; and fixtures change together.');
     expect(html).not.toContain('<code>&lt;b&gt;');

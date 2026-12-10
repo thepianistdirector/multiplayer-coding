@@ -1,47 +1,9 @@
 import { loadDiscoveryProgress, loadPublicDiscoveryCards } from '../../lib/project-progress';
-import type { AppContract, Project, ScopedProposalView } from '@multiplayer/server';
-import { DiscoveryCampaigns, type DiscoveryFeaturedProject } from '../../components/tanduna/DiscoveryCampaigns';
+import { DiscoveryCampaigns } from '../../components/tanduna/DiscoveryCampaigns';
 import { SiteFrame } from '../../components/tanduna/Frame';
-import { isOpenProposal } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
 import { firstParam, isPublicProject } from '../../lib/campaign-discovery';
-import { getScopedProposalView, listProjectProposals } from '../../lib/scoped';
-
-function hasPlanningEstimate(view: ScopedProposalView): boolean {
-  return view.options.some(
-    (option) => option.estimatedTokens !== null || option.estimatedDeveloperMinutes !== null,
-  );
-}
-
-async function loadFeaturedProject(
-  app: AppContract,
-  publicProjects: Project[],
-  viewerId: string | null,
-): Promise<DiscoveryFeaturedProject | null> {
-  let fallback: DiscoveryFeaturedProject | null = publicProjects[0]
-    ? { project: publicProjects[0], proposal: null }
-    : null;
-
-  const proposalGroups = await Promise.all(
-    publicProjects.slice(0, 6).map(async (project) => ({
-      project,
-      proposals: [...(await listProjectProposals(app, project.slug, viewerId)).proposals].reverse(),
-    })),
-  );
-  const candidates = proposalGroups.flatMap(({ project, proposals }) =>
-    proposals.map((proposal) => ({ project, proposal })),
-  );
-  const ordered = candidates.filter(({ proposal }) => isOpenProposal(proposal.status)).slice(0, 10);
-
-  for (const { project, proposal } of ordered) {
-    const detail = await getScopedProposalView(app, project.slug, proposal.id, viewerId);
-    if (!fallback?.proposal) fallback = { project, proposal: detail };
-    if (hasPlanningEstimate(detail)) return { project, proposal: detail };
-  }
-
-  return fallback;
-}
 
 export default async function ExplorePage({
   searchParams,
@@ -70,11 +32,11 @@ export default async function ExplorePage({
   const publicProjects = candidates;
   const otherProjects = results.filter((project) => !isPublicProject(project));
   // Public cards come from one batched read; only non-public results need per-viewer reads.
-  const [featured, cards, otherProgress] = await Promise.all([
-    loadFeaturedProject(app, publicProjects, viewerId),
+  const [cards, otherProgress] = await Promise.all([
     loadPublicDiscoveryCards(app, publicProjects),
     loadDiscoveryProgress(app, otherProjects, viewerId),
   ]);
+  const featured = publicProjects[0] ?? null;
   const covers = cards.covers;
   const progressByProject = { ...cards.progress, ...otherProgress };
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
@@ -84,7 +46,7 @@ export default async function ExplorePage({
       <DiscoveryCampaigns
         publicProjects={publicProjects}
         otherProjects={otherProjects}
-        featured={featured}
+        featured={featured ? { project: featured } : null}
         covers={covers}
         progressByProject={progressByProject}
         kinds={kinds}

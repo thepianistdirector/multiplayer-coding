@@ -10,7 +10,6 @@ import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { PlanMeter } from './PlanMeter';
 import { InlineMarkdown } from './PlainMarkdown';
-import { Showcase, type Presentation } from './Showcase';
 import { Tag } from './Tag';
 import { plural } from './labels';
 import type { LandingCampaign, LandingState } from '../../lib/landing-campaigns';
@@ -28,8 +27,8 @@ const REPOSITORY_URL = 'https://github.com/thepianistdirector/multiplayer-coding
  * The public landing (Ticket & Stamp, rethink 2026-12-06): a cobalt hero with a
  * stamped quest ticket, the Gauntlet at the door, the route every contribution
  * takes (each station opens to a short explanation), what contributors and
- * maintainers get, the projects, how members steer, the inference-only ways to
- * back a project, and the door for maintainers. Every figure comes from saved
+ * maintainers get, the projects, the inference-only ways to back a project, and
+ * the door for maintainers. Every figure comes from saved
  * rows; every link comes from the project it sits in. Illustrations are marked
  * "Example"; stations and backer forms that are not live carry "Soon".
  */
@@ -37,14 +36,12 @@ export function LandingPresentation({
   viewer,
   campaigns,
   state,
-  presentation,
   totals,
   unavailable = false,
 }: {
   viewer: Viewer;
   campaigns: LandingCampaign[];
   state: LandingState;
-  presentation: Presentation | null;
   /** Site-wide public counts, not only the featured projects. */
   totals: { projects: number; quests: string | null };
   /** Live project data could not be read; say so instead of showing an empty site. */
@@ -93,7 +90,7 @@ export function LandingPresentation({
             <ul className={styles.promises} aria-label="What Tanduna promises">
               <li>
                 <b>Free</b>
-                <span>for open source. Joining and voting too.</span>
+                <span>for open source. Joining too.</span>
               </li>
               <li>
                 <b>Your login</b>
@@ -175,30 +172,6 @@ export function LandingPresentation({
                 </ul>
               </>
             ) : null}
-          </div>
-        </section>
-
-        <section className={styles.steer} aria-labelledby="steer-title">
-          <div className={`td-wrap ${presentation ? styles.stack : styles.split}`}>
-            <div className={styles.splitCopy}>
-              <p className={styles.eyebrow}>Steering</p>
-              <h2 id="steer-title" className={styles.h2}>
-                The roadmap decides. Not the loudest PR.
-              </h2>
-              <p className={styles.sectionLede}>Members vote on options. A maintainer records the decision.</p>
-              <ul className={styles.checks}>
-                <li>Every poll says who can vote and what each vote weighs.</li>
-                <li>The voter roster freezes when voting opens.</li>
-                <li>A vote is advice until the maintainer records the decision.</li>
-              </ul>
-            </div>
-            {presentation ? (
-              <div className={styles.showcase}>
-                <Showcase presentation={presentation} caption={`A poll from ${presentation.project.name}. Every control opens the real page.`} />
-              </div>
-            ) : (
-              <ExampleBallot />
-            )}
           </div>
         </section>
 
@@ -386,48 +359,6 @@ function GauntletDoor() {
   );
 }
 
-/** A labeled example poll, shown while no public project has a poll to present. */
-function ExampleBallot() {
-  return (
-    <figure className={styles.ballot}>
-      <div className={styles.ballotHead}>
-        <Tag tone="muted">Example poll</Tag>
-        <span className={styles.ballotPhase}>Voting</span>
-      </div>
-      <p className={styles.ballotTitle}>Which export ships first?</p>
-      <ul className={styles.ballotOptions}>
-        <li>
-          <span className={styles.radio} aria-hidden="true" />
-          WebM with mixed audio
-        </li>
-        <li>
-          <span className={styles.radio} aria-hidden="true" />
-          Animated GIF
-        </li>
-        <li>
-          <span className={styles.radio} aria-hidden="true" />
-          Image sequence
-        </li>
-      </ul>
-      <dl className={styles.ballotRules}>
-        <div>
-          <dt>Who votes</dt>
-          <dd>Members on the roster frozen when voting opened</dd>
-        </div>
-        <div>
-          <dt>Weight</dt>
-          <dd>Equal, or by role and tenure, printed on the poll</dd>
-        </div>
-        <div>
-          <dt>Decision</dt>
-          <dd>Recorded by the maintainer, with the reason</dd>
-        </div>
-      </dl>
-      <figcaption className={styles.note}>Illustration. Real polls appear here once a public project opens one.</figcaption>
-    </figure>
-  );
-}
-
 /** A round passport stamp, drawn in SVG; decorative. */
 function PassportStamp({ label, mark, tone }: { label: string; mark: string; tone: 'cobalt' | 'stamp' | 'ink' }) {
   const id = `passport-${tone}`;
@@ -558,7 +489,7 @@ const ROUTE: { name: string; line: string; more: string; live: boolean; gate?: b
   {
     name: 'Roadmap',
     line: 'The maintainer sets the plan',
-    more: 'Maintainers publish what they want built, in their order. Members vote on open options and the maintainer records the decision.',
+    more: 'Maintainers publish what they want built, in their order. Anyone can read it and pick up the next open quest.',
     live: true,
   },
   {
@@ -611,7 +542,7 @@ const AUDIENCES = [
       'Build with the agent you already use, on your machine, with your own login.',
       'Claim a quest so other contributors can see you’re working on it.',
       'The Gauntlet tells you what to fix on your quest pull request before a maintainer looks.',
-      'Joining and voting are free.',
+      'Joining is free.',
     ],
     cta: { href: '/quests', label: 'Find a quest' },
   },
@@ -622,7 +553,6 @@ const AUDIENCES = [
     points: [
       'Turn your roadmap into quests with criteria and a fence.',
       'The Gauntlet checks every pull request that names a quest and posts the reason when one breaks the quest’s rules.',
-      'Members vote on open options; you record the decision.',
       'Contributors bring their own agents and inference.',
     ],
     cta: { href: '/start', label: 'Publish your roadmap' },
@@ -750,7 +680,7 @@ function StateTag({ state }: { state: LandingState }) {
   return state === 'preparing' ? <Tag tone="warning">In preparation</Tag> : <Tag tone="muted">Example</Tag>;
 }
 
-/** The lead campaign at full width: cover, identity, plan meter, the next decision and planned tasks. */
+/** The lead campaign at full width: cover, identity, plan meter and planned tasks. */
 function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
   return (
     <article className={styles.lead}>
@@ -781,21 +711,7 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
             <dt>Open quests</dt>
             <dd>{campaign.plan.open + campaign.plan.active}</dd>
           </div>
-          {campaign.openDecisions > 0 ? (
-            <div>
-              <dt>Open decisions</dt>
-              <dd>{campaign.openDecisions}</dd>
-            </div>
-          ) : null}
         </dl>
-        {campaign.nextDecision ? (
-          <p className={styles.next}>
-            <span className={styles.nextLabel}>Next decision</span>
-            <Link href={campaign.nextDecision.href} className={styles.nextLink}>
-              {campaign.nextDecision.title}
-            </Link>
-          </p>
-        ) : null}
         <div className={styles.leadActions}>
           <Link href={campaign.href} className={`${styles.btn} ${styles.btnInk}`}>
             View campaign
@@ -803,10 +719,6 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
           {campaign.plan.open + campaign.plan.active > 0 ? (
             <Link href={campaign.tasksHref} className={`${styles.btn} ${styles.btnOutline}`}>
               Take a quest
-            </Link>
-          ) : campaign.nextDecision ? (
-            <Link href={campaign.nextDecision.href} className={`${styles.btn} ${styles.btnOutline}`}>
-              Read the open poll
             </Link>
           ) : null}
         </div>
@@ -830,7 +742,6 @@ function CampaignCard({ campaign }: { campaign: LandingCampaign }) {
         <PlanMeter plan={campaign.plan} size="sm" originalTotal={campaign.originalTaskCount ?? null} />
         <p className={styles.cardFacts}>
           <span>{plural(campaign.members, 'contributor')}</span>
-          {campaign.openDecisions > 0 ? <span>{plural(campaign.openDecisions, 'open decision')}</span> : null}
         </p>
       </div>
     </li>

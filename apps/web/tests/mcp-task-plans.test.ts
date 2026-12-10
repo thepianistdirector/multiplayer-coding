@@ -2,9 +2,7 @@ import { type AppContract, type TaskPublication, type User } from '@multiplayer/
 import { describe, expect, it, vi } from 'vitest';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { compactPublication, OUTLINE_TASKS, TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
-import { AGENT_SETUP_BRIEF } from '../lib/agent-setup-brief';
 import { docsFullMarkdown } from '../lib/docs-reference';
-import { countRows, createTestApp, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
 function transport(
   app: AppContract,
@@ -38,266 +36,31 @@ function transport(
     return json.result;
   };
 }
-const names = [
-  'tanduna.task_plans.get_draft',
-  'tanduna.task_plans.save_draft',
-  'tanduna.task_plans.submit_draft',
-  'tanduna.task_plans.list_published',
-];
-const plan = {
-  optionKey: 'yes',
-  waves: [{ name: 'Foundation', taskIds: ['task1'] }],
-  unassignedTaskIds: ['task2'],
-  dependencies: [{ taskId: 'task2', dependsOnTaskIds: ['task1'] }],
-};
-const input = { projectSlug: 'mcp-plans', proposalId: 'poll1', expectedRevision: null, plan };
-
-describe('ordinary MCP poll-bound task plans', () => {
-  it('advertises the four explicit lifecycle tools and revision requirements without execution or publication claims', () => {
-    expect(TANDUNA_MCP_TOOLS).toHaveLength(43);
-    expect(TANDUNA_MCP_TOOLS.filter(tool => names.includes(tool.name)).map((tool) => tool.name)).toEqual(names);
-    const [get, save, submit, list] = TANDUNA_MCP_TOOLS.filter(tool => names.includes(tool.name));
-    expect(get!.annotations.readOnlyHint).toBe(true);
-    expect(list!.annotations.readOnlyHint).toBe(true);
-    expect(save!.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: false, destructiveHint: true });
-    expect(submit!.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: true });
-    expect(save!.inputSchema.required).toEqual(['projectSlug', 'proposalId', 'plan']);
-    expect(save!.inputSchema.allOf).toEqual([
-      { oneOf: [{ required: ['expectedDraftRevision'] }, { required: ['expectedRevision'] }] },
-    ]);
-    expect(submit!.inputSchema.required).toEqual([
-      'projectSlug',
-      'proposalId',
-      'expectedDraftRevision',
-    ]);
-    expect(submit!.description).toContain('does not execute tasks, cast votes or publish');
-    expect(submit!.description).toContain('actual passing review');
-    for (const name of names) expect(docsFullMarkdown()).toContain(name);
-    expect(AGENT_SETUP_BRIEF).toContain('expectedDraftRevision');
-    expect(AGENT_SETUP_BRIEF).toContain('it does not execute tasks, vote or publish');
+describe('MCP quest lists and published plans', () => {
+  it('advertises published plans as a read and documents them', () => {
+    const tool = TANDUNA_MCP_TOOLS.find((candidate) => candidate.name === 'tanduna.task_plans.list_published')!;
+    expect(tool.annotations.readOnlyHint).toBe(true);
+    expect(docsFullMarkdown()).toContain(tool.name);
   });
 
-  it('reads, saves, reloads, rejects stale revisions and submits only the saved plan through the actual handler', async () => {
-    const app = await createTestApp();
-    await app.createSeedUser({
-      id: 'owner',
-      email: 'mcp-plan@local.test',
-      username: 'mcpplan',
-      displayName: 'Owner',
-      password: 'password123',
-    });
-    const project = await app.createSeedProject('owner', {
-      name: 'MCP plans',
-      slug: 'mcp-plans',
-      tagline: 'Fixture',
-      descriptionMarkdown: 'Fixture only',
-      visibility: 'PUBLIC',
-      kind: 'OPEN_SOURCE',
-    });
-    const taskIds: string[] = [];
-    for (const title of ['First task', 'Second task'])
-      taskIds.push(
-        (
-          await app.createTask('owner', project.id, {
-            title,
-            goal: 'Explain the work',
-            body: 'Saved instructions',
-            acceptanceCriteria: ['Clear'],
-            repositoryId: null,
-            baseSha: null,
-            allowedPaths: [],
-            prohibitedPaths: [],
-            requiredCommands: [],
-            networkPolicy: 'none',
-            secretScope: [],
-            maxExecutionPermissions: [],
-            expectedArtifactType: null,
-          })
-        ).id,
-      );
-    const poll = await app.createProposal('owner', project.id, 'Choose plan', 'Saved poll content');
-    const save = vi.fn(async () => {});
-    const call = transport(app, save);
-    const scoped = { projectSlug: project.slug, proposalId: poll.id };
-    expect(await call(names[0]!, scoped)).toMatchObject({
-      isError: false,
-      structuredContent: { draft: null },
-    });
-    expect(save).not.toHaveBeenCalled();
-    const initialPlan = {
-      optionKey: 'yes',
-      waves: [{ name: 'Foundation', taskIds: [taskIds[0]!] }],
-      unassignedTaskIds: [taskIds[1]!],
-      dependencies: [{ taskId: taskIds[1]!, dependsOnTaskIds: [taskIds[0]!] }],
-    };
-    const saved = await call(names[1]!, { ...scoped, expectedRevision: null, plan: initialPlan });
-    expect(saved).toMatchObject({
-      isError: false,
-      structuredContent: { draft: { revision: 1 } },
-    });
-    const draft = saved.structuredContent.draft;
-    expect(draft.plan.waves[0].id).toMatch(/^wave_/);
-    expect((await transport(app)(names[0]!, scoped)).structuredContent.draft).toEqual(draft);
-    const nextPlan = structuredClone(draft.plan);
-    nextPlan.waves[0].name = 'Confirmed foundation';
-    const second = await call(names[1]!, { ...scoped, expectedRevision: 1, plan: nextPlan });
-    expect(second.structuredContent.draft.plan.waves[0].id).toBe(draft.plan.waves[0].id);
-    const drafts = () => testQuery('SELECT * FROM task_publication_drafts ORDER BY proposal_id');
-    const before = await drafts();
-    const stale = await call(names[1]!, { ...scoped, expectedRevision: 1, plan: draft.plan });
-    expect(stale.isError).toBe(true);
-    expect(stale.content[0].text).toContain('CONFLICT');
-    expect(await drafts()).toEqual(before);
-    expect(save).toHaveBeenCalledTimes(2);
-    const staleSubmit = await call(names[2]!, { ...scoped, expectedDraftRevision: 1 });
-    expect(staleSubmit.isError).toBe(true);
-    expect(await countRows('task_publications')).toBe(0);
-    const submitted = await call(names[2]!, { ...scoped, expectedDraftRevision: 2 });
-    expect(submitted).toMatchObject({
-      isError: false,
-      structuredContent: {
-        publication: {
-          status: 'SUBMITTED',
-          review: { status: 'PENDING' },
-          request: { plan: { schemaVersion: 3, tasks: [expect.objectContaining({ title: 'First task', dependsOnTaskIds: [] }), expect.objectContaining({ title: 'Second task', waveId: null })] } },
-        },
-      },
-    });
-    expect(submitted.structuredContent.publication.request.plan.waves[0].name).toBe(
-      'Confirmed foundation',
-    );
-    // The outline replaces the frozen snapshot: no task body or instructions in the response.
-    expect(submitted.structuredContent.publication.request.snapshot).toBeUndefined();
-    expect(JSON.stringify(submitted.structuredContent)).not.toContain('Saved instructions');
-    expect(save).toHaveBeenCalledTimes(3);
-    const stored = await app.getTaskPublication(project.slug, submitted.structuredContent.publication.id, 'owner');
-    const { snapshot: frozen, ...binding } = stored.request;
-    expect(submitted.structuredContent.publication.request).toMatchObject(binding);
-    expect(frozen.tasks[0]!.fields.body).toBe('Saved instructions');
-    expect(
-      (await call(names[3]!, { projectSlug: project.slug, limit: 1 })).structuredContent,
-    ).toEqual({ plans: [], nextCursor: null, reset: false });
-    expect(save).toHaveBeenCalledTimes(3);
-    expect(await countRows('votes')).toBe(0);
-    expect(await countRows('runs')).toBe(0);
-    const retry = await call(names[2]!, { ...scoped, expectedDraftRevision: 2 });
-    expect(retry.structuredContent.publication.id).toBe(
-      submitted.structuredContent.publication.id,
-    );
-    expect(await countRows('task_publications')).toBe(1);
+  it('does not report a write as done before it is saved, and says so when saving fails', async () => {
+    const app = { publishQuest: vi.fn(async () => ({ id: 'task1', status: 'READY' })) } as unknown as AppContract;
+    let enterSave!: () => void;
+    const entered = new Promise<void>((resolve) => { enterSave = resolve; });
+    let finish!: () => void;
+    const saving = new Promise<void>((resolve) => { finish = resolve; });
+    let settled = false;
+    const pending = transport(app, async () => { enterSave(); await saving; })('tanduna.tasks.publish', { taskId: 'task1' })
+      .then((result) => { settled = true; return result; });
+    await entered;
+    expect(settled).toBe(false);
+    finish();
+    expect((await pending).isError).toBe(false);
+    const failure = await transport(app, async () => { throw new Error('Fixture disk unavailable'); })('tanduna.tasks.publish', { taskId: 'task1' });
+    expect(failure.isError).toBe(true);
+    expect(failure.structuredContent).toMatchObject({ error: { code: 'OUTCOME_UNKNOWN' } });
+    expect(failure.content[0].text).toContain('may already have been saved');
   });
-
-  it.each([
-    [names[1], { ...input, expectedRevision: undefined }],
-    [names[1], { ...input, expectedRevision: 1.5 }],
-    [names[1], { ...input, plan: { ...plan, extra: 'unrecognized' } }],
-    [
-      names[1],
-      { ...input, plan: { ...plan, waves: [{ name: 'Wave', taskIds: ['task1'], extra: true }] } },
-    ],
-    [
-      names[1],
-      { ...input, plan: { ...plan, waves: [{ name: 'x'.repeat(81), taskIds: ['task1'] }] } },
-    ],
-    [
-      names[1],
-      {
-        ...input,
-        plan: { ...plan, waves: Array.from({ length: 33 }, () => ({ name: 'Wave', taskIds: [] })) },
-      },
-    ],
-    [names[1], { ...input, plan: { ...plan, unassignedTaskIds: ['task1'] } }],
-    [
-      names[1],
-      {
-        ...input,
-        plan: { ...plan, dependencies: [{ taskId: 'task1', dependsOnTaskIds: ['missing'] }] },
-      },
-    ],
-    [
-      names[1],
-      {
-        ...input,
-        plan: {
-          ...plan,
-          unassignedTaskIds: Array.from({ length: 1001 }, (_, index) => `task${index}`),
-        },
-      },
-    ],
-    [names[2], { projectSlug: 'mcp-plans', proposalId: 'poll1', expectedDraftRevision: null }],
-    [names[2], { projectSlug: 'mcp-plans', proposalId: 'poll1', expectedDraftRevision: 1, plan }],
-    [names[3], { projectSlug: 'mcp-plans', limit: 26 }],
-    [names[3], { projectSlug: 'mcp-plans', cursor: 'x'.repeat(4097) }],
-  ])(
-    'returns a JSON tool error for malformed nested/revision input case %#',
-    async (name, args) => {
-      const app = {
-        getProjectBySlug: vi.fn(),
-        saveTaskPublicationDraft: vi.fn(),
-        submitTaskPublicationDraft: vi.fn(),
-        listPublishedTaskPlans: vi.fn(),
-      };
-      const save = vi.fn(async () => {});
-      const result = await transport(app as unknown as AppContract, save)(name!, args as object);
-      expect(result.isError).toBe(true);
-      expect(result.structuredContent).toMatchObject({ error: { code: 'INVALID_INPUT' } });
-      expect(result.content[0].text.length).toBeGreaterThan(0);
-      expect(app.getProjectBySlug).not.toHaveBeenCalled();
-      expect(app.saveTaskPublicationDraft).not.toHaveBeenCalled();
-      expect(app.submitTaskPublicationDraft).not.toHaveBeenCalled();
-      expect(app.listPublishedTaskPlans).not.toHaveBeenCalled();
-      expect(save).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([names[1], names[2]])(
-    'does not return mutation success before persistence, and reports persistence failure for %s',
-    async (name) => {
-      const app = {
-        getProjectBySlug: vi.fn(async () => ({ id: 'project1' })),
-        saveTaskPublicationDraft: vi.fn(async () => ({ revision: 1 })),
-        submitTaskPublicationDraft: vi.fn(async () => ({
-          id: 'publication1',
-          review: { status: 'PENDING' },
-          request: {
-            requestId: 'request1',
-            snapshotHash: 'hash1',
-            snapshot: { schemaVersion: 3, approval: { proposalId: 'poll1', optionKey: 'yes', title: 'Plan', body: '' }, waves: [], tasks: [] },
-          },
-        })),
-      };
-      const args =
-        name === names[1]
-          ? input
-          : { projectSlug: 'mcp-plans', proposalId: 'poll1', expectedDraftRevision: 1 };
-      let enterSave!: () => void;
-      const entered = new Promise<void>((resolve) => {
-        enterSave = resolve;
-      });
-      let finish!: () => void;
-      const saving = new Promise<void>((resolve) => {
-        finish = resolve;
-      });
-      let settled = false;
-      const pending = transport(app as unknown as AppContract, async () => {
-        enterSave();
-        await saving;
-      })(name!, args).then((result) => {
-        settled = true;
-        return result;
-      });
-      await entered;
-      expect(settled).toBe(false);
-      finish();
-      expect((await pending).isError).toBe(false);
-      const failure = await transport(app as unknown as AppContract, async () => {
-        throw new Error('Fixture disk unavailable');
-      })(name!, args);
-      expect(failure.isError).toBe(true);
-      expect(failure.structuredContent).toMatchObject({ error: { code: 'OUTCOME_UNKNOWN' } });
-      expect(failure.content[0].text).toContain('may already have been saved');
-    },
-  );
 
   it('lists task summaries without their planning requirements, flagging which have them', async () => {
     const page = {
@@ -352,7 +115,7 @@ describe('ordinary MCP poll-bound task plans', () => {
     const app = { listPublishedTaskPlans: vi.fn(async () => result) };
     const save = vi.fn(async () => {});
     expect(
-      await transport(app as unknown as AppContract, save)(names[3]!, {
+      await transport(app as unknown as AppContract, save)('tanduna.task_plans.list_published', {
         projectSlug: 'mcp-plans',
         limit: 2,
         cursor: 'saved-cursor',

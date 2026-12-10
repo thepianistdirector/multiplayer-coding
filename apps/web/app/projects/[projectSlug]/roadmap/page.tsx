@@ -93,7 +93,7 @@ export default async function PublishedRoadmapPage({
         title: task.fields.title,
         goal: task.fields.goal,
         editedTitle: current?.editedTitle ?? null,
-        movedTo: current?.movedTo ? { title: current.movedTo.title, href: `/p/${projectSlug}/proposals/${current.movedTo.proposalId}` } : null,
+        movedTo: current?.movedTo ? { title: current.movedTo.title, href: `/projects/${projectSlug}/roadmap?plans=1` } : null,
         status: current?.status ?? null,
       };
     }),
@@ -131,7 +131,7 @@ export default async function PublishedRoadmapPage({
         ) : (
         <section id="published-plans" aria-labelledby="published-plans-title" className="space-y-4 border-t border-[var(--border-subtle)] pt-6">
         <h2 id="published-plans-title" className="text-lg font-medium">Published quest plans</h2>
-        <p>Each approved poll has its own frozen waves and quest order.</p>
+        <p>Each plan keeps its own waves and quest order, frozen when it was published.</p>
         <ProjectProgress summary={projectProgressDisplay(projectProgress)} />
         <ProjectProgressBaseline
           key={`${project.id}:${viewerId ?? 'anonymous'}`}
@@ -158,13 +158,7 @@ export default async function PublishedRoadmapPage({
             className="min-w-0 scroll-mt-20 space-y-4 border-t border-[var(--border-subtle)] pt-6 outline-none"
           >
             <h2 className="text-lg font-medium break-words">
-              <Link
-                className="td-link"
-                href={`/p/${projectSlug}/proposals/${plan.proposalId}`}
-                prefetch={false}
-              >
-                {plan.title}
-              </Link>
+              {plan.title}
             </h2>
             <p className="text-sm td-muted">
               Published {new Date(plan.publishedAt).toISOString().slice(0, 10)} · Wave numbering belongs to this plan.

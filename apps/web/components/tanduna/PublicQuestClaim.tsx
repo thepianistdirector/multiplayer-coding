@@ -152,7 +152,7 @@ function ClaimForm({ join, slug, taskId, action }: { join: boolean; slug: string
       <SubmitButton className="td-btn td-btn-primary" pendingLabel="Claiming">
         {join ? 'Join the project and claim' : 'Claim this quest'}
       </SubmitButton>
-      {join ? <p className="td-more !mt-0 text-[12px]">Joining is free and gives you a vote.</p> : null}
+      {join ? <p className="td-more !mt-0 text-[12px]">Joining is free.</p> : null}
     </form>
   );
 }

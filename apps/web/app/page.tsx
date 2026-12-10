@@ -1,9 +1,8 @@
 import { connection } from 'next/server';
-import type { AppContract, Project, ScopedProposalView } from '@multiplayer/server';
+import type { AppContract, Project } from '@multiplayer/server';
 import type { Viewer } from '../components/tanduna/Frame';
 import { LandingPresentation } from '../components/tanduna/LandingPresentation';
-import type { Presentation } from '../components/tanduna/Showcase';
-import { isOpenProposal, isOpenTask } from '../components/tanduna/labels';
+import { isOpenTask } from '../components/tanduna/labels';
 import { currentActor } from '../lib/actor';
 import { getApp } from '../lib/app-instance';
 import { firstStoryParagraph } from '../lib/campaign-discovery';
@@ -13,7 +12,7 @@ import {
   type LandingCampaign,
   type LandingState,
 } from '../lib/landing-campaigns';
-import { compareProposals, loadFeaturedCampaigns, type LoadedCampaign } from '../lib/landing-featured';
+import { loadFeaturedCampaigns, type LoadedCampaign } from '../lib/landing-featured';
 import { cachedPublicRead } from '../lib/public-read-cache';
 import { countOpenQuests, openQuestCount } from '../lib/quest-board';
 
@@ -48,7 +47,7 @@ export default async function LandingPage() {
     return await liveLanding(viewer);
   } catch (error) {
     console.error('Landing rendered without live data', error);
-    return <LandingPresentation viewer={viewer} campaigns={[]} state="example" presentation={null} totals={{ projects: 0, quests: null }} unavailable />;
+    return <LandingPresentation viewer={viewer} campaigns={[]} state="example" totals={{ projects: 0, quests: null }} unavailable />;
   }
 }
 
@@ -70,31 +69,22 @@ async function loadLandingData(app: AppContract) {
   // Every featured project is read at once (a fixed list of at most six). Each
   // project's rows are still checked against that project before they are kept,
   // and the result keeps the featured order, so no entry can carry another
-  // project's tasks, polls or links.
+  // project's tasks or links.
   const loaded = await loadFeaturedCampaigns(app, featured.projects);
   const campaigns = loaded.map((entry) => toCampaign(entry, featured.state));
-  const presentation = choosePresentation(loaded);
 
   return {
     campaigns,
     state: featured.state,
-    presentation,
     projects: publicProjects.length,
   };
 }
 
 /** Every link in a campaign is built here, from this entry's project slug and nothing else. */
 function toCampaign(entry: LoadedCampaign, state: LandingState): LandingCampaign {
-  const { project, proposals, tasks, members, owner, views } = entry;
+  const { project, tasks, members, owner } = entry;
   const slug = project.slug;
   const open = tasks.filter((task) => isOpenTask(task.status));
-  // Only DISCUSSION or VOTING proposals are open decisions. The richest open poll
-  // view leads; otherwise the first open summary by id. A closed proposal is never
-  // offered as the next decision or counted as open.
-  const openProposals = proposals.filter((proposal) => isOpenProposal(proposal.status)).sort(compareProposals);
-  const openViews = views.filter((view) => isOpenProposal(view.proposal.status)).sort(compareViews);
-  const nextView = openViews[0] ?? null;
-  const nextOpen = openProposals[0] ?? null;
   const excerpt = firstStoryParagraph(project.descriptionMarkdown, project.tagline);
   return {
     slug,
@@ -110,70 +100,11 @@ function toCampaign(entry: LoadedCampaign, state: LandingState): LandingCampaign
     plan: { done: entry.projectProgress.progress.done, active: entry.projectProgress.progress.active, total: entry.projectProgress.progress.total, open: entry.projectProgress.progress.total - entry.projectProgress.progress.done - entry.projectProgress.progress.active },
     originalTaskCount: entry.projectProgress.originalBaseline?.taskCount ?? null,
     members,
-    openDecisions: openProposals.length,
-    nextDecision: nextView
-      ? { title: nextView.proposal.title, status: nextView.proposal.status, href: `/p/${slug}/proposals/${nextView.proposal.id}` }
-      : nextOpen
-        ? { title: nextOpen.title, status: nextOpen.status, href: `/p/${slug}/proposals/${nextOpen.id}` }
-        : null,
     nextTasks: open.slice(0, 3).map((task) => ({
       id: task.id,
       title: task.title,
       status: task.status,
       href: `/projects/${slug}/tasks/${task.id}`,
     })),
-  };
-}
-
-/**
- * How much a poll shows a visitor: structured options with estimates and risks
- * first, then a recorded recommendation, then an open vote, then turnout.
- */
-function pollScore(view: ScopedProposalView): number {
-  const { options, proposal } = view;
-  const anyEstimate = options.some((option) => option.estimatedTokens !== null);
-  const anyRisk = options.some((option) => option.risks.length > 0);
-  const structured = options.some((option) => option.explanation.trim().length > 0);
-  const status = proposal.status;
-  return (
-    (anyEstimate ? 100 : 0) +
-    (structured ? 50 : 0) +
-    (anyRisk ? 20 : 0) +
-    (proposal.advisory ? 20 : 0) +
-    (status === 'VOTING' ? 10 : status === 'DISCUSSION' ? 6 : 0) +
-    Math.min(view.totalVotes, 5) +
-    Math.min(options.length, 4)
-  );
-}
-
-/** Richest first; equal scores fall back to the proposal id so the pick is stable across renders. */
-function compareViews(a: ScopedProposalView, b: ScopedProposalView): number {
-  return pollScore(b) - pollScore(a) || (a.proposal.id < b.proposal.id ? -1 : a.proposal.id > b.proposal.id ? 1 : 0);
-}
-
-/**
- * Richest public poll across the featured projects, reusing the poll views
- * already loaded.
- */
-function choosePresentation(loaded: LoadedCampaign[]): Presentation | null {
-  let best: { entry: LoadedCampaign; view: ScopedProposalView } | null = null;
-  for (const entry of loaded) {
-    for (const view of entry.views) {
-      if (!best || compareViews(view, best.view) < 0) best = { entry, view };
-    }
-  }
-  if (!best) return null;
-  const { entry, view } = best;
-  const { project } = entry;
-  return {
-    project: {
-      slug: project.slug,
-      name: project.name,
-      tagline: project.tagline,
-      kind: project.kind,
-      visibility: project.visibility,
-    },
-    memberCount: entry.members,
-    view,
   };
 }

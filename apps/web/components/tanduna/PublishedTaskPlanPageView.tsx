@@ -115,7 +115,7 @@ export function PublishedTaskPlanPageView({
         planning={planning?.get(task.taskId) ?? null}
         {...statusOf(task.taskId)}
         editedTitle={editedTitle.get(task.taskId) ?? null}
-        movedTo={(() => { const moved = movedTo.get(task.taskId); return moved && projectSlug ? { title: moved.title, href: `/p/${projectSlug}/proposals/${moved.proposalId}` } : null; })()}
+        movedTo={(() => { const moved = movedTo.get(task.taskId); return moved && projectSlug ? { title: moved.title, href: `/projects/${projectSlug}/roadmap?plans=1` } : null; })()}
       />
     ))}</section>)}
     {nextHref || firstHref ? (

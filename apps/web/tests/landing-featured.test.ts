@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppContract, Project } from '@multiplayer/server';
-import {
-  VIEW_LIMIT,
-  loadCampaign,
-  loadFeaturedCampaigns,
-} from '../lib/landing-featured';
+import { loadCampaign, loadFeaturedCampaigns } from '../lib/landing-featured';
 
 /*
  * Every app response here is a promise the test resolves by hand, so the tests
@@ -52,9 +48,7 @@ function controlledApp() {
     getProjectProgress: (slug: string, viewer: string | null) => read(`progress:${slug}`, viewer),
     listProjectMedia: (slug: string, viewer: string | null) => read(`media:${slug}`, viewer),
     listProjectTasks: (slug: string, viewer: string | null) => read(`tasks:${slug}`, viewer),
-    listProjectProposals: (slug: string, viewer: string | null) => read(`proposals:${slug}`, viewer),
     loadProjectWorkspace: (slug: string, viewer: string | null) => read(`workspace:${slug}`, viewer),
-    getScopedProposalView: (slug: string, id: string, viewer: string | null) => read(`poll:${slug}:${id}`, viewer),
   } as unknown as AppContract;
   return {
     app,
@@ -79,30 +73,18 @@ function project(slug: string): Project {
   } as unknown as Project;
 }
 
-const proposal = (id: string, status: string) => ({ id, title: `Proposal ${id}`, body: '', status, advisory: null });
-const view = (slug: string, id: string, status = 'VOTING') => ({
-  project: { slug },
-  proposal: proposal(id, status),
-  options: [],
-  totalVotes: 0,
-});
 const progress = (slug: string) => ({ project: project(slug), progress: { total: 10, done: 3, active: 2, blocked: 1, cancelled: 4 }, waves: { total: 2, done: 0 }, originalBaseline: { projectId: `id-${slug}`, taskCount: 5, waveCount: 1, confirmedAt: 1 } });
 const task = (id: string, projectId: string, status = 'READY') => ({ id, projectId, title: `Task ${id}`, status });
 const workspace = (owner: string) => ({
   members: [{ role: 'OWNER', displayName: owner }, { role: 'MEMBER', displayName: 'someone' }],
 });
 
-/** Answers every non-poll read of one project with plain rows that belong to it. */
-function answerProject(
-  fake: ReturnType<typeof controlledApp>,
-  p: Project,
-  proposals: ReturnType<typeof proposal>[],
-) {
+/** Answers every read of one project with plain rows that belong to it. */
+function answerProject(fake: ReturnType<typeof controlledApp>, p: Project) {
   fake.resolve(`tasks:${p.slug}`, { project: { slug: p.slug }, tasks: [task(`${p.slug}-t1`, p.id)] });
   fake.resolve(`workspace:${p.slug}`, workspace(`${p.slug} owner`));
   fake.resolve(`media:${p.slug}`, []);
   fake.resolve(`progress:${p.slug}`, progress(p.slug));
-  fake.resolve(`proposals:${p.slug}`, { project: { slug: p.slug }, proposals });
 }
 
 describe('featured landing reads', () => {
@@ -120,7 +102,7 @@ describe('featured landing reads', () => {
     const second = { id: 'second', projectId: p.id, position: 1 };
     const first = { id: 'first', projectId: p.id, position: 0 };
     const media = vi.fn().mockResolvedValue([foreign, second, first]); fake.app.listProjectMedia = media;
-    const pending = loadCampaign(fake.app, p); answerProject(fake, p, []);
+    const pending = loadCampaign(fake.app, p); answerProject(fake, p);
     expect((await pending).cover).toEqual(first); expect(media).toHaveBeenCalledWith('alpha', null);
     media.mockResolvedValue([foreign, second]);
     expect((await loadCampaign(fake.app, p)).cover).toBeNull();
@@ -134,94 +116,35 @@ describe('featured landing reads', () => {
     const pending = loadFeaturedCampaigns(fake.app, [a, b, c, d]);
     await settle();
 
-    // Nothing has been answered, yet all five independent reads of every project are in flight.
+    // Nothing has been answered, yet all four independent reads of every project are in flight.
     for (const p of [a, b, c, d]) {
       expect(fake.keys()).toContain(`tasks:${p.slug}`);
-      expect(fake.keys()).toContain(`proposals:${p.slug}`);
       expect(fake.keys()).toContain(`workspace:${p.slug}`);
       expect(fake.keys()).toContain(`media:${p.slug}`);
       expect(fake.keys()).toContain(`progress:${p.slug}`);
     }
-    expect(fake.started).toHaveLength(20);
+    expect(fake.started).toHaveLength(16);
     // Every read is anonymous.
     expect(fake.started.every((entry) => entry.viewer === null)).toBe(true);
 
     // Answer the last project first and the first project last.
     for (const p of [d, c, b, a]) {
-      answerProject(fake, p, [proposal(`${p.slug}-p1`, 'VOTING')]);
+      answerProject(fake, p);
       await settle();
-      fake.resolve(`poll:${p.slug}:${p.slug}-p1`, view(p.slug, `${p.slug}-p1`));
     }
     const loaded = await pending;
     expect(loaded.map((entry) => entry.project.slug)).toEqual(['alpha', 'beta', 'gamma', 'delta']);
     expect(loaded.map((entry) => entry.owner)).toEqual(['alpha owner', 'beta owner', 'gamma owner', 'delta owner']);
-    expect(loaded.map((entry) => entry.views.map((v) => v.proposal.id))).toEqual([
-      ['alpha-p1'],
-      ['beta-p1'],
-      ['gamma-p1'],
-      ['delta-p1'],
-    ]);
     expect(loaded.map((entry) => entry.tasks.map((t) => t.id))).toEqual([['alpha-t1'], ['beta-t1'], ['gamma-t1'], ['delta-t1']]);
     expect(loaded.map((entry) => entry.members)).toEqual([2, 2, 2, 2]);
     expect(loaded.map(entry => entry.projectProgress)).toEqual([a, b, c, d].map(p => progress(p.slug)));
     expect(loaded.every(entry => entry.projectProgress.progress.total !== entry.tasks.length)).toBe(true);
   });
 
-  it('starts one project’s poll reads as soon as its proposals are known, without waiting for another project', async () => {
-    const fake = controlledApp();
-    const [a, b] = ['alpha', 'beta'].map(project) as [Project, Project];
-    const pending = loadFeaturedCampaigns(fake.app, [a, b]);
-    await settle();
-
-    // Only beta's proposals answer. Its poll reads must begin while every alpha read is still open.
-    fake.resolve('proposals:beta', { project: { slug: 'beta' }, proposals: [proposal('beta-p1', 'DISCUSSION')] });
-    await settle();
-    expect(fake.keys()).toContain('poll:beta:beta-p1');
-    expect(fake.keys().filter((key) => key.startsWith('poll:alpha'))).toEqual([]);
-
-    answerProject(fake, a, [proposal('alpha-p1', 'VOTING')]);
-    fake.resolve('tasks:beta', { project: { slug: 'beta' }, tasks: [] });
-    fake.resolve('workspace:beta', workspace('beta owner'));
-    fake.resolve('media:beta', []);
-    fake.resolve('progress:beta', progress('beta'));
-    await settle();
-    fake.resolve('poll:alpha:alpha-p1', view('alpha', 'alpha-p1'));
-    fake.resolve('poll:beta:beta-p1', view('beta', 'beta-p1', 'DISCUSSION'));
-    const loaded = await pending;
-    expect(loaded.map((entry) => entry.project.slug)).toEqual(['alpha', 'beta']);
-    expect(loaded[1]?.views.map((v) => v.proposal.id)).toEqual(['beta-p1']);
-  });
-
-  it('requests the chosen polls together, keeps them in chosen order, and drops a view for another project', async () => {
+  it('drops a task that belongs to another project', async () => {
     const fake = controlledApp();
     const p = project('alpha');
     const pending = loadCampaign(fake.app, p);
-    await settle();
-
-    // Six proposals: open ones first by id, then closed by id, cut at VIEW_LIMIT.
-    fake.resolve('proposals:alpha', {
-      project: { slug: 'alpha' },
-      proposals: [
-        proposal('p6', 'DECIDED_APPROVED'),
-        proposal('p3', 'VOTING'),
-        proposal('p5', 'DECIDED_REJECTED'),
-        proposal('p1', 'DISCUSSION'),
-        proposal('p2', 'VOTING'),
-        proposal('p4', 'DEFERRED'),
-      ],
-    });
-    await settle();
-    const polls = fake.keys().filter((key) => key.startsWith('poll:'));
-    // All chosen views are in flight at once, in the chosen order, while tasks and workspace are still open.
-    expect(polls).toEqual(['poll:alpha:p1', 'poll:alpha:p2', 'poll:alpha:p3', 'poll:alpha:p4']);
-    expect(polls).toHaveLength(VIEW_LIMIT);
-
-    // Answer them backwards; p2 comes back for another project and must be dropped.
-    fake.resolve('poll:alpha:p4', view('alpha', 'p4', 'DEFERRED'));
-    fake.resolve('poll:alpha:p3', view('alpha', 'p3'));
-    fake.resolve('poll:alpha:p2', view('omega', 'p2'));
-    fake.resolve('poll:alpha:p1', view('alpha', 'p1', 'DISCUSSION'));
-    // A task listed under alpha but belonging to another project is dropped too.
     fake.resolve('tasks:alpha', {
       project: { slug: 'alpha' },
       tasks: [task('t1', 'id-alpha'), task('t2', 'id-omega'), task('t3', 'id-alpha', 'DONE')],
@@ -229,32 +152,21 @@ describe('featured landing reads', () => {
     fake.resolve('workspace:alpha', workspace('alpha owner'));
     fake.resolve('media:alpha', []);
     fake.resolve('progress:alpha', progress('alpha'));
-
     const loaded = await pending;
-    expect(loaded.views.map((v) => v.proposal.id)).toEqual(['p1', 'p3', 'p4']);
-    expect(loaded.proposals).toHaveLength(6);
     expect(loaded.tasks.map((t) => t.id)).toEqual(['t1', 't3']);
-    expect(warn).toHaveBeenCalledWith('[landing] poll p2 for alpha came back for omega; dropped');
     expect(warn).toHaveBeenCalledWith('[landing] task t2 listed under alpha belongs to project id-omega');
-    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps no proposals and reads no polls when the proposal list came back for another project', async () => {
+  it('keeps no tasks when the task list came back for another project', async () => {
     const fake = controlledApp();
     const p = project('alpha');
     const pending = loadCampaign(fake.app, p);
-    await settle();
-    fake.resolve('proposals:alpha', { project: { slug: 'omega' }, proposals: [proposal('p1', 'VOTING')] });
     fake.resolve('tasks:alpha', { project: { slug: 'omega' }, tasks: [task('t1', 'id-alpha')] });
     fake.resolve('workspace:alpha', workspace('alpha owner'));
     fake.resolve('media:alpha', []);
     fake.resolve('progress:alpha', progress('alpha'));
-    const loaded = await pending;
-    expect(loaded.proposals).toEqual([]);
-    expect(loaded.views).toEqual([]);
-    expect(loaded.tasks).toEqual([]);
-    expect(fake.keys().some((key) => key.startsWith('poll:'))).toBe(false);
-    expect(warn).toHaveBeenCalledWith('[landing] proposals for alpha came back for omega; dropped');
+    expect((await pending).tasks).toEqual([]);
     expect(warn).toHaveBeenCalledWith('[landing] tasks for alpha came back for omega; dropped');
   });
 
@@ -263,9 +175,7 @@ describe('featured landing reads', () => {
     const [a, b] = ['alpha', 'beta'].map(project) as [Project, Project];
     const pending = loadFeaturedCampaigns(fake.app, [a, b]);
     await settle();
-    fake.resolve('proposals:alpha', { project: { slug: 'alpha' }, proposals: [proposal('p1', 'VOTING')] });
-    await settle();
-    fake.reject('poll:alpha:p1', new Error('poll unavailable'));
-    await expect(pending).rejects.toThrow('poll unavailable');
+    fake.reject('tasks:alpha', new Error('tasks unavailable'));
+    await expect(pending).rejects.toThrow('tasks unavailable');
   });
 });

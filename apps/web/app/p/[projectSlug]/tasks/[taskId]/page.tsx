@@ -18,15 +18,12 @@ import briefStyles from '../../../../../components/tanduna/PublicTaskBrief.modul
 import { TaskClaimForm, TaskModelForm } from '../../../../../components/tanduna/TaskForms';
 import { claimAction, releaseAction, modelRequirementAction, markDoneAction, publishAction } from './actions';
 import { SubmitButton } from '../../../../../components/tanduna/SubmitButton';
-import { TaskPublicationWorkspace } from '../../../../../components/tanduna/TaskPublicationWorkspace';
 import { loadTaskPrerequisites } from '../../../../../lib/task-prerequisites';
 import { TaskPublicationStatus } from '../../../../../components/tanduna/TaskPublicationStatus';
-import { submitTaskPublicationAction, reviewTaskPublicationAction, getTaskPublicationAction, withdrawTaskPublicationAction } from '../publication-actions';
-import { publicationReviewMode, taskPublicationFrozen } from '../../../../../lib/task-publication-web';
+import { taskPublicationFrozen } from '../../../../../lib/task-publication-web';
 import { StatusTag, Tag } from '../../../../../components/tanduna/Tag';
 import { ModelRequirementList, modelName, ModelInstructionHelp } from '../../../../../components/tanduna/TaskModel';
-import { formatMoment } from '../../../../../components/tanduna/PollPolicy';
-import { humanize, isOpenTask } from '../../../../../components/tanduna/labels';
+import { formatMoment, humanize, isOpenTask } from '../../../../../components/tanduna/labels';
 import { currentActor } from '../../../../../lib/actor';
 import { getApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../lib/not-found';
@@ -111,7 +108,7 @@ const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: Reac
   'model-missing': { tone: 'danger', text: <><b>Provider and model are both needed</b> to add an allowed model.</> },
   'model-full': { tone: 'danger', text: <><b>Eight allowed models is the limit.</b> Remove one first.</> },
   'model-invalid': { tone: 'danger', text: <><b>Could not save.</b> Nothing changed; check the values and try again.</> },
-  'requirements-saved': { tone: 'success', text: <><b>Planning requirements saved.</b> Publication review reads them.</> },
+  'requirements-saved': { tone: 'success', text: <><b>Planning requirements saved.</b> The brief now carries them.</> },
   'quest-closed': { tone: 'accent', text: <><b>Quest closed.</b> It is off the board; its text and your reason stay here.</> },
 };
 
@@ -149,8 +146,6 @@ export default async function TaskPage({
   const [{ taskSummary, prerequisites, pledgeCount }, connection] = await Promise.all([summaryRead, connectionRead]);
   const repositoryLink = connection && task.fields.repositoryId === connection.id ? { id: connection.id, fullName: connection.fullName, htmlUrl: connection.htmlUrl } : null;
   const frozen = taskPublicationFrozen(taskSummary.publication, Boolean(task.claim));
-  // Only a draft, or a quest that came through a plan, has publication controls to show.
-  const showPublication = taskSummary.publication?.state === 'DRAFT' || Boolean(taskSummary.publication?.publicationId);
   // Frozen editing notice only: effective task.create through the native capability
   // union (project role plus organization OWNER/ADMIN), so an org admin who is not an
   // explicit project member still sees the advice. Read only for signed-in frozen views.
@@ -158,9 +153,10 @@ export default async function TaskPage({
   // Effective task.create (project role plus organization owner/admin), as the close route and server check.
   const canCloseQuest = questCanBeClosed(task, taskSummary.publication, pledgeCount) && Boolean(viewerId && (await app.capabilitiesFor(viewerId, project)).has('task.create'));
   const canSupersede = project.visibility === 'PUBLIC' && legacyTaskCanBeSuperseded(task, taskSummary.publication) && Boolean(viewerId && (await app.capabilitiesFor(viewerId, project)).has('task.create'));
-  const publication = canMaintain && taskSummary.publication?.publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, taskSummary.publication!.publicationId!, viewerId)) : null;
-  const reviewMode = publicationReviewMode(app);
   const unpublished = taskSummary.publication?.state === 'DRAFT' || taskSummary.publication?.state === 'SUBMITTED';
+  // Effective task.create, as publishQuest checks: an organization admin may hold it with a lesser project role.
+  // The database also requires project membership for any quest write.
+  const showPublishForm = membership !== null && !task.supersession && taskSummary.publication?.state === 'DRAFT' && (await app.capabilitiesFor(membership.userId, project)).has('task.create');
   // Claiming a public quest joins the project, so someone signed in needs no membership first.
   const mayClaim = membership ? (caps?.has('channel.write') ?? false) : viewerId !== null && project.visibility === 'PUBLIC';
   const canClaim = !unpublished && mayClaim && (task.status === 'BACKLOG' || task.status === 'READY');
@@ -242,22 +238,18 @@ export default async function TaskPage({
 
         <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
         <div className="mt-4"><TaskPublicationStatus publication={taskSummary.publication ?? null} prerequisites={prerequisites} taskHrefBase={`/p/${project.slug}/tasks`} draftLabel={false} /></div>
-        {frozen && canEditFrozen ? <p className="td-notice mt-4">{taskSummary.publication?.publicationId ? 'Submitted content is frozen. Create a new version to change it.' : 'The text is frozen while someone is working on it.'}</p> : null}
+        {frozen && canEditFrozen ? <p className="td-notice mt-4">{taskSummary.publication?.publicationId ? 'This quest came from a published plan, so its text is frozen.' : 'The text is frozen while someone is working on it.'}</p> : null}
         <div className="td-split mt-6">
           <div>
-            {canMaintain && !task.supersession && showPublication ? <Group id="publication-title" title="Quest publication" flush>
-              {publication ? (
-                <TaskPublicationWorkspace key={`${task.id}:${publication.id}`} initialTaskId={task.id} tasks={[]} prepareBase={`/p/${projectSlug}/proposals`} initialTaskEligible={false} polls={[]} initialPublication={publication} reviewAvailable={reviewMode === 'manual'} reviewMode={reviewMode} actions={{ submit: submitTaskPublicationAction.bind(null, projectSlug), review: reviewTaskPublicationAction.bind(null, projectSlug), get: getTaskPublicationAction.bind(null, projectSlug), withdraw: withdrawTaskPublicationAction.bind(null, projectSlug) }} />
-              ) : (
-                <form action={publishAction}>
-                  <input type="hidden" name="slug" value={project.slug} />
-                  <input type="hidden" name="taskId" value={task.id} />
-                  <p className="td-more !mt-0 mb-3">Publishing puts it on the quest board for anyone to claim. The paths and proof commands are fixed from then on.</p>
-                  <SubmitButton pendingLabel="Publishing…">Publish quest</SubmitButton>
-                </form>
-              )}
+            {showPublishForm ? <Group id="publication-title" title="Publish" flush>
+              <form action={publishAction}>
+                <input type="hidden" name="slug" value={project.slug} />
+                <input type="hidden" name="taskId" value={task.id} />
+                <p className="td-more !mt-0 mb-3">Publishing puts it on the quest board for anyone to claim. The paths and proof commands are fixed from then on.</p>
+                <SubmitButton pendingLabel="Publishing…">Publish quest</SubmitButton>
+              </form>
             </Group> : null}
-            <Group id="objective-title" title="Objective" flush={!(canMaintain && !task.supersession && showPublication)}>
+            <Group id="objective-title" title="Objective" flush={!showPublishForm}>
               {goal ? (
                 <div className="max-w-[72ch]">
                   <PlainMarkdown source={goal} />

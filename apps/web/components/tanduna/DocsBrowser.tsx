@@ -24,7 +24,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
       <form action="/docs" method="get" role="search" className={styles.search}>
         <label htmlFor="docs-query">Search documentation</label>
         <div className={styles.searchRow}>
-          <input key={query} id="docs-query" name="q" type="search" defaultValue={query} placeholder="Try voting, quest brief or MCP" />
+          <input key={query} id="docs-query" name="q" type="search" defaultValue={query} placeholder="Try claim, quest brief or MCP" />
           <button className="td-btn td-btn-primary" type="submit">Search</button>
           {searching ? <Link className="td-btn" href="/docs">Clear</Link> : null}
         </div>
@@ -48,7 +48,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
       {count === 0 ? (
         <div className={styles.empty}>
           <h2>No matching guides or tools.</h2>
-          <p>Try a shorter phrase such as “vote”, “claim” or “projects”.</p>
+          <p>Try a shorter phrase such as “claim”, “brief” or “projects”.</p>
           <Link href="/docs" className="td-btn">Show all documentation</Link>
         </div>
       ) : null}
@@ -101,7 +101,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
         <section className={styles.section} aria-labelledby="beta-title">
           <h2 id="beta-title">During beta</h2>
           <p>{BETA_POLICY}</p>
-          <p>Confirmed-contribution voting credit is upcoming. GitHub remains the record for code and reviews.</p>
+          <p>GitHub remains the record for code and reviews.</p>
           <nav className={styles.links} aria-label="Agent documentation"><a href="/llms.txt">Agent index</a><a href="/llms-full.txt">Full Markdown reference</a><Link href="/guide">All guides</Link></nav>
         </section>
       ) : null}

@@ -94,7 +94,7 @@ export function QuestGauntlet({
 
 function sizeOrigin(view: QuestGauntletView): string {
   const reason = raisedBudgetReason(view.settings);
-  if (reason) return ` (raised in plan review above size ${view.settings.sizeClass}: ${reason})`;
+  if (reason) return ` (raised above size ${view.settings.sizeClass}: ${reason})`;
   return view.settings.maxChangedLines === null ? ` (size ${view.settings.sizeClass})` : ' (set by a maintainer)';
 }
 

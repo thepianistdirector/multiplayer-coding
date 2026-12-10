@@ -67,23 +67,9 @@ const TASK_TONE: Record<string, Tone> = {
   CANCELLED: 'muted',
 };
 
-const PROPOSAL_TONE: Record<string, Tone> = {
-  DRAFT: 'muted',
-  DISCUSSION: 'info',
-  VOTING: 'accent',
-  DECIDED_APPROVED: 'success',
-  DECIDED_REJECTED: 'danger',
-  DEFERRED: 'warning',
-  IMPLEMENTING: 'info',
-  DELIVERED: 'success',
-  SUPERSEDED: 'muted',
-  CANCELLED: 'muted',
-};
-
 const CLOSED_TASK = new Set(['DONE', 'CANCELLED']);
-const OPEN_PROPOSAL = new Set(['DISCUSSION', 'VOTING']);
 
-export type StatusKind = 'task' | 'proposal';
+export type StatusKind = 'task';
 
 export function visibilityLabel(visibility: string): string {
   return VISIBILITY[visibility] ?? humanize(visibility);
@@ -124,16 +110,6 @@ export function campaignLabel(project: Pick<ProjectFacts, 'visibility'>): string
   return visibilityLabel(project.visibility);
 }
 
-/**
- * What taking part means for a person, from visibility alone. Reading, joining
- * and voting in a public project are free. Unlisted and private
- * projects are reached through membership or an invitation. Creator publication
- * plans are a separate matter and are never inferred from a project.
- */
-export function participationLabel(project: Pick<ProjectFacts, 'visibility'>): string {
-  return isPublicProject(project) ? 'Free to join and vote' : 'Members and invited people';
-}
-
 /** What the public repository fact reads as while project records do not carry one. */
 export const REPOSITORY_NOT_RECORDED = 'Not recorded';
 
@@ -150,17 +126,12 @@ export function humanize(status: string): string {
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
-export function statusTone(kind: StatusKind, status: string): Tone {
-  const table = kind === 'task' ? TASK_TONE : PROPOSAL_TONE;
-  return table[status] ?? 'neutral';
+export function statusTone(_kind: StatusKind, status: string): Tone {
+  return TASK_TONE[status] ?? 'neutral';
 }
 
 export function isOpenTask(status: string): boolean {
   return !CLOSED_TASK.has(status);
-}
-
-export function isOpenProposal(status: string): boolean {
-  return OPEN_PROPOSAL.has(status);
 }
 
 const DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
@@ -168,6 +139,13 @@ const DATE = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC
 /** Server-rendered dates are formatted in UTC so output does not depend on the host clock zone. */
 export function formatDate(ms: number): string {
   return DATE.format(new Date(ms));
+}
+
+const MOMENT = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+
+/** Server-rendered instants are shown in UTC, like `formatDate`. */
+export function formatMoment(ms: number): string {
+  return `${MOMENT.format(new Date(ms))} UTC`;
 }
 
 export function plural(count: number, one: string, many = `${one}s`): string {

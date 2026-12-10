@@ -5,14 +5,10 @@ import Link from 'next/link';
 import type {
   MemberSummary,
   Project,
-  ProposalSummary,
-  ScopedProposalView,
   TaskSummary,
 } from '@multiplayer/server';
 import { Avatar } from './Avatar';
-import { CampaignCapacityPreview } from './CampaignCapacityPreview';
 import { ProjectScene, projectArt } from './DiscoveryCampaigns';
-import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { InlineMarkdown, PlainMarkdown, markdownBodyText } from './PlainMarkdown';
@@ -26,7 +22,6 @@ import {
   REPOSITORY_NOT_RECORDED,
   humanize,
   isMaintainerRole,
-  isOpenProposal,
   isOpenTask,
   isPublicProject,
   kindLabel,
@@ -36,7 +31,7 @@ import {
   roleRank,
   visibilityLabel,
 } from './labels';
-import { capacitySlider, firstStoryParagraph } from '../../lib/campaign-discovery';
+import { firstStoryParagraph } from '../../lib/campaign-discovery';
 import styles from './CampaignProject.module.css';
 import { RepositoryName } from './RepositoryName';
 
@@ -64,8 +59,7 @@ const HERO_COVER_SIZES =
  * repository IDs. Unlisted and private projects a member can open use the same
  * layout with plain wording and without the public-only sections.
  *
- * Contribution paths link only to places that exist today: tasks, proposals
- * and the theoretical capacity preview. A public project's
+ * Contribution paths link only to places that exist today. A public project's
  * task links open the public task page, where the saved Markdown brief can be
  * downloaded; unlisted and private projects keep their workspace task pages. The
  * brief is saved instructions only; published waves and model instructions do not
@@ -84,11 +78,9 @@ export function CampaignProject({
   repository,
   project,
   tasks,
-  proposals,
   members,
   storySections,
   relatedLinks,
-  capacityProposal,
   membershipLabel,
   actions,
   joinHint,
@@ -105,18 +97,15 @@ export function CampaignProject({
   /** The saved gallery in its order, first image as cover; empty or omitted when none is saved. */
   images?: ProjectMedia[];
   tasks: TaskSummary[];
-  proposals: ProposalSummary[];
   members: MemberSummary[];
   /** Saved full story (stage, vision, milestone, roles, proposed waves), or null when none is saved. */
   storySections: readonly StorySection[] | null;
   relatedLinks?: readonly { label: string; url: string }[] | null;
-  capacityProposal: ScopedProposalView | null;
   membershipLabel: string | null;
   actions: ReactNode;
   joinHint: string | null;
 }) {
   const isPublic = isPublicProject(project);
-  const capacityAvailable = capacityProposal?.options.some((option) => capacitySlider(option.estimatedTokens) !== null) ?? false;
   // "Unfinished" is every task not DONE or CANCELLED. It includes BACKLOG, which is a
   // plan the maintainers have not marked ready. Unpublished drafts and submissions
   // are not offered as ready work, regardless of their underlying work status.
@@ -125,7 +114,6 @@ export function CampaignProject({
   const readyTasks = openTasks.filter((task) => taskWorkStatus(task.status, task.publication) === 'READY');
   const unpublishedTasks = openTasks.filter((task) => task.publication?.state === 'DRAFT' || task.publication?.state === 'SUBMITTED');
   const backlogTasks = openTasks.filter((task) => taskWorkStatus(task.status, task.publication) === 'BACKLOG');
-  const openProposals = [...proposals].reverse().filter((proposal) => isOpenProposal(proposal.status));
   const maintainers = members
     .filter((member) => isMaintainerRole(member.role))
     .sort((a, b) => roleRank(a.role) - roleRank(b.role));
@@ -151,13 +139,12 @@ export function CampaignProject({
   // projects keep the workspace task page. The list links stay on the workspace.
   const taskHref = (taskId: string) =>
     isPublic ? `/projects/${project.slug}/tasks/${taskId}` : `/p/${project.slug}/tasks/${taskId}`;
-  const proposalsHref = `/p/${project.slug}/proposals`;
   // Section numbers follow what is actually rendered: a gallery beyond the cover adds
-  // one section after the story; public projects add help and capacity.
+  // one section after the story; public projects add help.
   const sectionOrder = [
     'story',
     ...(moreImages ? ['images'] : []),
-    ...(isPublic ? ['help', 'capacity'] : []),
+    ...(isPublic ? ['help'] : []),
     'activity',
   ];
   const sectionNumber = (key: string) => String(sectionOrder.indexOf(key) + 1).padStart(2, '0');
@@ -182,11 +169,6 @@ export function CampaignProject({
           {storyExcerpt !== project.tagline ? <p className={styles.heroStory}><InlineMarkdown text={storyExcerpt} /></p> : null}
           <div className={styles.actions}>
             {actions}
-            {isPublic && capacityProposal ? (
-              <a href="#capacity-title" className="td-btn td-btn-ghost td-btn-lg">
-                Read the open poll
-              </a>
-            ) : null}
           </div>
           {membershipLabel ? <p className={styles.membership}>{membershipLabel}</p> : null}
           {joinHint ? <p className={styles.joinHint}>{joinHint}</p> : null}
@@ -233,10 +215,6 @@ export function CampaignProject({
             <div>
               <dt>Contributors</dt>
               <dd>{members.length}</dd>
-            </div>
-            <div>
-              <dt>Open decisions</dt>
-              <dd>{openProposals.length}</dd>
             </div>
           </dl>
         </aside>
@@ -304,76 +282,7 @@ export function CampaignProject({
                     <Icon name="arrow-right" size={14} />
                   </Link>
                 </li>
-                <li className={styles.path}>
-                  <h3>Steer the direction</h3>
-                  <p>Compare the alternatives and their estimates, then vote. Maintainers decide.</p>
-                  <Link href={proposalsHref} className={styles.pathLink}>
-                    {openProposals.length > 0
-                      ? `Read ${plural(openProposals.length, 'open proposal')}`
-                      : 'See proposals'}
-                    <Icon name="arrow-right" size={14} />
-                  </Link>
-                </li>
               </ul>
-            </section>
-          ) : null}
-
-          {isPublic ? (
-            <section className={styles.capacity} aria-labelledby="capacity-title">
-              <div className={styles.sectionHeading}>
-                <span>{sectionNumber('capacity')}</span>
-                <div>
-                  <h2 id="capacity-title">Next decision</h2>
-                </div>
-              </div>
-              {capacityProposal ? (
-                <div className={styles.capacityPanel}>
-                  <div className={styles.proposalIntro}>
-                    <div>
-                      <StatusTag kind="proposal" status={capacityProposal.proposal.status} />
-                      {capacityProposal.proposal.advisory ? <Tag tone="info">Recommendation recorded</Tag> : null}
-                    </div>
-                    <h3>{capacityProposal.proposal.title}</h3>
-                    {capacityProposal.proposal.body.trim() ? <p>{capacityProposal.proposal.body}</p> : null}
-                  </div>
-                  {capacityAvailable ? (
-                    <div className={styles.capacityPreview}>
-                      <CampaignCapacityPreview
-                        options={capacityProposal.options}
-                        recommendation={capacityProposal.proposal.advisory}
-                      />
-                    </div>
-                  ) : (
-                    <ul className={styles.rows}>
-                      {capacityProposal.options.map((option) => (
-                        <li key={option.key}>
-                          <StatusDot kind="proposal" status={capacityProposal.proposal.status} />
-                          <div>
-                            <b>{option.label}</b>
-                            {option.explanation.trim() ? <p>{option.explanation}</p> : null}
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <Link
-                    href={`/p/${project.slug}/proposals/${capacityProposal.proposal.id}`}
-                    className={styles.inlineLink}
-                  >
-                    Open the poll
-                    <Icon name="arrow-right" size={14} />
-                  </Link>
-                </div>
-              ) : (
-                <Empty
-                  title="No open poll yet."
-                  actions={
-                    <Link href={proposalsHref} className="td-btn td-btn-sm">
-                      View proposals
-                    </Link>
-                  }
-                />
-              )}
             </section>
           ) : null}
 
@@ -383,30 +292,6 @@ export function CampaignProject({
               <div>
                 <h2 id="activity-title">Activity</h2>
               </div>
-            </div>
-
-            <div className={styles.activityBlock}>
-              <div className={styles.blockHead}>
-                <h3>Open proposals</h3>
-                <span>{openProposals.length}</span>
-                <Link href={proposalsHref}>All proposals</Link>
-              </div>
-              {openProposals.length > 0 ? (
-                <ul className={styles.rows}>
-                  {openProposals.map((proposal) => (
-                    <li key={proposal.id}>
-                      <StatusDot kind="proposal" status={proposal.status} />
-                      <div>
-                        <Link href={`/p/${project.slug}/proposals/${proposal.id}`}>{proposal.title}</Link>
-                        {proposal.body.trim() ? <p>{proposal.body}</p> : null}
-                      </div>
-                      <StatusTag kind="proposal" status={proposal.status} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className={styles.emptyLine}>Nothing open.</p>
-              )}
             </div>
 
             <div className={styles.activityBlock}>

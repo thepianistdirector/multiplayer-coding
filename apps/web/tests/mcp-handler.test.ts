@@ -126,8 +126,6 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.tasks.set_requirements',
       'tanduna.tasks.set_model_requirement',
       'tanduna.tasks.brief',
-      'tanduna.proposals.list',
-      'tanduna.proposals.get',
       'tanduna.repositories.candidates',
       'tanduna.projects.create',
       'tanduna.projects.update_story',
@@ -138,27 +136,14 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.projects.remove_image',
       'tanduna.projects.join',
       'tanduna.inbox.list',
-      'tanduna.proposals.create',
-      'tanduna.proposals.open_vote',
-      'tanduna.proposals.vote',
       'tanduna.tasks.create',
       'tanduna.tasks.publish',
       'tanduna.tasks.claim',
       'tanduna.tasks.release',
       'tanduna.tasks.update',
-      'tanduna.task_plans.get_draft',
-      'tanduna.task_plans.save_draft',
-      'tanduna.task_plans.submit_draft',
       'tanduna.task_plans.list_published',
-      'tanduna.task_publications.get',
-      'tanduna.task_publications.review',
-      'tanduna.task_publications.review_brief',
-      'tanduna.task_publications.submit_review',
-      'tanduna.task_publications.create_correction',
-      'tanduna.task_publications.withdraw',
       'tanduna.tasks.supersede',
       'tanduna.tasks.close',
-      'tanduna.proposals.decide',
       'tanduna.tasks.get_gauntlet',
       'tanduna.tasks.set_gauntlet',
     ]);
@@ -252,56 +237,6 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     expect(await responseBody(response)).toMatchObject({
       result: { isError: false, structuredContent: { project } },
     });
-  });
-
-  it('creates discussion alternatives without inventing estimates or a recommendation', async () => {
-    const getProjectBySlug = vi.fn().mockResolvedValue({ id: 'prj_1' });
-    const createProposal = vi.fn().mockResolvedValue({ id: 'prp_1', status: 'DISCUSSION' });
-    const app = fakeApp({ getProjectBySlug, createProposal });
-    const { POST, saveApp } = setup(app);
-    await POST(request({
-      jsonrpc: '2.0', id: 6, method: 'tools/call',
-      params: {
-        name: 'tanduna.proposals.create',
-        arguments: {
-          projectSlug: 'commonwild', title: 'Choose a focus', body: 'Discuss the alternatives.',
-          pollOptions: [
-            { key: 'world', label: 'World', explanation: 'Improve the world.', risks: [] },
-            { key: 'music', label: 'Music', explanation: 'Improve the score.', risks: ['Needs stems.'] },
-          ],
-        },
-      },
-    }));
-
-    expect(createProposal).toHaveBeenCalledExactlyOnceWith(
-      actor.id, 'prj_1', 'Choose a focus', 'Discuss the alternatives.',
-      {
-        options: [
-          expect.objectContaining({ key: 'world', estimatedTokens: null, estimatedDeveloperMinutes: null }),
-          expect.objectContaining({ key: 'music', estimatedTokens: null, estimatedDeveloperMinutes: null }),
-        ],
-        advisory: null,
-      },
-    );
-    expect(saveApp).toHaveBeenCalledExactlyOnceWith(app);
-  });
-
-  it('scopes a vote to the named project and records the saved option key', async () => {
-    const getScopedProposal = vi.fn().mockResolvedValue({ proposal: { id: 'prp_1' } });
-    const vote = vi.fn().mockResolvedValue(undefined);
-    const app = fakeApp({ getScopedProposal, vote });
-    const { POST, saveApp } = setup(app);
-    await POST(request({
-      jsonrpc: '2.0', id: 7, method: 'tools/call',
-      params: {
-        name: 'tanduna.proposals.vote',
-        arguments: { projectSlug: 'commonwild', proposalId: 'prp_1', optionKey: 'music' },
-      },
-    }));
-
-    expect(getScopedProposal).toHaveBeenCalledExactlyOnceWith('commonwild', 'prp_1', actor.id);
-    expect(vote).toHaveBeenCalledExactlyOnceWith(actor.id, 'prp_1', 'music');
-    expect(saveApp).toHaveBeenCalledExactlyOnceWith(app);
   });
 
   it('replaces a scoped task with a complete revision and saves only after success', async () => {

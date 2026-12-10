@@ -33,8 +33,6 @@ export interface ProjectOverviewPresentationProps {
   availableCount?: number;
   openTasks: TaskSummary[];
   openTaskCount: number;
-  openProposals: { id: string; title: string; status: string; equalWeights: boolean; voteLabel: string; hasAdvisory: boolean }[];
-  proposalCount: number;
   /** True when at least one approved task plan is published and visible to this viewer; enables the one Roadmap link. */
   hasPublishedPlan?: boolean;
   /** Kept for existing callers; the overview no longer lists people. */
@@ -58,9 +56,8 @@ export interface ProjectOverviewPresentationProps {
 const SUMMARY_ROWS = 5;
 
 /**
- * Orientation surface: who the project is, the decisions a person can take part
- * in, the work a person could take, and the project's details with contextual
- * links to its records. Lists are short summaries; every full list is one link
+ * Orientation surface: who the project is, the work a person could take, and
+ * the project's details with contextual links to its records. Lists are short summaries; every full list is one link
  * away. Resolved display data owns its host JSX locally; scoped reads stay in
  * the server page.
  */
@@ -77,8 +74,6 @@ export function ProjectOverviewPresentation({
   availableCount,
   openTasks,
   openTaskCount,
-  openProposals,
-  proposalCount,
   hasPublishedPlan = false,
   connection,
   canConnect,
@@ -92,7 +87,6 @@ export function ProjectOverviewPresentation({
 }: ProjectOverviewPresentationProps) {
   const imagesHref = `/p/${project.slug}/images`;
   const tasksHref = `/p/${project.slug}/tasks`;
-  const proposalsHref = `/p/${project.slug}/proposals`;
   const publicHref = `/projects/${project.slug}`;
   // Accepted direction lives on the existing aggregate published-plan page, never summarized here.
   const roadmapHref = `/projects/${project.slug}/roadmap`;
@@ -101,7 +95,6 @@ export function ProjectOverviewPresentation({
   const workRows = (availableTasks ?? openTasks).slice(0, SUMMARY_ROWS);
   const workCount = availableTasks ? (availableCount ?? availableTasks.length) : openTaskCount;
   const workLabel = availableTasks ? 'available' : 'open';
-  const proposalRows = openProposals.slice(0, SUMMARY_ROWS);
   // The one next step for this viewer, from what is known: member, signed in, or anonymous.
   const nextStep = membershipRole ? (
     <Link href={taskLinkHref} className="td-btn td-btn-primary td-btn-sm">
@@ -153,7 +146,7 @@ export function ProjectOverviewPresentation({
         />
         {publishedProgress ? (
           <div className="mt-5 max-w-[720px] rounded-lg border border-[var(--border-subtle)] px-4 py-3">
-            {/* No link here: the one Roadmap link stays below Proposals, so the page keeps a single route to all plans. */}
+            {/* No link here: the one Roadmap link stays below Quests, so the page keeps a single route to all plans. */}
             <ProjectProgress summary={publishedProgress} compact heading="Project progress" />
           </div>
         ) : null}
@@ -161,52 +154,12 @@ export function ProjectOverviewPresentation({
         <div className="td-split mt-6">
           <div>
             <Group
-              id="decisions-title"
-              title="Proposals"
-              {...(openProposals.length > 0 ? { count: `${openProposals.length} open` } : {})}
-              href={proposalsHref}
-              hrefLabel="Proposals"
-              flush
-            >
-              {proposalRows.length > 0 ? (
-                <>
-                  <ul className="td-list">
-                    {proposalRows.map((proposal) => (
-                      <li key={proposal.id} className="td-row">
-                        <StatusDot kind="proposal" status={proposal.status} />
-                        <div className="td-row-main">
-                          <Link href={`/p/${project.slug}/proposals/${proposal.id}`} className="td-row-title">
-                            {proposal.title}
-                          </Link>
-                        </div>
-                        <div className="td-row-meta">
-                          <StatusTag kind="proposal" status={proposal.status} />
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  {openProposals.length > proposalRows.length ? (
-                    <p className="td-more">Showing {proposalRows.length} of {plural(openProposals.length, 'open proposal')}.</p>
-                  ) : null}
-                </>
-              ) : (
-                <Empty align="start" title={proposalCount === 0 ? 'No proposals yet.' : 'Nothing open.'} />
-              )}
-              {hasPublishedPlan ? (
-                <p className="td-more">
-                  <Link href={roadmapHref} className="td-link" prefetch={false}>
-                    Roadmap
-                  </Link>
-                </p>
-              ) : null}
-            </Group>
-
-            <Group
               id="work-title"
               title="Quests"
               {...(workCount > 0 ? { count: `${workCount} ${workLabel}` } : {})}
               href={taskLinkHref}
               hrefLabel="Quests"
+              flush
             >
               {workRows.length > 0 ? (
                 <>
@@ -239,6 +192,13 @@ export function ProjectOverviewPresentation({
                 />
               )}
               {readinessSummary ? <p className="td-more">{readinessSummary}</p> : null}
+              {hasPublishedPlan ? (
+                <p className="td-more">
+                  <Link href={roadmapHref} className="td-link" prefetch={false}>
+                    Roadmap
+                  </Link>
+                </p>
+              ) : null}
             </Group>
 
             {images.length > 0 ? (
