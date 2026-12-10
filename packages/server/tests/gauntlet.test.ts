@@ -147,7 +147,7 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(result.gauntlet).toEqual([{ pullNumber: 7, status: 'PASSED', publishState: 'PUBLISHED' }]);
     expect(gate.published).toHaveLength(1);
     expect(gate.published[0]).toMatchObject({ name: GAUNTLET_CHECK_NAME, headSha: HEAD_A, status: 'completed', conclusion: 'success', existingCheckRunId: null });
-    expect(gate.published[0]!.detailsUrl).toMatch(new RegExp(`/projects/${SLUG}/tasks/${taskId}$`));
+    expect(gate.published[0]!.detailsUrl).toMatch(new RegExp(`/projects/${SLUG}/quests/${taskId}$`));
     expect(gate.published[0]!.summary).toContain('**Claim: pass.**');
 
     const view = await app.getQuestGauntlet(SLUG, taskId, null);
@@ -161,7 +161,7 @@ describe('Gauntlet v0 across storage backends', () => {
     await push(pull({ headRef: `quest/${taskId.slice(4, 12)}-parser` }));
 
     expect(gate.published[0]).toMatchObject({ conclusion: 'success' });
-    expect(gate.published[0]!.detailsUrl).toMatch(new RegExp(`/tasks/${taskId}$`));
+    expect(gate.published[0]!.detailsUrl).toMatch(new RegExp(`/quests/${taskId}$`));
     expect((await app.getQuestGauntlet(SLUG, taskId, null)).pulls).toHaveLength(1);
     expect(await sweepInTwoDays()).toBe(0);
   });

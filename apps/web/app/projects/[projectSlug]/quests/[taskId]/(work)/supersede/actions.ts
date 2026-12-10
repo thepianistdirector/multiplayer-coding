@@ -1,9 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { requireActor } from '../../../../../../lib/actor';
-import { getApp, saveApp } from '../../../../../../lib/app-instance';
-import { isFrameworkControlError } from '../../../../../../lib/conversation-form';
+import { requireActor } from '../../../../../../../lib/actor';
+import { getApp, saveApp } from '../../../../../../../lib/app-instance';
+import { isFrameworkControlError } from '../../../../../../../lib/conversation-form';
 import {
   replacementPlanPage,
   submitTaskSupersession,
@@ -12,7 +12,7 @@ import {
   type ReplacementPage,
   type SupersessionTaskView,
   type SupersessionResult,
-} from '../../../../../../lib/task-supersession-form';
+} from '../../../../../../../lib/task-supersession-form';
 
 async function editor(slug: string, taskId: string) {
   const actor = await requireActor();
@@ -45,12 +45,11 @@ export async function supersedeTaskAction(
     revalidate: () => {
       for (const path of [
         `/projects/${slug}/quests`,
-        `/p/${slug}/tasks/${taskId}`,
-        `/p/${slug}/tasks/${taskId}/supersede`,
-        `/p/${slug}/tasks/${taskId}/edit`,
-        `/p/${slug}/tasks/${taskId}/brief`,
+        `/projects/${slug}/quests/${taskId}`,
+        `/projects/${slug}/quests/${taskId}/supersede`,
+        `/projects/${slug}/quests/${taskId}/edit`,
+        `/projects/${slug}/quests/${taskId}/brief`,
         `/projects/${slug}`,
-        `/projects/${slug}/tasks/${taskId}`,
       ])
         revalidatePath(path);
     },

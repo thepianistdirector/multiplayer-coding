@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   releaseAction,
   modelRequirementAction,
-} from '../app/p/[projectSlug]/tasks/[taskId]/actions';
+} from '../app/projects/[projectSlug]/quests/[taskId]/actions';
 import { guardFormAction } from '../lib/conversation-form';
 import type { TaskActionState } from '../lib/task-form';
 const state = vi.hoisted(() => ({
@@ -122,7 +122,7 @@ describe('ordinary task form actions', () => {
     expect(state.save).not.toHaveBeenCalled();
   });
   it('releases only after the authoritative action and save succeed, and returns to the quest page', async () => {
-    await expect(releaseAction(idle, form({}))).rejects.toThrow('/projects/project/tasks/task?notice=released');
+    await expect(releaseAction(idle, form({}))).rejects.toThrow('/projects/project/quests/task?notice=released');
     expect(state.releaseTaskClaim).toHaveBeenCalledWith('user', 'task');
     expect(state.save).toHaveBeenCalledTimes(1);
   });

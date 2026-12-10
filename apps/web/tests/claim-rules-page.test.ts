@@ -51,7 +51,7 @@ describe('claim rules on the web', () => {
 
   const quest = (title = fields.title) => app.createTask('usr_bob', projectId, { ...fields, title }, { publish: true });
   const page = async (viewer: typeof alice, taskId: string, notice?: string) => {
-    const { default: Page } = await import('../app/projects/[projectSlug]/tasks/[taskId]/page');
+    const { default: Page } = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     mock.actor.mockResolvedValue(viewer);
     return renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: 'neon-colony', taskId }), searchParams: Promise.resolve(notice ? { notice } : {}) }));
   };
@@ -70,7 +70,7 @@ describe('claim rules on the web', () => {
     for (const title of ['One', 'Two', 'Three']) await app.claimTask('usr_alice', (await quest(title)).id);
     const fourth = form({ taskId: (await quest('Four')).id });
     mock.actor.mockResolvedValue(alice);
-    const { publicClaimAction } = await import('../app/projects/[projectSlug]/tasks/[taskId]/claim-action');
+    const { publicClaimAction } = await import('../app/projects/[projectSlug]/quests/[taskId]/claim-action');
     await expect(publicClaimAction({ status: 'idle' }, fourth)).resolves.toMatchObject({ status: 'error', message: expect.stringContaining('three quests') });
   });
 
@@ -87,18 +87,12 @@ describe('claim rules on the web', () => {
     expect(await page(bob, task.id, 'constructor')).not.toContain('td-notice mb-4');
   });
 
-  it('sends the old workspace link to the quest page with its notice', async () => {
-    const { default: Old } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
-    const visit = Old({ params: Promise.resolve({ projectSlug: 'neon-colony', taskId: 'tsk_1' }), searchParams: Promise.resolve({ notice: 'requirements-saved' }) });
-    await expect(visit).rejects.toMatchObject({ digest: expect.stringContaining('/projects/neon-colony/tasks/tsk_1?notice=requirements-saved') });
-  });
-
   it('lets a maintainer mark a quest done with the pull request that merged it', async () => {
     const task = await quest();
     expect(await page(alice, task.id)).not.toContain('Mark done');
     expect(await page(bob, task.id)).toContain('Mark done');
 
-    const { markDoneAction } = await import('../app/p/[projectSlug]/tasks/[taskId]/actions');
+    const { markDoneAction } = await import('../app/projects/[projectSlug]/quests/[taskId]/actions');
     mock.actor.mockResolvedValue(bob);
     await expect(markDoneAction(form({ taskId: task.id, pullNumber: '12' }))).rejects.toMatchObject({ digest: expect.stringContaining('notice=done') });
 

@@ -1,14 +1,14 @@
 import Link from 'next/link';
-import { TaskSupersessionNotice } from '../../../../../../components/tanduna/TaskSupersessionNotice';
-import { Empty } from '../../../../../../components/tanduna/Empty';
-import { Bar, ContentTitle } from '../../../../../../components/tanduna/LocationBar';
-import { TaskEditForm } from '../../../../../../components/tanduna/TaskEditForm';
-import { requireActor } from '../../../../../../lib/actor';
-import { getApp } from '../../../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../../../lib/not-found';
-import { initialTaskEditValues } from '../../../../../../lib/task-edit-form';
+import { TaskSupersessionNotice } from '../../../../../../../components/tanduna/TaskSupersessionNotice';
+import { Empty } from '../../../../../../../components/tanduna/Empty';
+import { Bar, ContentTitle } from '../../../../../../../components/tanduna/LocationBar';
+import { TaskEditForm } from '../../../../../../../components/tanduna/TaskEditForm';
+import { requireActor } from '../../../../../../../lib/actor';
+import { getApp } from '../../../../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../../../../lib/not-found';
+import { initialTaskEditValues } from '../../../../../../../lib/task-edit-form';
 import { updateTaskAction } from './actions';
-import { taskPublicationFrozen } from '../../../../../../lib/task-publication-web';
+import { taskPublicationFrozen } from '../../../../../../../lib/task-publication-web';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Edit quest' };
@@ -21,7 +21,7 @@ export default async function EditTask({ params }: { params: Promise<{ projectSl
   const capabilities = await app.capabilitiesFor(user.id, project);
   const { task: summary } = await app.getScopedTaskView(projectSlug, taskId, user.id);
   const frozen = taskPublicationFrozen(summary.publication, Boolean(task.claim));
-  const taskPath = `/p/${project.slug}/tasks/${task.id}`;
+  const taskPath = `/projects/${project.slug}/quests/${task.id}`;
   return <>
     <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Quests', href: `/projects/${project.slug}/quests` }, { label: task.title, href: taskPath }, { label: 'Edit quest' }]} />
     <main className="td-content td-content-narrow">

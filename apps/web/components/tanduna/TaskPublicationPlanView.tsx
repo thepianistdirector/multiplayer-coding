@@ -218,7 +218,7 @@ export function TaskPublicationPlanView({ plan, optionLabel, projectSlug }: { pl
         ordinal={tasks.findIndex(item => item.taskId === task.taskId) + 1}
         task={task}
         dependsOn={task.dependsOnTaskIds.map(title)}
-        briefHref={plan.status === 'PUBLISHED' && projectSlug ? `/projects/${projectSlug}/tasks/${task.taskId}` : null}
+        briefHref={plan.status === 'PUBLISHED' && projectSlug ? `/projects/${projectSlug}/quests/${task.taskId}` : null}
         planning={planning?.get(task.taskId) ?? null}
       />
     ))}</section>)}

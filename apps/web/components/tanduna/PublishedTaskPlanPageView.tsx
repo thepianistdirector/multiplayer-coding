@@ -111,7 +111,7 @@ export function PublishedTaskPlanPageView({
         ordinal={position}
         task={task}
         dependsOn={task.dependsOnTaskIds.map(title)}
-        briefHref={projectSlug ? `/projects/${projectSlug}/tasks/${task.taskId}` : null}
+        briefHref={projectSlug ? `/projects/${projectSlug}/quests/${task.taskId}` : null}
         planning={planning?.get(task.taskId) ?? null}
         {...statusOf(task.taskId)}
         editedTitle={editedTitle.get(task.taskId) ?? null}

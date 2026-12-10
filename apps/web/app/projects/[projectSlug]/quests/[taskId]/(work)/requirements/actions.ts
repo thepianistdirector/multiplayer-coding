@@ -3,16 +3,16 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isDomainError } from '@multiplayer/domain';
-import { requireActor } from '../../../../../../lib/actor';
-import { getApp, saveApp } from '../../../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../../../lib/not-found';
+import { requireActor } from '../../../../../../../lib/actor';
+import { getApp, saveApp } from '../../../../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../../../../lib/not-found';
 import {
   buildRequirements,
   readRequirementsValues,
   requirementsFieldFor,
   requirementsMessage,
   type RequirementsFormState,
-} from '../../../../../../lib/task-requirements-form';
+} from '../../../../../../../lib/task-requirements-form';
 
 const CHANGED =
   'This quest changed after you opened the form. Your entries are kept. Reload to see the saved quest, then save again.';
@@ -59,7 +59,7 @@ export async function saveRequirementsAction(
     return { status: 'rejected', message: requirementsMessage(error.message), ...(field ? { field } : {}) };
   }
   await saveApp(app);
-  const path = `/projects/${project.slug}/tasks/${task.id}`;
+  const path = `/projects/${project.slug}/quests/${task.id}`;
   revalidatePath(path);
   redirect(`${path}?notice=requirements-saved`);
 }

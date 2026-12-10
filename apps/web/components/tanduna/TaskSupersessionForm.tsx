@@ -53,7 +53,7 @@ export function TaskSupersessionForm({
   const [pending, startTransition] = useTransition();
   const [operation, setOperation] = useState<'save' | 'list' | 'reload'>('save');
   const notice = useRef<HTMLDivElement>(null);
-  const taskHref = `/p/${slug}/tasks/${task.id}`;
+  const taskHref = `/projects/${slug}/quests/${task.id}`;
   const saved = state?.status === 'saved' ? state.supersession : task.supersession;
   useEffect(() => {
     if (message || state || planError) notice.current?.focus();

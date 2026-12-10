@@ -17,17 +17,17 @@ describe('task pagination links', () => {
       status: 'READY',
       available: '1',
     });
-    const href = taskPageHref('/p/project/tasks', filters, 'opaque+/=');
+    const href = taskPageHref('/projects/project/quests', filters, 'opaque+/=');
     const url = new URL(href, 'http://localhost');
     const query = Object.fromEntries(url.searchParams);
     expect(readTaskFilters(query)).toEqual(filters);
     expect(readTaskPageCursor(query)).toBe('opaque+/=');
-    expect(taskFilterHref('/p/project/tasks', { ...filters, view: 'closed' })).not.toContain(
+    expect(taskFilterHref('/projects/project/quests', { ...filters, view: 'closed' })).not.toContain(
       'cursor',
     );
     expect(
-      taskFilterHref('/p/project/tasks', { ...filters, q: '', status: '', available: false }),
-    ).toBe('/p/project/tasks?view=all');
+      taskFilterHref('/projects/project/quests', { ...filters, q: '', status: '', available: false }),
+    ).toBe('/projects/project/quests?view=all');
     expect(readTaskPageCursor({ cursor: ['first', 'second'] })).toBe('first');
     expect(readTaskPageCursor({})).toBeUndefined();
   });
@@ -36,14 +36,14 @@ describe('task pagination links', () => {
     try {
       const html = renderToStaticMarkup(
         React.createElement(TaskFilters, {
-          base: '/p/project/tasks',
+          base: '/projects/project/quests',
           filters: readTaskFilters({ view: 'closed', q: 'saved' }),
         }),
       );
       expect(html).toContain('method="get"');
       expect(html).toContain('name="view" value="closed"');
       expect(html).not.toContain('name="cursor"');
-      expect(html).toContain('href="/p/project/tasks?view=closed"');
+      expect(html).toContain('href="/projects/project/quests?view=closed"');
     } finally {
       vi.unstubAllGlobals();
     }

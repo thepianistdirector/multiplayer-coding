@@ -35,8 +35,8 @@ describe('Copy for my agent', () => {
     const read = vi.fn(async () => new Response('# Quest work brief'));
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     vi.stubGlobal('fetch', read);
-    await expect(copyBrief('/p/project/tasks/task-1/brief')).resolves.toBeUndefined();
-    expect(read).toHaveBeenCalledWith('/p/project/tasks/task-1/brief', expect.anything());
+    await expect(copyBrief('/projects/project/quests/task-1/brief')).resolves.toBeUndefined();
+    expect(read).toHaveBeenCalledWith('/projects/project/quests/task-1/brief', expect.anything());
     expect(writeText).toHaveBeenCalledWith('# Quest work brief');
   });
 

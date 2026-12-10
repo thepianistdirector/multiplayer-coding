@@ -10,7 +10,7 @@ export function MyQuestList({ rows }: { rows: MyQuestRow[] }) {
       {rows.map((row) => (
         <li key={row.taskId} className="td-row">
           <div className="td-row-main">
-            <Link href={`/projects/${row.projectSlug}/tasks/${row.taskId}`} className="td-row-title">
+            <Link href={`/projects/${row.projectSlug}/quests/${row.taskId}`} className="td-row-title">
               {row.title}
             </Link>
             <p className="td-row-sub">

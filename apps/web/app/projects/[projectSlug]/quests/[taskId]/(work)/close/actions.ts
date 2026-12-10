@@ -3,10 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isDomainError } from '@multiplayer/domain';
-import { requireActor } from '../../../../../../lib/actor';
-import { getApp, saveApp } from '../../../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../../../lib/not-found';
-import { readCloseInput, type CloseQuestState } from '../../../../../../lib/task-close-form';
+import { requireActor } from '../../../../../../../lib/actor';
+import { getApp, saveApp } from '../../../../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../../../../lib/not-found';
+import { readCloseInput, type CloseQuestState } from '../../../../../../../lib/task-close-form';
 
 /** Closes an open quest through the same server path as `tanduna.quests.update`. */
 export async function closeQuestAction(_previous: CloseQuestState, data: FormData): Promise<CloseQuestState> {
@@ -34,10 +34,9 @@ export async function closeQuestAction(_previous: CloseQuestState, data: FormDat
   await saveApp(app);
   for (const path of [
     `/projects/${project.slug}/quests`,
-    `/p/${project.slug}/tasks/${task.id}`,
+    `/projects/${project.slug}/quests/${task.id}`,
     `/projects/${project.slug}`,
-    `/projects/${project.slug}/tasks/${task.id}`,
   ])
     revalidatePath(path);
-  redirect(`/projects/${project.slug}/tasks/${task.id}?notice=quest-closed`);
+  redirect(`/projects/${project.slug}/quests/${task.id}?notice=quest-closed`);
 }

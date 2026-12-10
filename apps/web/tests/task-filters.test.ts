@@ -32,41 +32,41 @@ describe('saved task filters', () => {
 
   it('preserves all active choices when switching views and clears only the filters', () => {
     const filters = readTaskFilters({ q: 'Map & drafts', status: 'READY', available: '1' });
-    const href = taskFilterHref('/p/project/tasks', { ...filters, view: 'all' });
+    const href = taskFilterHref('/projects/project/quests', { ...filters, view: 'all' });
     const url = new URL(href, 'http://localhost');
     expect(readTaskFilters(Object.fromEntries(url.searchParams))).toEqual({
       ...filters,
       view: 'all',
     });
     expect(
-      taskFilterHref('/p/project/tasks', { view: 'closed', q: '', status: '', available: false }),
-    ).toBe('/p/project/tasks?view=closed');
+      taskFilterHref('/projects/project/quests', { view: 'closed', q: '', status: '', available: false }),
+    ).toBe('/projects/project/quests?view=closed');
     expect(
-      taskFilterHref('/p/project/tasks', { view: 'open', q: '', status: '', available: false }),
-    ).toBe('/p/project/tasks');
+      taskFilterHref('/projects/project/quests', { view: 'open', q: '', status: '', available: false }),
+    ).toBe('/projects/project/quests');
   });
 
   it('renders a labeled native GET form with saved choices, clear link and coordination help', () => {
     const html = renderToStaticMarkup(
       createElement(TaskFilters, {
-        base: '/p/project/tasks',
+        base: '/projects/project/quests',
         filters: readTaskFilters({ view: 'all', q: 'Map', status: 'BACKLOG', available: '1' }),
       }),
     );
     expect(html).toContain('method="get"');
-    expect(html).toContain('action="/p/project/tasks"');
+    expect(html).toContain('action="/projects/project/quests"');
     expect(html).toContain('name="view" value="all"');
     expect(html).toContain('value="Map"');
     expect(html).toContain('value="BACKLOG" selected=""');
     expect(html).toContain('checked=""');
     expect(html).toContain('for="task-search"');
     expect(html).toContain('for="task-status"');
-    expect(html).toContain('href="/p/project/tasks?view=all"');
+    expect(html).toContain('href="/projects/project/quests?view=all"');
     expect(html).toContain('Unclaimed Backlog and Ready quests.');
     expect(html).toContain('>Apply</button>');
     expect(html).toMatch(/<details[^>]* open=""/);
     expect(html).toContain('<summary>Filter');
-    const clear = renderToStaticMarkup(createElement(TaskFilters, { base: '/p/project/tasks', filters: readTaskFilters({}) }));
+    const clear = renderToStaticMarkup(createElement(TaskFilters, { base: '/projects/project/quests', filters: readTaskFilters({}) }));
     expect(clear).toContain('<summary>Filter'); expect(clear).not.toMatch(/<details[^>]* open/);
   });
 });

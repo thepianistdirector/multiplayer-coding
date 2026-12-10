@@ -41,7 +41,7 @@ export function TaskCloseForm({
   useEffect(() => {
     if (state.status !== 'idle') alert.current?.focus();
   }, [state]);
-  const taskPath = `/p/${slug}/tasks/${taskId}`;
+  const taskPath = `/projects/${slug}/quests/${taskId}`;
   return (
     <form key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
       <input type="hidden" name="slug" value={slug} />

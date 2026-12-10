@@ -3,11 +3,11 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { GAUNTLET_DEFAULT_SIZE_CLASS, GAUNTLET_SIZE_CLASSES, isDomainError } from '@multiplayer/domain';
-import { requireActor } from '../../../../../lib/actor';
-import { getApp, saveApp } from '../../../../../lib/app-instance';
-import { loadOrNotFound, loadOrNotFoundAsync } from '../../../../../lib/not-found';
-import { clearPublicReadCache } from '../../../../../lib/public-read-cache';
-import { readTaskCreateValues, validateTaskCreateValues, type TaskCreateState } from '../../../../../lib/task-create-form';
+import { requireActor } from '../../../../../../lib/actor';
+import { getApp, saveApp } from '../../../../../../lib/app-instance';
+import { loadOrNotFound, loadOrNotFoundAsync } from '../../../../../../lib/not-found';
+import { clearPublicReadCache } from '../../../../../../lib/public-read-cache';
+import { readTaskCreateValues, validateTaskCreateValues, type TaskCreateState } from '../../../../../../lib/task-create-form';
 
 /** Saves a new quest and, unless the maintainer asked for a draft, publishes it. */
 export async function createQuestAction(_previous: TaskCreateState, formData: FormData): Promise<TaskCreateState> {
@@ -39,5 +39,5 @@ export async function createQuestAction(_previous: TaskCreateState, formData: Fo
     clearPublicReadCache();
     revalidatePath('/quests');
   }
-  redirect(`/projects/${project.slug}/tasks/${created.task.id}${publish ? '?notice=published' : ''}`);
+  redirect(`/projects/${project.slug}/quests/${created.task.id}${publish ? '?notice=published' : ''}`);
 }

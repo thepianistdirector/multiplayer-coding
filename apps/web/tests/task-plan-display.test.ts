@@ -260,7 +260,7 @@ const fixtures = [
 
 /** Published task brief links are built in the view from slug and task id, so they are checked in HTML only. */
 function publishedLinks(item: TaskPublication, projectSlug: string): string[] {
-  return item.status === 'PUBLISHED' ? item.request.snapshot.tasks.map((task) => `href="/projects/${projectSlug}/tasks/${task.taskId}"`) : [];
+  return item.status === 'PUBLISHED' ? item.request.snapshot.tasks.map((task) => `href="/projects/${projectSlug}/quests/${task.taskId}"`) : [];
 }
 
 /** Text the reader must still see, per fixture: task fields, model text, waves, hash and review text. */
@@ -444,7 +444,7 @@ test('wave ordering, legacy grouping and published links are preserved', () => {
   const html1 = ssr(v1, 'demo');
   assert.ok(html1.includes('Unassigned — no wave was recorded.'), 'version 1 shows the legacy group label');
   assert.ok(html1.indexOf('1. Legacy first task') < html1.indexOf('2. Legacy second task'), 'version 1 keeps roadmap order');
-  assert.ok(html1.includes('href="/projects/demo/tasks/legacy-task-1"'), 'published version 1 links task briefs');
+  assert.ok(html1.includes('href="/projects/demo/quests/legacy-task-1"'), 'published version 1 links task briefs');
 
   const html2 = ssr(v2, 'demo');
   const wave1 = html2.indexOf('Wave 1: Foundations');
@@ -452,12 +452,12 @@ test('wave ordering, legacy grouping and published links are preserved', () => {
   const unassigned = html2.indexOf('>Unassigned<');
   assert.ok(wave1 >= 0 && wave2 > wave1 && unassigned > wave2, 'version 2 prints waves in order then the unassigned group');
   assert.ok(html2.indexOf('1. Wave one task') < html2.indexOf('2. Wave two task') && html2.indexOf('2. Wave two task') < html2.indexOf('3. Unassigned wave task'), 'version 2 keeps roadmap numbering');
-  assert.ok(!html2.includes('/projects/demo/tasks/'), 'a reviewed but unpublished plan never links task briefs');
+  assert.ok(!html2.includes('/projects/demo/quests/'), 'a reviewed but unpublished plan never links task briefs');
 
   const html3 = ssr(v3, 'demo');
   assert.ok(html3.indexOf('Wave 1: Planning wave') < html3.indexOf('Wave 2: Delivery wave'), 'version 3 prints waves in order');
   assert.ok(!html3.includes('>Unassigned<'), 'version 3 omits an empty unassigned group');
-  assert.ok(html3.includes('href="/projects/demo/tasks/planned-task-2"'), 'published version 3 links task briefs');
+  assert.ok(html3.includes('href="/projects/demo/quests/planned-task-2"'), 'published version 3 links task briefs');
   assert.ok(!ssr(v3).includes('/projects/'), 'no project slug means no task links');
 });
 

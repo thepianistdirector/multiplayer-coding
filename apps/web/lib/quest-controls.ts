@@ -51,7 +51,7 @@ export async function questControls({
   const unpublished = state === 'DRAFT' || state === 'SUBMITTED';
   const frozen = taskPublicationFrozen(publication ?? undefined, Boolean(claim));
   // Editing, closing and the rest live on their own routes next to the downloadable brief.
-  const base = `/p/${project.slug}/tasks/${task.id}`;
+  const base = `/projects/${project.slug}/quests/${task.id}`;
 
   const controls: QuestControlsState = {
     // The database also requires project membership for any quest write.

@@ -13,7 +13,7 @@ import { publicClaimState } from '../../../../../lib/public-quest-claim';
 import { publicClaimAction, publicReleaseAction } from './claim-action';
 import { QuestControls, QuestNotice, QuestPublishForm } from '../../../../../components/tanduna/QuestControls';
 import { questControls } from '../../../../../lib/quest-controls';
-import { markDoneAction, modelRequirementAction, publishAction, releaseAction } from '../../../../p/[projectSlug]/tasks/[taskId]/actions';
+import { markDoneAction, modelRequirementAction, publishAction, releaseAction } from './actions';
 import type { Metadata } from 'next';
 import { pageTitle, publicMetadata } from '../../../../../lib/page-title';
 
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: { params: Promise<{ projectSl
 }
 
 /**
- * The quest page: /projects/:projectSlug/tasks/:taskId, for visitors, contributors and
+ * The quest page: /projects/:projectSlug/quests/:taskId, for visitors, contributors and
  * maintainers alike. Reads the saved project and full task through the scoped contract with
  * the current viewer, so private, forbidden and missing tasks collapse to the ordinary 404.
  */
@@ -49,7 +49,7 @@ export default async function PublicTaskPage({
   const gauntlet = await loadOrNotFound(() => app.getQuestGauntlet(project.slug, task.id, user?.id ?? null));
   // An unreadable connection only means the page cannot name the repository.
   const connection = await app.getProjectRepositoryConnection(project.slug, user?.id ?? null).catch(() => null);
-  const questUrl = new URL(`/projects/${project.slug}/tasks/${task.id}`, process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').href;
+  const questUrl = new URL(`/projects/${project.slug}/quests/${task.id}`, process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').href;
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   const claimState = await publicClaimState({
     app,
@@ -58,7 +58,7 @@ export default async function PublicTaskPage({
     publicationState: summary.publication?.state ?? null,
     prerequisites,
     viewerId: user?.id ?? null,
-    questPath: `/projects/${project.slug}/tasks/${task.id}`,
+    questPath: `/projects/${project.slug}/quests/${task.id}`,
     justClaimed: query.claim === 'claimed',
   });
   const controls = await questControls({ app, project, task, publication: summary.publication ?? null, pledgeCount: pledges.length, viewerId: user?.id ?? null });

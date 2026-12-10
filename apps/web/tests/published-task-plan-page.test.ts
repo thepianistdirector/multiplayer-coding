@@ -161,7 +161,7 @@ test('a plan of at most one page preserves every frozen record and review while 
   const withoutSlug = view(publishedTaskPlanPageDisplay(pageOf(small, 0, 50)), {}, NO_SLUG);
   assert.ok(!withoutSlug.includes('/projects/'), 'no project slug means no task brief links');
   assert.ok(!withoutSlug.includes('Open quest brief'), 'no project slug means no brief link text either');
-  assert.ok(view(publishedTaskPlanPageDisplay(pageOf(small, 0, 50))).includes('href="/projects/demo/tasks/small-3"'), 'published brief links stay');
+  assert.ok(view(publishedTaskPlanPageDisplay(pageOf(small, 0, 50))).includes('href="/projects/demo/quests/small-3"'), 'published brief links stay');
 });
 
 test('server wrapper hands the client view only the display projection and the computed links', () => {

@@ -18,7 +18,7 @@ import type { TaskActionState } from '../../../../../lib/task-form';
 export async function publicClaimAction(_state: TaskActionState, formData: FormData): Promise<TaskActionState> {
   const slug = String(formData.get('slug') ?? '');
   const taskId = String(formData.get('taskId') ?? '');
-  const questPath = `/projects/${slug}/tasks/${taskId}`;
+  const questPath = `/projects/${slug}/quests/${taskId}`;
   const user = await currentActor();
   if (!user) redirect(authReturnEntry('/auth/sign-in', questPath));
   const app = await getApp();
@@ -48,7 +48,6 @@ export async function publicClaimAction(_state: TaskActionState, formData: FormD
   }
   await saveApp(app);
   revalidatePath(questPath);
-  revalidatePath(`/p/${project.slug}/tasks/${task.id}`);
   revalidatePath(`/projects/${project.slug}`);
   if (joining) revalidatePath(`/p/${project.slug}`, 'layout');
   revalidatePath('/app');
@@ -63,7 +62,7 @@ export async function publicClaimAction(_state: TaskActionState, formData: FormD
 export async function publicReleaseAction(_state: TaskActionState, formData: FormData): Promise<TaskActionState> {
   const slug = String(formData.get('slug') ?? '');
   const taskId = String(formData.get('taskId') ?? '');
-  const questPath = `/projects/${slug}/tasks/${taskId}`;
+  const questPath = `/projects/${slug}/quests/${taskId}`;
   const user = await currentActor();
   if (!user) redirect(authReturnEntry('/auth/sign-in', questPath));
   const app = await getApp();
@@ -82,7 +81,6 @@ export async function publicReleaseAction(_state: TaskActionState, formData: For
   }
   if (released) {
     await saveApp(app);
-    revalidatePath(`/p/${project.slug}/tasks/${task.id}`);
     revalidatePath(`/projects/${project.slug}`);
     revalidatePath('/app');
   }
