@@ -36,7 +36,6 @@ export interface AppConfig {
   githubOAuthClientId: string;
   githubOAuthClientSecret: string;
   authRedirectAllowlist: string[];
-  billingMode: 'mock' | 'live';
   storageMode: 'local' | 'r2';
   imageGenerationEnabled: boolean;
   localSessionSecret: string;
@@ -50,7 +49,6 @@ const UNSUPPORTED_LIVE_MODES: Array<{
   isSet: (config: AppConfig) => boolean;
 }> = [
   { label: 'GITHUB_MODE=live', isSet: (config) => config.githubMode === 'live' },
-  { label: 'BILLING_MODE=live', isSet: (config) => config.billingMode === 'live' },
   { label: 'STORAGE_MODE=r2', isSet: (config) => config.storageMode === 'r2' },
   { label: 'AUTH_EMAIL_MODE=live', isSet: (config) => config.authEmailMode === 'live' },
 ];
@@ -139,7 +137,6 @@ export function loadConfig(env: NodeJS.Dict<string> = process.env): AppConfig {
     githubOAuthClientId: env.GITHUB_OAUTH_CLIENT_ID ?? '',
     githubOAuthClientSecret: env.GITHUB_OAUTH_CLIENT_SECRET ?? '',
     authRedirectAllowlist: csvOrigins(env.AUTH_REDIRECT_ALLOWLIST),
-    billingMode: env.BILLING_MODE === 'live' ? 'live' : 'mock',
     storageMode: env.STORAGE_MODE === 'r2' ? 'r2' : 'local',
     imageGenerationEnabled: env.IMAGE_GENERATION_ENABLED === 'true',
     localSessionSecret: env.LOCAL_SESSION_SECRET ?? 'dev-only-change-me-to-32-bytes-min!!',

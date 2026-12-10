@@ -1,10 +1,8 @@
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { billingGrantPrefix, createBillingAdapter } from '@multiplayer/billing';
-import { DomainError } from '@multiplayer/domain';
 import { createGitHubAdapter } from '@multiplayer/github';
 import { defaultAdapters } from '../../src/app.js';
-import { withActor, withService } from '../../src/pg/client.js';
+import { withService } from '../../src/pg/client.js';
 import { enqueueUserNotification } from '../../src/pg/economy.js';
 import { PgApp } from '../../src/pg/app.js';
 import { drainOutbox, processOutboxJob } from '../../src/pg/outbox.js';
@@ -16,10 +14,6 @@ import {
   resetHarness,
   type PgHarness,
 } from './harness.js';
-
-function signBilling(secret: string, body: string): string {
-  return createHmac('sha256', secret).update(body).digest('hex');
-}
 
 function signGitHub(secret: string, body: string): string {
   return `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
@@ -35,7 +29,6 @@ function webhookApp(harness: PgHarness): PgApp {
     servicePool: harness.app.servicePool,
     adapters: {
       ...defaultAdapters(),
-      billing: createBillingAdapter({ webhookSecret: 'ls' }),
       github: createGitHubAdapter({ webhookSecret: 'whsec' }),
     },
   });
@@ -54,144 +47,6 @@ describe.skipIf(!PG_ENABLED)('economy pg', () => {
 
   afterAll(async () => {
     await harness?.close();
-  });
-
-  it('replays the same billing body once via UNIQUE(source, id) and cancel expires only that subscription', async () => {
-    await insertUser(harness.owner, {
-      id: 'usr_bob',
-      email: 'bob@local.test',
-      username: 'bob',
-    });
-    const project = await harness.app.createSeedProject('usr_bob', projectInput('neon-colony'));
-    const app = webhookApp(harness);
-    const before = (await app.projectEntitlements(project.id)).numeric.active_build_slots ?? 0;
-
-    const passBody = JSON.stringify({
-      meta: {
-        event_name: 'order_created',
-        custom_data: { plan_key: 'capacity_pass', subject_type: 'project', subject_id: project.id },
-      },
-      data: { id: 'ord_live', attributes: { variant_id: 'var_pass' } },
-    });
-    const first = await app.applyBillingWebhook(signBilling('ls', passBody), passBody);
-    expect(first.duplicate).toBe(false);
-    expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(before + 10);
-
-    const replay = await app.applyBillingWebhook(signBilling('ls', passBody), passBody);
-    expect(replay.duplicate).toBe(true);
-    expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(before + 10);
-
-    const deliveries = await harness.owner.query(
-      `SELECT id FROM webhook_deliveries WHERE source = 'billing' AND id = $1`,
-      [sha256(passBody)],
-    );
-    expect(deliveries.rowCount).toBe(1);
-    await expect(
-      withActor(harness.app.pool, null, (tx) =>
-        tx.query(
-          `INSERT INTO webhook_deliveries (id, source, received_at)
-           VALUES ($1, 'billing', $2)
-           ON CONFLICT (source, id) DO NOTHING
-           RETURNING id`,
-          [sha256(passBody), Date.now()],
-        ),
-      ),
-    ).rejects.toMatchObject({ code: '42501' });
-
-    const subBody = JSON.stringify({
-      meta: {
-        event_name: 'subscription_created',
-        custom_data: { plan_key: 'project_boost', subject_type: 'project', subject_id: project.id },
-      },
-      data: { id: 'sub_live', attributes: { variant_id: 'var_boost' } },
-    });
-    await app.applyBillingWebhook(signBilling('ls', subBody), subBody);
-    expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(30);
-
-    const cancelBody = JSON.stringify({
-      meta: {
-        event_name: 'subscription_cancelled',
-        custom_data: { plan_key: 'project_boost', subject_type: 'project', subject_id: project.id },
-      },
-      data: { id: 'sub_live', attributes: { variant_id: 'var_boost' } },
-    });
-    const grantCount = await harness.owner.query('SELECT count(*)::int AS n FROM entitlement_grants');
-    const cancelled = await app.applyBillingWebhook(signBilling('ls', cancelBody), cancelBody);
-    expect(cancelled.duplicate).toBe(false);
-    const afterCancel = await harness.owner.query('SELECT count(*)::int AS n FROM entitlement_grants');
-    expect(afterCancel.rows[0]?.n).toBe(grantCount.rows[0]?.n);
-
-    const subGrants = await harness.owner.query<{ id: string; expires_at: string | number | null }>(
-      `SELECT id, expires_at FROM entitlement_grants WHERE starts_with(id, $1)`,
-      [billingGrantPrefix('sub_live')],
-    );
-    expect(subGrants.rows.length).toBeGreaterThan(0);
-    expect(subGrants.rows.every((row) => row.expires_at !== null)).toBe(true);
-
-    const passGrants = await harness.owner.query<{ expires_at: string | number | null }>(
-      `SELECT expires_at FROM entitlement_grants WHERE starts_with(id, $1)`,
-      [billingGrantPrefix('ord_live')],
-    );
-    expect(
-      passGrants.rows.every((row) => row.expires_at === null || Number(row.expires_at) > Date.now()),
-    ).toBe(true);
-    expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(15);
-  });
-
-  it('treats created then cancelled with the same data.id as distinct deliveries', async () => {
-    await insertUser(harness.owner, {
-      id: 'usr_bob',
-      email: 'bob@local.test',
-      username: 'bob',
-    });
-    const project = await harness.app.createSeedProject('usr_bob', projectInput('neon-colony'));
-    const app = webhookApp(harness);
-
-    const createdBody = JSON.stringify({
-      meta: {
-        event_name: 'subscription_created',
-        custom_data: { plan_key: 'project_boost', subject_type: 'project', subject_id: project.id },
-      },
-      data: { id: 'sub_same', attributes: { variant_id: 'var_boost' } },
-    });
-    const created = await app.applyBillingWebhook(signBilling('ls', createdBody), createdBody);
-    expect(created.duplicate).toBe(false);
-    expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(20);
-
-    const cancelledBody = JSON.stringify({
-      meta: {
-        event_name: 'subscription_cancelled',
-        custom_data: { plan_key: 'project_boost', subject_type: 'project', subject_id: project.id },
-      },
-      data: { id: 'sub_same', attributes: { variant_id: 'var_boost' } },
-    });
-    const cancelled = await app.applyBillingWebhook(signBilling('ls', cancelledBody), cancelledBody);
-    expect(cancelled.duplicate).toBe(false);
-    expect(created.deliveryId).not.toBe(cancelled.deliveryId);
-
-    const grants = await harness.owner.query<{ expires_at: string | number | null }>(
-      `SELECT expires_at FROM entitlement_grants WHERE starts_with(id, $1)`,
-      [billingGrantPrefix('sub_same')],
-    );
-    expect(grants.rows.every((row) => row.expires_at !== null)).toBe(true);
-    expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(5);
-  });
-
-  it('rejects forged billing payloads and missing data.id', async () => {
-    const app = webhookApp(harness);
-    const body = JSON.stringify({
-      meta: { event_name: 'subscription_created', custom_data: { plan_key: 'project_boost' } },
-      data: { attributes: {} },
-    });
-    await expect(app.applyBillingWebhook('deadbeef', body)).rejects.toMatchObject({
-      code: 'UNAUTHORIZED',
-    });
-    await expect(app.applyBillingWebhook(signBilling('ls', body), body)).rejects.toBeInstanceOf(
-      DomainError,
-    );
-    await expect(app.applyBillingWebhook(signBilling('ls', body), body)).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
-    });
   });
 
   it('persists a GitHub delivery id from the header and discards the replay', async () => {

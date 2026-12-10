@@ -1,10 +1,5 @@
 import { runGauntletForWebhook } from './gauntlet.js';
 import type { GauntletOutcome } from '../gauntlet.js';
-import {
-  entitlementsFromBillingEvent,
-  billingGrantPrefix,
-  type BillingEvent,
-} from '@multiplayer/billing';
 import { assertCapability, CAPABILITIES, capabilitiesForOrgRole, DomainError, type Capability } from '@multiplayer/domain';
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import { now } from '../ids.js';
@@ -17,61 +12,6 @@ import { findOrgMemberRole, insertGrantsFromPlan, loadPublicProfiles, loadUser, 
 import type { PgContext, PoolClient } from './client.js';
 import { withActor, withService } from './client.js';
 import { enqueueNotification } from './outbox.js';
-
-export async function applyBillingWebhook(
-  ctx: PgContext,
-  signature: string,
-  rawBody: string,
-): Promise<BillingEvent & { duplicate: boolean }> {
-  if (!ctx.adapters.billing.verifyWebhook(signature, rawBody)) {
-    throw new DomainError('UNAUTHORIZED', 'forged billing webhook');
-  }
-  const event = ctx.adapters.billing.mapWebhook(rawBody);
-  return withService(ctx.servicePool, null, async (tx) => {
-    const inserted = await tx.query(
-      `INSERT INTO webhook_deliveries (id, source, received_at)
-       VALUES ($1, 'billing', $2)
-       ON CONFLICT (source, id) DO NOTHING
-       RETURNING id`,
-      [event.deliveryId, now()],
-    );
-    if ((inserted.rowCount ?? 0) === 0) {
-      return { ...event, duplicate: true };
-    }
-    const at = now();
-    if (event.type === 'subscription_cancelled') {
-      await tx.query(
-        `UPDATE entitlement_grants
-            SET expires_at = $4
-          WHERE starts_with(id, $1)
-            AND subject_type = $2
-            AND subject_id = $3`,
-        [billingGrantPrefix(event.id), event.subjectType, event.subjectId, at],
-      );
-    } else {
-      for (const grant of entitlementsFromBillingEvent(event, at)) {
-        await tx.query(
-          `INSERT INTO entitlement_grants (
-             id, source, plan_key, key, value, subject_type, subject_id, starts_at, expires_at, priority
-           ) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10)`,
-          [
-            grant.id,
-            grant.source,
-            grant.planKey,
-            grant.key,
-            JSON.stringify(grant.value),
-            grant.subjectType,
-            grant.subjectId,
-            grant.startsAt,
-            grant.expiresAt,
-            grant.priority,
-          ],
-        );
-      }
-    }
-    return { ...event, duplicate: false };
-  });
-}
 
 export async function applyGitHubWebhook(
   ctx: PgContext,

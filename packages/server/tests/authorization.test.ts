@@ -1,8 +1,5 @@
-import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
-import { createBillingAdapter } from '@multiplayer/billing';
-import { defaultAdapters } from '../src/app.js';
 import { createSeededTestApp, createTestApp } from './helpers/test-app.js';
 
 async function expectForbidden(run: () => Promise<unknown>): Promise<void> {
@@ -68,30 +65,6 @@ describe('authorization and org billing', () => {
     expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(5);
     await app.applyPlan(founder, 'organization', org.id, 'project_scale');
     expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(100);
-  });
-
-  it('applyBillingWebhook verifies the signature and raises Capacity Pass quota', async () => {
-    const adapter = createBillingAdapter({ webhookSecret: 'ls' });
-    const app = await createTestApp({
-      adapters: {
-        ...defaultAdapters(),
-        billing: adapter,
-      },
-    });
-    await (await import('../src/seed.js')).seedApp(app);
-    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
-    const before = (await app.projectEntitlements(neon.id)).numeric.active_build_slots ?? 0;
-    const body = JSON.stringify({
-      meta: {
-        event_name: 'order_created',
-        custom_data: { plan_key: 'capacity_pass', subject_type: 'project', subject_id: neon.id },
-      },
-      data: { id: 'ord_live', attributes: { variant_id: 'var_pass' } },
-    });
-    await expect(app.applyBillingWebhook('deadbeef', body)).rejects.toThrow(/forged/);
-    const sig = createHmac('sha256', 'ls').update(body).digest('hex');
-    await app.applyBillingWebhook(sig, body);
-    expect((await app.projectEntitlements(neon.id)).numeric.active_build_slots).toBe(before + 10);
   });
 
   it('requires plan.apply to apply a plan', async () => {

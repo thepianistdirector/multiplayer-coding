@@ -67,7 +67,7 @@ export function appDatabaseUrl(ownerUrl: string): string {
   return parsed.toString();
 }
 
-/** Trusted server writes (grants, billing webhook). Password is a server secret. */
+/** Trusted server writes (grants). Password is a server secret. */
 export function serviceDatabaseUrl(ownerUrl: string): string {
   const fromEnv = process.env.SERVICE_DATABASE_URL;
   if (fromEnv) return fromEnv;

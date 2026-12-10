@@ -25,7 +25,6 @@ import type { GitHubConnectionCompletion } from './source-control.js';
 import type { CloseQuestInput, SupersedeLegacyTaskInput } from './task-supersession.js';
 import type { CreateProjectFields } from './project-create.js';
 import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublication, WithdrawTaskPublicationInput } from './task-publication-types.js';
-import type { BillingEvent } from '@multiplayer/billing';
 import type {
   Capability,
   EffectiveEntitlements,
@@ -174,7 +173,6 @@ export interface AppContract {
     proposalId: string,
     userId: string | null,
   ): Promise<{ project: Project; proposal: Proposal }>;
-  applyBillingWebhook(signature: string, rawBody: string): Promise<BillingEvent & { duplicate: boolean }>;
   applyGitHubWebhook(
     signature: string,
     eventName: string,

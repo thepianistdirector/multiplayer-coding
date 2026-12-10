@@ -28,10 +28,6 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
               <Link href={start} className="td-btn td-btn-hero">
                 {viewer ? 'New project' : 'Create account'}
               </Link>
-              <Link href="/pricing" className="td-btn td-btn-ghost td-btn-lg">
-                Pricing
-                <Icon name="arrow-right" size={14} />
-              </Link>
             </div>
           </div>
         </header>

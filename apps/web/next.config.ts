@@ -16,7 +16,6 @@ const nextConfig: NextConfig = {
     '@multiplayer/domain',
     '@multiplayer/config',
     '@multiplayer/github',
-    '@multiplayer/billing',
     '@multiplayer/storage',
     '@multiplayer/realtime',
   ],

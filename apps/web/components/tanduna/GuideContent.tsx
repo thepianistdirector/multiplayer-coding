@@ -245,7 +245,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     ],
     limits: [
       'Creating a project publishes no campaign, starts no plan and charges nothing.',
-      'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Creator plans for publishing after beta are on the pricing page; nothing is charged during beta.',
+      'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Nothing is charged during beta.',
       'Tanduna does not host code. GitHub remains the record of branches, commits, pull requests, checks and releases.',
     ],
     extra: 'creator-plans',
@@ -443,14 +443,12 @@ export const PREPARED_PROJECTS_LICENSE = 'AGPL-3.0-only';
  * The cost facts that are settled, as rows of what, who it applies to, and the
  * cost. The field names are kept for existing readers of this table. The beta
  * row is unlimited and free for every visibility; the stay-free promise is a
- * separate row and covers public projects only. After-beta prices live on the
- * pricing page and are not repeated here.
+ * separate row and covers public projects only.
  */
 export const CREATOR_PLAN_QUOTE = [
   { plan: 'Creating public and private projects during beta', campaigns: 'Everyone, without a project limit', amount: 'Free' },
   { plan: 'A public project created during beta', campaigns: 'That project, during beta and after it', amount: 'Free' },
   { plan: 'Reading, joining, discussing and voting', campaigns: 'Everyone', amount: 'Free' },
-  { plan: 'Publishing after beta', campaigns: 'Projects created after beta', amount: 'Creator plans, on the pricing page' },
 ] as const;
 
 /** Short definitions for the words the guide and the product use. */
@@ -486,6 +484,5 @@ export const GUIDE_STATUS = {
   ],
   upcoming: [
     'Voting weight from maintainer-confirmed accepted work.',
-    'Creator plans for publishing after beta, as listed on the pricing page.',
   ],
 } as const;

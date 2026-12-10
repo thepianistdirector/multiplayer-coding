@@ -58,12 +58,6 @@ import * as publicationWithdrawal from './task-publication-withdrawal.js';
 import type { TaskPublicationReviewAdapter } from './task-publication-review.js';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
 import { assertCanViewProject, assertCapability, assertExternalBuilderQuota, canEnumerateInSearch, canViewProject, capabilitiesForOrgRole, capabilitiesForProjectRole, CAPABILITIES, DomainError, grantFromPlan, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, isActiveBuilderRole, numericEntitlement, normalizeProposalAnalysisUpdate, normalizeProposalPoll, PROJECT_ROLES, resolveEffectiveEntitlements, snapshotPollVoters, TERMINAL_RUN_STATUSES, transitionProposal, unionCapabilities, type Capability, type ProjectRole, type ProposalAnalysisUpdateInput, type ProposalPollInput, type TaskRevisionFields, GAUNTLET_CHECK_NAME, type GauntletSettings } from '@multiplayer/domain';
-import {
-  applyBillingEvent,
-  createBillingAdapter,
-  type BillingAdapter,
-  type BillingEvent,
-} from '@multiplayer/billing';
 import { createGitHubAdapter, createMockPullRequestGate, gateTriggerFromWebhook, type GitHubAdapter, type NormalizedGitHubEvent, type PullRequestGatePort } from '@multiplayer/github';
 import { handleGauntletTrigger, reconcileGauntlet, type GauntletOutcome } from './gauntlet.js';
 import * as gauntletFile from './gauntlet-file.js';
@@ -114,7 +108,6 @@ export interface AppAdapters {
   github: GitHubAdapter;
   /** Reads pull requests and publishes the Gauntlet check run. Absent: the Gauntlet does not run. */
   pullRequestGate?: PullRequestGatePort;
-  billing: BillingAdapter;
   storage: ObjectStore;
   realtime: RealtimeTransport;
   analytics?: AnalyticsAdapter;
@@ -124,7 +117,6 @@ export interface AppAdapters {
 export function defaultAdapters(): AppAdapters {
   const config = loadConfig();
   const githubWebhookSecret = configuredWebhookSecret(process.env.GITHUB_WEBHOOK_SECRET);
-  const billingWebhookSecret = configuredWebhookSecret(process.env.LEMONSQUEEZY_WEBHOOK_SECRET);
   if (config.authEmailMode === 'live') {
     throw new Error('Live email delivery adapter is not configured');
   }
@@ -133,7 +125,6 @@ export function defaultAdapters(): AppAdapters {
     github: createGitHubAdapter({ mode: 'mock', ...(githubWebhookSecret ? { webhookSecret: githubWebhookSecret } : {}) }),
     pullRequestGate: createMockPullRequestGate(),
     githubConnection: sourceControl.createDisabledGitHubConnectionAdapter(),
-    billing: createBillingAdapter({ mode: 'mock', ...(billingWebhookSecret ? { webhookSecret: billingWebhookSecret } : {}) }),
     storage: createMemoryObjectStore(),
     realtime: createInProcessRealtime(),
     analytics: createAnalyticsAdapter(),
@@ -419,23 +410,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
     await taskPublications.requireProposalPublicationVisible(this, project, proposal, userId);
     return { project, proposal };
-  }
-
-  async applyBillingWebhook(signature: string, rawBody: string): Promise<BillingEvent & { duplicate: boolean }> {
-    if (!this.adapters.billing.verifyWebhook(signature, rawBody)) {
-      throw new DomainError('UNAUTHORIZED', 'forged billing webhook');
-    }
-    const event = this.adapters.billing.mapWebhook(rawBody);
-    const seen = new Set(
-      this.db.webhookDeliveries.filter((item) => item.source === 'billing').map((item) => item.id),
-    );
-    const applied = applyBillingEvent(this.db.grants, event, now(), seen);
-    if (applied.duplicate) {
-      return { ...event, duplicate: true };
-    }
-    this.db.webhookDeliveries.push({ id: event.deliveryId, source: 'billing', receivedAt: now() });
-    this.db.grants = applied.grants;
-    return { ...event, duplicate: false };
   }
 
   async applyGitHubWebhook(

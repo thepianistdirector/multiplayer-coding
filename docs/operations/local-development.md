@@ -12,7 +12,7 @@ pnpm install --frozen-lockfile
 export APP_ENV=development PERSISTENCE_MODE=file AUTH_MODE=local
 export NEXT_PUBLIC_APP_URL=http://localhost:3000
 export AUTH_GITHUB_MODE=mock AUTH_EMAIL_MODE=mock GITHUB_MODE=mock
-export GITHUB_CONNECTION_MODE=disabled BILLING_MODE=mock STORAGE_MODE=local
+export GITHUB_CONNECTION_MODE=disabled STORAGE_MODE=local
 export ANALYTICS_MODE=disabled
 export DATA_DIR="$PWD/.data"
 pnpm seed

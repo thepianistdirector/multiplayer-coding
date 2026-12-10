@@ -8,7 +8,7 @@
  *
  * Project facts are kept apart on purpose: visibility decides whether anyone can
  * read a project, kind says what sort of work it is, and the declared license is
- * its own field. None of them tells you about a creator plan.
+ * its own field.
  */
 
 export type Tone = 'neutral' | 'muted' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
@@ -107,7 +107,7 @@ export function isMaintainerRole(role: string): boolean {
 
 /**
  * Public visibility means anyone can read, join and discuss the project. It grants
- * no license and says nothing about a creator plan.
+ * no license.
  */
 export function isPublicProject(project: Pick<ProjectFacts, 'visibility'>): boolean {
   return project.visibility === 'PUBLIC';

@@ -529,9 +529,7 @@ export function mergeDraftValues(current: ProjectFormValues, draft: ProjectFormV
 
 /**
  * The only cost facts this form states: the beta promise for public projects
- * and free joining. After-beta creator plans belong to the pricing page, so no
- * price or slot count is named here. Nothing in this interface reads a plan,
- * counts slots or opens a checkout.
+ * and free joining.
  */
 export const CREATOR_PLAN_LINES: readonly string[] = [
   'Public projects created during beta stay free.',
@@ -550,8 +548,7 @@ export const REPOSITORY_RULE = 'Created from one GitHub repository you own.';
  * beta creation is free and unlimited for every visibility and kind, and it
  * starts no plan. Kind never changes the answer: an open-source kind is not a
  * discount and a commercial kind is not a charge. The public-only stay-free
- * promise is stated separately (CREATOR_PLAN_STATUS); after-beta pricing
- * belongs to the pricing page.
+ * promise is stated separately (CREATOR_PLAN_STATUS).
  */
 export function pricingSentence(_values: Pick<ProjectFormValues, 'visibility' | 'kind'>): string {
   return 'Unlimited public and private projects, free during beta.';

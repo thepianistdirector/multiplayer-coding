@@ -467,10 +467,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   getScopedProposal(projectSlug: string, proposalId: string, userId: string | null) {
     return governance.getScopedProposal(this.ctx(), projectSlug, proposalId, userId);
   }
-
-  applyBillingWebhook(signature: string, rawBody: string) {
-    return economy.applyBillingWebhook(this.ctx(), signature, rawBody);
-  }
   applyGitHubWebhook(signature: string, eventName: string, rawBody: string, deliveryId: string) {
     return economy.applyGitHubWebhook(this.ctx(), signature, eventName, rawBody, deliveryId);
   }
