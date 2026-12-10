@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MultiplayerApp } from '../src/app.js';
 import { PgApp } from '../src/pg/app.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
 
@@ -7,12 +6,10 @@ import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.j
 const BASE = { name: 'Category fixture', tagline: 'A project whose category is wrong', descriptionMarkdown: 'Body' };
 
 async function setRole(app: TestApp, projectId: string, userId: string, role: string) {
-  if (app instanceof MultiplayerApp) app.db.projectMembers.push({ projectId, userId, role: role as never, sponsored: false, createdAt: 1 });
-  else await ownerTestPool()!.query('INSERT INTO project_members(project_id,user_id,role,sponsored,created_at) VALUES($1,$2,$3,false,1)', [projectId, userId, role]);
+  await ownerTestPool()!.query('INSERT INTO project_members(project_id,user_id,role,sponsored,created_at) VALUES($1,$2,$3,false,1)', [projectId, userId, role]);
 }
 async function setCategory(app: TestApp, projectId: string, category: string) {
-  if (app instanceof MultiplayerApp) app.db.projects.find((row) => row.id === projectId)!.category = category;
-  else await ownerTestPool()!.query('UPDATE projects SET category=$2 WHERE id=$1', [projectId, category]);
+  await ownerTestPool()!.query('UPDATE projects SET category=$2 WHERE id=$1', [projectId, category]);
 }
 const category = (app: TestApp, slug: string, viewer: string | null = null) => app.getPublicProject(slug, viewer).then((row) => row.category);
 
@@ -28,8 +25,7 @@ describe('project category edits', () => {
     await setCategory(app, projectId, 'tools');
     await setRole(app, projectId, 'admin', 'ADMIN');
     await setRole(app, projectId, 'maintainer', 'MAINTAINER');
-    if (app instanceof MultiplayerApp) app.db.users.find((row) => row.id === 'platform')!.isPlatformAdmin = true;
-    else await ownerTestPool()!.query("UPDATE users SET is_platform_admin=true WHERE id='platform'");
+    await ownerTestPool()!.query("UPDATE users SET is_platform_admin=true WHERE id='platform'");
   });
 
   it('saves the category for readers and search, and a stale request whose value already won still conflicts', async () => {
@@ -83,16 +79,10 @@ describe('project category edits', () => {
   it('lets both owning organization roles edit and hides a private project from another organization', async () => {
     const org = await app.createOrganization('orgowner', { name: 'Category Org', slug: 'category-org' });
     const other = await app.createOrganization('outsider', { name: 'Other Org', slug: 'category-other' });
-    if (app instanceof MultiplayerApp) {
-      app.db.organizationMembers.push({ organizationId: org.id, userId: 'orgadmin', role: 'ORG_ADMIN' });
-      app.db.organizationMembers.push({ organizationId: other.id, userId: 'admin', role: 'ORG_ADMIN' });
-    } else {
-      await ownerTestPool()!.query("INSERT INTO org_members(organization_id,user_id,role) VALUES($1,'orgadmin','ORG_ADMIN'),($2,'admin','ORG_ADMIN')", [org.id, other.id]);
-    }
+    await ownerTestPool()!.query("INSERT INTO org_members(organization_id,user_id,role) VALUES($1,'orgadmin','ORG_ADMIN'),($2,'admin','ORG_ADMIN')", [org.id, other.id]);
     const hidden = await app.createSeedProject('orgowner', { ...BASE, slug: 'category-private', visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL', organizationId: org.id });
     // Hand the project to 'owner' so neither organization role holds a project membership.
-    if (app instanceof MultiplayerApp) app.db.projectMembers = app.db.projectMembers.filter((row) => !(row.projectId === hidden.id && row.userId === 'orgowner'));
-    else await ownerTestPool()!.query("DELETE FROM project_members WHERE project_id=$1 AND user_id='orgowner'", [hidden.id]);
+    await ownerTestPool()!.query("DELETE FROM project_members WHERE project_id=$1 AND user_id='orgowner'", [hidden.id]);
     await setRole(app, hidden.id, 'owner', 'OWNER');
     await setCategory(app, hidden.id, 'tools');
 
@@ -100,8 +90,7 @@ describe('project category edits', () => {
     expect(await category(app, 'category-private', 'owner')).toBe('health');
     // An organization admin with no project role edits an organization project it can see.
     const shared = await app.createSeedProject('orgowner', { ...BASE, slug: 'category-org-public', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: 'MIT', organizationId: org.id });
-    if (app instanceof MultiplayerApp) app.db.projectMembers = app.db.projectMembers.filter((row) => row.projectId !== shared.id);
-    else await ownerTestPool()!.query('DELETE FROM project_members WHERE project_id=$1', [shared.id]);
+    await ownerTestPool()!.query('DELETE FROM project_members WHERE project_id=$1', [shared.id]);
     await setCategory(app, shared.id, 'tools');
     await app.updateProjectCategory('orgadmin', 'category-org-public', { expected: 'tools', content: 'games' });
     expect(await category(app, 'category-org-public')).toBe('games');

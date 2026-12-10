@@ -1,13 +1,8 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DomainError, type ProjectRole, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
-import { MultiplayerApp } from '../src/app.js';
 import { PgApp } from '../src/pg/app.js';
 import { withActor } from '../src/pg/client.js';
 import { TASK_EFFORT_LEVELS, type Task, type TaskModelRequirement } from '../src/models.js';
-import { createFileBackedApp, loadDatabase, persistDatabase } from '../src/persist.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
 import { seedRun } from './helpers/legacy-history.js';
 
@@ -35,26 +30,17 @@ const requirement: TaskModelRequirement = {
   note: 'Any listed option is acceptable.',
 };
 
-// The same cases run in the regular file suite and the TEST_PG=1 database matrix.
 describe('task claims and model requirements', () => {
   let app: TestApp;
   let task: Task;
   let projectId: string;
 
   async function setStatus(status: TaskStatus) {
-    if (app instanceof MultiplayerApp) {
-      app.db.tasks.find((item) => item.id === task.id)!.status = status;
-    } else {
-      await ownerTestPool()!.query('UPDATE tasks SET status = $2 WHERE id = $1', [task.id, status]);
-    }
+    await ownerTestPool()!.query('UPDATE tasks SET status = $2 WHERE id = $1', [task.id, status]);
   }
 
   async function setRole(userId: string, role: ProjectRole) {
-    if (app instanceof MultiplayerApp) {
-      app.db.projectMembers.find((item) => item.projectId === projectId && item.userId === userId)!.role = role;
-    } else {
-      await ownerTestPool()!.query('UPDATE project_members SET role = $3 WHERE project_id = $1 AND user_id = $2', [projectId, userId, role]);
-    }
+    await ownerTestPool()!.query('UPDATE project_members SET role = $3 WHERE project_id = $1 AND user_id = $2', [projectId, userId, role]);
   }
 
   async function savedTask() {
@@ -62,19 +48,11 @@ describe('task claims and model requirements', () => {
   }
 
   async function makePrivate() {
-    if (app instanceof MultiplayerApp) {
-      app.db.projects.find((project) => project.id === projectId)!.visibility = 'PRIVATE';
-    } else {
-      await ownerTestPool()!.query("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [projectId]);
-    }
+    await ownerTestPool()!.query("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [projectId]);
   }
 
   async function removeClaimant() {
-    if (app instanceof MultiplayerApp) {
-      app.db.projectMembers = app.db.projectMembers.filter((member) => member.userId !== 'usr_alice');
-    } else {
-      await ownerTestPool()!.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [projectId, 'usr_alice']);
-    }
+    await ownerTestPool()!.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [projectId, 'usr_alice']);
   }
 
   async function actorSql(userId: string, sql: string, values: unknown[] = []) {
@@ -99,8 +77,7 @@ describe('task claims and model requirements', () => {
     await app.joinCommunity('usr_bob', projectId);
     task = await app.createTask('usr_owner', projectId, fields);
     // This suite exercises pre-publication legacy claims; ordinary new drafts are covered separately.
-    if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find(entry => entry.taskId === task.id)!.state = 'LEGACY_UNREVIEWED';
-    else await ownerTestPool()!.query("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE task_id=$1", [task.id]);
+    await ownerTestPool()!.query("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE task_id=$1", [task.id]);
   });
 
   it('initializes both fields to null and exposes an unclaimed, unconfigured brief', async () => {
@@ -172,11 +149,7 @@ describe('task claims and model requirements', () => {
   it.each(['BACKLOG', 'READY'] as const)('lets a former member release their own %s claim', async (status) => {
     await setStatus(status);
     await app.claimTask('usr_alice', task.id);
-    if (app instanceof MultiplayerApp) {
-      app.db.projectMembers = app.db.projectMembers.filter((member) => member.userId !== 'usr_alice');
-    } else {
-      await ownerTestPool()!.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [projectId, 'usr_alice']);
-    }
+    await ownerTestPool()!.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [projectId, 'usr_alice']);
     const released = await app.releaseTaskClaim('usr_alice', task.id);
     expect(released.status).toBe(status);
     expect(released.claim).toBeNull();
@@ -231,11 +204,9 @@ describe('task claims and model requirements', () => {
     ]);
     expect(listed[0]!.claimedAt).toBeGreaterThan(0);
     expect(await app.listClaimedQuests('usr_bob')).toEqual([]);
-    if (!(app instanceof MultiplayerApp)) {
-      // Older rows store "not superseded" as JSON null rather than SQL NULL; both are listed.
+    // Older rows store "not superseded" as JSON null rather than SQL NULL; both are listed.
       await ownerTestPool()!.query("UPDATE tasks SET supersession = 'null'::jsonb WHERE id = $1", [task.id]);
       expect((await app.listClaimedQuests('usr_alice')).map((row) => row.taskId)).toEqual([task.id]);
-    }
     await makePrivate();
     await removeClaimant();
     expect(await app.listClaimedQuests('usr_alice')).toEqual([]);
@@ -282,7 +253,7 @@ describe('task claims and model requirements', () => {
     expect((await savedTask()).claim?.userId).toBe('usr_bob');
   });
 
-  it.runIf(process.env.TEST_PG === '1')('rejects direct claim and requirement writes by ordinary members at the SQL boundary', async () => {
+  it('rejects direct claim and requirement writes by ordinary members at the SQL boundary', async () => {
     const claim = { userId: 'usr_bob', claimedAt: Date.now(), previousStatus: 'READY', note: null };
     await expect(actorSql('usr_bob', 'UPDATE tasks SET claim = $2::jsonb WHERE id = $1', [task.id, JSON.stringify(claim)]))
       .rejects.toMatchObject({ code: '42501' });
@@ -303,7 +274,7 @@ describe('task claims and model requirements', () => {
     expect(await savedTask()).toEqual(original);
   });
 
-  it.runIf(process.env.TEST_PG === '1')('guards claim and requirement values during SQL INSERT too', async () => {
+  it('guards claim and requirement values during SQL INSERT too', async () => {
     const sql = `INSERT INTO tasks (id, project_id, title, status, revision, revision_id, revision_hash, fields, created_at, claim, model_requirement)
       SELECT $2, project_id, title, status, revision, revision_id, revision_hash, fields, created_at, $3::jsonb, $4::jsonb FROM tasks WHERE id = $1`;
     await expect(actorSql('usr_bob', sql, [task.id, 'tsk_forged_claim', JSON.stringify({ userId: 'usr_bob' }), null]))
@@ -313,7 +284,7 @@ describe('task claims and model requirements', () => {
     expect((await app.listProjectTasks('task-claims', 'usr_owner')).tasks).toHaveLength(1);
   });
 
-  it.runIf(process.env.TEST_PG === '1')('uses the task.create project-role mapping for direct SQL requirement updates', async () => {
+  it('uses the task.create project-role mapping for direct SQL requirement updates', async () => {
     for (const role of ['MEMBER', 'BUILDER', 'REVIEWER', 'OBSERVER', 'SPONSOR'] as const) {
       await setRole('usr_bob', role);
       await expect(actorSql('usr_bob', 'UPDATE tasks SET model_requirement = $2::jsonb WHERE id = $1', [task.id, JSON.stringify(requirement)]))
@@ -329,7 +300,7 @@ describe('task claims and model requirements', () => {
     }
   });
 
-  it.runIf(process.env.TEST_PG === '1')('returns a minimal SQL receipt for a hidden task and removes the old full-row endpoint', async () => {
+  it('returns a minimal SQL receipt for a hidden task and removes the old full-row endpoint', async () => {
     await makePrivate();
     for (const taskId of [task.id, 'tsk_missing']) {
       const anonymous = await actorSql('', 'SELECT release_task_claim_guarded($1) AS receipt', [taskId]);
@@ -519,43 +490,9 @@ describe('task claims and model requirements', () => {
 
   it('falls back to the claimant userId when no profile is known', async () => {
     const claim = { userId: 'usr_missing', claimedAt: 123, previousStatus: 'READY', note: null };
-    if (app instanceof MultiplayerApp) {
-      app.db.tasks.find((item) => item.id === task.id)!.claim = claim as Task['claim'];
-    } else {
-      await ownerTestPool()!.query('UPDATE tasks SET claim = $2::jsonb WHERE id = $1', [task.id, JSON.stringify(claim)]);
-    }
+    await ownerTestPool()!.query('UPDATE tasks SET claim = $2::jsonb WHERE id = $1', [task.id, JSON.stringify(claim)]);
     await setStatus('CLAIMED');
     expect((await app.listProjectTasks('task-claims', null)).tasks[0]?.claim?.displayName).toBe('usr_missing');
     expect((await app.getTaskWorkBrief('task-claims', task.id, null)).markdown).toContain('usr_missing since 1970-01-01T00:00:00.123Z');
-  });
-
-  it.skipIf(process.env.TEST_PG === '1')('round-trips both fields and loads old file snapshots with null defaults', async () => {
-    if (!(app instanceof MultiplayerApp)) throw new Error('File fixture required');
-    const dir = await mkdtemp(path.join(tmpdir(), 'tanduna-task-claims-'));
-    const file = path.join(dir, 'app.json');
-    try {
-      await app.claimTask('usr_alice', task.id, 'Saved note');
-      await app.setTaskModelRequirement('usr_owner', task.id, requirement);
-      const original = structuredClone(await savedTask());
-      // Loading an older row also normalizes the optional supersession field.
-      const normalized = { ...original, supersession: original.supersession ?? null };
-      await persistDatabase(app.db, file);
-      expect((await loadDatabase(file)).tasks[0]).toEqual(normalized);
-      const reloaded = await createFileBackedApp(file);
-      expect((await reloaded.getScopedTask('task-claims', task.id, 'usr_owner')).task).toEqual(normalized);
-      const legacy = JSON.parse(await readFile(file, 'utf8'));
-      delete legacy.tasks[0].claim;
-      delete legacy.tasks[0].modelRequirement;
-      await writeFile(file, JSON.stringify(legacy));
-      const loaded = await loadDatabase(file);
-      expect(loaded.tasks[0]?.claim).toBeNull();
-      expect(loaded.tasks[0]?.modelRequirement).toBeNull();
-      await persistDatabase(loaded, file);
-      const persisted = JSON.parse(await readFile(file, 'utf8'));
-      expect(persisted.tasks[0].claim).toBeNull();
-      expect(persisted.tasks[0].modelRequirement).toBeNull();
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
   });
 });

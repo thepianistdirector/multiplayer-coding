@@ -42,11 +42,10 @@ pnpm seed
 pnpm --filter @multiplayer/web dev
 ```
 
-Run the server tests on it. The harness creates the database and truncates its tables, so never point it at data you care about:
+Run the server tests on it. They create the database and truncate its tables, so never point them at data you care about:
 
 ```sh
-TEST_PG=1 TEST_PG_URL=postgres://postgres:postgres@127.0.0.1:54322/tanduna_test \
-  pnpm --filter @multiplayer/server exec vitest run --fileParallelism=false
+TEST_PG_URL=postgres://postgres:postgres@127.0.0.1:54322/tanduna_test pnpm test:integration
 ```
 
 `pnpm db:reset` drops the whole `public` schema of whatever `DATABASE_URL` points at.

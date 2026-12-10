@@ -1,5 +1,4 @@
 import { hashTaskRevision, TASK_STATUSES, type TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp } from '../../src/app.js';
 import type { Task } from '../../src/models.js';
 import { createTestApp, ownerTestPool } from './test-app.js';
 
@@ -76,18 +75,7 @@ export async function taskPageFixture() {
       };
     }),
   );
-  if (app instanceof MultiplayerApp) {
-    // Deliberately insert in reverse order to catch accidental storage-order pagination.
-    app.db.tasks.push(...[...rows].reverse());
-    app.db.taskPublicationEntries.push(
-      ...rows.map((task, i) => ({
-        taskId: task.id,
-        projectId: project.id,
-        state: i % 10 === 0 ? ('DRAFT' as const) : ('LEGACY_UNREVIEWED' as const),
-        publicationId: null,
-      })),
-    );
-  } else {
+  {
     const owner = ownerTestPool()!;
     await owner.query(
       `INSERT INTO tasks(id,project_id,title,status,revision,revision_id,revision_hash,fields,claim,model_requirement,created_at)

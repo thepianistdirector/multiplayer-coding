@@ -1,10 +1,6 @@
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { defaultAdapters, MultiplayerApp } from '../src/app.js';
-import { loadDatabase, persistDatabase } from '../src/persist.js';
+import { defaultAdapters } from '../src/app.js';
 import type { TaskPublication } from '../src/task-publication-types.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
 
@@ -23,8 +19,7 @@ describe('ordinary task review messages', () => {
     return app.submitTaskPublication('owner', projectId, { proposalId: poll.id, optionKey: key, taskIds: [task.id] });
   }
   async function modify(changes: { review?: TaskPublication['review']; reviewAttempt?: TaskPublication['reviewAttempt']; status?: TaskPublication['status'] }) {
-    if (app instanceof MultiplayerApp) Object.assign(app.db.taskPublications.find(p => p.id === publication.id)!, changes);
-    else for (const [key, value] of Object.entries(changes)) {
+    for (const [key, value] of Object.entries(changes)) {
       const column = { review: 'review', reviewAttempt: 'review_attempt', status: 'status' }[key]!;
       await ownerTestPool()!.query(`UPDATE task_publications SET ${column}=$2${key === 'status' ? '' : '::jsonb'} WHERE id=$1`, [publication.id, key === 'status' ? value : JSON.stringify(value)]);
     }
@@ -41,8 +36,7 @@ describe('ordinary task review messages', () => {
     for (const id of ['owner', 'other']) await app.createSeedUser({ id, email: `${id}@review-messages.test`, username: `msg_${id}`, displayName: id, password: 'password123' });
     projectId = (await app.createSeedProject('owner', { name: 'LOCAL review messages', slug: 'review-messages', tagline: 'Test fixture', descriptionMarkdown: '', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' })).id;
     await app.joinCommunity('other', projectId);
-    if (app instanceof MultiplayerApp) app.db.projectMembers.find(m => m.projectId === projectId && m.userId === 'other')!.role = 'MAINTAINER';
-    else await ownerTestPool()!.query("UPDATE project_members SET role='MAINTAINER' WHERE project_id=$1 AND user_id='other'", [projectId]);
+    await ownerTestPool()!.query("UPDATE project_members SET role='MAINTAINER' WHERE project_id=$1 AND user_id='other'", [projectId]);
     publication = await createPlan();
   });
   it('reads durable technical failure, exact plan link and real attempt time without inventing a content verdict or inbox write', async () => {
@@ -125,34 +119,20 @@ describe('ordinary task review messages', () => {
     const saved = await app.reviewTaskPublication('owner', publication.id);
     await modify({ reviewAttempt: null });
     expect((await app.listTaskReviewMessages('owner')).items[0]).toMatchObject({ attemptId: null, timestampLabel: 'Submitted', timestamp: publication.createdAt });
-    if (app instanceof MultiplayerApp) {
-      await modify({ review: { ...saved.review, snapshotHash: 'f'.repeat(64) } });
-      expect((await app.listTaskReviewMessages('owner')).items).toEqual([]);
-    } else {
-      // Existing persisted binding constraint rejects this malformed fixture before it can be read.
+    // Existing persisted binding constraint rejects this malformed fixture before it can be read.
       await expect(modify({ review: { ...saved.review, snapshotHash: 'f'.repeat(64) } })).rejects.toMatchObject({ code: '23514' });
-    }
     await modify({ review: { requestId: saved.request.requestId, snapshotHash: saved.request.snapshotHash, scope: 'TEXTUAL_PREPUBLICATION_REVIEW', status: 'RUNNING', startedAt: 1 } });
     expect((await app.listTaskReviewMessages('owner')).items).toEqual([]);
   });
   it('removes results when the submitter no longer has existing task authoring capability', async () => {
     await app.reviewTaskPublication('owner', publication.id);
-    if (app instanceof MultiplayerApp) app.db.projectMembers.find(m => m.projectId === projectId && m.userId === 'owner')!.role = 'MEMBER';
-    else await ownerTestPool()!.query("UPDATE project_members SET role='MEMBER' WHERE project_id=$1 AND user_id='owner'", [projectId]);
+    await ownerTestPool()!.query("UPDATE project_members SET role='MEMBER' WHERE project_id=$1 AND user_id='owner'", [projectId]);
     expect((await app.listTaskReviewMessages('owner')).items).toEqual([]);
   });
   it('excludes projects no longer public without changing their saved terminal result', async () => {
     const saved = await app.reviewTaskPublication('owner', publication.id);
-    if (app instanceof MultiplayerApp) app.db.projects.find(p => p.id === projectId)!.visibility = 'PRIVATE';
-    else await ownerTestPool()!.query("UPDATE projects SET visibility='PRIVATE' WHERE id=$1", [projectId]);
+    await ownerTestPool()!.query("UPDATE projects SET visibility='PRIVATE' WHERE id=$1", [projectId]);
     expect((await app.listTaskReviewMessages('owner')).items).toEqual([]);
     expect((await app.getTaskPublication('review-messages', publication.id, 'owner')).review).toEqual(saved.review);
-  });
-  it.skipIf(process.env.TEST_PG === '1')('survives ordinary file save/reload without creating notification records', async () => {
-    if (!(app instanceof MultiplayerApp)) return;
-    await app.reviewTaskPublication('owner', publication.id);
-    const before = await app.listTaskReviewMessages('owner');
-    const dir = await mkdtemp(path.join(tmpdir(), 'task-review-messages-'));
-    try { const file = path.join(dir, 'app.json'); await persistDatabase(app.db, file); const reloaded = new MultiplayerApp(await loadDatabase(file)); expect(await reloaded.listTaskReviewMessages('owner')).toEqual(before); expect(reloaded.db.notifications).toEqual(app.db.notifications); } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });

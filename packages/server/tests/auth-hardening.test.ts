@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultAdapters, type MultiplayerApp } from '../src/app.js';
+import { defaultAdapters } from '../src/app.js';
 import type { GitHubOAuthIdentity, OutgoingEmail } from '../src/auth/providers.js';
 import type { AppContract } from '../src/contract.js';
 import { withActor, type Pool } from '../src/pg/client.js';
@@ -594,7 +594,7 @@ describe('auth hardening', () => {
     await expect(app.beginMagicLink({ email: 'nobody@example.com' })).resolves.toEqual({
       requested: true,
     });
-    if (process.env.TEST_PG === '1') {
+    {
       const rows = await ownerTestPool()!.query<{ sent_at: string | null }>(
         'SELECT sent_at FROM emails ORDER BY created_at, id',
       );
@@ -1106,14 +1106,9 @@ describe('auth hardening', () => {
     const owner = await app.completeMagicLink({ token: tokenFromBody(delivered.at(-1)?.body ?? '') });
     // Postgres parks through the transfer SQL, which still writes the former name;
     // the file backend writes the current one, so set the legacy text explicitly.
-    if (process.env.TEST_PG === '1') {
-      await ownerTestPool()!.query("UPDATE users SET bio = 'oldhandle on MULTIPLAYER' WHERE id = $1", [
+    await ownerTestPool()!.query("UPDATE users SET bio = 'oldhandle on MULTIPLAYER' WHERE id = $1", [
         owner.user.id,
       ]);
-    } else {
-      (app as unknown as MultiplayerApp).db.users.find((user) => user.id === owner.user.id)!.bio =
-        'oldhandle on MULTIPLAYER';
-    }
     expect((await app.getPublicProfile('oldhandle')).bio).toBe('oldhandle on MULTIPLAYER');
 
     const claimed = await app.claimUsername(owner.token, 'renamed');

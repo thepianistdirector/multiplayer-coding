@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp } from './helpers/test-app.js';
 
-describe.skipIf(process.env.TEST_PG !== '1')('Clerk sign-in against the database clock', () => {
+describe('Clerk sign-in against the database clock', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('completes first and returning sign-in when the application clock runs ahead', async () => {

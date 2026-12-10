@@ -1,10 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp } from '../src/app.js';
 import { PgApp } from '../src/pg/app.js';
 import { withActor } from '../src/pg/client.js';
 import type { Project, Task } from '../src/models.js';
-import { publicationStore } from '../src/task-publications.js';
 import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
 import type { TaskPublication } from '../src/task-publication-types.js';
 import type { CorrectionReview } from '../src/task-publication-corrections.js';
@@ -56,7 +54,7 @@ describe('withdrawing a plan submission that cannot publish', () => {
   const withdraw = (publication: TaskPublication, reason = 'Replaced by a corrected plan', actor = 'owner', projectSlug = slug) =>
     app.withdrawTaskPublication(actor, projectSlug, { publicationId: publication.id, reason });
   async function entriesVisible(publicationId: string): Promise<boolean[]> {
-    if (app instanceof MultiplayerApp) return [];
+    
     const rows = await ownerTestPool()!.query('SELECT poll_visible FROM task_publication_entries WHERE publication_id = $1', [publicationId]);
     return rows.rows.map((row: { poll_visible: unknown }) => Boolean(row.poll_visible));
   }
@@ -122,10 +120,7 @@ describe('withdrawing a plan submission that cannot publish', () => {
   it.each(['foreign project', 'extra same-project', 'missing'] as const)('refuses a %s entry binding without changing the poll, quests or submission', async (kind) => {
     const { poll, tasks, publication } = await submit('CHANGES_REQUESTED');
     const bind = async (task: Task, bound: boolean) => {
-      if (app instanceof MultiplayerApp) {
-        const entry = publicationStore(app.db).taskPublicationEntries.find((item) => item.taskId === task.id)!;
-        Object.assign(entry, bound ? { state: 'SUBMITTED', publicationId: publication.id } : { state: 'DRAFT', publicationId: null });
-      } else if (bound) {
+      if (bound) {
         await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'SUBMITTED', publication_id = $2, proposal_id = $3 WHERE task_id = $1", [task.id, publication.id, poll.id]);
       } else {
         await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'DRAFT', publication_id = NULL, proposal_id = NULL, poll_visible = true WHERE task_id = $1", [task.id]);
@@ -139,7 +134,7 @@ describe('withdrawing a plan submission that cannot publish', () => {
     expect((await app.getScopedTask(slug, tasks[0]!.id, 'owner')).task.status).not.toBe('CANCELLED');
   });
 
-  it.skipIf(process.env.TEST_PG !== '1')('lets only the guarded function withdraw, and keeps a withdrawn record and its entries final', async () => {
+  it('lets only the guarded function withdraw, and keeps a withdrawn record and its entries final', async () => {
     if (!(app instanceof PgApp)) throw new Error('Postgres fixture required');
     const pg = app;
     const { publication } = await submit('CHANGES_REQUESTED');
@@ -154,7 +149,7 @@ describe('withdrawing a plan submission that cannot publish', () => {
     await expect(withActor(pg.pool, 'owner', (tx) => tx.query('SELECT * FROM withdraw_task_publication_guarded($1, $2, $3)', [other.id, publication.id, 'Wrong project']))).rejects.toMatchObject({ code: 'P0002' });
   });
 
-  it.skipIf(process.env.TEST_PG !== '1')('makes a binding that overlaps a withdrawal wait for it and then refuses', async () => {
+  it('makes a binding that overlaps a withdrawal wait for it and then refuses', async () => {
     const { publication } = await submit('CHANGES_REQUESTED');
     const late = await app.createTask('owner', project.id, { ...fields, title: 'Concurrent task' });
     const withdrawal = await ownerTestPool()!.connect();

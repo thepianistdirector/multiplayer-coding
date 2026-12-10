@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
-import { hashPassword, MultiplayerApp, verifyPassword } from '../src/app.js';
+import { hashPassword, verifyPassword } from '../src/app.js';
+import { createTestApp, testQuery } from './helpers/test-app.js';
 
 describe('password hashing', () => {
   it('salts hashes so the same password never stores plaintext or a repeat', () => {
@@ -19,24 +20,12 @@ describe('password hashing', () => {
   });
 
   it('signs in with a correct password and rejects a wrong one', async () => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     const password = 'secret-pass';
-    const stored = hashPassword(password);
-    app.db.users.push({
-      id: 'usr_t',
-      email: 't@local.test',
-      username: 't',
-      displayName: 'T',
-      passwordHash: stored,
-      bio: '',
-      locale: 'en',
-      isPlatformAdmin: false,
-      isJamHost: false,
-      createdAt: 1,
-      usernameClaimedAt: 1,
-      emailVerifiedAt: null,
-    });
-    expect(stored).not.toContain(password);
+    await app.createSeedUser({ id: 'usr_t', email: 't@local.test', username: 'tee', displayName: 'T', password });
+    const [stored] = await testQuery<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = $1', ['usr_t']);
+    expect(stored!.password_hash.startsWith('scrypt:')).toBe(true);
+    expect(stored!.password_hash).not.toContain(password);
     await expect(app.signIn('t@local.test', 'nope')).rejects.toThrow(DomainError);
     await expect(app.signIn('t@local.test', 'nope')).rejects.toThrow(/Invalid credentials/);
     const session = await app.signIn('t@local.test', password);
@@ -55,7 +44,7 @@ describe('password hashing', () => {
   });
 
   it('signIn runs a dummy verify when the email is unknown', async () => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     await expect(app.signIn('nobody@local.test', 'whatever')).rejects.toThrow(DomainError);
     await expect(app.signIn('nobody@local.test', 'whatever')).rejects.toThrow(/Invalid credentials/);
   });

@@ -1,9 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MultiplayerApp } from '../src/app.js';
-import { loadDatabase, persistDatabase } from '../src/persist.js';
 import { createTestApp, ownerTestPool, resetTestApp } from './helpers/test-app.js';
 
 describe('ordinary public project license intent', () => {
@@ -40,22 +35,7 @@ describe('ordinary public project license intent', () => {
     });
     expect(project.licenseSpdx).toBe(expected);
     expect((await app.getPublicProject(project.slug, 'usr_license')).licenseSpdx).toBe(expected);
-    if (app instanceof MultiplayerApp) {
-      const directory = await mkdtemp(path.join(tmpdir(), 'tanduna-license-'));
-      try {
-        const filename = path.join(directory, 'app.json');
-        await persistDatabase(app.db, filename);
-        const reopened = new MultiplayerApp(await loadDatabase(filename));
-        expect(reopened.db.projects.find((saved) => saved.id === project.id)?.licenseSpdx).toBe(
-          expected,
-        );
-        expect((await reopened.getPublicProject(project.slug, 'usr_license')).licenseSpdx).toBe(
-          expected,
-        );
-      } finally {
-        await rm(directory, { recursive: true, force: true });
-      }
-    } else {
+    {
       const saved = await ownerTestPool()!.query<{ license_spdx: string | null }>(
         'SELECT license_spdx FROM projects WHERE id=$1',
         [project.id],

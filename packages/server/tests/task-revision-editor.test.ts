@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp } from '../src/app.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
 
 const fields: TaskRevisionFields = {
@@ -22,8 +21,7 @@ describe('ordinary task revision editor', () => {
   it('updates the saved revision and downloaded brief while retaining claim and model metadata', async () => {
     await app.setTaskModelRequirement('usr_owner', taskId, { allowed: [{ provider: 'openai', model: 'gpt-6-astra', minEffort: 'high' }], note: 'Saved instruction' });
     // Explicitly represent a pre-publication legacy task; new drafts must remain unclaimable.
-    if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find((entry) => entry.taskId === taskId)!.state = 'LEGACY_UNREVIEWED';
-    else await ownerTestPool()!.query("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE task_id=$1", [taskId]);
+    await ownerTestPool()!.query("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE task_id=$1", [taskId]);
     await app.claimTask('usr_owner', taskId, 'Existing work');
     const before = await app.getScopedTask('task-editing', taskId, 'usr_owner');
     const claim = structuredClone(before.task.claim);

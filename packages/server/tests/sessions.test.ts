@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { REAUTH_WINDOW_MS, REFRESH_REUSE_GRACE_MS, REFRESH_TTL_MS, SESSION_TTL_MS } from '../src/auth/constants.js';
+import { REFRESH_REUSE_GRACE_MS } from '../src/auth/constants.js';
 import { hashToken } from '../src/auth/tokens.js';
 import { createTestApp, ownerTestPool } from './helpers/test-app.js';
 
@@ -80,8 +80,7 @@ describe('sessions', () => {
     // Past the grace window the same presentation is a genuine replay of a
     // consumed token, so the whole family dies.
     let replayToken = signedIn.refreshToken;
-    if (process.env.TEST_PG === '1') {
-      // consumed_at is intentionally monotonic, so an already-consumed row cannot
+    // consumed_at is intentionally monotonic, so an already-consumed row cannot
       // be aged in place. Insert a historical presentation on the same live family.
       replayToken = 'rfr_historical_replay';
       await ownerTestPool()!.query(
@@ -100,10 +99,6 @@ describe('sessions', () => {
           hashToken(rotated.token),
         ],
       );
-    } else {
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(new Date(Date.now() + REFRESH_REUSE_GRACE_MS + 1_000));
-    }
     await expect(app.refreshSession(replayToken)).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
@@ -137,12 +132,8 @@ describe('sessions', () => {
     // still worth pinning at the contract level; the refresh expiry ON ITS OWN is
     // observable only by ageing that row, which needs the database (see
     // tests/pg/sessions.pg.test.ts).
-    if (process.env.TEST_PG === '1') {
-      await ownerTestPool()!.query('UPDATE sessions SET expires_at = 0');
+    await ownerTestPool()!.query('UPDATE sessions SET expires_at = 0');
       await ownerTestPool()!.query('UPDATE refresh_tokens SET expires_at = 0');
-    } else {
-      vi.setSystemTime(new Date(Date.now() + REFRESH_TTL_MS + 1));
-    }
     await expect(app.refreshSession(signedIn.refreshToken)).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
@@ -153,11 +144,7 @@ describe('sessions', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
     const signedIn = await app.signIn('sess@local.test', 'password123');
-    if (process.env.TEST_PG === '1') {
-      await ownerTestPool()!.query('UPDATE sessions SET expires_at = 0');
-    } else {
-      vi.setSystemTime(new Date(Date.now() + SESSION_TTL_MS + 1));
-    }
+    await ownerTestPool()!.query('UPDATE sessions SET expires_at = 0');
     expect(await app.sessionUser(signedIn.token)).toBeNull();
     await expect(app.refreshSession(signedIn.refreshToken)).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
@@ -171,11 +158,7 @@ describe('sessions', () => {
     const signedIn = await app.signIn('sess@local.test', 'password123');
     await app.reauthenticate(signedIn.token, 'password123');
     await app.requireRecentReauth(signedIn.token);
-    if (process.env.TEST_PG === '1') {
-      await ownerTestPool()!.query('UPDATE sessions SET reauthenticated_at = 0');
-    } else {
-      vi.setSystemTime(new Date(Date.now() + REAUTH_WINDOW_MS + 1));
-    }
+    await ownerTestPool()!.query('UPDATE sessions SET reauthenticated_at = 0');
     await expect(app.requireRecentReauth(signedIn.token)).rejects.toMatchObject({
       code: 'REAUTH_REQUIRED',
     });

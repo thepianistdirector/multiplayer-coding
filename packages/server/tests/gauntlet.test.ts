@@ -2,8 +2,7 @@ import { createHmac } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GAUNTLET_CHECK_NAME, type TaskRevisionFields } from '@multiplayer/domain';
 import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFactsInput } from '@multiplayer/github';
-import { defaultAdapters, MultiplayerApp } from '../src/app.js';
-import { fileGauntletStore } from '../src/gauntlet-file.js';
+import { defaultAdapters } from '../src/app.js';
 import { GAUNTLET_LEASE_MS, type GauntletStore } from '../src/gauntlet.js';
 import type { PgContext } from '../src/pg/client.js';
 import { pgGauntletStore } from '../src/pg/gauntlet.js';
@@ -73,17 +72,14 @@ describe('Gauntlet v0 across storage backends', () => {
 
   async function linkIdentity(userId: string, providerUserId: string) {
     const record = { id: `sci_${userId}`, userId, provider: 'github' as const, providerUserId, providerNodeId: `U_${providerUserId}`, login: `${userId}-gh`, createdAt: 1, refreshedAt: 1 };
-    if (app instanceof MultiplayerApp) app.db.sourceControlIdentities.push(record);
-    else
-      await ownerTestPool()!.query(
+    await ownerTestPool()!.query(
         'INSERT INTO source_control_identities (id, user_id, provider, provider_user_id, provider_node_id, login, created_at, refreshed_at) VALUES ($1,$2,$3,$4,$5,$6,1,1)',
         [record.id, userId, 'github', providerUserId, record.providerNodeId, record.login],
       );
   }
 
   async function markPublished(id: string) {
-    if (app instanceof MultiplayerApp) app.db.taskPublicationEntries.find((entry) => entry.taskId === id)!.state = 'LEGACY_UNREVIEWED';
-    else await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [id]);
+    await ownerTestPool()!.query("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [id]);
   }
 
   beforeEach(async () => {
@@ -102,11 +98,7 @@ describe('Gauntlet v0 across storage backends', () => {
     await markPublished(taskId);
     await app.claimTask('member', taskId, 'On it');
     await linkIdentity('member', '700');
-    if (app instanceof MultiplayerApp) {
-      for (const row of app.db.repositories) row.providerRepositoryId = REPO;
-    } else {
-      await ownerTestPool()!.query('UPDATE repositories SET provider_repository_id = $1', [REPO]);
-    }
+    await ownerTestPool()!.query('UPDATE repositories SET provider_repository_id = $1', [REPO]);
   });
 
   it('passes a linked, claimed, fenced pull request and publishes one success check run', async () => {
@@ -297,7 +289,7 @@ describe('Gauntlet v0 across storage backends', () => {
   });
 
   function store(): GauntletStore {
-    return app instanceof MultiplayerApp ? fileGauntletStore(app) : pgGauntletStore((app as unknown as { ctx(): PgContext }).ctx());
+    return pgGauntletStore((app as unknown as { ctx(): PgContext }).ctx());
   }
 
   /** Holds every provider read after it fetched its facts, until released: two deliveries can then overlap. */
@@ -422,8 +414,7 @@ describe('Gauntlet v0 across storage backends', () => {
     const facts = pull();
     gate.putPullRequest(facts);
     await deliver('pull_request', pullEvent(facts));
-    if (app instanceof MultiplayerApp) app.db.gauntletPulls.length = 0;
-    else await ownerTestPool()!.query('DELETE FROM gauntlet_pulls');
+    await ownerTestPool()!.query('DELETE FROM gauntlet_pulls');
 
     gate.putPullRequest(pull({ checks: [{ name: 'test', status: 'completed', conclusion: 'failure' }] }));
     const result = await deliver('pull_request', pullEvent(facts, 'edited'));
@@ -458,13 +449,12 @@ describe('Gauntlet v0 across storage backends', () => {
   });
 
   async function connectionId(): Promise<string> {
-    if (app instanceof MultiplayerApp) return app.db.repositories[0]!.id;
+    
     return String((await ownerTestPool()!.query('SELECT id FROM repositories ORDER BY created_at, id LIMIT 1')).rows[0].id);
   }
 
   async function setProjectVisibility(visibility: 'PUBLIC' | 'PRIVATE') {
-    if (app instanceof MultiplayerApp) app.db.projects.find((item) => item.id === projectId)!.visibility = visibility;
-    else await ownerTestPool()!.query('UPDATE projects SET visibility = $1 WHERE id = $2', [visibility, projectId]);
+    await ownerTestPool()!.query('UPDATE projects SET visibility = $1 WHERE id = $2', [visibility, projectId]);
   }
 
   it('never shows GitHub readers a quest that is not published yet, even in the connected repository', async () => {

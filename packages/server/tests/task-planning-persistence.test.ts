@@ -1,26 +1,13 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { defaultAdapters, MultiplayerApp } from '../src/app.js';
+import { defaultAdapters } from '../src/app.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
 import type { ProjectRepositoryConnection, Task } from '../src/models.js';
 import type {
   TaskPlanningRequirements,
   TaskPlanningSourceEvidence,
 } from '../src/task-planning-requirements.js';
-import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
-import { loadDatabase, persistDatabase } from '../src/persist.js';
-import {
-  buildPublicationSnapshot,
-  requireCurrentPublicationSnapshot,
-} from '../src/task-publications.js';
-import {
-  createTaskPublicationReviewRequest,
-  hashTaskPublicationSnapshot,
-  planningPublicationFindings,
-} from '../src/task-publication-review.js';
+import { createTaskPublicationReviewRequest, planningPublicationFindings } from '../src/task-publication-review.js';
 import type { CorrectionReview } from '../src/task-publication-corrections.js';
 
 const pin = 'a'.repeat(40);
@@ -159,9 +146,7 @@ describe('persisted task planning requirements', () => {
       createdAt: 1,
       refreshedAt: 1,
     };
-    if (app instanceof MultiplayerApp) app.db.repositories.push(connection);
-    else
-      await ownerTestPool()!.query(
+    await ownerTestPool()!.query(
         'INSERT INTO repositories SELECT * FROM jsonb_populate_record(NULL::repositories,$1::jsonb)',
         [
           JSON.stringify(
@@ -242,10 +227,7 @@ describe('persisted task planning requirements', () => {
     const before = (await app.getTaskPlanningRequirements('owner', task.id)).task;
     const pending = save();
     await entered;
-    if (app instanceof MultiplayerApp)
-      app.db.repositories.find((row) => row.id === 'repo_fixture')!.installationId = 2;
-    else
-      await ownerTestPool()!.query(
+    await ownerTestPool()!.query(
         "UPDATE repositories SET installation_id=2 WHERE id='repo_fixture'",
       );
     release();
@@ -430,9 +412,7 @@ describe('persisted task planning requirements', () => {
       taskId: task.id,
       createdAt: 1,
     };
-    if (app instanceof MultiplayerApp) app.db.buildSlots.push(slot);
-    else
-      await ownerTestPool()!.query(
+    await ownerTestPool()!.query(
         'INSERT INTO build_slots(id,project_id,title,status,task_id,created_at) VALUES($1,$2,$3,$4,$5,1)',
         [slot.id, projectId, slot.title, slot.status, task.id],
       );
@@ -524,85 +504,7 @@ describe('persisted task planning requirements', () => {
       code: 'INVALID_STATE',
     });
   });
-  it.skipIf(process.env.TEST_PG === '1')(
-    'durable file failure exposes no saved metadata, and reload retains exact successful result',
-    async () => {
-      const memory = app as MultiplayerApp,
-        dir = await mkdtemp(path.join(tmpdir(), 'requirements-persist-')),
-        file = path.join(dir, 'fixture.json');
-      try {
-        registerTaskPublicationPersistence(memory, async () => {
-          throw new Error('save failed');
-        });
-        await expect(save()).rejects.toThrow('save failed');
-        expect(task.planningRequirements).toBeUndefined();
-        registerTaskPublicationPersistence(memory, async (db, commit) => {
-          await persistDatabase(db, file);
-          commit();
-        });
-        const saved = await save();
-        const reload = await loadDatabase(file);
-        expect(reload.tasks.find((row) => row.id === saved.id)).toEqual({
-          ...saved,
-          supersession: null,
-        });
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    },
-  );
-  it.skipIf(process.env.TEST_PG === '1')(
-    'reconstructs existing V1 and V2 hashes byte-for-byte without adding V3 fields',
-    async () => {
-      const memory = app as MultiplayerApp,
-        poll = await app.createProposal('owner', projectId, 'Legacy plan', 'Legacy body');
-      for (const version of [1, 2] as const) {
-        const input = {
-          proposalId: poll.id,
-          optionKey: 'yes',
-          taskIds: [task.id],
-          ...(version === 2
-            ? { waves: [{ id: 'wave-legacy', name: 'Legacy wave', taskIds: [task.id] }] }
-            : {}),
-        };
-        const snapshot = buildPublicationSnapshot(
-            projectId,
-            poll,
-            memory.db.proposalOptions,
-            [task],
-            input,
-            version,
-          ),
-          request = await createTaskPublicationReviewRequest('legacy-request', snapshot),
-          before = JSON.stringify(request);
-        const record = {
-          id: 'legacy',
-          projectId,
-          proposalId: poll.id,
-          optionKey: 'yes',
-          status: 'SUBMITTED' as const,
-          request,
-          review: {
-            requestId: request.requestId,
-            snapshotHash: request.snapshotHash,
-            scope: 'TEXTUAL_PREPUBLICATION_REVIEW' as const,
-            status: 'PENDING' as const,
-            reason: 'disabled' as const,
-          },
-          reviewAttempt: null,
-          createdBy: 'owner',
-          createdAt: 1,
-          publishedAt: null,
-        };
-        requireCurrentPublicationSnapshot(record, poll, memory.db.proposalOptions, [task]);
-        expect(await hashTaskPublicationSnapshot(snapshot)).toBe(request.snapshotHash);
-        expect(JSON.stringify(request)).toBe(before);
-        expect(request.snapshot.tasks[0]).not.toHaveProperty('planningRequirements');
-        expect(planningPublicationFindings(request)).toEqual([]);
-      }
-    },
-  );
-  it.skipIf(process.env.TEST_PG !== '1')(
+  it(
     'rejects a direct actor-bound metadata change without a revision and preserves the frozen row',
     async () => {
       const pool = ownerTestPool()!,
@@ -627,7 +529,7 @@ describe('persisted task planning requirements', () => {
     },
   );
   for (const operation of ['INSERT', 'UPDATE'] as const) {
-    it.skipIf(process.env.TEST_PG !== '1').each([
+    it.each([
       { label: 'missing version', version: undefined, allowed: false },
       { label: 'JSON null version', version: null, allowed: false },
       { label: 'string version 1', version: '1', allowed: false },
@@ -678,7 +580,7 @@ describe('persisted task planning requirements', () => {
       }
     });
   }
-  it.skipIf(process.env.TEST_PG !== '1')(
+  it(
     'applies 0041 over populated 0040 rows without changing old task fields or review request bytes',
     async () => {
       const pool = ownerTestPool()!,

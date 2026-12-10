@@ -1,11 +1,5 @@
-import * as domain from '@multiplayer/domain';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { persistDatabase, createFileBackedApp } from '../src/persist.js';
-import { registerTaskPublicationPersistence } from '../src/task-publication-file-persistence.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defaultAdapters, MultiplayerApp } from '../src/app.js';
+import { defaultAdapters } from '../src/app.js';
 import type { GitHubConnectionAdapter } from '../src/source-control.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
 
@@ -81,10 +75,7 @@ async function membership(
   userId: string,
   role: 'ORG_MEMBER' | 'ORG_ADMIN',
 ) {
-  if (app instanceof MultiplayerApp)
-    app.db.organizationMembers.push({ organizationId, userId, role });
-  else
-    await ownerTestPool()!.query(
+  await ownerTestPool()!.query(
       'INSERT INTO org_members(organization_id,user_id,role) VALUES($1,$2,$3)',
       [organizationId, userId, role],
     );
@@ -171,32 +162,11 @@ describe('organization member public-profile projection', () => {
       const view = await app.listOrganizationMembers(org.slug, viewer);
       expect(view.org.id).toBe(org.id);
       // File fixture historically lists the public organization's members; PostgreSQL retains is_org_member RLS.
-      expect(view.members).toHaveLength(app instanceof MultiplayerApp ? 3 : 0);
+      expect(view.members).toHaveLength(0);
       for (const row of view.members)
         expect((await app.getPublicProfile(row.username!)).username).toBe(row.username);
     }
   });
-  it.skipIf(process.env.TEST_PG === '1')(
-    'returns null for an unavailable file public profile without inventing a username',
-    async () => {
-      const { app, org } = await fixture();
-      const local = app as MultiplayerApp;
-      local.db.users = local.db.users.filter((user) => user.id !== 'member');
-      expect(
-        (await app.listOrganizationMembers(org.slug, 'owner')).members.find(
-          (row) => row.userId === 'member',
-        ),
-      ).toEqual({ userId: 'member', role: 'ORG_MEMBER', displayName: 'member', username: null });
-      await expect(app.getPublicProfile('verified_member')).rejects.toMatchObject({
-        code: 'NOT_FOUND',
-      });
-      expect(
-        (await app.listOrganizationMembers(org.slug, 'owner')).members.find(
-          (row) => row.userId === 'owner',
-        )?.username,
-      ).toBe('verified_owner');
-    },
-  );
 });
 
 describe('fixed organization repository-first creation', () => {
@@ -380,12 +350,7 @@ describe('fixed organization repository-first creation', () => {
     });
     const choices = await app.listGitHubRepositoryCandidates('member');
     fake.facts.mockImplementationOnce(async () => {
-      if (app instanceof MultiplayerApp)
-        app.db.organizationMembers = app.db.organizationMembers.filter(
-          (m) => !(m.organizationId === org.id && m.userId === 'member'),
-        );
-      else
-        await ownerTestPool()!.query(
+      await ownerTestPool()!.query(
           'DELETE FROM org_members WHERE organization_id=$1 AND user_id=$2',
           [org.id, 'member'],
         );
@@ -409,86 +374,6 @@ describe('fixed organization repository-first creation', () => {
     expect(retried.project.organizationId).toBe(org.id);
     expect((await app.listProjectMedia(retried.project.slug, 'member'))[0]?.id).toBe(media.id);
   });
-  it.skipIf(process.env.TEST_PG === '1')(
-    'rechecks affiliation after the awaited private quota lookup and preserves durable staging on denial',
-    async () => {
-      const { app, fake, org } = await fixture();
-      vi.spyOn(domain, 'getProjectPricingPhase').mockReturnValue('AFTER_BETA');
-      const local = app as MultiplayerApp;
-      const choice = await candidate(app, 'member');
-      fake.facts.mockResolvedValue({ repository: { ...repository, private: true }, license: null });
-      const dir = await mkdtemp(path.join(tmpdir(), 't069-affiliation-'));
-      try {
-        const file = path.join(dir, 'app.json');
-        registerTaskPublicationPersistence(local, (snapshot, commit) =>
-          persistDatabase(snapshot, file, commit),
-        );
-        const png = Uint8Array.from(
-          Buffer.from(
-            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
-            'base64',
-          ),
-        );
-        const media = await app.createStagedProjectMedia('member', {
-          uploadKey: 'affiliation-race-image',
-          bytes: png,
-          contentType: 'image/png',
-          altText: 'Synthetic local pixel',
-        });
-        const before = structuredClone(local.db);
-        const original = local.userEntitlements.bind(local);
-        vi.spyOn(local, 'userEntitlements').mockImplementationOnce(async (...args) => {
-          const entitlements = await original(...args);
-          local.db.organizationMembers = local.db.organizationMembers.filter(
-            (m) => !(m.organizationId === org.id && m.userId === 'member'),
-          );
-          await persistDatabase(local.db, file);
-          return entitlements;
-        });
-        const input = {
-          project: {
-            ...projectFields,
-            organizationId: org.id,
-            visibility: 'PRIVATE' as const,
-            kind: 'PRIVATE_COMMERCIAL' as const,
-          },
-          repositoryCandidateId: choice.id,
-          orderedMediaIds: [media.id],
-        };
-        await expect(app.createProjectWithRepository('member', input)).rejects.toMatchObject({
-          code: 'FORBIDDEN',
-        });
-        const restored = await createFileBackedApp(file);
-        restored.adapters.githubConnection = fake.adapter;
-        for (const target of [local, restored]) {
-          for (const key of [
-            'projects',
-            'repositories',
-            'projectMedia',
-            'githubRepositoryCandidates',
-            'channels',
-            'grants',
-            'creditAccounts',
-          ] as const)
-            expect(target.db[key]).toEqual(before[key]);
-          expect((await target.listStagedProjectMedia('member'))[0]?.id).toBe(media.id);
-          expect(
-            target.db.organizationMembers.some(
-              (m) => m.organizationId === org.id && m.userId === 'member',
-            ),
-          ).toBe(false);
-        }
-        await membership(restored, org.id, 'member', 'ORG_MEMBER');
-        const retried = await restored.createProjectWithRepository('member', input);
-        expect(retried.project.organizationId).toBe(org.id);
-        expect((await restored.listProjectMedia(retried.project.slug, 'member'))[0]?.id).toBe(
-          media.id,
-        );
-      } finally {
-        await rm(dir, { recursive: true, force: true });
-      }
-    },
-  );
 });
 
 describe('beta repository-first capacity', () => {
@@ -568,10 +453,7 @@ describe('beta repository-first capacity', () => {
     };
     const choices = await app.listGitHubRepositoryCandidates('member');
     const setPhase = async (phase: 'BETA' | 'AFTER_BETA') => {
-      if (app instanceof MultiplayerApp)
-        vi.spyOn(domain, 'getProjectPricingPhase').mockReturnValue(phase);
-      else
-        await ownerTestPool()!.query(
+      await ownerTestPool()!.query(
           `CREATE OR REPLACE FUNCTION public.project_pricing_phase() RETURNS text LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$ SELECT '${phase}'::text $$`,
         );
     };

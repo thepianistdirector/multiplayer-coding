@@ -1,9 +1,7 @@
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp } from '../src/app.js';
 import { PgApp } from '../src/pg/app.js';
-import { listProjectTaskPage as fileTaskPage } from '../src/task-list-page.js';
 import { listProjectTaskPage as pgTaskPage } from '../src/pg/task-list-page.js';
 import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
@@ -45,15 +43,8 @@ describe('ordinary published task plan listing', () => {
     const fake = await plan(app, project.id, 'Synthetic inconsistent published marker', 'reviewed');
     await plan(app, other.id, 'Other project', 'published');
     const expected = [a.publication.id, b.publication.id, old.publication.id].sort((a, b) => Buffer.compare(Buffer.from(b), Buffer.from(a)));
-    if (app instanceof MultiplayerApp) {
-      for (const item of app.db.taskPublications) if (expected.includes(item.id)) item.publishedAt = 1000;
-      const row = app.db.taskPublications.find((item) => item.id === fake.publication.id)!;
-      row.status = 'PUBLISHED'; row.publishedAt = 1001;
-      if (row.review.status !== 'PASSED') throw new Error('Expected fixture pass'); row.review = { ...row.review, evidence: { ...row.review.evidence, kind: 'fixture' } as typeof row.review.evidence };
-    } else {
-      await ownerTestPool()!.query('UPDATE task_publications SET published_at = 1000 WHERE id = ANY($1::text[])', [expected]);
+    await ownerTestPool()!.query('UPDATE task_publications SET published_at = 1000 WHERE id = ANY($1::text[])', [expected]);
       await ownerTestPool()!.query("UPDATE task_publications SET status = 'PUBLISHED', published_at = 1001, review = jsonb_set(review, '{evidence,kind}', '\"fixture\"'::jsonb) WHERE id = $1", [fake.publication.id]);
-    }
     const first = await app.listPublishedTaskPlans(project.slug, null, { limit: 2 });
     expect(first.plans.map((item) => item.id)).toEqual(expected.slice(0, 2));
     expect(first.nextCursor).not.toBeNull();
@@ -70,9 +61,7 @@ describe('ordinary published task plan listing', () => {
     const foreign = await app.listPublishedTaskPlans(other.slug, null, { cursor: first.nextCursor!, limit: 2 });
     expect(foreign.reset).toBe(true); expect(foreign.plans).toHaveLength(1);
     expect((await app.listPublishedTaskPlans(project.slug, null, { limit: 1 })).plans).toHaveLength(1);
-    const page = app instanceof MultiplayerApp
-      ? await fileTaskPage(app, project.slug, null, { pageSize: 100 })
-      : await pgTaskPage({ pool: (app as PgApp).pool, servicePool: (app as PgApp).servicePool, adapters: app.adapters }, project.slug, null, { pageSize: 100 });
+    const page = await pgTaskPage({ pool: (app as PgApp).pool, servicePool: (app as PgApp).servicePool, adapters: app.adapters }, project.slug, null, { pageSize: 100 });
     expect(page.tasks.find((task) => task.id === a.task.id)?.publication?.wave).toEqual((await app.getScopedTaskView(project.slug, a.task.id, null)).task.publication?.wave);
     expect(page.tasks.find((task) => task.id === a.task.id)?.publication?.wave?.name).toBe('Foundation wave');
     expect(page.tasks.find((task) => task.id === old.task.id)?.publication?.wave).toBeNull();

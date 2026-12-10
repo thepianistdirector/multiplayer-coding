@@ -1,15 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as domain from '@multiplayer/domain';
 import { createTestApp, ownerTestPool, resetTestApp, type TestApp } from './helpers/test-app.js';
 import { withActor, withService } from '../src/pg/client.js';
 import { PgApp } from '../src/pg/app.js';
 
 async function phase(value: 'BETA' | 'AFTER_BETA') {
-  if (process.env.TEST_PG === '1') {
-    await ownerTestPool()!.query(
+  await ownerTestPool()!.query(
       `CREATE OR REPLACE FUNCTION public.project_pricing_phase() RETURNS text LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$ SELECT '${value}'::text $$`,
     );
-  } else vi.spyOn(domain, 'getProjectPricingPhase').mockReturnValue(value);
 }
 const input = (slug: string, visibility: 'PUBLIC' | 'PRIVATE' | 'UNLISTED' = 'PRIVATE') => ({
   name: slug,
@@ -67,7 +64,7 @@ describe('deployment-owned project phase', () => {
     ).toMatchObject({ betaFree: false });
     expect((await app.searchProjects('phase-owner')).length).toBe(6);
   });
-  it.skipIf(process.env.TEST_PG !== '1')(
+  it(
     'keeps phase owned by the operator and ignores caller GUCs',
     async () => {
       app = await createTestApp();

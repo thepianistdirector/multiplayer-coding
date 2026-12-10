@@ -1,5 +1,4 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { MultiplayerApp } from '../src/app.js';
 import type { Project } from '../src/models.js';
 import type { ProjectRoadmap } from '../src/project-roadmap.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
@@ -77,8 +76,7 @@ describe('project roadmap', () => {
   it('reads a stored roadmap the parser refuses as none, keeping its token so it can be replaced', async () => {
     const saved = await app.updateProjectRoadmap('owner', project.slug, { expectedUpdatedAt: null, roadmap });
     const broken = { vision: 'Only a vision' };
-    if (app instanceof MultiplayerApp) app.db.projectRoadmaps.find((row) => row.projectId === project.id)!.roadmap = broken as never;
-    else await ownerTestPool()!.query('UPDATE project_roadmaps SET roadmap=$2::jsonb WHERE project_id=$1', [project.id, JSON.stringify(broken)]);
+    await ownerTestPool()!.query('UPDATE project_roadmaps SET roadmap=$2::jsonb WHERE project_id=$1', [project.id, JSON.stringify(broken)]);
     expect(await app.getProjectRoadmap(project.slug, 'owner')).toEqual({ roadmap: null, updatedAt: saved.updatedAt });
     expect((await app.updateProjectRoadmap('owner', project.slug, { expectedUpdatedAt: saved.updatedAt, roadmap })).roadmap).toEqual(roadmap);
   });

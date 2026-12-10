@@ -1,11 +1,8 @@
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
-import { mkdtemp, rm, readFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { defaultAdapters, MultiplayerApp } from '../src/app.js';
-import { loadDatabase, persistDatabase } from '../src/persist.js';
+import { defaultAdapters } from '../src/app.js';
 import type { Task, TaskModelRequirement } from '../src/models.js';
 import type { TaskPublication } from '../src/task-publication-types.js';
 import { parseSupersedeLegacyTaskInput, type SupersedeLegacyTaskInput } from '../src/task-supersession.js';
@@ -24,20 +21,17 @@ describe('ordinary legacy task supersession', () => {
   let plan: TaskPublication;
   let input: SupersedeLegacyTaskInput;
   async function legacy(task: Task) {
-    if (app instanceof MultiplayerApp) Object.assign(app.db.taskPublicationEntries.find(row => row.taskId === task.id)!, { state: 'LEGACY_UNREVIEWED', publicationId: null });
-    else await ownerTestPool()!.query("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED', publication_id=NULL, proposal_id=NULL WHERE task_id=$1", [task.id]);
+    await ownerTestPool()!.query("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED', publication_id=NULL, proposal_id=NULL WHERE task_id=$1", [task.id]);
   }
   async function stored() { return (await app.getScopedTask(slug, old.id, 'owner')).task; }
   async function planChange(changes: Partial<Pick<TaskPublication, 'status' | 'publishedAt' | 'review'>>) {
-    if (app instanceof MultiplayerApp) Object.assign(app.db.taskPublications.find(row => row.id === plan.id)!, changes);
-    else for (const [key, value] of Object.entries(changes)) {
+    for (const [key, value] of Object.entries(changes)) {
       const columns: Record<string,string> = { status: 'status', publishedAt: 'published_at', review: 'review' };
       await ownerTestPool()!.query(`UPDATE task_publications SET ${columns[key]}=$2${key === 'review' ? '::jsonb' : ''} WHERE id=$1`, [plan.id, key === 'review' ? JSON.stringify(value) : value]);
     }
   }
   async function setStatus(status: Task['status']) {
-    if (app instanceof MultiplayerApp) app.db.tasks.find(row => row.id === old.id)!.status = status;
-    else await ownerTestPool()!.query('UPDATE tasks SET status=$2 WHERE id=$1', [old.id, status]);
+    await ownerTestPool()!.query('UPDATE tasks SET status=$2 WHERE id=$1', [old.id, status]);
   }
   beforeEach(async () => {
     const adapters = defaultAdapters();
@@ -49,8 +43,7 @@ describe('ordinary legacy task supersession', () => {
     projectId = project.id;
     await app.joinCommunity('member', projectId);
     await app.joinCommunity('maintainer', projectId);
-    if (app instanceof MultiplayerApp) app.db.projectMembers.find(row => row.userId === 'maintainer')!.role = 'MAINTAINER';
-    else await ownerTestPool()!.query("UPDATE project_members SET role='MAINTAINER' WHERE project_id=$1 AND user_id='maintainer'", [projectId]);
+    await ownerTestPool()!.query("UPDATE project_members SET role='MAINTAINER' WHERE project_id=$1 AND user_id='maintainer'", [projectId]);
     old = await app.createTask('owner', projectId, fields);
     await legacy(old);
     await app.setTaskModelRequirement('owner', old.id, requirement);
@@ -93,10 +86,7 @@ describe('ordinary legacy task supersession', () => {
     expect(brief.markdown).toContain(input.reason);
     expect(brief.markdown).toContain(`/p/${slug}/proposals/${plan.proposalId}`);
     expect(await app.getTaskPublication(slug, plan.id, null)).toEqual(plan);
-    if (app instanceof MultiplayerApp) {
-      const dir = await mkdtemp(path.join(tmpdir(), 'supersession-'));
-      try { const file = path.join(dir, 'app.json'); await persistDatabase(app.db, file); const reloaded = new MultiplayerApp(await loadDatabase(file), app.adapters); expect((await reloaded.getScopedTask(slug, old.id, null)).task).toEqual(result); } finally { await rm(dir, { recursive: true, force: true }); }
-    }
+    
   });
 
   it('refuses ordinary claims and later instruction or model changes without rewriting history', async () => {
@@ -129,8 +119,7 @@ describe('ordinary legacy task supersession', () => {
   it('rejects ordinary member authority and all nonlegacy or currently active originals', async () => {
     await expect(app.supersedeLegacyTask('member', slug, input)).rejects.toMatchObject({ code: 'FORBIDDEN' });
     for (const state of ['DRAFT','SUBMITTED','PUBLISHED'] as const) {
-      if (app instanceof MultiplayerApp) Object.assign(app.db.taskPublicationEntries.find(row => row.taskId === old.id)!, { state, publicationId: state === 'DRAFT' ? null : plan.id });
-      else await ownerTestPool()!.query('UPDATE task_publication_entries SET state=$2, publication_id=$3, proposal_id=$4 WHERE task_id=$1', [old.id, state, state === 'DRAFT' ? null : plan.id, state === 'DRAFT' ? null : plan.proposalId]);
+      await ownerTestPool()!.query('UPDATE task_publication_entries SET state=$2, publication_id=$3, proposal_id=$4 WHERE task_id=$1', [old.id, state, state === 'DRAFT' ? null : plan.id, state === 'DRAFT' ? null : plan.proposalId]);
       await expect(app.supersedeLegacyTask('owner', slug, input)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     }
     await legacy(old);
@@ -155,8 +144,7 @@ describe('ordinary legacy task supersession', () => {
       await expect(app.supersedeLegacyTask('owner', slug, input)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     }
     await planChange({ review: plan.review });
-    if (app instanceof MultiplayerApp) app.db.proposals.find(row => row.id === plan.proposalId)!.approvedOptionKey = null;
-    else await ownerTestPool()!.query('UPDATE proposals SET approved_option_key=NULL WHERE id=$1', [plan.proposalId]);
+    await ownerTestPool()!.query('UPDATE proposals SET approved_option_key=NULL WHERE id=$1', [plan.proposalId]);
     await expect(app.supersedeLegacyTask('owner', slug, input)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     const other = await app.createSeedProject('owner', { name: 'Other public fixture', slug: 'other-public-fixture', tagline: '', descriptionMarkdown: '', kind: 'OPEN_SOURCE', visibility: 'PUBLIC' });
     const otherTask = await app.createTask('owner', other.id, fields); await legacy(otherTask);
@@ -166,26 +154,19 @@ describe('ordinary legacy task supersession', () => {
 
   it('rejects any saved slot or manifest history without running or modifying it', async () => {
     // Explicit inert storage fixtures; no execution/runner/slot API is invoked.
-    if (app instanceof MultiplayerApp) app.db.buildSlots.push({ id: 'historical-slot', projectId, title: 'Completed fixture', taskId: old.id, status: 'COMPLETED', createdAt: 1 });
-    else await ownerTestPool()!.query("INSERT INTO build_slots(id,project_id,title,task_id,status,created_at) VALUES('historical-slot',$1,'Completed fixture',$2,'COMPLETED',1)", [projectId, old.id]);
+    await ownerTestPool()!.query("INSERT INTO build_slots(id,project_id,title,task_id,status,created_at) VALUES('historical-slot',$1,'Completed fixture',$2,'COMPLETED',1)", [projectId, old.id]);
     await expect(app.supersedeLegacyTask('owner', slug, input)).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    if (app instanceof MultiplayerApp) { app.db.buildSlots = []; app.db.manifests.push({ id: 'historical-manifest', digest: 'fixture', manifest: { taskId: old.id } as never }); }
-    else { await ownerTestPool()!.query("DELETE FROM build_slots WHERE id='historical-slot'"); await ownerTestPool()!.query("INSERT INTO manifests(id,digest,manifest) VALUES('historical-manifest','fixture',$1::jsonb)", [JSON.stringify({ taskId: old.id })]); }
+    await ownerTestPool()!.query("DELETE FROM build_slots WHERE id='historical-slot'"); await ownerTestPool()!.query("INSERT INTO manifests(id,digest,manifest) VALUES('historical-manifest','fixture',$1::jsonb)", [JSON.stringify({ taskId: old.id })]);
     await expect(app.supersedeLegacyTask('owner', slug, input)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     expect((await stored()).supersession ?? null).toBeNull();
   });
 
   it('rejects historical pledges and runs through inert stored fixtures', async () => {
     // No runner, pledge acceptance, lease or execution entry point is exercised.
-    if (app instanceof MultiplayerApp) {
-      app.db.pledges.push({ id: 'old-pledge', taskId: old.id, status: 'COMPLETED' } as never);
-    } else {
-      await ownerTestPool()!.query("INSERT INTO runners(id,ownership,owner_user_id,name,status,public_key,created_at) VALUES('history-runner','PERSONAL','owner','Inert fixture','REVOKED','fixture',1)");
+    await ownerTestPool()!.query("INSERT INTO runners(id,ownership,owner_user_id,name,status,public_key,created_at) VALUES('history-runner','PERSONAL','owner','Inert fixture','REVOKED','fixture',1)");
       await ownerTestPool()!.query("INSERT INTO pledges(id,project_id,task_id,task_revision_hash,runner_id,contributor_id,adapter,capability_label,max_duration_ms,max_attempts,network_policy,status,signature,expires_at,created_at) VALUES('old-pledge',$1,$2,$3,'history-runner','owner','simulated','Inert fixture',1,1,'none','COMPLETED','fixture',1,1)", [projectId, old.id, old.revisionHash]);
-    }
     await expect(app.supersedeLegacyTask('owner', slug, input)).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    if (app instanceof MultiplayerApp) app.db.runs.push({ id: 'old-run', taskId: old.id, status: 'COMPLETED' } as never);
-    else await ownerTestPool()!.query("INSERT INTO runs(id,project_id,task_id,pledge_id,runner_id,status,created_at) VALUES('old-run',$1,$2,'old-pledge','history-runner','COMPLETED',1)", [projectId, old.id]);
+    await ownerTestPool()!.query("INSERT INTO runs(id,project_id,task_id,pledge_id,runner_id,status,created_at) VALUES('old-run',$1,$2,'old-pledge','history-runner','COMPLETED',1)", [projectId, old.id]);
     await expect(app.supersedeLegacyTask('owner', slug, input)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     expect((await stored()).supersession ?? null).toBeNull();
   });
@@ -205,24 +186,7 @@ describe('ordinary legacy task supersession', () => {
     }
   });
 
-  it.skipIf(process.env.TEST_PG === '1')('rechecks the file task after an awaited capability read without partial mutation', async () => {
-    if (!(app instanceof MultiplayerApp)) throw new Error('File fixture required');
-    const original = app.capabilitiesFor.bind(app);
-    let release!: () => void; let reached!: () => void;
-    const gate = new Promise<void>(resolve => { release = resolve; });
-    const started = new Promise<void>(resolve => { reached = resolve; });
-    let first = true;
-    app.capabilitiesFor = async (...args: Parameters<typeof original>) => { const caps = await original(...args); if (first) { first = false; reached(); await gate; } return caps; };
-    const pending = app.supersedeLegacyTask('owner', slug, input);
-    await started;
-    await app.setTaskModelRequirement('owner', old.id, { ...requirement, note: 'Saved while closure awaited' }, requirement);
-    const newer = structuredClone(await stored());
-    release();
-    await expect(pending).rejects.toMatchObject({ code: 'CONFLICT' });
-    expect(await stored()).toEqual(newer);
-  });
-
-  it.skipIf(process.env.TEST_PG !== '1')('rolls back status and annotation on a final database write failure', async () => {
+  it('rolls back status and annotation on a final database write failure', async () => {
     const pool = ownerTestPool()!;
     await pool.query("CREATE FUNCTION supersession_fixture_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Ordinary supersession rollback fixture'; END $$");
     await pool.query('CREATE TRIGGER supersession_fixture_failure AFTER UPDATE ON tasks FOR EACH ROW EXECUTE FUNCTION supersession_fixture_failure()');
@@ -230,7 +194,7 @@ describe('ordinary legacy task supersession', () => {
     finally { await pool.query('DROP TRIGGER supersession_fixture_failure ON tasks'); await pool.query('DROP FUNCTION supersession_fixture_failure()'); }
   });
 
-  it.skipIf(process.env.TEST_PG !== '1')('adds nullable metadata to existing rows without changing legacy tasks or revisions', async () => {
+  it('adds nullable metadata to existing rows without changing legacy tasks or revisions', async () => {
     const client = await ownerTestPool()!.connect();
     try {
       await client.query('BEGIN');

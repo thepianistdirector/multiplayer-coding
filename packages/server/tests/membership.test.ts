@@ -1,7 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { INVITE_TTL_MS, JOIN_LINK_TTL_MS, REAUTH_WINDOW_MS } from '../src/auth/constants.js';
-import { MultiplayerApp } from '../src/app.js';
 import { hashToken } from '../src/auth/tokens.js';
 import { createTestApp, ownerTestPool } from './helpers/test-app.js';
 
@@ -54,11 +52,7 @@ describe('membership', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
     const expiring = await app.inviteToProject(owner.id, project.id, member.email);
-    if (process.env.TEST_PG === '1') {
-      await ownerTestPool()!.query('UPDATE invites SET expires_at = 0 WHERE id = $1', [expiring.id]);
-    } else {
-      vi.setSystemTime(new Date(Date.now() + INVITE_TTL_MS + 1));
-    }
+    await ownerTestPool()!.query('UPDATE invites SET expires_at = 0 WHERE id = $1', [expiring.id]);
     await expect(app.acceptInvite(member.id, expiring.token)).rejects.toMatchObject(generic);
     vi.useRealTimers();
 
@@ -110,13 +104,9 @@ describe('membership', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
     const expiring = await app.createProjectJoinLink(owner.id, unlisted.id);
-    if (process.env.TEST_PG === '1') {
-      await ownerTestPool()!.query('UPDATE project_join_links SET expires_at = 0 WHERE id = $1', [
+    await ownerTestPool()!.query('UPDATE project_join_links SET expires_at = 0 WHERE id = $1', [
         expiring.id,
       ]);
-    } else {
-      vi.setSystemTime(new Date(Date.now() + JOIN_LINK_TTL_MS + 1));
-    }
     await expect(app.joinProjectByLink(outsider.id, expiring.token)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
@@ -200,14 +190,10 @@ describe('membership', () => {
       app.setMemberRole(ownerSession.token, project.id, member.id, 'OWNER'),
     ).rejects.toMatchObject({ code: 'INVALID_STATE' });
 
-    if (process.env.TEST_PG === '1') {
-      await ownerTestPool()!.query(
+    await ownerTestPool()!.query(
         'UPDATE sessions SET reauthenticated_at = 0 WHERE user_id = $1',
         [owner.id],
       );
-    } else {
-      vi.setSystemTime(origin + REAUTH_WINDOW_MS + 1);
-    }
     await expect(
       app.removeMember(ownerSession.token, project.id, member.id),
     ).rejects.toMatchObject({ code: 'REAUTH_REQUIRED' });
@@ -403,11 +389,7 @@ describe('membership', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
     const expired = await app.inviteToProject(owner.id, unlisted.id, member.email);
-    if (process.env.TEST_PG === '1') {
-      await ownerTestPool()!.query('UPDATE invites SET expires_at = 0 WHERE id = $1', [expired.id]);
-    } else {
-      vi.setSystemTime(new Date(Date.now() + INVITE_TTL_MS + 1));
-    }
+    await ownerTestPool()!.query('UPDATE invites SET expires_at = 0 WHERE id = $1', [expired.id]);
     await expect(app.joinCommunity(member.id, unlisted.id)).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
@@ -483,16 +465,10 @@ describe('membership', () => {
       const link = await app.createProjectJoinLink(owner.id, project.id);
       const invite = await app.inviteToProject(owner.id, project.id, outsider.email);
       const pending = await app.requestToJoin(member.id, project.id);
-      if (process.env.TEST_PG === '1') {
-        await ownerTestPool()!.query('UPDATE projects SET status = $1 WHERE id = $2', [
+      await ownerTestPool()!.query('UPDATE projects SET status = $1 WHERE id = $2', [
           status,
           project.id,
         ]);
-      } else {
-        const stored = (app as MultiplayerApp).db.projects.find((row) => row.id === project.id);
-        if (!stored) throw new Error('project missing');
-        stored.status = status;
-      }
       await expect(app.joinCommunity(outsider.id, project.id)).rejects.toMatchObject({
         code: 'NOT_FOUND',
         message: 'Not found',
@@ -538,22 +514,13 @@ describe('membership', () => {
     expect(
       (await app.inbox(member.id)).filter((notice) => notice.title === 'Builder access granted'),
     ).toHaveLength(2);
-    if (process.env.TEST_PG === '1') {
+    {
       const rows = await ownerTestPool()!.query<{ status: string; version: number }>(
         `SELECT status,version FROM builder_access_requests
           WHERE project_id=$1 AND user_id=$2 ORDER BY id`,
         [project.id, member.id],
       );
       expect(rows.rows).toEqual([
-        { status: 'APPROVED', version: 2 },
-        { status: 'APPROVED', version: 2 },
-      ]);
-    } else {
-      expect(
-        (app as MultiplayerApp).db.builderAccessRequests.filter(
-          (request) => request.projectId === project.id && request.userId === member.id,
-        ),
-      ).toMatchObject([
         { status: 'APPROVED', version: 2 },
         { status: 'APPROVED', version: 2 },
       ]);
