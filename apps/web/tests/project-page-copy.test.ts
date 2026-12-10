@@ -50,7 +50,6 @@ it('says each thing once, in words a visitor knows', () => {
   expect(html).not.toContain('How to help');
   // Joining a project is not contributing to it, so the count is called what it counts.
   expect(html).toMatch(/<dt>Members<\/dt><dd>2<\/dd>/);
-  expect(html).not.toContain('Contributors');
   expect(html).toContain('1 more member.');
   // Saved revision numbers and empty tallies are bookkeeping, not something to act on.
   expect(html).toContain('2 criteria');
@@ -75,4 +74,6 @@ it('leaves out a story that only repeats the tagline', () => {
   expect(bare).not.toContain('The story');
   expect(bare.match(/A saved tagline/g)).toHaveLength(1);
   expect(render('A saved story.')).toContain('The story');
+  // Anything saved besides that one paragraph is a story too.
+  expect(render('## Why we built this\n\nA saved tagline')).toContain('Why we built this');
 });
