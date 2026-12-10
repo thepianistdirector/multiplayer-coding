@@ -11,8 +11,8 @@ export function IssuePicker({ base, repository, issues, problem }: {
   problem: string | null;
 }) {
   return (
-    <section aria-labelledby="pick-issue" className="mt-6 grid gap-4">
-      <h2 id="pick-issue" className="td-h2">Pick an issue from {repository}</h2>
+    <section aria-labelledby="pick-issue" className="mt-6 grid max-w-3xl gap-4">
+      <div className="td-group-head"><h2 id="pick-issue">Pick an issue from {repository}</h2></div>
       {problem ? <p role="alert" className="td-notice" data-tone="danger">{problem}</p> : null}
       <form action={base} method="get" className="flex flex-wrap items-end gap-3">
         <div className="grid min-w-0 flex-1 gap-2">
@@ -33,7 +33,8 @@ export function IssuePicker({ base, repository, issues, problem }: {
           ))}
         </ul>
       ) : null}
-      {issues?.length === 0 ? <p className="td-more !mt-0">No open issues in {repository}.</p> : null}
+      {/* Only the latest page is read, and pull requests share it, so an empty list does not mean there are none. */}
+      {issues?.length === 0 ? <p className="td-more !mt-0">No recent open issues to list. Enter a number or link above.</p> : null}
       <p><Link href={base} className="td-btn td-btn-ghost">Write it myself</Link></p>
     </section>
   );

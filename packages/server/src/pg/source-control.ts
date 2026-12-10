@@ -793,6 +793,6 @@ export async function getRepositoryIssue(ctx: PgContext, actorId: string, projec
   if (!Number.isSafeInteger(number) || number <= 0) throw new DomainError('INVALID_INPUT', 'An issue number is a positive whole number');
   const { appClient, repository } = await issueSource(ctx, actorId, projectSlug);
   const issue = await askGitHub(() => appClient.getPublicIssue(...repository, number));
-  if (!issue) throw new DomainError('NOT_FOUND', `#${number} is not an issue of this repository`);
+  if (!issue) throw new DomainError('NOT_FOUND', `#${number} is not an open issue of this repository`);
   return repositoryIssue(issue);
 }

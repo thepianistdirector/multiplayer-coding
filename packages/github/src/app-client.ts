@@ -614,14 +614,21 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
   }
 
   /**
-   * A token for one repository, and only while that id is still the public repository at this name:
-   * a name can change hands, and a repository can be made private after it was connected.
+   * Reads from a connected repository, with a token for its id only, while it is still public and still
+   * has the connected name (GitHub redirects a renamed repository, and a name can change hands).
+   * Checked before the read, so a repository known to be private is never asked for content, and
+   * again after it, so one made private in between hands nothing on.
    */
-  async function publicRepository(installationId: number, repositoryId: number, owner: string, repositoryName: string) {
+  async function readPublicRepository(installationId: number, repositoryId: number, owner: string, repositoryName: string, path: string) {
     const base = `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}`;
     const { token } = await client.createInstallationToken(installationId, [repositoryId]);
-    const found = repository((await send({ method: 'GET', url: base, token })).body);
-    return found.id === repositoryId && !found.private ? { base, token } : null;
+    const stillPublic = async () => {
+      const found = repository((await send({ method: 'GET', url: base, token })).body);
+      return found.id === repositoryId && !found.private && found.fullName.toLowerCase() === `${owner}/${repositoryName}`.toLowerCase();
+    };
+    if (!(await stillPublic())) return null;
+    const response = await send({ method: 'GET', url: `${base}${path}`, token });
+    return (await stillPublic()) ? response : null;
   }
 
   const client: GitHubAppClient = {
@@ -698,19 +705,17 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
     },
 
     async listPublicIssues(installationId, repositoryId, owner, repositoryName) {
-      const source = await publicRepository(installationId, repositoryId, owner, repositoryName);
-      if (!source) return null;
       // One page: this fills a picker, and an older issue can be named by its number.
-      const response = await send({ method: 'GET', url: `${source.base}/issues?state=open&sort=updated&per_page=100`, token: source.token });
-      return array(response.body, 'issues').map(issue).filter((value): value is GitHubIssue => value !== null);
+      const response = await readPublicRepository(installationId, repositoryId, owner, repositoryName, '/issues?state=open&sort=updated&per_page=100');
+      return response ? array(response.body, 'issues').map(issue).filter((value): value is GitHubIssue => value !== null) : null;
     },
 
     async getPublicIssue(installationId, repositoryId, owner, repositoryName, number) {
       positiveInteger(number, 'GitHub issue number');
-      const source = await publicRepository(installationId, repositoryId, owner, repositoryName);
-      if (!source) return null;
       try {
-        return issue((await send({ method: 'GET', url: `${source.base}/issues/${number}`, token: source.token })).body);
+        const response = await readPublicRepository(installationId, repositoryId, owner, repositoryName, `/issues/${number}`);
+        const found = response ? issue(response.body) : null;
+        return found?.state === 'open' ? found : null;
       } catch (error) {
         // 410 is an issue GitHub deleted.
         if (error instanceof GitHubApiError && (error.status === 404 || error.status === 410)) return null;
