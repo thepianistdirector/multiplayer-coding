@@ -31,7 +31,7 @@ AS $$
         WHERE i.provider = 'github' AND i.provider_user_id = p_author_provider_user_id
           AND (i.user_id = p.owner_user_id
             OR EXISTS (SELECT 1 FROM public.project_members m
-                        WHERE m.project_id = p.id AND m.user_id = i.user_id AND m.role IN ('OWNER', 'ADMIN', 'MAINTAINER'))
+                        WHERE m.project_id = p.id AND m.user_id = i.user_id AND m.role IN ('OWNER', 'ADMIN', 'MAINTAINER', 'REVIEWER'))
             OR EXISTS (SELECT 1 FROM public.org_members o
                         WHERE o.organization_id = p.organization_id AND o.user_id = i.user_id AND o.role IN ('ORG_OWNER', 'ORG_ADMIN'))))
    ORDER BY p.id

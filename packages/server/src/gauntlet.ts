@@ -52,7 +52,7 @@ export interface GauntletPullRecord {
   connectionId: string;
   /** The quest this pull request is judged against, when it resolved inside this repository's project. */
   taskId: string | null;
-  /** Every quest id the pull request named, for display when it did not resolve. */
+  /** The quest ids the pull request names, for display when they did not resolve. Kept when an edit removes them all. */
   linkedTaskIds: string[];
   title: string;
   htmlUrl: string;
@@ -594,7 +594,7 @@ export async function evaluateGauntletPull(
     projectId: owner.projectId,
     connectionId: owner.id,
     taskId: quest?.taskId ?? null,
-    linkedTaskIds,
+    linkedTaskIds: link.kind === 'none' ? record.linkedTaskIds : linkedTaskIds,
     title: facts.title.slice(0, 300),
     htmlUrl: facts.htmlUrl,
     pullState: facts.state,
@@ -749,6 +749,13 @@ async function publishGauntletCheck(
 }
 
 /** Runs the Gauntlet for the pull requests a verified, first-time webhook delivery names. */
+/** A pull request picked up only because a project required a quest, once it no longer does. */
+async function noLongerAsked(store: GauntletStore, record: GauntletPullRecord, link: GateWebhookTrigger['link']): Promise<boolean> {
+  if (record.status === null || record.linkedTaskIds.length > 0) return false;
+  if (link && parseQuestLink({ branch: link.headRef, body: link.body }).kind !== 'none') return false;
+  return (await store.questRequiredBy([record.projectId], record.authorProviderUserId ?? '')) === null;
+}
+
 export async function handleGauntletTrigger(
   store: GauntletStore,
   gate: PullRequestGatePort,
@@ -776,6 +783,8 @@ export async function handleGauntletTrigger(
         if (!asking) continue;
         home = asking;
       }
+    } else if (!trigger.closed && !trigger.rerun && (await noLongerAsked(store, existing, trigger.link))) {
+      continue;
     }
     const at = now();
     await store.requestPull(existing ?? stubRecord(home, number, trigger.headSha!, at), at, trigger.rerun);

@@ -1372,7 +1372,20 @@ export const questRecords = pgTable(
   ],
 );
 
+/** Migration 0081. No row means the project does not require a quest. */
+export const gauntletProjectRules = pgTable('gauntlet_project_rules', {
+  projectId: text('project_id')
+    .primaryKey()
+    .references(() => projects.id, { onDelete: 'cascade' }),
+  requireQuest: boolean('require_quest').notNull(),
+  updatedBy: text('updated_by')
+    .notNull()
+    .references(() => users.id),
+  updatedAt: epochMs('updated_at').notNull(),
+});
+
 export const schema = {
+  gauntletProjectRules,
   projectNeeds,
   questRecords,
   questGauntletSettings,
@@ -1458,6 +1471,7 @@ export const TENANT_TABLES = [
   'project_media',
   'project_needs',
   'quest_gauntlet_settings',
+  'gauntlet_project_rules',
   'gauntlet_pulls',
   'project_progress_baselines',
   'project_roadmaps',

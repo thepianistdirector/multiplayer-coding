@@ -37,8 +37,8 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
   const canEditStory = isPublic && Boolean(capabilities?.has('project.configure'));
   const canEditDetails = viewerId ? await app.canEditProjectIdentity(viewerId, project.slug) : false;
   const callbackStatus = (await searchParams).github;
-  // The rule only bites on a public project with a connected repository.
-  const questRule = connection && isPublic ? await loadOrNotFound(() => app.getQuestRule(projectSlug, viewerId)) : null;
+  // The rule only bites on a published public project with a connected repository.
+  const questRule = connection && isPublic && project.status !== 'DRAFT' ? await loadOrNotFound(() => app.getQuestRule(projectSlug, viewerId)) : null;
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   // Readiness comes from saved task status only; no repository or license fact is read here.
   const readiness = taskReadiness(tasks);

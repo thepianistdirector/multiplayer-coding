@@ -164,7 +164,7 @@ export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheck
       providerRepositoryId,
       pullNumbers: [number],
       headSha: sha(obj(pull?.head)?.sha),
-      closed: action === 'closed',
+      closed: action === 'closed' || pull?.state === 'closed',
       link:
         typeof headRef === 'string'
           ? { headRef, body: typeof pull?.body === 'string' ? pull.body : '', authorProviderUserId: Number.isSafeInteger(user?.id) ? String(user!.id) : '', insider }
