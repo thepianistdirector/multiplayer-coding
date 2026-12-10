@@ -8,7 +8,6 @@ export type {
   ChannelSummary,
   MemberSummary,
   MessageSummary,
-  OrgMemberSummary,
   ProposalSummary,
   TaskSummary,
   VoteSummary,

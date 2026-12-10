@@ -6,6 +6,7 @@ async function signIn(page: Page) {
   await page.locator('input[name=password]').fill('password123');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page).toHaveURL(/\/app$/);
+  await expect(page.locator('aside a[href="/u/bob"]')).toBeVisible();
 }
 
 test('editing a confirmed profile hides the saved status', async ({ page }) => {
