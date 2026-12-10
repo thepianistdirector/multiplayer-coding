@@ -60,7 +60,8 @@ export function TaskClaimForm({
     <form
       key={state.responseNumber}
       action={formAction}
-      className={release ? 'grid min-w-0 gap-2' : 'td-box grid gap-2'}
+      // The release button keeps its own width; an error message beside the claim wraps within half of it.
+      className={release ? 'grid max-w-[50%] shrink-0 gap-2' : 'td-box grid gap-2'}
     >
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="taskId" value={taskId} />

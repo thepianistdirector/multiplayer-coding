@@ -300,7 +300,7 @@ export default async function TaskPage({
                       <span className="td-claim-note">
                         {Date.now() < claim.claimedAt + CLAIM_LASTS_MS
                           ? `Ends ${formatMoment(claim.claimedAt + CLAIM_LASTS_MS)} unless a pull request is open`
-                          : 'Kept for its pull request'}
+                          : 'Past 48 hours: only an open or merged pull request keeps it'}
                       </span>
                     ) : null}
                   </div>

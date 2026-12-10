@@ -3,6 +3,49 @@
 -- pull request that merged it.
 ALTER TABLE public.tasks ADD COLUMN completion jsonb NULL;
 
+-- 0033's column guard, now covering the completion record too: only the guarded functions write it.
+CREATE OR REPLACE FUNCTION public.guard_task_claim_columns()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY INVOKER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+DECLARE
+  claim_changed boolean;
+  requirement_changed boolean;
+  completion_changed boolean;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    claim_changed := NEW.claim IS NOT NULL;
+    requirement_changed := NEW.model_requirement IS NOT NULL;
+    completion_changed := NEW.completion IS NOT NULL;
+  ELSE
+    claim_changed := NEW.claim IS DISTINCT FROM OLD.claim;
+    requirement_changed := NEW.model_requirement IS DISTINCT FROM OLD.model_requirement;
+    completion_changed := NEW.completion IS DISTINCT FROM OLD.completion;
+  END IF;
+  -- Only trusted table-owner code (the guarded functions) can write claims and completions.
+  -- An application-set GUC is deliberately not accepted as a mutation bypass.
+  IF current_user::regrole <> (SELECT relowner FROM pg_class WHERE oid = TG_RELID) THEN
+    IF claim_changed THEN
+      RAISE EXCEPTION 'Use the guarded task claim functions' USING ERRCODE = '42501';
+    END IF;
+    IF completion_changed THEN
+      RAISE EXCEPTION 'Use mark_quest_done_guarded' USING ERRCODE = '42501';
+    END IF;
+    -- These are the project roles with task.create, matching the domain mapping
+    -- and the OWNER / ADMIN / MAINTAINER predicates in existing governance SQL.
+    IF requirement_changed AND NOT EXISTS (
+      SELECT 1 FROM public.project_members
+       WHERE project_id = NEW.project_id AND user_id = public.current_app_user()
+         AND role IN ('OWNER', 'ADMIN', 'MAINTAINER')
+    ) THEN
+      RAISE EXCEPTION 'Project task.create capability is required' USING ERRCODE = '42501';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
 CREATE FUNCTION public.task_claim_expired(p_task public.tasks, p_now bigint) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp

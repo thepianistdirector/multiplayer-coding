@@ -156,12 +156,12 @@ describe('public claim action', () => {
     state.revalidated = [];
   });
 
-  function writeApp(claim: () => Promise<unknown> = async () => ({})) {
+  function writeApp(claim: () => Promise<unknown> = async () => ({}), visibility = 'UNLISTED') {
     const calls: string[] = [];
     state.app = {
       getScopedTask: vi.fn(async (slug: string, taskId: string) => {
         calls.push(`read:${slug}:${taskId}`);
-        return { project: { id: 'prj_1', slug }, task: { id: taskId } };
+        return { project: { id: 'prj_1', slug, visibility }, task: { id: taskId } };
       }),
       joinCommunity: vi.fn(async (userId: string, projectId: string) => {
         calls.push(`join:${userId}:${projectId}`);
@@ -196,6 +196,24 @@ describe('public claim action', () => {
     expect(plain).toEqual(['read:demo:tsk_1', 'claim:usr_a:tsk_1:null']);
   });
 
+  it('leaves joining a public project to the claim itself, so a refused claim joins nobody', async () => {
+    state.actor = { id: 'usr_a' };
+    const calls = writeApp(undefined, 'PUBLIC');
+    await redirected(() => publicClaimAction({ status: 'idle' }, form({ slug: 'demo', taskId: 'tsk_1', join: '1' })));
+    expect(calls).toEqual(['read:demo:tsk_1', 'claim:usr_a:tsk_1:null']);
+
+    state.persisted = 0;
+    const refused = writeApp(async () => {
+      throw new DomainError('INVALID_STATE', 'Task cannot be claimed in its current state');
+    }, 'PUBLIC');
+    expect(await publicClaimAction({ status: 'idle' }, form({ slug: 'demo', taskId: 'tsk_1', join: '1' }))).toEqual({
+      status: 'error',
+      message: 'This quest can no longer be claimed. Reload the page to see its current status.',
+    });
+    expect(refused).toEqual(['read:demo:tsk_1', 'claim:usr_a:tsk_1:null']);
+    expect(state.persisted).toBe(0);
+  });
+
   it('reports a refused claim without claiming success', async () => {
     state.actor = { id: 'usr_a' };
     writeApp(async () => {
@@ -224,7 +242,7 @@ describe('the guide describes the claim the quest page offers', () => {
     expect(step?.body).toContain('Claim this quest');
     expect(step?.body).toContain('Join the project and claim');
     expect(step?.body).toContain('Sign in to claim it');
-    expect(step?.body).toContain('then tries the claim');
+    expect(step?.body).toContain('joins you and claims it in one step');
     expect(step?.body).toContain('confirmed done or cancelled');
   });
 });

@@ -269,6 +269,12 @@ describe('task claims and model requirements', () => {
       .rejects.toMatchObject({ code: '42501' });
     await expect(actorSql('usr_bob', 'UPDATE tasks SET model_requirement = $2::jsonb WHERE id = $1', [task.id, JSON.stringify(requirement)]))
       .rejects.toMatchObject({ code: '42501' });
+    // The record of who marked a quest done is written by mark_quest_done_guarded only.
+    const completion = JSON.stringify({ pullNumber: 1, markedBy: 'usr_bob', markedAt: Date.now() });
+    for (const userId of ['usr_bob', 'usr_owner']) {
+      await expect(actorSql(userId, 'UPDATE tasks SET completion = $2::jsonb WHERE id = $1', [task.id, completion]))
+        .rejects.toMatchObject({ code: '42501' });
+    }
     await expect(actorSql('usr_bob', 'SELECT * FROM claim_task_guarded($1, NULL)', [task.id]))
       .rejects.toMatchObject({ code: '22023' });
     await expect(actorSql('usr_bob', 'SELECT release_task_claim_guarded($1)', [task.id]))

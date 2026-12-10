@@ -11,8 +11,9 @@ import type { TaskActionState } from '../../../../../lib/task-form';
 
 /**
  * Claims a quest from its public page. A signed-out visitor is sent to sign in and back to
- * the quest. With `join=1` a signed-in visitor joins the project's community first, as the
- * button says. The server decides everything else (role, publication, prerequisites, state).
+ * the quest. `join=1` is the "Join the project and claim" button. Claiming a public project's
+ * quest joins it in the claim's own transaction, so a refused claim joins nobody; any other
+ * project is joined first. The server decides everything else (role, publication, prerequisites, state).
  */
 export async function publicClaimAction(_state: TaskActionState, formData: FormData): Promise<TaskActionState> {
   const slug = String(formData.get('slug') ?? '');
@@ -23,19 +24,20 @@ export async function publicClaimAction(_state: TaskActionState, formData: FormD
   const app = await getApp();
   // The scoped read ties the task to this project, so a mismatched slug is an ordinary 404.
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(slug, taskId, user.id));
-  const joined = formData.get('join') === '1';
-  if (joined) await loadOrNotFound(() => app.joinCommunity(user.id, project.id));
+  const joining = formData.get('join') === '1';
+  const joinedFirst = joining && project.visibility !== 'PUBLIC';
+  if (joinedFirst) await loadOrNotFound(() => app.joinCommunity(user.id, project.id));
   try {
     // Not through loadOrNotFound: a member whose role cannot claim gets FORBIDDEN, which it would turn into a 404.
     await app.claimTask(user.id, task.id, null);
   } catch (error) {
     if (!isDomainError(error) || !['INVALID_STATE', 'INVALID_INPUT', 'FORBIDDEN'].includes(error.code)) throwNotFoundOnAuthError(error);
-    if (joined) {
+    if (joinedFirst) {
       await saveApp(app);
       revalidatePath(`/projects/${project.slug}`);
     }
     if (isDomainError(error) && error.details.reason === 'claim-limit') return { status: 'error', message: error.message };
-    const prefix = joined ? 'You joined the project, but this' : 'This';
+    const prefix = joinedFirst ? 'You joined the project, but this' : 'This';
     return {
       status: 'error',
       message:
@@ -48,7 +50,7 @@ export async function publicClaimAction(_state: TaskActionState, formData: FormD
   revalidatePath(questPath);
   revalidatePath(`/p/${project.slug}/tasks/${task.id}`);
   revalidatePath(`/projects/${project.slug}`);
-  if (joined) revalidatePath(`/p/${project.slug}`, 'layout');
+  if (joining) revalidatePath(`/p/${project.slug}`, 'layout');
   revalidatePath('/app');
   redirect(`${questPath}?claim=claimed`);
 }
