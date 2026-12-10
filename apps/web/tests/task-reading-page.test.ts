@@ -214,6 +214,21 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html).not.toContain('id="publication-title"');
   });
 
+  it.each(['orgowner', 'orgadmin'])('%s, not a project member, can publish their draft and edit the quest', async (role) => {
+    const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
+    mock.actor.mockResolvedValue(data.actors.get(role)!);
+    const quest = await data.app.createTask(role, data.project.id, { ...fields, title: `Drafted by ${role}` });
+    const read = async () => renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: data.project.slug, taskId: quest.id }), searchParams: Promise.resolve({}) }));
+    const editLink = `/p/${data.project.slug}/tasks/${quest.id}/edit`;
+
+    const draft = await read();
+    expect(draft).toContain('>Publish quest</button>');
+    expect(draft).toContain(editLink);
+
+    await data.app.publishQuest(role, quest.id);
+    expect(await read()).toContain(editLink);
+  });
+
   it('names the connected repository instead of its internal connection ID', async () => {
     const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get('owner')!);

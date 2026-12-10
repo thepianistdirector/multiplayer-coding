@@ -9,8 +9,6 @@ const app = vi.hoisted(() => ({
   getPublicProject: vi.fn(),
   getProjectRepositoryConnection: vi.fn(),
   createTask: vi.fn(),
-  publishQuest: vi.fn(),
-  setQuestGauntletSettings: vi.fn(),
 }));
 vi.mock('../lib/actor', () => ({ requireActor: async () => ({ id: 'usr_maintainer' }) }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => app, saveApp: async () => {} }));
@@ -43,28 +41,21 @@ describe('creating a quest', () => {
     app.createTask.mockResolvedValue({ id: 'tsk_new' });
   });
 
-  it('publishes it in the same step', async () => {
-    await expect(createQuestAction({ status: 'idle' }, form('publish'))).rejects.toThrow('/p/atlas/tasks/tsk_new?notice=published');
-    expect(app.publishQuest).toHaveBeenCalledWith('usr_maintainer', 'tsk_new');
+  const saved = () => app.createTask.mock.calls.map((call) => call[3]);
+
+  it('creates, sizes and publishes it in one write', async () => {
+    const data = form('publish');
+    data.set('sizeClass', 'S');
+    await expect(createQuestAction({ status: 'idle' }, data)).rejects.toThrow('/p/atlas/tasks/tsk_new?notice=published');
+    expect(saved()).toEqual([{ sizeClass: 'S', publish: true }]);
     // The board is cached for 30 seconds; the maintainer must see their quest on it right away.
     expect(board.clearPublicReadCache).toHaveBeenCalled();
   });
 
-  it('saves the size picked in the form before the quest goes on the board', async () => {
-    const data = form('publish');
-    data.set('sizeClass', 'S');
-    await expect(createQuestAction({ status: 'idle' }, data)).rejects.toThrow('notice=published');
-    expect(app.setQuestGauntletSettings).toHaveBeenCalledWith('usr_maintainer', 'atlas', 'tsk_new', {
-      sizeClass: 'S',
-      maxChangedLines: null,
-      budgetReason: null,
-    });
-    expect(app.setQuestGauntletSettings.mock.invocationCallOrder[0]).toBeLessThan(app.publishQuest.mock.invocationCallOrder[0]!);
-  });
-
-  it('keeps it a draft when saved as a draft', async () => {
+  it('keeps it a draft, size M, when saved as a draft with no size picked', async () => {
     await expect(createQuestAction({ status: 'idle' }, form('draft'))).rejects.toThrow('/p/atlas/tasks/tsk_new');
-    expect(app.publishQuest).not.toHaveBeenCalled();
+    expect(saved()).toEqual([{ sizeClass: 'M', publish: false }]);
+    expect(board.clearPublicReadCache).not.toHaveBeenCalled();
   });
 
   it('keeps a quest published in one step editable until someone claims it', () => {
