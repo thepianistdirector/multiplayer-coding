@@ -1,0 +1,100 @@
+import type { TaskRevisionFields } from '@multiplayer/domain';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createSeededTestApp, testQuery, type TestApp } from './helpers/test-app.js';
+
+const fields: TaskRevisionFields = {
+  title: 'Add a night theme',
+  goal: 'The site is readable at night.',
+  body: 'Add a night theme from the same tokens.',
+  acceptanceCriteria: ['Every page passes AA contrast at night.'],
+  repositoryId: null,
+  baseSha: null,
+  allowedPaths: ['apps/web/**'],
+  prohibitedPaths: [],
+  requiredCommands: ['pnpm test'],
+  networkPolicy: 'none',
+  secretScope: [],
+  maxExecutionPermissions: ['workspace-write'],
+  expectedArtifactType: 'pull_request',
+};
+
+const HOUR = 3_600_000;
+const START = Date.UTC(2026, 11, 10, 12);
+
+describe('recent activity on a public project card', () => {
+  let app: TestApp;
+  let projectId: string;
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(START);
+    app = await createSeededTestApp();
+    projectId = (await app.getProjectBySlug('neon-colony', 'usr_bob')).id;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const activity = async () => (await app.listPublicProjectCards([projectId]))[0]!.activity;
+
+  it('is empty until a quest is published, so a draft never shows', async () => {
+    await app.createTask('usr_bob', projectId, { ...fields, title: 'Unannounced work' });
+    expect(await activity()).toBeNull();
+  });
+
+  it('names the latest thing that happened to a published quest', async () => {
+    const task = await app.createTask('usr_bob', projectId, fields);
+    await app.publishQuest('usr_bob', task.id);
+    expect(await activity()).toEqual({ kind: 'added', questTitle: fields.title, at: START });
+
+    vi.setSystemTime(START + HOUR);
+    await app.claimTask('usr_alice', task.id);
+    expect(await activity()).toEqual({ kind: 'claimed', questTitle: fields.title, at: START + HOUR });
+
+    vi.setSystemTime(START + 2 * HOUR);
+    await app.markQuestDone('usr_bob', task.id, 7);
+    // Marking done ends the claim, so the merge is both the newest and the last thing left.
+    expect(await activity()).toEqual({ kind: 'merged', questTitle: fields.title, at: START + 2 * HOUR });
+  });
+
+  /** A published quest with one pull request on it, opened an hour in. */
+  async function questWithPull(state: 'open' | 'merged', draft: boolean) {
+    const task = await app.createTask('usr_bob', projectId, fields);
+    await app.publishQuest('usr_bob', task.id);
+    await testQuery(
+      `INSERT INTO repositories (id, project_id, provider, installation_id, provider_repository_id, repository_node_id, owner_provider_id,
+         owner_node_id, owner_login, name, full_name, html_url, default_branch, visibility, connected_by_user_id, created_at, refreshed_at)
+       VALUES ('conn_activity', $1, 'github', 1, '4242', 'R', 'O', 'O', 'octo', 'activity', 'octo/activity', 'https://github.com/octo/activity', 'main', 'PUBLIC', 'usr_bob', 1, 1)`,
+      [projectId],
+    );
+    await testQuery(
+      `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, title, html_url,
+         pull_state, draft, head_sha, requested_at, publish_state, created_at, updated_at)
+       VALUES ('gpr_activity', 'github', '4242', 1, $1, 'conn_activity', $2, 'Night theme', 'https://github.com/octo/activity/pull/1',
+         $3, $4, $5, $6, 'NONE', $6, $6)`,
+      [projectId, task.id, state, draft, 'a'.repeat(40), START + HOUR],
+    );
+    return task;
+  }
+
+  it('says a quest is in review only once its pull request leaves draft', async () => {
+    await questWithPull('open', true);
+    expect(await activity()).toMatchObject({ kind: 'added' });
+
+    await testQuery("UPDATE gauntlet_pulls SET draft = false WHERE id = 'gpr_activity'");
+    expect(await activity()).toEqual({ kind: 'review', questTitle: fields.title, at: START + HOUR });
+
+    // Re-running the checks days later touches the row, but nothing new went to review.
+    await testQuery("UPDATE gauntlet_pulls SET updated_at = $1 WHERE id = 'gpr_activity'", [START + 72 * HOUR]);
+    expect(await activity()).toEqual({ kind: 'review', questTitle: fields.title, at: START + HOUR });
+  });
+
+  it('dates a merge from the quest record, whatever touches the pull request later', async () => {
+    const task = await questWithPull('merged', false);
+    await testQuery(
+      `INSERT INTO quest_records (id, user_id, project_id, task_id, provider, provider_repository_id, pull_number, html_url, merged_sha, merged_at, recorded_at)
+       VALUES ('qr_activity', 'usr_alice', $1, $2, 'github', '4242', 1, 'https://github.com/octo/activity/pull/1', $3, $4, $4)`,
+      [projectId, task.id, 'b'.repeat(40), START + 2 * HOUR],
+    );
+    // Editing a merged pull request days later touches its row.
+    await testQuery("UPDATE gauntlet_pulls SET updated_at = $1 WHERE id = 'gpr_activity'", [START + 72 * HOUR]);
+    expect(await activity()).toEqual({ kind: 'merged', questTitle: fields.title, at: START + 2 * HOUR });
+  });
+});

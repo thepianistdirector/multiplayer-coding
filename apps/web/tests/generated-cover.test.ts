@@ -215,12 +215,11 @@ describe('generated cover call sites', () => {
     };
   }
 
-  it('Explore: the featured stage preloads its cover with the stage hint; cards and other spaces stay lazy with the card hint', () => {
+  it('Explore: the first card preloads its cover; the other cards and other spaces stay lazy', () => {
     const html = renderToStaticMarkup(
       createElement(DiscoveryCampaigns, {
         publicProjects: [project('commonwild'), project('motion-foundry'), project('summer-jam')],
         otherProjects: [project('lore-commons')],
-        featured: { project: project('commonwild'), proposal: null },
         kinds: [],
         categories: [],
         filters: { q: '', kind: '', category: '' },
@@ -228,14 +227,12 @@ describe('generated cover call sites', () => {
       }),
     );
     const imgs = images(html);
-    const [stage] = bySlug(imgs, 'commonwild');
+    const [first] = bySlug(imgs, 'commonwild');
     const [card] = bySlug(imgs, 'motion-foundry');
     const [other] = bySlug(imgs, 'lore-commons');
-    expect(stage?.attrs.fetchpriority).toBe('high');
-    expect(stage?.attrs.loading).toBeUndefined();
-    expect(stage?.attrs.sizes).toBe(
-      '(min-width: 1344px) 662.58px, not (max-width: 820px) calc(51.924vw - 35.26px), (min-width: 768px) calc(100vw - 66px), calc(100vw - 42px)',
-    );
+    expect(first?.attrs.fetchpriority).toBe('high');
+    expect(first?.attrs.loading).toBeUndefined();
+    expect(first?.attrs.sizes).toBe(card?.attrs.sizes);
     expect(card?.attrs.loading).toBe('lazy');
     expect(card?.attrs.sizes).toBe(
       '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), calc(100vw - 42px)',

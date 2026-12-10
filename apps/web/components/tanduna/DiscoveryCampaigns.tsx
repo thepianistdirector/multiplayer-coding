@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import type { Project } from '@multiplayer/server';
+import type { Project, ProjectActivity } from '@multiplayer/server';
 import { DiscoveryProjectCover } from './DiscoveryProjectCover';
 import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
@@ -8,18 +8,11 @@ import { Icon } from './Icon';
 import { PlanMeter } from './PlanMeter';
 import type { ProgressSummary } from './ProjectProgress';
 import { Tag } from './Tag';
-import { exploreHref, firstStoryParagraph, type ExploreFilters } from '../../lib/campaign-discovery';
+import { exploreHref, type ExploreFilters } from '../../lib/campaign-discovery';
 import type { PlanProgress } from '../../lib/landing-campaigns';
 import type { ProjectMedia } from '../../lib/project-media-form';
 import { kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
-
-export type DiscoveryFeaturedProject = {
-  project: Project;
-};
-
-/** Earlier name kept for existing imports. */
-export type DiscoveryFeaturedCampaign = DiscoveryFeaturedProject;
 
 /*
  * Cover illustrations
@@ -165,18 +158,14 @@ export function ProjectScene({ scene, variant }: { scene: SceneName; variant: Sc
  * DiscoveryCampaigns.module.css so the browser fetches the smallest sufficient
  * candidate. Page content (the header's edges) = 1280px from 1344px, 100vw − 64px from
  * 768px, 100vw − 40px below. The constants take off 1px of frame border each
- * side; the stage (2px) and card (1.5px) borders are wider, so those overstate
- * by 1–2px; other-space cards have a 1px border and match exactly. The stage cover also loses its 1px right
- * border above 820px. The column breakpoints use `not (max-width: …)` so they
- * flip at exactly the same width as the stylesheet's max-width queries, also
- * at fractional (zoomed) viewport widths.
+ * side; the card border (1.5px) is wider, so those overstate by 1–2px;
+ * other-space cards have a 1px border and match exactly. The column breakpoints
+ * use `not (max-width: …)` so they flip at exactly the same width as the
+ * stylesheet's max-width queries, also at fractional (zoomed) viewport widths.
  *
- * Stage: 1.08 of 2.08 columns of (content − 2px), −1px, above 820px; full width below.
  * Cards: 3 columns with 16px gaps above 1024px, 2 above 680px, 1 at or below.
  * Other spaces: same columns with 12px gaps.
  */
-const STAGE_COVER_SIZES =
-  '(min-width: 1344px) 662.58px, not (max-width: 820px) calc(51.924vw - 35.26px), (min-width: 768px) calc(100vw - 66px), calc(100vw - 42px)';
 const CARD_COVER_SIZES =
   '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), calc(100vw - 42px)';
 const OTHER_COVER_SIZES =
@@ -185,36 +174,30 @@ const OTHER_COVER_SIZES =
 /**
  * One project's cover: the saved image when the maintainers chose one, else the
  * reference image when the slug has one, else the decorative scene. The saved
- * image falls back to that same art if it cannot be served. `note` adds the
- * scene's corner label; the reference image carries its own caption. `priority`
- * loads the picture eagerly for the featured stage. `sizes` is the rendered
- * width of this frame per breakpoint, for the reference image's candidates.
+ * image falls back to that same art if it cannot be served. `priority` loads
+ * the picture eagerly for the first card. `sizes` is the rendered width of
+ * this frame per breakpoint, for the reference image's candidates.
  */
 function ProjectCover({
   project,
   media = null,
   priority = false,
-  note = false,
   sizes,
 }: {
   project: Pick<Project, 'slug' | 'name' | 'category' | 'tagline'>;
   /** The first saved image, when the page supplied one for this project. */
   media?: ProjectMedia | null;
   priority?: boolean;
-  note?: boolean;
   sizes: string;
 }) {
   const cover = generatedCover(project.slug);
   const art = cover ? (
     <GeneratedCover cover={cover} priority={priority} sizes={sizes} />
   ) : (
-    <>
-      <ProjectScene {...projectArt(project)} />
-      {note ? <span className={styles.coverNote}>Concept illustration</span> : null}
-    </>
+    <ProjectScene {...projectArt(project)} />
   );
   // Keyed by media id so a cover that failed earlier is tried again when it comes back after another one.
-  if (media) return <DiscoveryProjectCover key={media.id} media={media} priority={priority} showCaption={note} fallback={art} />;
+  if (media) return <DiscoveryProjectCover key={media.id} media={media} priority={priority} fallback={art} />;
   return art;
 }
 
@@ -269,6 +252,34 @@ function CardProgress({ summary, size }: { summary: ProgressSummary; size: 'sm' 
   );
 }
 
+const ACTIVITY_LABELS: Record<ProjectActivity['kind'], string> = {
+  added: 'Quest added',
+  claimed: 'Claimed',
+  review: 'Pull request opened',
+  merged: 'Merged',
+};
+
+const relativeTime = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+
+/** "today", "2 days ago", "last month". */
+function timeAgo(at: number, now: number): string {
+  const days = Math.max(0, Math.floor((now - at) / 86_400_000));
+  if (days < 30) return relativeTime.format(-days, 'day');
+  if (days < 365) return relativeTime.format(-Math.floor(days / 30), 'month');
+  return relativeTime.format(-Math.floor(days / 365), 'year');
+}
+
+/** The last thing that happened on one of the project's quests, or that nothing has yet. */
+function CardActivity({ activity, now }: { activity: ProjectActivity | null; now: number }) {
+  if (!activity) return <p className={styles.cardActivity}>No activity yet</p>;
+  return (
+    <p className={styles.cardActivity}>
+      <strong>{`${ACTIVITY_LABELS[activity.kind]} ${timeAgo(activity.at, now)}`}</strong>
+      <span>{activity.questTitle}</span>
+    </p>
+  );
+}
+
 /**
  * Public discovery. Every PUBLIC project is listed; the records shown here carry
  * no observed repository or license evidence, so no card, count or label calls a
@@ -277,19 +288,19 @@ function CardProgress({ summary, size }: { summary: ProgressSummary; size: 'sm' 
 export function DiscoveryCampaigns({
   publicProjects,
   otherProjects,
-  featured,
   kinds,
   categories,
   filters,
   viewer,
   covers = {},
   progressByProject = {},
+  activityByProject = {},
+  now = Date.now(),
 }: {
   /** Every PUBLIC result, independent of kind and license. None is a token campaign. */
   publicProjects: Project[];
   /** Viewer-visible results that are not public (unlisted, private), shown with their actual labels. */
   otherProjects: Project[];
-  featured: DiscoveryFeaturedProject | null;
   kinds: string[];
   categories: string[];
   filters: ExploreFilters;
@@ -301,6 +312,10 @@ export function DiscoveryCampaigns({
    * absent means unknown: the card then shows no progress, never zero or complete.
    */
   progressByProject?: Record<string, ProgressSummary | null>;
+  /** The latest quest event per public project id; absent means nothing has happened yet. */
+  activityByProject?: Record<string, ProjectActivity | null>;
+  /** The time the activity ages are counted from. */
+  now?: number;
 }) {
   const coverFor = (project: Pick<Project, 'id'>): ProjectMedia | null =>
     Object.prototype.hasOwnProperty.call(covers, project.id) ? (covers[project.id] ?? null) : null;
@@ -308,21 +323,15 @@ export function DiscoveryCampaigns({
     Object.hasOwn(progressByProject, project.id) ? (progressByProject[project.id] ?? null) : null;
   const filtered = Boolean(filters.q || filters.kind || filters.category);
   const resultCount = publicProjects.length + otherProjects.length;
-  const remaining = featured
-    ? publicProjects.filter((project) => project.id !== featured.project.id)
-    : publicProjects;
-  const featuredProgress = featured ? progressFor(featured.project) : null;
-  const featuredStory = featured
-    ? firstStoryParagraph(featured.project.descriptionMarkdown, featured.project.tagline)
-    : '';
+  const activityFor = (project: Pick<Project, 'id'>): ProjectActivity | null =>
+    Object.hasOwn(activityByProject, project.id) ? (activityByProject[project.id] ?? null) : null;
+  // Every project gets the same card; the ones where something happened lately come first.
+  const listed = [...publicProjects].sort((a, b) => (activityFor(b)?.at ?? 0) - (activityFor(a)?.at ?? 0));
 
   return (
     <main className={styles.page}>
       <header className={styles.masthead}>
         <div className={styles.mastheadCopy}>
-          <p className={styles.eyebrow}>
-            {filters.kind ? kindLabel(filters.kind) : 'Public projects'}
-          </p>
           <h1>Find a project. Give it agent time.</h1>
         </div>
         <form action="/explore" method="get" role="search" className={styles.search}>
@@ -403,61 +412,17 @@ export function DiscoveryCampaigns({
         </div>
       </section>
 
-      {featured ? (
-        <section className={styles.stage} aria-labelledby="featured-title">
-          <Link
-            href={`/projects/${featured.project.slug}`}
-            className={styles.stageCover}
-            {...coverLinkA11y(coverFor(featured.project))}
-          >
-            <ProjectCover project={featured.project} media={coverFor(featured.project)} priority note sizes={STAGE_COVER_SIZES} />
-          </Link>
-          {/*
-            Identity, tagline and the primary action come first in DOM and on screen
-            so a 320x700 viewport reaches them before y=650. Story and facts follow
-            as details.
-          */}
-          <div className={styles.stageBody}>
-            <p className={styles.stageEyebrow}>
-              <Icon name="sparkle" size={13} />
-              Featured
-            </p>
-            <h2 id="featured-title">
-              <Link href={`/projects/${featured.project.slug}`}>{featured.project.name}</Link>
-            </h2>
-            <p className={styles.stageTagline}>{featured.project.tagline}</p>
-            <div className={styles.stageActions}>
-              <Link href={`/projects/${featured.project.slug}`} className="td-btn td-btn-primary td-btn-lg">
-                Explore the project
-              </Link>
-            </div>
-            {featuredProgress ? <CardProgress summary={featuredProgress} size="md" /> : null}
-            <div className={styles.stageDetails}>
-              {featuredStory !== featured.project.tagline ? (
-                <p className={styles.stageStory}>{featuredStory}</p>
-              ) : null}
-              {/* Kind and declared license are separate facts; neither is implied by public visibility. */}
-              <ul className={styles.stageFacts}>
-                <li>{kindLabel(featured.project.kind)}</li>
-                <li>{declaredLicense(featured.project.licenseSpdx)}</li>
-                {featured.project.category ? <li>{featured.project.category}</li> : null}
-              </ul>
-            </div>
-          </div>
-        </section>
-      ) : null}
-
       <section id="campaigns" className={styles.gridSection} aria-labelledby="campaign-title">
         <div className={styles.sectionHead}>
           <div>
-            <h2 id="campaign-title">{featured ? 'More public projects' : 'Public projects'}</h2>
+            <h2 id="campaign-title">{filters.kind ? `${kindLabel(filters.kind)} projects` : 'Public projects'}</h2>
           </div>
           <span>{plural(resultCount, 'result')}</span>
         </div>
 
-        {remaining.length > 0 ? (
+        {listed.length > 0 ? (
           <div className={styles.grid}>
-            {remaining.map((project) => {
+            {listed.map((project, index) => {
               const progress = progressFor(project);
               return (
               <article key={project.id} className={styles.card}>
@@ -466,7 +431,7 @@ export function DiscoveryCampaigns({
                   className={styles.cardCover}
                   {...coverLinkA11y(coverFor(project))}
                 >
-                  <ProjectCover project={project} media={coverFor(project)} sizes={CARD_COVER_SIZES} />
+                  <ProjectCover project={project} media={coverFor(project)} priority={index === 0} sizes={CARD_COVER_SIZES} />
                 </Link>
                 <div className={styles.cardBody}>
                   <p className={styles.cardMeta}>
@@ -477,16 +442,13 @@ export function DiscoveryCampaigns({
                     <Link href={`/projects/${project.slug}`}>{project.name}</Link>
                   </h3>
                   <p className={styles.cardTagline}>{project.tagline}</p>
-                  {progress ? <CardProgress summary={progress} size="sm" /> : null}
+                  {progress && progress.progress.total > 0 ? <CardProgress summary={progress} size="sm" /> : null}
+                  <CardActivity activity={activityFor(project)} now={now} />
                 </div>
               </article>
               );
             })}
           </div>
-        ) : featured ? (
-          <p className={styles.gridNote}>
-            {filtered ? 'One public project matches these filters.' : 'This is the only public project so far.'}
-          </p>
         ) : (
           <div className={styles.emptyResults}>
           <Empty
