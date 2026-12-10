@@ -56,6 +56,18 @@ describe('saved task filters', () => {
     expect(ids({ available: '1', q: 'working' })).toEqual([]);
   });
 
+  it('keeps drafts and quests in an unreviewed plan out of what can be claimed', () => {
+    const rows = (['DRAFT', 'SUBMITTED', 'LEGACY_UNREVIEWED', 'PUBLISHED'] as const).map((state) => ({
+      id: state,
+      title: state,
+      status: 'BACKLOG' as const,
+      claim: null,
+      publication: { state, publicationId: 'pub-1', reviewStatus: 'PENDING' as const, reviewEvidenceKind: null, snapshotHash: 'hash', roadmapPosition: 1, dependsOnTaskIds: [] },
+    }));
+    expect(filterSavedTasks(rows, readTaskFilters({ available: '1' })).map((task) => task.id)).toEqual(['LEGACY_UNREVIEWED', 'PUBLISHED']);
+    expect(filterSavedTasks(rows, readTaskFilters({}))).toHaveLength(4);
+  });
+
   it('uses the first repeated query value and resets unknown choices deterministically', () => {
     expect(
       readTaskFilters({

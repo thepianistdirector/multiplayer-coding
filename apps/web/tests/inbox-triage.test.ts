@@ -113,7 +113,7 @@ describe('inbox addresses', () => {
   });
 
   it('ignores an old link that filters by a removed category', () => {
-    for (const category of ['jam', 'release']) {
+    for (const category of ['jam', 'release', 'proposal']) {
       const parsed = parseInboxSearchParams({ category });
       expect(parsed.query.category).toBeNull();
       expect(parsed.problems).toHaveLength(1);

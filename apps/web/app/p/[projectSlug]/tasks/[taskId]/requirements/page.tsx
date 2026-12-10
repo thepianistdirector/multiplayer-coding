@@ -51,7 +51,7 @@ export default async function TaskRequirementsPage({
       <div className="mt-6">
         <Empty
           title="These requirements are fixed."
-          body="Planning requirements change only on an unclaimed draft quest. Create a new quest version to change them."
+          body="Planning requirements change only on an unclaimed draft quest. Post a new quest to change them."
           actions={back}
         />
       </div>
@@ -71,7 +71,7 @@ export default async function TaskRequirementsPage({
       <>
         {missing.length ? (
           <div className="td-notice mt-6" data-tone="accent">
-            <p className="font-medium text-[var(--text-primary)]">Publication review still needs</p>
+            <p className="font-medium text-[var(--text-primary)]">Still missing</p>
             <ul className="list-disc pl-5">
               {missing.map((issue) => (
                 <li key={`${issue.path}:${issue.code}`}>{questWording(issue.message)}</li>
@@ -79,7 +79,7 @@ export default async function TaskRequirementsPage({
             </ul>
           </div>
         ) : (
-          <p className="td-notice mt-6" data-tone="success">Complete. Publication review can read every requirement.</p>
+          <p className="td-notice mt-6" data-tone="success">Complete. The quest brief carries every requirement.</p>
         )}
         <TaskRequirementsForm
           action={saveRequirementsAction}

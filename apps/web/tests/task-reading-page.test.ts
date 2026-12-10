@@ -214,6 +214,15 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html).not.toContain('id="publication-title"');
   });
 
+  it('offers Publish to an organization admin whose project role is only member', async () => {
+    const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
+    mock.actor.mockResolvedValue(data.actors.get('orgadminmember')!);
+    const quest = await data.app.createTask('orgadminmember', data.project.id, { ...fields, title: 'Draft by an organization admin' });
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: data.project.slug, taskId: quest.id }), searchParams: Promise.resolve({}) }));
+    expect(html).toContain('>Publish quest</button>');
+    await expect(data.app.publishQuest('orgadminmember', quest.id)).resolves.toMatchObject({ id: quest.id });
+  });
+
   it('names the connected repository instead of its internal connection ID', async () => {
     const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get('owner')!);

@@ -108,7 +108,7 @@ const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: Reac
   'model-missing': { tone: 'danger', text: <><b>Provider and model are both needed</b> to add an allowed model.</> },
   'model-full': { tone: 'danger', text: <><b>Eight allowed models is the limit.</b> Remove one first.</> },
   'model-invalid': { tone: 'danger', text: <><b>Could not save.</b> Nothing changed; check the values and try again.</> },
-  'requirements-saved': { tone: 'success', text: <><b>Planning requirements saved.</b> Publication review reads them.</> },
+  'requirements-saved': { tone: 'success', text: <><b>Planning requirements saved.</b> The brief now carries them.</> },
   'quest-closed': { tone: 'accent', text: <><b>Quest closed.</b> It is off the board; its text and your reason stay here.</> },
 };
 
@@ -154,7 +154,9 @@ export default async function TaskPage({
   const canCloseQuest = questCanBeClosed(task, taskSummary.publication, pledgeCount) && Boolean(viewerId && (await app.capabilitiesFor(viewerId, project)).has('task.create'));
   const canSupersede = project.visibility === 'PUBLIC' && legacyTaskCanBeSuperseded(task, taskSummary.publication) && Boolean(viewerId && (await app.capabilitiesFor(viewerId, project)).has('task.create'));
   const unpublished = taskSummary.publication?.state === 'DRAFT' || taskSummary.publication?.state === 'SUBMITTED';
-  const showPublishForm = canMaintain && !task.supersession && taskSummary.publication?.state === 'DRAFT';
+  // Effective task.create, as publishQuest checks: an organization admin may hold it with a lesser project role.
+  // The database also requires project membership for any quest write.
+  const showPublishForm = membership !== null && !task.supersession && taskSummary.publication?.state === 'DRAFT' && (await app.capabilitiesFor(membership.userId, project)).has('task.create');
   // Claiming a public quest joins the project, so someone signed in needs no membership first.
   const mayClaim = membership ? (caps?.has('channel.write') ?? false) : viewerId !== null && project.visibility === 'PUBLIC';
   const canClaim = !unpublished && mayClaim && (task.status === 'BACKLOG' || task.status === 'READY');

@@ -12,6 +12,7 @@ import {
   type SupersessionResult,
   type SupersessionTaskView,
 } from '../../lib/task-supersession-form';
+import { roadmapPlanFragment } from '../../lib/published-task-plan-page';
 import { ModelRequirementList } from './TaskModel';
 import { TaskSupersessionNotice } from './TaskSupersessionNotice';
 
@@ -249,7 +250,7 @@ export function TaskSupersessionForm({
                       </label>
                       <Link
                         className="inline-block py-2 underline underline-offset-2"
-                        href={`/projects/${slug}/roadmap?plans=1`}
+                        href={`/projects/${slug}/roadmap?plans=1${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}#${roadmapPlanFragment(plan.id)}`}
                         target="_blank"
                         rel="noreferrer"
                       >
@@ -262,7 +263,7 @@ export function TaskSupersessionForm({
                 <p className="td-notice">
                   {cursor
                     ? 'No more published plans on this page. Return to newest plans.'
-                    : 'Publish a replacement plan before marking this quest superseded.'}
+                    : 'No published plan can replace this quest. Close it from the quest page instead.'}
                 </p>
               ) : null}
               <div className="flex flex-wrap gap-2">
