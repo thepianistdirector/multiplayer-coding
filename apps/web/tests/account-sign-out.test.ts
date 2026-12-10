@@ -37,15 +37,24 @@ describe('ordinary account sign-out', () => {
     expect(response.headers.get('set-cookie')).toContain('Max-Age=0');
     expect((await handleSignOutRequest(request(), app, async () => {}, null)).status).toBe(200);
   });
-  it('keeps the cookie when saving fails and completes a retry', async () => {
+  it('keeps the cookie and the session when sign-out fails, and completes a retry', async () => {
     const { app, token } = await fixture();
-    const response = await handleSignOutRequest(request(), app, async () => { throw new Error('Fixture persistence unavailable'); }, token);
+    vi.spyOn(app, 'signOut').mockRejectedValueOnce(new Error('Fixture database unavailable'));
+    const response = await handleSignOutRequest(request(), app, async () => {}, token);
     expect(response.status).toBe(503);
     expect(response.headers.get('set-cookie')).toBeNull();
     expect(await response.json()).toMatchObject({ error: { message: 'Sign out could not be confirmed. Try again.' } });
+    expect(await app.sessionUser(token)).not.toBeNull();
     const retry = await handleSignOutRequest(request(), app, async () => {}, token);
     expect(retry.status).toBe(200);
     expect(retry.headers.get('set-cookie')).toContain('Max-Age=0');
     expect(await app.sessionUser(token)).toBeNull();
+  });
+  it('keeps the cookie when saving fails after the session ended', async () => {
+    const { app, token } = await fixture();
+    const response = await handleSignOutRequest(request(), app, async () => { throw new Error('Fixture persistence unavailable'); }, token);
+    expect(response.status).toBe(503);
+    expect(response.headers.get('set-cookie')).toBeNull();
+    expect((await handleSignOutRequest(request(), app, async () => {}, token)).status).toBe(200);
   });
 });

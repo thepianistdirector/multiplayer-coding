@@ -75,6 +75,8 @@ export function prepareTestDatabase(url = requiredDatabaseUrl()): Promise<Pool> 
       try {
         const session = await admin.connect();
         try {
+          // Pools give up on a lock after 3s; the other workers' migrations can take longer.
+          await session.query("SET lock_timeout = '60s'");
           await session.query("SELECT pg_advisory_lock(hashtext('tanduna-test-migrations'))");
           await migrate(ownerPoolFor(url));
         } finally {
