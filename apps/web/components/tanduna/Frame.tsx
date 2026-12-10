@@ -65,8 +65,8 @@ function MenuLinks({ viewer }: { viewer: Viewer }) {
 }
 
 /**
- * The one top bar, on every screen. Below 1024px the destinations move into the menu;
- * the account action stays visible.
+ * The one top bar. Below 1024px the destinations move into the menu, and below 1200px
+ * the menu also carries your profile; the account action stays visible.
  */
 function TopBar({ viewer }: { viewer: Viewer }) {
   return (
@@ -105,10 +105,15 @@ function TopBar({ viewer }: { viewer: Viewer }) {
           <DisclosureMenu
             label={<Icon name="menu" />}
             summaryAriaLabel="Menu"
-            className="td-menu lg:hidden"
+            className="td-menu min-[1200px]:hidden"
             summaryClassName="td-iconbtn"
           >
-            {viewer ? <p className="td-nav-empty">Signed in as @{viewer.username}</p> : null}
+            {viewer ? (
+              <Link href={`/u/${viewer.username}`} className="td-nav-link">
+                <Icon name="users" />
+                <span className="td-nav-label">Signed in as @{viewer.username}</span>
+              </Link>
+            ) : null}
             <MenuLinks viewer={viewer} />
           </DisclosureMenu>
         </div>

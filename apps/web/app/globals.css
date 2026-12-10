@@ -684,12 +684,6 @@ h3 {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .td-nav-empty {
-    margin: 0;
-    padding: 4px 7px;
-    font-size: 12.5px;
-    color: var(--text-muted);
-  }
 
   /* The signed-in sheet: one centred column under the top bar. */
   .td-panel {
