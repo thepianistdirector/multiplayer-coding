@@ -127,7 +127,6 @@ export type {
 } from './query-types.js';
 export { PgApp } from './pg/app.js';
 export { createPgRuntime } from './pg/runtime.js';
-export { NotImplementedError } from './pg/not-implemented.js';
 export { seedApp, DEMO_PASSWORD } from './seed.js';
 export { emptyDatabase, hydrateDatabase, TASK_EFFORT_LEVELS } from './models.js';
 export type {

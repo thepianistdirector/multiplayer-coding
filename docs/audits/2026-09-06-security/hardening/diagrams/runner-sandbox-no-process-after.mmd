@@ -1,7 +1,0 @@
-flowchart LR
-  Core["Rust runner core"] --> Policy["Sandbox policy data"]
-  Core --> Adapter["Codex adapter"]
-  Adapter -->|"Real request rejected"| Stop["No subprocess"]
-  Adapter --> Sim["Local simulation events"]
-  Host["Host filesystem and environment"]
-  Network["Network"]

@@ -1,9 +1,0 @@
-{
-  "model": "grok-imagine-image-quality",
-  "promptFile": "design/prompts/01-explore.md",
-  "sourceReferences": [],
-  "dimensions": "16:9",
-  "date": "2026-08-16",
-  "outputFilename": "01-explore.jpg",
-  "role": "canonical visual anchor"
-}

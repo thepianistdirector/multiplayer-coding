@@ -1,9 +1,0 @@
-{
-  "checks": [
-    "baseline reproduces stale absent status after saved POST and recovered GET",
-    "recovery + one POST + fresh server prop 1440",
-    "recovery + one POST + fresh server prop 390",
-    "recovery + one POST + fresh server prop 320"
-  ],
-  "errors": []
-}

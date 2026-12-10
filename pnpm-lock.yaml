@@ -80,18 +80,12 @@ importers:
       '@multiplayer/domain':
         specifier: workspace:*
         version: link:../../packages/domain
-      '@multiplayer/i18n':
-        specifier: workspace:*
-        version: link:../../packages/i18n
       '@multiplayer/runner-protocol':
         specifier: workspace:*
         version: link:../../packages/runner-protocol
       '@multiplayer/server':
         specifier: workspace:*
         version: link:../../packages/server
-      '@multiplayer/ui':
-        specifier: workspace:*
-        version: link:../../packages/ui
       next:
         specifier: 15.5.29
         version: 15.5.29(@opentelemetry/api@1.10.0)(@playwright/test@1.55.1)(@types/node@24.3.0)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
@@ -153,25 +147,6 @@ importers:
       wrangler:
         specifier: 4.171.1
         version: 4.171.1(@cloudflare/workers-types@4.20260702.1)(@types/node@24.3.0)(vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1)))
-
-  packages/auth:
-    dependencies:
-      '@multiplayer/domain':
-        specifier: workspace:*
-        version: link:../domain
-    devDependencies:
-      '@multiplayer/eslint-config':
-        specifier: workspace:*
-        version: link:../eslint-config
-      '@types/node':
-        specifier: 24.3.0
-        version: 24.3.0
-      eslint:
-        specifier: 9.39.5
-        version: 9.39.5(jiti@1.21.7)
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
 
   packages/billing:
     dependencies:
@@ -311,72 +286,6 @@ importers:
         specifier: 4.1.12
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1))
 
-  packages/i18n:
-    devDependencies:
-      '@multiplayer/eslint-config':
-        specifier: workspace:*
-        version: link:../eslint-config
-      '@types/node':
-        specifier: 24.3.0
-        version: 24.3.0
-      eslint:
-        specifier: 9.39.5
-        version: 9.39.5(jiti@1.21.7)
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-
-  packages/image-gen:
-    devDependencies:
-      '@multiplayer/eslint-config':
-        specifier: workspace:*
-        version: link:../eslint-config
-      '@types/node':
-        specifier: 24.3.0
-        version: 24.3.0
-      eslint:
-        specifier: 9.39.5
-        version: 9.39.5(jiti@1.21.7)
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-      vite:
-        specifier: 7.3.8
-        version: 7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1)
-      vitest:
-        specifier: 4.1.12
-        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1))
-
-  packages/notifications:
-    devDependencies:
-      '@multiplayer/eslint-config':
-        specifier: workspace:*
-        version: link:../eslint-config
-      '@types/node':
-        specifier: 24.3.0
-        version: 24.3.0
-      eslint:
-        specifier: 9.39.5
-        version: 9.39.5(jiti@1.21.7)
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-
-  packages/observability:
-    devDependencies:
-      '@multiplayer/eslint-config':
-        specifier: workspace:*
-        version: link:../eslint-config
-      '@types/node':
-        specifier: 24.3.0
-        version: 24.3.0
-      eslint:
-        specifier: 9.39.5
-        version: 9.39.5(jiti@1.21.7)
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-
   packages/realtime:
     devDependencies:
       '@multiplayer/eslint-config':
@@ -446,9 +355,6 @@ importers:
       '@multiplayer/github':
         specifier: workspace:*
         version: link:../github
-      '@multiplayer/image-gen':
-        specifier: workspace:*
-        version: link:../image-gen
       '@multiplayer/realtime':
         specifier: workspace:*
         version: link:../realtime
@@ -501,21 +407,6 @@ importers:
       vitest:
         specifier: 4.1.12
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1))
-
-  packages/ui:
-    devDependencies:
-      '@multiplayer/eslint-config':
-        specifier: workspace:*
-        version: link:../eslint-config
-      '@types/node':
-        specifier: 24.3.0
-        version: 24.3.0
-      eslint:
-        specifier: 9.39.5
-        version: 9.39.5(jiti@1.21.7)
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
 
 packages:
 

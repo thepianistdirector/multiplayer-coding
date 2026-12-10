@@ -1,60 +1,18 @@
-<!-- generated-by: gsd-doc-writer -->
-# Database Migrations
+# Database migrations
 
-SQL migrations under `supabase/migrations/` are authoritative. Drizzle may generate typed schemas and candidate SQL; checked-in SQL including RLS, indexes, functions, triggers, and constraints is what CI applies.
+The schema is the ordered SQL files in `packages/db/migrations/`. `migrate()` in `packages/db` applies the ones a database has not seen and records them in `_migrations`.
+
+- Locally the app applies them itself with `DATABASE_MIGRATIONS_MODE=apply`.
+- Staging and production use `DATABASE_MIGRATIONS_MODE=external`: apply migrations with the database owner role before deploying the code that needs them. The Worker's roles cannot change the schema.
+
+## A new hosted database
+
+Before the first migration, create the runtime roles `app_user` and `app_service` with strong generated passwords. Migrations 0002 and 0009 keep existing roles, and create missing ones with development passwords.
 
 ## Rules
 
-1. Every migration is a reviewed artifact.
-2. Do not deploy the app when required migrations are missing or incompatible.
-3. Prefer expand/contract: add columns/tables, backfill, switch reads, then drop.
-4. Enable RLS in the same migration that creates a tenant-bearing public table. A table without RLS must not ship.
-5. Helper functions used by policies ship before the policies.
-6. Idempotency unique indexes ship with the tables they protect (messages, webhook deliveries, leases, provider events).
-7. Do not rewrite committed migrations that have run in shared environments. Add a follow-up.
-
-## Local
-
-```bash
-pnpm db:reset
-pnpm seed
-```
-
-`pnpm db:reset` applies all migrations from zero and wipes local data. It is the supported path after pulling migration changes.
-
-When Supabase CLI is used directly:
-
-```bash
-supabase start
-supabase db reset
-supabase migration new descriptive_name
-```
-
-## CI
-
-CI must:
-
-- apply migrations to an empty Postgres
-- run RLS matrix tests
-- fail if Drizzle schema and SQL drift (once the check exists)
-- refuse production deploy on migration failure
-
-## Rollback strategy
-
-- **Safe:** revert the application to a version compatible with the new schema (expand/contract).
-- **Forward fix:** add a new migration that corrects data or tightens a policy.
-- **Last resort:** restore from backup ([backups.md](backups.md)) to a point before a destructive migration. This is an incident, not a routine deploy step.
-
-Never drop `audit_events` or `credit_ledger_entries` in a down migration. Never un-hash lease or pairing-code columns.
-
-## Schemas
-
-| Schema | Migrations must |
-|--------|-----------------|
-| `public` | RLS + grants for `authenticated` / `anon` only as specified in the [RLS matrix](../security/rls-policy-matrix.md) |
-| `private` | No grants to `anon` or `authenticated` |
-| `audit` | Insert for service role; select for `audit.view` |
-
-## Seed versus migrations
-
-Seed (`pnpm seed`) is not a migration. Plans, default entitlements, reserved usernames, and demo content belong in seed or a clearly marked data migration. Demo accounts must not run in production.
+1. Never edit a migration that has run in production. Add a new one.
+2. A new tenant table gets row-level security in the same migration.
+3. Rehearse on staging before production.
+4. Before dropping or rewriting data, take a full dump and check that it restores.
+5. `packages/server/tests/pg/project-needs.pg.test.ts` pins the number of migration files. Update it when you add one.

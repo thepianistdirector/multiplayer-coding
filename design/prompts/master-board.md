@@ -1,3 +1,0 @@
-Create an original high-fidelity product design reference for MULTIPLAYER...
-
-See MULTIPLAYER_COMPREHENSIVE_CODEX_BUILD_PROMPT.md section 30.4.

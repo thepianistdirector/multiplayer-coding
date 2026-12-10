@@ -1,0 +1,28 @@
+# Progress
+
+Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-coding/issues/203). Audit behind it: [docs/rethink/2026-12-09-audit.md](docs/rethink/2026-12-09-audit.md). Owner actions: [BLOCKERS.md](BLOCKERS.md).
+
+## A. Delete
+
+- [ ] A1 Clean repo, honest CI (in review)
+- [ ] A2 Dormant features
+- [ ] A3 Conversation features
+- [ ] A4 One backend
+- [ ] A5 Drop dormant tables
+
+## B. The loop
+
+- [ ] B1 Publish in one step
+- [ ] B2 Organization repositories and co-maintainers
+- [ ] B3 Claims that end
+- [ ] B4 Review queue and notifications
+- [ ] B5 A Gauntlet that matches its promise
+- [ ] B6 Agent handoff and MCP
+- [ ] B7 A quest from a GitHub issue
+
+## C. One interface
+
+- [ ] C1 Design system, layout, quest page
+- [ ] C2 Board, projects and project tabs
+- [ ] C3 Me, Record, sign-in, landing
+- [ ] C4 Docs, page titles, redirects

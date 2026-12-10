@@ -15,14 +15,11 @@ const nextConfig: NextConfig = {
     '@multiplayer/server',
     '@multiplayer/domain',
     '@multiplayer/config',
-    '@multiplayer/ui',
-    '@multiplayer/i18n',
     '@multiplayer/runner-protocol',
     '@multiplayer/github',
     '@multiplayer/billing',
     '@multiplayer/storage',
     '@multiplayer/realtime',
-    '@multiplayer/image-gen',
   ],
   experimental: {
     serverActions: {

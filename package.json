@@ -36,7 +36,7 @@
     "dev:services": "node scripts/dev-services.mjs",
     "build": "turbo build",
     "test": "turbo test",
-    "test:unit": "pnpm --filter @multiplayer/domain test && pnpm --filter @multiplayer/billing test && pnpm --filter @multiplayer/github test && pnpm --filter @multiplayer/storage test && pnpm --filter @multiplayer/realtime test && pnpm --filter @multiplayer/image-gen test && pnpm --filter @multiplayer/runner-protocol test && pnpm --filter @multiplayer/config test",
+    "test:unit": "pnpm --filter @multiplayer/domain test && pnpm --filter @multiplayer/billing test && pnpm --filter @multiplayer/github test && pnpm --filter @multiplayer/storage test && pnpm --filter @multiplayer/realtime test && pnpm --filter @multiplayer/runner-protocol test && pnpm --filter @multiplayer/config test",
     "test:integration": "pnpm --filter @multiplayer/server test",
     "test:e2e": "pnpm --filter @multiplayer/web test:e2e",
     "lint": "turbo lint",
@@ -47,8 +47,7 @@
     "seed": "node scripts/seed.mjs",
     "seed:oss": "node scripts/seed-oss.mjs",
     "runner:dev": "cargo run -p runner-cli",
-    "rust:check": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
-    "generate:design": "pnpm --filter @multiplayer/image-gen generate"
+    "rust:check": "cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace"
   },
   "devDependencies": {
     "@multiplayer/eslint-config": "workspace:*",

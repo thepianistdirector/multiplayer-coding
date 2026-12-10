@@ -1,7 +1,0 @@
-flowchart LR
-  Caller["Platform caller"] --> Edge["Edge lease authority"]
-  Runner["Runner client"] -->|"Pairing over handwritten HTTP"| Edge
-  Edge --> Events["Shared event retention"]
-  Supplier["Delivery supplier"] --> Core["Rust runner core"]
-  Core -->|"Self-described signature and lease"| Adapter["Adapter boundary"]
-  Edge -. "Integration not wired" .- Core

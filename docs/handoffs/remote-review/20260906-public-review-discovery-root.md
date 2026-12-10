@@ -1,7 +1,0 @@
-# Root public review discovery verification
-
-Root inspected the complete independently approved three-file candidate and integrated it with the Low/default reviewer. Eight exact new PostgreSQL discovery tests passed on fresh local database tanduna_root_discovery_20260906; ten ordinary worker unit tests passed. Independent evidence also covers two previous explicit-project cases and typechecks. No role, grant, policy, schema, provider credential or task-content mutation.
-
-Production preflight used the ordinary app_user connection and a separate host cursor. It saw all five existing public SUBMITTED entry IDs and returned zero currently due publications; all corresponding reviews had completed or were running. No review callback was permitted in this preflight. This confirms live metadata visibility and an empty due result at that instant, not production processing of a future candidate. Local PostgreSQL tests exercise actual candidate selection with fixture outcomes only.
-
-Scope public_entries rotates over at most25 metadata IDs and evaluates current project/creator capability before invoking the existing reviewer as the recorded creator. It is not global FIFO. Old nondue entries and org-only authority without an eligible project member retain the documented limits. Actual service activation/import path/cursor verification must be recorded separately. The current active service already uses reviewed sourceea04938 and has completed two actual Low/default original-project reviews, both CHANGES_REQUESTED.
