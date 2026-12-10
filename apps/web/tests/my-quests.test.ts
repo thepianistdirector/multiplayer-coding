@@ -11,7 +11,7 @@ vi.mock('../lib/app-instance', () => ({ getApp: async () => state.app }));
 vi.mock('../lib/scoped', () => ({ listActorProjects: async () => [] }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/me', useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
 
-const { default: Home } = await import('../app/app/page');
+const { default: Home } = await import('../app/me/page');
 
 function pull(number: number, updatedAt: number, status: GauntletPullView['status'], pullState: GauntletPullView['pullState'] = 'open'): GauntletPullView {
   return {

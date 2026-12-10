@@ -1,14 +1,14 @@
 import Link from 'next/link';
 import { PROFILE_DETAILS_LIMITS } from '@multiplayer/server';
-import { AppFrame } from '../../../../components/tanduna/Frame';
-import { GitHubAccountLink } from '../../../../components/tanduna/GitHubAccountLink';
-import { Bar, ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
-import { ProfileSettingsForm } from '../../../../components/tanduna/ProfileSettingsForm';
-import { requireActor } from '../../../../lib/actor';
-import { getApp } from '../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../lib/not-found';
-import { fromPublicProfile, publicProfilePath } from '../../../../lib/profile-form';
-import { getPublicProfile } from '../../../../lib/scoped';
+import { AppFrame } from '../../../components/tanduna/Frame';
+import { GitHubAccountLink } from '../../../components/tanduna/GitHubAccountLink';
+import { Bar, ContentTitle, Group } from '../../../components/tanduna/LocationBar';
+import { ProfileSettingsForm } from '../../../components/tanduna/ProfileSettingsForm';
+import { requireActor } from '../../../lib/actor';
+import { getApp } from '../../../lib/app-instance';
+import { loadOrNotFound } from '../../../lib/not-found';
+import { fromPublicProfile, publicProfilePath } from '../../../lib/profile-form';
+import { getPublicProfile } from '../../../lib/scoped';
 import { readProfileAction, saveProfileAction } from './actions';
 import type { Metadata } from 'next';
 
@@ -32,7 +32,7 @@ export default async function ProfileSettingsPage({
   return (
     <AppFrame viewer={viewer}>
       <Bar
-        crumbs={[{ label: 'Home', href: '/app' }, { label: 'Profile' }]}
+        crumbs={[{ label: 'Home', href: '/me' }, { label: 'Profile' }]}
         actions={
           <Link href={profileHref} className="td-btn td-btn-ghost td-btn-sm">
             View

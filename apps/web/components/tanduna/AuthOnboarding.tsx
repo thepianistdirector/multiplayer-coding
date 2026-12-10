@@ -63,7 +63,7 @@ export function AuthOnboarding({
           </div>
           <h2 className={styles.pathTitle}>Start a project</h2>
           <p className={styles.pathText}>Write the story, connect the repository, post the first quest.</p>
-          <Link href="/app/projects/new" className="td-btn">
+          <Link href="/new" className="td-btn">
             New project
             <Icon name="arrow-right" size={14} />
           </Link>
@@ -88,7 +88,7 @@ export function AuthOnboarding({
       </section>
 
       <div className={styles.foot}>
-        <Link href="/app" className="td-btn td-btn-hero">
+        <Link href="/me" className="td-btn td-btn-hero">
           Go to your home
         </Link>
         <Link href="/docs" className="td-btn td-btn-ghost td-btn-lg">

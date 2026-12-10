@@ -32,7 +32,7 @@ async function join(formData: FormData) {
   // current data on their next visit.
   revalidatePath(`/projects/${project.slug}`);
   revalidatePath(`/projects/${project.slug}`, 'layout');
-  revalidatePath('/app');
+  revalidatePath('/me');
 }
 
 export default async function PublicProjectPage({

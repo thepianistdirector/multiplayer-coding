@@ -50,7 +50,7 @@ export async function publicClaimAction(_state: TaskActionState, formData: FormD
   revalidatePath(questPath);
   revalidatePath(`/projects/${project.slug}`);
   if (joining) revalidatePath(`/projects/${project.slug}`, 'layout');
-  revalidatePath('/app');
+  revalidatePath('/me');
   redirect(`${questPath}?claim=claimed`);
 }
 
@@ -82,7 +82,7 @@ export async function publicReleaseAction(_state: TaskActionState, formData: For
   if (released) {
     await saveApp(app);
     revalidatePath(`/projects/${project.slug}`);
-    revalidatePath('/app');
+    revalidatePath('/me');
   }
   revalidatePath(questPath);
   redirect(`${questPath}?claim=released`);

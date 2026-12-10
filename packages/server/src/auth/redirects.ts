@@ -1,4 +1,4 @@
-const FALLBACK = '/app';
+const FALLBACK = '/me';
 
 function hasForbiddenChars(value: string): boolean {
   if (/[\s\\]/.test(value)) return true;

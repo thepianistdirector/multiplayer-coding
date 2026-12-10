@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { Empty } from '../../../components/tanduna/Empty';
-import { AppFrame, SiteFrame } from '../../../components/tanduna/Frame';
-import { Bar, ContentTitle } from '../../../components/tanduna/LocationBar';
-import { Tag } from '../../../components/tanduna/Tag';
-import { currentActor } from '../../../lib/actor';
-import { getApp } from '../../../lib/app-instance';
-import { waitedFor } from '../../../lib/review-queue';
+import { Empty } from '../../components/tanduna/Empty';
+import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
+import { Bar, ContentTitle } from '../../components/tanduna/LocationBar';
+import { Tag } from '../../components/tanduna/Tag';
+import { currentActor } from '../../lib/actor';
+import { getApp } from '../../lib/app-instance';
+import { waitedFor } from '../../lib/review-queue';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Review · Tanduna' };

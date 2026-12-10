@@ -445,7 +445,7 @@ const tools: RegisteredTool[] = [
           expiresAt: candidate.expiresAt,
         })),
         // Where a person authorizes more repositories.
-        projectCreationUrl: '/app/projects/new',
+        projectCreationUrl: '/new',
         inbox,
       };
     },
@@ -454,7 +454,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.create',
       title: 'Create a Tanduna project',
-      description: 'Create one project atomically with a previously authorized GitHub repository. Take repositoryCandidateId from repositoryCandidates in tanduna.me.get; when that list is empty, the person authorizes a repository at /app/projects/new. Browser uploads may supply only existing ordered media IDs; binary data is not accepted here.',
+      description: 'Create one project atomically with a previously authorized GitHub repository. Take repositoryCandidateId from repositoryCandidates in tanduna.me.get; when that list is empty, the person authorizes a repository at /new. Browser uploads may supply only existing ordered media IDs; binary data is not accepted here.',
       inputSchema: objectSchema(
         {
           name: stringSchema('Project name.', 200),
@@ -708,7 +708,7 @@ const tools: RegisteredTool[] = [
             ...claimed,
             githubAccount: null,
             nextStep:
-              'Link your GitHub account in Profile settings (/app/settings/profile on this Tanduna site) before opening the pull request. The Gauntlet bounces a pull request whose author is not the GitHub account linked by the claim holder.',
+              'Link your GitHub account in Profile settings (/me/settings on this Tanduna site) before opening the pull request. The Gauntlet bounces a pull request whose author is not the GitHub account linked by the claim holder.',
           };
     },
   },

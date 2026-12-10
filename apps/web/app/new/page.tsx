@@ -1,16 +1,16 @@
 import { revalidatePath } from 'next/cache';
-import { AppFrame } from '../../../../components/tanduna/Frame';
-import { Bar, ContentTitle } from '../../../../components/tanduna/LocationBar';
-import { ProjectCreateForm } from '../../../../components/tanduna/ProjectCreateForm';
-import { ProjectCreationReturn } from '../../../../components/tanduna/ProjectCreationReturn';
-import { requireActor } from '../../../../lib/actor';
-import { getApp } from '../../../../lib/app-instance';
-import { publicRepositoryCandidate } from '../../../../lib/github-connection-handlers';
-import { buildGitHubAppInstallUrl } from '../../../../lib/github-project-connection';
-import { loadOrNotFound } from '../../../../lib/not-found';
-import { runProjectCreateAction } from '../../../../lib/project-create-action';
-import { projectDraftKey, type ProjectFormState } from '../../../../lib/project-create-form';
-import { classifyCallbackQuery } from '../../../../lib/project-creation-return';
+import { AppFrame } from '../../components/tanduna/Frame';
+import { Bar, ContentTitle } from '../../components/tanduna/LocationBar';
+import { ProjectCreateForm } from '../../components/tanduna/ProjectCreateForm';
+import { ProjectCreationReturn } from '../../components/tanduna/ProjectCreationReturn';
+import { requireActor } from '../../lib/actor';
+import { getApp } from '../../lib/app-instance';
+import { publicRepositoryCandidate } from '../../lib/github-connection-handlers';
+import { buildGitHubAppInstallUrl } from '../../lib/github-project-connection';
+import { loadOrNotFound } from '../../lib/not-found';
+import { runProjectCreateAction } from '../../lib/project-create-action';
+import { projectDraftKey, type ProjectFormState } from '../../lib/project-create-form';
+import { classifyCallbackQuery } from '../../lib/project-creation-return';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'New project · Tanduna' };
@@ -21,7 +21,7 @@ async function createProjectAction(_previous: ProjectFormState, formData: FormDa
   const app = await getApp();
   const created = await runProjectCreateAction(app, user.id, formData);
   if (created.status !== 'success') return created;
-  revalidatePath('/app');
+  revalidatePath('/me');
   revalidatePath('/projects');
   revalidatePath(`/projects/${created.project.slug}`, 'layout');
   revalidatePath(`/projects/${created.project.slug}`);
@@ -37,7 +37,7 @@ async function createProjectAction(_previous: ProjectFormState, formData: FormDa
  * the form.
  */
 export default async function NewProject({ searchParams }: { searchParams: Promise<{ github?: string; attempt?: string }> }) {
-  const user = await requireActor('/app/projects/new');
+  const user = await requireActor('/new');
   const app = await getApp();
   const query = await searchParams;
   const viewer = { displayName: user.displayName, username: user.username };
@@ -45,7 +45,7 @@ export default async function NewProject({ searchParams }: { searchParams: Promi
   if (callback.kind !== 'absent') {
     return (
       <AppFrame viewer={viewer}>
-        <Bar crumbs={[{ label: 'Home', href: '/app' }, { label: 'New' }]} />
+        <Bar crumbs={[{ label: 'Home', href: '/me' }, { label: 'New' }]} />
         <main className="td-content td-content-narrow">
           <ContentTitle title="New" />
           <ProjectCreationReturn
@@ -66,7 +66,7 @@ export default async function NewProject({ searchParams }: { searchParams: Promi
 
   return (
     <AppFrame viewer={viewer}>
-      <Bar crumbs={[{ label: 'Home', href: '/app' }, { label: 'New project' }]} />
+      <Bar crumbs={[{ label: 'Home', href: '/me' }, { label: 'New project' }]} />
       <main className="td-content td-content-narrow">
         <ContentTitle
           title="New project"

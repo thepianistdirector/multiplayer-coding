@@ -7,7 +7,7 @@ export function authReturnPath(candidate: unknown): string | null {
   if (/^\/projects\/[a-zA-Z0-9_-]+$/.test(path)) return path;
   // A public quest page, so a visitor who signs in to claim it lands back on it.
   if (/^\/projects\/[a-zA-Z0-9_-]+\/(?:quests|tasks)\/(?!new$)[a-zA-Z0-9_-]+$/.test(path)) return path;
-  return path === '/app/projects/new' ? path : null;
+  return path === '/new' ? path : null;
 }
 
 export function authReturnEntry(
@@ -21,7 +21,7 @@ export function authReturnEntry(
 export function afterAuthDestination(
   user: { usernameClaimedAt: number | null },
   candidate: unknown,
-  fallback = '/app',
+  fallback = '/me',
 ): string {
   const next = authReturnPath(candidate);
   if (user.usernameClaimedAt == null) return authReturnEntry('/auth/onboarding', next);

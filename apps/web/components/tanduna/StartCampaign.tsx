@@ -12,7 +12,7 @@ import styles from './Marketing.module.css';
  * what the project needs before it can open, and the one action that starts it.
  */
 export function StartCampaign({ viewer }: { viewer: Viewer }) {
-  const start = viewer ? '/app/projects/new' : authReturnEntry('/auth/sign-up', '/app/projects/new');
+  const start = viewer ? '/new' : authReturnEntry('/auth/sign-up', '/new');
   return (
     <SiteFrame viewer={viewer}>
       <main className={styles.page}>

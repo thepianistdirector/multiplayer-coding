@@ -95,7 +95,7 @@ export default async function AppHome() {
           id="inbox-title"
           title="Inbox"
           count={unread > 0 ? `${unread} unread` : 'nothing unread'}
-          href="/app/inbox"
+          href="/me/inbox"
           hrefLabel="Open inbox"
         >
           {recent.length > 0 ? (
@@ -125,7 +125,7 @@ export default async function AppHome() {
           id="projects-title"
           title="Your projects"
           count={myProjects.length}
-          {...(myProjects.length > 0 ? { href: '/app/projects/new', hrefLabel: 'New project' } : {})}
+          {...(myProjects.length > 0 ? { href: '/new', hrefLabel: 'New project' } : {})}
         >
           {myProjects.length > 0 ? (
             <ul className="td-list">
@@ -142,7 +142,7 @@ export default async function AppHome() {
                   <Link href="/projects" className="td-btn td-btn-sm">
                     Explore projects
                   </Link>
-                  <Link href="/app/projects/new" className="td-btn td-btn-sm">
+                  <Link href="/new" className="td-btn td-btn-sm">
                     New project
                   </Link>
                 </>

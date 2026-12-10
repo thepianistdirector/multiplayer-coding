@@ -73,7 +73,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       {
         title: 'Link your GitHub account',
         body: 'In Profile settings, choose Link GitHub account. The Gauntlet bounces a pull request whose GitHub author is not the account linked to the claim.',
-        action: { label: 'Profile settings', href: '/app/settings/profile' },
+        action: { label: 'Profile settings', href: '/me/settings' },
       },
       {
         title: 'Connect your agent (optional)',
@@ -104,7 +104,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       {
         title: 'Read the Gauntlet check',
         body: 'The Tanduna Gauntlet check appears on the pull request. It passes when you hold the claim, your linked GitHub account opened the pull request, every change stays inside the allowed paths and out of the excluded ones, and any CI checks reported on the commit finish without a failure. If it bounces, fix what it names and push again. Your home page shows each quest you hold with its latest verdict.',
-        action: { label: 'Your quests', href: '/app' },
+        action: { label: 'Your quests', href: '/me' },
       },
       {
         title: 'Get reviewed and merged',
@@ -173,7 +173,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       {
         title: 'Authorize GitHub and choose the repository',
         body: 'New project starts with the repository. Choose who can see the project, then authorize GitHub so the Tanduna GitHub App can list the repositories you own or administer, and pick one. Only a public repository qualifies for a public project. Tanduna confirms your choice with GitHub before the details open; a choice lasts a short while, and Reload choices lists them again after GitHub returns you or a choice expires.',
-        action: { label: 'New project', href: '/app/projects/new' },
+        action: { label: 'New project', href: '/new' },
         note: 'Signing in with GitHub alone lists nothing; the App authorization does. Repositories where you can only read or push are not offered.',
       },
       {
@@ -286,7 +286,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
         action: { label: 'Sign in', href: '/auth/sign-in' },
         secondaryActions: [
           { label: 'Create an account', href: '/auth/sign-up' },
-          { label: 'Web workspace', href: '/app' },
+          { label: 'Web workspace', href: '/me' },
         ],
       },
       {

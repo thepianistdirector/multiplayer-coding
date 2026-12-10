@@ -33,7 +33,7 @@ export function ProjectCreationReturn({
   attempt,
   status,
   actorId,
-  backHref = '/app',
+  backHref = '/me',
   fallback,
 }: {
   attempt: string | null;

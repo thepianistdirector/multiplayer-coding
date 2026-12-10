@@ -495,7 +495,7 @@ export function ProjectCreateForm({
                 <button type="button" className="td-btn td-btn-sm" disabled={repo.pending !== null} onClick={() => void reloadChoices()}>
                   {repo.pending === 'loading' ? 'Loading choices…' : 'Reload choices'}
                 </button>
-                <a href="/app" target="_blank" rel="noreferrer" className="td-btn td-btn-ghost td-btn-sm">
+                <a href="/me" target="_blank" rel="noreferrer" className="td-btn td-btn-ghost td-btn-sm">
                   Open your projects in a new tab
                 </a>
               </div>
@@ -508,7 +508,7 @@ export function ProjectCreateForm({
                 choices if needed, then choose a repository so GitHub can confirm it again.
               </p>
               <div className="td-form-actions mt-1">
-                <a href="/app" target="_blank" rel="noreferrer" className="td-btn td-btn-ghost td-btn-sm">
+                <a href="/me" target="_blank" rel="noreferrer" className="td-btn td-btn-ghost td-btn-sm">
                   Open your projects in a new tab
                 </a>
               </div>
@@ -787,7 +787,7 @@ export function ProjectCreateForm({
       <div className="grid gap-2">
         <div className="td-form-actions">
           <CreateButton disabled={!canSubmit} done={created !== null} />
-          <Link href="/app" className="td-btn">
+          <Link href="/me" className="td-btn">
             Cancel
           </Link>
         </div>

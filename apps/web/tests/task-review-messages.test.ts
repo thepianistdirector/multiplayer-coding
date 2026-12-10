@@ -39,7 +39,7 @@ describe('ordinary task review messages presentation', () => {
   it('passes the continuation distinction from the Inbox page for an empty stale cursor', async () => {
     readers.listTaskReviewMessages.mockResolvedValue({ items: [], nextCursor: null });
     readers.queryInbox.mockResolvedValue({ items: [{ id: 'notification', userId: 'owner', title: 'Existing saved notification', body: 'Keep ordinary triage', read: false, category: null, targetUrl: null, readAt: null, archivedAt: null, createdAt: 1000 }], nextCursor: null });
-    const Page = (await import('../app/app/inbox/page')).default;
+    const Page = (await import('../app/me/inbox/page')).default;
     const stale = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ reviewCursor: '1000:stale' }) }));
     expect(readers.listTaskReviewMessages).toHaveBeenLastCalledWith('owner', { limit: 10, cursor: '1000:stale' });
     expect(stale).toContain('aria-label="Quest review message pages"'); expect(stale).toContain('>Latest<'); expect(stale).toContain('href="/me/inbox"'); expect(stale).not.toContain('Quest review messages'); expect(stale).not.toContain('Nothing on this page'); expect(stale).toContain('Existing saved notification');
@@ -53,7 +53,7 @@ describe('ordinary task review messages presentation', () => {
   it('keeps the actual Inbox notification list available when its independent review read fails', async () => {
     readers.listTaskReviewMessages.mockRejectedValue(new Error('LOCAL read failure fixture'));
     readers.queryInbox.mockResolvedValue({ items: [{ id: 'notification', userId: 'owner', title: 'Existing saved notification', body: 'Keep ordinary triage', read: false, category: null, targetUrl: null, readAt: null, archivedAt: null, createdAt: 1000 }], nextCursor: null });
-    const Page = (await import('../app/app/inbox/page')).default;
+    const Page = (await import('../app/me/inbox/page')).default;
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({ state: 'ALL' }) }));
     expect(html).toContain('Could not load');
     expect(html).toContain('Existing saved notification');

@@ -2,8 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { PROFILE_DETAILS_LIMITS } from '@multiplayer/server';
-import { requireActor } from '../../../../lib/actor';
-import { getApp } from '../../../../lib/app-instance';
+import { requireActor } from '../../../lib/actor';
+import { getApp } from '../../../lib/app-instance';
 import {
   PROFILE_RELOAD_FAILED,
   PROFILE_SETTINGS_PATH,
@@ -12,8 +12,8 @@ import {
   runProfileSave,
   type ProfileActionState,
   type ProfileReadState,
-} from '../../../../lib/profile-form';
-import { getPublicProfile } from '../../../../lib/scoped';
+} from '../../../lib/profile-form';
+import { getPublicProfile } from '../../../lib/scoped';
 
 /**
  * Saves exactly the dirty fields of the signed-in person's profile. The actor comes

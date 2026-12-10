@@ -74,7 +74,7 @@ function ClaimBody({
           {state.needsGitHub ? (
             <p className="td-notice mt-3 text-sm" data-tone="warning">
               Link your GitHub account before you open the pull request: the Gauntlet bounces one whose author is not you.{' '}
-              <Link href="/app/settings/profile" className="td-link">
+              <Link href="/me/settings" className="td-link">
                 Link GitHub
               </Link>
             </p>

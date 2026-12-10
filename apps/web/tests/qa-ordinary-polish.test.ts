@@ -6,7 +6,7 @@ import { DiscoveryCampaigns } from '../components/tanduna/DiscoveryCampaigns';
 import { SiteFrame } from '../components/tanduna/Frame';
 import { currentRepositoryCandidate } from '../components/tanduna/GitHubRepositoryConnection';
 import SignInPage from '../app/auth/sign-in/page';
-import AppHome from '../app/app/page';
+import AppHome from '../app/me/page';
 
 const mocks = vi.hoisted(() => ({
   actor: vi.fn(),
