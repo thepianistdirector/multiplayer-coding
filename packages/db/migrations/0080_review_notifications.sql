@@ -26,9 +26,23 @@ CREATE TRIGGER gauntlet_pulls_stamp_pass
 BEFORE INSERT OR UPDATE ON public.gauntlet_pulls
 FOR EACH ROW EXECUTE FUNCTION public.stamp_gauntlet_pass();
 
+-- Whether a given person can open a project. Same rules as can_view_project, which only answers for the
+-- current user; invitations and platform admins are left out, as neither makes someone owed a notice.
+CREATE FUNCTION public.user_can_open_project(p public.projects, p_user_id text) RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+  SELECT (p.visibility = 'PUBLIC' AND p.status <> 'DRAFT')
+    OR p.owner_user_id = p_user_id
+    OR EXISTS (SELECT 1 FROM public.project_members m WHERE m.project_id = p.id AND m.user_id = p_user_id)
+    OR (p.visibility = 'PRIVATE' AND EXISTS (
+      SELECT 1 FROM public.org_members o WHERE o.organization_id = p.organization_id AND o.user_id = p_user_id));
+$$;
+REVOKE ALL ON FUNCTION public.user_can_open_project(public.projects, text) FROM PUBLIC;
+
 -- Passed on the current head: everyone who can review it. Bounced on the current head: the author, when
--- their GitHub account is linked here and they can see the project. The notification id is built from the
--- pull request, the head and the person, so a re-run or a later update tells nobody twice.
+-- their GitHub account is linked here. Both only if they can open the project. The notification id is built
+-- from the pull request, the head and the person, so a re-run or a later update tells nobody twice.
 CREATE FUNCTION public.notify_gauntlet_verdict() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -54,6 +68,7 @@ BEGIN
         SELECT om.user_id FROM public.org_members om
          WHERE om.organization_id = v_project.organization_id AND om.role IN ('ORG_OWNER', 'ORG_ADMIN')
       ) m
+     WHERE public.user_can_open_project(v_project, m.user_id)
     ON CONFLICT DO NOTHING;
   ELSE
     INSERT INTO public.notifications (id, user_id, title, body, read, category, target_url, created_at)
@@ -67,9 +82,7 @@ BEGIN
            v_now
       FROM public.source_control_identities i
      WHERE i.provider = 'github' AND i.provider_user_id = NEW.author_provider_user_id
-       AND ((v_project.visibility = 'PUBLIC' AND v_project.status <> 'DRAFT')
-         OR v_project.owner_user_id = i.user_id
-         OR EXISTS (SELECT 1 FROM public.project_members pm WHERE pm.project_id = NEW.project_id AND pm.user_id = i.user_id))
+       AND public.user_can_open_project(v_project, i.user_id)
     ON CONFLICT DO NOTHING;
   END IF;
   RETURN NEW;
