@@ -889,7 +889,7 @@
 }
 .station[data-gate='true'] .stationDetails[open] .stationDot {
   background: var(--stamp);
-  color: #fff;
+  color: var(--accent-ink);
 }
 .stationName {
   font-family: var(--display);

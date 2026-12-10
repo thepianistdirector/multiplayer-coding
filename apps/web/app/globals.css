@@ -21,6 +21,7 @@
   --bg-surface: #ffffff;
   --bg-elevated: #fbfaf6;
   --bg-hover: #ebe6da;
+  --bg-current: rgba(11, 14, 31, 0.07);
   --border-subtle: #e0dacb;
   --border-strong: #c9c1ad;
   --text-primary: #0b0e1f;
@@ -65,6 +66,7 @@
     --bg-surface: #1a1d2c;
     --bg-elevated: #1f2334;
     --bg-hover: #262a3d;
+    --bg-current: #353a56;
     --border-subtle: #2e3248;
     --border-strong: #4a4f6d;
     --text-primary: #f2efe6;
@@ -713,7 +715,7 @@ h3 {
   }
   .td-nav-link[aria-current='page'],
   .td-nav-link[data-active='true'] {
-    background: var(--bg-hover);
+    background: var(--bg-current);
     color: var(--text-primary);
   }
   .td-nav-label {
