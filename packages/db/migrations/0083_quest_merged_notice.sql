@@ -13,7 +13,9 @@ BEGIN
     FROM public.projects p
     JOIN public.tasks t ON t.id = NEW.task_id AND t.project_id = p.id
    WHERE p.id = NEW.project_id AND p.archived_at IS NULL
-     AND public.user_can_open_project(p, NEW.user_id)
+     -- user_can_open_project leaves platform admins out; this notice is owed to one, as it is their own work.
+     AND (public.user_can_open_project(p, NEW.user_id)
+       OR EXISTS (SELECT 1 FROM public.users u WHERE u.id = NEW.user_id AND u.is_platform_admin))
   ON CONFLICT DO NOTHING;
   RETURN NULL;
 END $$;
