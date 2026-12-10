@@ -9,7 +9,7 @@ const appDir = new URL('../app/', import.meta.url);
 function routeExists(href: string): boolean {
   const path = href.replace(/^\//, '');
   return ['page.tsx', 'page.ts'].some((file) => existsSync(new URL(`${path ? `${path}/` : ''}${file}`, appDir))) ||
-    (path.startsWith('guide/') && findGuideSection(path.slice('guide/'.length)) != null);
+    (path.startsWith('docs/') && findGuideSection(path.slice('docs/'.length)) != null);
 }
 
 describe('first-hour guide', () => {
@@ -38,9 +38,9 @@ describe('first-hour guide', () => {
 
   it('links only to pages that exist, including the agent setup', () => {
     const hrefs = section.steps.flatMap((step) => (step.action ? [step.action.href] : []));
-    expect(hrefs).toContain('/guide/connect-through-mcp');
+    expect(hrefs).toContain('/docs/connect-through-mcp');
     for (const href of hrefs) expect(routeExists(href), href).toBe(true);
-    expect(routeExists('/guide/no-such-guide')).toBe(false);
+    expect(routeExists('/docs/no-such-guide')).toBe(false);
     expect(routeExists('/app/no-such-page')).toBe(false);
   });
 

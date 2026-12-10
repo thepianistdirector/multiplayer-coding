@@ -96,7 +96,7 @@ describe('ordinary public documentation', () => {
 
   it('makes MCP setup reachable from the landing without promising automatic execution', () => {
     const html = renderToStaticMarkup(createElement(LandingPresentation, { viewer: null }));
-    expect(html).toContain('href="/guide/connect-through-mcp"');
+    expect(html).toContain('href="/docs/connect-through-mcp"');
     expect(html).toContain('Copy setup for my agent');
     expect(html).toContain('find open quests');
     expect(html).toContain('The maintainer reviews your contribution.');
@@ -185,6 +185,6 @@ describe('ordinary public documentation', () => {
       expect(text).toContain('codex mcp get tanduna');
     }
     // The guide step's link to the setup commands resolves outside the guide page too.
-    expect(await getFull().text()).toContain('(https://tanduna.com/guide/connect-through-mcp#mcp-setup-title)');
+    expect(await getFull().text()).toContain('(https://tanduna.com/docs/connect-through-mcp#mcp-setup-title)');
   });
 });
