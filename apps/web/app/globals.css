@@ -777,17 +777,11 @@ h3 {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .td-projectbar-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 32px;
-    margin-left: auto;
-    color: var(--text-secondary);
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .td-projectbar-link:hover {
-    color: var(--text-primary);
+  /* Five tabs are wider than a phone: the row scrolls instead of pushing the page sideways. */
+  .td-projectbar-tabs {
+    flex: 0 1 auto;
+    max-width: 100%;
+    overflow-x: auto;
   }
 
   .td-bar {
@@ -2105,8 +2099,7 @@ h3 {
     .td-btn-sm {
       min-height: 44px;
     }
-    .td-nav-link,
-    .td-projectbar-link {
+    .td-nav-link {
       min-height: 44px;
     }
     .td-row {

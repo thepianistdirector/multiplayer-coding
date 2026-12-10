@@ -98,7 +98,8 @@ describe('PR #2 review corrections', () => {
     // Raw BACKLOG/READY statuses are open, but a DRAFT or SUBMITTED publication is not takeable work.
     const unpublished = render([task('t-1', 'BACKLOG', 'DRAFT'), task('t-2', 'READY', 'SUBMITTED')]);
     expect(unpublished).not.toContain('Take a quest');
-    expect(unpublished).toContain('Open workspace');
+    // The quest list stays one tab away, drafts included for those who may see them.
+    expect(unpublished).toContain('href="/p/fixture/tasks"');
     const published = render([task('t-1', 'BACKLOG', 'DRAFT'), task('t-3', 'READY', 'PUBLISHED')]);
     expect(published).toContain('Take a quest');
     expect(published).toContain('href="/p/fixture/tasks"');
@@ -122,7 +123,7 @@ describe('PR #2 review corrections', () => {
       expect(html).toMatch(/href="\/projects\/fixture\/roadmap"[^>]*>Roadmap</);
       expect(html).not.toContain('Read the plan');
       expect(html.match(/href="\/projects\/fixture\/roadmap"/g)).toHaveLength(1);
-      expect(html).toContain(isMember ? 'Open workspace' : 'Join for free');
+      expect(html.includes('Join for free')).toBe(!isMember);
       // The distinct task-list links inside the campaign body stay where they were.
       expect(html).toContain('href="/p/fixture/tasks"');
     }

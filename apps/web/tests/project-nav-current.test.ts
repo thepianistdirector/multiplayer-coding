@@ -10,38 +10,58 @@ beforeAll(() => vi.stubGlobal('React', React));
 afterAll(() => vi.unstubAllGlobals());
 
 const project = { slug: 'demo', name: 'Demo Project', visibility: 'PUBLIC' };
-const render = () => renderToStaticMarkup(createElement(ProjectBar, { project }));
+const render = (canManage = false, visibility = 'PUBLIC') =>
+  renderToStaticMarkup(createElement(ProjectBar, { project: { ...project, visibility }, canManage }));
 
-/** Labels of the project bar's links marked as the current page. */
-function current(pathname: string): string[] {
-  route.pathname = pathname;
-  const html = render();
-  return [...html.matchAll(/<a\b[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/a>/g)].map(([, inner]) =>
-    inner!.replace(/<[^>]+>/g, '').trim(),
-  );
+const text = (inner: string) => inner.replace(/<[^>]+>/g, '').trim();
+
+/** The bar's tabs as [label, destination]. */
+function tabs(html: string): [string, string][] {
+  const nav = html.match(/<nav[^>]*aria-label="Project sections"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+  return [...nav.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map(([, attrs, inner]) => [text(inner!), attrs!.match(/href="([^"]+)"/)![1]!]);
 }
 
-it('keeps Overview current on the pages reached from it', () => {
-  for (const path of ['story', 'images']) {
-    expect(current(`/p/demo/${path}`), path).toEqual(['Overview']);
-  }
+/** Labels of the project bar's links marked as the current page. */
+function current(pathname: string, canManage = true): string[] {
+  route.pathname = pathname;
+  return [...render(canManage).matchAll(/<a\b[^>]*aria-current="page"[^>]*>([\s\S]*?)<\/a>/g)].map(([, inner]) => text(inner!));
+}
+
+it('offers the same sections on every project page, and settings only to maintainers', () => {
+  const everyone: [string, string][] = [
+    ['Overview', '/projects/demo'],
+    ['Roadmap', '/projects/demo/roadmap'],
+    ['Quests', '/p/demo/tasks'],
+    ['Members', '/p/demo/members'],
+  ];
+  expect(tabs(render())).toEqual(everyone);
+  expect(tabs(render(true))).toEqual([...everyone, ['Settings', '/p/demo']]);
 });
 
-it('marks only the matching section elsewhere', () => {
-  expect(current('/p/demo')).toEqual(['Overview']);
-  expect(current('/p/demo/tasks/tsk_1')).toEqual(['Quests']);
-  expect(current('/p/demo/members')).toEqual(['Members']);
+it('marks the section you are on, on public and work pages alike', () => {
+  for (const [path, tab] of [
+    ['/projects/demo', 'Overview'],
+    ['/projects/demo/roadmap', 'Roadmap'],
+    ['/projects/demo/tasks/tsk_1', 'Quests'],
+    ['/p/demo/tasks', 'Quests'],
+    ['/p/demo/tasks/tsk_1/edit', 'Quests'],
+    ['/p/demo/members', 'Members'],
+    ['/p/demo', 'Settings'],
+    ['/p/demo/story', 'Settings'],
+    ['/p/demo/images', 'Settings'],
+    ['/p/demo/details', 'Settings'],
+  ] as const) {
+    expect(current(path), path).toEqual([tab]);
+  }
   expect(current('/p/demo/storyline')).toEqual([]);
 });
 
-it('names the project and links its public page', () => {
-  const html = render();
-  expect(html).toContain('Demo Project');
-  expect(html).toContain('href="/projects/demo"');
-  expect(html).not.toContain('Private');
+it('still says where a member without settings is on the project’s work home', () => {
+  expect(current('/p/demo', false)).toEqual(['Overview']);
 });
 
-it('says when a project is not public', () => {
-  const html = renderToStaticMarkup(createElement(ProjectBar, { project: { ...project, visibility: 'PRIVATE' } }));
-  expect(html).toContain('Private');
+it('names the project and says when it is not public', () => {
+  expect(render()).toContain('Demo Project');
+  expect(render()).not.toContain('Private');
+  expect(render(false, 'PRIVATE')).toContain('Private');
 });
