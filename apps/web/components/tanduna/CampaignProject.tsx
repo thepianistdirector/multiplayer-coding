@@ -74,8 +74,8 @@ const HERO_COVER_SIZES =
  * channels, releases and the theoretical capacity preview. A public project's
  * task links open the public task page, where the saved Markdown brief can be
  * downloaded; unlisted and private projects keep their workspace task pages. The
- * brief is saved instructions only. Capacity pledges and local execution remain
- * upcoming; published waves and model instructions do not prove execution.
+ * brief is saved instructions only; published waves and model instructions do not
+ * prove execution.
  *
  * When the maintainers saved images, the first is the hero cover with its own
  * alt text and caption, and the rest follow the story as a plain gallery. They

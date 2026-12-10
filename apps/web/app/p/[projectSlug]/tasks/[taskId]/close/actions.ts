@@ -25,7 +25,7 @@ export async function closeQuestAction(_previous: CloseQuestState, data: FormDat
       error.code === 'CONFLICT'
         ? 'This quest changed after you opened this page. Your reason is kept. Reload to see the saved quest, then close it again.'
         : error.code === 'INVALID_STATE'
-          ? 'This quest was claimed or has pledge, run or build-slot history, so it stays open.'
+          ? 'This quest was claimed or already started, so it stays open.'
           : error.code === 'FORBIDDEN'
             ? 'Only a project maintainer can close a quest.'
             : error.message;

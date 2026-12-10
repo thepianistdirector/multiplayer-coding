@@ -401,7 +401,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
     ],
     limits: [
-      'The MCP tools cover projects, authorized repository candidates, quests, quest plans, proposals, contributor needs, channel messages, thread replies, Inbox reads and durable quest questions. Billing, treasury, runners, capacity dispatch, releases, GitHub management and admin functions are not exposed.',
+      'The MCP tools cover projects, authorized repository candidates, quests, quest plans, proposals, contributor needs, channel messages, thread replies, Inbox reads and durable quest questions. Billing, GitHub management and admin functions are not exposed.',
       'Signing in from your client does not merge accounts or connect a project repository.',
       'MCP does not run your agent for you and moves no tokens or capacity.',
       'You will never be asked to paste browser cookies, tokens or provider API keys into Tanduna or your terminal.',
