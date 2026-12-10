@@ -12,7 +12,7 @@ export async function PUT(request: Request, context: Context) {
   const { projectSlug } = await context.params;
   const response = await handleUpdateProjectMedia(request, await getApp(), projectSlug, await readSessionToken());
   if (response.ok) {
-    revalidatePath('/explore');
+    revalidatePath('/projects');
     revalidatePath('/');
     revalidatePath(`/projects/${encodeURIComponent(projectSlug)}`);
     revalidatePath(`/p/${encodeURIComponent(projectSlug)}`);

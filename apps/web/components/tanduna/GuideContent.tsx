@@ -132,7 +132,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       {
         title: 'Browse public projects',
         body: 'Explore lists every public project with its kind and declared license. Filter by kind or category, or search by name.',
-        action: { label: 'Explore projects', href: '/explore' },
+        action: { label: 'Explore projects', href: '/projects' },
       },
       {
         title: 'Read the project page',
@@ -232,7 +232,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       {
         title: 'Find a quest',
         body: 'Open a project from Explore, then its quest list. Check the publication label and saved instructions before starting. Published Ready and Backlog quests can be claimed to coordinate work. Legacy quests are explicitly unreviewed; draft plans await publication.',
-        action: { label: 'Explore projects', href: '/explore' },
+        action: { label: 'Explore projects', href: '/projects' },
       },
       {
         title: 'Read the brief on the quest page',

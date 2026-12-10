@@ -127,7 +127,7 @@ describe('ordinary QA product polish', () => {
     const html = renderToStaticMarkup(await AppHome());
     const [, main = ''] = html.split('<main');
     expect(html).not.toContain('class="td-bar"');
-    expect(main).not.toMatch(/<a[^>]*href="\/explore"/);
+    expect(main).not.toMatch(/<a[^>]*href="\/projects"/);
     expect(main).toContain('href="/projects/project-one"');
   });
   it('renders an empty active inbox when all saved notifications are archived', async () => {

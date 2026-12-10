@@ -35,7 +35,7 @@ export function AuthOnboarding({
           </div>
           <h2 className={styles.pathTitle}>Support a project</h2>
           <p className={styles.pathText}>Read a project’s roadmap and join for free.</p>
-          <Link href="/explore" className="td-btn td-btn-primary">
+          <Link href="/projects" className="td-btn td-btn-primary">
             Explore projects
             <Icon name="arrow-right" size={14} />
           </Link>
@@ -53,7 +53,7 @@ export function AuthOnboarding({
             Read the steps
             <Icon name="arrow-right" size={14} />
           </Link>
-          <Link href="/explore" className={styles.pathMore}>
+          <Link href="/projects" className={styles.pathMore}>
             Find a project with ready quests
           </Link>
         </li>

@@ -139,7 +139,7 @@ export default async function AppHome() {
               title="You are not in a project yet."
               actions={
                 <>
-                  <Link href="/explore" className="td-btn td-btn-sm">
+                  <Link href="/projects" className="td-btn td-btn-sm">
                     Explore projects
                   </Link>
                   <Link href="/app/projects/new" className="td-btn td-btn-sm">

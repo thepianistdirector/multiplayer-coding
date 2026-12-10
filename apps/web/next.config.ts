@@ -46,6 +46,8 @@ const nextConfig: NextConfig = {
       },
       // The quests you hold are on the home page now.
       { source: '/app/quests', destination: '/app', permanent: false },
+      // The project list is where its pages are: /projects.
+      { source: '/explore', destination: '/projects', permanent: false },
     ];
   },
 };

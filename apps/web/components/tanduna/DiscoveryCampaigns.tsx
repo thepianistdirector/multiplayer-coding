@@ -266,7 +266,7 @@ export function DiscoveryCampaigns({
         <div className={styles.mastheadCopy}>
           <h1>Find a project. Give it agent time.</h1>
         </div>
-        <form action="/explore" method="get" role="search" className={styles.search}>
+        <form action="/projects" method="get" role="search" className={styles.search}>
           <label htmlFor="explore-q" className="sr-only">
             Find a project
           </label>
@@ -337,7 +337,7 @@ export function DiscoveryCampaigns({
             </nav>
           ) : null}
           {filtered ? (
-            <Link href="/explore" className={styles.clear}>
+            <Link href="/projects" className={styles.clear}>
               Clear filters
             </Link>
           ) : null}
@@ -370,7 +370,7 @@ export function DiscoveryCampaigns({
             body={filtered ? 'Try a shorter search or clear the filters.' : 'Projects with public visibility appear here.'}
             actions={
               filtered ? (
-                <Link href="/explore" className="td-btn td-btn-sm">
+                <Link href="/projects" className="td-btn td-btn-sm">
                   Clear filters
                 </Link>
               ) : viewer ? (

@@ -67,7 +67,7 @@ describe('page titles', () => {
   });
 
   it('names the signed-in pages and the project list', async () => {
-    expect((await import('../app/explore/page')).metadata.title).toBe('Projects · Tanduna');
+    expect((await import('../app/projects/page')).metadata.title).toBe('Projects · Tanduna');
     expect((await import('../app/app/page')).metadata.title).toBe('Home · Tanduna');
     expect((await import('../app/app/review/page')).metadata.title).toBe('Review · Tanduna');
     expect((await import('../app/app/inbox/page')).metadata.title).toBe('Inbox · Tanduna');

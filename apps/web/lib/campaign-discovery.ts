@@ -14,7 +14,7 @@ export function exploreHref(filters: Partial<ExploreFilters>): string {
   if (filters.kind) params.set('kind', filters.kind);
   if (filters.category) params.set('category', filters.category);
   const query = params.toString();
-  return query ? `/explore?${query}` : '/explore';
+  return query ? `/projects?${query}` : '/projects';
 }
 
 /**

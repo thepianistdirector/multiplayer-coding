@@ -15,7 +15,7 @@ test('filesystem still exposes the handmade product slices', () => {
   const routes = collectAppRoutes(join(webRoot, 'app'));
   for (const required of [
     '/',
-    '/explore',
+    '/projects',
     '/app',
     '/auth/sign-in',
     '/p/[projectSlug]',
@@ -27,6 +27,7 @@ test('filesystem still exposes the handmade product slices', () => {
   expect(routes.some((route) => route.startsWith('/admin'))).toBe(false);
   expect(routes.some((route) => route.startsWith('/manage'))).toBe(false);
   expect(routes).not.toContain('/search');
+  expect(routes).not.toContain('/explore');
   expect(routes).not.toContain('/onboarding');
   expect(routes.filter((route) => /\/(runners|runs|pulls|builds|releases|treasury|jams|pricing|needs|organizations|o|channels|threads|proposals)(\/|$)/.test(route))).toEqual([]);
 });

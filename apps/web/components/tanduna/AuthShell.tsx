@@ -42,7 +42,7 @@ export function AuthShell({
           <span>Tanduna</span>
           <BetaTag />
         </Link>
-        <Link href="/explore" className={styles.topLink}>
+        <Link href="/projects" className={styles.topLink}>
           Explore projects
         </Link>
       </header>

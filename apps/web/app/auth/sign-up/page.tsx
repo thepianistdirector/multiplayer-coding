@@ -67,7 +67,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
         <Link href={authReturnEntry('/auth/sign-in', next)} className="td-btn td-btn-hero">
           Use a review account
         </Link>
-        <Link href="/explore" className="td-btn td-btn-lg">
+        <Link href="/projects" className="td-btn td-btn-lg">
           Explore projects
         </Link>
       </div>

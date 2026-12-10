@@ -22,7 +22,7 @@ async function createProjectAction(_previous: ProjectFormState, formData: FormDa
   const created = await runProjectCreateAction(app, user.id, formData);
   if (created.status !== 'success') return created;
   revalidatePath('/app');
-  revalidatePath('/explore');
+  revalidatePath('/projects');
   revalidatePath(`/p/${created.project.slug}`, 'layout');
   revalidatePath(`/projects/${created.project.slug}`);
   return { status: 'created', projectSlug: created.project.slug, imageDetailsApplied: created.imageDetailsApplied, message: created.message };

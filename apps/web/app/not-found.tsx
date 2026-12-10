@@ -34,7 +34,7 @@ export default async function NotFound() {
                 <Link href="/quests" className="td-btn">
                   Browse quests
                 </Link>
-                <Link href="/explore" className="td-btn">
+                <Link href="/projects" className="td-btn">
                   Projects
                 </Link>
               </p>

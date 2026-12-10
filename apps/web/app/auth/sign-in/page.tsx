@@ -53,7 +53,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
               {next ? 'Continue' : 'Open your home'}
             </Link>
           )}
-          <Link href="/explore" className="td-btn td-btn-lg">
+          <Link href="/projects" className="td-btn td-btn-lg">
             Explore projects
           </Link>
         </div>

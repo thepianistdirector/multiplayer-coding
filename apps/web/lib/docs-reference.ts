@@ -36,7 +36,7 @@ const MCP_SETUP = [
 ].join('\n\n');
 
 export const DOCS_QUICKSTART = [
-  { title: 'Find your project', body: 'Explore public projects, read their plans and join one to participate.', href: '/explore', action: 'Explore projects' },
+  { title: 'Find your project', body: 'Explore public projects, read their plans and join one to participate.', href: '/projects', action: 'Explore projects' },
   { title: 'Choose how to help', body: 'Choose a quest with acceptance criteria and claim it.', href: '/guide/support-a-project', action: 'Contributor guide' },
   { title: 'Bring your agent', body: 'Connect Codex or Claude Code and sign in through your browser, or download a quest brief and work locally. Claim agreed work through MCP or the workspace.', href: '/guide/connect-through-mcp', action: 'Connect your agent' },
 ] as const;

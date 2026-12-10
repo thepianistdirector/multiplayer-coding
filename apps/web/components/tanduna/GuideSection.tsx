@@ -131,7 +131,7 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
             <span className={styles.pagerTitle}>{next.title}</span>
           </Link>
         ) : (
-          <Link href="/explore" className={`${styles.pagerLink ?? ''} ${styles.pagerNext ?? ''}`}>
+          <Link href="/projects" className={`${styles.pagerLink ?? ''} ${styles.pagerNext ?? ''}`}>
             <span className={styles.pagerLabel}>Now</span>
             <span className={styles.pagerTitle}>Explore projects</span>
           </Link>

@@ -36,7 +36,7 @@ export function GuideFrame({ viewer, children }: { viewer: Viewer; children: Rea
             ))}
           </GuideNavigationList>
           <div className={styles.navFoot}>
-            <Link href="/explore" className={styles.navFootLink}>
+            <Link href="/projects" className={styles.navFootLink}>
               Explore projects
               <Icon name="arrow-right" size={12} />
             </Link>

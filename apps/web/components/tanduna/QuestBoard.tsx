@@ -125,7 +125,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
                       <Icon name="arrow-right" size={12} />
                     </Link>
                     {board.open > 0 ? null : (
-                      <Link href="/explore" className="td-btn td-btn-lg">
+                      <Link href="/projects" className="td-btn td-btn-lg">
                         Explore projects
                       </Link>
                     )}

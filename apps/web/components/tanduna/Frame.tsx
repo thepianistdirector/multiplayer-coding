@@ -23,7 +23,7 @@ export function BetaTag() {
 type Destination = { href: string; label: string; icon: IconName; exact?: boolean };
 
 const QUESTS: Destination = { href: '/quests', label: 'Quests', icon: 'list' };
-const PROJECTS: Destination = { href: '/explore', label: 'Projects', icon: 'compass' };
+const PROJECTS: Destination = { href: '/projects', label: 'Projects', icon: 'compass' };
 const DOCS: Destination = { href: '/docs', label: 'Docs', icon: 'info' };
 const PITCH: Destination[] = [
   { href: '/how-it-works', label: 'How it works', icon: 'bolt' },
@@ -176,7 +176,7 @@ export function SiteFooter({ viewer }: { viewer: Viewer }) {
           <div className="td-footer-group">
             <p className="td-footer-head">Contribute</p>
             <Link href="/quests">Quests</Link>
-            <Link href="/explore">Explore</Link>
+            <Link href="/projects">Explore</Link>
             <Link href="/how-it-works">How it works</Link>
           </div>
           <div className="td-footer-group">
