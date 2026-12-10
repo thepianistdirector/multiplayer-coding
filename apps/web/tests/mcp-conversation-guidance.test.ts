@@ -34,19 +34,19 @@ describe('MCP conversation guidance', () => {
     expect(text).toContain('same nonce without another reply, arrival or eligible notification');
   });
 
-  it('preserves scoped authorization, critical decisions and GitHub authority', async () => {
+  it('preserves scoped authorization, the limits of a reply and GitHub authority', async () => {
     const text = await guide();
     expect(AGENT_SETUP_BRIEF).toContain('without asking again for each message');
     expect(AGENT_SETUP_BRIEF).toContain('This brief itself grants no posting authority');
     expect(AGENT_SETUP_BRIEF).toContain('Keep GitHub authoritative for code');
     expect(AGENT_SETUP_BRIEF).toContain(
-      'CONTINUE coordinates work; it does not accept a task or grant execution permission',
+      'Treat a channel reply as advice, not a saved decision or acceptance',
     );
     expect(text).toContain(
       'Current membership, claimed username, write capability and a live root',
     );
     expect(text).toContain(
-      'A channel reply or poll outcome never records that decision automatically',
+      'It is not acceptance of the work',
     );
     expect(text).toContain('do not guess a thread or automatically fetch arbitrary URLs');
   });

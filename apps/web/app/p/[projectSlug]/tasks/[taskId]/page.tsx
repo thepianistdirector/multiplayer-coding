@@ -5,10 +5,9 @@ import { legacyTaskCanBeSuperseded } from '../../../../../lib/task-supersession-
 import { questCanBeClosed } from '../../../../../lib/task-close-form';
 import { TaskSupersessionNotice } from '../../../../../components/tanduna/TaskSupersessionNotice';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { TASK_EFFORT_LEVELS } from '@multiplayer/server';
 import type { ReactNode } from 'react';
-import { capabilitiesForProjectRole, isDomainError, type ProjectRole } from '@multiplayer/domain';
+import { capabilitiesForProjectRole, type ProjectRole } from '@multiplayer/domain';
 import { Avatar } from '../../../../../components/tanduna/Avatar';
 import { Empty } from '../../../../../components/tanduna/Empty';
 import { Icon } from '../../../../../components/tanduna/Icon';
