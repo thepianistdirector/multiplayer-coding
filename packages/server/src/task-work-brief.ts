@@ -1,4 +1,4 @@
-import { defaultGauntletSettings, gauntletBudget, raisedBudgetReason, type GauntletSettings } from '@multiplayer/domain';
+import { defaultGauntletSettings, gauntletBudget, questBranch, raisedBudgetReason, type GauntletSettings } from '@multiplayer/domain';
 import type { Project, Task } from './models.js';
 import type { TaskPublicationSummary } from './task-publication-types.js';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from './task-planning-requirements.js';
@@ -137,7 +137,7 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     ...(fields.baseSha ? ['Base commit:', '', fenced(fields.baseSha), ''] : []),
     'Claim the quest first (`tanduna.tasks.claim`, or Claim on its page). The Tanduna Gauntlet then bounces a pull request that:',
     '',
-    `- does not name this quest: push branch \`quest/${task.id}\` (a suffix such as \`quest/${task.id}-short-name\` is fine) or add the line \`Quest: ${task.id}\` to the description;`,
+    `- does not name this quest: push branch \`${questBranch(task.id)}\` (a suffix such as \`${questBranch(task.id)}-short-name\` is fine) or add the line \`Quest: ${task.id}\` to the description;`,
     '- is not opened by the GitHub account linked on Tanduna to the person holding the claim (link it at `/app/settings/profile`);',
     '- changes any path outside the allowed work paths, or any excluded path;',
     "- fails the repository's own CI.",

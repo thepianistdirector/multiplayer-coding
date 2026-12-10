@@ -157,6 +157,15 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(Object.keys(view.pulls[0]!)).not.toContain('publishError');
   });
 
+  it('finds the quest from its short branch name, and holds the claim for it', async () => {
+    await push(pull({ headRef: `quest/${taskId.slice(4, 12)}-parser` }));
+
+    expect(gate.published[0]).toMatchObject({ conclusion: 'success' });
+    expect(gate.published[0]!.detailsUrl).toMatch(new RegExp(`/tasks/${taskId}$`));
+    expect((await app.getQuestGauntlet(SLUG, taskId, null)).pulls).toHaveLength(1);
+    expect(await sweepInTwoDays()).toBe(0);
+  });
+
   it('ignores pull requests that name no quest and replays of a delivery', async () => {
     const unlinked = pull({ headRef: 'feature/other', body: 'No quest here' });
     gate.putPullRequest(unlinked);
@@ -618,6 +627,24 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(summary).not.toContain('Mia Member');
     expect(summary).not.toContain('docs/notes.md');
     expect(gate.published[0]!.detailsUrl).toBeNull();
+  });
+
+  it('never fills in the ID of a hidden quest from its short branch name', async () => {
+    const draft = await app.createTask('owner', projectId, { ...fields, repositoryId: await connectionId() });
+    await push(pull({ headRef: `quest/${draft.id.slice(4, 12)}` }));
+    expect(gate.published[0]!.summary).toContain('does not exist or is not public');
+    expect(gate.published[0]!.summary).not.toContain(draft.id);
+
+    await setProjectVisibility('PRIVATE');
+    await push(pull({ number: 8, headRef: `quest/${taskId.slice(4, 12)}` }));
+    expect(gate.published[1]!.summary).toContain('does not exist or is not public');
+    expect(gate.published[1]!.summary).not.toContain(taskId);
+  });
+
+  it('completes only the short branch form: a cut-off ID in the description names nothing', async () => {
+    await push(pull({ headRef: 'feature/parser', body: `Quest: ${taskId.slice(0, 12)}` }));
+    expect(gate.published[0]).toMatchObject({ conclusion: 'failure' });
+    expect(gate.published[0]!.summary).not.toContain(taskId);
   });
 
   it('bounces a quest of the connected project whose plan names no repository, with that reason', async () => {

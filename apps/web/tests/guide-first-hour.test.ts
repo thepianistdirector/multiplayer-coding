@@ -32,7 +32,7 @@ describe('first-hour guide', () => {
   });
 
   it('names the page, button or command in every step', () => {
-    const named = /Create your Tanduna account|Profile settings|Copy setup for my agent|quest board|Claim this quest|Copy for my agent|proof commands|quest\/<quest ID>|Tanduna Gauntlet|on GitHub/;
+    const named = /Create your Tanduna account|Profile settings|Copy setup for my agent|quest board|Claim this quest|Copy for my agent|proof commands|quest\/1a2b3c4d|Tanduna Gauntlet|on GitHub/;
     for (const step of section.steps) expect(`${step.title} ${step.body}`).toMatch(named);
   });
 

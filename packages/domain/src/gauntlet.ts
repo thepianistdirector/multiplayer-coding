@@ -69,29 +69,42 @@ export function gauntletBudget(settings: GauntletSettings | null | undefined): n
 // Quest link ---------------------------------------------------------------
 
 const TASK_ID = /tsk_[a-z0-9]{6,64}/;
-const BRANCH_LINK = new RegExp(`^quest/(${TASK_ID.source})(?:[-/].*)?$`);
+/** How many characters after `tsk_` a short branch name carries. */
+const SHORT_ID = 8;
+// `quest/<quest ID>`, or the short `quest/<the characters after tsk_>`. Either may carry a suffix.
+const BRANCH_LINK = new RegExp(`^quest/(?:(${TASK_ID.source})|([0-9a-f]{${SHORT_ID},32}))(?:[-/].*)?$`);
 const BODY_LINK = new RegExp(`^\\s*(?:quest|task)\\s*:\\s*\\S*?(${TASK_ID.source})\\b`, 'gim');
 
 export type QuestLink =
-  | { kind: 'linked'; taskId: string; via: 'branch' | 'body' | 'both' }
+  /** `short`: only a short branch named it, so `taskId` is the start of an ID for the caller to look up. */
+  | { kind: 'linked'; taskId: string; via: 'branch' | 'body' | 'both'; short?: true }
   | { kind: 'none' }
   | { kind: 'conflict'; taskIds: string[] };
 
+/** The branch to open a quest's pull request from. */
+export function questBranch(taskId: string): string {
+  const hex = /^tsk_([0-9a-f]{32})$/.exec(taskId)?.[1];
+  return `quest/${hex ? hex.slice(0, SHORT_ID) : taskId}`;
+}
+
 /**
- * A pull request names its quest with a branch `quest/<task id>` or a body line
+ * A pull request names its quest with a branch `quest/<id>` or a body line
  * `Quest: <link or task id>` (`Task:` is accepted for briefs written before the
  * rename). Two different quests is a conflict, never a guess.
  */
 export function parseQuestLink(input: { branch: string; body: string | null }): QuestLink {
-  const fromBranch = BRANCH_LINK.exec(input.branch.trim())?.[1] ?? null;
+  const [, full, short] = BRANCH_LINK.exec(input.branch.trim()) ?? [];
   const fromBody = new Set<string>();
   for (const match of (input.body ?? '').matchAll(BODY_LINK)) fromBody.add(match[1]!);
+  // A short branch beside the full ID it starts is one quest, named twice.
+  const inBody = short ? [...fromBody].find((id) => id.startsWith(`tsk_${short}`)) : undefined;
+  const fromBranch = full ?? inBody ?? (short ? `tsk_${short}` : null);
   const all = new Set([...(fromBranch ? [fromBranch] : []), ...fromBody]);
   if (all.size === 0) return { kind: 'none' };
   if (all.size > 1) return { kind: 'conflict', taskIds: [...all].sort() };
   const [taskId] = [...all];
   const via = fromBranch && fromBody.size > 0 ? 'both' : fromBranch ? 'branch' : 'body';
-  return { kind: 'linked', taskId: taskId!, via };
+  return { kind: 'linked', taskId: taskId!, via, ...(short && !inBody ? { short: true as const } : {}) };
 }
 
 // Fence --------------------------------------------------------------------
@@ -284,7 +297,7 @@ export function evaluateGauntlet(input: GauntletInput): GauntletVerdict {
 
   // Link: everything else depends on knowing which contract applies.
   if (input.link.kind === 'none') {
-    checks.push({ key: 'link', status: 'fail', reason: 'no_quest', summary: 'Name the quest: branch quest/<quest id> or a "Quest: <link>" line in the description.', details: [] });
+    checks.push({ key: 'link', status: 'fail', reason: 'no_quest', summary: 'Name the quest: use its branch (like quest/1a2b3c4d) or add a "Quest: <link>" line in the description.', details: [] });
   } else if (input.link.kind === 'conflict') {
     checks.push({ key: 'link', status: 'fail', reason: 'several_quests', summary: 'The branch and description name different quests. Keep one.', details: input.link.taskIds });
   } else if (!input.quest) {
