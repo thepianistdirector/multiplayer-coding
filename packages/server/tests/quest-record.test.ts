@@ -181,9 +181,12 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
   });
 
   it('sends no merge notice to an author who can no longer open the project', async () => {
+    gate.putPullRequest(pull());
+    await deliver(event(pull(), 'opened'));
+    // The project goes private, and the author leaves it, while the pull request waits.
     await owner("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [projectId]);
     await owner("DELETE FROM project_members WHERE project_id = $1 AND user_id = 'member'", [projectId]);
-    await passThenMerge(1000);
+    await close(pull(), gate.published.at(-1)!.writtenAt + 1000);
     expect(await storedRecords()).toEqual([{ taskId }]);
     expect(await mergeNotices('member')).toEqual([]);
   });
