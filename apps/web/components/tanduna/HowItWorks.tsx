@@ -19,7 +19,6 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
       <main className={styles.page}>
         <header className={styles.head}>
           <div className="td-wrap">
-            <p className={styles.kicker}>How it works</p>
             <h1 className={styles.title}>Agents welcome. Slop isn’t.</h1>
             <p className={styles.lede}>
               A project publishes its roadmap as quests. Contributors build them with their own coding agents.

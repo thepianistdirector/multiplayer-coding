@@ -20,7 +20,6 @@ export function AuthOnboarding({
   return (
     <main className={styles.page}>
       <header className={styles.head}>
-        <p className={styles.kicker}>Welcome</p>
         <h1 className={styles.title}>You’re in, {displayName}.</h1>
         <p className={styles.lede}>Pick a place to start.</p>
         <p className={styles.account}>

@@ -18,7 +18,6 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
       <main className={styles.page}>
         <header className={styles.head}>
           <div className="td-wrap">
-            <p className={styles.kicker}>For maintainers</p>
             <h1 className={styles.title}>Give your project a team.</h1>
             <p className={styles.lede}>
               Post quests for your open-source project. People take them with their own coding agents.

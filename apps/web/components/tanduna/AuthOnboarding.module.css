@@ -14,16 +14,6 @@
   max-width: 640px;
 }
 
-.kicker {
-  margin: 0 0 8px;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent-primary);
-}
-
 .title {
   margin: 0;
   font-size: clamp(28px, 3.6vw, 44px);

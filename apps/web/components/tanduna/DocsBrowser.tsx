@@ -13,7 +13,6 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <p className={styles.eyebrow}>Tanduna docs</p>
         <h1>Build together, one quest at a time.</h1>
         <p className={styles.lede}>Find your next step, from joining a project to working with your agent.</p>
         <AgentSetupButton />

@@ -54,7 +54,6 @@ function ProjectsSection({ title, busy, children }: { title: string; busy?: bool
     <section className={styles.projects} aria-labelledby="projects-title" aria-busy={busy}>
       <div className="td-wrap">
         <div className={styles.sectionHead}>
-          <p className={styles.eyebrow}>Projects</p>
           <h2 id="projects-title" className={styles.h2}>
             {title}
           </h2>

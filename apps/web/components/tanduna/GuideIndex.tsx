@@ -13,7 +13,6 @@ export function GuideIndex({ signedIn }: { signedIn: boolean }) {
   return (
     <>
       <header className={styles.head}>
-        <p className={styles.kicker}>Guide</p>
         <h1 className={styles.title}>How Tanduna works</h1>
         <p className={styles.lede}>
           Open-source projects publish quests. People claim them and build them with their coding agents.
