@@ -209,14 +209,6 @@
   font-size: 20px;
 }
 
-.storyFallback {
-  max-width: 720px;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 17px;
-  line-height: 1.7;
-}
-
 /*
  * Saved story sections: the full plan in stored order, always expanded. Same
  * measure and indent as the single-description story; each section is one

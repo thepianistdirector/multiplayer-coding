@@ -110,13 +110,15 @@ export function CampaignProject({
   const maintainers = members
     .filter((member) => isMaintainerRole(member.role))
     .sort((a, b) => roleRank(a.role) - roleRank(b.role));
-  const hasStory = markdownBodyText(project.descriptionMarkdown, project.name).length > 0;
+  const description = markdownBodyText(project.descriptionMarkdown, project.name);
   // Saved story sections, in stored order, skipping any that are blank in both fields.
   // When at least one exists it is the full story; otherwise the description stands.
   // Text is rendered as saved: a "Proposed wave" section is a plan, not a schedule.
   const sections = (storySections ?? []).filter(
     (section) => section.heading.trim().length > 0 || section.bodyMarkdown.trim().length > 0,
   );
+  // A description that only repeats the tagline above it is not a story yet.
+  const hasStory = sections.length > 0 || (description.length > 0 && description !== project.tagline.trim());
   // First saved paragraph of the description, shown in the hero so the project is
   // understood before the first screen ends. The full story follows below.
   const storyExcerpt = firstStoryParagraph(project.descriptionMarkdown, project.tagline);
@@ -199,27 +201,27 @@ export function CampaignProject({
 
       <div className={styles.layout}>
         <div className={styles.mainColumn}>
-          <section className={styles.story} aria-labelledby="story-title">
-            <div className={styles.sectionHeading}>
-              <div>
-                <h2 id="story-title">{isPublic ? 'The story' : 'About this project'}</h2>
+          {hasStory ? (
+            <section className={styles.story} aria-labelledby="story-title">
+              <div className={styles.sectionHeading}>
+                <div>
+                  <h2 id="story-title">{isPublic ? 'The story' : 'About this project'}</h2>
+                </div>
               </div>
-            </div>
-            {sections.length > 0 ? (
-              <div className={styles.storySections}>
-                {sections.map((section, index) => (
-                  <section key={`${index}:${section.heading}`} className={styles.storySection}>
-                    {section.heading.trim() ? <h3>{section.heading}</h3> : null}
-                    {section.bodyMarkdown.trim() ? <PlainMarkdown source={section.bodyMarkdown} images={images} /> : null}
-                  </section>
-                ))}
-              </div>
-            ) : hasStory ? (
-              <PlainMarkdown source={project.descriptionMarkdown} skipHeading={project.name} images={images} />
-            ) : (
-              <p className={styles.storyFallback}>{project.tagline}</p>
-            )}
-          </section>
+              {sections.length > 0 ? (
+                <div className={styles.storySections}>
+                  {sections.map((section, index) => (
+                    <section key={`${index}:${section.heading}`} className={styles.storySection}>
+                      {section.heading.trim() ? <h3>{section.heading}</h3> : null}
+                      {section.bodyMarkdown.trim() ? <PlainMarkdown source={section.bodyMarkdown} images={images} /> : null}
+                    </section>
+                  ))}
+                </div>
+              ) : (
+                <PlainMarkdown source={project.descriptionMarkdown} skipHeading={project.name} images={images} />
+              )}
+            </section>
+          ) : null}
 
           {moreImages ? (
             <section aria-labelledby="images-title">
