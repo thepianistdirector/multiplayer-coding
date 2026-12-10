@@ -255,7 +255,7 @@ function CardProgress({ summary, size }: { summary: ProgressSummary; size: 'sm' 
 const ACTIVITY_LABELS: Record<ProjectActivity['kind'], string> = {
   added: 'Quest added',
   claimed: 'Claimed',
-  review: 'In review',
+  review: 'Pull request opened',
   merged: 'Merged',
 };
 
