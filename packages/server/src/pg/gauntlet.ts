@@ -153,7 +153,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
              evaluated_seq = GREATEST(gauntlet_pulls.evaluated_seq, EXCLUDED.evaluated_seq),
              rerun_attempt_seq = EXCLUDED.rerun_attempt_seq,
              rerun_attempt_base = EXCLUDED.rerun_attempt_base,
-             by_rule = EXCLUDED.by_rule,
+             by_rule = gauntlet_pulls.by_rule AND EXCLUDED.by_rule,
              rerun_seq = CASE WHEN $30::bigint IS NOT NULL AND gauntlet_pulls.rerun_seq <= $30::bigint
                THEN NULL ELSE gauntlet_pulls.rerun_seq END
            WHERE $32::text IS NULL OR gauntlet_pulls.lease_holder = $32::text`,
@@ -242,6 +242,7 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
              requested_at = GREATEST(gauntlet_pulls.requested_at, EXCLUDED.requested_at),
              request_seq = gauntlet_pulls.request_seq + 1,
              updated_at = GREATEST(gauntlet_pulls.updated_at, EXCLUDED.requested_at),
+             by_rule = gauntlet_pulls.by_rule AND EXCLUDED.by_rule,
              rerun_seq = CASE WHEN $16::boolean THEN gauntlet_pulls.request_seq + 1 ELSE gauntlet_pulls.rerun_seq END`,
           [
             stub.id,

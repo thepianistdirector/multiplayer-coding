@@ -795,7 +795,9 @@ export async function handleGauntletTrigger(
       }
     }
     const at = now();
-    await store.requestPull(existing ?? stubRecord(home, number, trigger.headSha!, at, byRule), at, trigger.rerun);
+    // Naming a quest ends "only the rule brought it in" as soon as GitHub says so, even if reading it then fails.
+    const namesQuest = trigger.link !== null && parseQuestLink({ branch: trigger.link.headRef, body: trigger.link.body }).kind !== 'none';
+    await store.requestPull(existing ? { ...existing, byRule: existing.byRule && !namesQuest } : stubRecord(home, number, trigger.headSha!, at, byRule), at, trigger.rerun);
     const outcome = await runPull(store, gate, trigger.providerRepositoryId, number, appUrl);
     if (outcome === 'dropped') continue;
     outcomes.push(outcome ?? { pullNumber: number, status: existing?.status ?? null, publishState: existing?.publishState ?? 'NONE', deferred: true });
