@@ -32,6 +32,7 @@ import {
   insertGrantsFromPlan,
   isUniqueViolation,
   loadProjectBySlug,
+  loadPublicProfiles,
   loadPublicProfileSummaries,
   loadVisibleProjectBySlug,
   mapProject,
@@ -541,7 +542,7 @@ export async function loadProjectWorkspace(
       project.id,
     ]);
     const members = memberRows.rows.map((raw) => mapProjectMember(raw as Record<string, unknown>));
-    const profiles = await loadPublicProfileSummaries(
+    const names = await loadPublicProfiles(
       tx,
       members.map((member) => member.userId),
     );
@@ -568,8 +569,7 @@ export async function loadProjectWorkspace(
         userId: member.userId,
         role: member.role,
         sponsored: member.sponsored,
-        displayName: profiles.get(member.userId)?.displayName ?? member.userId,
-        username: profiles.get(member.userId)?.username ?? null,
+        displayName: names.get(member.userId) ?? member.userId,
       })),
       rail,
     };

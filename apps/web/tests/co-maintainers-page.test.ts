@@ -31,12 +31,12 @@ const page = async (viewer: string | null, notice?: string) => {
     }),
   );
 };
-const submit = (username: string, maintainer: boolean) => {
+const submit = (fields: { username: string } | { userId: string }) => {
   signedIn('usr_bob');
   const form = new FormData();
   form.set('slug', 'neon-colony');
-  form.set('username', username);
-  form.set('maintainer', String(maintainer));
+  form.set('maintainer', String('username' in fields));
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
   return setCoMaintainerAction(form);
 };
 
@@ -47,15 +47,15 @@ describe('co-maintainers on the members page', () => {
     expect(await page('usr_observer')).not.toContain('Add maintainer');
     expect(await page('usr_bob')).toContain('Add maintainer');
 
-    await expect(submit('astermember', true)).rejects.toThrow('redirect:/p/neon-colony/members?notice=added');
+    await expect(submit({ username: 'astermember' })).rejects.toThrow('redirect:/p/neon-colony/members?notice=added');
     expect(await page('usr_bob')).toContain('Remove Aster Member as maintainer');
     expect(await page('usr_observer')).not.toContain('Remove Aster Member as maintainer');
 
-    await expect(submit('nobody-here', true)).rejects.toThrow('redirect:/p/neon-colony/members?notice=no-user');
+    await expect(submit({ username: 'nobody-here' })).rejects.toThrow('redirect:/p/neon-colony/members?notice=no-user');
     expect(await page('usr_bob', 'no-user')).toContain('No Tanduna account has that username.');
-    await expect(submit('bob', false)).rejects.toThrow('redirect:/p/neon-colony/members?notice=refused');
+    await expect(submit({ userId: 'usr_bob' })).rejects.toThrow('redirect:/p/neon-colony/members?notice=refused');
 
-    await expect(submit('astermember', false)).rejects.toThrow('redirect:/p/neon-colony/members?notice=removed');
+    await expect(submit({ userId: 'usr_private-member' })).rejects.toThrow('redirect:/p/neon-colony/members?notice=removed');
     expect(await page('usr_bob')).not.toContain('Remove Aster Member as maintainer');
   });
 });

@@ -84,7 +84,6 @@ export interface MemberSummary {
   role: string;
   sponsored: boolean;
   displayName: string;
-  username: string | null;
 }
 
 export interface OrgMemberSummary {

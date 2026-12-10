@@ -35,10 +35,10 @@ function MemberRows({ members, viewerId, ownerOf }: { members: MemberSummary[]; 
           <div className="td-row-meta">
             {member.sponsored ? <Tag tone="muted">Sponsored</Tag> : null}
             <Tag tone={isMaintainerRole(member.role) ? 'accent' : 'neutral'}>{roleLabel(member.role)}</Tag>
-            {ownerOf && member.role === 'MAINTAINER' && member.username ? (
+            {ownerOf && member.role === 'MAINTAINER' ? (
               <form action={setCoMaintainerAction}>
                 <input type="hidden" name="slug" value={ownerOf} />
-                <input type="hidden" name="username" value={member.username} />
+                <input type="hidden" name="userId" value={member.userId} />
                 <input type="hidden" name="maintainer" value="false" />
                 <button type="submit" className="td-btn td-btn-sm" aria-label={`Remove ${member.displayName} as maintainer`}>
                   Remove

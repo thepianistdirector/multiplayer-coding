@@ -14,7 +14,8 @@ export async function setCoMaintainerAction(formData: FormData): Promise<void> {
   const maintainer = formData.get('maintainer') === 'true';
   const path = `/p/${slug}/members`;
   try {
-    await app.setCoMaintainer(user.id, slug, String(formData.get('username') ?? ''), maintainer);
+    if (maintainer) await app.addCoMaintainer(user.id, slug, String(formData.get('username') ?? ''));
+    else await app.removeCoMaintainer(user.id, slug, String(formData.get('userId') ?? ''));
   } catch (error) {
     if (isDomainError(error) && error.code === 'NOT_FOUND') redirect(`${path}?notice=no-user`);
     if (isDomainError(error) && error.code === 'INVALID_STATE') redirect(`${path}?notice=refused`);

@@ -290,8 +290,11 @@ export class PgApp implements AppContract, TrustedSeeding {
   removeMember(sessionToken: string, projectId: string, userId: string) {
     return membership.removeMember(this.ctx(), sessionToken, projectId, userId);
   }
-  setCoMaintainer(actorId: string, projectSlug: string, username: string, maintainer: boolean) {
-    return membership.setCoMaintainer(this.ctx(), actorId, projectSlug, username, maintainer);
+  addCoMaintainer(actorId: string, projectSlug: string, username: string) {
+    return membership.addCoMaintainer(this.ctx(), actorId, projectSlug, username);
+  }
+  removeCoMaintainer(actorId: string, projectSlug: string, userId: string) {
+    return membership.removeCoMaintainer(this.ctx(), actorId, projectSlug, userId);
   }
   joinCommunity(userId: string, projectId: string) {
     return social.joinCommunity(this.ctx(), userId, projectId);
