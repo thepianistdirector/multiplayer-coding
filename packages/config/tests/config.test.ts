@@ -100,7 +100,9 @@ describe('assertProductionConfig', () => {
   it('throws when production is missing DATABASE_URL', () => {
     const env: Record<string, string> = { ...productionSecrets };
     delete env.DATABASE_URL;
-    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(/Production requires DATABASE_URL/);
+    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
+      /Production requires DATABASE_URL/,
+    );
   });
 
   it('accepts Cloudflare Hyperdrive bindings in place of DATABASE_URL in production', () => {

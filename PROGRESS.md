@@ -17,7 +17,7 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
   - [x] Project follows (#212; tables go in A5)
   - [x] Channels and threads: web app and MCP (#213)
   - [x] Channels and threads: server and the realtime package (#214; tables go in A5)
-- [ ] A4 One backend
+- [x] A4 One backend
   - [x] Web tests run on PostgreSQL
   - [x] Server tests run on PostgreSQL
   - [x] File backend deleted; local development on PostgreSQL
