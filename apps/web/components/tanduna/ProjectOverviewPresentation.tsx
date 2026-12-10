@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { authReturnEntry } from '../../lib/auth-return';
 import type { TaskSummary } from '../../lib/scoped';
 import { GitHubRepositoryConnection } from './GitHubRepositoryConnection';
@@ -39,6 +39,8 @@ export interface ProjectOverviewPresentationProps {
   members?: MemberEntry[];
   connection: ComponentProps<typeof GitHubRepositoryConnection>['initialConnection'];
   canConnect: boolean;
+  /** The maintainer's switch for pull requests without a quest; null for everyone else. */
+  questRule?: ReactNode;
   canEditStory?: boolean;
   connectionEnabled: boolean;
   callbackStatus: string | null;
@@ -77,6 +79,7 @@ export function ProjectOverviewPresentation({
   hasPublishedPlan = false,
   connection,
   canConnect,
+  questRule,
   canEditStory = false,
   connectionEnabled,
   callbackStatus,
@@ -239,6 +242,7 @@ export function ProjectOverviewPresentation({
                 <div className="rounded-lg border border-[var(--border)] p-4">{repository}</div>
               </section>
             )}
+            {questRule}
             {/* The one place to edit the public presentation; Images also covers the first upload. */}
             {canEditStory || canEditImages || canEditDetails ? (
               <details className="td-details mt-6">

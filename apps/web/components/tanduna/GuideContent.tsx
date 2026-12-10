@@ -205,7 +205,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Review what comes back',
-        body: 'Contributors open pull requests on GitHub that name a quest. The Gauntlet runs on each one and posts a check: link, claim, allowed paths, size and CI. A pull request that fails it is bounced before you review. You review and merge on GitHub; the quest page shows recent linked pull requests and their verdicts.',
+        body: 'Contributors open pull requests on GitHub that name a quest. The Gauntlet runs on each one and posts a check: link, claim, allowed paths, size and CI. A pull request that fails it is bounced before you review. Pull requests that name no quest are ignored unless you choose Require a quest on the project overview. You review and merge on GitHub; the quest page shows recent linked pull requests and their verdicts.',
       },
     ],
     limits: [

@@ -513,7 +513,7 @@ const ROUTE: { name: string; line: string; more: string; live: boolean; gate?: b
   {
     name: 'Gauntlet',
     line: 'Where slop dies',
-    more: 'Every pull request that names a quest is checked automatically: opened by whoever claimed it, inside the fence, under the size limit, and passing the CI checks the repository reports. The verdict and its reason show on GitHub and on Tanduna before a maintainer spends time on it.',
+    more: 'Every pull request that names a quest is checked automatically: opened by whoever claimed it, inside the fence, and passing the CI checks the repository reports. Over the size limit, the author has to say why. The verdict and its reason show on GitHub and on Tanduna before a maintainer spends time on it.',
     live: true,
     gate: true,
   },
@@ -553,6 +553,7 @@ const AUDIENCES = [
     points: [
       'Turn your roadmap into quests with criteria and a fence.',
       'The Gauntlet checks every pull request that names a quest and posts the reason when one breaks the quest’s rules.',
+      'If you want, outside pull requests that name no quest fail the check too.',
       'Contributors bring their own agents and inference.',
     ],
     cta: { href: '/start', label: 'Publish your roadmap' },
