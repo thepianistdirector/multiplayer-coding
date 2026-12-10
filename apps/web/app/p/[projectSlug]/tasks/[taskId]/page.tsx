@@ -342,7 +342,7 @@ export default async function TaskPage({
                 <p className="td-more !mt-0">No model instructions saved.</p>
               )}
               <ModelInstructionHelp />
-              {canMaintain && !frozen && !task.supersession ? (
+              {canMaintain && !frozen && !task.supersession && taskSummary.publication?.state !== 'PUBLISHED' ? (
                 <details className="td-details mt-3">
                   <summary>{requirement ? 'Edit instructions' : 'Set model instructions'}</summary>
                   <div className="td-details-body">
