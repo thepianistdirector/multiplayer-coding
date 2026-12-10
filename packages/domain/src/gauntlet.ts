@@ -194,6 +194,24 @@ export type GauntletCheckKey = 'link' | 'claim' | 'fence' | 'size' | 'ci';
 /** `warn` informs the reviewer and never changes the overall status (only the size check uses it). */
 export type GauntletCheckStatus = 'pass' | 'fail' | 'pending' | 'skip' | 'warn';
 export type GauntletStatus = 'PASSED' | 'BOUNCED' | 'PENDING';
+/** Why a check did not pass. Advice is chosen by this, never by reading the summary. */
+export type GauntletReason =
+  | 'no_quest'
+  | 'several_quests'
+  | 'unknown_quest'
+  | 'other_repository'
+  | 'quest_closed'
+  | 'quest_unpublished'
+  | 'no_claim'
+  | 'claimer_not_linked'
+  | 'claimed_by_other'
+  | 'outside_fence'
+  | 'fence_uncountable'
+  | 'over_budget'
+  | 'over_budget_explained'
+  | 'size_uncountable'
+  | 'ci_failed'
+  | 'ci_needs_action';
 
 export interface GauntletCheck {
   key: GauntletCheckKey;
@@ -202,6 +220,8 @@ export interface GauntletCheck {
   summary: string;
   /** Offending paths or check names, or the size justification's first lines, capped for display. */
   details: string[];
+  /** Absent when the check passed or was skipped, and on verdicts stored before reasons existed. */
+  reason?: GauntletReason;
 }
 
 export interface GauntletVerdict {
@@ -218,7 +238,8 @@ export interface GauntletFile {
   deletions: number;
 }
 
-export type ProviderCheckState = 'pending' | 'success' | 'failure' | 'neutral';
+/** `action_required`: the run waits for a maintainer's approval, or for something its author must do. */
+export type ProviderCheckState = 'pending' | 'success' | 'failure' | 'neutral' | 'action_required';
 export interface ProviderCheck {
   name: string;
   state: ProviderCheckState;
@@ -263,15 +284,19 @@ export function evaluateGauntlet(input: GauntletInput): GauntletVerdict {
 
   // Link: everything else depends on knowing which contract applies.
   if (input.link.kind === 'none') {
-    checks.push({ key: 'link', status: 'fail', summary: 'Name the quest: branch quest/<quest id> or a "Quest: <link>" line in the description.', details: [] });
+    checks.push({ key: 'link', status: 'fail', reason: 'no_quest', summary: 'Name the quest: branch quest/<quest id> or a "Quest: <link>" line in the description.', details: [] });
   } else if (input.link.kind === 'conflict') {
-    checks.push({ key: 'link', status: 'fail', summary: 'The branch and description name different quests. Keep one.', details: input.link.taskIds });
+    checks.push({ key: 'link', status: 'fail', reason: 'several_quests', summary: 'The branch and description name different quests. Keep one.', details: input.link.taskIds });
   } else if (!input.quest) {
-    checks.push({ key: 'link', status: 'fail', summary: 'The named quest does not exist or is not public.', details: [input.link.taskId] });
+    checks.push({ key: 'link', status: 'fail', reason: 'unknown_quest', summary: 'The named quest does not exist or is not public.', details: [input.link.taskId] });
   } else if (!input.sameRepository) {
-    checks.push({ key: 'link', status: 'fail', summary: 'This quest is not linked to this repository.', details: [] });
+    checks.push({ key: 'link', status: 'fail', reason: 'other_repository', summary: 'This quest is not linked to this repository.', details: [] });
   } else if (!input.quest.published || !input.quest.open) {
-    checks.push({ key: 'link', status: 'fail', summary: input.quest.published ? 'The quest is closed.' : 'The quest is not published yet.', details: [] });
+    checks.push(
+      input.quest.published
+        ? { key: 'link', status: 'fail', reason: 'quest_closed', summary: 'The quest is closed.', details: [] }
+        : { key: 'link', status: 'fail', reason: 'quest_unpublished', summary: 'The quest is not published yet.', details: [] },
+    );
   } else {
     checks.push({ key: 'link', status: 'pass', summary: 'Linked to a published, open quest.', details: [] });
   }
@@ -281,11 +306,11 @@ export function evaluateGauntlet(input: GauntletInput): GauntletVerdict {
   if (!contract) {
     checks.push({ key: 'claim', status: 'skip', summary: 'Needs a linked quest.', details: [] });
   } else if (!input.claim) {
-    checks.push({ key: 'claim', status: 'fail', summary: 'Claim the quest on Tanduna before opening a pull request.', details: [] });
+    checks.push({ key: 'claim', status: 'fail', reason: 'no_claim', summary: 'Claim the quest on Tanduna before opening a pull request.', details: [] });
   } else if (input.claim.holderProviderUserId === null) {
-    checks.push({ key: 'claim', status: 'fail', summary: `${input.claim.holderName} holds the claim but has not linked a GitHub account on Tanduna.`, details: [] });
+    checks.push({ key: 'claim', status: 'fail', reason: 'claimer_not_linked', summary: `${input.claim.holderName} holds the claim but has not linked a GitHub account on Tanduna.`, details: [] });
   } else if (input.claim.holderProviderUserId !== input.authorProviderUserId) {
-    checks.push({ key: 'claim', status: 'fail', summary: `The quest is claimed by ${input.claim.holderName}, not by this pull request’s author.`, details: [] });
+    checks.push({ key: 'claim', status: 'fail', reason: 'claimed_by_other', summary: `The quest is claimed by ${input.claim.holderName}, not by this pull request’s author.`, details: [] });
   } else {
     checks.push({ key: 'claim', status: 'pass', summary: 'The author holds the claim.', details: [] });
   }
@@ -300,10 +325,10 @@ export function evaluateGauntlet(input: GauntletInput): GauntletVerdict {
     const offending = [...new Set([...forbidden, ...outside])].sort();
     checks.push(
       offending.length > 0
-        ? { key: 'fence', status: 'fail', summary: `${offending.length} ${offending.length === 1 ? 'path is' : 'paths are'} outside the quest fence.`, details: cap(offending) }
+        ? { key: 'fence', status: 'fail', reason: 'outside_fence', summary: `${offending.length} ${offending.length === 1 ? 'path is' : 'paths are'} outside the quest fence.`, details: cap(offending) }
         : input.filesTruncated
         ? // Paths past the provider's list were never seen, so they cannot be called inside the fence.
-          { key: 'fence', status: 'fail', summary: 'Too many files changed to check the fence in full.', details: [] }
+          { key: 'fence', status: 'fail', reason: 'fence_uncountable', summary: 'Too many files changed to check the fence in full.', details: [] }
         : { key: 'fence', status: 'pass', summary: 'Every change is inside the fence.', details: [] },
     );
   }
@@ -320,16 +345,18 @@ export function evaluateGauntlet(input: GauntletInput): GauntletVerdict {
   const quoted = justification ? justificationDetails(justification) : [];
   checks.push(
     input.filesTruncated
-      ? { key: 'size', status: 'warn', summary: `Too many files changed to count in full; the budget is ${budget} lines.${raised}${said}`, details: quoted }
+      ? { key: 'size', status: 'warn', reason: 'size_uncountable', summary: `Too many files changed to count in full; the budget is ${budget} lines.${raised}${said}`, details: quoted }
       : changedLines > budget
-      ? { key: 'size', status: 'warn', summary: `${changedLines} changed lines; the budget is ${budget}${note}.${raised}${said}`, details: quoted }
+      ? { key: 'size', status: 'warn', reason: justification ? 'over_budget_explained' : 'over_budget', summary: `${changedLines} changed lines; the budget is ${budget}${note}.${raised}${said}`, details: quoted }
       : { key: 'size', status: 'pass', summary: `${changedLines} of ${budget} changed lines${note}.${raised}`, details: [] },
   );
 
   // CI: the project's own checks decide; none reported is not a failure.
   const failing = input.ciChecks.filter((check) => check.state === 'failure').map((check) => check.name);
+  const held = input.ciChecks.filter((check) => check.state === 'action_required').map((check) => check.name);
   const pending = input.ciChecks.filter((check) => check.state === 'pending').map((check) => check.name);
-  if (failing.length > 0) checks.push({ key: 'ci', status: 'fail', summary: `${failing.length} CI ${failing.length === 1 ? 'check fails' : 'checks fail'}.`, details: cap(failing.sort()) });
+  if (failing.length > 0) checks.push({ key: 'ci', status: 'fail', reason: 'ci_failed', summary: `${failing.length} CI ${failing.length === 1 ? 'check fails' : 'checks fail'}.`, details: cap(failing.sort()) });
+  else if (held.length > 0) checks.push({ key: 'ci', status: 'pending', reason: 'ci_needs_action', summary: `${held.length} CI ${held.length === 1 ? 'check waits' : 'checks wait'} for approval or an action on GitHub.`, details: cap(held.sort()) });
   else if (pending.length > 0) checks.push({ key: 'ci', status: 'pending', summary: `Waiting for ${pending.length} CI ${pending.length === 1 ? 'check' : 'checks'}.`, details: cap(pending.sort()) });
   else if (input.ciChecks.length === 0) checks.push({ key: 'ci', status: 'skip', summary: 'No CI checks reported for this commit.', details: [] });
   else checks.push({ key: 'ci', status: 'pass', summary: `${input.ciChecks.length} CI ${input.ciChecks.length === 1 ? 'check passes' : 'checks pass'}.`, details: [] });
@@ -351,6 +378,8 @@ export function providerCheckState(status: string | null | undefined, conclusion
     case 'neutral':
     case 'skipped':
       return 'neutral';
+    case 'action_required':
+      return 'action_required';
     case null:
     case undefined:
     case '':

@@ -28,6 +28,7 @@ function fakeClient(createDraftPullRequest = vi.fn(async () => confirmedPull)): 
     listPullRequests: vi.fn(async () => [confirmedPull]),
     listPullRequestReviews: vi.fn(),
     listCheckRuns: vi.fn(),
+    listCheckSuites: vi.fn(),
     getCombinedStatus: vi.fn(),
     createDraftPullRequest,
     getPullRequest: vi.fn(),

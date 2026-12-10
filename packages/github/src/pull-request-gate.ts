@@ -214,6 +214,7 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
         filter: 'all',
       });
       const combined = await client.getCombinedStatus(repository.installationId, owner, name, pull.head.sha);
+      const suites = await client.listCheckSuites(repository.installationId, owner, name, pull.head.sha);
       const own = latestOwnRun(ownRuns, ownCheckName, ownAppId, gateCheckExternalId(repository.providerRepositoryId, pull.number));
       return {
         providerRepositoryId: repository.providerRepositoryId,
@@ -244,6 +245,10 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
               status: status.state === 'pending' ? 'pending' : 'completed',
               conclusion: status.state === 'pending' ? null : status.state === 'error' ? 'failure' : status.state,
             })),
+          // A workflow waiting for a maintainer's approval has a suite and no run yet, so it shows nowhere above.
+          ...suites
+            .filter((suite) => suite.conclusion === 'action_required' && suite.checkRunCount === 0 && suite.appId !== ownAppId)
+            .map((suite) => ({ name: suite.appName ?? 'CI', status: 'completed', conclusion: 'action_required' })),
         ],
       };
     },

@@ -367,10 +367,8 @@ export const GITHUB_SUMMARY_LIMIT = 65_535;
 const SHORT_DETAIL = 200;
 
 /**
- * What a contributor does about a failing check, or a size warning, from the check text alone (TD-305).
- * The domain's summaries are matched by their fixed wording only (whole text, or the fixed start or end
- * around a holder's name or a budget reason, which can say anything); a summary this table does not know
- * gets its key's general fix, so a failing check never goes out without one. Fixes never repeat names.
+ * What a contributor does about a check that did not pass, chosen by its reason (TD-305). Fixes never repeat
+ * names written by people.
  */
 export function gauntletFix(
   check: GauntletCheck,
@@ -382,46 +380,49 @@ export function gauntletFix(
   const page = (path: string, label: string) => (origin ? `${label} (${origin}${path})` : `${label} (${path} on Tanduna)`);
   const quests = origin ? `${origin}/quests` : '/quests on Tanduna';
   const questPage = questUrl ? `the quest page, ${questUrl}` : 'the quest page on Tanduna';
-  const text = check.summary;
   // The count leads the summary ("2 paths are…", "1 CI check fails."); details may be capped, so they are not counted.
-  const count = Number(/^(\d+) /.exec(text)?.[1] ?? check.details.length);
+  const count = Number(/^(\d+) /.exec(check.summary)?.[1] ?? check.details.length);
   const capped = count > MAX_SHOWN_DETAILS;
-  if (check.status === 'warn' && check.key === 'size') {
-    if (text.startsWith('Too many files changed to count in full')) return 'Split the pull request into smaller ones so every changed file can be counted.';
-    const over = Math.max(0, verdict.changedLines - verdict.budget);
-    return text.endsWith(' Size justification: present.')
-      ? `Not a bounce. To meet the budget, cut about ${over} lines; otherwise the reviewer reads your size justification.`
-      : `Not a bounce. To meet the budget, cut about ${over} lines; otherwise explain the size under a "## Size justification" heading in the description.`;
-  }
-  if (check.status !== 'fail') return null;
-  switch (check.key) {
-    case 'link':
-      if (text === 'The branch and description name different quests. Keep one.')
-        return 'Keep exactly one quest ID across the branch name and every "Quest:" line in the description.';
-      if (text === 'The named quest does not exist or is not public.')
-        return `Check the quest ID below against the quest's page; only published quests of public projects count. Open quests: ${quests}.`;
-      if (text === 'This quest is not linked to this repository.')
-        return "Open the pull request against the repository named in the quest's work brief. If the brief names none, ask a maintainer to connect the quest to this repository.";
-      if (text === 'The quest is closed.') return `This quest takes no more pull requests. Pick an open quest: ${quests}.`;
-      if (text === 'The quest is not published yet.') return 'Wait until a maintainer publishes the quest, then push again.';
+  const over = Math.max(0, verdict.changedLines - verdict.budget);
+  switch (check.reason) {
+    case 'no_quest':
       return `Push to a branch named quest/<quest ID> (a suffix such as quest/<quest ID>-short-name is fine) or add a "Quest: <quest link>" line to the description. Open quests: ${quests}.`;
-    case 'claim':
-      if (text.endsWith(' holds the claim but has not linked a GitHub account on Tanduna.'))
-        return `The claim holder links the GitHub account that opened this pull request in ${page('/app/settings/profile', 'Profile settings')}, then pushes again; or opens a new pull request from the account they link.`;
-      if (text.startsWith('The quest is claimed by ') && text.endsWith(', not by this pull request’s author.'))
-        return "Open the pull request from the claim holder's linked GitHub account, or ask the claim holder to release the claim so you can claim the quest yourself.";
+    case 'several_quests':
+      return 'Keep exactly one quest ID across the branch name and every "Quest:" line in the description.';
+    case 'unknown_quest':
+      return `Check the quest ID below against the quest's page; only published quests of public projects count. Open quests: ${quests}.`;
+    case 'other_repository':
+      return "Open the pull request against the repository named in the quest's work brief. If the brief names none, ask a maintainer to connect the quest to this repository.";
+    case 'quest_closed':
+      return `This quest takes no more pull requests. Pick an open quest: ${quests}.`;
+    case 'quest_unpublished':
+      return 'Wait until a maintainer publishes the quest, then push again.';
+    case 'no_claim':
       return `Claim the quest on ${questPage}, then push again.`;
-    case 'fence':
-      if (text === 'Too many files changed to check the fence in full.') return 'Split the pull request into smaller ones so every changed file can be checked.';
+    case 'claimer_not_linked':
+      return `The claim holder links the GitHub account that opened this pull request in ${page('/app/settings/profile', 'Profile settings')}, then pushes again; or opens a new pull request from the account they link.`;
+    case 'claimed_by_other':
+      return "Open the pull request from the claim holder's linked GitHub account, or ask the claim holder to release the claim so you can claim the quest yourself.";
+    case 'fence_uncountable':
+      return 'Split the pull request into smaller ones so every changed file can be checked.';
+    case 'outside_fence':
       if (!detailsShown)
         return `Revert or move to another pull request every change outside the fence (${count === 1 ? '1 path' : `${count} paths`}; the pull request's Files tab shows them). The allowed paths are on ${questPage}.`;
       return capped
         ? `Revert or move to another pull request every change outside the fence: ${count} paths, the first ${MAX_SHOWN_DETAILS} listed below. The allowed paths are on ${questPage}.`
         : `Revert the changes to the ${count === 1 ? 'path' : `${count} paths`} listed below, or move that work to another pull request. The allowed paths are on ${questPage}.`;
-    case 'ci':
+    case 'size_uncountable':
+      return 'Split the pull request into smaller ones so every changed file can be counted.';
+    case 'over_budget':
+      return `Not a bounce. To meet the budget, cut about ${over} lines; otherwise explain the size under a "## Size justification" heading in the description.`;
+    case 'over_budget_explained':
+      return `Not a bounce. To meet the budget, cut about ${over} lines; otherwise the reviewer reads your size justification.`;
+    case 'ci_failed':
       if (!detailsShown) return `Fix the failing ${count === 1 ? 'check' : `${count} checks`} shown in the pull request's Checks tab and push; the Gauntlet runs again on every push.`;
       return `Fix the failing ${count === 1 ? 'check' : 'checks'} ${capped ? `(the first ${MAX_SHOWN_DETAILS} are listed below)` : 'listed below'} and push; the Gauntlet runs again on every push.`;
-    case 'size':
+    case 'ci_needs_action':
+      return 'A maintainer approves the run from the pull request page on GitHub, which GitHub asks for first-time contributors. If the check asks for something else, open it in the Checks tab. The Gauntlet runs again when the check finishes.';
+    case undefined:
       return null;
   }
 }

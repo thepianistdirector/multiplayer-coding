@@ -129,6 +129,15 @@ export interface GitHubCheckRun {
   externalId: string | null;
 }
 
+export interface GitHubCheckSuite {
+  /** The GitHub App that owns the suite, when GitHub reports it. */
+  appId: number | null;
+  appName: string | null;
+  conclusion: string | null;
+  /** Check runs in the suite. A workflow waiting for a maintainer's approval has none yet. */
+  checkRunCount: number;
+}
+
 export interface GitHubCommitStatus {
   id: number;
   nodeId: string;
@@ -223,6 +232,8 @@ export interface GitHubAppClient {
     options?: { checkName?: string; appId?: number; filter?: 'latest' | 'all' },
   ): Promise<GitHubCheckRun[]>;
   getCombinedStatus(installationId: number, owner: string, repository: string, ref: string): Promise<GitHubCombinedStatus>;
+  /** One suite per App asked to check the commit, including those with no check run yet. */
+  listCheckSuites(installationId: number, owner: string, repository: string, ref: string): Promise<GitHubCheckSuite[]>;
   createDraftPullRequest(input: CreateGitHubDraftPullRequestInput): Promise<GitHubPullRequest>;
   getPullRequest(installationId: number, owner: string, repository: string, pullNumber: number): Promise<GitHubPullRequest>;
   /** GitHub lists at most 3000 files for one pull request; `truncated` says when that cap was reached. */
@@ -463,6 +474,17 @@ function checkRun(value: unknown): GitHubCheckRun {
   };
 }
 
+function checkSuite(value: unknown): GitHubCheckSuite {
+  const item = record(value, 'check suite');
+  const name = item.app === null || item.app === undefined ? null : record(item.app, 'check suite app').name;
+  return {
+    appId: checkRunAppId(item.app),
+    appName: typeof name === 'string' && name !== '' ? name : null,
+    conclusion: nullableText(item.conclusion, 'check suite conclusion'),
+    checkRunCount: integer(item.latest_check_runs_count, 'check suite run count'),
+  };
+}
+
 function checkRunAppId(value: unknown): number | null {
   if (value === null || value === undefined) return null;
   const id = record(value, 'check run app').id;
@@ -691,6 +713,15 @@ export function createGitHubAppClient(options: GitHubAppClientOptions): GitHubAp
         'check_runs',
       );
       return values.map(checkRun);
+    },
+
+    async listCheckSuites(installationId, owner, repositoryName, ref) {
+      const values = await installationPages(
+        installationId,
+        `${apiBaseUrl}/repos/${segment(owner, 'GitHub owner')}/${segment(repositoryName, 'GitHub repository')}/commits/${segment(ref, 'GitHub ref')}/check-suites?per_page=100`,
+        'check_suites',
+      );
+      return values.map(checkSuite);
     },
 
     async getCombinedStatus(installationId, owner, repositoryName, ref) {
