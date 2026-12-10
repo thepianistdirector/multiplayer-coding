@@ -29,7 +29,6 @@ crates
 apps/runner-desktop/src-tauri
 
 # generated / vendor
-design/generated
 *.min.js
 
 # Existing product, prose, and generated-adjacent trees.
@@ -37,8 +36,6 @@ design/generated
 # format:check gates toolchain files (eslint-config, config, CI, manifests).
 *.md
 docs/
-.planning/
-design/
 scripts/
 apps/edge/
 apps/web/app/
