@@ -131,9 +131,8 @@ function returnPath(
   attempt: string | null,
 ) {
   if (purpose === 'project_creation') {
-    // A creation may have started from the personal or an organization New route; the
-    // personal route resolves which from the attempt and its own per-tab record. Without
-    // the marker that route must not show a form, so the generic error page is used.
+    // The New route matches the attempt against its own per-tab record. Without the
+    // marker that route must not show a form, so the generic error page is used.
     if (!attempt) return connectionErrorPath(null);
     return `/app/projects/new?github=${status}&attempt=${encodeURIComponent(attempt)}`;
   }

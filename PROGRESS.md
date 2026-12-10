@@ -11,7 +11,7 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
   - [x] Billing and `/pricing` (#207)
   - [x] Supabase sign-in (#208)
   - [x] Needs
-  - [ ] Organizations
+  - [x] Organizations (pages; server methods go with the tables in A5)
 - [ ] A3 Conversation features
 - [ ] A4 One backend
 - [ ] A5 Drop dormant tables

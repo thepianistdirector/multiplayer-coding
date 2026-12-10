@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
 import type { AppContract } from '@multiplayer/server';
 import { runProjectCreateAction } from '../lib/project-create-action';
-import { emptyProjectFormValues } from '../lib/project-create-form';
+import { createdProjectHref, emptyProjectFormValues } from '../lib/project-create-form';
 
 const details = [{ id: 'image-one', altText: 'A shared garden', caption: 'An early sketch', isReference: true }];
 function form(images = details, overrides: Record<string, string> = {}) {
@@ -23,6 +23,18 @@ function setup(staged = ['image-one']) {
 }
 
 describe('repository-first project create action', () => {
+  it('builds the project from its own fields only, whatever else the form carries', async () => {
+    const { app, methods } = setup();
+    await runProjectCreateAction(app, 'owner', form([], { organizationId: 'org_attacker' }).data);
+    expect(methods.createProjectWithRepository.mock.calls[0]?.[1].project).not.toHaveProperty('organizationId');
+  });
+
+  it('opens the new project, or its images page when the image details need another look', () => {
+    const created = { status: 'created' as const, projectSlug: 'garden', message: null };
+    expect(createdProjectHref({ ...created, imageDetailsApplied: true })).toBe('/p/garden');
+    expect(createdProjectHref({ ...created, imageDetailsApplied: false })).toBe('/p/garden/images?creationRecovered=1');
+  });
+
   it('creates without images and delegates candidate verification to the atomic core', async () => {
     const { app, methods, result } = setup();
     const response = await runProjectCreateAction(app, 'owner', form([]).data);

@@ -15,7 +15,7 @@ import {
  * `attempt`; this component reads the closed per-tab record stored under exactly
  * that state before the window left, checks it is for the current actor, coherent
  * and live, confirms the draft is in place under its canonical key, and replaces
- * the location with the known personal or organization New route carrying the
+ * the location with the New route carrying the
  * callback status. The attempt is not forwarded and grants nothing; the
  * destination's server reads decide what is shown there.
  *

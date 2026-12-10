@@ -2,7 +2,7 @@ import { DomainError } from '@multiplayer/domain';
 import { seedApp } from '@multiplayer/server';
 import { expect, test } from 'vitest';
 import { isCollapsibleAuthError } from '../lib/not-found';
-import { getScopedChannel, listOrganizationMembers, listProjectTasks, loadProjectWorkspace } from '../lib/scoped';
+import { getScopedChannel, listProjectTasks, loadProjectWorkspace } from '../lib/scoped';
 
 async function thrown(fn: () => Promise<unknown>): Promise<unknown> {
   try {
@@ -40,8 +40,8 @@ test('anonymous can read a public project and is denied a private one', async ()
 
 test('anonymous cannot see Aster org or a private channel', async () => {
   const app = await seedApp();
-  const orgErr = await thrown(() => listOrganizationMembers(app, 'aster-labs', null));
-  const missingOrg = await thrown(() => listOrganizationMembers(app, 'aster-dynamics', null));
+  const orgErr = await thrown(() => app.listOrganizationMembers('aster-labs', null));
+  const missingOrg = await thrown(() => app.listOrganizationMembers('aster-dynamics', null));
   expect(isCollapsibleAuthError(orgErr)).toBe(true);
   expect(isCollapsibleAuthError(missingOrg)).toBe(true);
 
@@ -55,7 +55,7 @@ test('anonymous cannot see Aster org or a private channel', async () => {
 
 test('member can load org and channel after requireView', async () => {
   const app = await seedApp();
-  const org = await listOrganizationMembers(app, 'aster-labs', 'usr_founder');
+  const org = await app.listOrganizationMembers('aster-labs', 'usr_founder');
   expect(org.org.slug).toBe('aster-labs');
   expect(org.members.length).toBeGreaterThan(0);
 

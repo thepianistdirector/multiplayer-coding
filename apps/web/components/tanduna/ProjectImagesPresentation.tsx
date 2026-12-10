@@ -24,12 +24,6 @@ export interface ProjectImagesPresentationProps {
    * kept creation draft under it and offers the intended image words and order.
    */
   creationDraftKey?: string;
-  /**
-   * The project list of the organization the persisted project belongs to, when
-   * the server route verified that organization. Offered as the way back after an
-   * organization creation whose image details need recovery here.
-   */
-  organizationProjectsHref?: string;
 }
 
 /**
@@ -43,20 +37,12 @@ export function ProjectImagesPresentation({
   canEdit,
   creationRecovered = false,
   creationDraftKey,
-  organizationProjectsHref,
 }: ProjectImagesPresentationProps) {
   const projectHref = `/p/${project.slug}`;
   const back = (
-    <>
-      {organizationProjectsHref ? (
-        <Link href={organizationProjectsHref} className="td-btn td-btn-ghost td-btn-sm">
-          Back
-        </Link>
-      ) : null}
-      <Link href={projectHref} className="td-btn td-btn-ghost td-btn-sm">
-        Back to project
-      </Link>
-    </>
+    <Link href={projectHref} className="td-btn td-btn-ghost td-btn-sm">
+      Back to project
+    </Link>
   );
   return (
     <>

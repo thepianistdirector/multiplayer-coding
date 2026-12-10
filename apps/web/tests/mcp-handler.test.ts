@@ -253,13 +253,13 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
         arguments: {
           name: 'New project', slug: 'new-project', tagline: 'A useful thing.',
           descriptionMarkdown: '# New project\n\nA useful thing.', visibility: 'PUBLIC',
-          kind: 'OPEN_SOURCE', licenseSpdx: null, organizationId: null, category: 'tools', repositoryCandidateId: 'choice',
+          kind: 'OPEN_SOURCE', licenseSpdx: null, category: 'tools', repositoryCandidateId: 'choice',
         },
       },
     }));
 
     expect(createProjectWithRepository).toHaveBeenCalledExactlyOnceWith(actor.id, expect.objectContaining({
-      project: expect.objectContaining({ slug: 'new-project', licenseSpdx: null, organizationId: null }),
+      project: expect.objectContaining({ slug: 'new-project', licenseSpdx: null }),
       repositoryCandidateId: 'choice', orderedMediaIds: [],
     }));
     expect(saveApp).toHaveBeenCalledExactlyOnceWith(app);

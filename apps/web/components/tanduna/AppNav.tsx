@@ -67,10 +67,6 @@ export function AppNavLinks({
             <Icon name="plus" />
             <span className="td-nav-label">New project</span>
           </NavLink>
-          <NavLink href="/app/organizations/new" className="td-nav-link">
-            <Icon name="users" />
-            <span className="td-nav-label">New organization</span>
-          </NavLink>
         </nav>
       </div>
       <div className="td-nav-group td-nav-foot">

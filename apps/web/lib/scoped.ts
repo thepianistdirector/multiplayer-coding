@@ -8,7 +8,6 @@ export type {
   ChannelSummary,
   MemberSummary,
   MessageSummary,
-  OrgMemberSummary,
   ProposalSummary,
   TaskSummary,
   VoteSummary,
@@ -97,14 +96,6 @@ export function getProjectCampaignContent(
   viewerId: string | null,
 ): ReturnType<AppContract['getProjectCampaignContent']> {
   return app.getProjectCampaignContent(projectSlug, viewerId);
-}
-
-export function listOrganizationMembers(
-  app: AppContract,
-  orgSlug: string,
-  viewerId: string | null,
-) {
-  return app.listOrganizationMembers(orgSlug, viewerId);
 }
 
 export function listProjectTaskPage(app: AppContract, projectSlug: string, viewerId: string | null, input: TaskPageRequest) {

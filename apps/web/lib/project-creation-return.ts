@@ -4,24 +4,24 @@
  * Starting GitHub authorization for a creation returns an authorization URL whose
  * `state` the server issued. Before the window leaves, the form stores the exact
  * current draft under its canonical key and a closed per-tab record under that
- * exact state: who was creating (the current actor), where (personal, or one fixed
- * organization), the canonical draft key, the exact draft and an expiry. Both
+ * exact state: who was creating (the current actor), the canonical draft key, the
+ * exact draft and an expiry. Both
  * writes are read back and compared before navigation; otherwise nothing leaves.
- * The callback sends the browser to the personal New route with the same state as
+ * The callback sends the browser to the New route with the same state as
  * `attempt`; that route matches the attempt against the record for the current
  * actor, makes sure the draft is in place under its key, and only then continues
- * to the known personal or organization New route with the callback status.
+ * to the form with the callback status.
  *
  * Nothing in the attempt or the record grants anything: the state is correlation
- * only, the destination route rechecks the actor and the membership itself, and
+ * only, the destination route rechecks the actor itself, and
  * whether the connection was confirmed is decided by the server callback alone.
  * Anything missing, malformed, expired, incoherent, for another actor or for
  * another state fails closed. No record ever holds a token, a code or a
  * credential; file bytes never enter the draft.
  */
-import { projectDraftKey, type FixedOrganization } from './organization-project-form';
 import {
   isFormValues,
+  projectDraftKey,
   readProjectDraft,
   writeProjectDraft,
   type DraftStorage,
@@ -53,8 +53,7 @@ export interface CreationReturnRecord {
   /** The exact OAuth state this record is about. Correlation only. */
   state: string;
   actorId: string;
-  organization: FixedOrganization | null;
-  /** Always `projectDraftKey(actorId, organization?.id ?? null)`; any other key is not a record. */
+  /** Always `projectDraftKey(actorId)`; any other key is not a record. */
   draftKey: string;
   draft: ProjectDraft;
   createdAt: number;
@@ -115,10 +114,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isFixedOrganization(value: unknown): value is FixedOrganization {
-  return isRecord(value) && typeof value.id === 'string' && value.id.length > 0 && typeof value.slug === 'string' && value.slug.length > 0;
-}
-
 function isDraft(value: unknown): value is ProjectDraft {
   return (
     isRecord(value) &&
@@ -134,12 +129,12 @@ function isDraft(value: unknown): value is ProjectDraft {
 }
 
 /**
- * Time-independent coherence: the key is the canonical one for the actor and
- * target, both times are finite, and the lifetime is neither negative nor longer
+ * Time-independent coherence: the key is the canonical one for the actor, both
+ * times are finite, and the lifetime is neither negative nor longer
  * than the maximum. A record that fails this is not a record at all.
  */
-export function recordShapeCoherent(record: Pick<CreationReturnRecord, 'actorId' | 'organization' | 'draftKey' | 'createdAt' | 'expiresAt'>): boolean {
-  if (record.draftKey !== projectDraftKey(record.actorId, record.organization?.id ?? null)) return false;
+export function recordShapeCoherent(record: Pick<CreationReturnRecord, 'actorId' | 'draftKey' | 'createdAt' | 'expiresAt'>): boolean {
+  if (record.draftKey !== projectDraftKey(record.actorId)) return false;
   if (!Number.isFinite(record.createdAt) || !Number.isFinite(record.expiresAt)) return false;
   if (record.expiresAt < record.createdAt) return false;
   return record.expiresAt - record.createdAt <= CREATION_RETURN_MAX_MS;
@@ -158,7 +153,6 @@ export function parseCreationReturnRecord(raw: unknown): CreationReturnRecord | 
     !isBoundedState(raw.state) ||
     typeof raw.actorId !== 'string' ||
     raw.actorId.length === 0 ||
-    !(raw.organization === null || isFixedOrganization(raw.organization)) ||
     typeof raw.draftKey !== 'string' ||
     raw.draftKey.length === 0 ||
     !isDraft(raw.draft) ||
@@ -171,7 +165,6 @@ export function parseCreationReturnRecord(raw: unknown): CreationReturnRecord | 
     version: CREATION_RETURN_VERSION,
     state: raw.state,
     actorId: raw.actorId,
-    organization: raw.organization === null ? null : { id: raw.organization.id, slug: raw.organization.slug },
     draftKey: raw.draftKey,
     draft: raw.draft,
     createdAt: raw.createdAt,
@@ -303,7 +296,6 @@ export function pruneCreationReturnRecords(
 export interface CreationContinuationInput {
   state: string;
   actorId: string;
-  organization: FixedOrganization | null;
   /** The draft exactly as the form holds it now. */
   draft: Omit<ProjectDraft, 'version' | 'savedAt'>;
   now: number;
@@ -319,14 +311,13 @@ export interface CreationContinuationInput {
  */
 export function persistCreationContinuation(storage: DraftStorage | null, input: CreationContinuationInput): CreationReturnRecord | null {
   if (!storage || !isBoundedState(input.state) || !input.actorId) return null;
-  const draftKey = projectDraftKey(input.actorId, input.organization?.id ?? null);
+  const draftKey = projectDraftKey(input.actorId);
   try {
     if (!writeDraftConfirmed(storage, draftKey, input.draft, input.now)) return null;
     const record: CreationReturnRecord = {
       version: CREATION_RETURN_VERSION,
       state: input.state,
       actorId: input.actorId,
-      organization: input.organization,
       draftKey,
       draft: { version: 1, savedAt: input.now, ...input.draft },
       createdAt: input.now,
@@ -384,8 +375,8 @@ export type CreationReturnResolution =
   | { kind: 'failed' };
 
 /**
- * Where a callback attempt continues: the known personal or organization New
- * route with the callback status, and only when the record for exactly this
+ * Where a callback attempt continues: the New route with the callback status,
+ * and only when the record for exactly this
  * attempt belongs to the current actor, is coherent and live. The attempt itself
  * is not forwarded; the destination's own server reads decide what is shown.
  */
@@ -402,8 +393,7 @@ export function resolveCreationReturn(input: {
   if (!actorId || record.actorId !== actorId) return { kind: 'failed' };
   if (!recordShapeCoherent(record) || !recordLive(record, now)) return { kind: 'failed' };
   if (!isCreationReturnStatus(status)) return { kind: 'failed' };
-  const base = record.organization ? `/o/${encodeURIComponent(record.organization.slug)}/projects/new` : '/app/projects/new';
-  return { kind: 'continue', href: `${base}?github=${status}`, record };
+  return { kind: 'continue', href: `/app/projects/new?github=${status}`, record };
 }
 
 /**
