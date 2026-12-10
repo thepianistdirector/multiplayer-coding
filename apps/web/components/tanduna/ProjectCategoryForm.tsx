@@ -40,7 +40,7 @@ export function ProjectCategoryForm({ action, slug, saved }: { action: ProjectCa
           {/* The section heading above names this field on screen. */}
           <label htmlFor="details-category" className="sr-only">Category</label>
           <p id="details-category-hint" className="td-hint !mt-0">
-            One short word or two, used for the Explore and quest board filters: games, science, developer tools.
+            One short word or two, used to filter the project list and the quest board: games, science, developer tools.
           </p>
           <input id="details-category" name="category" className="td-input" required aria-describedby="details-category-hint" value={value} onChange={(event) => setValue(event.target.value)} />
         </div>

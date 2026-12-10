@@ -29,7 +29,7 @@ export default async function ProjectDetailsPage({
     <>
       <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Name and category' }]} />
       <main className="td-content td-content-narrow">
-        <ContentTitle title="Name and category" sub="How the project reads in Explore, on the quest board and on its page." />
+        <ContentTitle title="Name and category" sub="How the project reads in the project list, on the quest board and on its page." />
         {notice === 'details-saved' ? (
           <p role="status" className="td-notice mt-6" data-tone="success">
             Saved. Readers see the new name and tagline now.
@@ -37,7 +37,7 @@ export default async function ProjectDetailsPage({
         ) : null}
         {notice === 'category-saved' ? (
           <p role="status" className="td-notice mt-6" data-tone="success">
-            Saved. Explore and the quest board use the new category now.
+            Saved. The project list and the quest board use the new category now.
           </p>
         ) : null}
         <section className="td-section mt-8" aria-labelledby="details-identity-title">

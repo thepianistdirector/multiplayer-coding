@@ -312,7 +312,7 @@ export function ProjectStoryForm({
                   type="button"
                   className="td-btn td-btn-sm !min-h-[44px]"
                   disabled={index === 0}
-                  aria-label={`Move section ${index + 1} up`}
+                  aria-label={`Move up section ${index + 1}`}
                   onClick={() => moveSection(index, -1)}
                 >
                   Move up
@@ -321,7 +321,7 @@ export function ProjectStoryForm({
                   type="button"
                   className="td-btn td-btn-sm !min-h-[44px]"
                   disabled={index === sections.length - 1}
-                  aria-label={`Move section ${index + 1} down`}
+                  aria-label={`Move down section ${index + 1}`}
                   onClick={() => moveSection(index, 1)}
                 >
                   Move down
