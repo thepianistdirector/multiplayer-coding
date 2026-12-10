@@ -24,6 +24,12 @@ describe('Copy for my agent', () => {
     expect(buttons(replaced)).toHaveLength(0);
   });
 
+  it('does not tell the reader of a finished quest to copy it', () => {
+    const page = (task: SavedTask) => renderToStaticMarkup(createElement(PublicTaskBrief, { project, task }));
+    expect(page(open)).toContain('Copy the brief into your coding agent');
+    expect(page({ ...open, status: 'DONE' })).not.toContain('Copy the brief');
+  });
+
   it('copies the saved brief', async () => {
     const writeText = vi.fn(async () => {});
     const read = vi.fn(async () => new Response('# Quest work brief'));
