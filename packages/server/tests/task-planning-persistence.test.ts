@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
 import { defaultAdapters } from '../src/app.js';
-import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { createTestApp, ownerTestPool, testQuery, type TestApp } from './helpers/test-app.js';
+import { mapProposalOption } from '../src/pg/governance.js';
+import { buildPublicationSnapshot, requireCurrentPublicationSnapshot } from '../src/task-publications.js';
 import type { ProjectRepositoryConnection, Task } from '../src/models.js';
 import type {
   TaskPlanningRequirements,
   TaskPlanningSourceEvidence,
 } from '../src/task-planning-requirements.js';
-import { createTaskPublicationReviewRequest, planningPublicationFindings } from '../src/task-publication-review.js';
+import { createTaskPublicationReviewRequest, hashTaskPublicationSnapshot, planningPublicationFindings } from '../src/task-publication-review.js';
 import type { CorrectionReview } from '../src/task-publication-corrections.js';
 
 const pin = 'a'.repeat(40);
@@ -186,6 +188,38 @@ describe('persisted task planning requirements', () => {
       waves: [{ id: 'wave-one', name: 'First session', taskIds: [task.id] }],
     });
   }
+  it('reconstructs existing V1 and V2 hashes byte-for-byte without adding V3 fields', async () => {
+    const poll = await app.createProposal('owner', projectId, 'Legacy plan', 'Legacy body');
+    const options = (await testQuery('SELECT * FROM proposal_options WHERE proposal_id = $1', [poll.id])).map(mapProposalOption);
+    for (const version of [1, 2] as const) {
+      const input = {
+        proposalId: poll.id,
+        optionKey: 'yes',
+        taskIds: [task.id],
+        ...(version === 2 ? { waves: [{ id: 'wave-legacy', name: 'Legacy wave', taskIds: [task.id] }] } : {}),
+      };
+      const snapshot = buildPublicationSnapshot(projectId, poll, options, [task], input, version);
+      const request = await createTaskPublicationReviewRequest('legacy-request', snapshot);
+      const before = JSON.stringify(request);
+      requireCurrentPublicationSnapshot(
+        {
+          id: 'legacy', projectId, proposalId: poll.id, optionKey: 'yes', status: 'SUBMITTED', request,
+          review: {
+            requestId: request.requestId, snapshotHash: request.snapshotHash,
+            scope: 'TEXTUAL_PREPUBLICATION_REVIEW', status: 'PENDING', reason: 'disabled',
+          },
+          reviewAttempt: null, createdBy: 'owner', createdAt: 1, publishedAt: null,
+        },
+        poll,
+        options,
+        [task],
+      );
+      expect(await hashTaskPublicationSnapshot(snapshot)).toBe(request.snapshotHash);
+      expect(JSON.stringify(request)).toBe(before);
+      expect(request.snapshot.tasks[0]).not.toHaveProperty('planningRequirements');
+      expect(planningPublicationFindings(request)).toEqual([]);
+    }
+  });
   it('supplies a cloned saved connection to the host only after authorizing the task and matching project', async () => {
     const observe = vi.fn(
       async (

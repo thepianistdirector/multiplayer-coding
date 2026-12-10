@@ -6,7 +6,7 @@ import {
   githubConnectionAdapterFromEnv,
   type GitHubConnectionAdapter,
 } from '../src/source-control.js';
-import { createSeededTestApp, ownerTestPool } from './helpers/test-app.js';
+import { createSeededTestApp, ownerTestPool, testQuery } from './helpers/test-app.js';
 
 const account = { id: 7, nodeId: 'U_7', login: 'octo', htmlUrl: 'https://github.com/octo' };
 const installation = {
@@ -274,5 +274,30 @@ describe('GitHub repository connection', () => {
       }),
     );
     expect(await app.getProjectRepositoryConnection('neon-colony', null)).toBeNull();
+  });
+
+  it.each(['revoked role', 'expired choice', 'removed choice'] as const)('rechecks %s after delayed provider response without changing connection', async (changed) => {
+    const fake = connectionAdapter();
+    const app = await createSeededTestApp({ adapters: { ...defaultAdapters(), githubConnection: fake.adapter } });
+    const project = await app.getProjectBySlug('neon-colony', 'usr_bob');
+    const invite = await app.inviteToProject('usr_bob', project.id, 'alice@local.test', 'MAINTAINER');
+    await app.acceptInvite('usr_alice', invite.token);
+    const begun = await app.beginGitHubRepositoryConnection('usr_alice', 'neon-colony');
+    const result = await app.completeGitHubRepositoryConnection('usr_alice', { state: stateFrom(begun.authorizationUrl), code: 'fixture-code' });
+    const selected = result.candidates[0]!;
+    const before = await app.getProjectRepositoryConnection('neon-colony', 'usr_bob');
+    let entered!: () => void, release!: (value: { repository: typeof publicRepository; license: null }) => void;
+    const pendingProvider = new Promise<void>((resolve) => { entered = resolve; });
+    vi.mocked(fake.appClient.getRepositoryFacts).mockImplementationOnce(() => {
+      entered(); return new Promise((resolve) => { release = resolve; });
+    });
+    const pending = app.connectGitHubRepository('usr_alice', { projectSlug: 'neon-colony', candidateId: selected.id });
+    await pendingProvider;
+    if (changed === 'revoked role') await testQuery("UPDATE project_members SET role = 'MEMBER' WHERE project_id = $1 AND user_id = 'usr_alice'", [project.id]);
+    if (changed === 'expired choice') await testQuery('UPDATE github_repository_candidates SET expires_at = 1 WHERE id = $1', [selected.id]);
+    if (changed === 'removed choice') await testQuery('DELETE FROM github_repository_candidates WHERE id = $1', [selected.id]);
+    release({ repository: publicRepository, license: null });
+    await expect(pending).rejects.toMatchObject({ code: changed === 'revoked role' ? 'FORBIDDEN' : 'INVALID_INPUT' });
+    expect(await app.getProjectRepositoryConnection('neon-colony', 'usr_bob')).toEqual(before);
   });
 });
