@@ -139,7 +139,7 @@
   grid-area: snapshot;
   padding: 14px 16px 16px;
   /* A ticket, like the quest cards: white stock, ink border, hard shadow. */
-  border: 1.5px solid var(--text-primary);
+  border: 1.5px solid var(--edge);
   border-radius: 10px;
   background: var(--bg-surface);
   box-shadow: var(--ticket-shadow);
@@ -359,7 +359,7 @@
 
 .capacityPanel {
   overflow: hidden;
-  border: 1.5px solid var(--text-primary);
+  border: 1.5px solid var(--edge);
   border-radius: 14px;
   background: var(--bg-surface);
   box-shadow: var(--ticket-shadow);

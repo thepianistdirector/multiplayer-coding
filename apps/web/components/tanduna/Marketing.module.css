@@ -151,7 +151,7 @@
   gap: 8px;
   padding: 16px;
   /* A ticket: white stock, ink border, hard offset shadow. */
-  border: 1.5px solid var(--text-primary);
+  border: 1.5px solid var(--edge);
   border-radius: 10px;
   background: var(--bg-surface);
   box-shadow: var(--ticket-shadow);

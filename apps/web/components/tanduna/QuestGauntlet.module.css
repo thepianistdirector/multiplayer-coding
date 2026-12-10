@@ -103,7 +103,7 @@
 
 .pull {
   padding: 12px 14px;
-  border: 1.5px solid var(--text-primary);
+  border: 1.5px solid var(--edge);
   border-radius: 12px;
   background: var(--bg-surface);
   box-shadow: var(--ticket-shadow);
@@ -249,7 +249,7 @@ a.pullTitle:hover {
 }
 
 .sizes label:has(input:checked) {
-  border-color: var(--text-primary);
+  border-color: var(--edge);
   box-shadow: var(--ticket-shadow);
 }
 

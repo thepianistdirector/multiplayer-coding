@@ -128,12 +128,12 @@
 
 /* Same chip as the quest board: ink outline on hover, ink fill when selected. */
 .chips a:hover {
-  border-color: var(--text-primary);
+  border-color: var(--edge);
   color: var(--text-primary);
 }
 
 .chips a[aria-current='page'] {
-  border-color: var(--text-primary);
+  border-color: var(--edge);
   background: var(--text-primary);
   color: var(--bg-canvas);
 }
@@ -153,10 +153,10 @@
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
   margin-top: 16px;
   overflow: hidden;
-  border: 2px solid var(--text-primary);
+  border: 2px solid var(--edge);
   border-radius: 18px;
   background: var(--bg-surface);
-  box-shadow: 0 6px 0 var(--text-primary);
+  box-shadow: 0 6px 0 var(--edge);
 }
 
 .stageCover {
@@ -430,10 +430,10 @@
   grid-template-rows: auto 1fr;
   min-width: 0;
   overflow: hidden;
-  border: 1.5px solid var(--text-primary);
+  border: 1.5px solid var(--edge);
   border-radius: 14px;
   background: var(--bg-surface);
-  box-shadow: 0 4px 0 var(--text-primary);
+  box-shadow: 0 4px 0 var(--edge);
   transition:
     transform 160ms ease,
     box-shadow 160ms ease;
@@ -441,7 +441,7 @@
 
 .card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 7px 0 var(--text-primary);
+  box-shadow: 0 7px 0 var(--edge);
 }
 
 .cardCover {
