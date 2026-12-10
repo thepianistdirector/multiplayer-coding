@@ -112,6 +112,14 @@ describe('inbox addresses', () => {
     expect(parseInboxSearchParams({ cursor: '300:%E0%A4%A' }).problems).toEqual([CURSOR_PROBLEM]);
   });
 
+  it('ignores an old link that filters by a removed category', () => {
+    for (const category of ['jam', 'release']) {
+      const parsed = parseInboxSearchParams({ category });
+      expect(parsed.query.category).toBeNull();
+      expect(parsed.problems).toHaveLength(1);
+    }
+  });
+
   it('sends the server only the fields the view sets', () => {
     expect(toInboxQuery(ALL)).toEqual({ state: 'ALL', limit: INBOX_PAGE_SIZE, cursor: null });
     expect(toInboxQuery({ state: 'READ', category: 'JAM', cursor: '1:a' })).toEqual({

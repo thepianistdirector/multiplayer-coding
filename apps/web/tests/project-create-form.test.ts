@@ -88,7 +88,7 @@ test('a valid repository-first form carries its candidate and optional project k
   expect(withExtras.ok && withExtras.input.licenseSpdx).toBe('Apache-2.0');
 });
 
-test('all three visibilities and all three kinds remain offered', () => {
+test('all three visibilities and both kinds are offered', () => {
   expect([...VISIBILITIES]).toEqual(['PUBLIC', 'UNLISTED', 'PRIVATE']);
   expect([...KINDS]).toEqual(['OPEN_SOURCE', 'PRIVATE_COMMERCIAL']);
   expect(emptyProjectFormValues()).toMatchObject({ visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
