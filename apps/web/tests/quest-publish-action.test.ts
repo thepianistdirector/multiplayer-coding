@@ -50,8 +50,8 @@ describe('creating a quest', () => {
 
   it('offers Publish first, then Save draft, with no mention of polls or review', () => {
     const html = renderToStaticMarkup(createElement(TaskCreateForm, { action: createQuestAction, slug: 'atlas', repository: 'acme/atlas' }));
-    expect(html).toMatch(/<button[^>]*name="intent"[^>]*value="publish"[^>]*>Publish quest<\/button>/);
-    expect(html).toMatch(/<button[^>]*name="intent"[^>]*value="draft"[^>]*>Save draft<\/button>/);
+    expect(html).toMatch(/<button[^>]*value="publish" name="intent">Publish quest<\/button>/);
+    expect(html).toMatch(/<button[^>]*value="draft" name="intent">Save draft<\/button>/);
     expect(html.indexOf('Publish quest')).toBeLessThan(html.indexOf('Save draft'));
     expect(html).not.toMatch(/poll|plan review/i);
   });
