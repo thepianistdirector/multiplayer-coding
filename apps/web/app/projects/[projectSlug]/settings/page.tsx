@@ -53,11 +53,13 @@ export default async function ProjectSettings({
       : null;
   const { github } = await searchParams;
   const editors = [
-    canEditDetails ? { path: 'details', label: 'Name and category', hint: 'Name, tagline and category.' } : null,
-    canConfigure && isPublic
-      ? { path: 'story', label: 'Story', hint: 'The description and links on the project page.' }
+    canEditDetails
+      ? { href: `/p/${project.slug}/details`, label: 'Name and category', hint: 'Name, tagline and category.' }
       : null,
-    canConfigure ? { path: 'images', label: 'Images', hint: 'The cover and the gallery.' } : null,
+    canConfigure && isPublic
+      ? { href: `/p/${project.slug}/story`, label: 'Story', hint: 'The description and links on the project page.' }
+      : null,
+    canConfigure ? { href: `/p/${project.slug}/images`, label: 'Images', hint: 'The cover and the gallery.' } : null,
   ].filter((editor) => editor !== null);
 
   return (
@@ -89,9 +91,9 @@ export default async function ProjectSettings({
           <Group id="project-page-title" title="Project page">
             <ul className="td-list">
               {editors.map((editor) => (
-                <li key={editor.path} className="td-row">
+                <li key={editor.href} className="td-row">
                   <div className="td-row-main">
-                    <Link href={`/p/${project.slug}/${editor.path}`} className="td-row-title">
+                    <Link href={editor.href} className="td-row-title">
                       {editor.label}
                     </Link>
                     <span className="td-row-sub">{editor.hint}</span>

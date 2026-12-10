@@ -14,6 +14,6 @@ it('links the project in the images trail and keeps the page at the workspace wi
       canEdit: false,
     }),
   );
-  expect(html).toMatch(/<a[^>]*href="\/p\/neon-colony"[^>]*>Neon Colony</);
+  expect(html).toMatch(/<a[^>]*href="\/projects\/neon-colony"[^>]*>Neon Colony</);
   expect(html).toContain('class="td-content td-content-wide"');
 });
