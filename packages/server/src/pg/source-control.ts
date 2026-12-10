@@ -1,5 +1,5 @@
 import { DomainError } from '@multiplayer/domain';
-import type { GitHubRepositoryFacts } from '@multiplayer/github';
+import type { GitHubIssue, GitHubRepositoryFacts } from '@multiplayer/github';
 import { hashToken, randomToken } from '../auth/tokens.js';
 import { createId, now } from '../ids.js';
 import type {
@@ -21,6 +21,7 @@ import {
   latestGitHubRepositoryCandidates,
   type GitHubConnectionCompletion,
   type GitHubConnectionPurpose,
+  type RepositoryIssue,
 } from '../source-control.js';
 import type { CreateProjectFields } from '../project-create.js';
 import { createProjectInTransaction } from './identity.js';
@@ -744,4 +745,54 @@ export async function getProjectRepositoryConnection(
     const row = result.rows[0] as Record<string, unknown> | undefined;
     return row ? connectionRow(row) : null;
   });
+}
+
+const NOT_PUBLIC = 'Only issues of a public repository can be read';
+
+/**
+ * The repository a maintainer may read issues from. Public ones only: a Tanduna maintainer need not
+ * have access to the repository on GitHub, and the App's installation does.
+ */
+async function issueSource(ctx: PgContext, actorId: string, projectSlug: string) {
+  const connection = await withActor(ctx.pool, actorId, async (tx) => {
+    const project = await loadProjectBySlug(tx, projectSlug);
+    await requireViewPg(tx, actorId, project);
+    await requireCapPg(tx, actorId, project.id, 'task.create');
+    const result = await tx.query(`SELECT * FROM public.lookup_repository_connection_guarded($1)`, [project.id]);
+    const row = result.rows[0] as Record<string, unknown> | undefined;
+    return row ? connectionRow(row) : null;
+  });
+  if (!connection) throw new DomainError('INVALID_STATE', 'Connect a GitHub repository to start a quest from an issue');
+  if (connection.visibility !== 'PUBLIC') throw new DomainError('INVALID_STATE', NOT_PUBLIC);
+  const { appClient } = requireLiveGitHubConnectionAdapter(ctx.adapters.githubConnection);
+  const [owner, name] = connection.fullName.split('/') as [string, string];
+  return { appClient, repository: [connection.installationId, Number(connection.providerRepositoryId), owner, name] as const };
+}
+
+/** GitHub's own errors name tokens and installations; the person only needs to know to try again. */
+async function askGitHub<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch {
+    throw new DomainError('INVALID_STATE', 'GitHub did not answer. Try again in a moment.');
+  }
+}
+
+function repositoryIssue(issue: GitHubIssue): RepositoryIssue {
+  return { number: issue.number, title: issue.title, body: issue.body, url: issue.htmlUrl };
+}
+
+export async function listRepositoryIssues(ctx: PgContext, actorId: string, projectSlug: string): Promise<RepositoryIssue[]> {
+  const { appClient, repository } = await issueSource(ctx, actorId, projectSlug);
+  const issues = await askGitHub(() => appClient.listPublicIssues(...repository));
+  if (!issues) throw new DomainError('INVALID_STATE', NOT_PUBLIC);
+  return issues.map(repositoryIssue);
+}
+
+export async function getRepositoryIssue(ctx: PgContext, actorId: string, projectSlug: string, number: number): Promise<RepositoryIssue> {
+  if (!Number.isSafeInteger(number) || number <= 0) throw new DomainError('INVALID_INPUT', 'An issue number is a positive whole number');
+  const { appClient, repository } = await issueSource(ctx, actorId, projectSlug);
+  const issue = await askGitHub(() => appClient.getPublicIssue(...repository, number));
+  if (!issue) throw new DomainError('NOT_FOUND', `#${number} is not an open issue of this repository`);
+  return repositoryIssue(issue);
 }

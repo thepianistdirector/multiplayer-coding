@@ -121,6 +121,12 @@ export class PgApp implements AppContract, TrustedSeeding {
   getProjectRepositoryConnection(projectSlug: string, viewerId: string | null) {
     return sourceControl.getProjectRepositoryConnection(this.ctx(), projectSlug, viewerId);
   }
+  listRepositoryIssues(actorId: string, projectSlug: string) {
+    return sourceControl.listRepositoryIssues(this.ctx(), actorId, projectSlug);
+  }
+  getRepositoryIssue(actorId: string, projectSlug: string, number: number) {
+    return sourceControl.getRepositoryIssue(this.ctx(), actorId, projectSlug, number);
+  }
 
   createProjectWithRepository(
     actorId: string,

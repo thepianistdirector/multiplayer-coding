@@ -6,7 +6,7 @@ import { useActionState, useEffect, useMemo, useRef } from 'react';
 import { guardFormAction } from '../../lib/conversation-form';
 import {
   TASK_CREATE_LIMITS, taskCreateUncertain,
-  type TaskCreateField, type TaskCreateState,
+  type TaskCreateField, type TaskCreateState, type TaskCreateValues,
 } from '../../lib/task-create-form';
 import { SubmitButton } from './SubmitButton';
 
@@ -26,9 +26,12 @@ export function TaskCreateForm({
   action,
   slug,
   repository = null,
+  initial,
 }: {
   action: TaskCreateAction;
   slug: string;
+  /** What the form starts with, for a quest begun from an issue. */
+  initial?: TaskCreateValues | undefined;
   /** Full name of the project's connected repository, which the new task will target. */
   repository?: string | null;
 }) {
@@ -65,7 +68,7 @@ export function TaskCreateForm({
           const error = errors.find((item) => item.field === field)?.message;
           const describedBy = [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
           const shared = {
-            id, name: field, defaultValue: state.status === 'idle' ? '' : state.values[field], required: !optional,
+            id, name: field, defaultValue: state.status === 'idle' ? initial?.[field] ?? '' : state.values[field], required: !optional,
             maxLength: TASK_CREATE_LIMITS[field], className: 'td-input w-full',
             'aria-invalid': error ? true as const : undefined, 'aria-describedby': describedBy,
           };
