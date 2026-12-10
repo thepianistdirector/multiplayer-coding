@@ -13,7 +13,6 @@ import { TaskPrerequisites } from './TaskPrerequisites';
 import { Empty } from './Empty';
 import { TaskPublicationStatus, hasPublishedProviderReview, type TaskPublicationStatusData } from './TaskPublicationStatus';
 import { AgentSetupButton } from './AgentSetupButton';
-import { Icon } from './Icon';
 import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
 import { humanize, licenseLabel, isOpenTask } from './labels';
@@ -109,26 +108,6 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
 
   return (
     <main className={styles.page}>
-      <nav aria-label="Breadcrumb" className={styles.crumbs}>
-        <ol>
-          <li data-ancestor="far">
-            <Link href="/quests">Quests</Link>
-            <Icon name="chevron-right" size={12} />
-          </li>
-          <li data-ancestor="parent">
-            <Link href={projectHref} title={project.name}>
-              {project.name}
-            </Link>
-            <Icon name="chevron-right" size={12} />
-          </li>
-          <li>
-            <span aria-current="page" title={task.title}>
-              {task.title}
-            </span>
-          </li>
-        </ol>
-      </nav>
-
       {notice ?? null}
 
       {/* The stub follows the title, so on a phone the claim is in the first screen however long the rest is. */}
