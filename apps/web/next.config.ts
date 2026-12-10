@@ -46,6 +46,12 @@ const nextConfig: NextConfig = {
         destination: '/projects/:projectSlug/roadmap',
         permanent: false,
       },
+      // A project's quest list moved under /projects.
+      ...['', '/new'].map((page) => ({
+        source: `/p/:projectSlug/tasks${page}`,
+        destination: `/projects/:projectSlug/quests${page}`,
+        permanent: false,
+      })),
       // The quests you hold are on the home page now.
       { source: '/app/quests', destination: '/app', permanent: false },
       // The project list is where its pages are: /projects.

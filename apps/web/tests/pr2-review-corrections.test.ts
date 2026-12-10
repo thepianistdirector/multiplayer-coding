@@ -99,10 +99,10 @@ describe('PR #2 review corrections', () => {
     const unpublished = render([task('t-1', 'BACKLOG', 'DRAFT'), task('t-2', 'READY', 'SUBMITTED')]);
     expect(unpublished).not.toContain('Take a quest');
     // The quest list stays one tab away, drafts included for those who may see them.
-    expect(unpublished).toContain('href="/p/fixture/tasks"');
+    expect(unpublished).toContain('href="/projects/fixture/quests"');
     const published = render([task('t-1', 'BACKLOG', 'DRAFT'), task('t-3', 'READY', 'PUBLISHED')]);
     expect(published).toContain('Take a quest');
-    expect(published).toContain('href="/p/fixture/tasks"');
+    expect(published).toContain('href="/projects/fixture/quests"');
     const legacy = render([task('t-4', 'BACKLOG', 'LEGACY_UNREVIEWED')]);
     expect(legacy).toContain('Take a quest');
     const closed = render([task('t-5', 'DONE', 'PUBLISHED'), task('t-6', 'CANCELLED', null)]);
@@ -120,7 +120,7 @@ describe('PR #2 review corrections', () => {
           join: async () => {},
         }),
       );
-    const publish = /href="\/p\/fixture\/tasks\/new"[^>]*>Publish a quest</;
+    const publish = /href="\/projects\/fixture\/quests\/new"[^>]*>Publish a quest</;
     expect(render(true, [])).toMatch(publish);
     expect(render(false, [])).not.toMatch(publish);
     expect(render(true, [task('t-3', 'READY', 'PUBLISHED')])).not.toMatch(publish);
@@ -143,7 +143,7 @@ describe('PR #2 review corrections', () => {
       expect(html.includes('Join for free')).toBe(!isMember);
       expect(html).not.toContain('aria-label="Breadcrumb"');
       // The distinct task-list links inside the campaign body stay where they were.
-      expect(html).toContain('href="/p/fixture/tasks"');
+      expect(html).toContain('href="/projects/fixture/quests"');
     }
   });
 

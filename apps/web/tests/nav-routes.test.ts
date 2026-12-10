@@ -18,7 +18,7 @@ test('filesystem still exposes the handmade product slices', () => {
     '/projects',
     '/app',
     '/auth/sign-in',
-    '/p/[projectSlug]/tasks',
+    '/projects/[projectSlug]/quests',
     '/projects/[projectSlug]',
     '/projects/[projectSlug]/settings',
   ]) {

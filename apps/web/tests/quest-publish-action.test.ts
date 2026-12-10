@@ -1,7 +1,7 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createQuestAction } from '../app/p/[projectSlug]/tasks/new/actions';
+import { createQuestAction } from '../app/projects/[projectSlug]/quests/new/actions';
 import { TaskCreateForm } from '../components/tanduna/TaskCreateForm';
 import { taskPublicationFrozen } from '../lib/task-publication-web';
 

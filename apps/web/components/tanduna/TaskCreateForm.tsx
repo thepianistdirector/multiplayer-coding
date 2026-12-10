@@ -58,7 +58,7 @@ export function TaskCreateForm({
               {errors.map(({ field, message }) => <li key={field}><a href={`#task-create-${field}`}>{message}</a></li>)}
             </ul></>
           ) : <p>{state.message}</p>}
-          {state.status === 'uncertain' ? <a href={`/p/${slug}/tasks`} target="_blank" rel="noreferrer" className="td-btn td-btn-sm">Check quest list in another tab</a> : null}
+          {state.status === 'uncertain' ? <a href={`/projects/${slug}/quests`} target="_blank" rel="noreferrer" className="td-btn td-btn-sm">Check quest list in another tab</a> : null}
         </div>
       ) : null}
       <fieldset disabled={pending} className="grid min-w-0 gap-5">
@@ -102,7 +102,7 @@ export function TaskCreateForm({
         <div className="flex flex-wrap items-center gap-3">
           <SubmitButton name="intent" value="publish" pendingLabel="Publishing…">Publish quest</SubmitButton>
           <SubmitButton name="intent" value="draft" pendingLabel="Saving…" className="td-btn">Save draft</SubmitButton>
-          <Link href={`/p/${slug}/tasks`} className="td-btn td-btn-ghost">Cancel</Link>
+          <Link href={`/projects/${slug}/quests`} className="td-btn td-btn-ghost">Cancel</Link>
         </div>
       </fieldset>
     </form>

@@ -33,7 +33,7 @@ export default async function TaskRequirementsPage({
   const taskPath = `/p/${project.slug}/tasks/${task.id}`;
   const crumbs = [
     { label: project.name, href: `/projects/${project.slug}` },
-    { label: 'Quests', href: `/p/${project.slug}/tasks` },
+    { label: 'Quests', href: `/projects/${project.slug}/quests` },
     { label: task.title, href: taskPath },
     { label: 'Planning requirements' },
   ];

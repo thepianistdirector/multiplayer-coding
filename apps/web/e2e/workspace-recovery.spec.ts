@@ -27,7 +27,7 @@ test('editing a confirmed profile hides the saved status', async ({ page }) => {
 test('the mobile menu closes before keyboard focus leaves its panel', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/p/neon-colony/tasks');
+  await page.goto('/projects/neon-colony/quests');
   const menu = page.locator('details:has(> summary[aria-label="Menu"])');
   const summary = menu.locator(':scope > summary');
   await summary.click();
@@ -48,7 +48,7 @@ test('controlled drafts retain text entered before hydration and after the next 
 }) => {
   test.setTimeout(120_000);
   await signIn(page);
-  await page.goto('/p/neon-colony/tasks');
+  await page.goto('/projects/neon-colony/quests');
   const taskHref = await page.locator('main a[href*="/tasks/tsk_"]').first().getAttribute('href');
   expect(taskHref).toBeTruthy();
 
@@ -67,7 +67,7 @@ test('controlled drafts retain text entered before hydration and after the next 
       next: (p) => p.getByRole('button', { name: 'Add criterion', exact: true }).click(),
     },
     {
-      path: '/p/neon-colony/tasks/new',
+      path: '/projects/neon-colony/quests/new',
       fields: [
         ['input[name=title]', 'Early new title'],
         ['textarea[name=goal]', 'Early new goal'],

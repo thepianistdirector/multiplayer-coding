@@ -21,7 +21,7 @@ function taskPath(slug: string, taskId: string): string {
 
 function refreshTask(slug: string, taskId: string): void {
   revalidatePath(taskPath(slug, taskId));
-  revalidatePath(`/p/${slug}/tasks`);
+  revalidatePath(`/projects/${slug}/quests`);
   revalidatePath(`/projects/${slug}`);
 }
 

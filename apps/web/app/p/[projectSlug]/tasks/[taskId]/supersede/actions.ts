@@ -44,7 +44,7 @@ export async function supersedeTaskAction(
     persist: () => saveApp(app),
     revalidate: () => {
       for (const path of [
-        `/p/${slug}/tasks`,
+        `/projects/${slug}/quests`,
         `/p/${slug}/tasks/${taskId}`,
         `/p/${slug}/tasks/${taskId}/supersede`,
         `/p/${slug}/tasks/${taskId}/edit`,

@@ -33,7 +33,7 @@ export async function createQuestAction(_previous: TaskCreateState, formData: Fo
     throw created.error;
   }
   await saveApp(app);
-  revalidatePath(`/p/${project.slug}/tasks`);
+  revalidatePath(`/projects/${project.slug}/quests`);
   revalidatePath(`/projects/${project.slug}`);
   if (publish) {
     clearPublicReadCache();
