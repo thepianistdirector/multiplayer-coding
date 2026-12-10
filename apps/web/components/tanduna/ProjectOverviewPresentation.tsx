@@ -124,7 +124,7 @@ export function ProjectOverviewPresentation({
       <main className="td-content td-content-wide">
         {/* After a GitHub callback the receipt renders first, before anything else on the page. */}
         {callbackStatus ? (
-          <div className="mb-6 rounded-lg border border-[var(--border)] p-4">{repository}</div>
+          <div className="mb-6 rounded-lg border border-[var(--border-subtle)] p-4">{repository}</div>
         ) : null}
         <ContentTitle
           title={project.name}
@@ -232,7 +232,7 @@ export function ProjectOverviewPresentation({
             </section>
             {callbackStatus ? null : (
               <section className="td-group" aria-label="Repository connection">
-                <div className="rounded-lg border border-[var(--border)] p-4">{repository}</div>
+                <div className="rounded-lg border border-[var(--border-subtle)] p-4">{repository}</div>
               </section>
             )}
             {questRule}

@@ -10,7 +10,7 @@ export function QuestRuleSetting({
 }) {
   return (
     <section className="td-group" aria-labelledby="quest-rule-title">
-      <div className="space-y-3 rounded-lg border border-[var(--border)] p-4">
+      <div className="space-y-3 rounded-lg border border-[var(--border-subtle)] p-4">
         <h2 id="quest-rule-title" className="text-sm font-semibold">
           Pull requests without a quest
         </h2>
