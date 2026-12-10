@@ -1,7 +1,8 @@
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MultiplayerApp } from '@multiplayer/server';
+
 import ProjectLayout from '../app/p/[projectSlug]/layout';
+import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
 
 const state = vi.hoisted(() => ({ app: null as unknown, actor: null as { id: string; displayName: string; username: string } | null }));
 vi.mock('../lib/actor', () => ({ currentActor: async () => state.actor }));
@@ -12,7 +13,7 @@ describe('project shell access', () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   async function fixture(visibility: 'PUBLIC' | 'PRIVATE') {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     for (const id of ['owner', 'invitee']) await app.createSeedUser({ id, email: `${id}@layout.invalid`, username: `layout_${id}`, displayName: id, password: 'synthetic-layout-password' });
     const project = await app.createSeedProject('owner', { slug: 'layout-shell', name: 'Project shell', tagline: '', descriptionMarkdown: '', visibility, kind: 'OPEN_SOURCE' });
     state.app = app;

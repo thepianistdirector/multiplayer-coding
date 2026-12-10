@@ -1,11 +1,9 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import path from 'node:path';
-import { tmpdir } from 'node:os';
 import { DomainError } from '@multiplayer/domain';
-import { MultiplayerApp, loadDatabase, persistDatabase, type AppContract, type User } from '@multiplayer/server';
+import { type AppContract, type User } from '@multiplayer/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
+import { createTestApp, insertTestRow, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
 function transport(app: AppContract, saveApp = vi.fn(async () => {})) {
   const { POST } = createTandunaMcpHandlers({ getApp: async () => app, saveApp, resolveActor: async () => ({ id: 'owner' } as User) });
@@ -17,12 +15,12 @@ function transport(app: AppContract, saveApp = vi.fn(async () => {})) {
 }
 
 async function fixture() {
-  const app = new MultiplayerApp();
+  const app = await createTestApp();
   await app.createSeedUser({ id: 'owner', email: 'mcp-claims@local.test', username: 'mcpclaims', displayName: 'Claim fixture', password: 'password123' });
   const project = await app.createSeedProject('owner', { name: 'MCP claim fixture', slug: 'mcp-claim-fixture', tagline: 'Disposable ordinary fixture', descriptionMarkdown: 'Local only', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
   const task = await app.createTask('owner', project.id, { title: 'Write a help paragraph', goal: 'Explain the contributor workflow', body: 'Write the agreed help paragraph.', acceptanceCriteria: ['The paragraph explains joining'], repositoryId: null, baseSha: null, allowedPaths: [], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null });
   // This fixture exercises an existing legacy task, without inventing a provider review.
-  app.db.taskPublicationEntries.find(entry => entry.taskId === task.id)!.state = 'LEGACY_UNREVIEWED';
+  await testQuery("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [task.id]);
   return { app, project, task };
 }
 
@@ -36,24 +34,18 @@ describe('ordinary MCP task claim coordination', () => {
     expect(claim.description).toContain('does not execute work');
   });
 
-  it('claims, retries and releases the saved task through the actual handler and file readback', async () => {
+  it('claims, retries and releases the saved task through the actual handler', async () => {
     const { app, task, project } = await fixture();
-    const dir = await mkdtemp(path.join(tmpdir(), 'tanduna-mcp-claims-'));
-    try {
-      const file = path.join(dir, 'app.json');
-      const save = vi.fn(async () => { await persistDatabase(app.db, file); });
-      const initial = transport(app, save);
-      const claimed = await initial.call('tanduna.tasks.claim', { taskId: task.id, note: 'Writing the help paragraph.' });
-      expect(claimed).toMatchObject({ isError: false, structuredContent: { task: { id: task.id, status: 'CLAIMED', claim: { userId: 'owner', note: 'Writing the help paragraph.' } } } });
-      expect(await initial.call('tanduna.tasks.claim', { taskId: task.id, note: 'Writing the help paragraph.' })).toEqual(claimed);
-      const reloaded = new MultiplayerApp(await loadDatabase(file));
-      expect((await reloaded.getScopedTask(project.slug, task.id, 'owner')).task.claim?.userId).toBe('owner');
-      const afterReload = transport(reloaded, vi.fn(async () => { await persistDatabase(reloaded.db, file); }));
-      expect(await afterReload.call('tanduna.tasks.release', { taskId: task.id })).toMatchObject({ isError: false, structuredContent: { task: { id: task.id, status: 'READY', claim: null } } });
-      const final = new MultiplayerApp(await loadDatabase(file));
-      expect((await final.getScopedTask(project.slug, task.id, 'owner')).task.claim).toBeNull();
-      expect(task.fields).toEqual((await final.getScopedTask(project.slug, task.id, 'owner')).task.fields);
-    } finally { await rm(dir, { recursive: true, force: true }); }
+    const save = vi.fn(async () => {});
+    const { call } = transport(app, save);
+    const claimed = await call('tanduna.tasks.claim', { taskId: task.id, note: 'Writing the help paragraph.' });
+    expect(claimed).toMatchObject({ isError: false, structuredContent: { task: { id: task.id, status: 'CLAIMED', claim: { userId: 'owner', note: 'Writing the help paragraph.' } } } });
+    expect(await call('tanduna.tasks.claim', { taskId: task.id, note: 'Writing the help paragraph.' })).toEqual(claimed);
+    expect((await app.getScopedTask(project.slug, task.id, 'owner')).task.claim?.userId).toBe('owner');
+    expect(await call('tanduna.tasks.release', { taskId: task.id })).toMatchObject({ isError: false, structuredContent: { task: { id: task.id, status: 'READY', claim: null } } });
+    const final = (await app.getScopedTask(project.slug, task.id, 'owner')).task;
+    expect(final.claim).toBeNull();
+    expect(final.fields).toEqual(task.fields);
   });
 
   it.each([123, 'x'.repeat(281)])('rejects an invalid optional note before a write: %s', async note => {
@@ -67,7 +59,7 @@ describe('ordinary MCP task claim coordination', () => {
     const { app, task } = await fixture();
     const first = await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: null });
     expect(first).toMatchObject({ isError: false, structuredContent: { githubAccount: null, nextStep: expect.stringContaining('/app/settings/profile') } });
-    app.db.sourceControlIdentities.push({ id: 'sci_owner', userId: 'owner', provider: 'github', providerUserId: '700', providerNodeId: 'U_700', login: 'owner-gh', createdAt: 1, refreshedAt: 1 });
+    await insertTestRow('source_control_identities', { id: 'sci_owner', userId: 'owner', provider: 'github', providerUserId: '700', providerNodeId: 'U_700', login: 'owner-gh', createdAt: 1, refreshedAt: 1 });
     const linked = await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: null });
     expect(linked).toMatchObject({ isError: false, structuredContent: { githubAccount: { login: 'owner-gh' } } });
     expect((linked as { structuredContent: Record<string, unknown> }).structuredContent).not.toHaveProperty('nextStep');

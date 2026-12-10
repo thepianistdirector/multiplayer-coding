@@ -1,6 +1,7 @@
-import { MultiplayerApp, type AppContract, type ProjectRepositoryConnection, type User } from '@multiplayer/server';
+import { type AppContract, type ProjectRepositoryConnection, type User } from '@multiplayer/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
+import { createTestApp, insertTestRow } from '../../../packages/server/tests/helpers/test-app';
 
 // The maintainer's road from saved quests to published quests, through MCP alone: find the connected
 // repository, read and run the plan's review, record the option decision, and set Gauntlet rules.
@@ -24,7 +25,7 @@ function transport(app: AppContract) {
 }
 
 async function fixture() {
-  const app = new MultiplayerApp();
+  const app = await createTestApp();
   await app.createSeedUser({ id: 'owner', email: 'journey@local.test', username: 'journey', displayName: 'Owner', password: 'password123' });
   const project = await app.createSeedProject('owner', {
     name: 'Journey', slug: 'journey', tagline: 'Fixture', descriptionMarkdown: 'Fixture only', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
@@ -48,7 +49,7 @@ describe('MCP covers the maintainer journey to published quests', () => {
       licenseKey: 'mit', licenseName: 'MIT', licenseSpdx: 'MIT', licenseHtmlUrl: null, licensePath: 'LICENSE',
       connectedByUserId: 'owner', createdAt: 1, refreshedAt: 1,
     };
-    app.db.repositories.push(connection);
+    await insertTestRow('repositories', connection);
     expect((await call('tanduna.projects.get', { projectSlug: 'journey' })).structuredContent.repository).toEqual({
       connectionId: 'repo_journey', fullName: 'octo/journey', htmlUrl: 'https://github.com/octo/journey', defaultBranch: 'main', visibility: 'PUBLIC',
     });
@@ -62,13 +63,14 @@ describe('MCP covers the maintainer journey to published quests', () => {
     expect((await call('tanduna.task_plans.save_draft', { ...scoped, expectedRevision: null, plan })).isError).toBe(false);
     const submitted = await call('tanduna.task_plans.submit_draft', { ...scoped, expectedDraftRevision: 1 });
     const publicationId = submitted.structuredContent.publication.id;
+    const saved = () => app.getTaskPublication('journey', publicationId, 'owner');
 
     const read = await call('tanduna.task_publications.get', { projectSlug: 'journey', publicationId });
     expect(read).toMatchObject({ isError: false, structuredContent: { publication: { id: publicationId, status: 'SUBMITTED', review: { status: 'PENDING' } } } });
     const review = await call('tanduna.task_publications.review', { projectSlug: 'journey', publicationId });
     expect(review.isError).toBe(true);
     expect(review.content[0].text).toContain('Review is not activated yet');
-    expect(app.db.taskPublications[0]!.review.status).toBe('PENDING');
+    expect((await saved()).review.status).toBe('PENDING');
 
     // Without a passing review neither the vote nor the decision can publish the plan.
     const vote = await call('tanduna.proposals.open_vote', scoped);
@@ -76,7 +78,7 @@ describe('MCP covers the maintainer journey to published quests', () => {
     expect(vote.content[0].text).toContain('needs an actual passed review');
     const early = await call('tanduna.proposals.decide', { ...scoped, approved: true, approvedOptionKey: 'yes' });
     expect(early.isError).toBe(true);
-    expect(app.db.taskPublications[0]!.status).not.toBe('PUBLISHED');
+    expect((await saved()).status).not.toBe('PUBLISHED');
   });
 
   it('records a maintainer decision on a voting poll and rejects a non-boolean approval', async () => {

@@ -8,7 +8,7 @@ import {
   handleGitHubConnectionStart,
   handleProjectGitHubConnection,
 } from '../lib/github-connection-handlers.js';
-import { createSeededTestApp } from '../../../packages/server/tests/helpers/test-app.js';
+import { createSeededTestApp, countRows } from '../../../packages/server/tests/helpers/test-app';
 
 const account = { id: 7, nodeId: 'U_7', login: 'octo', htmlUrl: 'https://github.com/octo' };
 const repository = {
@@ -175,7 +175,7 @@ describe('GitHub connection route handlers', () => {
       vi.fn(async () => undefined),
     );
     expect(response.status).toBe(401);
-    expect(app.db.githubConnectionStates).toHaveLength(0);
+    expect(await countRows('github_connection_states')).toBe(0);
   });
 
   it('returns browser callbacks to the project and consumes an explicit cancellation', async () => {

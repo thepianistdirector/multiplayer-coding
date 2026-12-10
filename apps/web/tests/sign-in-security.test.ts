@@ -1,9 +1,10 @@
-import { MultiplayerApp, seedApp, DEMO_PASSWORD } from '@multiplayer/server';
+import { DEMO_PASSWORD } from '@multiplayer/server';
 import { afterEach, expect, test } from 'vitest';
 import { OriginError, assertSameOrigin } from '../lib/origin';
 import { SIGN_IN_RATE_LIMIT, clientIp, consumeRateLimit, resetRateLimitForTests } from '../lib/rate-limit';
 import { SESSION_COOKIE, SESSION_MAX_AGE_SEC, sessionCookieOptions } from '../lib/session';
 import { handleSignInRequest } from '../lib/sign-in';
+import { createTestApp, createSeededTestApp } from '../../../packages/server/tests/helpers/test-app';
 
 afterEach(() => {
   resetRateLimitForTests();
@@ -43,7 +44,7 @@ test('eleventh sign-in attempt is 429', async () => {
   expect(blocked.ok).toBe(false);
   if (!blocked.ok) expect(blocked.retryAfterSec).toBeGreaterThan(0);
 
-  const app = await seedApp();
+  const app = await createSeededTestApp();
   for (let i = 0; i < SIGN_IN_RATE_LIMIT; i += 1) {
     const res = await handleSignInRequest(signInRequest('http://localhost:3000', 'bob@local.test', 'wrong'), app, async () => {});
     expect(res.status).toBe(401);
@@ -57,7 +58,7 @@ test('eleventh sign-in attempt is 429', async () => {
 });
 
 test('rotating X-Forwarded-For does not mint new rate limit buckets', async () => {
-  const app = await seedApp();
+  const app = await createSeededTestApp();
   for (let i = 0; i < SIGN_IN_RATE_LIMIT; i += 1) {
     const res = await handleSignInRequest(
       signInRequest('http://localhost:3000', 'bob@local.test', 'wrong', { 'x-forwarded-for': `10.0.${i}.${i}` }),
@@ -76,7 +77,7 @@ test('rotating X-Forwarded-For does not mint new rate limit buckets', async () =
 
 test('per-email bucket throttles even when the proxy is trusted and IPs rotate', async () => {
   process.env.TRUSTED_PROXY = 'true';
-  const app = await seedApp();
+  const app = await createSeededTestApp();
   for (let i = 0; i < SIGN_IN_RATE_LIMIT; i += 1) {
     const res = await handleSignInRequest(
       signInRequest('http://localhost:3000', 'bob@local.test', 'wrong', { 'x-forwarded-for': `172.16.${i}.1` }),
@@ -113,7 +114,7 @@ test('X-Forwarded-Host cannot whitelist a foreign origin', async () => {
   });
   expect(() => assertSameOrigin(forged)).toThrow(OriginError);
 
-  const app = new MultiplayerApp();
+  const app = await createTestApp();
   const res = await handleSignInRequest(
     signInRequest('https://evil.test', 'alice@local.test', DEMO_PASSWORD, { 'x-forwarded-host': 'evil.test' }),
     app,
@@ -123,7 +124,7 @@ test('X-Forwarded-Host cannot whitelist a foreign origin', async () => {
 });
 
 test('cross-origin sign-in is 403', async () => {
-  const app = new MultiplayerApp();
+  const app = await createTestApp();
   const res = await handleSignInRequest(signInRequest('http://evil.example'), app, async () => {});
   expect(res.status).toBe(403);
   expect(assertSameOrigin).toBeDefined();
@@ -167,7 +168,7 @@ test('sign-in propagates an unbranded domain-shaped error', async () => {
 });
 
 test('successful sign-in sets a firm session cookie', async () => {
-  const app = await seedApp();
+  const app = await createSeededTestApp();
   const res = await handleSignInRequest(signInRequest('http://localhost:3000'), app, async () => {});
   expect(res.status).toBe(303);
   expect(res.headers.get('location')).toBe('/app');
@@ -186,7 +187,7 @@ test('successful sign-in sets a firm session cookie', async () => {
 });
 
 test('sign-in keeps the browser origin when the framework normalizes the request URL', async () => {
-  const app = await seedApp();
+  const app = await createSeededTestApp();
   const browserOrigin = 'http://127.0.0.1:3100';
   const request = signInRequest(browserOrigin, 'alice@local.test', DEMO_PASSWORD, {
     host: '127.0.0.1:3100',

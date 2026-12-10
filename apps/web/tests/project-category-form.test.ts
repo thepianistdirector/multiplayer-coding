@@ -1,10 +1,11 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { MultiplayerApp, type User } from '@multiplayer/server';
+import { type User } from '@multiplayer/server';
 import { ProjectCategoryForm } from '../components/tanduna/ProjectCategoryForm';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { saveProjectCategory, type ProjectCategoryState } from '../lib/project-category-form';
+import { createTestApp, type TestApp, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
 beforeAll(() => vi.stubGlobal('React', React));
 afterAll(() => vi.unstubAllGlobals());
@@ -23,15 +24,15 @@ function submitted(saved: string, typed: string): FormData {
 }
 
 async function fixture() {
-  const app = new MultiplayerApp();
+  const app = await createTestApp();
   for (const id of ['owner', 'other'])
     await app.createSeedUser({ id, email: `${id}@category-web.test`, username: `category_web_${id}`, displayName: id, password: 'password123' });
   const project = await app.createSeedProject('owner', { name: 'Category web', slug: 'category-web', tagline: 'Fixture', descriptionMarkdown: 'Body', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: 'MIT' });
-  app.db.projects.find((row) => row.id === project.id)!.category = LEGACY;
+  await testQuery('UPDATE projects SET category = $1 WHERE id = $2', [LEGACY, project.id]);
   return app;
 }
-const deps = (app: MultiplayerApp, actor: string, calls: string[]) => ({
-  update: (input: Parameters<MultiplayerApp['updateProjectCategory']>[2]) => app.updateProjectCategory(actor, 'category-web', input),
+const deps = (app: TestApp, actor: string, calls: string[]) => ({
+  update: (input: Parameters<TestApp['updateProjectCategory']>[2]) => app.updateProjectCategory(actor, 'category-web', input),
   persist: async () => void calls.push('persist'),
   revalidate: () => void calls.push('revalidate'),
 });
@@ -54,7 +55,7 @@ describe('category form', () => {
   it('saves over a legacy category with a lone line feed: the hidden field carries no raw line break', async () => {
     const app = await fixture();
     const legacy = 'tools\nlegacy';
-    app.db.projects.find((row) => row.slug === 'category-web')!.category = legacy;
+    await testQuery('UPDATE projects SET category = $1 WHERE slug = $2', [legacy, 'category-web']);
     const data = submitted(legacy, 'games');
     expect(String(data.get('expected'))).not.toMatch(/[\r\n]/);
     expect(await saveProjectCategory(data, deps(app, 'owner', []))).toBeNull();

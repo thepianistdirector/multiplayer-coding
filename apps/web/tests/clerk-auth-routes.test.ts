@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MultiplayerApp } from '@multiplayer/server';
+
 import { Webhook } from 'svix';
 import { handleClerkExchange, handleClerkWebhook, type ClerkGateway } from '../lib/clerk-auth';
+import { createTestApp, countRows, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
 const userId = 'user_2NNEqL2nrIRdJ194ndJqAHwEfxC';
 const clerkUser = {
@@ -54,7 +55,7 @@ function webhook(event: unknown, signingSecret = secret): Request {
 
 describe('Clerk session exchange', () => {
   it('issues an app session for the verified Clerk user, from its verified primary address', async () => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     const response = await handleClerkExchange(exchange({ token: 'good-token', next: '/explore' }), app, persist, {
       gateway: gateway(),
     });
@@ -62,12 +63,12 @@ describe('Clerk session exchange', () => {
     const body = (await response.json()) as { user: { id: string; email: string } };
     expect(body.user.id).toBe(`usr_clerk_${userId}`);
     expect(response.headers.get('set-cookie')).toMatch(/mp_session=/);
-    expect(app.db.users.find((user) => user.id === body.user.id)?.email).toBe('builder@example.com');
-    expect(app.db.sessions.at(-1)?.externalSession).toEqual({ provider: 'clerk', id: 'sess_one' });
+    expect(await testQuery('SELECT email FROM users WHERE id = $1', [body.user.id])).toEqual([{ email: 'builder@example.com' }]);
+    expect(await testQuery('SELECT provider, external_session_id AS id FROM external_session_links')).toEqual([{ provider: 'clerk', id: 'sess_one' }]);
   });
 
   it('refuses a token Clerk does not verify, a cross-site post, and an unverified address', async () => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     expect((await handleClerkExchange(exchange({ token: 'forged' }), app, persist, { gateway: gateway() })).status).toBe(401);
     expect((await handleClerkExchange(exchange({}), app, persist, { gateway: gateway() })).status).toBe(401);
     expect(
@@ -81,13 +82,13 @@ describe('Clerk session exchange', () => {
       })),
     });
     expect((await handleClerkExchange(exchange({ token: 'good-token' }), app, persist, { gateway: unverified })).status).toBe(401);
-    expect(app.db.sessions).toHaveLength(0);
+    expect(await countRows('sessions')).toBe(0);
   });
 });
 
 describe('Clerk webhooks', () => {
   async function signedInApp() {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     const response = await handleClerkExchange(exchange({ token: 'good-token' }), app, persist, { gateway: gateway() });
     const token = /mp_session=([^;]+)/.exec(response.headers.get('set-cookie') ?? '')?.[1] ?? '';
     return { app, token };

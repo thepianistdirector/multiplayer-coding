@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
-import { MultiplayerApp } from '@multiplayer/server';
+
 import {
   mcpAuthChallenge,
   protectedResourceMetadata,
@@ -8,6 +8,7 @@ import {
   type ClerkOAuthGateway,
 } from '../lib/clerk-mcp';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
+import { createTestApp, countRows } from '../../../packages/server/tests/helpers/test-app';
 
 const userId = 'user_2NNEqL2nrIRdJ194ndJqAHwEfxC';
 const clerkUser = {
@@ -43,22 +44,22 @@ function mcpRequest(token?: string): Request {
 
 describe('MCP over Clerk OAuth', () => {
   it('acts as the Clerk user behind a valid access token, without minting a web session', async () => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     const actor = await resolveClerkBearerActor(mcpRequest('oat_good'), app, gateway());
     expect(actor).toMatchObject({ id: `usr_clerk_${userId}`, email: 'builder@example.com' });
-    expect(app.db.sessions).toHaveLength(0);
+    expect(await countRows('sessions')).toBe(0);
   });
 
   it('refuses a missing, invalid or email-less token', async () => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     await expect(resolveClerkBearerActor(mcpRequest(), app, gateway())).resolves.toBeNull();
     await expect(resolveClerkBearerActor(mcpRequest('oat_forged'), app, gateway())).resolves.toBeNull();
     await expect(resolveClerkBearerActor(mcpRequest('oat_good'), app, gateway(['openid']))).resolves.toBeNull();
-    expect(app.db.users).toHaveLength(0);
+    expect(await countRows('users')).toBe(0);
   });
 
   it('accepts a token bound to this MCP endpoint and refuses one bound elsewhere', async () => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     const here = `${new URL(mcpRequest().url).origin}/api/mcp`;
     await expect(resolveClerkBearerActor(mcpRequest('oat_good'), app, gateway(undefined, {}, [here]))).resolves.not.toBeNull();
     await expect(
@@ -67,7 +68,7 @@ describe('MCP over Clerk OAuth', () => {
   });
 
   it('reports an unreachable Clerk as a failure, not as a wrong token', async () => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     const failing = gateway(undefined, {
       verifyAccessToken: vi.fn(async () => {
         throw new Error('Clerk unreachable');
@@ -82,7 +83,7 @@ describe('MCP over Clerk OAuth', () => {
     ['an account conflict', 'oat_good', 409],
     ['a valid token', 'oat_good', 200],
   ] as const)('answers the endpoint for %s with its own status, no details and no cookie fallback', async (mode, token, status) => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     if (mode === 'an account conflict') {
       vi.spyOn(app, 'resolveClerkActor').mockRejectedValue(new DomainError('CONFLICT', 'SECRET account detail'));
     }
@@ -114,11 +115,11 @@ describe('MCP over Clerk OAuth', () => {
     const response = await call(token);
     expect(response.status).toBe(status);
     expect(await response.text()).not.toContain('SECRET');
-    expect(app.db.sessions).toHaveLength(0);
+    expect(await countRows('sessions')).toBe(0);
   });
 
   it('refuses a token whose user has no verified primary address', async () => {
-    const app = new MultiplayerApp();
+    const app = await createTestApp();
     const unverified = gateway(undefined, {
       getUser: vi.fn(async () => ({
         ...clerkUser,

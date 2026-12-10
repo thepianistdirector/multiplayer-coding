@@ -2,8 +2,7 @@ import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp, type User } from '@multiplayer/server';
-import { registerTaskPublicationPersistence } from '../../../packages/server/src/task-publication-file-persistence';
+import type { User } from '@multiplayer/server';
 import type { TaskPublicationReviewAdapter } from '../../../packages/server/src/task-publication-review';
 import { preparePublicationReadFixture } from '../../../packages/server/tests/helpers/publication-read-fixture';
 import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
@@ -12,7 +11,6 @@ import { waveDateRange } from '../components/tanduna/wave-dates';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 
 // TD-107: waves carry optional start and end days instead of packing dates into the name.
-// createTestApp runs on the file store, and on Postgres when TEST_PG=1.
 const fields = (title: string): TaskRevisionFields => ({
   title, goal: `Goal of ${title}`, body: 'Saved instructions.', acceptanceCriteria: ['Done'], repositoryId: null, baseSha: null,
   allowedPaths: ['docs/**'], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null,
@@ -33,7 +31,6 @@ async function fixture() {
   await app.createSeedUser({ id: 'owner', email: 'owner@waves.test', username: 'waves_owner', displayName: 'Owner', password: 'password123' });
   const project = await app.createSeedProject('owner', { name: 'Dated waves', slug: 'dated-waves', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
   Object.assign(app.adapters, { taskPublicationReview: reviewer });
-  if (app instanceof MultiplayerApp) registerTaskPublicationPersistence(app, async () => {});
   const tasks = [await app.createTask('owner', project.id, fields('Lay the ground')), await app.createTask('owner', project.id, fields('Build on it'))];
   await preparePublicationReadFixture(app, { id: project.id }, tasks);
   const poll = await app.createProposal('owner', project.id, 'Dated plan', 'Saved context');

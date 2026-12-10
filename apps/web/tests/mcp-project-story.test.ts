@@ -1,11 +1,9 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { MultiplayerApp, loadDatabase, persistDatabase, type ProjectCampaignContentSnapshot, type User } from '@multiplayer/server';
+import { type ProjectCampaignContentSnapshot, type User } from '@multiplayer/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
 import { docsFullMarkdown } from '../lib/docs-reference';
+import { createTestApp, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
 const name = 'tanduna.projects.update_story';
 const content: ProjectCampaignContentSnapshot = {
@@ -14,11 +12,11 @@ const content: ProjectCampaignContentSnapshot = {
   links: [{ label: 'Planning reference', url: 'https://example.com/planning' }],
 };
 
-async function fixture(save?: (app: MultiplayerApp) => Promise<void>) {
-  const app = new MultiplayerApp();
+async function fixture(save?: () => Promise<void>) {
+  const app = await createTestApp();
   await app.createSeedUser({ id: 'story_owner', email: 'story-owner@local.test', username: 'story_owner', displayName: 'Story fixture owner', password: 'password123' });
   const project = await app.createSeedProject('story_owner', { name: 'Story fixture', slug: 'story-fixture', tagline: 'Local only', descriptionMarkdown: 'Original story', visibility: 'PUBLIC', kind: 'OPEN_SOURCE', licenseSpdx: null });
-  const persist = vi.fn(async () => { if (save) await save(app); });
+  const persist = vi.fn(async () => { await save?.(); });
   const { POST } = createTandunaMcpHandlers({ getApp: async () => app, saveApp: persist, resolveActor: async () => ({ id: 'story_owner' }) as User });
   const call = async (tool: string, args: object) => {
     const response = await POST(new Request('https://tanduna.test/api/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 'story-fixture', method: 'tools/call', params: { name: tool, arguments: args } }) }));
@@ -38,26 +36,23 @@ describe('ordinary MCP public campaign story', () => {
     expect(docsFullMarkdown()).toContain('### tanduna.projects.update_story');
   });
 
-  it('saves agreed text and ordered metadata durably, then reads the same values through projects.get', async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), 'tanduna-mcp-story-'));
-    const file = path.join(directory, 'app.json');
-    try {
-      const { app, project, call, expected, persist } = await fixture(app => persistDatabase(app.db, file));
-      const result = await call(name, { projectSlug: project.slug, expected, content });
-      expect(result.isError).toBe(false);
-      expect(result.structuredContent.campaign.project.descriptionMarkdown).toBe(content.descriptionMarkdown);
-      expect(result.structuredContent.campaign.storySections).toEqual(content.storySections);
-      const read = await call('tanduna.projects.get', { projectSlug: project.slug });
-      expect(read.structuredContent.project.descriptionMarkdown).toBe(content.descriptionMarkdown);
-      expect(read.structuredContent.campaign.links).toEqual(content.links);
-      expect(persist).toHaveBeenCalledTimes(1);
-      const restored = new MultiplayerApp(await loadDatabase(file));
-      const stored = await restored.getProjectCampaignContent(project.slug, 'story_owner');
-      expect(stored.project.descriptionMarkdown).toBe(content.descriptionMarkdown);
-      expect(stored.storySections).toEqual(content.storySections);
-      expect(stored.links).toEqual(content.links);
-      expect(app.db.projects[0]).toMatchObject({ id: project.id, slug: project.slug, licenseSpdx: null, coverObjectKey: null });
-    } finally { await rm(directory, { recursive: true, force: true }); }
+  it('saves agreed text and ordered metadata, then reads the same values through projects.get', async () => {
+    const { app, project, call, expected, persist } = await fixture();
+    const result = await call(name, { projectSlug: project.slug, expected, content });
+    expect(result.isError).toBe(false);
+    expect(result.structuredContent.campaign.project.descriptionMarkdown).toBe(content.descriptionMarkdown);
+    expect(result.structuredContent.campaign.storySections).toEqual(content.storySections);
+    const read = await call('tanduna.projects.get', { projectSlug: project.slug });
+    expect(read.structuredContent.project.descriptionMarkdown).toBe(content.descriptionMarkdown);
+    expect(read.structuredContent.campaign.links).toEqual(content.links);
+    expect(persist).toHaveBeenCalledTimes(1);
+    const stored = await app.getProjectCampaignContent(project.slug, 'story_owner');
+    expect(stored.project.descriptionMarkdown).toBe(content.descriptionMarkdown);
+    expect(stored.storySections).toEqual(content.storySections);
+    expect(stored.links).toEqual(content.links);
+    expect(await testQuery('SELECT id, slug, license_spdx AS "licenseSpdx", cover_object_key AS "coverObjectKey" FROM projects')).toEqual([
+      { id: project.id, slug: project.slug, licenseSpdx: null, coverObjectKey: null },
+    ]);
   });
 
   it('rejects stale edits without overwriting the newer saved story or persisting a rejected result', async () => {
@@ -87,7 +82,7 @@ describe('ordinary MCP public campaign story', () => {
     expect((await app.getProjectCampaignContent(project.slug, 'story_owner')).project.descriptionMarkdown).toBe(expected.descriptionMarkdown);
   });
 
-  it('does not report success when file persistence fails after the application call', async () => {
+  it('does not report success when saving fails after the application call', async () => {
     const { project, call, expected } = await fixture(async () => { throw new Error('Local fixture disk unavailable'); });
     const result = await call(name, { projectSlug: project.slug, expected, content });
     expect(result.isError).toBe(true);

@@ -58,6 +58,76 @@ function ownerPoolFor(url: string): Pool {
   return pool;
 }
 
+const prepared = new Map<string, Promise<Pool>>();
+
+/**
+ * Creates and migrates the test database once. Migrations create roles shared by the whole
+ * server, so workers preparing separate databases take turns.
+ */
+export function prepareTestDatabase(url = requiredDatabaseUrl()): Promise<Pool> {
+  let ready = prepared.get(url);
+  if (!ready) {
+    ready = (async () => {
+      await ensureTestDatabase(url);
+      const adminUrl = new URL(url);
+      adminUrl.pathname = '/postgres';
+      const admin = createPool(adminUrl.toString(), { max: 1 });
+      try {
+        const session = await admin.connect();
+        try {
+          // Pools give up on a lock after 3s; the other workers' migrations can take longer.
+          await session.query("SET lock_timeout = '60s'");
+          await session.query("SELECT pg_advisory_lock(hashtext('tanduna-test-migrations'))");
+          await migrate(ownerPoolFor(url));
+        } finally {
+          session.release(true); // closing the session drops the lock
+        }
+      } finally {
+        await admin.end();
+      }
+      return ownerPoolFor(url);
+    })();
+    prepared.set(url, ready);
+  }
+  return ready;
+}
+
+/** Reads or arranges rows that the contract does not expose. */
+export async function testQuery<Row = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<Row[]> {
+  const result = await ownerPoolFor(requiredDatabaseUrl()).query(sql, params);
+  return result.rows as Row[];
+}
+
+export async function countRows(table: string): Promise<number> {
+  const [row] = await testQuery<{ n: number }>(`SELECT count(*)::int AS n FROM ${quoteIdent(table)}`);
+  return row!.n;
+}
+
+/** Saves one row, given with the camelCase names the domain types use. */
+export async function insertTestRow(table: string, record: object): Promise<void> {
+  const row = Object.fromEntries(
+    Object.entries(record).map(([key, value]) => [key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`), value]),
+  );
+  const columns = Object.keys(row).map(quoteIdent).join(', ');
+  await testQuery(
+    `INSERT INTO ${quoteIdent(table)} (${columns}) SELECT ${columns} FROM jsonb_populate_record(NULL::${quoteIdent(table)}, $1::jsonb)`,
+    [JSON.stringify(row)],
+  );
+}
+
+/** Every saved row, to show that a read changed nothing. */
+export async function storeSnapshot(): Promise<Record<string, unknown[]>> {
+  const snapshot: Record<string, unknown[]> = {};
+  const tables = await testQuery<{ tablename: string }>(
+    "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename = ANY($1::text[]) ORDER BY tablename",
+    [[...TENANT_TABLES]],
+  );
+  for (const { tablename } of tables) {
+    snapshot[tablename] = await testQuery(`SELECT to_jsonb(t) AS row FROM ${quoteIdent(tablename)} t ORDER BY to_jsonb(t)::text`);
+  }
+  return snapshot;
+}
+
 export async function resetPgTables(pool: Pool): Promise<void> {
   const existing = await pool.query<{ tablename: string }>(
     `SELECT tablename FROM pg_tables
@@ -92,10 +162,8 @@ function servicePoolFor(ownerUrl: string): Pool {
 export async function createTestApp(options: CreateTestAppOptions = {}): Promise<TestApp> {
   const adapters = options.adapters ?? defaultAdapters();
   if (process.env.TEST_PG === '1') {
-    const ownerUrl = await ensureTestDatabase(requiredDatabaseUrl());
-    const owner = ownerPoolFor(ownerUrl);
-    await migrate(owner);
-    await resetPgTables(owner);
+    const ownerUrl = requiredDatabaseUrl();
+    await resetPgTables(await prepareTestDatabase(ownerUrl));
     return new PgApp({
       pool: appPoolFor(ownerUrl),
       servicePool: servicePoolFor(ownerUrl),

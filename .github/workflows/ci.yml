@@ -61,6 +61,23 @@ jobs:
 
   web-unit:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: multiplayer
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d multiplayer"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Each test worker creates its own database, named after this one.
+      TEST_PG_URL: postgres://postgres:postgres@localhost:5432/tanduna_web
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

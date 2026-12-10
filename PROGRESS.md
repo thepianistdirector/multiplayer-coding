@@ -12,12 +12,15 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
   - [x] Supabase sign-in (#208)
   - [x] Needs (#209)
   - [x] Organizations (#210; pages only, server methods go with the tables in A5)
-- [ ] A3 Conversation features
+- [x] A3 Conversation features
   - [x] Quest questions (#211; tables go in A5)
   - [x] Project follows (#212; tables go in A5)
   - [x] Channels and threads: web app and MCP (#213)
-  - [x] Channels and threads: server and the realtime package (tables go in A5)
+  - [x] Channels and threads: server and the realtime package (#214; tables go in A5)
 - [ ] A4 One backend
+  - [x] Web tests run on PostgreSQL
+  - [ ] Server tests run on PostgreSQL
+  - [ ] File backend deleted; local development on PostgreSQL
 - [ ] A5 Drop dormant tables
 
 ## B. The loop

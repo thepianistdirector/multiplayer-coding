@@ -1,7 +1,8 @@
 import React from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { MultiplayerApp, type AppContract } from '@multiplayer/server';
+import { type AppContract } from '@multiplayer/server';
 import PublicProjectPage from '../app/projects/[projectSlug]/page';
+import { createTestApp, type TestApp } from '../../../packages/server/tests/helpers/test-app';
 
 const env = vi.hoisted(() => ({
   app: null as unknown as AppContract,
@@ -20,10 +21,10 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-let app: MultiplayerApp;
+let app: TestApp;
 beforeEach(async () => {
   vi.stubGlobal('React', React);
-  app = new MultiplayerApp();
+  app = await createTestApp();
   env.app = app;
   for (const id of ['owner', 'invitee', 'outsider'])
     await app.createSeedUser({
