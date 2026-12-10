@@ -28,7 +28,7 @@ describe('ordinary account navigation', () => {
 
   it.each(frames)('reaches every signed-in destination from the %s top bar', (_name, frame) => {
     const html = renderToStaticMarkup(createElement(frame, { viewer, children: 'Page' }));
-    expect(primaryLinks(html)).toEqual(['/app', '/app/quests', '/app/review', '/app/inbox', '/quests', '/explore', '/docs']);
+    expect(primaryLinks(html)).toEqual(['/app', '/app/review', '/app/inbox', '/quests', '/explore', '/docs']);
   });
 
   it.each(frames)('shows a visitor the public destinations in the %s top bar', (_name, frame) => {
