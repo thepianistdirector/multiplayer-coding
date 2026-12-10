@@ -1,5 +1,5 @@
 import { DomainError } from '@multiplayer/domain';
-import type { AppContract, Project, ProjectMedia, ProjectProgress, TaskProgressCounts } from '@multiplayer/server';
+import type { AppContract, Project, ProjectActivity, ProjectMedia, ProjectProgress, TaskProgressCounts } from '@multiplayer/server';
 import type { ProgressCounts, ProgressSummary } from '../components/tanduna/ProjectProgress';
 
 /** Explicit display projection: saved provenance and backend project records stay on the server. */
@@ -16,28 +16,35 @@ export function projectProgressDisplay(value: ProjectProgress): ProgressSummary 
 }
 
 /**
- * Public discovery cards in one backend read: anonymous progress and cover for each public
- * project. A project that stopped being discoverable after the search gets null for both,
- * as the per-project NOT_FOUND path did.
+ * Public discovery cards in one backend read: anonymous progress, latest activity and cover for
+ * each public project. A project that stopped being discoverable after the search gets null for
+ * all three, as the per-project NOT_FOUND path did.
  */
 export async function loadPublicDiscoveryCards(
   app: Pick<AppContract, 'listPublicProjectCards'>,
   projects: Pick<Project, 'id'>[],
-): Promise<{ covers: Record<string, ProjectMedia | null>; progress: Record<string, ProgressSummary | null> }> {
+): Promise<{
+  covers: Record<string, ProjectMedia | null>;
+  progress: Record<string, ProgressSummary | null>;
+  activity: Record<string, ProjectActivity | null>;
+}> {
+  const activity: Record<string, ProjectActivity | null> = {};
   const covers: Record<string, ProjectMedia | null> = {};
   const progress: Record<string, ProgressSummary | null> = {};
   for (const project of projects) {
     covers[project.id] = null;
     progress[project.id] = null;
+    activity[project.id] = null;
   }
-  if (!projects.length) return { covers, progress };
+  if (!projects.length) return { covers, progress, activity };
   for (const card of await app.listPublicProjectCards(projects.map((project) => project.id))) {
     const id = card.progress.project.id;
     if (!(id in progress)) throw new Error('Discovery card identity mismatch');
     covers[id] = card.cover?.projectId === id && card.cover.position === 0 ? card.cover : null;
     progress[id] = projectProgressDisplay(card.progress);
+    activity[id] = card.activity;
   }
-  return { covers, progress };
+  return { covers, progress, activity };
 }
 
 /** Discovery reads every visible result with at most four scoped reads in flight. */
