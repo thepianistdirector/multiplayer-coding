@@ -176,7 +176,7 @@
   padding: 3px 8px;
   border-radius: 999px;
   background: rgba(8, 9, 10, 0.72);
-  color: var(--text-secondary);
+  color: #f2efe6;
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.04em;
@@ -204,7 +204,7 @@
   padding: 3px 8px;
   border-radius: 999px;
   background: rgba(8, 9, 10, 0.72);
-  color: var(--text-secondary);
+  color: #f2efe6;
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.04em;

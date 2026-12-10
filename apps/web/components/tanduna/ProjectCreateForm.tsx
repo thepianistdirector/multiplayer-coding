@@ -608,7 +608,7 @@ export function ProjectCreateForm({
                 : 'Choose a repository above to fill in the details. Anything already typed is kept.'}
           </p>
         ) : null}
-        <fieldset disabled={!repositoryReady || created !== null} className="td-fieldset !gap-6" style={!repositoryReady ? { opacity: 0.6 } : undefined}>
+        <fieldset disabled={!repositoryReady || created !== null} className="td-fieldset !gap-6">
           <legend className="sr-only">Project details</legend>
           <div className="grid gap-4">
             <Field
@@ -754,7 +754,7 @@ export function ProjectCreateForm({
           Up to six images for the project page. The first is the cover; each needs alt text before the project is
           created.
         </p>
-        <div style={!repositoryReady ? { opacity: 0.6 } : undefined}>
+        <div>
           <ProjectImageEditor
             value={images}
             onChange={setImages}

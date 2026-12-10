@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { AppNavLinks } from '../../../components/tanduna/AppNav';
 import { Empty } from '../../../components/tanduna/Empty';
 import { AppFrame, SiteFrame } from '../../../components/tanduna/Frame';
 import { Bar, ContentTitle, Group } from '../../../components/tanduna/LocationBar';
@@ -8,7 +7,6 @@ import { formatDate } from '../../../components/tanduna/labels';
 import { currentActor } from '../../../lib/actor';
 import { getApp } from '../../../lib/app-instance';
 import { loadMyQuests, type MyQuestRow } from '../../../lib/my-quests';
-import { listActorProjects } from '../../../lib/scoped';
 
 export default async function MyQuestsPage() {
   const user = await currentActor();
@@ -33,19 +31,13 @@ export default async function MyQuestsPage() {
     );
   }
   const app = await getApp();
-  const [projects, rows] = await Promise.all([listActorProjects(app, user.id), loadMyQuests(app, user.id)]);
+  const rows = await loadMyQuests(app, user.id);
   const viewer = { displayName: user.displayName, username: user.username };
-  const nav = (
-    <AppNavLinks
-      projects={projects.map((project) => ({ slug: project.slug, name: project.name, visibility: project.visibility }))}
-      viewer={viewer}
-    />
-  );
   const open = rows.filter((row) => row.status !== 'DONE' && row.status !== 'CANCELLED');
   const closed = rows.filter((row) => row.status === 'DONE' || row.status === 'CANCELLED');
 
   return (
-    <AppFrame viewer={viewer} sidebar={nav}>
+    <AppFrame viewer={viewer}>
       <Bar crumbs={[{ label: 'My quests' }]} />
       <main className="td-content">
         <ContentTitle title="My quests" sub="Quests you claimed, with the pull request and Gauntlet verdict of each." />

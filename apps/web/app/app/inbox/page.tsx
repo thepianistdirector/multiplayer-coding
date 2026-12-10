@@ -2,7 +2,6 @@ import { TaskReviewMessages } from '../../../components/tanduna/TaskReviewMessag
 import type { TaskReviewMessagePage, InboxPage as InboxPageResult } from '@multiplayer/server';
 import { revalidatePath } from 'next/cache';
 import Link from 'next/link';
-import { AppNavLinks } from '../../../components/tanduna/AppNav';
 import { AppFrame } from '../../../components/tanduna/Frame';
 import { InboxTriage } from '../../../components/tanduna/InboxTriage';
 import styles from '../../../components/tanduna/InboxTriage.module.css';
@@ -31,7 +30,6 @@ import {
   type InboxEmptyContext,
   type SearchParamValue,
 } from '../../../lib/inbox-triage';
-import { listActorProjects } from '../../../lib/scoped';
 
 /**
  * The one server action behind the triage surface. It dispatches on the hidden
@@ -77,8 +75,6 @@ export default async function InboxPage({
   const problems = [...parsed.problems];
   let query = parsed.query;
 
-  const projects = await listActorProjects(app, user.id);
-
   let page: InboxPageResult;
   try {
     page = await app.queryInbox(user.id, toInboxQuery(query));
@@ -117,19 +113,9 @@ export default async function InboxPage({
 
   const rows = page.items.map(toInboxRowView);
   const viewer = { displayName: user.displayName, username: user.username };
-  const nav = (
-    <AppNavLinks
-      projects={projects.map((project) => ({
-        slug: project.slug,
-        name: project.name,
-        visibility: project.visibility,
-      }))}
-      viewer={viewer}
-    />
-  );
 
   return (
-    <AppFrame viewer={viewer} sidebar={nav}>
+    <AppFrame viewer={viewer}>
       <Bar crumbs={[{ label: 'Home', href: '/app' }, { label: 'Inbox' }]} meta={viewLabel(query)} />
       <main className="td-content td-content-wide">
         <ContentTitle title="Inbox" />

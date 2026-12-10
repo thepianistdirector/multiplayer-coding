@@ -1,16 +1,13 @@
 import { AppFrame } from '../../../components/tanduna/Frame';
-import { ProjectSidebar, ProjectTabs } from '../../../components/tanduna/ProjectNavigation';
+import { ProjectBar } from '../../../components/tanduna/ProjectNav';
 import { currentActor } from '../../../lib/actor';
 import { getApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
-import { listActorProjects, loadProjectWorkspace } from '../../../lib/scoped';
+import { loadProjectWorkspace } from '../../../lib/scoped';
 
 /**
- * Workspace chrome for everything under /p/[slug]: one stable sidebar with the
- * project's identity and grouped sections, and a content panel where
- * each page renders its own location bar. On small screens the sections stay
- * visible as a strip under the top bar. No marketing masthead and no second
- * identity strip.
+ * Chrome for everything under /p/[slug]: the top bar, the project bar with its
+ * sections, and a sheet where each page renders its own location bar.
  */
 export default async function ProjectLayout({
   children,
@@ -23,25 +20,11 @@ export default async function ProjectLayout({
   const user = await currentActor();
   const app = await getApp();
   // Private, forbidden and missing projects collapse to the same 404 before anything renders.
-  const { project, rail } = await loadOrNotFound(() =>
-    loadProjectWorkspace(app, projectSlug, user?.id ?? null),
-  );
-  const yourProjects = user ? await listActorProjects(app, user.id) : undefined;
+  const { project } = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, user?.id ?? null));
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
 
   return (
-    <AppFrame
-      viewer={viewer}
-      sidebar={
-        <ProjectSidebar
-          project={project}
-          switcher={rail}
-          viewer={viewer}
-          yourProjects={yourProjects?.map((item) => ({ slug: item.slug, name: item.name, visibility: item.visibility }))}
-        />
-      }
-      subnav={<ProjectTabs slug={project.slug} />}
-    >
+    <AppFrame viewer={viewer} subnav={<ProjectBar project={project} />}>
       {children}
     </AppFrame>
   );

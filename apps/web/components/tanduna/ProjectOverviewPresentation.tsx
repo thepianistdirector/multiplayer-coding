@@ -6,13 +6,13 @@ import { authReturnEntry } from '../../lib/auth-return';
 import type { TaskSummary } from '../../lib/scoped';
 import { GitHubRepositoryConnection } from './GitHubRepositoryConnection';
 import { Empty } from './Empty';
-import { Bar, ContentTitle, Group } from './LocationBar';
+import { ContentTitle, Group } from './LocationBar';
 import type { MemberEntry } from './ProjectNav';
 import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
 import type { ProjectMedia } from '../../lib/project-media-form';
 import { StatusDot, StatusTag, Tag } from './Tag';
-import { REPOSITORY_NOT_RECORDED, kindLabel, licenseLabel, plural, roleLabel, visibilityLabel } from './labels';
+import { REPOSITORY_NOT_RECORDED, kindLabel, licenseLabel, roleLabel, visibilityLabel } from './labels';
 import { taskWorkStatus } from '../../lib/task-work-status';
 import { RepositoryName } from './RepositoryName';
 
@@ -121,15 +121,6 @@ export function ProjectOverviewPresentation({
 
   return (
     <>
-      <Bar
-        crumbs={[{ label: project.name }]}
-        meta={<span>{plural(memberCount, 'member')}</span>}
-        actions={
-          <Link href={publicHref} className="td-btn td-btn-ghost td-btn-sm">
-            {isPublic ? 'Public page' : 'About'}
-          </Link>
-        }
-      />
       <main className="td-content td-content-wide">
         {/* After a GitHub callback the receipt renders first, before anything else on the page. */}
         {callbackStatus ? (
@@ -223,6 +214,8 @@ export function ProjectOverviewPresentation({
                 </dd>
                 <dt>License</dt>
                 <dd>{licenseLabel(project.licenseSpdx)}</dd>
+                <dt>Page</dt>
+                <dd><Link href={publicHref} className="td-link">{isPublic ? 'Public page' : 'About this project'}</Link></dd>
                 {isPublic ? (
                   <>
                     <dt>Repository</dt>

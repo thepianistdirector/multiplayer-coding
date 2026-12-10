@@ -8,7 +8,7 @@ import {
   taskPageHref,
 } from '../../../../lib/task-filters';
 import { Empty } from '../../../../components/tanduna/Empty';
-import { Bar, ContentTitle, Seg, ViewBar } from '../../../../components/tanduna/LocationBar';
+import { ContentTitle, Seg, ViewBar } from '../../../../components/tanduna/LocationBar';
 import {
   ProjectWorkListTasks,
   readinessSummary,
@@ -52,10 +52,6 @@ export default async function TasksPage({
 
   return (
     <>
-      <Bar
-        crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Quests' }]}
-        meta={<span>{plural(totals.all, 'quest')}</span>}
-      />
       {totals.all > 0 ? (
         <ViewBar label="Show">
           <Seg

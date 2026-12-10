@@ -1,254 +1,42 @@
 import Link from 'next/link';
 import { Avatar } from './Avatar';
-import { SidebarHeader, type Viewer } from './Frame';
-import { Icon, type IconName } from './Icon';
 import { NavLink } from './NavLink';
-import { ProjectDisclosure } from './ProjectDisclosure';
-import { isPublicProject, kindLabel, roleLabel, roleRank, visibilityLabel } from './labels';
+import { isPublicProject, roleLabel, roleRank, visibilityLabel } from './labels';
 
-export type ProjectNavProject = { slug: string; name: string; visibility: string; kind: string };
+export type ProjectNavProject = { slug: string; name: string; visibility: string };
 export type MemberEntry = { userId: string; displayName: string; role: string; sponsored: boolean };
-export type SwitcherEntry = { slug: string; name: string; visibility: string };
 
-/**
- * `exact` is always stated: true for the Overview hub (its children have their own
- * entries), false for sections that should stay current on their nested routes.
- * A required boolean keeps `exact={item.exact}` valid under exactOptionalPropertyTypes.
- * `also` lists routes without an entry of their own that the section stays current on.
- */
-export type Section = { label: string; href: string; exact: boolean; icon: IconName; also: readonly string[] };
-export type NavGroup = { label: string | null; items: Section[] };
-
-/** Caption of the secondary group; the same word in the sidebar and the small-screen strip. */
-export const PROJECT_GROUP_LABEL = 'Project';
-
-/**
- * Workspace sections by job. The first group is primary and uncaptioned: orient
- * (Overview) and contribute (Quests). The second group holds the
- * records about the project that are consulted rather than worked in; it renders
- * as a disclosure. Story and Images are reached from the Overview instead of
- * everyday navigation, so Overview stays current on them.
- * Every href is an existing route.
- */
-export function projectGroups(slug: string): NavGroup[] {
-  const overviewChildren = ['story', 'images'].map((path) => `/p/${slug}/${path}`);
+/** Story and Images are reached from the Overview, so Overview stays current on them. */
+function sections(slug: string): { label: string; href: string; exact: boolean; also: string[] }[] {
   return [
-    {
-      label: null,
-      items: [
-        { label: 'Overview', href: `/p/${slug}`, exact: true, icon: 'circle-dot', also: overviewChildren },
-        { label: 'Quests', href: `/p/${slug}/tasks`, exact: false, icon: 'check', also: [] },
-      ],
-    },
-    {
-      label: PROJECT_GROUP_LABEL,
-      items: [
-        { label: 'Members', href: `/p/${slug}/members`, exact: false, icon: 'users', also: [] },
-      ],
-    },
+    { label: 'Overview', href: `/p/${slug}`, exact: true, also: ['story', 'images'].map((path) => `/p/${slug}/${path}`) },
+    { label: 'Quests', href: `/p/${slug}/tasks`, exact: false, also: [] },
+    { label: 'Members', href: `/p/${slug}/members`, exact: false, also: [] },
   ];
 }
 
-export function projectSections(slug: string): Section[] {
-  return projectGroups(slug).flatMap((group) => group.items);
-}
-
-/** The primary group, for callers that show only everyday sections. */
-export function primaryProjectSections(slug: string): Section[] {
-  return projectGroups(slug)[0]?.items ?? [];
-}
-
-/** The secondary records group. */
-export function projectRecordSections(slug: string): Section[] {
-  return projectGroups(slug)[1]?.items ?? [];
-}
-
-function SectionRows({ items }: { items: Section[] }) {
-  return (
-    <>
-      {items.map((item) => (
-        <NavLink key={item.href} href={item.href} exact={item.exact} also={item.also} className="td-nav-link">
-          <Icon name={item.icon} />
-          <span className="td-nav-label">{item.label}</span>
-        </NavLink>
-      ))}
-    </>
-  );
-}
-
-/**
- * The sections as the sidebar and the small-screen menu show them: the primary
- * three as plain rows, then the records group inside a native disclosure that is
- * open whenever the current route is inside it.
- */
-function SectionLinks({ slug }: { slug: string }) {
-  const records = projectRecordSections(slug);
-  return (
-    <>
-      <nav aria-label="Project sections" className="td-nav td-nav-sub">
-        <SectionRows items={primaryProjectSections(slug)} />
-      </nav>
-      <ProjectDisclosure label={PROJECT_GROUP_LABEL} items={records} mode="inline">
-        <nav aria-label={PROJECT_GROUP_LABEL} className="td-nav td-nav-sub">
-          <SectionRows items={records} />
-        </nav>
-      </ProjectDisclosure>
-    </>
-  );
-}
-
-/** The project's identity at the head of its section list: name, visibility and kind, and its public page. */
-function ProjectHead({ project }: { project: ProjectNavProject }) {
+/** Under the top bar on a project's work pages: which project this is and its sections. */
+export function ProjectBar({ project }: { project: ProjectNavProject }) {
   const isPublic = isPublicProject(project);
   return (
-    <div className="td-side-project">
-      <p className="td-side-project-name">
-        <Icon name="box" size={14} />
-        <span>{project.name}</span>
-      </p>
-      <p className="td-side-project-meta">
-        {visibilityLabel(project.visibility)} · {kindLabel(project.kind)} ·{' '}
-        <Link href={`/projects/${project.slug}`}>{isPublic ? 'Public page' : 'About'}</Link>
-      </p>
+    <div className="td-projectbar">
+      <div className="td-wrap td-projectbar-inner">
+        <p className="td-projectbar-name">
+          <span>{project.name}</span>
+          {isPublic ? null : <span className="td-tag">{visibilityLabel(project.visibility)}</span>}
+        </p>
+        <nav aria-label="Project sections" className="td-seg">
+          {sections(project.slug).map((item) => (
+            <NavLink key={item.href} href={item.href} exact={item.exact} also={item.also} className="td-seg-item">
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <Link href={`/projects/${project.slug}`} className="td-projectbar-link">
+          {isPublic ? 'Public page' : 'About'}
+        </Link>
+      </div>
     </div>
-  );
-}
-
-/** Help links at the foot of the sidebar; the guide is authored separately. */
-function HelpLinks() {
-  return (
-    <div className="td-nav-group td-nav-foot">
-      <p className="td-nav-caption">
-        <span>Help</span>
-      </p>
-      <nav aria-label="Help" className="td-nav td-nav-sub">
-        <NavLink href="/guide" className="td-nav-link">
-          <Icon name="info" />
-          <span className="td-nav-label">Getting started</span>
-        </NavLink>
-      </nav>
-    </div>
-  );
-}
-
-/**
- * Workspace sidebar for a project: brand row and account items, the project's
- * identity, its three primary sections and the records disclosure,
- * the other projects the viewer can open (closed until needed), and help.
- * Compact 28px rows, 13px type, one icon per row. No icon-only controls: Explore
- * is a row below the brand, and creation lives beside the list it creates into.
- */
-export function ProjectSidebar({
-  project,
-  switcher,
-  viewer = null,
-  yourProjects,
-}: {
-  project: ProjectNavProject;
-  switcher: SwitcherEntry[];
-  viewer?: Viewer;
-  yourProjects?: SwitcherEntry[] | undefined;
-}) {
-  const own = viewer !== null && yourProjects !== undefined && yourProjects.length > 0;
-  const source = own && yourProjects ? yourProjects : switcher;
-  const others = source.filter((item) => item.slug !== project.slug);
-  return (
-    <>
-      <SidebarHeader viewer={viewer} explore={false} />
-      <nav aria-label="Account" className="td-nav">
-        {viewer ? (
-          <>
-            <NavLink href="/app" exact className="td-nav-link">
-              <Icon name="home" />
-              <span className="td-nav-label">Home</span>
-            </NavLink>
-            <NavLink href="/app/inbox" className="td-nav-link">
-              <Icon name="inbox" />
-              <span className="td-nav-label">Inbox</span>
-            </NavLink>
-            <NavLink href="/app/review" className="td-nav-link">
-              <Icon name="pull" />
-              <span className="td-nav-label">Review</span>
-            </NavLink>
-            <NavLink href="/app/quests" className="td-nav-link">
-              <Icon name="flag" />
-              <span className="td-nav-label">My quests</span>
-            </NavLink>
-          </>
-        ) : null}
-        <NavLink href="/explore" className="td-nav-link">
-          <Icon name="compass" />
-          <span className="td-nav-label">Explore</span>
-        </NavLink>
-      </nav>
-      <div className="td-nav-group">
-        <ProjectHead project={project} />
-        <SectionLinks slug={project.slug} />
-      </div>
-      {viewer === null ? null : (
-        <details className="td-nav-details td-nav-group">
-          <summary className="td-nav-caption td-nav-summary">
-            <span>{own ? 'Your projects' : 'Projects'}</span>
-            <Icon name="chevron-down" size={12} />
-          </summary>
-          {others.length === 0 ? (
-            <p className="td-nav-empty">No other projects visible to you.</p>
-          ) : (
-            <nav aria-label={own ? 'Your other projects' : 'Other projects'} className="td-nav td-nav-sub">
-              {others.map((item) => (
-                <Link key={item.slug} href={`/p/${item.slug}`} className="td-nav-link">
-                  <Icon name="box" />
-                  <span className="td-nav-label">{item.name}</span>
-                  {item.visibility !== 'PUBLIC' ? (
-                    <span className="td-nav-note">{visibilityLabel(item.visibility)}</span>
-                  ) : null}
-                </Link>
-              ))}
-            </nav>
-          )}
-        </details>
-      )}
-      <HelpLinks />
-    </>
-  );
-}
-
-/** The project and its sections only, for callers composing their own menu. */
-export function ProjectMenuLinks({ project }: { project: ProjectNavProject }) {
-  return (
-    <>
-      <div className="td-nav-group">
-        <ProjectHead project={project} />
-        <SectionLinks slug={project.slug} />
-      </div>
-    </>
-  );
-}
-
-/**
- * Small-screen strip under the top bar: the same three primary sections as the
- * sidebar, then the records group as a drop-down whose summary names the current
- * section when the route is inside it. Four items fit
- * at 320px without scrolling; if a label ever does not fit, the strip wraps
- * rather than clipping.
- */
-export function ProjectTabs({ slug }: { slug: string }) {
-  const records = projectRecordSections(slug);
-  return (
-    <nav aria-label="Project sections" className="td-subnav">
-      <div className="td-seg">
-        {primaryProjectSections(slug).map((item) => (
-          <NavLink key={item.href} href={item.href} exact={item.exact} also={item.also} className="td-seg-item">
-            {item.label}
-          </NavLink>
-        ))}
-        <ProjectDisclosure label={PROJECT_GROUP_LABEL} items={records} mode="menu">
-          <nav aria-label={PROJECT_GROUP_LABEL} className="td-nav">
-            <SectionRows items={records} />
-          </nav>
-        </ProjectDisclosure>
-      </div>
-    </nav>
   );
 }
 

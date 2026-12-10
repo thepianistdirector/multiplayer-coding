@@ -1,5 +1,4 @@
 import { revalidatePath } from 'next/cache';
-import { AppNavLinks } from '../../../../components/tanduna/AppNav';
 import { AppFrame } from '../../../../components/tanduna/Frame';
 import { Bar, ContentTitle } from '../../../../components/tanduna/LocationBar';
 import { ProjectCreateForm } from '../../../../components/tanduna/ProjectCreateForm';
@@ -12,7 +11,6 @@ import { loadOrNotFound } from '../../../../lib/not-found';
 import { runProjectCreateAction } from '../../../../lib/project-create-action';
 import { projectDraftKey, type ProjectFormState } from '../../../../lib/project-create-form';
 import { classifyCallbackQuery } from '../../../../lib/project-creation-return';
-import { listActorProjects } from '../../../../lib/scoped';
 
 async function createProjectAction(_previous: ProjectFormState, formData: FormData): Promise<ProjectFormState> {
   'use server';
@@ -38,18 +36,12 @@ async function createProjectAction(_previous: ProjectFormState, formData: FormDa
 export default async function NewProject({ searchParams }: { searchParams: Promise<{ github?: string; attempt?: string }> }) {
   const user = await requireActor('/app/projects/new');
   const app = await getApp();
-  const [projects, query] = await Promise.all([loadOrNotFound(() => listActorProjects(app, user.id)), searchParams]);
+  const query = await searchParams;
   const viewer = { displayName: user.displayName, username: user.username };
-  const nav = (
-    <AppNavLinks
-      projects={projects.map((project) => ({ slug: project.slug, name: project.name, visibility: project.visibility }))}
-      viewer={viewer}
-    />
-  );
   const callback = classifyCallbackQuery(query);
   if (callback.kind !== 'absent') {
     return (
-      <AppFrame viewer={viewer} sidebar={nav}>
+      <AppFrame viewer={viewer}>
         <Bar crumbs={[{ label: 'Home', href: '/app' }, { label: 'New' }]} />
         <main className="td-content td-content-narrow">
           <ContentTitle title="New" />
@@ -70,7 +62,7 @@ export default async function NewProject({ searchParams }: { searchParams: Promi
   const appSlug = process.env.GITHUB_APP_SLUG?.trim();
 
   return (
-    <AppFrame viewer={viewer} sidebar={nav}>
+    <AppFrame viewer={viewer}>
       <Bar crumbs={[{ label: 'Home', href: '/app' }, { label: 'New project' }]} />
       <main className="td-content td-content-narrow">
         <ContentTitle
