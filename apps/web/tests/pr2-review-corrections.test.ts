@@ -120,7 +120,7 @@ describe('PR #2 review corrections', () => {
           join: async () => {},
         }),
       );
-    const publish = /href="\/p\/fixture\/tasks\/new"[^>]*>Publish a quest</;
+    const publish = /href="\/projects\/fixture\/quests\/new"[^>]*>Publish a quest</;
     expect(render(true, [])).toMatch(publish);
     expect(render(false, [])).not.toMatch(publish);
     expect(render(true, [task('t-3', 'READY', 'PUBLISHED')])).not.toMatch(publish);
