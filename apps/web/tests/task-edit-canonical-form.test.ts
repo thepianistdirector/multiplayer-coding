@@ -24,4 +24,12 @@ describe('task editor canonical inputs', () => {
     expect(html).toContain('name="expectedArtifactType" value="pull_request"');
     expect(html).not.toContain('name="repositoryId"');
   });
+
+  it('hides what publishing fixed, and still sends it back unchanged', () => {
+    const html = renderToStaticMarkup(createElement(TaskEditForm, {
+      action: async (state) => state, slug: 'demo', taskId: 't1', initialValues: initialTaskEditValues(3, fields), textOnly: true,
+    }));
+    expect(html).toContain('The paths and proof commands were fixed when you published.');
+    expect(html).toMatch(/<div class="hidden">.*name="allowedPaths".*name="requiredCommands".*name="baseSha"/s);
+  });
 });

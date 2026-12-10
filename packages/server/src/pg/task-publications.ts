@@ -7,6 +7,7 @@ import {
   hasFinalSelfReview,
   publicationHasProviderPass,
   publicationIsPublic,
+  PUBLISHED_TEXT_ONLY,
   QUEST_STARTED,
   requirePublishedTextOnly,
   requireCurrentPublicationSnapshot,
@@ -94,7 +95,7 @@ export async function requireEditableTaskPublication(
   taskId: string,
 ): Promise<void> {
   const result = await tx.query(
-    'SELECT publication_id FROM task_publication_entries WHERE task_id = $1',
+    'SELECT publication_id, state FROM task_publication_entries WHERE task_id = $1',
     [taskId],
   );
   if (result.rows[0]?.publication_id != null)
@@ -104,6 +105,9 @@ export async function requireEditableTaskPublication(
       'taskId',
       'tanduna.tasks.create',
     );
+  // Published in one step: no plan behind it, and the database allows only text edits.
+  if (result.rows[0]?.state === 'PUBLISHED')
+    throw planningError('INVALID_STATE', PUBLISHED_TEXT_ONLY, 'taskId', 'tanduna.tasks.create');
 }
 
 /** Text edits: an unclaimed, unstarted published quest may change. Call with the task row locked FOR UPDATE. */

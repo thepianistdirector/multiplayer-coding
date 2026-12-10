@@ -14,8 +14,10 @@ const TEXT_FIELDS = [
   { field: 'goal', label: 'Goal', rows: 2 },
   { field: 'body', label: 'Work instructions', rows: 6 },
 ] as const;
-export function TaskEditForm({ action, slug, taskId, initialValues }: {
+export function TaskEditForm({ action, slug, taskId, initialValues, textOnly = false }: {
   action: TaskEditAction; slug: string; taskId: string; initialValues: TaskEditValues;
+  /** A published quest: only its text can change. */
+  textOnly?: boolean;
 }) {
   const guarded = useMemo(() => guardFormAction(action, (_error, data) => taskEditUncertain(data)), [action]);
   const recoverable = useMemo(() => async (previous: ResponseState, data: FormData): Promise<ResponseState> => ({ ...(await guarded(previous, data)), responseNumber: previous.responseNumber + 1 }), [guarded]);
@@ -74,6 +76,9 @@ export function TaskEditForm({ action, slug, taskId, initialValues }: {
           {criteriaError ? <p id="task-edit-criteria-error" className="td-error">{criteriaError}</p> : null}
           <button type="button" className="td-btn td-btn-sm justify-self-start" onClick={() => { setValues((current) => ({ ...current, acceptanceCriteria: [...current.acceptanceCriteria, ''] })); focusCriterion(values.acceptanceCriteria.length); }}>Add criterion</button>
         </fieldset>
+        {textOnly ? <p className="td-hint">The paths and proof commands were fixed when you published. For different ones, close this quest and create a new one.</p> : null}
+        {/* Hidden rather than removed: the save sends them back as they were. */}
+        <div className={textOnly ? 'hidden' : 'grid min-w-0 gap-5'}>
         {([
           { field: 'allowedPaths', label: 'Allowed paths', item: 'Allowed path' },
           { field: 'prohibitedPaths', label: 'Excluded paths', item: 'Excluded path' },
@@ -100,6 +105,7 @@ export function TaskEditForm({ action, slug, taskId, initialValues }: {
           const error = errors.find((item) => item.field === field)?.message;
           return <div key={field} className="grid gap-2"><label htmlFor={id} className="td-label">{label}</label><p id={`${id}-hint`} className="td-hint !mt-0">{hint}</p><input id={id} name={field} value={values[field] ?? ''} maxLength={maxLength} autoComplete="off" spellCheck={false} className={`td-input w-full${mono ? ' font-mono' : ''}`} aria-invalid={error ? true : undefined} aria-describedby={`${id}-hint${error ? ` ${id}-error` : ''}`} onChange={(event) => { const value = event.currentTarget.value; setValues((current) => ({ ...current, [field]: value })); }} />{error ? <p id={`${id}-error`} className="td-error">{error}</p> : null}</div>;
         })}
+        </div>
         <div className="flex flex-wrap items-center gap-3"><SubmitButton pendingLabel="Saving revision…">Save revision</SubmitButton><Link href={taskPath} className="td-btn td-btn-ghost">Cancel</Link></div>
       </fieldset>
     </form>

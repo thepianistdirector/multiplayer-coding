@@ -15,10 +15,7 @@ export function questCanBeClosed(
   // Any pledge, whatever its status, is history the server refuses to close over.
   if (task.supersession || task.claim || pledgeCount > 0 || (task.status !== 'BACKLOG' && task.status !== 'READY')) return false;
   if (!publication) return false;
-  return (
-    (publication.state === 'PUBLISHED' && publication.publicationId !== null) ||
-    (publication.state === 'LEGACY_UNREVIEWED' && publication.publicationId === null)
-  );
+  return publication.state === 'PUBLISHED' || publication.state === 'LEGACY_UNREVIEWED';
 }
 
 export const CLOSE_REASON_MAX = 2000;

@@ -11,6 +11,7 @@ import {
 import { requireActor } from '../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../lib/not-found';
+import { clearPublicReadCache } from '../../../../../lib/public-read-cache';
 import type { TaskActionState } from '../../../../../lib/task-form';
 
 function taskPath(slug: string, taskId: string): string {
@@ -25,6 +26,24 @@ function refreshTask(slug: string, taskId: string): void {
 
 function isStaleError(error: unknown): boolean {
   return isDomainError(error) && (error.code === 'INVALID_STATE' || error.code === 'INVALID_INPUT');
+}
+
+export async function publishAction(formData: FormData): Promise<void> {
+  const user = await requireActor();
+  const app = await getApp();
+  const slug = String(formData.get('slug'));
+  const taskId = String(formData.get('taskId'));
+  try {
+    await loadOrNotFound(() => app.publishQuest(user.id, taskId));
+  } catch (error) {
+    if (!isStaleError(error)) throw error;
+    redirect(`${taskPath(slug, taskId)}?notice=changed`);
+  }
+  await saveApp(app);
+  refreshTask(slug, taskId);
+  clearPublicReadCache();
+  revalidatePath('/quests');
+  redirect(`${taskPath(slug, taskId)}?notice=published`);
 }
 
 export async function claimAction(

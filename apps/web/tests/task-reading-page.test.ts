@@ -203,6 +203,17 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(await storeSnapshot()).toEqual(before);
   });
 
+  it('a quest published in one step can be edited, but not given new model instructions', async () => {
+    const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
+    mock.actor.mockResolvedValue(data.actors.get('owner')!);
+    const quest = await data.app.createTask('owner', data.project.id, { ...fields, title: 'Published in one step' });
+    await data.app.publishQuest('owner', quest.id);
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: data.project.slug, taskId: quest.id }), searchParams: Promise.resolve({}) }));
+    expect(html).toContain(`/p/${data.project.slug}/tasks/${quest.id}/edit`);
+    expect(html).not.toContain('Set model instructions');
+    expect(html).not.toContain('id="publication-title"');
+  });
+
   it('names the connected repository instead of its internal connection ID', async () => {
     const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get('owner')!);
@@ -258,6 +269,9 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     // first and sits flush, so Objective below it keeps its spacing.
     expect(html).not.toContain('<p class="td-row-facts"><span>Draft</span>');
     expect(html).toContain('<section class="td-group !mt-0" aria-labelledby="publication-title">');
+    // A draft publishes in one step: one button, and nothing sends the maintainer to a poll or a review.
+    expect(html).toContain('>Publish quest</button>');
+    expect(html).not.toMatch(/Create a poll|through a poll|publication review/i);
     expect(html).toContain('<section class="td-group" aria-labelledby="objective-title">');
     expect(html).toContain(fields.goal);
     expect(await storeSnapshot()).toEqual(before);

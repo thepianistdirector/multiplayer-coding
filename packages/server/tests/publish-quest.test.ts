@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { TaskRevisionFields } from '@multiplayer/domain';
+import { countRows, createSeededTestApp, testQuery, type TestApp } from './helpers/test-app.js';
+
+const fields: TaskRevisionFields = {
+  title: 'Add a night theme',
+  goal: 'The site is readable at night.',
+  body: 'Add a night theme from the same tokens.',
+  acceptanceCriteria: ['Every page passes AA contrast at night.'],
+  repositoryId: null,
+  baseSha: null,
+  allowedPaths: ['apps/web/**'],
+  prohibitedPaths: [],
+  requiredCommands: ['pnpm test'],
+  networkPolicy: 'none',
+  secretScope: [],
+  maxExecutionPermissions: ['workspace-write'],
+  expectedArtifactType: 'pull_request',
+};
+
+describe('publishing a quest in one step', () => {
+  let app: TestApp;
+  let projectId: string;
+  beforeEach(async () => {
+    app = await createSeededTestApp();
+    projectId = (await app.getProjectBySlug('neon-colony', 'usr_bob')).id;
+  });
+
+  const draft = () => app.createTask('usr_bob', projectId, fields);
+  const boardIds = async () => (await app.listPublicQuests()).map((quest) => quest.task.id);
+
+  it('puts a draft on the public board with no poll, plan or review', async () => {
+    const task = await draft();
+    expect(await boardIds()).not.toContain(task.id);
+
+    await app.publishQuest('usr_bob', task.id);
+
+    const quest = (await app.listPublicQuests()).find((item) => item.task.id === task.id);
+    expect(quest?.task.publication).toMatchObject({ state: 'PUBLISHED', publicationId: null, dependsOnTaskIds: [] });
+    const brief = await app.getTaskWorkBrief('neon-colony', task.id, null);
+    expect(brief.markdown).toContain('Published by a maintainer.');
+    expect(brief.markdown).not.toContain('poll option');
+  });
+
+  it('creates, sizes and publishes a quest in one write', async () => {
+    const task = await app.createTask('usr_bob', projectId, fields, { sizeClass: 'S', publish: true });
+
+    expect(await boardIds()).toContain(task.id);
+    await expect(testQuery('SELECT size_class FROM quest_gauntlet_settings WHERE task_id = $1', [task.id])).resolves.toEqual([{ size_class: 'S' }]);
+  });
+
+  it('saves nothing when the size is refused', async () => {
+    const before = await countRows('tasks');
+
+    await expect(app.createTask('usr_bob', projectId, fields, { sizeClass: 'XL' as 'S', publish: true })).rejects.toMatchObject({ code: 'INVALID_INPUT' });
+
+    expect(await countRows('tasks')).toBe(before);
+  });
+
+  it('publishes once however often it is asked', async () => {
+    const task = await draft();
+    await app.publishQuest('usr_bob', task.id);
+    await expect(app.publishQuest('usr_bob', task.id)).resolves.toMatchObject({ id: task.id, status: 'READY' });
+    expect((await boardIds()).filter((id) => id === task.id)).toHaveLength(1);
+  });
+
+  it('refuses someone who cannot create quests, and leaves it a draft', async () => {
+    const task = await draft();
+    await expect(app.publishQuest('usr_observer', task.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(await boardIds()).not.toContain(task.id);
+  });
+
+  it('lets a member claim the published quest', async () => {
+    const task = await draft();
+    await app.publishQuest('usr_bob', task.id);
+    const invite = await app.inviteToProject('usr_bob', projectId, 'alice@local.test', 'MEMBER');
+    await app.acceptInvite('usr_alice', invite.token);
+    await expect(app.claimTask('usr_alice', task.id)).resolves.toMatchObject({ status: 'CLAIMED' });
+  });
+
+  it('freezes the fence and the proof commands, and the text once claimed', async () => {
+    const task = await draft();
+    await app.publishQuest('usr_bob', task.id);
+    await expect(app.updateTask('usr_bob', task.id, { ...fields, allowedPaths: ['**'] })).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+    });
+    await expect(app.updateTask('usr_bob', task.id, { ...fields, goal: 'Readable in the dark.' })).resolves.toMatchObject({
+      revision: 2,
+    });
+    await app.claimTask('usr_bob', task.id);
+    await expect(app.updateTask('usr_bob', task.id, { ...fields, goal: 'Something else.' })).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+    });
+  });
+
+  it('keeps the model instructions fixed once published, and says why', async () => {
+    const task = await draft();
+    await app.publishQuest('usr_bob', task.id);
+    const instructions = { allowed: [{ provider: 'openai', model: 'gpt-6-astra', minEffort: 'high' as const }], note: 'Use high effort.' };
+    await expect(app.setTaskModelRequirement('usr_bob', task.id, instructions)).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+      message: expect.stringContaining('A published quest can change only'),
+    });
+  });
+
+  it('closes like any published quest', async () => {
+    const task = await draft();
+    await app.publishQuest('usr_bob', task.id);
+    await app.closeQuest('usr_bob', 'neon-colony', {
+      taskId: task.id,
+      expected: { revisionId: task.revisionId, revisionHash: task.revisionHash, status: 'READY', modelRequirement: null },
+      reason: 'Done elsewhere.',
+    });
+    expect(await boardIds()).not.toContain(task.id);
+  });
+});
