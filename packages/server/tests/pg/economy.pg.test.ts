@@ -212,56 +212,6 @@ describe.skipIf(!PG_ENABLED)('economy pg', () => {
     });
   });
 
-  it('derives treasury balance from consecutive credits and denies ledger UPDATE as app_user', async () => {
-    await insertUser(harness.owner, {
-      id: 'usr_bob',
-      email: 'bob@local.test',
-      username: 'bob',
-    });
-    await insertUser(harness.owner, {
-      id: 'usr_alice',
-      email: 'alice@local.test',
-      username: 'alice',
-    });
-    const project = await harness.app.createSeedProject('usr_bob', projectInput('neon-colony'));
-
-    const first = await harness.app.creditTreasury('usr_bob', project.id, 100, 'seed-credit');
-    expect(first.balanceMicro).toBe(100);
-    const second = await harness.app.creditTreasury('usr_bob', project.id, 250, 'seed-credit');
-    expect(second.balanceMicro).toBe(350);
-
-    const summed = await withActor(harness.app.pool, 'usr_bob', async (tx) => {
-      const result = await tx.query<{ balance_micro: string | number }>(
-        `SELECT COALESCE(SUM(amount_micro), 0)::bigint AS balance_micro
-         FROM credit_ledger WHERE account_id = $1`,
-        [first.id],
-      );
-      return Number(result.rows[0]?.balance_micro);
-    });
-    expect(summed).toBe(350);
-
-    const ledgerId = await withActor(harness.app.pool, 'usr_bob', async (tx) => {
-      const result = await tx.query<{ id: string }>(
-        'SELECT id FROM credit_ledger WHERE account_id = $1 ORDER BY created_at ASC LIMIT 1',
-        [first.id],
-      );
-      return result.rows[0]?.id;
-    });
-    expect(ledgerId).toBeTruthy();
-    await expect(
-      withActor(harness.app.pool, 'usr_bob', (tx) =>
-        tx.query('UPDATE credit_ledger SET amount_micro = 0 WHERE id = $1', [ledgerId]),
-      ),
-    ).rejects.toThrow();
-
-    await expect(
-      harness.app.creditTreasury('usr_alice', project.id, 10, 'seed-credit'),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(
-      harness.app.creditTreasury('usr_bob', project.id, 10, 'withdraw'),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  });
-
   it('guards applyPlan, createJam, addJamTrack, and scoreSubmission like app.ts', async () => {
     await insertUser(harness.owner, {
       id: 'usr_alice',

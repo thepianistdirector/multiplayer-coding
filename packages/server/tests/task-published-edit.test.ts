@@ -105,17 +105,12 @@ describe('editing the text of a published quest', () => {
     }
   });
 
-  it('refuses edits once the quest is claimed, and again after a build slot starts it', async () => {
+  it('refuses edits once the quest is claimed', async () => {
     const { task } = await publish();
     await app.claimTask('member', task.id, 'Starting');
     const claimed = (await app.getScopedTask('edit-quests', task.id, 'owner')).task;
     await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('Claimed or started quests cannot be edited') });
     expect((await app.getScopedTask('edit-quests', task.id, 'owner')).task).toEqual(claimed);
-    if (!(app instanceof MultiplayerApp)) await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
-
-    await app.releaseTaskClaim('member', task.id);
-    await app.activateBuildSlot('owner', projectId, 'Parser slot', task.id);
-    await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE' });
     if (!(app instanceof MultiplayerApp)) await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
   });
 

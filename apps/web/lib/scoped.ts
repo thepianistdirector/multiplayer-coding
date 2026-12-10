@@ -77,15 +77,6 @@ export function getScopedTaskView(
   return app.getScopedTaskView(projectSlug, taskId, viewerId);
 }
 
-export function getRunExecution(
-  app: AppContract,
-  projectSlug: string,
-  runId: string,
-  viewerId: string | null,
-) {
-  return app.getRunExecution(projectSlug, runId, viewerId);
-}
-
 export function listProjectProposals(
   app: AppContract,
   projectSlug: string,

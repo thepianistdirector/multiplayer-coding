@@ -57,7 +57,7 @@ import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, Ta
 import * as publicationWithdrawal from './task-publication-withdrawal.js';
 import type { TaskPublicationReviewAdapter } from './task-publication-review.js';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
-import { assertCanViewProject, assertCapability, assertExternalBuilderQuota, canEnumerateInSearch, canViewProject, capabilitiesForOrgRole, capabilitiesForProjectRole, CAPABILITIES, DomainError, grantFromPlan, hashLeaseToken, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, isActiveBuilderRole, numericEntitlement, normalizeProposalAnalysisUpdate, normalizeProposalPoll, PROJECT_ROLES, resolveEffectiveEntitlements, snapshotPollVoters, TERMINAL_RUN_STATUSES, transitionProposal, unionCapabilities, type Capability, type ProjectRole, type ProposalAnalysisUpdateInput, type ProposalPollInput, type RunStatus, type TaskRevisionFields, GAUNTLET_CHECK_NAME, type GauntletSettings } from '@multiplayer/domain';
+import { assertCanViewProject, assertCapability, assertExternalBuilderQuota, canEnumerateInSearch, canViewProject, capabilitiesForOrgRole, capabilitiesForProjectRole, CAPABILITIES, DomainError, grantFromPlan, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, isActiveBuilderRole, numericEntitlement, normalizeProposalAnalysisUpdate, normalizeProposalPoll, PROJECT_ROLES, resolveEffectiveEntitlements, snapshotPollVoters, TERMINAL_RUN_STATUSES, transitionProposal, unionCapabilities, type Capability, type ProjectRole, type ProposalAnalysisUpdateInput, type ProposalPollInput, type RunStatus, type TaskRevisionFields, GAUNTLET_CHECK_NAME, type GauntletSettings } from '@multiplayer/domain';
 import {
   applyBillingEvent,
   createBillingAdapter,
@@ -1406,27 +1406,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     );
   }
 
-  private async requireRunLease(runId: string, token?: string) {
-    if (!token) throw new DomainError('FORBIDDEN', 'Lease token required');
-    const tokenHash = await hashLeaseToken(token);
-    const lease = this.db.leases.find((item) => item.runId === runId && item.tokenHash === tokenHash);
-    const runner = lease && this.db.runners.find((item) => item.id === lease.runnerId);
-    if (!lease || !lease.claimedAt || lease.revokedAt || lease.expiresAt <= now() || !runner || runner.status === 'REVOKED') {
-      throw new DomainError('FORBIDDEN', 'Lease token required');
-    }
-    return this.requireRun(runId);
-  }
-
-  private async appendAuthorizedRunEvent(runId: string, type: string, body: string) {
-    const run = this.db.runs.find((item) => item.id === runId);
-    if (!run) throw new DomainError('NOT_FOUND', 'Run not found');
-    const seq = this.db.runEvents.filter((event) => event.runId === runId).length + 1;
-    const event = { id: createId('evt'), runId, seq, type, body, createdAt: now() };
-    this.db.runEvents.push(event);
-    void this.adapters.realtime.publish(`run:${runId}`, type, event);
-    return event;
-  }
-
   async createJam(actorId: string, input: { slug: string; name: string; description: string; startsAt: number; endsAt: number }) {
     await this.requireCap(actorId, 'jam.host');
     if (this.db.jams.some((jam) => jam.slug === input.slug)) {
@@ -1579,12 +1558,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
       notification.archivedAt ??= archivedAt;
     }
     return notifications.map(actionableNotification).sort(compareNotificationsNewestFirst);
-  }
-
-  private requireRun(runId: string) {
-    const run = this.db.runs.find((item) => item.id === runId);
-    if (!run) throw new DomainError('NOT_FOUND', 'Run not found');
-    return run;
   }
 
   private notify(userId: string, title: string, body: string) {
