@@ -40,3 +40,14 @@ it('keeps no project needs', () => {
     ),
   ).toEqual([]);
 });
+
+// No project ever belonged to a Tanduna organization, so its pages were deleted (#203).
+// The server still honours organization roles until their tables are dropped.
+it('keeps no organization pages', () => {
+  expect(
+    linesMatching(
+      /['"`]\/o\/|\/app\/organizations|\/organization-(form|settings|project)|load-org\b|(list|get|create|update)\w*Organization/,
+      ['app', 'components', 'lib'],
+    ),
+  ).toEqual([]);
+});
