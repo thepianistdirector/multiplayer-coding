@@ -8,7 +8,6 @@ const productionSecrets = {
   AUDIT_HASH_KEY: 'prod-audit-hash-key',
   INTERNAL_API_SECRET: 'prod-internal-api-secret',
   LOCAL_SESSION_SECRET: 'rotated-session-secret-32-bytes-min',
-  PERSISTENCE_MODE: 'postgres',
   DATABASE_URL: 'postgres://postgres:postgres@localhost:54322/multiplayer',
   // Production refuses the mock GitHub provider, so every production fixture has
   // to select the live one. The mock provider treats `mock-code:<login>` as proof
@@ -98,20 +97,10 @@ describe('assertProductionConfig', () => {
     );
   });
 
-  it('throws when production is not postgres', () => {
-    const env = { ...productionSecrets, PERSISTENCE_MODE: 'file' };
-    delete (env as { DATABASE_URL?: string }).DATABASE_URL;
-    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
-      /Production requires PERSISTENCE_MODE=postgres and DATABASE_URL/,
-    );
-  });
-
-  it('throws when production postgres is missing DATABASE_URL', () => {
-    const env = { ...productionSecrets, PERSISTENCE_MODE: 'postgres' };
-    delete (env as { DATABASE_URL?: string }).DATABASE_URL;
-    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(
-      /Production requires PERSISTENCE_MODE=postgres and DATABASE_URL/,
-    );
+  it('throws when production is missing DATABASE_URL', () => {
+    const env: Record<string, string> = { ...productionSecrets };
+    delete env.DATABASE_URL;
+    expect(() => assertProductionConfig(loadConfig(env), env)).toThrow(/Production requires DATABASE_URL/);
   });
 
   it('accepts Cloudflare Hyperdrive bindings in place of DATABASE_URL in production', () => {
@@ -121,15 +110,10 @@ describe('assertProductionConfig', () => {
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_live_Y2xlcmsudGFuZHVuYS5jb20k',
       CLERK_SECRET_KEY: 'sk_live_secret',
       CLERK_WEBHOOK_SIGNING_SECRET: 'whsec_secret',
-      PERSISTENCE_MODE: 'postgres',
       DATABASE_HYPERDRIVE: '1',
     };
     delete (env as { DATABASE_URL?: string }).DATABASE_URL;
     expect(() => assertProductionConfig(loadConfig(env), env)).not.toThrow();
-    const files = { ...env, PERSISTENCE_MODE: 'file' };
-    expect(() => assertProductionConfig(loadConfig(files), files)).toThrow(
-      /Production requires PERSISTENCE_MODE=postgres/,
-    );
   });
 
   it('runs production on Clerk only with its keys and webhook secret', () => {
@@ -139,7 +123,6 @@ describe('assertProductionConfig', () => {
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_live_Y2xlcmsudGFuZHVuYS5jb20k',
       CLERK_SECRET_KEY: 'sk_live_secret',
       CLERK_WEBHOOK_SIGNING_SECRET: 'whsec_secret',
-      PERSISTENCE_MODE: 'postgres',
       DATABASE_HYPERDRIVE: '1',
     };
     expect(loadConfig(env).authMode).toBe('clerk');
@@ -157,17 +140,10 @@ describe('assertProductionConfig', () => {
     }
   });
 
-  it('selects postgres when DATABASE_URL is set and PERSISTENCE_MODE is unset', () => {
-    expect(
-      loadConfig({ DATABASE_URL: 'postgres://postgres:postgres@localhost:54322/multiplayer' })
-        .persistenceMode,
-    ).toBe('postgres');
-  });
 
   it('keeps file mode when PERSISTENCE_MODE=file even if DATABASE_URL is set', () => {
     expect(
       loadConfig({
-        PERSISTENCE_MODE: 'file',
         DATABASE_URL: 'postgres://postgres:postgres@localhost:54322/multiplayer',
       }).persistenceMode,
     ).toBe('file');

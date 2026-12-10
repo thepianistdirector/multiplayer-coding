@@ -1,6 +1,6 @@
 /**
  * Thin web wrappers over AppContract query methods. Pages must not read
- * persistence internals; both MultiplayerApp and PgApp implement these.
+ * persistence internals.
  */
 import type { AppContract, TaskPageRequest } from '@multiplayer/server';
 

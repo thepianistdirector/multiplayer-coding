@@ -17,7 +17,6 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "APP_ENV": "staging",
-    "PERSISTENCE_MODE": "postgres",
     "DATABASE_HYPERDRIVE": "1",
     "DATABASE_POOL_PROFILE": "edge",
     "DATABASE_MIGRATIONS_MODE": "external",
@@ -54,7 +53,6 @@
       "vars": {
         "APP_ENV": "production",
         "NEXT_PUBLIC_APP_URL": "https://tanduna.com",
-        "PERSISTENCE_MODE": "postgres",
         "DATABASE_HYPERDRIVE": "1",
         "DATABASE_POOL_PROFILE": "edge",
         "DATABASE_MIGRATIONS_MODE": "external",

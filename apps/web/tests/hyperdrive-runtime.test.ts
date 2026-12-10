@@ -16,7 +16,6 @@ function factories() {
   const app = { adapters: {} } as unknown as AnalyticsRuntimeApp;
   const value: AppRuntimeFactories = {
     createAnalyticsAdapter: vi.fn(() => createAnalyticsAdapter({ mode: 'disabled' })),
-    createFileBackedApp: vi.fn(async () => app),
     createPgRuntime: vi.fn(async () => app),
   };
   return value;
@@ -36,7 +35,6 @@ describe('Hyperdrive bindings on Cloudflare Workers', () => {
     };
     // Leftover database variables never win over the bindings.
     const env: NodeJS.Dict<string> = {
-      PERSISTENCE_MODE: 'postgres',
       DATABASE_HYPERDRIVE: '1',
       DATABASE_MIGRATIONS_MODE: 'external',
       DATABASE_URL: 'postgres://old@old.example/old',
@@ -55,7 +53,7 @@ describe('Hyperdrive bindings on Cloudflare Workers', () => {
       HYPERDRIVE_APP: { connectionString: 'postgres://app_user:a@hd.local:5432/tanduna' },
       HYPERDRIVE_SERVICE: { connectionString: 'postgres://app_service:s@hd.local:5432/tanduna' },
     };
-    const env: NodeJS.Dict<string> = { PERSISTENCE_MODE: 'postgres', DATABASE_HYPERDRIVE: '1', DATABASE_MIGRATIONS_MODE: 'external' };
+    const env: NodeJS.Dict<string> = { DATABASE_HYPERDRIVE: '1', DATABASE_MIGRATIONS_MODE: 'external' };
     const f = factories();
     bindings.ctx = {};
     const first = await getApp(env, f);
@@ -66,13 +64,12 @@ describe('Hyperdrive bindings on Cloudflare Workers', () => {
     expect(globalRuntime.__mpApp).toBeUndefined();
   });
 
-  it('refuses to start without both bindings instead of falling back to files', async () => {
+  it('refuses to start without both bindings', async () => {
     bindings.env = { HYPERDRIVE_APP: { connectionString: 'postgres://app_user:a@hd.local:5432/tanduna' } };
     const f = factories();
-    await expect(getApp({ PERSISTENCE_MODE: 'postgres', DATABASE_HYPERDRIVE: '1' }, f)).rejects.toThrow(
+    await expect(getApp({ DATABASE_HYPERDRIVE: '1' }, f)).rejects.toThrow(
       'DATABASE_HYPERDRIVE=1 requires the HYPERDRIVE_APP and HYPERDRIVE_SERVICE bindings',
     );
     expect(f.createPgRuntime).not.toHaveBeenCalled();
-    expect(f.createFileBackedApp).not.toHaveBeenCalled();
   });
 });

@@ -105,14 +105,11 @@ it('builds no in-memory store in the server tests', () => {
 });
 
 it('ships no file-backed store', () => {
+  const pattern = /\bMultiplayerApp\b|PERSISTENCE_MODE|persistDatabase|createFileBackedApp|\bemptyDatabase\b/;
   expect(
-    linesMatching(/\bMultiplayerApp\b|PERSISTENCE_MODE|persistDatabase|createFileBackedApp|\bemptyDatabase\b/, [
-      '../../packages/server/src',
-      '../../packages/config/src',
-      '../../scripts',
-      'lib',
-      'wrangler.jsonc',
-      '../../.env.example',
-    ]),
+    linesMatching(pattern, ['../../packages/server/src', '../../packages/config/src', '../../scripts', 'lib']),
   ).toEqual([]);
+  for (const file of ['wrangler.jsonc', '../../.env.example']) {
+    expect(readFileSync(join(webRoot, file), 'utf8'), file).not.toMatch(pattern);
+  }
 });

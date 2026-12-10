@@ -8,14 +8,15 @@ import {
 } from '../lib/app-instance';
 
 function factories() {
-  const fileApp = { adapters: {} } as unknown as AnalyticsRuntimeApp;
+  const pgApp = { adapters: {} } as unknown as AnalyticsRuntimeApp;
   const value: AppRuntimeFactories = {
     createAnalyticsAdapter: vi.fn(() => createAnalyticsAdapter({ mode: 'disabled' })),
-    createFileBackedApp: vi.fn(async () => fileApp),
-    createPgRuntime: vi.fn(async () => fileApp),
+    createPgRuntime: vi.fn(async () => pgApp),
   };
-  return { factories: value, fileApp };
+  return { factories: value, pgApp };
 }
+
+const store = { DATABASE_URL: 'postgres://postgres:fixture@127.0.0.1:65432/tanduna_gauntlet_fixture' };
 
 const liveConnection = {
   GITHUB_CONNECTION_MODE: 'live',
@@ -37,9 +38,9 @@ describe('web runtime Gauntlet composition', () => {
   });
 
   it('attaches the mock gate by default', async () => {
-    const { factories: f, fileApp } = factories();
-    const app = await createConfiguredAppRuntime({ PERSISTENCE_MODE: 'file' }, f, '/workspace/apps/web');
-    expect(app).toBe(fileApp);
+    const { factories: f, pgApp } = factories();
+    const app = await createConfiguredAppRuntime({ ...store }, f);
+    expect(app).toBe(pgApp);
     expect(app.adapters.pullRequestGate).toBeDefined();
     expect('published' in app.adapters.pullRequestGate!).toBe(true);
   });
@@ -48,39 +49,35 @@ describe('web runtime Gauntlet composition', () => {
     const { factories: f } = factories();
     await expect(
       createConfiguredAppRuntime(
-        { PERSISTENCE_MODE: 'file', GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: 'fixture-secret' },
-        f,
-        '/workspace/apps/web',
+        { ...store, GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: 'fixture-secret' },
+        f
       ),
     ).rejects.toThrow('GAUNTLET_MODE=live requires GITHUB_CONNECTION_MODE=live');
-    expect(f.createFileBackedApp).not.toHaveBeenCalled();
     expect(f.createPgRuntime).not.toHaveBeenCalled();
   });
 
   it('attaches the live gate over the App connection when both are configured', async () => {
     const { factories: f } = factories();
     const app = await createConfiguredAppRuntime(
-      { ...liveConnection, PERSISTENCE_MODE: 'file', GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: 'fixture-secret' },
-      f,
-      '/workspace/apps/web',
+      { ...liveConnection, ...store, GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: 'fixture-secret' },
+      f
     );
     expect(app.adapters.pullRequestGate).toBeDefined();
     expect('published' in app.adapters.pullRequestGate!).toBe(false);
   });
 
   it('never serves a cached mock runtime once live is requested', async () => {
-    const { factories: f, fileApp } = factories();
-    await expect(getApp({ PERSISTENCE_MODE: 'file' }, f, '/workspace/apps/web')).resolves.toBe(fileApp);
+    const { factories: f, pgApp } = factories();
+    await expect(getApp({ ...store }, f)).resolves.toBe(pgApp);
     await expect(
-      getApp({ PERSISTENCE_MODE: 'file', GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: 'fixture-secret' }, f, '/workspace/apps/web'),
+      getApp({ ...store, GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: 'fixture-secret' }, f),
     ).rejects.toThrow('GAUNTLET_MODE=live requires GITHUB_CONNECTION_MODE=live');
     await expect(
       getApp(
-        { ...liveConnection, PERSISTENCE_MODE: 'file', GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: 'fixture-secret' },
-        f,
-        '/workspace/apps/web',
+        { ...liveConnection, ...store, GAUNTLET_MODE: 'live', GITHUB_WEBHOOK_SECRET: 'fixture-secret' },
+        f
       ),
     ).rejects.toThrow('GAUNTLET_MODE changed from mock to live; restart the server');
-    expect(f.createFileBackedApp).toHaveBeenCalledTimes(1);
+    expect(f.createPgRuntime).toHaveBeenCalledTimes(1);
   });
 });
