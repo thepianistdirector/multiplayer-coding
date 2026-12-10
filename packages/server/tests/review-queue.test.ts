@@ -60,6 +60,11 @@ describe('review queue and Gauntlet notices', () => {
       [userId],
     );
   const bounced = 'The Gauntlet bounced your pull request';
+  const putInOrganization = async (userId: string, role: string) => {
+    await testQuery("INSERT INTO organizations (id, slug, name, billing_account_id, created_at) VALUES ('org_queue', 'queue-org', 'Queue Org', 'none', 1)");
+    await testQuery("INSERT INTO org_members (organization_id, user_id, role) VALUES ('org_queue', $1, $2)", [userId, role]);
+    await testQuery("UPDATE projects SET organization_id = 'org_queue' WHERE id = $1", [projectId]);
+  };
 
   it('lists what passed on its current head, longest wait first, to maintainers only', async () => {
     await pull(4);
@@ -106,12 +111,28 @@ describe('review queue and Gauntlet notices', () => {
   });
 
   it('also tells the admins of the organization that owns the project', async () => {
-    await testQuery("INSERT INTO organizations (id, slug, name, billing_account_id, created_at) VALUES ('org_queue', 'queue-org', 'Queue Org', 'none', 1)");
-    await testQuery("INSERT INTO org_members (organization_id, user_id, role) VALUES ('org_queue', 'usr_private-member', 'ORG_ADMIN')");
-    await testQuery("UPDATE projects SET organization_id = 'org_queue' WHERE id = $1", [projectId]);
+    await putInOrganization('usr_private-member', 'ORG_ADMIN');
     await pull(3);
 
     expect(await notices('usr_private-member')).toEqual([{ title: 'Ready for review', target_url: '/app/review' }]);
+  });
+
+  it('does not tell an organization admin about a draft they cannot open', async () => {
+    await putInOrganization('usr_private-member', 'ORG_ADMIN');
+    await testQuery("UPDATE projects SET status = 'DRAFT' WHERE id = $1", [projectId]);
+    await pull(3);
+
+    expect(await notices('usr_private-member')).toEqual([]);
+    expect(await notices('usr_bob')).toHaveLength(1);
+  });
+
+  it('tells an author who reads a private project through its organization', async () => {
+    await putInOrganization('usr_private-member', 'ORG_MEMBER');
+    await linkGitHub('usr_private-member');
+    await testQuery("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [projectId]);
+    await pull(3, { status: 'BOUNCED' });
+
+    expect(await notices('usr_private-member')).toEqual([{ title: bounced, target_url: `/projects/queue/tasks/${taskId}` }]);
   });
 
   it('tells the author once per head that their pull request bounced, and links the page that says why', async () => {
