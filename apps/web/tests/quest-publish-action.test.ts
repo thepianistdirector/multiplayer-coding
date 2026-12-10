@@ -1,6 +1,6 @@
-import { createElement } from 'react';
+import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQuestAction } from '../app/p/[projectSlug]/tasks/new/actions';
 import { TaskCreateForm } from '../components/tanduna/TaskCreateForm';
 
@@ -30,6 +30,7 @@ function form(intent: string) {
 }
 
 describe('creating a quest', () => {
+  beforeAll(() => vi.stubGlobal('React', React));
   beforeEach(() => {
     Object.values(app).forEach((mock) => mock.mockReset());
     app.getPublicProject.mockResolvedValue({ id: 'prj_atlas', slug: 'atlas' });

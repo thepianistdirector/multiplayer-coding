@@ -84,7 +84,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(42);
+    expect(html.match(/<details>/g)).toHaveLength(43);
     expect(html).toContain('Input schema');
   });
 
