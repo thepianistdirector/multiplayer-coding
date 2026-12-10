@@ -133,7 +133,8 @@ jobs:
 
   # Builds the web app, then drives that build in a browser against a seeded database.
   web-build:
-    runs-on: ubuntu-latest
+    # Playwright 1.55 has no browser for newer Ubuntu releases.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:18

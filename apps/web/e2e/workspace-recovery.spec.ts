@@ -6,7 +6,9 @@ async function signIn(page: Page) {
   await page.locator('input[name=password]').fill('password123');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole('link', { name: 'Your profile, @bob' })).toBeVisible();
+  const profile = page.getByRole('link', { name: 'Your profile, @bob' });
+  await expect(profile).toBeVisible();
+  await expect(profile).toHaveAttribute('href', '/u/bob');
 }
 
 test('editing a confirmed profile hides the saved status', async ({ page }) => {

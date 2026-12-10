@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test';
 
 test('landing and the project list render', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: /we built the bouncer/i })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /we built the bouncer/i }),
+  ).toBeVisible();
   await page.goto('/projects');
   await expect(
     page.getByRole('heading', { name: 'Find a project. Give it agent time.' }),
@@ -16,15 +18,38 @@ test('private project is not listed', async ({ page }) => {
 });
 
 /**
- * Everything a response says, apart from how it was cut. Next streams the same page in chunks
- * whose boundaries and order depend on timing. The requested slug is echoed back in routing
- * data: it is the visitor's own input, so only that echo is replaced.
+ * The records of a Next stream: `id:payload\n`, except text records, `id:T<byte length>,payload`.
+ * They arrive in whatever order they resolve, so they are sorted by id. Records sharing an id
+ * keep their order, and nothing inside a record moves.
+ */
+function records(stream: string) {
+  const bytes = Buffer.from(stream);
+  const found: { id: string; text: string }[] = [];
+  for (let start = 0, end = 0; start < bytes.length; start = end) {
+    const colon = bytes.indexOf(':', start);
+    if (bytes.toString('utf8', colon + 1, colon + 2) === 'T') {
+      const comma = bytes.indexOf(',', colon);
+      end = comma + 1 + Number.parseInt(bytes.toString('utf8', colon + 2, comma), 16);
+    } else {
+      end = bytes.indexOf('\n', colon) + 1 || bytes.length;
+    }
+    found.push({
+      id: bytes.toString('utf8', start, colon),
+      text: bytes.toString('utf8', start, end),
+    });
+  }
+  return found.sort((a, b) => a.id.localeCompare(b.id)).map((record) => record.text);
+}
+
+/**
+ * Everything a response says, apart from how Next cut its stream into scripts. The requested slug
+ * is echoed back in routing data: it is the visitor's own input, so only that echo is replaced.
  */
 function sent(body: string, slug: string) {
-  const text = body.replaceAll(slug, 'requested-project');
+  const echo = (text: string) => text.replaceAll(slug, 'requested-project');
   const chunk = /<script>self\.__next_f\.push\(\[1,("(?:[^"\\]|\\.)*")\]\)<\/script>/g;
-  const stream = [...text.matchAll(chunk)].map((match) => JSON.parse(match[1]!) as string).join('');
-  return { page: text.replace(chunk, ''), stream: stream.split('\n').sort() };
+  const stream = [...body.matchAll(chunk)].map((match) => JSON.parse(match[1]!) as string).join('');
+  return { page: echo(body.replace(chunk, '')), stream: records(stream).map(echo) };
 }
 
 for (const [name, privatePath, missingPath, missingSlug] of [
@@ -41,6 +66,9 @@ for (const [name, privatePath, missingPath, missingSlug] of [
     const missing = await request.get(missingPath);
     expect(hidden.status()).toBe(404);
     expect(missing.status()).toBe(404);
+    // Both reached their project's page, the old chat link through its redirect.
+    expect(new URL(hidden.url()).pathname).toBe('/p/project-aster');
+    expect(new URL(missing.url()).pathname).toBe(`/p/${missingSlug}`);
     const body = await hidden.text();
     expect(sent(body, 'project-aster')).toEqual(sent(await missing.text(), missingSlug));
     expect(body).not.toContain('Project Aster');
