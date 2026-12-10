@@ -138,6 +138,13 @@ describe('the quest page reads as a ticket', () => {
     expect(render({ publication: publication('DRAFT'), claim: null })).toMatch(/<button[^>]*class="td-btn td-btn-lg "[^>]*>Copy for my agent</);
   });
 
+  it('makes the hand-off the main action only for whoever holds the quest', () => {
+    const taken = { ...open, status: 'CLAIMED', claim: { userId: 'user-ana', displayName: 'Ana', claimedAt: 0, note: null } } as unknown as SavedTask;
+    const handOff = (html: string) => html.match(/<button[^>]*class="([^"]*)"[^>]*>Copy for my agent</)?.[1];
+    expect(handOff(render({ task: taken, holding: true }))).toContain('td-btn-primary');
+    expect(handOff(render({ task: taken }))).not.toContain('td-btn-primary');
+  });
+
   it('links the pull request that merged it', () => {
     const html = render({ task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask, claim: null, mergedHref: 'https://github.com/acme/neon-colony/pull/12' });
     expect(html).toContain('<a href="https://github.com/acme/neon-colony/pull/12">Merged in pull request #12</a>');
