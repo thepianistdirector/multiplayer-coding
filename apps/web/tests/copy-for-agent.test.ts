@@ -17,9 +17,10 @@ describe('Copy for my agent', () => {
   const buttons = (task: SavedTask) =>
     renderToStaticMarkup(createElement(PublicTaskBrief, { project, task })).match(/<button[^>]*>Copy for my agent<\/button>/g) ?? [];
 
-  it('is offered once on an open quest, and not on one that is done or replaced', () => {
+  it('is offered once on an open quest, and not on one that is done, cancelled or replaced', () => {
     expect(buttons(open)).toHaveLength(1);
     expect(buttons({ ...open, status: 'DONE' })).toHaveLength(0);
+    expect(buttons({ ...open, status: 'CANCELLED' })).toHaveLength(0);
     expect(buttons(replaced)).toHaveLength(0);
   });
 
