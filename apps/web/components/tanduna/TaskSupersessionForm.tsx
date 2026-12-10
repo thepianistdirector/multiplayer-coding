@@ -249,7 +249,7 @@ export function TaskSupersessionForm({
                       </label>
                       <Link
                         className="inline-block py-2 underline underline-offset-2"
-                        href={`/p/${slug}/proposals/${plan.proposalId}`}
+                        href={`/projects/${slug}/roadmap?plans=1`}
                         target="_blank"
                         rel="noreferrer"
                       >
