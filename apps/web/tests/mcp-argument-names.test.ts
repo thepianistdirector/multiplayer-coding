@@ -24,7 +24,7 @@ function transport(app: AppContract) {
 
 describe('MCP argument names', () => {
   it('uses one name per concept: no tool asks for slug, snake_case IDs or the retired names', () => {
-    const retired = new Set(['slug', 'task_id', 'project_slug', 'proposal_id', 'publication_id', 'expectedTaskRevision', 'expectedRequirement']);
+    const retired = new Set(['slug', 'taskId', 'task_id', 'project_slug', 'proposal_id', 'publication_id', 'expectedTaskRevision', 'expectedRequirement']);
     for (const tool of TANDUNA_MCP_TOOLS) {
       const { properties, required } = tool.inputSchema as unknown as Schema;
       const current = Object.keys(properties).filter((key) => !properties[key]!.deprecated);

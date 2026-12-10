@@ -69,7 +69,7 @@ async function fixture() {
     kind: 'OPEN_SOURCE',
   });
   const task = await app.createTask('owner', project.id, structuredClone(fields));
-  return { app, task, scope: { projectSlug: project.slug, taskId: task.id } };
+  return { app, task, scope: { projectSlug: project.slug, questId: task.id } };
 }
 
 describe('MCP quest edits', () => {
@@ -78,13 +78,13 @@ describe('MCP quest edits', () => {
     const revision = task.revision;
     const { call } = transport(app);
     expect(
-      await call('tanduna.tasks.update', {
+      await call('tanduna.quests.update', {
         ...scope,
         fields: { ...fields, title: 'First update' },
         expectedRevision: revision,
       }),
-    ).toMatchObject({ isError: false, structuredContent: { task: { revision: revision + 1 } } });
-    const stale = await call('tanduna.tasks.update', {
+    ).toMatchObject({ isError: false, structuredContent: { quest: { revision: revision + 1 } } });
+    const stale = await call('tanduna.quests.update', {
       ...scope,
       fields: { ...fields, title: 'Stale update' },
       expectedRevision: revision,
@@ -98,7 +98,7 @@ describe('MCP quest edits', () => {
       getScopedTask: async () => ({ task }),
       updateTask,
     } as unknown as AppContract);
-    expect(await old.call('tanduna.tasks.update', { ...scope, fields })).toMatchObject({
+    expect(await old.call('tanduna.quests.update', { ...scope, fields })).toMatchObject({
       isError: false,
     });
     expect(updateTask).toHaveBeenCalledExactlyOnceWith('owner', task.id, fields);
@@ -121,7 +121,7 @@ describe('MCP quest edits', () => {
     );
     const { call, saveApp } = transport(app);
     expect(
-      await call('tanduna.tasks.update', {
+      await call('tanduna.quests.update', {
         ...scope,
         fields: { ...fields, title: 'Changed frozen task' },
         expectedRevision: task.revision,

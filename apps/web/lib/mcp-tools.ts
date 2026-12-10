@@ -741,7 +741,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.quests.claim',
       title: 'Claim a quest',
-      description: 'Claim an open quest as the signed-in person and get its work brief. Claiming a public quest joins the project. A claim lasts 48 hours, longer while its pull request is open, and one person holds at most three per project. The Gauntlet only passes a pull request from the GitHub account linked by the claim holder; githubAccount says whether one is linked.',
+      description: 'Claim an open quest as the signed-in person and get its work brief. This records who is working; it does not execute work. Claiming a public quest joins the project. A claim lasts 48 hours, longer while its pull request is open, and one person holds at most three per project. The Gauntlet only passes a pull request from the GitHub account linked by the claim holder; githubAccount says whether one is linked.',
       inputSchema: objectSchema({ ...questScope, note: nullableStringSchema('Optional coordination note, or null.', 280) }, ['projectSlug', 'questId']),
       annotations: writeAnnotations({ idempotent: true }),
     },

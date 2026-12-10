@@ -58,10 +58,9 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | Tool | Behavior |
 | --- | --- |
 | `tanduna.projects.search` | Search projects visible to the actor. Empty query returns the visible discovery set. |
-| `tanduna.projects.get` | Read a visible project's saved campaign story, members and connected repository; `repository.connectionId` is what tasks use as their repository. |
-| `tanduna.tasks.list` | List visible task summaries in bounded pages (25 by default) with optional filters. |
-| `tanduna.tasks.get` | Read a scoped task and its complete current revision fields. |
-| `tanduna.tasks.brief` | Return the exact saved Markdown work brief. |
+| `tanduna.projects.get` | Read a visible project's saved campaign story, members and connected repository; `repository.connectionId` is what quests use as their repository. |
+| `tanduna.quests.list` | Find quests. Without `projectSlug`: open quests across every public project, unclaimed first, with `query` and `available` filters. With it: that project's quests in bounded pages. |
+| `tanduna.quests.get` | Read one quest in one call: saved fields and claim, the Markdown work brief, and its Gauntlet rules with recent pull request verdicts. |
 | `tanduna.repositories.candidates` | Read unexpired repository choices authorized through the browser flow. |
 | `tanduna.projects.create` | Create a project atomically with an authorized repository candidate; it does not create or publish a repository. |
 | `tanduna.projects.update_story` | Replace a public campaign description, ordered story sections and related links against its exact previously read content. Requires project.configure. |
@@ -72,26 +71,20 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.projects.remove_image` | Remove one project image by the id `tanduna.projects.get` lists. Requires project.configure. |
 | `tanduna.projects.join` | Join a visible project under existing membership rules. |
 | `tanduna.inbox.list` | Read the current actor’s saved notifications with bounded state/category filtering; reading does not mark or archive. |
-| `tanduna.tasks.create` | Create a quest using the complete saved revision contract; `publish: true` puts it on the quest board in the same call, otherwise it is a maintainer draft. `sizeClass` S, M (default) or L sets the line budget. |
-| `tanduna.tasks.publish` | Publish a draft quest to the quest board. Repeating it changes nothing. Requires task.create. |
-| `tanduna.tasks.claim` | Claim an open quest, with an optional note. Joins a public project; lasts 48 hours unless a pull request is open; at most three per person per project. |
-| `tanduna.tasks.release` | Release a claim under existing claimant/maintainer rules; returns the saved task or a minimal release receipt. |
-| `tanduna.tasks.update` | Replace all fields of a scoped task with a new revision. Existing product behavior may invalidate execution pledges. |
-| `tanduna.tasks.close` | Take an unclaimed, unstarted quest off the board with a reason when nothing replaces it (built another way, or no longer wanted). It becomes CANCELLED with a closure record; it is never counted as done or shown on a profile Record. Claimed or started quests never change. |
-| `tanduna.tasks.get_gauntlet` | Read a quest's Gauntlet rules and recent pull request verdicts. |
-| `tanduna.tasks.set_gauntlet` | Set or reset a quest's Gauntlet size class and changed-line budget. A budget above the size class needs `budgetReason`, one line saying why the quest is bigger. |
+| `tanduna.quests.create` | Create a quest using the complete saved revision contract; `publish: true` puts it on the quest board in the same call, otherwise it is a maintainer draft. `sizeClass` S, M (default) or L sets the line budget. |
+| `tanduna.quests.update` | Make exactly one change to a quest: `fields` (replace every field), `publish: true`, `close` with a reason, `done` with the merged pull request's number, or `gauntlet` (size class and changed-line budget; `null` resets it). |
+| `tanduna.quests.claim` | Claim an open quest, with an optional note, and get its work brief. Joins a public project; lasts 48 hours unless a pull request is open; at most three per person per project. |
+| `tanduna.quests.release` | Release a claim under existing claimant/maintainer rules; returns the saved quest or a minimal release receipt. |
 
-The adapter does not expose invitations, member-role administration, releases, Build Jams, billing, treasury, general repository administration, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Task claim/release is available through both the workspace and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the saved task after an uncertain response before retrying. Repository authorization begins in the web workspace; the tools can read its saved candidates and create a project with one. A maintainer publishes a draft quest with `tanduna.tasks.publish` or from its page. Capacity pledging, automatic execution and billing are not operational.
+The adapter does not expose invitations, member-role administration, releases, Build Jams, billing, treasury, general repository administration, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Claim and release are available through both the web and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the quest after an uncertain response before retrying. Repository authorization begins in the web workspace; the tools can read its saved candidates and create a project with one. A maintainer publishes a draft quest with `tanduna.quests.update` and `publish: true`, or from its page. Capacity pledging, automatic execution and billing are not operational.
 
-## Bounded task discovery
+## Finding and claiming a quest
 
-Start with `tanduna.projects.search`, then `tanduna.projects.get` for a real project slug.
+A new account needs no project to start. `tanduna.quests.list` with `available: true` returns open quests across every public project: `total`, `quests` and `nextCursor`. Read one with `tanduna.quests.get` before agreeing to it, then `tanduna.quests.claim` with its `projectSlug` and `questId`. The claim returns the work brief, including the branch name the Gauntlet recognises, and says so if the account still has to link GitHub. Claiming coordinates work and does not execute or accept it; use `tanduna.quests.release` when stopping and read the quest back after an uncertain release.
 
-Every `tanduna.tasks.list` call returns one bounded page: `tasks`, `totals`, `filteredCounts` and `page`. Limit is 1–100; the default is 25. Optional `query` searches text; `view` is `open` (default), `closed` or `all`; `status` must match the current tool enum; `available:true` narrows to available work.
+With a `projectSlug`, `tanduna.quests.list` returns one bounded page of that project: `quests`, `totals`, `filteredCounts` and `page`. Limit is 1–100; the default is 25. Optional `query` searches text; `view` is `open` (default), `closed` or `all`; `status` must match the current tool enum; `available: true` narrows to available work. Follow `page.nextCursor` or `page.previousCursor` as `cursor` with the same filters and limit. A stale, malformed or mismatched cursor may restart the list with `page.reset: true`; deduplicate stable quest IDs. Cursors are not authorization.
 
-Follow `page.nextCursor` or `page.previousCursor` as `cursor` with the same filters and limit. A stale, malformed or mismatched cursor may restart the list with `page.reset:true`; deduplicate stable task IDs. Cursors are not authorization. Read `tasks.get` and `tasks.brief` before agreeing to `tasks.claim`. Claiming coordinates work and does not execute or accept it; use `tasks.release` when stopping and read back after an uncertain release.
-
-`tasks.update` replaces complete revision fields. Preserve unchanged fields and supply the observed `expectedRevision` to detect a concurrent edit; omission remains legacy behavior, not a conflict-protection guarantee. Planning requirements and permitted models are edited on the quest's web page.
+The `fields` change of `tanduna.quests.update` replaces the complete revision. Preserve unchanged fields and supply the observed `expectedRevision` to detect a concurrent edit; omitting it gives no conflict protection. Planning requirements and permitted models are edited on the quest's web page.
 
 ## Inbox
 
@@ -109,13 +102,13 @@ A concurrent change rejects the stale save. After a conflict or uncertain result
 
 ## Publishing quests
 
-`tanduna.tasks.create` with `publish: true` posts a quest on the board in one call; without it the quest is a maintainer draft, and `tanduna.tasks.publish` publishes it later. Plans published before this stay readable on `/projects/{projectSlug}/roadmap`.
+`tanduna.quests.create` with `publish: true` posts a quest on the board in one call; without it the quest is a maintainer draft, and `tanduna.quests.update` with `publish: true` publishes it later. Plans published before this stay readable on `/projects/{projectSlug}/roadmap`.
 
 ## Gauntlet size budget
 
 Each quest has a changed-line budget: its size class (S 300, M 600, L 1200) or a maintainer override. Lockfiles and generated files do not count. Going over the budget never bounces a pull request (owner decision 2026-12-09): the Gauntlet reports a size warning, says whether the description has a `## Size justification` section and quotes its first lines. The reviewer checks that justification against the quest's goal: was the size needed, or could the work be trimmed or split? Contributors size honestly and do not split work only to fit a budget.
 
-For a quest bigger than its size type, raise its budget with `tanduna.tasks.set_gauntlet` and a one-line `budgetReason`. A raised budget without a reason is refused. The quest page, the work brief and the Gauntlet check show the budget and the reason.
+For a quest bigger than its size type, raise its budget with `tanduna.quests.update` (`gauntlet`) and a one-line `budgetReason`. A raised budget without a reason is refused. The quest page, the work brief and the Gauntlet check show the budget and the reason.
 
 ## Transport and implementation notes
 

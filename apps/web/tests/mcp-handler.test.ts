@@ -120,9 +120,8 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     expect(body.result.tools.map((tool) => tool.name)).toEqual([
       'tanduna.projects.search',
       'tanduna.projects.get',
-      'tanduna.tasks.list',
-      'tanduna.tasks.get',
-      'tanduna.tasks.brief',
+      'tanduna.quests.list',
+      'tanduna.quests.get',
       'tanduna.repositories.candidates',
       'tanduna.projects.create',
       'tanduna.projects.update_story',
@@ -133,18 +132,14 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.projects.remove_image',
       'tanduna.projects.join',
       'tanduna.inbox.list',
-      'tanduna.tasks.create',
-      'tanduna.tasks.publish',
-      'tanduna.tasks.claim',
-      'tanduna.tasks.release',
-      'tanduna.tasks.update',
-      'tanduna.tasks.close',
-      'tanduna.tasks.get_gauntlet',
-      'tanduna.tasks.set_gauntlet',
+      'tanduna.quests.create',
+      'tanduna.quests.update',
+      'tanduna.quests.claim',
+      'tanduna.quests.release',
     ]);
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.projects.search')?.annotations)
       .toMatchObject({ readOnlyHint: true, destructiveHint: false });
-    expect(body.result.tools.find((tool) => tool.name === 'tanduna.tasks.update')?.annotations)
+    expect(body.result.tools.find((tool) => tool.name === 'tanduna.quests.update')?.annotations)
       .toMatchObject({ readOnlyHint: false, destructiveHint: true });
   });
 
@@ -177,20 +172,21 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     });
   });
 
-  it('returns the exact saved task brief through the scoped AppContract read', async () => {
+  it('returns the exact saved work brief through the scoped AppContract read', async () => {
     const getTaskWorkBrief = vi.fn().mockResolvedValue({ filename: 'brief.md', markdown: '# Saved\n' });
-    const { POST } = setup(fakeApp({ getTaskWorkBrief }));
+    const getScopedTask = vi.fn().mockResolvedValue({ task: { id: 'tsk_1' } });
+    const { POST } = setup(fakeApp({ getTaskWorkBrief, getScopedTask, getQuestGauntlet: vi.fn().mockResolvedValue({ pulls: [] }) }));
     const response = await POST(request({
       jsonrpc: '2.0', id: 3, method: 'tools/call',
       params: {
-        name: 'tanduna.tasks.brief',
-        arguments: { projectSlug: 'commonwild', taskId: 'tsk_1' },
+        name: 'tanduna.quests.get',
+        arguments: { projectSlug: 'commonwild', questId: 'tsk_1' },
       },
     }));
 
     expect(getTaskWorkBrief).toHaveBeenCalledExactlyOnceWith('commonwild', 'tsk_1', actor.id);
     expect(await responseBody(response)).toMatchObject({
-      result: { structuredContent: { filename: 'brief.md', markdown: '# Saved\n' } },
+      result: { structuredContent: { brief: '# Saved\n' } },
     });
   });
 
@@ -247,8 +243,8 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     await POST(request({
       jsonrpc: '2.0', id: 8, method: 'tools/call',
       params: {
-        name: 'tanduna.tasks.update',
-        arguments: { projectSlug: 'commonwild', taskId: 'tsk_1', fields },
+        name: 'tanduna.quests.update',
+        arguments: { projectSlug: 'commonwild', questId: 'tsk_1', fields },
       },
     }));
 
@@ -267,23 +263,24 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     const createTask = vi.fn().mockResolvedValue({ id: 'tsk_1' });
     const { POST } = setup(fakeApp({
       getProjectBySlug: vi.fn().mockResolvedValue({ id: 'prj_1' }),
+      getScopedTask: vi.fn().mockResolvedValue({ task: { id: 'tsk_2' } }),
       createTask,
       publishQuest,
     }));
     const call = (name: string, args: Record<string, unknown>) =>
       POST(request({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name, arguments: args } }));
 
-    await call('tanduna.tasks.create', { projectSlug: 'commonwild', fields });
+    await call('tanduna.quests.create', { projectSlug: 'commonwild', fields });
     expect(createTask).toHaveBeenLastCalledWith(actor.id, 'prj_1', fields, { publish: false });
 
-    await call('tanduna.tasks.create', { projectSlug: 'commonwild', fields, publish: true, sizeClass: 'S' });
+    await call('tanduna.quests.create', { projectSlug: 'commonwild', fields, publish: true, sizeClass: 'S' });
     expect(createTask).toHaveBeenLastCalledWith(actor.id, 'prj_1', fields, { publish: true, sizeClass: 'S' });
     expect(publishQuest).not.toHaveBeenCalled();
 
-    await call('tanduna.tasks.create', { projectSlug: 'commonwild', fields, sizeClass: 'XL' });
+    await call('tanduna.quests.create', { projectSlug: 'commonwild', fields, sizeClass: 'XL' });
     expect(createTask).toHaveBeenCalledTimes(2);
 
-    await call('tanduna.tasks.publish', { taskId: 'tsk_2' });
+    await call('tanduna.quests.update', { projectSlug: 'commonwild', questId: 'tsk_2', publish: true });
     expect(publishQuest).toHaveBeenCalledExactlyOnceWith(actor.id, 'tsk_2');
   });
 

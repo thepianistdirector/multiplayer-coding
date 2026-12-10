@@ -28,22 +28,18 @@ describe('ordinary public documentation', () => {
     const markdown = await full.text();
     const names = [...markdown.matchAll(/^### (tanduna\.[a-z_.]+)$/gm)].map((match) => match[1]);
     expect(names).toEqual([
-      'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.tasks.list',
-      'tanduna.tasks.get', 'tanduna.tasks.brief',
+      'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.quests.list', 'tanduna.quests.get',
       'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.update_identity', 'tanduna.projects.set_category', 'tanduna.projects.update_roadmap', 'tanduna.projects.add_image', 'tanduna.projects.remove_image', 'tanduna.projects.join',
       'tanduna.inbox.list',
-      'tanduna.tasks.create', 'tanduna.tasks.publish', 'tanduna.tasks.claim',
-      'tanduna.tasks.release', 'tanduna.tasks.update',
-      'tanduna.tasks.close',
-      'tanduna.tasks.get_gauntlet', 'tanduna.tasks.set_gauntlet',
+      'tanduna.quests.create', 'tanduna.quests.update', 'tanduna.quests.claim', 'tanduna.quests.release',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(23);
+    expect(schemas).toHaveLength(18);
     const schemaByName = new Map(names.map((name, index) => [name, schemas[index]]));
     expect(TANDUNA_MCP_TOOLS.map(tool => tool.name)).toEqual(names);
     for (const tool of TANDUNA_MCP_TOOLS) expect(schemaByName.get(tool.name), tool.name).toEqual(tool.inputSchema);
-    expect(schemaByName.get('tanduna.tasks.brief').required).toEqual(['projectSlug', 'taskId']);
-    expect(schemaByName.get('tanduna.tasks.update').required).toEqual(['projectSlug', 'taskId', 'fields']);
+    expect(schemaByName.get('tanduna.quests.get').required).toEqual(['projectSlug', 'questId']);
+    expect(schemaByName.get('tanduna.quests.update').required).toEqual(['projectSlug', 'questId']);
     expect(schemaByName.get('tanduna.repositories.candidates').additionalProperties).toBe(false);
     expect(markdown).toContain('signing in through Tanduna’s page in your browser');
     expect(markdown).toContain('claude mcp add --transport http tanduna https://tanduna.com/api/mcp');
@@ -66,8 +62,8 @@ describe('ordinary public documentation', () => {
       expect(markdown).toContain(guide.steps[0]!.body);
     }
     expect(searchDocumentation(' claim ').guides.map((guide) => guide.slug)).toContain('work-with-your-agent');
-    expect(searchDocumentation('tanduna.tasks.brief').tools.map((tool) => tool.name)).toEqual(['tanduna.tasks.brief']);
-    expect(searchDocumentation('brief MCP').tools.map((tool) => tool.name)).toContain('tanduna.tasks.brief');
+    expect(searchDocumentation('tanduna.quests.claim').tools.map((tool) => tool.name)).toEqual(['tanduna.quests.claim']);
+    expect(searchDocumentation('brief MCP').tools.map((tool) => tool.name)).toContain('tanduna.quests.get');
   });
 
   it('renders native search, full guide navigation and expandable tool schemas', () => {
@@ -79,7 +75,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(23);
+    expect(html.match(/<details>/g)).toHaveLength(18);
     expect(html).toContain('Input schema');
   });
 

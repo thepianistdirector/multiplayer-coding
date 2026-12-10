@@ -24,13 +24,17 @@ async function fixture() {
   return { app, project, task };
 }
 
-describe('ordinary MCP task claim coordination', () => {
+/** A fake app's answer to the scope check every claim makes first. */
+const getScopedTask = async () => ({ task: { id: 'task-1' } });
+const scope = { projectSlug: 'project', questId: 'task-1' };
+
+describe('ordinary MCP quest claim coordination', () => {
   it('advertises coordination writes and their actual retry behavior', () => {
-    const claim = TANDUNA_MCP_TOOLS.find(tool => tool.name === 'tanduna.tasks.claim')!;
-    const release = TANDUNA_MCP_TOOLS.find(tool => tool.name === 'tanduna.tasks.release')!;
+    const claim = TANDUNA_MCP_TOOLS.find(tool => tool.name === 'tanduna.quests.claim')!;
+    const release = TANDUNA_MCP_TOOLS.find(tool => tool.name === 'tanduna.quests.release')!;
     expect(claim.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: true });
     expect(release.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: false });
-    expect(claim.inputSchema.required).toEqual(['taskId']);
+    expect(claim.inputSchema.required).toEqual(['projectSlug', 'questId']);
     expect(claim.description).toContain('does not execute work');
   });
 
@@ -38,11 +42,12 @@ describe('ordinary MCP task claim coordination', () => {
     const { app, task, project } = await fixture();
     const save = vi.fn(async () => {});
     const { call } = transport(app, save);
-    const claimed = await call('tanduna.tasks.claim', { taskId: task.id, note: 'Writing the help paragraph.' });
-    expect(claimed).toMatchObject({ isError: false, structuredContent: { task: { id: task.id, status: 'CLAIMED', claim: { userId: 'owner', note: 'Writing the help paragraph.' } } } });
-    expect(await call('tanduna.tasks.claim', { taskId: task.id, note: 'Writing the help paragraph.' })).toEqual(claimed);
+    const args = { projectSlug: project.slug, questId: task.id, note: 'Writing the help paragraph.' };
+    const claimed = await call('tanduna.quests.claim', args);
+    expect(claimed).toMatchObject({ isError: false, structuredContent: { quest: { id: task.id, status: 'CLAIMED', claim: { userId: 'owner', note: 'Writing the help paragraph.' } } } });
+    expect(await call('tanduna.quests.claim', args)).toEqual(claimed);
     expect((await app.getScopedTask(project.slug, task.id, 'owner')).task.claim?.userId).toBe('owner');
-    expect(await call('tanduna.tasks.release', { taskId: task.id })).toMatchObject({ isError: false, structuredContent: { task: { id: task.id, status: 'READY', claim: null } } });
+    expect(await call('tanduna.quests.release', { questId: task.id })).toMatchObject({ isError: false, structuredContent: { quest: { id: task.id, status: 'READY', claim: null } } });
     const final = (await app.getScopedTask(project.slug, task.id, 'owner')).task;
     expect(final.claim).toBeNull();
     expect(final.fields).toEqual(task.fields);
@@ -50,17 +55,18 @@ describe('ordinary MCP task claim coordination', () => {
 
   it.each([123, 'x'.repeat(281)])('rejects an invalid optional note before a write: %s', async note => {
     const claimTask = vi.fn();
-    const { call, saveApp } = transport({ claimTask } as unknown as AppContract);
-    expect(await call('tanduna.tasks.claim', { taskId: 'task-1', note })).toMatchObject({ isError: true });
+    const { call, saveApp } = transport({ claimTask, getScopedTask } as unknown as AppContract);
+    expect(await call('tanduna.quests.claim', { ...scope, note })).toMatchObject({ isError: true });
     expect(claimTask).not.toHaveBeenCalled(); expect(saveApp).not.toHaveBeenCalled();
   });
 
   it('tells a claimant without a linked GitHub account to link it before the pull request', async () => {
-    const { app, task } = await fixture();
-    const first = await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: null });
+    const { app, task, project } = await fixture();
+    const args = { projectSlug: project.slug, questId: task.id, note: null };
+    const first = await transport(app).call('tanduna.quests.claim', args);
     expect(first).toMatchObject({ isError: false, structuredContent: { githubAccount: null, nextStep: expect.stringContaining('/app/settings/profile') } });
     await insertTestRow('source_control_identities', { id: 'sci_owner', userId: 'owner', provider: 'github', providerUserId: '700', providerNodeId: 'U_700', login: 'owner-gh', createdAt: 1, refreshedAt: 1 });
-    const linked = await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: null });
+    const linked = await transport(app).call('tanduna.quests.claim', args);
     expect(linked).toMatchObject({ isError: false, structuredContent: { githubAccount: { login: 'owner-gh' } } });
     expect((linked as { structuredContent: Record<string, unknown> }).structuredContent).not.toHaveProperty('nextStep');
   });
@@ -68,20 +74,20 @@ describe('ordinary MCP task claim coordination', () => {
   it('saves no claim when the GitHub account lookup fails', async () => {
     const claimTask = vi.fn();
     const getSourceControlIdentity = vi.fn(async () => { throw new Error('lookup failed'); });
-    const { call, saveApp } = transport({ claimTask, getSourceControlIdentity } as unknown as AppContract);
-    expect(await call('tanduna.tasks.claim', { taskId: 'task-1', note: null })).toMatchObject({ isError: true });
+    const { call, saveApp } = transport({ claimTask, getSourceControlIdentity, getScopedTask } as unknown as AppContract);
+    expect(await call('tanduna.quests.claim', { ...scope, note: null })).toMatchObject({ isError: true });
     expect(claimTask).not.toHaveBeenCalled(); expect(saveApp).not.toHaveBeenCalled();
   });
 
   it('accepts an empty optional note consistently with the declared schema', async () => {
-    const { app, task } = await fixture();
-    expect(await transport(app).call('tanduna.tasks.claim', { taskId: task.id, note: '' })).toMatchObject({ isError: false, structuredContent: { task: { claim: { note: null } } } });
+    const { app, task, project } = await fixture();
+    expect(await transport(app).call('tanduna.quests.claim', { projectSlug: project.slug, questId: task.id, note: '' })).toMatchObject({ isError: false, structuredContent: { quest: { claim: { note: null } } } });
   });
 
   it('returns an ordinary state conflict without reporting or saving success', async () => {
     const claimTask = vi.fn(async () => { throw new DomainError('INVALID_STATE', 'Task is already claimed'); });
-    const { call, saveApp } = transport({ claimTask, getSourceControlIdentity: vi.fn(async () => null) } as unknown as AppContract);
-    const result = await call('tanduna.tasks.claim', { taskId: 'task-1' });
+    const { call, saveApp } = transport({ claimTask, getScopedTask, getSourceControlIdentity: vi.fn(async () => null) } as unknown as AppContract);
+    const result = await call('tanduna.quests.claim', scope);
     expect(result).toMatchObject({ isError: true });
     expect(result.content[0].text).toContain('Task is already claimed'); expect(saveApp).not.toHaveBeenCalled();
   });
@@ -90,13 +96,13 @@ describe('ordinary MCP task claim coordination', () => {
     const receipt = { id: 'task-1', status: 'READY', claim: null, released: true };
     const releaseTaskClaim = vi.fn(async () => receipt);
     const { call, saveApp } = transport({ releaseTaskClaim } as unknown as AppContract);
-    expect(await call('tanduna.tasks.release', { taskId: 'task-1' })).toMatchObject({ isError: false, structuredContent: { task: receipt } });
+    expect(await call('tanduna.quests.release', { questId: 'task-1' })).toMatchObject({ isError: false, structuredContent: { quest: receipt } });
     expect(releaseTaskClaim).toHaveBeenCalledExactlyOnceWith('owner', 'task-1'); expect(saveApp).toHaveBeenCalledOnce();
   });
 
   it('does not return success when persistence fails after a claim', async () => {
-    const { app, task } = await fixture();
+    const { app, task, project } = await fixture();
     const { call } = transport(app, vi.fn(async () => { throw Error('Fixture disk write failed'); }));
-    expect(await call('tanduna.tasks.claim', { taskId: task.id })).toMatchObject({ isError: true });
+    expect(await call('tanduna.quests.claim', { projectSlug: project.slug, questId: task.id })).toMatchObject({ isError: true });
   });
 });
