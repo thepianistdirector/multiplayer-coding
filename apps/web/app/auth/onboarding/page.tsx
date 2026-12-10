@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { authReturnEntry, authReturnPath } from '../../../lib/auth-return';
-import { cancelConversationReturn } from '../sign-in/actions';
 import { AuthOnboarding } from '../../../components/tanduna/AuthOnboarding';
 import { AuthShell } from '../../../components/tanduna/AuthShell';
 import { AuthUsernameForm } from '../../../components/tanduna/AuthUsernameForm';
@@ -46,7 +45,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
         lede="This is how other members and maintainers will see you. You can read projects without one, but joining, posting and voting show your name."
         footer={
           <div>
-            Not now? <Link href="/explore">Explore projects</Link> first; this step waits for you. {next ? <form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form> : null}
+            Not now? <Link href="/explore">Explore projects</Link> first; this step waits for you. {next ? <Link href="/auth/onboarding" className="td-link">Continue without returning</Link> : null}
           </div>
         }
       >

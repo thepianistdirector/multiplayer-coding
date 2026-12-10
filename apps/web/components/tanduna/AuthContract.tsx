@@ -1,6 +1,6 @@
 /**
- * Auth interaction contract shared by the sign-in, sign-up, recovery, callback
- * and onboarding screens.
+ * Auth interaction contract shared by the local sign-in and username screens
+ * (Clerk renders its own sign-in and sign-up).
  *
  * This file holds the endpoint paths, the outcome vocabulary the forms render,
  * and the one function that turns an HTTP response into an outcome. Nothing here
@@ -8,52 +8,28 @@
  * they go next. The forms carry only what a person typed and show the server's
  * answer honestly.
  *
- * Final backend contract (implemented and reviewed by the backend owner):
- * - POST sign-in    JSON {email, password}
+ * - POST sign-in    JSON {email, password}, local mode only
  *                   -> 200 {status:'signed_in', user, redirectTo:'/auth/onboarding'|'/app'};
- *                      the server sets the session cookie. A plain form POST in local
- *                      mode still answers 303 as before.
- * - POST sign-up    JSON {email, password}
- *                   -> 202 {status:'confirmation_required'} when the email must be
- *                      confirmed, otherwise the signed_in result above.
- * - GET  github     -> redirects through the configured GitHub provider.
- * - POST callback   JSON {accessToken} previews the verified account without a cookie.
- *                   {accessToken, confirmAccount:'true'} or {accessToken, newPassword}
- *                   -> signed_in result + cookie. refreshToken is not used.
- *                      newPassword is sent only after a person types and confirms it
- *                      on the recovery form; never otherwise.
- * - POST recover    JSON {email} -> 202 {status:'recovery_requested'}. The email
- *                      link returns to /auth/callback with fragment type=recovery
- *                      and access_token.
+ *                      the server sets the session cookie. A plain form POST answers 303.
  * - POST onboarding JSON {username} -> 200 {status:'ready', user, redirectTo:'/app'}.
- *
- * Paths live in one constant so a reviewer can see exactly which server routes
- * the screens depend on.
  */
 
 export const AUTH_ENDPOINTS = {
   signIn: '/api/v1/auth/sign-in',
-  signUp: '/api/v1/auth/sign-up',
-  recover: '/api/v1/auth/recover',
-  github: '/api/v1/auth/github',
-  callback: '/api/v1/auth/callback',
   onboarding: '/api/v1/auth/onboarding',
 } as const;
 
 /** Where a person lands when the server answers success without naming a path. */
 export const DEFAULT_AFTER_AUTH = '/app';
 
-export type AuthMode = 'local' | 'supabase' | 'clerk';
+export type AuthMode = 'local' | 'clerk';
 
 export type AuthErrorCode =
   | 'invalid_input'
   /** Email/password sign-in only: the pair does not match an account. */
   | 'invalid_credentials'
-  /** A link's token was rejected: expired, already used or not issued for this server. */
-  | 'invalid_link'
   /** The session behind a signed-in request has ended. */
   | 'session_expired'
-  | 'account_exists'
   | 'username_taken'
   | 'rate_limited'
   | 'refused'
@@ -72,21 +48,11 @@ export function isUncertainOutcome(code: AuthErrorCode): boolean {
 }
 
 export type AuthOutcome =
-  | { kind: 'account_confirmation_required'; email: string }
   /** The server accepted and told the browser where to go. */
   | { kind: 'navigate'; to: string }
-  /** Sign-up accepted; the account is not usable until an email link is opened. */
-  | { kind: 'confirmation_required' }
-  /** Neutral acceptance (recovery): the server does not say whether an account exists. */
-  | { kind: 'accepted' }
   | { kind: 'error'; code: AuthErrorCode; message: string; retryAfterSec: number | null };
 
-/**
- * `callback` is the automatic token submission after a GitHub or confirmation
- * link; `recovery` is the same endpoint carrying a new password after a
- * recovery link. They fail differently and are worded differently.
- */
-export type AuthFlow = 'sign_in' | 'sign_up' | 'recover' | 'callback' | 'recovery' | 'onboarding';
+export type AuthFlow = 'sign_in' | 'onboarding';
 
 /** A relative, same-site path the browser may be sent to. Anything else falls back. */
 export function safeNextPath(candidate: unknown): string | null {
@@ -152,21 +118,9 @@ function retryAfterSeconds(response: Response): number | null {
  * rather than a blind retry. A password is never re-sent automatically.
  */
 function uncertainNextStep(flow: AuthFlow): string {
-  switch (flow) {
-    case 'recovery':
-      return 'Your new password may or may not have been saved. Try signing in with the new password; if that does not work, request another reset link.';
-    case 'sign_up':
-      return 'The account may or may not have been created. Check your email for a confirmation link; if nothing arrives in a few minutes, try again, and an existing account will be reported.';
-    case 'onboarding':
-      return 'The username may or may not have been saved. Reload this page: if it was saved, your first steps appear; if not, choose again.';
-    case 'callback':
-      return 'The sign-in may or may not have completed. Try opening your home; if you are not signed in there, start again from the sign-in page.';
-    case 'recover':
-      return 'The request may or may not have been sent. Give the email a few minutes; if nothing arrives, request the link again.';
-    case 'sign_in':
-    default:
-      return 'Check your connection and try again.';
-  }
+  return flow === 'onboarding'
+    ? 'The username may or may not have been saved. Reload this page: if it was saved, your first steps appear; if not, choose again.'
+    : 'Check your connection and try again.';
 }
 
 /** Product wording for each failure, by flow. Server text is used only when it is meant for people. */
@@ -174,14 +128,8 @@ export function errorWording(flow: AuthFlow, code: AuthErrorCode, retryAfterSec:
   switch (code) {
     case 'invalid_credentials':
       return 'That email and password do not match an account. Check both and try again.';
-    case 'invalid_link':
-      return flow === 'recovery'
-        ? 'This recovery link is no longer valid. It may have expired or already been used. Request a new one and open the newest email.'
-        : 'This sign-in link is no longer valid. Links work once and for a limited time. Start again from GitHub, or request a new email by signing in or creating the account again.';
     case 'session_expired':
       return 'Your sign-in has ended. Sign in again, then come back to this step.';
-    case 'account_exists':
-      return 'An account with this email already exists. Sign in instead, or reset the password if you have lost it.';
     case 'username_taken':
       return 'That username is taken or reserved. Choose another; what you typed is kept below.';
     case 'rate_limited':
@@ -191,15 +139,9 @@ export function errorWording(flow: AuthFlow, code: AuthErrorCode, retryAfterSec:
     case 'refused':
       return 'The server refused this request. Reload the page and try again from tanduna.com.';
     case 'unavailable':
-      return flow === 'sign_up'
-        ? 'Account creation is not available on this server yet.'
-        : flow === 'recover'
-          ? 'Password recovery is not available on this server yet.'
-          : flow === 'callback' || flow === 'recovery'
-            ? 'This server cannot complete sign-in links yet.'
-            : flow === 'onboarding'
-              ? 'Username setup is not available on this server yet.'
-              : 'Sign-in is not available on this server right now.';
+      return flow === 'onboarding'
+        ? 'Username setup is not available on this server yet.'
+        : 'Sign-in is not available on this server right now.';
     case 'server_error':
       return `The server could not finish. ${uncertainNextStep(flow)}`;
     case 'transport':
@@ -207,9 +149,7 @@ export function errorWording(flow: AuthFlow, code: AuthErrorCode, retryAfterSec:
     case 'invalid_input':
       return flow === 'onboarding'
         ? `Usernames use 3 to 24 characters: lowercase letters, numbers and underscores, starting with a letter. For example ${USERNAME_EXAMPLE}.`
-        : flow === 'recovery'
-          ? 'The server did not accept that password. Choose a different one and try again.'
-          : 'Check the details you entered and try again.';
+        : 'Check the details you entered and try again.';
     case 'unexpected':
     default:
       return `Something unexpected came back from the server. ${uncertainNextStep(flow)}`;
@@ -228,35 +168,16 @@ export async function readAuthResponse(flow: AuthFlow, response: Response, origi
   const body = await readJson(response);
   const { code, message } = serverMessage(body);
   const status = response.status;
-  const declared = typeof body?.status === 'string' ? body.status : null;
   const destination = safeNextPath(body?.redirectTo) ?? safeNextPath(body?.next) ?? safeNextPath(body?.location);
 
-  if (status === 202) {
-    if (declared === 'recovery_requested' || flow === 'recover') return { kind: 'accepted' };
-    if (declared === 'signed_in' || declared === 'ready') return { kind: 'navigate', to: destination ?? DEFAULT_AFTER_AUTH };
-    return { kind: 'confirmation_required' };
-  }
   if (status >= 200 && status < 300) {
-    if (flow === 'callback' && declared === 'account_confirmation_required' && typeof body?.email === 'string') {
-      return { kind: 'account_confirmation_required', email: body.email };
-    }
-    if (declared === 'confirmation_required') return { kind: 'confirmation_required' };
-    if (declared === 'recovery_requested' || flow === 'recover') return { kind: 'accepted' };
     return { kind: 'navigate', to: destination ?? DEFAULT_AFTER_AUTH };
   }
 
   let errorCode: AuthErrorCode;
-  // 401 means something different per flow: a wrong pair, a rejected link token, or an ended session.
-  if (status === 401) {
-    errorCode =
-      flow === 'sign_in'
-        ? 'invalid_credentials'
-        : flow === 'callback' || flow === 'recovery'
-          ? 'invalid_link'
-          : flow === 'onboarding'
-            ? 'session_expired'
-            : 'refused';
-  } else if (status === 409) errorCode = conflictCode(flow);
+  // 401 means a wrong pair when signing in, and an ended session afterwards.
+  if (status === 401) errorCode = flow === 'sign_in' ? 'invalid_credentials' : 'session_expired';
+  else if (status === 409) errorCode = conflictCode(flow);
   else if (status === 429) errorCode = 'rate_limited';
   else if (status === 403) errorCode = 'refused';
   else if (status === 404 || status === 405 || status === 501) errorCode = 'unavailable';
@@ -279,9 +200,7 @@ export async function readAuthResponse(flow: AuthFlow, response: Response, origi
 }
 
 function conflictCode(flow: AuthFlow): AuthErrorCode {
-  if (flow === 'onboarding') return 'username_taken';
-  if (flow === 'sign_up') return 'account_exists';
-  return 'unexpected';
+  return flow === 'onboarding' ? 'username_taken' : 'unexpected';
 }
 
 /** POST a JSON body to an auth endpoint and read the outcome. Never throws for HTTP results. */
@@ -300,47 +219,6 @@ export async function postAuth(flow: AuthFlow, endpoint: string, body: Record<st
   return readAuthResponse(flow, response, window.location.origin);
 }
 
-/* Callback URL reading --------------------------------------------------------- */
-
-export type CallbackParams =
-  /** The link returned an access token; `type` says which email flow issued it, when known. */
-  | { kind: 'tokens'; accessToken: string; type: string | null }
-  /** The link carried an exchange code this screen cannot complete on its own. */
-  | { kind: 'code'; code: string }
-  /** The provider or link reported a problem. */
-  | { kind: 'failed'; expired: boolean; description: string | null }
-  /** Nothing to complete. */
-  | { kind: 'empty' };
-
-/**
- * Reads what a provider or email link handed back. The configured server
- * authorization uses the implicit fragment: tokens or an error arrive after `#`.
- * A `?code=` exchange is recognised only to say it is unsupported. Nothing is
- * invented when neither is present.
- */
-export function readCallbackParams(search: string, hash: string): CallbackParams {
-  const fragment = new URLSearchParams(hash.startsWith('#') ? hash.slice(1) : hash);
-  const query = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
-  const pick = (name: string) => fragment.get(name) ?? query.get(name);
-
-  const error = pick('error');
-  const errorCode = pick('error_code');
-  const description = pick('error_description');
-  if (error || errorCode) {
-    const text = `${errorCode ?? ''} ${description ?? ''} ${error ?? ''}`.toLowerCase();
-    return {
-      kind: 'failed',
-      expired: text.includes('expired') || text.includes('otp_expired') || text.includes('invalid') || text.includes('used'),
-      description,
-    };
-  }
-  const accessToken = pick('access_token');
-  if (accessToken) return { kind: 'tokens', accessToken, type: pick('type') };
-  const code = pick('code');
-  if (code) return { kind: 'code', code };
-  return { kind: 'empty' };
-}
-
 /* Light client-side checks ------------------------------------------------------- */
 
 /** Enough to catch an empty or obviously malformed address before a round trip; the server decides the rest. */
@@ -351,18 +229,8 @@ export function emailProblem(email: string): string | null {
   return null;
 }
 
-export function passwordProblem(password: string, purpose: 'sign_in' | 'sign_up' | 'recovery'): string | null {
-  if (!password) {
-    return purpose === 'sign_in' ? 'Enter your password.' : purpose === 'sign_up' ? 'Choose a password.' : 'Choose a new password.';
-  }
-  return null;
-}
-
-/** The repeated password must match exactly; nothing is trimmed. */
-export function passwordConfirmProblem(password: string, confirmation: string): string | null {
-  if (!confirmation) return 'Type the new password again.';
-  if (confirmation !== password) return 'The two passwords do not match.';
-  return null;
+export function passwordProblem(password: string): string | null {
+  return password ? null : 'Enter your password.';
 }
 
 /**

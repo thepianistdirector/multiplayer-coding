@@ -494,17 +494,16 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return wave2.sessionUser(this, token);
   }
 
-  async resolveSupabaseActor(identity: import('./auth/supabase-provider.js').SupabaseVerifiedIdentity) {
-    return wave2.resolveSupabaseActor(this, identity);
+  async resolveClerkActor(identity: import('./auth/clerk-provider.js').ClerkIdentity) {
+    return wave2.resolveClerkActor(this, identity);
   }
 
-  async completeSupabaseSignIn(input: {
-    identity: import('./auth/supabase-provider.js').SupabaseVerifiedIdentity;
-    passwordRecovery?: true;
+  async completeClerkSignIn(input: {
+    identity: import('./auth/clerk-provider.js').ClerkIdentity;
     ip?: string | null;
     userAgent?: string | null;
   }) {
-    return wave2.completeSupabaseSignIn(this, input);
+    return wave2.completeClerkSignIn(this, input);
   }
 
   beginGitHubOAuth(input: { redirectTo?: string | null; reauthSessionToken?: string | null }) {

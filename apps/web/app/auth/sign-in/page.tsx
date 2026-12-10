@@ -3,8 +3,7 @@ import Link from 'next/link';
 import { DEMO_PASSWORD } from '@multiplayer/server';
 import { AuthShell, readAuthMode } from '../../../components/tanduna/AuthShell';
 import { AuthSignInForm, type DemoAccount } from '../../../components/tanduna/AuthSignInForm';
-import { afterAuthDestination, authReturnEntry, authReturnPath } from '../../../lib/auth-return';
-import { cancelConversationReturn } from './actions';
+import { afterAuthDestination, authReturnPath } from '../../../lib/auth-return';
 import { currentActor } from '../../../lib/actor';
 import { ClerkAuthPanel } from '../../../components/tanduna/ClerkAuthPanel';
 
@@ -16,7 +15,7 @@ export const metadata: Metadata = {
 /**
  * Seeded review accounts, offered only when the server runs the local mode.
  * The list mirrors the seed and the local development notes; nothing here is
- * shown when AUTH_MODE=supabase.
+ * shown under Clerk.
  */
 function localReviewAccounts(): DemoAccount[] {
   return [
@@ -43,7 +42,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         title={`Signed in as ${user.displayName}`}
         lede={needsUsername ? 'Your account still needs a username.' : 'You already have a session on this browser.'}
       >
-        {next ? <div className="td-notice"><p>Continue where you left off.</p><form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form></div> : null}
+        {next ? <div className="td-notice"><p>Continue where you left off.</p><Link href="/auth/sign-in" className="td-link">Continue without returning</Link></div> : null}
         <div className="td-form-actions mt-7 justify-center">
           {needsUsername ? (
             <Link href={afterAuthDestination(user, next)} className="td-btn td-btn-hero">
@@ -79,30 +78,18 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <AuthShell
       title="Sign in to Tanduna"
-      lede={
-        mode === 'supabase'
-          ? 'Welcome back.'
-          : 'Local review server. Only seeded accounts can sign in here.'
-      }
+      lede="Local review server. Only seeded accounts can sign in here."
       footer={
         <p>
-          New here? <Link href="/guide">Read how Tanduna works</Link>
-          {mode === 'supabase' ? (
-            <>
-              {' '}
-              or <Link href={authReturnEntry('/auth/sign-up', next)}>create an account</Link>.
-            </>
-          ) : (
-            '.'
-          )}
+          New here? <Link href="/guide">Read how Tanduna works</Link>.
         </p>
       }
     >
       {params.notice === 'signed-out' ? (
         <p role="status" className="td-notice mb-5">You’re signed out.</p>
       ) : null}
-      {next ? <div className="td-notice mb-5"><p>Continue where you left off. <Link href={next}>Back</Link></p><form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form></div> : null}
-      <AuthSignInForm nextPath={next} mode={mode} demoAccounts={mode === 'local' ? localReviewAccounts() : null} />
+      {next ? <div className="td-notice mb-5"><p>Continue where you left off. <Link href={next}>Back</Link></p><Link href="/auth/sign-in" className="td-link">Continue without returning</Link></div> : null}
+      <AuthSignInForm nextPath={next} demoAccounts={localReviewAccounts()} />
     </AuthShell>
   );
 }

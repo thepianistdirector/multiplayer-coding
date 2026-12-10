@@ -49,7 +49,7 @@ describe('assertProductionConfig', () => {
     const env = {
       GITHUB_MODE: 'live',
       STORAGE_MODE: 'r2',
-      AUTH_MODE: 'supabase',
+      AUTH_MODE: 'clerk',
       AUTH_EMAIL_MODE: 'live',
     };
     expect(() => assertProductionConfig(loadConfig(env), env)).not.toThrow();
@@ -117,9 +117,10 @@ describe('assertProductionConfig', () => {
   it('accepts Cloudflare Hyperdrive bindings in place of DATABASE_URL in production', () => {
     const env = {
       ...productionSecrets,
-      AUTH_MODE: 'supabase',
-      NEXT_PUBLIC_SUPABASE_URL: 'https://auth.example',
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'publishable',
+      AUTH_MODE: 'clerk',
+      NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: 'pk_live_Y2xlcmsudGFuZHVuYS5jb20k',
+      CLERK_SECRET_KEY: 'sk_live_secret',
+      CLERK_WEBHOOK_SIGNING_SECRET: 'whsec_secret',
       PERSISTENCE_MODE: 'postgres',
       DATABASE_HYPERDRIVE: '1',
     };

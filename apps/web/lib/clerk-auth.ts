@@ -3,7 +3,7 @@ import { createClerkClient, verifyToken } from '@clerk/backend';
 import { DomainError } from '@multiplayer/domain';
 import { clerkVerifiedIdentity, type AppContract } from '@multiplayer/server';
 import { Webhook } from 'svix';
-import { assertRequestOrigin, errorResponse, sessionResponse } from './supabase-auth-handlers';
+import { assertRequestOrigin, errorResponse, sessionResponse } from './auth-http';
 import { clientIp } from './rate-limit';
 
 /*
@@ -75,7 +75,7 @@ export async function handleClerkExchange(
     }
     const identity = clerkVerifiedIdentity(await gateway.getUser(verified.userId), verified.sessionId);
     if (identity.subject !== verified.userId) throw new DomainError('UNAUTHORIZED', 'The Clerk session could not be verified');
-    const result = await app.completeSupabaseSignIn({
+    const result = await app.completeClerkSignIn({
       identity,
       ip: clientIp(request),
       userAgent: request.headers.get('user-agent'),

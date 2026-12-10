@@ -39,8 +39,7 @@ import type { PgContext, PoolClient } from './client.js';
 import { withActor, withService } from './client.js';
 import { grantPersonalFree } from './personal-plan.js';
 import { issueSessionTx } from './sessions.js';
-import { type SupabaseVerifiedIdentity } from '../auth/supabase-provider.js';
-import { identityAppUserId, pendingUsernameSuffix, requireExternalSession } from '../auth/clerk-provider.js';
+import { clerkAppUserId, pendingUsernameSuffix, requireExternalSession, type ClerkIdentity } from '../auth/clerk-provider.js';
 import { defaultBio, isDefaultBio } from '../default-bio.js';
 
 
@@ -740,11 +739,11 @@ export async function completeGitHubOAuth(
   return completed.result;
 }
 
-async function resolveSupabaseIdentity(
+async function resolveClerkIdentity(
   ctx: PgContext,
-  identity: SupabaseVerifiedIdentity,
+  identity: ClerkIdentity,
 ): Promise<{ user: User; isNewUser: boolean; decidedAt: number }> {
-  const userId = identityAppUserId(identity);
+  const userId = clerkAppUserId(identity.subject);
   const email = normalizeEmail(identity.email);
   if (!isTransportSafeEmail(email) || !Number.isFinite(identity.verifiedAt)) {
     throw new DomainError('UNAUTHORIZED', 'Email confirmation is required');
@@ -758,16 +757,14 @@ async function resolveSupabaseIdentity(
         "SELECT floor(extract(epoch from clock_timestamp()) * 1000)::bigint::text AS decided_at",
       );
       const decidedAt = Number(decision.rows[0]!.decided_at);
-      if (identity.provider === 'clerk') {
-        // Held to commit: a Clerk deletion either committed first (refused here) or waits for this
-        // account and then ends its sessions. Covers sessionless (MCP) resolution too.
-        await tx.query('SELECT claim_external_user($1, $2)', ['clerk', identity.subject]).catch((error: unknown) => {
-          if ((error as { code?: unknown })?.code === '28000') {
-            throw new DomainError('UNAUTHORIZED', 'The Clerk user has ended');
-          }
-          throw error;
-        });
-      }
+      // Held to commit: a Clerk deletion either committed first (refused here) or waits for this
+      // account and then ends its sessions. Covers sessionless (MCP) resolution too.
+      await tx.query('SELECT claim_external_user($1, $2)', ['clerk', identity.subject]).catch((error: unknown) => {
+        if ((error as { code?: unknown })?.code === '28000') {
+          throw new DomainError('UNAUTHORIZED', 'The Clerk user has ended');
+        }
+        throw error;
+      });
       let user = await lookupAuthUserById(tx, userId);
       const emailOwner = await lookupAuthUserByEmailCi(tx, email);
       if (emailOwner && emailOwner.id !== userId) {
@@ -782,7 +779,7 @@ async function resolveSupabaseIdentity(
         const created = newUnclaimedUser({ id: userId, email, displayName: identity.displayName });
         await insertUnclaimedUserTx(tx, created, identity.verifiedAt);
         user = await lookupAuthUserById(tx, userId);
-        if (!user) throw new DomainError('INVALID_STATE', 'Supabase account was not persisted');
+        if (!user) throw new DomainError('INVALID_STATE', 'The account was not persisted');
       } else if (user.emailVerifiedAt == null) {
         await markEmailVerifiedTx(tx, user.id, identity.verifiedAt);
         user = (await lookupAuthUserById(tx, user.id)) ?? user;
@@ -799,63 +796,47 @@ async function resolveSupabaseIdentity(
   return completed;
 }
 
-export async function resolveSupabaseActor(
+export async function resolveClerkActor(
   ctx: PgContext,
-  identity: SupabaseVerifiedIdentity,
+  identity: ClerkIdentity,
 ): Promise<User> {
-  return (await resolveSupabaseIdentity(ctx, identity)).user;
+  return (await resolveClerkIdentity(ctx, identity)).user;
 }
 
-export async function completeSupabaseSignIn(
+export async function completeClerkSignIn(
   ctx: PgContext,
   input: {
-    identity: SupabaseVerifiedIdentity;
+    identity: ClerkIdentity;
     ip?: string | null;
     userAgent?: string | null;
-    /** Trusted caller only: provider password update and identity verification succeeded. */
-    passwordRecovery?: true;
   },
 ): Promise<AuthSessionResult> {
   requireExternalSession(input.identity);
-  if (input.identity.provider === 'clerk') {
-    // Refuse an ended Clerk session or user before the account is created, so it reserves nothing.
-    // The claim inside the issuing transaction below is what serializes with revocation.
-    const { externalSessionId, subject } = input.identity;
-    await withService(ctx.servicePool, null, (tx) =>
-      tx.query('SELECT claim_external_session($1, $2, $3)', ['clerk', externalSessionId, subject]),
-    ).catch((error: unknown) => {
-      if ((error as { code?: unknown })?.code === '28000') {
-        throw new DomainError('UNAUTHORIZED', 'The Clerk session has ended');
-      }
-      throw error;
-    });
-  }
-  const resolved = await resolveSupabaseIdentity(ctx, input.identity);
+  // Refuse an ended Clerk session or user before the account is created, so it reserves nothing.
+  // The claim inside the issuing transaction below is what serializes with revocation.
+  const { externalSessionId, subject } = input.identity;
+  await withService(ctx.servicePool, null, (tx) =>
+    tx.query('SELECT claim_external_session($1, $2, $3)', ['clerk', externalSessionId, subject]),
+  ).catch((error: unknown) => {
+    if ((error as { code?: unknown })?.code === '28000') {
+      throw new DomainError('UNAUTHORIZED', 'The Clerk session has ended');
+    }
+    throw error;
+  });
+  const resolved = await resolveClerkIdentity(ctx, input.identity);
   const issued = await withService(ctx.servicePool, resolved.user.id, async (tx) => {
-    if (input.passwordRecovery === true) {
-      await tx.query('SELECT invalidate_sessions_after_password_recovery($1)', [resolved.user.id]);
-    }
-    const clerk = input.identity.provider === 'clerk';
     // Before issue_session's user lock: same order as revoke_external_sessions (key, then user).
-    if (clerk) {
-      await tx.query('SELECT claim_external_session($1, $2, $3)', [
-        'clerk',
-        input.identity.externalSessionId,
-        input.identity.subject,
-      ]);
-    }
+    await tx.query('SELECT claim_external_session($1, $2, $3)', ['clerk', externalSessionId, subject]);
     const session = await issueSessionTx(tx, resolved.user.id, {
       ip: input.ip ?? null,
       userAgent: input.userAgent ?? null,
     }, resolved.decidedAt);
-    if (clerk) {
-      await tx.query('SELECT link_external_session($1, $2, $3, $4)', [
-        session.session.id,
-        'clerk',
-        input.identity.externalSessionId,
-        input.identity.subject,
-      ]);
-    }
+    await tx.query('SELECT link_external_session($1, $2, $3, $4)', [
+      session.session.id,
+      'clerk',
+      externalSessionId,
+      subject,
+    ]);
     return session;
   }).catch((error: unknown) => {
     // 28000: the Clerk session or user ended before this session could be linked to it.

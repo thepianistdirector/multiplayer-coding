@@ -1,6 +1,5 @@
 /*
- * Account forms: stacked labelled fields, one full-width primary action, a
- * provider entry separated by a hairline "or", and short links underneath.
+ * Account forms: stacked labelled fields and one full-width primary action.
  * Notices sit above the fields so a failure is read before the retry.
  */
 .form {
@@ -98,41 +97,6 @@
   margin-top: 4px;
 }
 
-.provider {
-  width: 100%;
-  min-height: 40px;
-  border-radius: 8px;
-  font-size: 14px;
-}
-
-.divider {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  margin: 4px 0;
-}
-
-.divider > span:first-child,
-.divider > span:last-child {
-  height: 1px;
-  background: var(--border-subtle);
-}
-
-.dividerLabel {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 16px;
-  margin-top: 6px;
-  font-size: 13px;
-}
-
 .link {
   color: var(--text-secondary);
   text-decoration: none;
@@ -141,57 +105,6 @@
 .link:hover {
   color: var(--text-primary);
   text-decoration: underline;
-}
-
-/* Accepted outcome, in place of the form ------------------------------------- */
-.panel {
-  margin-top: 28px;
-  padding: 18px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.02);
-  outline: none;
-}
-
-.panel:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.panelTitle {
-  margin: 0 0 6px;
-  font-size: 16px;
-  font-weight: 510;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-}
-
-.panel p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--text-secondary);
-}
-
-.panel p + p {
-  margin-top: 8px;
-}
-
-.panel b {
-  color: var(--text-primary);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.actions > * {
-  flex: 1 1 140px;
 }
 
 /* Local review accounts -------------------------------------------------------- */
@@ -279,38 +192,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Callback progress ------------------------------------------------------------- */
-.working {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 28px;
-  padding: 14px 16px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  color: var(--text-secondary);
-  font-size: 14px;
-}
-
-.workingDot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent-primary);
-  animation: pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 .fine {
   margin: 20px 0 0;
   font-size: 12.5px;
@@ -334,8 +215,7 @@
     font-size: 16px;
   }
 
-  .submit,
-  .provider {
+  .submit {
     min-height: 44px;
   }
 

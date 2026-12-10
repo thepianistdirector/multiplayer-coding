@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { useEffect, useId, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import styles from './AuthForms.module.css';
 
 /*
@@ -196,70 +195,6 @@ export function AuthSubmit({
       </span>
     </>
   );
-}
-
-/**
- * Provider entry. A plain anchor on purpose: the browser leaves the site for the
- * provider and returns to the callback screen. Nothing is fetched here.
- */
-export function ProviderButton({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <a href={href} className={`td-btn td-btn-lg ${styles.provider ?? ''}`}>
-      {children}
-    </a>
-  );
-}
-
-export function Divider({ label = 'or' }: { label?: string }) {
-  return (
-    <div className={styles.divider} role="presentation">
-      <span />
-      <span className={styles.dividerLabel}>{label}</span>
-      <span />
-    </div>
-  );
-}
-
-/** Secondary links under a form: create account, reset password, back to sign in. */
-export function FormLinks({ children }: { children: ReactNode }) {
-  return <div className={styles.links}>{children}</div>;
-}
-
-export function FormLink({ href, children }: { href: string; children: ReactNode }) {
-  return (
-    <Link href={href} className={styles.link}>
-      {children}
-    </Link>
-  );
-}
-
-/** Panel shown in place of a form once the server has accepted a request. */
-export function OutcomePanel({
-  title,
-  id,
-  focusRef,
-  children,
-}: {
-  title: string;
-  id?: string;
-  focusRef?: RefObject<HTMLDivElement | null> | undefined;
-  children: ReactNode;
-}) {
-  const generated = useId();
-  const headingId = id ?? `${generated}-title`;
-  return (
-    <div ref={focusRef} tabIndex={-1} role="status" aria-labelledby={headingId} className={styles.panel}>
-      <h2 id={headingId} className={styles.panelTitle}>
-        {title}
-      </h2>
-      {children}
-    </div>
-  );
-}
-
-/** Buttons and links laid out under a panel. */
-export function PanelActions({ children }: { children: ReactNode }) {
-  return <div className={styles.actions}>{children}</div>;
 }
 
 /**

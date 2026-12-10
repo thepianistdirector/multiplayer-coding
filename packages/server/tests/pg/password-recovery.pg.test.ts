@@ -5,10 +5,13 @@ import { issueSessionTx } from '../../src/pg/sessions.js';
 import { withActor, withService } from '../../src/pg/client.js';
 import { openPgHarness, PG_ENABLED, resetHarness, type PgHarness } from './harness.js';
 
+// The app no longer offers password recovery (Clerk owns passwords), but its database objects
+// stay until a migration drops them, so their permissions and locking are still guarded here.
 const identity = {
-  subject: '664c8fe8-3041-416c-b37c-74624b6cbf90',
-  email: 'recovery-races@example.com', displayName: 'Recovery Races', source: 'email',
+  subject: 'user_2RecoveryRaces000000000000',
+  email: 'recovery-races@example.com', displayName: 'Recovery Races', source: 'email' as const,
   verifiedAt: Date.now() - 1000,
+  externalSessionId: 'sess_recovery',
 };
 
 describe.skipIf(!PG_ENABLED)('password recovery transaction boundaries', () => {
@@ -47,7 +50,7 @@ describe.skipIf(!PG_ENABLED)('password recovery transaction boundaries', () => {
   }
 
   it('denies app_user, missing actor and mismatched actor even with a real target user', async () => {
-    const first = await harness.app.completeSupabaseSignIn({ identity });
+    const first = await harness.app.completeClerkSignIn({ identity });
     await expect(withActor(harness.app.pool, first.user.id, (tx) =>
       tx.query('SELECT invalidate_sessions_after_password_recovery($1)', [first.user.id]),
     )).rejects.toMatchObject({ code: '42501' });
@@ -63,7 +66,7 @@ describe.skipIf(!PG_ENABLED)('password recovery transaction boundaries', () => {
   });
 
   it('rolls back every revocation and the fence if replacement issuance fails', async () => {
-    const first = await harness.app.completeSupabaseSignIn({ identity });
+    const first = await harness.app.completeClerkSignIn({ identity });
     const existing = await harness.owner.query<{ id: string }>('SELECT id FROM sessions WHERE token = $1', [hashToken(first.token)]);
     await expect(withService(harness.app.servicePool, first.user.id, async (tx) => {
       await tx.query('SELECT invalidate_sessions_after_password_recovery($1)', [first.user.id]);
@@ -77,7 +80,7 @@ describe.skipIf(!PG_ENABLED)('password recovery transaction boundaries', () => {
   });
 
   it('fences delayed pre-recovery issuance while permitting the recovery transaction replacement', async () => {
-    const first = await harness.app.completeSupabaseSignIn({ identity });
+    const first = await harness.app.completeClerkSignIn({ identity });
     const decidedAt = await decision();
     const tx = await beginRecovery(first.user.id);
     let delayed: Promise<unknown> | undefined;
@@ -99,7 +102,7 @@ describe.skipIf(!PG_ENABLED)('password recovery transaction boundaries', () => {
   });
 
   it('denies a refresh queued behind recovery without revoking its replacement', async () => {
-    const first = await harness.app.completeSupabaseSignIn({ identity });
+    const first = await harness.app.completeClerkSignIn({ identity });
     const tx = await beginRecovery(first.user.id);
     let refresh: Promise<unknown> | undefined;
     try {
@@ -118,7 +121,7 @@ describe.skipIf(!PG_ENABLED)('password recovery transaction boundaries', () => {
   });
 
   it('retires a refresh descendant committed ahead of a waiting recovery', async () => {
-    const first = await harness.app.completeSupabaseSignIn({ identity });
+    const first = await harness.app.completeClerkSignIn({ identity });
     const tx = await harness.app.pool.connect();
     let recovery: Promise<unknown> | undefined;
     try {
@@ -149,12 +152,16 @@ describe.skipIf(!PG_ENABLED)('password recovery transaction boundaries', () => {
   });
 
   it('uses database time for recovery and permits later ordinary sign-in with a skewed host clock', async () => {
-    const first = await harness.app.completeSupabaseSignIn({ identity });
+    const first = await harness.app.completeClerkSignIn({ identity });
     const actualNow = Date.now.bind(Date);
     const skew = vi.spyOn(Date, 'now').mockImplementation(() => actualNow() + 90000);
     try {
-      const recovery = await harness.app.completeSupabaseSignIn({ identity, passwordRecovery: true });
-      const returned = await harness.app.completeSupabaseSignIn({ identity });
+      const recovery = await withService(harness.app.servicePool, first.user.id, async (tx) => {
+        const decidedAt = await decision(tx);
+        await tx.query('SELECT invalidate_sessions_after_password_recovery($1)', [first.user.id]);
+        return issueSessionTx(tx, first.user.id, undefined, decidedAt);
+      });
+      const returned = await harness.app.completeClerkSignIn({ identity });
       await expect(harness.app.sessionUser(first.token)).resolves.toBeNull();
       await expect(harness.app.sessionUser(recovery.token)).resolves.toMatchObject({ id: first.user.id });
       await expect(harness.app.sessionUser(returned.token)).resolves.toMatchObject({ id: first.user.id });

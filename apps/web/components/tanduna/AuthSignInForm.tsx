@@ -7,38 +7,30 @@ import {
   errorWording,
   passwordProblem,
   postAuth,
-  type AuthMode,
   type AuthOutcome,
 } from './AuthContract';
 import {
   AuthNotice,
   AuthSubmit,
-  Divider,
-  FormLink,
-  FormLinks,
   PasswordField,
-  ProviderButton,
   TextField,
   useFocusWhen,
   useRetryCountdown,
 } from './AuthFields';
-import { authReturnEntry, authReturnPath } from '../../lib/auth-return';
+import { authReturnPath } from '../../lib/auth-return';
 import styles from './AuthForms.module.css';
 
 export type DemoAccount = { email: string; password: string; role: string };
 
 /**
- * Sign-in form on the existing sign-in endpoint. Without JavaScript the form
- * posts as before and the server's 303 lands the person in the workspace. With
- * JavaScript the same request is sent as JSON so a failure is shown in place with
- * both fields kept; a redirect is followed by a full navigation so the new
- * session is read by every server component.
- *
- * In `supabase` mode the GitHub entry and the create/reset links are shown and no
- * seeded account is mentioned. In `local` mode the review accounts are offered as
- * one-click fills instead, because that is the only way to sign in there.
+ * The local review server's sign-in (Clerk renders its own). Without JavaScript
+ * the form posts as before and the server's 303 lands the person in the
+ * workspace. With JavaScript the same request is sent as JSON so a failure is
+ * shown in place with both fields kept; a redirect is followed by a full
+ * navigation so the new session is read by every server component. The seeded
+ * accounts are offered as one-click fills.
  */
-export function AuthSignInForm({ mode, demoAccounts, nextPath = null }: { mode: AuthMode; demoAccounts: DemoAccount[] | null; nextPath?: string | null }) {
+export function AuthSignInForm({ demoAccounts, nextPath = null }: { demoAccounts: DemoAccount[]; nextPath?: string | null }) {
   const destination = authReturnPath(nextPath);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -61,7 +53,7 @@ export function AuthSignInForm({ mode, demoAccounts, nextPath = null }: { mode: 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (inFlight.current) return;
-    const problems = { email: emailProblem(email), password: passwordProblem(password, 'sign_in') };
+    const problems = { email: emailProblem(email), password: passwordProblem(password) };
     setFieldErrors(problems);
     if (problems.email || problems.password) {
       (problems.email ? emailRef : passwordRef).current?.focus();
@@ -108,11 +100,6 @@ export function AuthSignInForm({ mode, demoAccounts, nextPath = null }: { mode: 
               </b>
             </p>
             <p>{failureText}</p>
-            {failure.code === 'invalid_credentials' && mode === 'supabase' ? (
-              <p>
-                <FormLink href="/auth/recover">Reset your password</FormLink> if you have lost it.
-              </p>
-            ) : null}
           </AuthNotice>
         ) : null}
 
@@ -148,24 +135,9 @@ export function AuthSignInForm({ mode, demoAccounts, nextPath = null }: { mode: 
         <AuthSubmit pending={pending} pendingLabel="Signing in…" disabled={waitSeconds > 0}>
           {waitSeconds > 0 ? `Try again in ${waitSeconds}s` : 'Continue'}
         </AuthSubmit>
-
-        {mode === 'supabase' ? (
-          <FormLinks>
-            <FormLink href="/auth/recover">Forgot your password?</FormLink>
-            <FormLink href={authReturnEntry('/auth/sign-up', destination)}>Create an account</FormLink>
-          </FormLinks>
-        ) : null}
       </form>
 
-      {mode === 'supabase' ? (
-        <>
-          <Divider />
-          <ProviderButton href={authReturnEntry('/api/v1/auth/github', destination)}>Continue with GitHub</ProviderButton>
-          <p className={styles.fine}>Opens GitHub and returns here. Tanduna receives your identity only.</p>
-        </>
-      ) : null}
-
-      {mode === 'local' && demoAccounts && demoAccounts.length > 0 ? (
+      {demoAccounts.length > 0 ? (
         <DemoAccounts
           accounts={demoAccounts}
           selectedEmail={email}

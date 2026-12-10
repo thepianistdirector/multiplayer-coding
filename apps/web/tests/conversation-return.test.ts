@@ -1,51 +1,45 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DomainError } from '@multiplayer/domain';
-import { MultiplayerApp, type SupabaseAuthClient, type SupabaseVerifiedIdentity, type User } from '@multiplayer/server';
-import { cancelConversationReturn } from '../app/auth/sign-in/actions';
+import { MultiplayerApp, type User } from '@multiplayer/server';
 import SignInPage from '../app/auth/sign-in/page';
-import { afterAuthDestination, authReturnEntry, CONVERSATION_RETURN_COOKIE, conversationReturnCookie, conversationReturnPath } from '../lib/auth-return';
+import SignUpPage from '../app/auth/sign-up/page';
+import { afterAuthDestination, authReturnEntry, conversationReturnPath } from '../lib/auth-return';
 import { handleSignInRequest } from '../lib/sign-in';
-import { handleSupabaseCallback, handleSupabaseSignUp, handleSupabaseOnboarding, handleSupabasePasswordSignIn, supabaseGitHubAuthorizeResponse } from '../lib/supabase-auth-handlers';
-import { AuthSignUpForm } from '../components/tanduna/AuthSignUpForm';
-import { AuthSignInForm } from '../components/tanduna/AuthSignInForm';
+import { handleUsernameClaim } from '../lib/auth-http';
+import { handleClerkExchange, type ClerkGateway } from '../lib/clerk-auth';
 import ChannelPage from '../app/p/[projectSlug]/channels/[channelId]/page';
 import { joinConversationAction } from '../app/p/[projectSlug]/channels/[channelId]/actions';
 
-const state = vi.hoisted(() => ({ token: null as string | null, app: null as unknown, actor: null as unknown, persist: vi.fn(async () => {}), refresh: vi.fn(), setCookie: vi.fn() }));
-vi.mock('next/headers', () => ({ cookies: async () => ({ set: state.setCookie }) }));
+const state = vi.hoisted(() => ({ token: null as string | null, app: null as unknown, actor: null as unknown, persist: vi.fn(async () => {}), refresh: vi.fn() }));
 vi.mock('../lib/session', () => ({ SESSION_COOKIE: 'mp_session', readSessionToken: async () => state.token, sessionCookieOptions: () => ({ httpOnly: true, sameSite: 'lax', secure: false, maxAge: 2592000, path: '/' }) }));
 vi.mock('../lib/actor', () => ({ currentActor: async () => state.actor, requireActor: async () => state.actor }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => state.app, saveApp: async () => state.persist() }));
 vi.mock('next/cache', () => ({ revalidatePath: (path: string) => state.refresh(path) }));
 vi.mock('next/navigation', () => ({ redirect: (path: string) => { throw Object.assign(new Error(path), { digest: 'NEXT_REDIRECT' }); } }));
 const channelPath = '/p/return-fixture/channels/chn_fixture';
-const env = { AUTH_MODE: 'supabase', NEXT_PUBLIC_APP_URL: 'https://app.test', NEXT_PUBLIC_SUPABASE_URL: 'https://fixture.supabase.co', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'fixture-public-key' };
-const identity: SupabaseVerifiedIdentity = { subject: '78145e5b-9ca2-41d9-bef9-3029eb05a539', email: 'return-provider@local.test', displayName: 'Return fixture', source: 'github', verifiedAt: Date.now() };
-function client(): SupabaseAuthClient {
-  return {
-    signUp: vi.fn(), signInWithPassword: vi.fn(async () => ({ accessToken: 'fixture-access', refreshToken: 'fixture-refresh', identity })),
-    requestPasswordRecovery: vi.fn(), updatePassword: vi.fn(), verifyAccessToken: vi.fn(async () => identity),
-    githubAuthorizeUrl: vi.fn(() => 'https://fixture.supabase.co/auth/v1/authorize?provider=github'),
-  };
-}
-function request(path: string, data: Record<string, string>, cookie?: string) {
-  return new Request(`https://app.test${path}`, { method: 'POST', headers: { origin: 'https://app.test', 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(data) });
+const clerkId = 'user_2ReturnFixture0000000000';
+const gateway: ClerkGateway = {
+  verifySessionToken: async () => ({ userId: clerkId, sessionId: 'sess_return' }),
+  getUser: async () => ({ id: clerkId, primary_email_address_id: 'idn', email_addresses: [{ id: 'idn', email_address: 'return-clerk@local.test', verification: { status: 'verified' } }] }),
+};
+function request(path: string, data: Record<string, string>) {
+  return new Request(`https://app.test${path}`, { method: 'POST', headers: { origin: 'https://app.test', 'content-type': 'application/json' }, body: JSON.stringify(data) });
 }
 function responseToken(response: Response): string {
   return decodeURIComponent(response.headers.get('set-cookie')!.match(/mp_session=([^;]+)/)![1]!);
 }
 
 describe('ordinary conversation return destination', () => {
-  beforeEach(() => { vi.stubGlobal('React', React); state.token = null; state.actor = null; state.app = null; state.persist.mockClear(); state.refresh.mockClear(); state.setCookie.mockClear(); });
+  beforeEach(() => { vi.stubGlobal('React', React); state.token = null; state.actor = null; state.app = null; state.persist.mockClear(); state.refresh.mockClear(); });
   afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-  it('preserves the conversation on every signup link on the complete sign-in page', async () => {
-    vi.stubEnv('AUTH_MODE', 'supabase');
-    const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ next: channelPath }) }));
-    const links = [...html.matchAll(/href="(\/auth\/sign-up[^"]*)"/g)].map((match) => match[1]);
-    expect(links).toEqual([authReturnEntry('/auth/sign-up', channelPath), authReturnEntry('/auth/sign-up', channelPath)]);
+  it('keeps the conversation in the sign-in form and on the way over from sign-up, with a way out', async () => {
+    const signIn = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ next: channelPath }) }));
+    expect(signIn).toContain(`name="next" value="${channelPath}"`);
+    expect(signIn).toMatch(/<a[^>]*href="\/auth\/sign-in"[^>]*>Continue without returning<\/a>/);
+    const signUp = renderToStaticMarkup(await SignUpPage({ searchParams: Promise.resolve({ next: channelPath }) }));
+    expect(signUp).toContain(authReturnEntry('/auth/sign-in', channelPath));
   });
 
   it('keeps the narrow internal channel path and username priority, with ordinary fallbacks', () => {
@@ -54,21 +48,6 @@ describe('ordinary conversation return destination', () => {
     expect(afterAuthDestination({ usernameClaimedAt: null }, channelPath)).toBe(authReturnEntry('/auth/onboarding', channelPath));
     expect(afterAuthDestination({ usernameClaimedAt: 1 }, channelPath)).toBe(channelPath);
     expect(afterAuthDestination({ usernameClaimedAt: 1 }, null)).toBe('/app');
-  });
-
-  it('explicit cancellation clears only the path cookie before returning to ordinary sign-in', async () => {
-    await expect(cancelConversationReturn()).rejects.toThrow('/auth/sign-in');
-    expect(state.setCookie).toHaveBeenCalledExactlyOnceWith(CONVERSATION_RETURN_COOKIE, '', expect.objectContaining({ maxAge: 0, path: '/' }));
-  });
-
-  it('renders native password destination and the existing GitHub start link', () => {
-    const html = renderToStaticMarkup(createElement(AuthSignInForm, { mode: 'supabase', demoAccounts: null, nextPath: channelPath }));
-    expect(html).toContain(`name="next" value="${channelPath}"`);
-    expect(html).toContain(authReturnEntry('/api/v1/auth/github', channelPath));
-    expect(html).toContain(authReturnEntry('/auth/sign-up', channelPath));
-    const signUp = renderToStaticMarkup(createElement(AuthSignUpForm, { nextPath: channelPath }));
-    expect(signUp).toContain(`name="next" value="${channelPath}"`);
-    expect(signUp).toContain(authReturnEntry('/auth/sign-in', channelPath));
   });
 
   it.each(['json', 'native'])('returns a ready local password user to the same channel after persistence (%s)', async (mode) => {
@@ -91,77 +70,15 @@ describe('ordinary conversation return destination', () => {
     expect(saved.headers.get('location')).toBe(channelPath);
   });
 
-  it('takes a provider password newcomer through the saved username before returning', async () => {
+  it('takes a Clerk newcomer through the saved username before returning', async () => {
     const app = new MultiplayerApp();
-    const first = await handleSupabasePasswordSignIn(request('/api/v1/auth/sign-in', { email: identity.email, password: 'fixture', next: channelPath }), app, state.persist, { client: client(), env });
+    const first = await handleClerkExchange(request('/api/v1/auth/clerk/exchange', { token: 'fixture', next: channelPath }), app, state.persist, { gateway });
     expect((await first.json()).redirectTo).toBe(authReturnEntry('/auth/onboarding', channelPath));
     state.token = responseToken(first);
-    const ready = await handleSupabaseOnboarding(request('/api/v1/auth/onboarding', { username: 'return_provider', next: channelPath }), app, state.persist);
-    expect(await ready.json()).toMatchObject({ status: 'ready', redirectTo: channelPath, user: { username: 'return_provider' } });
+    const ready = await handleUsernameClaim(request('/api/v1/auth/onboarding', { username: 'return_clerk', next: channelPath }), app, state.persist);
+    expect(await ready.json()).toMatchObject({ status: 'ready', redirectTo: channelPath, user: { username: 'return_clerk' } });
     expect((await app.sessionUser(state.token))?.usernameClaimedAt).not.toBeNull();
     expect(app.db.projectMembers).toHaveLength(0);
-  });
-
-  it('keeps pending email confirmation and explicit retry bound to the same browser destination', async () => {
-    const app = new MultiplayerApp(); const auth = client();
-    vi.mocked(auth.signUp).mockResolvedValue({ confirmationRequired: true, session: null });
-    const payload = { email: identity.email, password: 'fixture-password', next: channelPath };
-    let cookie = '';
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const pending = await handleSupabaseSignUp(request('/api/v1/auth/sign-up', payload), app, state.persist, { client: auth, env });
-      expect(pending.status).toBe(202); expect(await pending.json()).toEqual({ status: 'confirmation_required' });
-      cookie = pending.headers.get('set-cookie')!.split(';')[0]!;
-      expect(conversationReturnCookie(cookie)).toBe(channelPath);
-      expect(pending.headers.get('set-cookie')).not.toContain('mp_session=');
-    }
-    expect(auth.signUp).toHaveBeenLastCalledWith({ email: identity.email, password: 'fixture-password', redirectTo: 'https://app.test/auth/callback' });
-    expect(app.db.users).toHaveLength(0); expect(state.persist).not.toHaveBeenCalled();
-    const preview = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-confirmation' }, cookie), app, state.persist, { client: auth, env });
-    expect(await preview.json()).toEqual({ status: 'account_confirmation_required', email: identity.email });
-    expect(preview.headers.get('set-cookie')).toBeNull();
-    expect(app.db.users).toHaveLength(0); expect(state.persist).not.toHaveBeenCalled();
-    const confirmed = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-confirmation', confirmAccount: 'true' }, cookie), app, state.persist, { client: auth, env });
-    expect((await confirmed.json()).redirectTo).toBe(authReturnEntry('/auth/onboarding', channelPath));
-    expect(confirmed.headers.get('set-cookie')).toContain('Max-Age=0');
-  });
-
-  it('returns an immediately confirmed signup through username setup without leaving a pending return cookie', async () => {
-    const auth = client(); vi.mocked(auth.signUp).mockResolvedValue({ confirmationRequired: false, session: { accessToken: 'fixture-access', refreshToken: 'fixture-refresh', identity } });
-    const response = await handleSupabaseSignUp(request('/api/v1/auth/sign-up', { email: identity.email, password: 'fixture-password', next: channelPath }), new MultiplayerApp(), state.persist, { client: auth, env });
-    expect(await response.json()).toMatchObject({ status: 'signed_in', redirectTo: authReturnEntry('/auth/onboarding', channelPath) });
-    expect(response.headers.get('set-cookie')).toContain('mp_session='); expect(response.headers.get('set-cookie')).toContain('Max-Age=0');
-    expect(state.persist).toHaveBeenCalledOnce();
-  });
-
-  it('keeps the exact configured GitHub callback and consumes a path-only cookie after successful callback', async () => {
-    const auth = client();
-    const start = supabaseGitHubAuthorizeResponse({ client: auth, env }, channelPath);
-    expect(auth.githubAuthorizeUrl).toHaveBeenCalledWith('https://app.test/auth/callback');
-    const cookie = start.headers.get('set-cookie')!.split(';')[0]!;
-    expect(conversationReturnCookie(cookie)).toBe(channelPath);
-    expect(start.headers.get('set-cookie')).toContain('Max-Age=600');
-    expect(start.headers.get('set-cookie')).toContain('HttpOnly');
-    const app = new MultiplayerApp();
-    const preview = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-access' }, cookie), app, state.persist, { client: auth, env });
-    expect(await preview.json()).toEqual({ status: 'account_confirmation_required', email: identity.email });
-    expect(preview.headers.get('set-cookie')).toBeNull();
-    expect(app.db.users).toHaveLength(0); expect(state.persist).not.toHaveBeenCalled();
-    expect(auth.verifyAccessToken).toHaveBeenCalledExactlyOnceWith('fixture-access');
-    vi.mocked(auth.verifyAccessToken).mockClear();
-    const complete = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-access', confirmAccount: 'true' }, cookie), app, state.persist, { client: auth, env });
-    expect(await complete.json()).toMatchObject({ redirectTo: authReturnEntry('/auth/onboarding', channelPath) });
-    expect(complete.headers.get('set-cookie')).toContain(`${CONVERSATION_RETURN_COOKIE}=;`);
-    expect(complete.headers.get('set-cookie')).toContain('Max-Age=0');
-    expect(auth.verifyAccessToken).toHaveBeenCalledExactlyOnceWith('fixture-access');
-  });
-
-  it('does not consume a failed callback return, and an explicit ordinary GitHub start cancels it', async () => {
-    const auth = client(); vi.mocked(auth.verifyAccessToken).mockRejectedValue(new DomainError('UNAUTHORIZED', 'Fixture expired link'));
-    const cookie = `${CONVERSATION_RETURN_COOKIE}=${encodeURIComponent(channelPath)}`;
-    const failed = await handleSupabaseCallback(request('/api/v1/auth/callback', { accessToken: 'fixture-expired' }, cookie), new MultiplayerApp(), state.persist, { client: auth, env });
-    expect(failed.status).toBe(401); expect(failed.headers.get('set-cookie')).toBeNull(); expect(state.persist).not.toHaveBeenCalled();
-    const cancel = supabaseGitHubAuthorizeResponse({ client: client(), env });
-    expect(cancel.headers.get('set-cookie')).toContain('Max-Age=0');
   });
 
   it('keeps an existing observer read-only without offering Join or changing membership', async () => {

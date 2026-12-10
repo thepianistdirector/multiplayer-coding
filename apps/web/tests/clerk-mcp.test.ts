@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DomainError } from '@multiplayer/domain';
 import { MultiplayerApp } from '@multiplayer/server';
 import {
   mcpAuthChallenge,
@@ -6,6 +7,7 @@ import {
   resolveClerkBearerActor,
   type ClerkOAuthGateway,
 } from '../lib/clerk-mcp';
+import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 
 const userId = 'user_2NNEqL2nrIRdJ194ndJqAHwEfxC';
 const clerkUser = {
@@ -74,6 +76,47 @@ describe('MCP over Clerk OAuth', () => {
     await expect(resolveClerkBearerActor(mcpRequest('oat_good'), app, failing)).rejects.toThrow('Clerk unreachable');
   });
 
+  it.each([
+    ['a forged token', 'oat_forged', 401],
+    ['an unreachable Clerk', 'oat_good', 503],
+    ['an account conflict', 'oat_good', 409],
+    ['a valid token', 'oat_good', 200],
+  ] as const)('answers the endpoint for %s with its own status, no details and no cookie fallback', async (mode, token, status) => {
+    const app = new MultiplayerApp();
+    if (mode === 'an account conflict') {
+      vi.spyOn(app, 'resolveClerkActor').mockRejectedValue(new DomainError('CONFLICT', 'SECRET account detail'));
+    }
+    const clerk = gateway(
+      undefined,
+      mode === 'an unreachable Clerk'
+        ? {
+            verifyAccessToken: vi.fn(async () => {
+              throw new Error('SECRET network detail');
+            }),
+          }
+        : {},
+    );
+    const handler = createTandunaMcpHandlers({
+      getApp: async () => app,
+      resolveActor: (request, current) => resolveClerkBearerActor(request, current, clerk),
+      saveApp: vi.fn(),
+    });
+    const call = (bearer?: string) =>
+      handler.POST(
+        new Request('https://tanduna.example/api/mcp', {
+          method: 'POST',
+          headers: { cookie: 'mp_session=ignored', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+        }),
+      );
+
+    expect((await call()).status).toBe(401);
+    const response = await call(token);
+    expect(response.status).toBe(status);
+    expect(await response.text()).not.toContain('SECRET');
+    expect(app.db.sessions).toHaveLength(0);
+  });
+
   it('refuses a token whose user has no verified primary address', async () => {
     const app = new MultiplayerApp();
     const unverified = gateway(undefined, {
@@ -94,7 +137,7 @@ describe('MCP over Clerk OAuth', () => {
     expect(mcpAuthChallenge(mcpRequest(), env)).toContain(
       'resource_metadata="https://tanduna.example/.well-known/oauth-protected-resource/api/mcp"',
     );
-    expect(protectedResourceMetadata(new Request('https://tanduna.example/x'), { ...env, AUTH_MODE: 'supabase' }).status).toBe(404);
-    expect(mcpAuthChallenge(mcpRequest(), { ...env, AUTH_MODE: 'supabase' })).toBe('Bearer realm="Tanduna MCP"');
+    expect(protectedResourceMetadata(new Request('https://tanduna.example/x'), { ...env, AUTH_MODE: 'local' }).status).toBe(404);
+    expect(mcpAuthChallenge(mcpRequest(), { ...env, AUTH_MODE: 'local' })).toBe('Bearer realm="Tanduna MCP"');
   });
 });
