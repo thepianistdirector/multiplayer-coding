@@ -13,6 +13,16 @@ import { getApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
 import { PROFILE_SETTINGS_PATH, safeLinkHref } from '../../../lib/profile-form';
 import { getPublicProfile } from '../../../lib/scoped';
+import type { Metadata } from 'next';
+import { pageTitle, publicMetadata } from '../../../lib/page-title';
+
+export async function generateMetadata({ params }: { params: Promise<{ username: string }> }): Promise<Metadata> {
+  const { username } = await params;
+  return publicMetadata(async (app) => {
+    const profile = await app.getPublicProfile(username);
+    return { title: pageTitle(`${profile.displayName} (@${profile.username})`) };
+  });
+}
 
 export default async function ProfilePage({ params, searchParams }: {
   params: Promise<{ username: string }>;

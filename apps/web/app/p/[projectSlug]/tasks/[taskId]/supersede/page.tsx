@@ -16,6 +16,9 @@ import {
   listReplacementPlansAction,
   reloadSupersessionTaskAction,
 } from './actions';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Mark quest superseded' };
 
 export default async function SupersedeTaskPage({
   params,

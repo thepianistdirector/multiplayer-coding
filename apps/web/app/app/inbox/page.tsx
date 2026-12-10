@@ -30,6 +30,9 @@ import {
   type InboxEmptyContext,
   type SearchParamValue,
 } from '../../../lib/inbox-triage';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Inbox · Tanduna' };
 
 /**
  * The one server action behind the triage surface. It dispatches on the hidden

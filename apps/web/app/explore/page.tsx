@@ -4,6 +4,9 @@ import { SiteFrame } from '../../components/tanduna/Frame';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
 import { firstParam, isPublicProject } from '../../lib/campaign-discovery';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Projects · Tanduna' };
 
 export default async function ExplorePage({
   searchParams,

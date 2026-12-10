@@ -5,6 +5,15 @@ import { getApp } from '../../../lib/app-instance';
 import { loadOrNotFound } from '../../../lib/not-found';
 import { canManageProject } from '../../../lib/project-access';
 import { loadProjectWorkspace } from '../../../lib/scoped';
+import type { Metadata } from 'next';
+import { pageTitle, publicMetadata } from '../../../lib/page-title';
+
+export async function generateMetadata({ params }: { params: Promise<{ projectSlug: string }> }): Promise<Metadata> {
+  const { projectSlug } = await params;
+  const { title } = await publicMetadata(async (app) => ({ title: pageTitle((await app.getPublicProject(projectSlug, null)).name) }));
+  const site = typeof title === 'string' ? title : pageTitle();
+  return { title: { default: site, template: `%s · ${site}` } };
+}
 
 /**
  * Chrome for everything under /p/[slug]: the top bar, the project bar with its

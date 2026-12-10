@@ -7,6 +7,9 @@ import { getApp } from '../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../lib/not-found';
 import { storyContent } from '../../../../lib/project-story-form';
 import { updateStoryAction } from './actions';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Edit project story' };
 
 export default async function ProjectStoryPage({
   params,

@@ -10,6 +10,9 @@ import { loadOrNotFound } from '../../../../lib/not-found';
 import { fromPublicProfile, publicProfilePath } from '../../../../lib/profile-form';
 import { getPublicProfile } from '../../../../lib/scoped';
 import { readProfileAction, saveProfileAction } from './actions';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Profile settings · Tanduna' };
 
 export default async function ProfileSettingsPage({
   searchParams,

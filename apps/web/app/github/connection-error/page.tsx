@@ -3,6 +3,9 @@ import { AuthShell } from '../../../components/tanduna/AuthShell';
 import { ProjectCreationReturn } from '../../../components/tanduna/ProjectCreationReturn';
 import { currentActor } from '../../../lib/actor';
 import { parseCallbackAttempt } from '../../../lib/project-creation-return';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'GitHub connection · Tanduna' };
 
 function GenericConnectionError() {
   return <AuthShell title="GitHub connection was not completed" lede="Linking your account: open Profile settings and try again. A GitHub account links to one Tanduna account only. Connecting a repository: return to your project and choose Find my repositories. If your Tanduna session ended, sign in first.">

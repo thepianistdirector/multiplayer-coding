@@ -16,6 +16,16 @@ import {
   type RoadmapListedPlanCursor,
   type RoadmapQuery,
 } from '../../../../lib/published-task-plan-page';
+import type { Metadata } from 'next';
+import { pageTitle, publicMetadata } from '../../../../lib/page-title';
+
+export async function generateMetadata({ params }: { params: Promise<{ projectSlug: string }> }): Promise<Metadata> {
+  const { projectSlug } = await params;
+  return publicMetadata(async (app) => {
+    const project = await app.getPublicProject(projectSlug, null);
+    return { title: pageTitle(`${project.name} roadmap`), description: project.tagline || undefined };
+  });
+}
 
 /** Full task records per plan on one page of the technical plan list. */
 const TASK_PAGE_SIZE = 50;

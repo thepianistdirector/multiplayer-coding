@@ -6,6 +6,9 @@ import { Tag } from '../../../components/tanduna/Tag';
 import { currentActor } from '../../../lib/actor';
 import { getApp } from '../../../lib/app-instance';
 import { waitedFor } from '../../../lib/review-queue';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Review · Tanduna' };
 
 /** Pull requests that passed the Gauntlet in the viewer's projects, longest wait first. */
 export default async function ReviewPage() {

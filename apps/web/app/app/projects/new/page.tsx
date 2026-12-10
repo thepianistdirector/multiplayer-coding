@@ -11,6 +11,9 @@ import { loadOrNotFound } from '../../../../lib/not-found';
 import { runProjectCreateAction } from '../../../../lib/project-create-action';
 import { projectDraftKey, type ProjectFormState } from '../../../../lib/project-create-form';
 import { classifyCallbackQuery } from '../../../../lib/project-creation-return';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'New project · Tanduna' };
 
 async function createProjectAction(_previous: ProjectFormState, formData: FormData): Promise<ProjectFormState> {
   'use server';

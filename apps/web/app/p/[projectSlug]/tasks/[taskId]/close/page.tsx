@@ -8,6 +8,9 @@ import { getApp } from '../../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../../lib/not-found';
 import { closeExpectedFields, questCanBeClosed } from '../../../../../../lib/task-close-form';
 import { closeQuestAction } from './actions';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'Close quest' };
 
 /** Takes an open quest off the board when no newer plan replaces it. */
 export default async function CloseQuestPage({ params }: { params: Promise<{ projectSlug: string; taskId: string }> }) {

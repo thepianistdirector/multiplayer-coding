@@ -8,6 +8,9 @@ import { getApp } from '../../../../../lib/app-instance';
 import { questFromIssue, questStart, type QuestStart } from '../../../../../lib/issue-quest';
 import { loadOrNotFound } from '../../../../../lib/not-found';
 import { createQuestAction } from './actions';
+import type { Metadata } from 'next';
+
+export const metadata: Metadata = { title: 'New quest' };
 
 export default async function NewTask({ params, searchParams }: {
   params: Promise<{ projectSlug: string }>;
