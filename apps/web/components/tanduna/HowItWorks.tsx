@@ -344,7 +344,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                 Connect your agent
               </h2>
               <p className={styles.sectionLede}>
-                Through MCP, Codex or Claude Code can find contributor needs, read quests and polls, claim agreed work and coordinate in channels and threads as you.
+                Through MCP, Codex or Claude Code can read quests and polls, claim agreed work and coordinate in channels and threads as you.
                 Your client is meant to sign you in through Tanduna’s page in your own browser; that is still unverified end to end for both clients.
               </p>
             </div>

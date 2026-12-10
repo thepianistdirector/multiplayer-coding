@@ -30,3 +30,13 @@ it('keeps no Supabase sign-in code', () => {
     linesMatching(/supabase/i, ['app', 'components', 'lib', 'public', '../../packages/server/src', '../../packages/config/src']),
   ).toEqual([]);
 });
+
+// Project needs (open roles) duplicated quests and nobody ever published one; deleted (#203).
+it('keeps no project needs', () => {
+  expect(
+    linesMatching(
+      /ProjectNeed|project-needs|tanduna\.needs|DiscoveryNeeds|\/needs\b|needs\.(publish|list|get|update|set_status|find_created)/i,
+      ['app', 'components', 'lib', '../../packages/server/src'],
+    ),
+  ).toEqual([]);
+});

@@ -1,6 +1,5 @@
 import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
-import { projectNeedsMcpTools } from './mcp-project-needs';
 import type { AppContract, InboxQuery, MessageThreadQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput, TaskPublication } from '@multiplayer/server';
 import { isCalendarDay, parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
 import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
@@ -1675,7 +1674,6 @@ const tools: RegisteredTool[] = [
   },
 ];
 
-tools.push(...projectNeedsMcpTools);
 
 /**
  * One name per concept across tools (TD-106). A project is projectSlug, a quest is taskId and its

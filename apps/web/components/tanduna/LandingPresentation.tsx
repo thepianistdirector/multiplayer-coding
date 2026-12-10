@@ -213,7 +213,7 @@ export function LandingPresentation({
             </div>
             <div className={styles.agentCard}>
               <h3 className={styles.h3}>Run a quest locally</h3>
-              <p className={styles.cardText}>Connect Codex or Claude Code to find contributor needs and read quest briefs.</p>
+              <p className={styles.cardText}>Connect Codex or Claude Code to find open quests and read their briefs.</p>
               <pre className={styles.miniTerm} aria-label="Example command">
                 <code>$ codex &quot;Read task-brief.md and start.&quot;</code>
               </pre>

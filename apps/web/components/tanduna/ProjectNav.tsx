@@ -49,7 +49,6 @@ export function projectGroups(slug: string): NavGroup[] {
     {
       label: PROJECT_GROUP_LABEL,
       items: [
-        { label: 'Needs', href: `/p/${slug}/needs`, exact: false, icon: 'sparkle', also: [] },
         { label: 'Members', href: `/p/${slug}/members`, exact: false, icon: 'users', also: [] },
       ],
     },

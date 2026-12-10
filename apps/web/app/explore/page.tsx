@@ -1,5 +1,3 @@
-import { loadNeedSummaries } from '../../lib/project-needs-form';
-import { isFrameworkControlError } from '../../lib/conversation-form';
 import { loadDiscoveryProgress, loadPublicDiscoveryCards } from '../../lib/project-progress';
 import type { AppContract, Project, ScopedProposalView } from '@multiplayer/server';
 import { DiscoveryCampaigns, type DiscoveryFeaturedProject } from '../../components/tanduna/DiscoveryCampaigns';
@@ -54,10 +52,6 @@ export default async function ExplorePage({
   const q = firstParam(params.q).trim();
   const kind = firstParam(params.kind);
   const category = firstParam(params.category);
-  const needs = firstParam(params.needs) === '1' ? '1' : '';
-  const needKind = firstParam(params.needKind);
-  const skill = firstParam(params.skill);
-  const needsActive = Boolean(needs || needKind || skill);
   const user = await currentActor();
   const app = await getApp();
   const viewerId = user?.id ?? null;
@@ -73,12 +67,8 @@ export default async function ExplorePage({
   // a token campaign yet. Everything else the viewer may see (unlisted, private)
   // stays in the secondary section.
   const candidates = results.filter(isPublicProject);
-  let needsError = false;
-  let needsByProject: Awaited<ReturnType<typeof loadNeedSummaries>> = {};
-  try { needsByProject = await loadNeedSummaries(app, candidates.map((project) => project.id), { needKind, skill }); }
-  catch (error) { if (isFrameworkControlError(error)) throw error; needsError = true; }
-  const publicProjects = needsActive ? (needsError ? [] : candidates.filter((project) => (needsByProject[project.id]?.openNeedCount ?? 0) > 0)) : candidates;
-  const otherProjects = needsActive ? [] : results.filter((project) => !isPublicProject(project));
+  const publicProjects = candidates;
+  const otherProjects = results.filter((project) => !isPublicProject(project));
   // Public cards come from one batched read; only non-public results need per-viewer reads.
   const [featured, cards, otherProgress] = await Promise.all([
     loadFeaturedProject(app, publicProjects, viewerId),
@@ -99,9 +89,7 @@ export default async function ExplorePage({
         progressByProject={progressByProject}
         kinds={kinds}
         categories={categories}
-        filters={{ q, kind, category, needs, needKind, skill }}
-        needsByProject={needsByProject}
-        needsError={needsError}
+        filters={{ q, kind, category }}
         viewer={Boolean(user)}
       />
     </SiteFrame>

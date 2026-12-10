@@ -164,12 +164,6 @@ export type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from
 
 export type { MessageMention } from './message-mentions.js';
 
-export { PROJECT_NEED_KINDS, PROJECT_NEED_STATUSES, projectNeedSkillKey } from './project-needs.js';
-export type { ProjectNeedKind, ProjectNeedStatus, ProjectNeedDestination, ProjectNeedContent, ProjectNeed, ProjectNeedView, PublicProjectNeedView, ProjectNeedsQuery, PublicProjectNeedsQuery, NeedPage, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput } from './project-needs.js';
-
-export type { PublicProjectNeedSummary, PublicProjectNeedSummariesQuery } from './project-needs.js';
-
-export { needId, needObject, needText, parseProjectNeedsQuery, parsePublishProjectNeed, parseUpdateProjectNeed, parseSetProjectNeedStatus } from './project-needs.js';
 export {
   gauntletCheckOutput,
   toGauntletPullView,

@@ -1,4 +1,4 @@
-import { MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_NEEDS_GUIDANCE, MCP_WRITE_RECOVERY, MCP_RECOVERY } from './mcp-guide-content';
+import { MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from './mcp-guide-content';
 import { AGENT_SETUP_BRIEF } from './agent-setup-brief';
 import { GUIDE_SECTIONS, GUIDE_GLOSSARY, PREPARED_PROJECTS, PREPARED_PROJECTS_LICENSE, CREATOR_PLAN_QUOTE, guideHref, type GuideSectionData } from '../components/tanduna/GuideContent';
 import { MCP_DEPRECATED_ARGUMENTS, TANDUNA_MCP_TOOLS } from './mcp-tools';
@@ -9,7 +9,7 @@ export const MCP_STATUS = `Connect Codex or Claude Code by adding the Tanduna MC
 export const MCP_ARGUMENT_NAMES: readonly { name: string; meaning: string }[] = [
   { name: 'projectSlug', meaning: 'the project, including the slug of a new project' },
   { name: 'taskId', meaning: 'a quest' },
-  { name: 'expectedRevision', meaning: 'the revision of the quest (or need) you last read' },
+  { name: 'expectedRevision', meaning: 'the revision of the quest you last read' },
   { name: 'expectedDraftRevision', meaning: 'the revision of the plan draft you last read' },
   { name: 'expectedModelRequirement', meaning: "a quest's permitted models exactly as you last read them" },
   { name: 'proposalId', meaning: 'a poll' },
@@ -41,7 +41,7 @@ const MCP_SETUP = [
 
 export const DOCS_QUICKSTART = [
   { title: 'Find your project', body: 'Explore public projects, read their plans and join one to participate.', href: '/explore', action: 'Explore projects' },
-  { title: 'Choose how to help', body: 'Find contributor needs, discuss a proposal, vote when its poll is open, or choose a quest with acceptance criteria.', href: '/guide/support-a-project', action: 'Contributor guide' },
+  { title: 'Choose how to help', body: 'Choose a quest with acceptance criteria, discuss a proposal, or vote when its poll is open.', href: '/guide/support-a-project', action: 'Contributor guide' },
   { title: 'Bring your agent', body: 'Connect Codex or Claude Code and sign in through your browser, or download a quest brief and work locally. Claim agreed work through MCP or the workspace.', href: '/guide/connect-through-mcp', action: 'Connect your agent' },
 ] as const;
 
@@ -126,7 +126,6 @@ export function docsFullMarkdown(): string {
     MCP_STATUS,
     'These definitions come from the same tool inventory as the endpoint. Read operations return saved product data. Write operations act as your signed-in account under existing product rules; a successful tool result does not imply code execution, GitHub review, release or payment.',
     MCP_TASK_DISCOVERY,
-    MCP_NEEDS_GUIDANCE,
     MCP_WRITE_RECOVERY,
     '### Argument names',
     mcpArgumentNamesMarkdown(),

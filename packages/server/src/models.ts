@@ -1,4 +1,3 @@
-import type { ProjectNeedRecord } from './project-needs.js';
 import type { SavedMessageReaction, SavedMessageReactionVersion } from './message-reactions.js';
 import { hydrateChannelHistory, type ProjectMessageCounter, type MessageArrivalPosition, type ProjectMemberReadBaseline, type SavedChannelReadState } from './channel-history-file-state.js';
 import type { ProjectProgressBaselineRecord } from './project-progress.js';
@@ -683,7 +682,6 @@ export interface ProfileLink { id: string; label: string; url: string }
 export interface UserProfileDetails { userId: string; skills: ProfileSkill[]; links: ProfileLink[] }
 
 export interface AppDatabase extends TaskPublicationStore {
-  projectNeeds: ProjectNeedRecord[];
   taskQuestions: TaskQuestion[];
   taskQuestionDecisions: TaskQuestionDecision[];
   profileDetails: UserProfileDetails[];
@@ -985,7 +983,6 @@ function hydrateNotification(notification: PersistedNotification): Notification 
 
 export function emptyDatabase(): AppDatabase {
   return {
-    projectNeeds: [],
     taskQuestions: [],
     taskQuestionDecisions: [],
     profileDetails: [],
@@ -1150,7 +1147,6 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     profileDetails: partial.profileDetails ?? [],
     sessions: (partial.sessions ?? base.sessions).map(hydrateSession),
     taskPublicationDrafts: partial.taskPublicationDrafts ?? [],
-    projectNeeds: structuredClone(partial.projectNeeds ?? []),
     taskPublications: (partial.taskPublications ?? []).map((publication) => ({ ...publication, reviewAttempt: publication.reviewAttempt ?? null })),
     taskPublicationEntries: partial.taskPublicationEntries ?? (partial.tasks ?? []).map((task) => ({
       taskId: task.id, projectId: task.projectId, state: 'LEGACY_UNREVIEWED' as const, publicationId: null,

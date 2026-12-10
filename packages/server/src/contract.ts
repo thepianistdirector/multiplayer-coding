@@ -1,5 +1,4 @@
 import type { MaintainerReviewBrief, SubmitMaintainerReviewInput } from './task-publication-maintainer-review.js';
-import type { ProjectNeedsQuery, PublicProjectNeedsQuery, PublishProjectNeedInput, UpdateProjectNeedInput, SetProjectNeedStatusInput, NeedPage, ProjectNeedView, PublicProjectNeedView } from './project-needs.js';
 import type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
 import type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
 import type { ScopedChannelMetadata, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
@@ -454,14 +453,6 @@ export interface AppContract {
     projectSlug: string,
     viewerId: string | null,
   ): Promise<ProjectOverviewView>;
-  getPublicProjectNeedSummaries(query: import('./project-needs.js').PublicProjectNeedSummariesQuery): Promise<import('./project-needs.js').PublicProjectNeedSummary[]>;
-  getProjectNeed(slug: string, id: string, viewerId: string | null): Promise<ProjectNeedView>;
-  findCreatedProjectNeed(actorId: string, slug: string, requestKey: string): Promise<ProjectNeedView | null>;
-  publishProjectNeed(actorId: string, slug: string, input: PublishProjectNeedInput): Promise<{ need: ProjectNeedView; created: boolean }>;
-  updateProjectNeed(actorId: string, slug: string, id: string, input: UpdateProjectNeedInput): Promise<ProjectNeedView>;
-  setProjectNeedStatus(actorId: string, slug: string, id: string, input: SetProjectNeedStatusInput): Promise<ProjectNeedView>;
-  listProjectNeeds(slug: string, viewerId: string | null, query?: ProjectNeedsQuery): Promise<NeedPage<ProjectNeedView>>;
-  listPublicProjectNeeds(query?: PublicProjectNeedsQuery): Promise<NeedPage<PublicProjectNeedView>>;
 
   updateProjectCampaignContent(actorId: string, projectSlug: string, input: UpdateProjectCampaignContentInput): Promise<ProjectCampaignContentView>;
   /** Replace a project's name and tagline (#158): project OWNER/ADMIN or owning-org admin; a changed snapshot is a CONFLICT. */

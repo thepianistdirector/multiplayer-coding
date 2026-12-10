@@ -59,8 +59,6 @@ function fixture(guard: ReadGuard = passThroughGuard) {
   const details = new Map<string, Deferred<ScopedProposalView>>();
   const detailOrder: string[] = [];
   const app = {
-    listPublicProjectNeeds: vi.fn(async () => ({ items: [], nextCursor: null })),
-    listProjectNeeds: vi.fn(async () => ({ items: [], nextCursor: null })),
     loadProjectWorkspace: vi.fn(() => workspace.promise),
     listProjectProposals: vi.fn(() => proposals.promise),
     getProjectCampaignContent: vi.fn(() => content.promise),
@@ -168,7 +166,6 @@ describe('project presentation reads', () => {
       repository: REPOSITORY,
       images: IMAGES,
       projectProgress: PROGRESS,
-      needs: { items: [], nextCursor: null },
       capacityProposal: detail('p1', false),
       following: true,
     });
@@ -281,7 +278,7 @@ describe('project presentation reads', () => {
       await settle();
       f.details.get('p1')!.resolve(detail('p1', false));
       await result;
-      expect(guarded).toHaveLength(9);
+      expect(guarded).toHaveLength(8);
     });
 
     it('propagates what the guard throws for a failed independent read', async () => {
