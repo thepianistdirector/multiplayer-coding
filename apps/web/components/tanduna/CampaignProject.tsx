@@ -9,7 +9,6 @@ import type {
 } from '@multiplayer/server';
 import { Avatar } from './Avatar';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
-import { Icon } from './Icon';
 import { InlineMarkdown, PlainMarkdown, markdownBodyText } from './PlainMarkdown';
 import { PlanMeter } from './PlanMeter';
 import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
@@ -105,14 +104,9 @@ export function CampaignProject({
   joinHint: string | null;
 }) {
   const isPublic = isPublicProject(project);
-  // "Unfinished" is every task not DONE or CANCELLED. It includes BACKLOG, which is a
-  // plan the maintainers have not marked ready. Unpublished drafts and submissions
-  // are not offered as ready work, regardless of their underlying work status.
+  // "Open" is every quest not DONE or CANCELLED; each row says its own state.
   const openTasks = tasks.filter((task) => isOpenTask(task.status));
   const closedTasks = tasks.length - openTasks.length;
-  const readyTasks = openTasks.filter((task) => taskWorkStatus(task.status, task.publication) === 'READY');
-  const unpublishedTasks = openTasks.filter((task) => task.publication?.state === 'DRAFT' || task.publication?.state === 'SUBMITTED');
-  const backlogTasks = openTasks.filter((task) => taskWorkStatus(task.status, task.publication) === 'BACKLOG');
   const maintainers = members
     .filter((member) => isMaintainerRole(member.role))
     .sort((a, b) => roleRank(a.role) - roleRank(b.role));
@@ -196,7 +190,7 @@ export function CampaignProject({
           )}
           <dl>
             <div>
-              <dt>Contributors</dt>
+              <dt>Members</dt>
               <dd>{members.length}</dd>
             </div>
           </dl>
@@ -231,38 +225,10 @@ export function CampaignProject({
             <section aria-labelledby="images-title">
               <div className={styles.sectionHeading}>
                 <div>
-                  <h2 id="images-title">Images</h2>
-                  <p>
-                    {plural(images.length - 1, 'more image')} saved by the maintainers, after the cover above. Each is
-                    described in its own words; a concept reference is marked as one.
-                  </p>
+                  <h2 id="images-title">More images</h2>
                 </div>
               </div>
               <ProjectMediaGallery images={images} projectName={project.name} omitCover />
-            </section>
-          ) : null}
-
-          {isPublic ? (
-            <section className={styles.help} aria-labelledby="help-title">
-              <div className={styles.sectionHeading}>
-                <div>
-                  <h2 id="help-title">How to help</h2>
-                </div>
-              </div>
-              <ul className={styles.paths}>
-                <li className={styles.path}>
-                  <h3>Take a quest</h3>
-                  <p>Pick a quest, hand its brief to your coding agent, open a pull request.</p>
-                  <Link href={tasksHref} className={styles.pathLink}>
-                    {readyTasks.length > 0
-                      ? `Browse ${plural(readyTasks.length, 'ready quest')}`
-                      : backlogTasks.length > 0
-                        ? `Read ${plural(backlogTasks.length, 'planned quest')}`
-                        : 'See the quest list'}
-                    <Icon name="arrow-right" size={14} />
-                  </Link>
-                </li>
-              </ul>
             </section>
           ) : null}
 
@@ -276,10 +242,7 @@ export function CampaignProject({
             <div className={styles.activityBlock}>
               <div className={styles.blockHead}>
                 <h3>Open quests</h3>
-                <span>
-                  {openTasks.length}
-                  {openTasks.length > 0 ? ` · ${readyTasks.length} ready · ${backlogTasks.length} in backlog${unpublishedTasks.length ? ` · ${unpublishedTasks.length} awaiting publication` : ''}` : ''}
-                </span>
+                <span>{openTasks.length}</span>
                 <Link href={tasksHref}>All quests</Link>
               </div>
               {openTasks.length > 0 ? (
@@ -292,9 +255,7 @@ export function CampaignProject({
                         <div>
                           <Link href={taskHref(task.id)}>{task.title}</Link>
                           <TaskPublicationStatus publication={task.publication ?? null} draftLabel={workStatus !== 'DRAFT'} />
-                          <p>
-                            {plural(task.acceptanceCriteria.length, 'criterion', 'criteria')} · rev {task.revision}
-                          </p>
+                          <p>{plural(task.acceptanceCriteria.length, 'criterion', 'criteria')}</p>
                         </div>
                         <StatusTag kind="task" status={workStatus} />
                       </li>
@@ -379,7 +340,7 @@ export function CampaignProject({
               <p>No maintainers are listed.</p>
             )}
             {members.length > maintainers.length ? (
-              <p className={styles.morePeople}>{plural(members.length - maintainers.length, 'more member')} in the workspace.</p>
+              <p className={styles.morePeople}>{plural(members.length - maintainers.length, 'more member')}.</p>
             ) : null}
           </section>
 
