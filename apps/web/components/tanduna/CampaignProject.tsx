@@ -217,10 +217,6 @@ export function CampaignProject({
               <dt>Contributors</dt>
               <dd>{members.length}</dd>
             </div>
-            <div>
-              <dt>Open decisions</dt>
-              <dd>{openProposals.length}</dd>
-            </div>
           </dl>
         </aside>
       </header>

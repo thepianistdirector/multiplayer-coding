@@ -245,6 +245,8 @@ const taskFieldsSchema = objectSchema(
 );
 
 // 3 MiB of image bytes, base64-encoded (4 characters per 3 bytes), the same per-image limit as the web upload.
+const revisionSchema: JsonObject = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER };
+
 const PROJECT_IMAGE_BASE64_LIMIT = Math.ceil((3 * 1024 * 1024) / 3) * 4;
 
 const tools: RegisteredTool[] = [
