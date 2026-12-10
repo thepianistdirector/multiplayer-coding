@@ -1,6 +1,7 @@
 import {
   DomainError,
   isActiveBuilderRole,
+  normalizeUsername,
   type ProjectRole,
 } from '@multiplayer/domain';
 import { JOIN_LINK_TTL_MS, REAUTH_WINDOW_MS } from '../auth/constants.js';
@@ -14,10 +15,12 @@ import {
   asEpochOrNull,
   findProjectMember,
   loadProjectById,
+  loadProjectBySlug,
   loadUser,
   lookupSessionUser,
   mapProjectMember,
   requireCapPg,
+  requireViewPg,
   setActor,
 } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
@@ -92,6 +95,38 @@ async function withSessionActor<T>(
     const actor = await requireSessionUser(tx, sessionToken);
     await setActor(tx, actor.id);
     return fn(tx, actor);
+  });
+}
+
+/** The owner adds a maintainer by username, or takes the role back. The database enforces the same rule. */
+export async function setCoMaintainer(
+  ctx: PgContext,
+  actorId: string,
+  projectSlug: string,
+  username: string,
+  maintainer: boolean,
+): Promise<void> {
+  await withActor(ctx.pool, actorId, async (tx) => {
+    const project = await loadProjectBySlug(tx, projectSlug);
+    await requireViewPg(tx, actorId, project);
+    // Checked before the username is looked up, so nobody else learns anything from the answer.
+    if (project.ownerUserId !== actorId) {
+      throw new DomainError('FORBIDDEN', 'Only the project owner can change maintainers');
+    }
+    if (project.archivedAt != null || project.status === 'ARCHIVED') {
+      throw new DomainError('INVALID_STATE', 'Archived projects cannot be changed');
+    }
+    const found = await tx.query<{ id: string }>('SELECT id FROM lookup_public_profile($1)', [
+      normalizeUsername(username.trim().replace(/^@/, '')),
+    ]);
+    const userId = found.rows[0]?.id;
+    if (!userId) throw new DomainError('NOT_FOUND', 'No Tanduna account has that username');
+    if (userId === project.ownerUserId) {
+      throw new DomainError('INVALID_STATE', 'The owner’s role cannot be changed');
+    }
+    await tx.query('SELECT set_project_co_maintainer($1, $2, $3, $4, $5)', [
+      project.id, userId, actorId, maintainer, now(),
+    ]);
   });
 }
 
