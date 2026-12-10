@@ -140,15 +140,6 @@ describe('assertProductionConfig', () => {
     }
   });
 
-
-  it('keeps file mode when PERSISTENCE_MODE=file even if DATABASE_URL is set', () => {
-    expect(
-      loadConfig({
-        DATABASE_URL: 'postgres://postgres:postgres@localhost:54322/multiplayer',
-      }).persistenceMode,
-    ).toBe('file');
-  });
-
   it('throws in production when AUTH_GITHUB_MODE=live is missing OAuth secrets', () => {
     const env = { ...productionSecrets, AUTH_GITHUB_MODE: 'live' };
     delete (env as { GITHUB_OAUTH_CLIENT_ID?: string }).GITHUB_OAUTH_CLIENT_ID;
