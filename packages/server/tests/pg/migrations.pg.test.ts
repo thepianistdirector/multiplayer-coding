@@ -28,7 +28,7 @@ describe.skipIf(!PG_ENABLED)('migrations', () => {
     await migrate(h.owner);
     expect(
       (await h.owner.query('SELECT count(*)::int AS count FROM _migrations')).rows[0].count,
-    ).toBe(77);
+    ).toBe(78);
   });
 
   // Project needs were removed from the product (#203). The table stays until a migration drops it.

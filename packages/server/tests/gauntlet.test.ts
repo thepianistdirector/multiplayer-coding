@@ -101,6 +101,45 @@ describe('Gauntlet v0 across storage backends', () => {
     await ownerTestPool()!.query('UPDATE repositories SET provider_repository_id = $1', [REPO]);
   });
 
+  /** Runs the claim sweep as it would two days and an hour from now. */
+  async function sweepInTwoDays() {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 49 * 3_600_000 });
+    try {
+      return await app.releaseExpiredClaims();
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  async function push(facts: Facts, action = 'opened') {
+    gate.putPullRequest(facts);
+    await deliver('pull_request', pullEvent(facts, action));
+  }
+
+  it('holds an old claim while its holder’s pull request is open, and frees it once that closes', async () => {
+    await push(pull());
+    expect(await sweepInTwoDays()).toBe(0);
+
+    await push(pull({ state: 'closed' }), 'closed');
+    expect(await sweepInTwoDays()).toBe(1);
+  });
+
+  it('keeps the claim on work merged without a green check, so the quest is not offered again', async () => {
+    const red = pull({ checks: [{ name: 'test', status: 'completed', conclusion: 'failure' }] });
+    await push(red);
+
+    await push({ ...red, state: 'merged', mergedAt: Date.now() }, 'closed');
+
+    expect(await sweepInTwoDays()).toBe(0);
+  });
+
+  it('does not let someone else’s pull request hold the claim', async () => {
+    await linkIdentity('other', '900');
+    await push(pull({ author: { providerUserId: '900', login: 'other-gh' } }));
+
+    expect(await sweepInTwoDays()).toBe(1);
+  });
+
   it('passes a linked, claimed, fenced pull request and publishes one success check run', async () => {
     const facts = pull();
     gate.putPullRequest(facts);
@@ -507,14 +546,20 @@ describe('Gauntlet v0 across storage backends', () => {
       return task.id;
     };
     await linkIdentity('other', '900');
+    // One person holds at most three claims in a project, so a second contributor takes half of these.
+    await app.releaseTaskClaim('member', taskId);
+    await app.createSeedUser({ id: 'second', email: 'second@local.test', username: 'second', displayName: 'Second', password: 'password123' });
+    await app.joinCommunity('second', projectId);
+    await linkIdentity('second', '800');
+    const second = { providerUserId: '800', login: 'second-gh' };
     const quests = {
       pass: await make('member'),
       claim: await make('other'),
       fence: await make('member'),
       size: await make('member'),
-      ci: await make('member'),
-      other: await make('member'),
-      fork: await make('member'),
+      ci: await make('second'),
+      other: await make('second'),
+      fork: await make('second'),
     };
     await app.setQuestGauntletSettings('owner', SLUG, quests.size, { sizeClass: 'S', maxChangedLines: 5, budgetReason: null });
     const parser = (additions: number, deletions = 0) => [{ path: 'src/parser.ts', previousPath: null, additions, deletions }];
@@ -524,10 +569,10 @@ describe('Gauntlet v0 across storage backends', () => {
       { number: 3, facts: { headRef: `quest/${quests.claim}`, files: parser(1) }, status: 'BOUNCED', failed: ['claim'] },
       { number: 4, facts: { headRef: `quest/${quests.fence}`, files: [{ path: 'docs/notes.md', previousPath: null, additions: 1, deletions: 0 }] }, status: 'BOUNCED', failed: ['fence'] },
       { number: 5, facts: { headRef: `quest/${quests.size}`, files: parser(10) }, status: 'PASSED', failed: [] },
-      { number: 6, facts: { headRef: `quest/${quests.ci}`, files: parser(1), checks: failing }, status: 'BOUNCED', failed: ['ci'] },
-      { number: 7, facts: { headRef: `quest/${quests.other}`, body: `Quest: https://tanduna.test/projects/${SLUG}/tasks/${quests.pass}`, files: parser(1) }, status: 'BOUNCED', failed: ['link'] },
+      { number: 6, facts: { headRef: `quest/${quests.ci}`, author: second, files: parser(1), checks: failing }, status: 'BOUNCED', failed: ['ci'] },
+      { number: 7, facts: { headRef: `quest/${quests.other}`, author: second, body: `Quest: https://tanduna.test/projects/${SLUG}/tasks/${quests.pass}`, files: parser(1) }, status: 'BOUNCED', failed: ['link'] },
       { number: 8, facts: { headRef: 'feature/no-quest', files: parser(1) }, status: null, failed: [] },
-      { number: 9, facts: { headRef: `quest/${quests.fork}`, headSha: HEAD_B, files: parser(1) }, status: 'PASSED', failed: [] },
+      { number: 9, facts: { headRef: `quest/${quests.fork}`, author: second, headSha: HEAD_B, files: parser(1) }, status: 'PASSED', failed: [] },
     ];
     for (const row of table) {
       const facts = pull({ number: row.number, ...row.facts });
@@ -546,7 +591,7 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(gate.published.find((run) => run.summary.includes('Size: warning'))!.summary).toContain('10 changed lines; the budget is 5');
 
     // PR #6: the fix is pushed (same quest, CI green) and the same pull request passes on its new head.
-    const fixed = pull({ number: 6, headRef: `quest/${quests.ci}`, headSha: 'c'.repeat(40), files: [] });
+    const fixed = pull({ number: 6, headRef: `quest/${quests.ci}`, author: second, headSha: 'c'.repeat(40), files: [] });
     gate.putPullRequest(fixed);
     expect((await deliver('pull_request', pullEvent(fixed, 'synchronize'))).gauntlet).toEqual([{ pullNumber: 6, status: 'PASSED', publishState: 'PUBLISHED' }]);
 

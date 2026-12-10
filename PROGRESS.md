@@ -30,7 +30,7 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
   - [ ] Remove polls and plan review
   - [ ] Waves, order and dependencies move onto the quest
 - [ ] B2 Organization repositories and co-maintainers
-- [ ] B3 Claims that end
+- [x] B3 Claims that end (migration 0078; apply it before deploying)
 - [ ] B4 Review queue and notifications
 - [ ] B5 A Gauntlet that matches its promise
 - [ ] B6 Agent handoff and MCP

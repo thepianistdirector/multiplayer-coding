@@ -53,9 +53,10 @@ describe.skipIf(!PG_ENABLED)('ordinary named-wave populated upgrade', () => {
       await migrate(owner); await migrate(owner);
       expect((await owner.query('SELECT * FROM task_publication_drafts')).rows).toEqual([]);
       expect(beforeTasks.every(row => !Object.hasOwn(row, 'supersession') &&
-        !Object.hasOwn(row, 'planning_requirements') && !Object.hasOwn(row, 'planning_source_evidence'))).toBe(true);
+        !Object.hasOwn(row, 'planning_requirements') && !Object.hasOwn(row, 'planning_source_evidence') &&
+        !Object.hasOwn(row, 'completion'))).toBe(true);
       expect((await owner.query('SELECT * FROM tasks ORDER BY id')).rows).toEqual(beforeTasks.map(row => ({
-        ...row, supersession: null, planning_requirements: null, planning_source_evidence: null,
+        ...row, supersession: null, planning_requirements: null, planning_source_evidence: null, completion: null,
       })));
       expect(beforePublications.every(row => !Object.hasOwn(row, 'withdrawn'))).toBe(true);
       expect((await owner.query('SELECT * FROM task_publications ORDER BY id')).rows).toEqual(beforePublications.map(row => ({ ...row, withdrawn: null })));

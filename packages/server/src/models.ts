@@ -226,6 +226,8 @@ export interface Task {
   fields: TaskRevisionFields;
   claim: TaskClaim | null;
   modelRequirement: TaskModelRequirement | null;
+  /** Set when a maintainer marked the quest done with the pull request that merged it. */
+  completion?: { pullNumber: number; markedBy: string; markedAt: number } | null;
   createdAt: number;
 }
 

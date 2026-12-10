@@ -154,7 +154,9 @@ describe('task claims and model requirements', () => {
     expect(released.status).toBe(status);
     expect(released.claim).toBeNull();
     expect(await savedTask()).toEqual(released);
-    await expect(app.claimTask('usr_alice', task.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // Claiming a public quest joins the project again; where joining is not open, there is no way back in.
+    await makePrivate();
+    await expect(app.claimTask('usr_alice', task.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('allows exactly one winner when different members claim concurrently', async () => {
@@ -267,6 +269,12 @@ describe('task claims and model requirements', () => {
       .rejects.toMatchObject({ code: '42501' });
     await expect(actorSql('usr_bob', 'UPDATE tasks SET model_requirement = $2::jsonb WHERE id = $1', [task.id, JSON.stringify(requirement)]))
       .rejects.toMatchObject({ code: '42501' });
+    // The record of who marked a quest done is written by mark_quest_done_guarded only.
+    const completion = JSON.stringify({ pullNumber: 1, markedBy: 'usr_bob', markedAt: Date.now() });
+    for (const userId of ['usr_bob', 'usr_owner']) {
+      await expect(actorSql(userId, 'UPDATE tasks SET completion = $2::jsonb WHERE id = $1', [task.id, completion]))
+        .rejects.toMatchObject({ code: '42501' });
+    }
     await expect(actorSql('usr_bob', 'SELECT * FROM claim_task_guarded($1, NULL)', [task.id]))
       .rejects.toMatchObject({ code: '22023' });
     await expect(actorSql('usr_bob', 'SELECT release_task_claim_guarded($1)', [task.id]))
@@ -346,10 +354,11 @@ describe('task claims and model requirements', () => {
     expect((await savedTask()).status).toBe('IN_PROGRESS');
   });
 
-  it('rejects a non-member and a member whose role cannot post in channels', async () => {
-    await expect(app.claimTask('usr_outsider', task.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  it('rejects a member whose role cannot post, and an outsider where joining is not open', async () => {
     await setRole('usr_alice', 'OBSERVER');
     await expect(app.claimTask('usr_alice', task.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await makePrivate();
+    await expect(app.claimTask('usr_outsider', task.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect((await savedTask()).claim).toBeNull();
   });
 

@@ -60,7 +60,8 @@ export function TaskClaimForm({
     <form
       key={state.responseNumber}
       action={formAction}
-      className={release ? 'grid min-w-0 gap-2' : 'td-box grid gap-2'}
+      // The release button keeps its own width; an error message beside the claim wraps within half of it.
+      className={release ? 'grid max-w-[50%] shrink-0 gap-2' : 'td-box grid gap-2'}
     >
       <input type="hidden" name="slug" value={slug} />
       <input type="hidden" name="taskId" value={taskId} />
@@ -82,7 +83,7 @@ export function TaskClaimForm({
         <>
           <p className="td-box-title">Nobody yet</p>
           <p className="td-box-text">
-            Claim it so nobody doubles up.
+            Claim it so nobody doubles up. It’s yours for 48 hours, or as long as your pull request is open.
           </p>
           <input
             className="td-input"

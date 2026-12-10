@@ -14,5 +14,6 @@ export * from './treasury.js';
 export * from './reserved-usernames.js';
 export * from './governance.js';
 export * from './gauntlet.js';
+export * from './claims.js';
 
 export { getProjectPricingPhase, type ProjectPricingPhase } from './project-pricing-phase.js';

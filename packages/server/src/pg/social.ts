@@ -224,7 +224,7 @@ export async function externalUnsponsoredBuilderCount(
   return withActor(ctx.pool, userId, (tx) => externalUnsponsoredBuilderCountPg(tx, userId));
 }
 
-async function joinCommunityTx(
+export async function joinCommunityTx(
   tx: PoolClient,
   userId: string,
   projectId: string,

@@ -1006,7 +1006,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.claim',
       title: 'Claim a task',
-      description: 'Claim an available published or legacy-unreviewed task as the signed-in member, with an optional coordination note. A quest opens once every prerequisite in its plan is done or cancelled. This records who is working; it does not execute work or prove a model was used. The result says whether the claimant has a linked GitHub account, which the Gauntlet requires on the pull request.',
+      description: 'Claim an open quest as the signed-in person, with an optional coordination note. Claiming a public quest joins the project. A claim lasts 48 hours, longer while its pull request is open, and one person holds at most three per project. A quest opens once every prerequisite in its plan is done or cancelled. This records who is working; it does not execute work or prove a model was used. The result says whether the claimant has a linked GitHub account, which the Gauntlet requires on the pull request.',
       inputSchema: objectSchema(
         { taskId: stringSchema('Task ID returned by a task read.', 300), note: nullableStringSchema('Optional coordination note, or null.', 280) },
         ['taskId'],

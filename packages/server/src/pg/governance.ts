@@ -2,7 +2,7 @@ import { requireNotSuperseded } from '../task-supersession.js';
 import { approvedOptionForDecision, decidedStatus } from '../proposal-decision.js';
 import * as taskPublications from './task-publications.js';
 import { getProjectRepositoryConnection } from './source-control.js';
-import { capabilitiesForProjectRole, DomainError, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, normalizePollPolicy, normalizeProposalAnalysisUpdate, normalizeProposalPoll, snapshotPollVoters, transitionProposal, PLEDGE_STATUSES, PROPOSAL_STATUSES, TASK_STATUSES, type PledgeStatus, type PollAdvisoryInput, type PollMode, type PollVoterSnapshot, type PollWeightPolicyInput, type ProposalAnalysisUpdateInput, type ProposalPollInput, type ProposalStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
+import { capabilitiesForProjectRole, CLAIM_LASTS_MS, DomainError, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, normalizePollPolicy, normalizeProposalAnalysisUpdate, normalizeProposalPoll, snapshotPollVoters, transitionProposal, PLEDGE_STATUSES, PROPOSAL_STATUSES, TASK_STATUSES, type PledgeStatus, type PollAdvisoryInput, type PollMode, type PollVoterSnapshot, type PollWeightPolicyInput, type ProposalAnalysisUpdateInput, type ProposalPollInput, type ProposalStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
 import { createId, now } from '../ids.js';
 import { capturePollAnalytics } from '../analytics.js';
 import type { NewQuestOptions, Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
@@ -12,9 +12,10 @@ import { toProposalSummary, toTaskSummary } from '../query-types.js';
 import { asEpoch, asEpochOrNull, assertChildVisibleByGuc, findProjectMember, loadPublicProfiles, loadProjectById, loadVisibleProjectBySlug, mapProjectMember, projectOrgCapabilitiesPg, requireCapPg } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
 import { createTaskWorkBrief, type TaskWorkBrief } from '../task-work-brief.js';
-import { withActor } from './client.js';
+import { withActor, withService } from './client.js';
 import { questGauntletSettingsFor, saveQuestGauntletSettings } from './gauntlet-settings.js';
 import { requireGauntletSettings } from '../gauntlet.js';
+import { joinCommunityTx } from './social.js';
 
 function asText(value: unknown, field: string): string {
   if (typeof value === 'string') return value;
@@ -156,6 +157,7 @@ export function mapTask(row: Record<string, unknown>): Task {
     planningSourceEvidence: (row.planning_source_evidence ?? null) as Exclude<Task['planningSourceEvidence'], undefined>,
     planningRequirements: (row.planning_requirements ?? null) as Exclude<Task['planningRequirements'], undefined>,
     supersession: (row.supersession ?? null) as Exclude<Task['supersession'], undefined>,
+    ...(row.completion ? { completion: row.completion as NonNullable<Task['completion']> } : {}),
     createdAt: asEpoch(row.created_at),
   };
 }
@@ -630,7 +632,12 @@ export async function claimTask(
 ): Promise<Task> {
   return withActor(ctx.pool, userId, async (tx) => {
     const initial = mapTask(await loadTaskRow(tx, taskId));
-    const member = await findProjectMember(tx, initial.projectId, userId);
+    let member = await findProjectMember(tx, initial.projectId, userId);
+    if (!member && (await loadProjectById(tx, initial.projectId)).visibility === 'PUBLIC') {
+      // Claiming a public quest joins the project. A refused claim rolls the join back with it.
+      await joinCommunityTx(tx, userId, initial.projectId);
+      member = await findProjectMember(tx, initial.projectId, userId);
+    }
     if (!member || !capabilitiesForProjectRole(member.role).has('channel.write')) {
       throw new DomainError('FORBIDDEN', 'Project membership with channel.write is required');
     }
@@ -638,7 +645,7 @@ export async function claimTask(
     await taskPublications.requireTaskPublicationVisible(tx, await loadProjectById(tx, task.projectId), task, userId);
     const publication = await tx.query<{ state: string }>('SELECT state FROM task_publication_entries WHERE task_id = $1', [task.id]);
     requireClaimablePublicationState(publication.rows[0]?.state);
-    if (task.status === 'CLAIMED' && task.claim?.userId === userId) return task;
+    if (task.status === 'CLAIMED' && task.claim?.userId === userId && now() - task.claim.claimedAt < CLAIM_LASTS_MS) return task;
     const open = await tx.query<{ id: string }>(
       `SELECT dep.id FROM task_publication_entries e
        JOIN task_publications p ON p.id = e.publication_id
@@ -649,7 +656,8 @@ export async function claimTask(
       [task.id],
     );
     requireClosedPrerequisites(open.rows.map((row) => row.id));
-    if (task.claim || (task.status !== 'BACKLOG' && task.status !== 'READY')) {
+    // A claim younger than 48 hours still holds. For an older one the database decides: its pull request keeps it.
+    if (task.claim ? now() - task.claim.claimedAt < CLAIM_LASTS_MS : task.status !== 'BACKLOG' && task.status !== 'READY') {
       throw new DomainError('INVALID_STATE', 'Task cannot be claimed in its current state');
     }
     try {
@@ -658,13 +666,47 @@ export async function claimTask(
       if (!row) throw new DomainError('NOT_FOUND', 'Task not found');
       return mapTask(row);
     } catch (error) {
+      if ((error as { code?: string }).code === '22023') {
+        throw new DomainError('INVALID_STATE', 'Task cannot be claimed in its current state');
+      }
       throwTaskClaimError(error);
+    }
+  });
+}
+
+/** The periodic sweep: ends claims older than 48 hours with no pull request from their holder. Returns how many. */
+export async function releaseExpiredClaims(ctx: PgContext): Promise<number> {
+  return withService(ctx.servicePool, null, async (tx) => {
+    const result = await tx.query<{ released: number }>('SELECT release_expired_claims($1) AS released', [now()]);
+    return result.rows[0]?.released ?? 0;
+  });
+}
+
+/** Closes a quest as done with the pull request that merged it. Asking again changes nothing. */
+export async function markQuestDone(ctx: PgContext, userId: string, taskId: string, pullNumber: number): Promise<Task> {
+  if (!Number.isSafeInteger(pullNumber) || pullNumber < 1 || pullNumber > 2_000_000_000) {
+    throw new DomainError('INVALID_INPUT', 'Give the number of the pull request that merged this quest');
+  }
+  return withActor(ctx.pool, userId, async (tx) => {
+    try {
+      const result = await tx.query('SELECT * FROM mark_quest_done_guarded($1, $2, $3)', [taskId, pullNumber, now()]);
+      const row = result.rows[0] as Record<string, unknown> | undefined;
+      if (!row) throw new DomainError('NOT_FOUND', 'Task not found');
+      return mapTask(row);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === '42501') throw new DomainError('FORBIDDEN', 'Only maintainers can mark a quest done');
+      if (code === '22023') throw new DomainError('INVALID_STATE', 'Only an open published quest can be marked done');
+      throw error;
     }
   });
 }
 
 function throwTaskClaimError(error: unknown): never {
   const code = (error as { code?: string }).code;
+  if (code === '54000') {
+    throw new DomainError('INVALID_STATE', 'You already hold three quests in this project. Finish or release one first.', { reason: 'claim-limit' });
+  }
   if (code === '22023') throw new DomainError('INVALID_STATE', 'Task cannot change its claim in the current state');
   if (code === '22001') throw new DomainError('INVALID_INPUT', 'Task note must contain at most 280 characters');
   if (code === '42501') throw new DomainError('FORBIDDEN', 'Project capability is required');

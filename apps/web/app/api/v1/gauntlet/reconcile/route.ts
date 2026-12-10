@@ -2,9 +2,9 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
 
 /**
- * Scheduled Gauntlet recovery. A scheduler calls this with `Authorization: Bearer
- * <GAUNTLET_RECONCILE_SECRET>` so a check whose publish failed (GitHub outage, crash)
- * is finished without waiting for the repository's next webhook delivery.
+ * The scheduled upkeep. A scheduler calls this with `Authorization: Bearer
+ * <GAUNTLET_RECONCILE_SECRET>`: it finishes a Gauntlet check whose publish failed (GitHub
+ * outage, crash) without waiting for the next webhook delivery, and ends expired claims.
  */
 const MIN_SECRET_LENGTH = 32;
 const RECONCILE_LIMIT = 25;
@@ -32,6 +32,7 @@ export async function POST(request: Request) {
   }
   const app = await getApp();
   const reconciled = await app.reconcileGauntlet(RECONCILE_LIMIT);
+  const releasedClaims = await app.releaseExpiredClaims();
   await saveApp(app);
-  return Response.json({ ok: true, reconciled });
+  return Response.json({ ok: true, reconciled, releasedClaims });
 }
