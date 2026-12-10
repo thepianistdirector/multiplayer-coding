@@ -422,7 +422,7 @@ export function gauntletFix(
       return `Fix the failing ${count === 1 ? 'check' : 'checks'} ${capped ? `(the first ${MAX_SHOWN_DETAILS} are listed below)` : 'listed below'} and push; the Gauntlet runs again on every push.`;
     case 'ci_needs_action':
       return 'A maintainer approves the run from the pull request page on GitHub, which GitHub asks for first-time contributors. If the check asks for something else, open it in the Checks tab. The Gauntlet runs again when the check finishes.';
-    case undefined:
+    default:
       return null;
   }
 }
