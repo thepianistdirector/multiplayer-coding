@@ -133,7 +133,9 @@ beforeEach(() => {
 
 test('the roadmap sits under the project’s tabs instead of a breadcrumb', async () => {
   state.app = backend({}, []);
-  const { html } = await render({});
+  const { tree } = await render({});
+  // The tabs are in the frame around the page, so the whole route is rendered here.
+  const html = renderToStaticMarkup(tree);
   assert.match(html, /aria-label="Project sections"/);
   assert.doesNotMatch(html, /aria-label="Breadcrumb"/);
 });
