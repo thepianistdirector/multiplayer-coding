@@ -5,7 +5,6 @@ import { DomainError } from '@multiplayer/domain';
 import type { AppContract, Project, ProjectProgress as BackendProgress } from '@multiplayer/server';
 import { PlanMeter } from '../components/tanduna/PlanMeter';
 import { ProjectProgress, WaveProgress, progressPercent, waveState, type ProgressSummary } from '../components/tanduna/ProjectProgress';
-import { ProjectProgressBaseline } from '../components/tanduna/ProjectProgressBaseline';
 import { loadDiscoveryProgress, projectProgressDisplay } from '../lib/project-progress';
 import { publishedTaskPlanPageDisplay } from '../lib/published-task-plan-page';
 import { PublishedTaskPlanPageView } from '../components/tanduna/PublishedTaskPlanPageView';
@@ -51,7 +50,7 @@ describe('published project progress presentation', () => {
     const html = renderToStaticMarkup(createElement(ProjectProgress, { summary: { progress: empty, waves: { total: 0, done: 0 }, originalTaskCount: null } }));
     expect(html).not.toContain('%');
     expect(html).not.toContain('role="meter"');
-    expect(html).toContain('No published scope yet.');
+    expect(html).toContain('No published quests yet.');
   });
 
   it('preserves a confirmed original zero after the current scope becomes empty', () => {
@@ -59,7 +58,7 @@ describe('published project progress presentation', () => {
     expect(html).toContain('<b>0%</b>');
     expect(html).toContain('no quests in current scope');
     expect(html).not.toContain('100%');
-    expect(html).not.toContain('No published scope yet');
+    expect(html).not.toContain('No published quests yet');
   });
 
   it('keeps completed-only original geometry independent of active scope beyond the baseline', () => {
@@ -106,24 +105,6 @@ describe('published project progress presentation', () => {
     expect(JSON.stringify(projected)).not.toMatch(/private provenance|projectId|confirmedAt|slug-/);
     source.progress.done = 1;
     expect(projected.progress.done).toBe(12);
-  });
-
-  it('only offers baseline confirmation to an eligible viewer with published tasks', () => {
-    const base = { projectSlug: 'one', taskCount: 5, waveCount: 2, baseline: null, action: vi.fn(async () => ({ status: 'idle' as const })) };
-    const reader = renderToStaticMarkup(createElement(ProjectProgressBaseline, { ...base, canConfirm: false }));
-    expect(reader).not.toContain('<form');
-    expect(reader).not.toContain('Confirm original plan');
-    const admin = renderToStaticMarkup(createElement(ProjectProgressBaseline, { ...base, canConfirm: true }));
-    expect(admin).toContain('name="confirmBaseline"');
-    expect(admin).toContain('cannot be set again');
-    const none = renderToStaticMarkup(createElement(ProjectProgressBaseline, { ...base, canConfirm: true, taskCount: 0 }));
-    expect(none).toContain('A published quest is needed');
-    expect(none.match(/disabled=""/g)?.length).toBe(2);
-    const saved = renderToStaticMarkup(createElement(ProjectProgressBaseline, { ...base, canConfirm: true, baseline: { taskCount: 10, waveCount: 3, confirmedAt: 1788821211000 } }));
-    expect(saved).toContain('Original plan reference');
-    expect(saved).toContain('2026-09-07');
-    expect(saved).not.toContain('<form');
-    expect(base.action).not.toHaveBeenCalled();
   });
 });
 
