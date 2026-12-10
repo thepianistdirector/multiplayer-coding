@@ -51,7 +51,7 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
           <li key={task.id} className="td-row">
             <StatusDot kind="task" status={workStatus} />
             <div className="td-row-main">
-              <Link href={`/p/${slug}/tasks/${task.id}`} className="td-row-title">
+              <Link href={`/projects/${slug}/quests/${task.id}`} className="td-row-title">
                 {task.title}
               </Link>
               <TaskPublicationStatus publication={task.publication ?? null} draftLabel={workStatus !== 'DRAFT'} />
@@ -85,7 +85,7 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
               <ModelChips requirement={task.modelRequirement} max={1} />
               <StatusTag kind="task" status={workStatus} />
               <a
-                href={`/p/${slug}/tasks/${task.id}/brief`}
+                href={`/projects/${slug}/quests/${task.id}/brief`}
                 className="td-row-link"
                 title="Download the saved brief (Markdown)"
                 aria-label={`Download the saved brief for ${task.title} (Markdown)`}

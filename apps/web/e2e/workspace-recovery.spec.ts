@@ -49,7 +49,7 @@ test('controlled drafts retain text entered before hydration and after the next 
   test.setTimeout(120_000);
   await signIn(page);
   await page.goto('/projects/neon-colony/quests');
-  const taskHref = await page.locator('main a[href*="/tasks/tsk_"]').first().getAttribute('href');
+  const taskHref = await page.locator('main a[href*="/quests/tsk_"]').first().getAttribute('href');
   expect(taskHref).toBeTruthy();
 
   const cases: {

@@ -42,10 +42,10 @@ it('marks the section you are on, on public and work pages alike', () => {
   for (const [path, tab] of [
     ['/projects/demo', 'Overview'],
     ['/projects/demo/roadmap', 'Roadmap'],
-    ['/projects/demo/tasks/tsk_1', 'Quests'],
+    ['/projects/demo/quests/tsk_1', 'Quests'],
     ['/projects/demo/quests', 'Quests'],
     ['/projects/demo/quests/new', 'Quests'],
-    ['/p/demo/tasks/tsk_1/edit', 'Quests'],
+    ['/projects/demo/quests/tsk_1/edit', 'Quests'],
     ['/p/demo/members', 'Members'],
     ['/projects/demo/settings', 'Settings'],
     ['/p/demo/story', 'Settings'],

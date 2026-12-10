@@ -1,11 +1,11 @@
 import Link from 'next/link';
-import { Empty } from '../../../../../../components/tanduna/Empty';
-import { Bar, ContentTitle } from '../../../../../../components/tanduna/LocationBar';
-import { TaskRequirementsForm } from '../../../../../../components/tanduna/TaskRequirementsForm';
-import { requireActor } from '../../../../../../lib/actor';
-import { getApp } from '../../../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../../../lib/not-found';
-import { initialRequirementsValues, modelsFitControls } from '../../../../../../lib/task-requirements-form';
+import { Empty } from '../../../../../../../components/tanduna/Empty';
+import { Bar, ContentTitle } from '../../../../../../../components/tanduna/LocationBar';
+import { TaskRequirementsForm } from '../../../../../../../components/tanduna/TaskRequirementsForm';
+import { requireActor } from '../../../../../../../lib/actor';
+import { getApp } from '../../../../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../../../../lib/not-found';
+import { initialRequirementsValues, modelsFitControls } from '../../../../../../../lib/task-requirements-form';
 import { saveRequirementsAction } from './actions';
 import type { Metadata } from 'next';
 
@@ -30,7 +30,7 @@ export default async function TaskRequirementsPage({
   const user = await requireActor();
   const app = await getApp();
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(projectSlug, taskId, user.id));
-  const taskPath = `/p/${project.slug}/tasks/${task.id}`;
+  const taskPath = `/projects/${project.slug}/quests/${task.id}`;
   const crumbs = [
     { label: project.name, href: `/projects/${project.slug}` },
     { label: 'Quests', href: `/projects/${project.slug}/quests` },

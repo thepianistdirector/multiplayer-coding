@@ -1,7 +1,7 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createQuestAction } from '../app/projects/[projectSlug]/quests/new/actions';
+import { createQuestAction } from '../app/projects/[projectSlug]/quests/(work)/new/actions';
 import { TaskCreateForm } from '../components/tanduna/TaskCreateForm';
 import { taskPublicationFrozen } from '../lib/task-publication-web';
 
@@ -46,14 +46,14 @@ describe('creating a quest', () => {
   it('creates, sizes and publishes it in one write', async () => {
     const data = form('publish');
     data.set('sizeClass', 'S');
-    await expect(createQuestAction({ status: 'idle' }, data)).rejects.toThrow('/projects/atlas/tasks/tsk_new?notice=published');
+    await expect(createQuestAction({ status: 'idle' }, data)).rejects.toThrow('/projects/atlas/quests/tsk_new?notice=published');
     expect(saved()).toEqual([{ sizeClass: 'S', publish: true }]);
     // The board is cached for 30 seconds; the maintainer must see their quest on it right away.
     expect(board.clearPublicReadCache).toHaveBeenCalled();
   });
 
   it('keeps it a draft, size M, when saved as a draft with no size picked', async () => {
-    await expect(createQuestAction({ status: 'idle' }, form('draft'))).rejects.toThrow('/projects/atlas/tasks/tsk_new');
+    await expect(createQuestAction({ status: 'idle' }, form('draft'))).rejects.toThrow('/projects/atlas/quests/tsk_new');
     expect(saved()).toEqual([{ sizeClass: 'M', publish: false }]);
     expect(board.clearPublicReadCache).not.toHaveBeenCalled();
   });

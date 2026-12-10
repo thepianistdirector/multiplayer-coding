@@ -147,7 +147,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
 /** One quest as a ticket. The title is the keyboard route; the brief is a secondary link. */
 export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
   const { project, task, sizeClass } = entry;
-  const href = `/projects/${project.slug}/tasks/${task.id}`;
+  const href = `/projects/${project.slug}/quests/${task.id}`;
   const wave = task.publication?.wave ?? null;
   const fence = task.allowedPaths.filter((path) => path !== '**');
   return (
@@ -175,7 +175,7 @@ export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
           <span className={styles.open}>Open</span>
         )}
         <a
-          href={`/p/${project.slug}/tasks/${task.id}/brief`}
+          href={`/projects/${project.slug}/quests/${task.id}/brief`}
           className={styles.brief}
           aria-label={`Download the brief for ${task.title} (Markdown)`}
         >

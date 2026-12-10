@@ -178,7 +178,7 @@ test('the route reads headers once and one bounded page per listed plan, with th
   const fold = html.indexOf('id="published-plans"');
   assert.ok(fold > 0, 'the technical plans follow the human roadmap');
   for (const link of anchors(html.slice(0, fold)))
-    assert.equal(link.prefetch, link.href.startsWith('/p/demo/tasks/') || link.href.includes('plans=1') ? 'false' : 'default', `${link.text} (${link.href}) human roadmap prefetch`);
+    assert.equal(link.prefetch, link.href.startsWith('/projects/demo/quests/') || link.href.includes('plans=1') ? 'false' : 'default', `${link.text} (${link.href}) human roadmap prefetch`);
   assert.ok(!html.slice(0, fold).includes('Frozen title 51'), 'a plan paged in the technical list adds no later quests to the human list');
   const links = anchors(html.slice(fold));
   const byText = (text: string) => links.filter((link) => link.text === text);
@@ -225,7 +225,7 @@ test('the route reads headers once and one bounded page per listed plan, with th
     if (speculative) assert.equal(link.prefetch, 'false', `${link.text} (${link.href}) must not prefetch`);
     else assert.equal(link.prefetch, 'default', `${link.text} (${link.href}) keeps its existing prefetch behaviour`);
   }
-  assert.ok(links.some((link) => link.href === '/projects/demo/tasks/small-1'), 'published brief links are present');
+  assert.ok(links.some((link) => link.href === '/projects/demo/quests/small-1'), 'published brief links are present');
 });
 
 test('a plan of at most one page gets no task navigation, and a reset header cursor is not repeated in links', async () => {

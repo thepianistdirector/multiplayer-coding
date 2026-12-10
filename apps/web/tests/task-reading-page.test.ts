@@ -146,7 +146,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
   afterAll(() => vi.unstubAllGlobals());
 
   it.each(roles)('published task keeps reading and claim behavior for %s', async (role) => {
-    const { default: Page } = await import('../app/projects/[projectSlug]/tasks/[taskId]/page');
+    const { default: Page } = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get(role) ?? null);
     const before = await storeSnapshot();
     const html = renderToStaticMarkup(
@@ -165,8 +165,8 @@ describe('task reading preserves facts while scoping editing guidance', () => {
       html.indexOf(fields.acceptanceCriteria[1]!),
     );
     for (const criterion of fields.acceptanceCriteria) expect(html).toContain(criterion);
-    expect(html).toContain(`/p/${data.project.slug}/tasks/${data.published.id}/brief`);
-    expect(html).not.toContain(`/p/${data.project.slug}/tasks/${data.published.id}/edit`);
+    expect(html).toContain(`/projects/${data.project.slug}/quests/${data.published.id}/brief`);
+    expect(html).not.toContain(`/projects/${data.project.slug}/quests/${data.published.id}/edit`);
     expect(html).not.toContain('Edit instructions');
     expect(html).not.toContain('set_requirements');
     if (role === 'anonymous') expect(html).toContain('Sign in');
@@ -180,7 +180,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
   });
 
   it.each(orgRoles)('published notice follows effective native capabilities for %s', async (role) => {
-    const { default: Page } = await import('../app/projects/[projectSlug]/tasks/[taskId]/page');
+    const { default: Page } = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     const actor = data.actors.get(role)!;
     mock.actor.mockResolvedValue(actor);
     const before = await storeSnapshot();
@@ -202,24 +202,24 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     // This notice correction must not broaden the existing page's unrelated
     // membership-only editor widgets or its immutable-content guards.
     expect(html).not.toContain('>Publish quest</button>');
-    expect(html).not.toContain(`/p/${data.project.slug}/tasks/${data.published.id}/edit`);
+    expect(html).not.toContain(`/projects/${data.project.slug}/quests/${data.published.id}/edit`);
     expect(html).not.toContain('Edit instructions');
     expect(await storeSnapshot()).toEqual(before);
   });
 
   it('a quest published in one step can be edited, but not given new model instructions', async () => {
-    const { default: Page } = await import('../app/projects/[projectSlug]/tasks/[taskId]/page');
+    const { default: Page } = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get('owner')!);
     const quest = await data.app.createTask('owner', data.project.id, { ...fields, title: 'Published in one step' });
     await data.app.publishQuest('owner', quest.id);
     const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: data.project.slug, taskId: quest.id }), searchParams: Promise.resolve({}) }));
-    expect(html).toContain(`/p/${data.project.slug}/tasks/${quest.id}/edit`);
+    expect(html).toContain(`/projects/${data.project.slug}/quests/${quest.id}/edit`);
     expect(html).not.toContain('Set model instructions');
     expect(html).not.toContain('>Publish quest</button>');
   });
 
   it('offers Publish to an organization admin whose project role is only member', async () => {
-    const { default: Page } = await import('../app/projects/[projectSlug]/tasks/[taskId]/page');
+    const { default: Page } = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get('orgadminmember')!);
     const quest = await data.app.createTask('orgadminmember', data.project.id, { ...fields, title: 'Draft by an organization admin' });
     const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: data.project.slug, taskId: quest.id }), searchParams: Promise.resolve({}) }));
@@ -228,7 +228,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
   });
 
   it('names the connected repository instead of its internal connection ID', async () => {
-    const { default: Page } = await import('../app/projects/[projectSlug]/tasks/[taskId]/page');
+    const { default: Page } = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get('owner')!);
     // The project's one connected repository, from the publication fixture.
     const [connection] = await testQuery<{ id: string; fullName: string; htmlUrl: string }>(
@@ -244,7 +244,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
   });
 
   it('a legacy task does not tell maintainers to save planning requirements', async () => {
-    const { default: Page } = await import('../app/projects/[projectSlug]/tasks/[taskId]/page');
+    const { default: Page } = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get('owner')!);
     const html = renderToStaticMarkup(
       await Page({
@@ -257,7 +257,7 @@ describe('task reading preserves facts while scoping editing guidance', () => {
   });
 
   it.each(roles)('editable task retains existing controls for %s', async (role) => {
-    const { default: Page } = await import('../app/projects/[projectSlug]/tasks/[taskId]/page');
+    const { default: Page } = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get(role) ?? null);
     const before = await storeSnapshot();
     const pending = Page({
@@ -273,10 +273,10 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     }
     const html = renderToStaticMarkup(await pending);
     expect(html).not.toContain(notice);
-    expect(html.includes(`/p/${data.project.slug}/tasks/${data.editable.id}/edit`)).toBe(maintain);
+    expect(html.includes(`/projects/${data.project.slug}/quests/${data.editable.id}/edit`)).toBe(maintain);
     expect(html.includes('Set model instructions')).toBe(maintain);
     // Planning requirements are saved on the web; no agent tool is named for them.
-    expect(html).toContain(`/p/${data.project.slug}/tasks/${data.editable.id}/requirements`);
+    expect(html).toContain(`/projects/${data.project.slug}/quests/${data.editable.id}/requirements`);
     expect(html).not.toContain('set_requirements');
     // The stamp already says Draft; the status line does not repeat it.
     expect(html).not.toContain('<p class="td-row-facts"><span>Draft</span>');

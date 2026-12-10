@@ -62,7 +62,7 @@ it('shows the Record to every visitor, and the empty Record only on your own pro
   mocks.currentActor.mockResolvedValue(null);
   mocks.getPublicQuestRecords.mockResolvedValueOnce([merged(42, 'neon', 'Neon')]);
   const shown = await render();
-  expect(shown).toContain('href="/projects/neon/tasks/tsk_42"');
+  expect(shown).toContain('href="/projects/neon/quests/tsk_42"');
   expect(shown).toContain('href="https://github.com/o/r/pull/42"');
   expect(shown).toContain('Neon · Dec 8, 2026');
   expect(shown).toContain('Gauntlet passed · PR #42');

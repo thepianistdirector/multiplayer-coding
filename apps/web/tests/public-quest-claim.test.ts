@@ -30,9 +30,9 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { publicClaimAction } = await import('../app/projects/[projectSlug]/tasks/[taskId]/claim-action');
+const { publicClaimAction } = await import('../app/projects/[projectSlug]/quests/[taskId]/claim-action');
 
-const QUEST = '/projects/demo/tasks/tsk_1';
+const QUEST = '/projects/demo/quests/tsk_1';
 const open = { status: 'READY', claim: null, supersession: null } as const;
 const done: TaskPrerequisite = { taskId: 'tsk_0', title: 'Before', status: 'DONE', read: 'available' };
 const pending: TaskPrerequisite = { ...done, status: 'READY' };
@@ -81,7 +81,7 @@ describe('sign-in return to a public quest', () => {
   it('accepts exactly a public quest path', () => {
     expect(authReturnPath(QUEST)).toBe(QUEST);
     expect(authReturnEntry('/auth/sign-in', QUEST)).toBe(`/auth/sign-in?next=${encodeURIComponent(QUEST)}`);
-    for (const bad of [`${QUEST}/brief`, `${QUEST}?x=1`, '/projects/demo/tasks/', '//evil.test/projects/a/tasks/b']) {
+    for (const bad of [`${QUEST}/brief`, `${QUEST}?x=1`, '/projects/demo/quests/', '//evil.test/projects/a/tasks/b']) {
       expect(authReturnPath(bad), bad).toBeNull();
     }
   });

@@ -59,7 +59,7 @@ describe('ordinary task publication presentation', () => {
     expect(legacy).toContain('Unreviewed');
     expect(legacy).not.toContain('<details>');
     const passed = renderToStaticMarkup(
-      createElement(TaskPublicationStatus, { publication: summary, prerequisites: [], taskHrefBase: '/p/project/tasks' }),
+      createElement(TaskPublicationStatus, { publication: summary, prerequisites: [], taskHrefBase: '/projects/project/quests' }),
     );
     expect(passed).toContain('<details><summary');
     expect(passed.split('<details>')[0]).not.toContain(hash);

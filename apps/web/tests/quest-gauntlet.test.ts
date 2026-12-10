@@ -37,7 +37,7 @@ const render = (v: QuestGauntletView, notice = gauntletNotice(undefined), withAc
       view: v,
       projectSlug: 'motion-foundry',
       taskId: TASK,
-      questUrl: `https://tanduna.test/projects/motion-foundry/tasks/${TASK}`,
+      questUrl: `https://tanduna.test/projects/motion-foundry/quests/${TASK}`,
       allowedPaths: ['src/export/**'],
       notice,
       ...(withAction ? { saveAction: action } : {}),
@@ -52,7 +52,7 @@ describe('quest Gauntlet section', () => {
   it('states the five rules with this quest’s link format, fence and budget', () => {
     const html = render(view());
     expect(html).toContain('<code>quest/7bc433b0</code>');
-    expect(html).toContain(`Quest: https://tanduna.test/projects/motion-foundry/tasks/${TASK}`);
+    expect(html).toContain(`Quest: https://tanduna.test/projects/motion-foundry/quests/${TASK}`);
     expect(html).toContain('<code>src/export/**</code>');
     expect(html).not.toContain('<code>**</code>');
     expect(html).toContain('<strong>600</strong> changed lines (size M)');

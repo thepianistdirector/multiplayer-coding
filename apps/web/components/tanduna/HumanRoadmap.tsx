@@ -213,7 +213,7 @@ export function HumanRoadmap({
                           <StatusTag kind="task" status={quest.status} />{' '}
                         </>
                       ) : null}
-                      <Link className="td-link" href={`/p/${projectSlug}/tasks/${quest.taskId}`} prefetch={false}>
+                      <Link className="td-link" href={`/projects/${projectSlug}/quests/${quest.taskId}`} prefetch={false}>
                         <InlineCode text={quest.editedTitle ?? quest.title} />
                       </Link>
                       {quest.editedTitle != null ? <span className="td-muted"> — Edited after review</span> : null}

@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import { Empty } from '../../../../../../components/tanduna/Empty';
-import { Bar, ContentTitle } from '../../../../../../components/tanduna/LocationBar';
-import { TaskCloseForm } from '../../../../../../components/tanduna/TaskCloseForm';
-import { TaskSupersessionNotice } from '../../../../../../components/tanduna/TaskSupersessionNotice';
-import { requireActor } from '../../../../../../lib/actor';
-import { getApp } from '../../../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../../../lib/not-found';
-import { closeExpectedFields, questCanBeClosed } from '../../../../../../lib/task-close-form';
+import { Empty } from '../../../../../../../components/tanduna/Empty';
+import { Bar, ContentTitle } from '../../../../../../../components/tanduna/LocationBar';
+import { TaskCloseForm } from '../../../../../../../components/tanduna/TaskCloseForm';
+import { TaskSupersessionNotice } from '../../../../../../../components/tanduna/TaskSupersessionNotice';
+import { requireActor } from '../../../../../../../lib/actor';
+import { getApp } from '../../../../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../../../../lib/not-found';
+import { closeExpectedFields, questCanBeClosed } from '../../../../../../../lib/task-close-form';
 import { closeQuestAction } from './actions';
 import type { Metadata } from 'next';
 
@@ -20,7 +20,7 @@ export default async function CloseQuestPage({ params }: { params: Promise<{ pro
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(projectSlug, taskId, user.id));
   const { task: summary, pledges } = await loadOrNotFound(() => app.getScopedTaskView(projectSlug, taskId, user.id));
   const canMaintain = (await app.capabilitiesFor(user.id, project)).has('task.create');
-  const taskPath = `/p/${project.slug}/tasks/${task.id}`;
+  const taskPath = `/projects/${project.slug}/quests/${task.id}`;
   const back = <Link href={taskPath} className="td-btn td-btn-sm">Back to quest</Link>;
   let body;
   if (task.supersession) {

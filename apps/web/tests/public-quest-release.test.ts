@@ -29,7 +29,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const { publicReleaseAction } = await import('../app/projects/[projectSlug]/tasks/[taskId]/claim-action');
+const { publicReleaseAction } = await import('../app/projects/[projectSlug]/quests/[taskId]/claim-action');
 
 const SLUG = 'release-fixture';
 
@@ -42,7 +42,7 @@ async function fixture() {
   await testQuery("UPDATE task_publication_entries SET state = 'LEGACY_UNREVIEWED' WHERE task_id = $1", [task.id]);
   await app.joinCommunity('bea', project.id);
   state.app = app;
-  return { app, task, quest: `/projects/${SLUG}/tasks/${task.id}` };
+  return { app, task, quest: `/projects/${SLUG}/quests/${task.id}` };
 }
 
 function form(taskId: string) {
@@ -113,7 +113,7 @@ describe('who sees Release', () => {
 
     const app = { getSourceControlIdentity: async () => ({ login: 'octo' }), loadProjectWorkspace: async () => ({ members: [] }) } as never;
     const task = (status: string) => ({ status, supersession: null, claim: { userId: 'usr_b', displayName: 'Bea', claimedAt: 0, note: null } }) as never;
-    const base = { app, projectSlug: 'demo', publicationState: 'PUBLISHED', prerequisites: [], questPath: '/projects/demo/tasks/tsk_1', justClaimed: false };
+    const base = { app, projectSlug: 'demo', publicationState: 'PUBLISHED', prerequisites: [], questPath: '/projects/demo/quests/tsk_1', justClaimed: false };
     expect(await publicClaimState({ ...base, task: task('CLAIMED'), viewerId: 'usr_b' })).toMatchObject({ canRelease: true });
     expect(await publicClaimState({ ...base, task: task('CLAIMED'), viewerId: 'usr_c' })).toMatchObject({ canRelease: false });
     expect(await publicClaimState({ ...base, task: task('IN_PROGRESS'), viewerId: 'usr_b' })).toMatchObject({ canRelease: false });

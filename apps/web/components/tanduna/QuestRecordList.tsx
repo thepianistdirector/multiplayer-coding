@@ -22,7 +22,7 @@ export function QuestRecordList({ records }: { records: QuestRecord[] }) {
       {records.map((record) => (
         <li key={record.htmlUrl} className={styles.entry}>
           <div>
-            <Link href={`/projects/${encodeURIComponent(record.projectSlug)}/tasks/${encodeURIComponent(record.taskId)}`} className="td-row-title">
+            <Link href={`/projects/${encodeURIComponent(record.projectSlug)}/quests/${encodeURIComponent(record.taskId)}`} className="td-row-title">
               {record.questTitle}
             </Link>
             <p>

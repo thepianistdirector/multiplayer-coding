@@ -41,7 +41,7 @@ async function loadProjectsAndQuest(app: AppContract): Promise<Omit<LandingData,
   return {
     total: found.length,
     quest: next
-      ? { title: next.task.title, project: next.project.name, href: `/projects/${next.project.slug}/tasks/${next.task.id}` }
+      ? { title: next.task.title, project: next.project.name, href: `/projects/${next.project.slug}/quests/${next.task.id}` }
       : null,
     projects: [...found]
       .sort((a, b) => lastMoved(b) - lastMoved(a))

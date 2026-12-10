@@ -16,7 +16,7 @@ export async function saveGauntletRulesAction(formData: FormData): Promise<void>
   const slug = String(formData.get('slug') ?? '');
   const taskId = String(formData.get('taskId') ?? '');
   if (!SLUG.test(slug) || !TASK.test(taskId)) redirect('/quests');
-  const path = `/projects/${slug}/tasks/${taskId}`;
+  const path = `/projects/${slug}/quests/${taskId}`;
   const reset = formData.get('intent') === 'reset';
   const rawBudget = String(formData.get('maxChangedLines') ?? '').trim();
   const budget = rawBudget === '' ? null : Number(rawBudget);
@@ -49,7 +49,7 @@ export async function rerunGauntletAction(formData: FormData): Promise<void> {
   const taskId = String(formData.get('taskId') ?? '');
   const pullNumber = Number(formData.get('pullNumber'));
   if (!SLUG.test(slug) || !TASK.test(taskId) || !Number.isSafeInteger(pullNumber) || pullNumber < 1) redirect('/quests');
-  const path = `/projects/${slug}/tasks/${taskId}`;
+  const path = `/projects/${slug}/quests/${taskId}`;
   const app = await getApp();
   let outcome: 'rerun' | 'rerun-wait' | 'rerun-closed' | 'rerun-forbidden' | 'rerun-unavailable' = 'rerun';
   try {

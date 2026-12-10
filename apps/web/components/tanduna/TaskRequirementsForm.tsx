@@ -85,7 +85,7 @@ export function TaskRequirementsForm({
     if (state.status !== 'idle') summary.current?.focus();
   }, [state]);
   const errorField: RequirementsField | undefined = state.status === 'idle' ? undefined : state.field;
-  const taskPath = `/p/${slug}/tasks/${taskId}`;
+  const taskPath = `/projects/${slug}/quests/${taskId}`;
   const editHref = `${taskPath}/edit`;
   const set = <K extends keyof RequirementsFormValues>(key: K, value: RequirementsFormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));

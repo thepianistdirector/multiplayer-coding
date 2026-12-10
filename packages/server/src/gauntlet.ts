@@ -661,7 +661,7 @@ export async function evaluateGauntletPull(
     owner,
     next,
     writeTarget,
-    quest ? `${base}/projects/${quest.projectSlug}/tasks/${quest.taskId}` : null,
+    quest ? `${base}/projects/${quest.projectSlug}/quests/${quest.taskId}` : null,
     // A pull request that names no quest is pointed at this project's open ones.
     rule ? `${base}/projects/${rule.projectSlug}#activity-title` : null,
     verdict,
@@ -674,11 +674,11 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** The quest id in a details link this app wrote (`<app>/projects/<slug>/tasks/<id>`), or null. */
+/** The quest id in a details link this app wrote (`<app>/projects/<slug>/quests/<id>`, or `tasks/<id>` on older checks), or null. */
 export function questIdFromDetailsUrl(detailsUrl: string | null, appUrl: string): string | null {
   if (!detailsUrl) return null;
   const base = escapeRegExp(appUrl.replace(/\/$/, ''));
-  return new RegExp(`^${base}/projects/[^/?#]+/tasks/(tsk_[a-z0-9]{6,64})$`).exec(detailsUrl)?.[1] ?? null;
+  return new RegExp(`^${base}/projects/[^/?#]+/(?:quests|tasks)/(tsk_[a-z0-9]{6,64})$`).exec(detailsUrl)?.[1] ?? null;
 }
 
 /**

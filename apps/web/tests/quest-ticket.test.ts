@@ -123,7 +123,7 @@ describe('the quest page reads as a ticket', () => {
 
   it('folds the five checks, whose rules spell out the quest id', () => {
     const view = { pulls: [], settings: { sizeClass: 'M', maxChangedLines: null, budgetReason: null }, budget: 600, canManage: false, isDefault: true } as unknown as Parameters<typeof QuestGauntlet>[0]['view'];
-    const html = renderToStaticMarkup(createElement(QuestGauntlet, { view, projectSlug: 'neon-colony', taskId: open.id, questUrl: `https://tanduna.com/projects/neon-colony/tasks/${open.id}`, allowedPaths: [], notice: null }));
+    const html = renderToStaticMarkup(createElement(QuestGauntlet, { view, projectSlug: 'neon-colony', taskId: open.id, questUrl: `https://tanduna.com/projects/neon-colony/quests/${open.id}`, allowedPaths: [], notice: null }));
     expect(html.replace(/<details[\s\S]*?<\/details>/g, '')).not.toContain(open.id);
     expect(html).toContain('<summary>The five checks</summary>');
   });

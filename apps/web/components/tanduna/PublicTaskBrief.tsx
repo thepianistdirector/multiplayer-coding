@@ -81,7 +81,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const body = fields.body.trim();
   const criteria = fields.acceptanceCriteria;
   const projectHref = `/projects/${project.slug}`;
-  const briefHref = `/p/${project.slug}/tasks/${task.id}/brief`;
+  const briefHref = `/projects/${project.slug}/quests/${task.id}/brief`;
   // Same gate the status label uses for "Reviewed": state alone is not a binding.
   const showRoadmap = hasPublishedProviderReview(publication);
   // Nothing to hand to an agent once a quest is done, cancelled or replaced.
@@ -163,7 +163,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
       <TaskSupersessionNotice slug={project.slug} supersession={task.supersession} />
       {dependencies.length > 0 ? (
         <div className={styles.status}>
-          <TaskPrerequisites taskIds={dependencies} prerequisites={prerequisites ?? []} taskHrefBase={`/projects/${project.slug}/tasks`} showIds={false} />
+          <TaskPrerequisites taskIds={dependencies} prerequisites={prerequisites ?? []} taskHrefBase={`/projects/${project.slug}/quests`} showIds={false} />
         </div>
       ) : null}
 
@@ -214,7 +214,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
         <details className={styles.more} data-quest-details="">
           <summary>Quest details</summary>
           <div className={styles.status}>
-            <TaskPublicationStatus publication={publication ?? null} draftLabel={stamp.label !== 'Draft'} taskHrefBase={`/projects/${project.slug}/tasks`} />
+            <TaskPublicationStatus publication={publication ?? null} draftLabel={stamp.label !== 'Draft'} taskHrefBase={`/projects/${project.slug}/quests`} />
           </div>
           <dl className={styles.facts}>
             <Fact label="Quest ID"><code className={styles.mono}>{task.id}</code></Fact>

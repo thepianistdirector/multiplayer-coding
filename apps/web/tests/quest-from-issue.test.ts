@@ -2,7 +2,7 @@ import { DomainError } from '@multiplayer/domain';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import NewQuest from '../app/projects/[projectSlug]/quests/new/page';
+import NewQuest from '../app/projects/[projectSlug]/quests/(work)/new/page';
 import { parseIssueReference, questFromIssue } from '../lib/issue-quest';
 import { TASK_CREATE_LIMITS, validateTaskCreateValues } from '../lib/task-create-form';
 

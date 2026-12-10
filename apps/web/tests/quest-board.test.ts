@@ -55,8 +55,8 @@ describe('quest board markup', () => {
 
   it('shows each quest contract from saved fields and links to the public quest and its brief', () => {
     const html = render();
-    expect(html).toContain('href="/projects/motion-foundry/tasks/t1"');
-    expect(html).toContain('href="/p/motion-foundry/tasks/t1/brief"');
+    expect(html).toContain('href="/projects/motion-foundry/quests/t1"');
+    expect(html).toContain('href="/projects/motion-foundry/quests/t1/brief"');
     expect(html).toContain('2 criteria');
     expect(html).toContain('1 proof command');
     expect(html).toContain('src/export/** +1');

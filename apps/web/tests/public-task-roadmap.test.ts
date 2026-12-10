@@ -37,7 +37,7 @@ function one(html:string,href:string,text:string):Anchor{
 }
 /** The download and back links keep their exact targets whatever the roadmap gate decides. */
 function expectExistingActions(html:string,task:SavedTask){
-  const download=one(html,`/p/project/tasks/${task.id}/brief`,'Download Markdown brief');
+  const download=one(html,`/projects/project/quests/${task.id}/brief`,'Download Markdown brief');
   const back=one(html,PROJECT_HREF,'Back to project');
   return {download,back};
 }

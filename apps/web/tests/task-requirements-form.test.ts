@@ -8,7 +8,7 @@ import {
   type TaskModelRequirement,
   type TaskPlanningRequirements,
 } from '@multiplayer/server';
-import { saveRequirementsAction } from '../app/p/[projectSlug]/tasks/[taskId]/requirements/actions';
+import { saveRequirementsAction } from '../app/projects/[projectSlug]/quests/[taskId]/(work)/requirements/actions';
 import {
   REQUIREMENT_EFFORTS,
   REQUIREMENT_SKILLS_MAX,
@@ -213,7 +213,7 @@ describe('saving planning requirements', () => {
   });
 
   it('saves through the server path with the read revision, persists, then returns to the quest', async () => {
-    await expect(saveRequirementsAction(idle, formData(initial()))).rejects.toThrow('/projects/tanduna/tasks/tsk_1?notice=requirements-saved');
+    await expect(saveRequirementsAction(idle, formData(initial()))).rejects.toThrow('/projects/tanduna/quests/tsk_1?notice=requirements-saved');
     expect(mocks.setTaskPlanningRequirements).toHaveBeenCalledWith('owner', 'tsk_1', saved, 3, modelRequirement);
     expect(mocks.persist).toHaveBeenCalledOnce();
     expect(mocks.persist.mock.invocationCallOrder[0]).toBeLessThan(mocks.revalidate.mock.invocationCallOrder[0]!);

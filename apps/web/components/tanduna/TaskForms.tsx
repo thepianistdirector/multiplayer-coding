@@ -58,7 +58,7 @@ export function TaskReleaseForm({ action, slug, taskId }: CommonProps) {
       {state.status === 'error' ? (
         <div ref={errorRef} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
           {state.message}{' '}
-          <a href={`/projects/${slug}/tasks/${taskId}`} target="_blank" rel="noreferrer">
+          <a href={`/projects/${slug}/quests/${taskId}`} target="_blank" rel="noreferrer">
             Check saved quest
           </a>
         </div>
@@ -99,7 +99,7 @@ export function TaskModelForm({
           data-tone="danger"
         >
           {state.message}{' '}
-          <a href={`/projects/${slug}/tasks/${taskId}`} target="_blank" rel="noreferrer">
+          <a href={`/projects/${slug}/quests/${taskId}`} target="_blank" rel="noreferrer">
             Check saved quest
           </a>
         </div>

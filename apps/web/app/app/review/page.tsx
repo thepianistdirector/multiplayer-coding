@@ -51,7 +51,7 @@ export default async function ReviewPage() {
                   </a>
                   <p className="td-row-sub !line-clamp-none">
                     {`${item.projectName} · `}
-                    <Link href={`/projects/${item.projectSlug}/tasks/${item.taskId}`} className="td-link">
+                    <Link href={`/projects/${item.projectSlug}/quests/${item.taskId}`} className="td-link">
                       {item.questTitle}
                     </Link>
                     {item.authorLogin ? ` · @${item.authorLogin}` : ''}

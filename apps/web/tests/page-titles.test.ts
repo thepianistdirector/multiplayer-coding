@@ -32,7 +32,7 @@ describe('page titles', () => {
   it('names the project, its roadmap, the quest and the person', async () => {
     const project = await import('../app/projects/[projectSlug]/page');
     const roadmap = await import('../app/projects/[projectSlug]/roadmap/page');
-    const quest = await import('../app/projects/[projectSlug]/tasks/[taskId]/page');
+    const quest = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     const profile = await import('../app/u/[username]/page');
 
     expect(await project.generateMetadata(params({ projectSlug: 'demo' }))).toEqual({ title: 'Demo · Tanduna', description: 'A demo project.' });
@@ -49,7 +49,7 @@ describe('page titles', () => {
 
   it('leaves what the public cannot open unnamed', async () => {
     const project = await import('../app/projects/[projectSlug]/page');
-    const quest = await import('../app/projects/[projectSlug]/tasks/[taskId]/page');
+    const quest = await import('../app/projects/[projectSlug]/quests/[taskId]/page');
     expect(await project.generateMetadata(params({ projectSlug: 'secret' }))).toEqual({});
     expect(await quest.generateMetadata(params({ projectSlug: 'demo', taskId: 'tsk_draft' }))).toEqual({});
   });
@@ -62,7 +62,7 @@ describe('page titles', () => {
     expect(await layout.generateMetadata(params({ projectSlug: 'secret' }))).toEqual({
       title: { default: 'Tanduna', template: '%s · Tanduna' },
     });
-    expect((await import('../app/projects/[projectSlug]/quests/page')).metadata.title).toBe('Quests');
+    expect((await import('../app/projects/[projectSlug]/quests/(work)/page')).metadata.title).toBe('Quests');
     expect((await import('../app/p/[projectSlug]/members/page')).metadata.title).toBe('Members');
   });
 

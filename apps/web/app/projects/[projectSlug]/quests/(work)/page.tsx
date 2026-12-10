@@ -1,23 +1,23 @@
 import Link from 'next/link';
-import { TaskFilters } from '../../../../components/tanduna/TaskFilters';
+import { TaskFilters } from '../../../../../components/tanduna/TaskFilters';
 import {
   hasTaskFilters,
   readTaskFilters,
   readTaskPageCursor,
   taskFilterHref,
   taskPageHref,
-} from '../../../../lib/task-filters';
-import { Empty } from '../../../../components/tanduna/Empty';
-import { ContentTitle, Seg, ViewBar } from '../../../../components/tanduna/LocationBar';
+} from '../../../../../lib/task-filters';
+import { Empty } from '../../../../../components/tanduna/Empty';
+import { ContentTitle, Seg, ViewBar } from '../../../../../components/tanduna/LocationBar';
 import {
   ProjectWorkListTasks,
   readinessSummary,
-} from '../../../../components/tanduna/ProjectWorkList';
-import { plural } from '../../../../components/tanduna/labels';
-import { currentActor } from '../../../../lib/actor';
-import { getApp } from '../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../lib/not-found';
-import { listProjectTaskPage } from '../../../../lib/scoped';
+} from '../../../../../components/tanduna/ProjectWorkList';
+import { plural } from '../../../../../components/tanduna/labels';
+import { currentActor } from '../../../../../lib/actor';
+import { getApp } from '../../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../../lib/not-found';
+import { listProjectTaskPage } from '../../../../../lib/scoped';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Quests' };

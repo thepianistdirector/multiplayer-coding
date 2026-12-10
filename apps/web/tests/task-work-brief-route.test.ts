@@ -1,6 +1,6 @@
 import { DomainError } from '@multiplayer/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { GET } from '../app/p/[projectSlug]/tasks/[taskId]/brief/route';
+import { GET } from '../app/projects/[projectSlug]/quests/[taskId]/brief/route';
 
 const state = vi.hoisted(() => ({
   actor: null as { id: string } | null,
@@ -27,7 +27,7 @@ describe('task work brief route', () => {
       markdown: '# Quest work brief\n\nExact body.\n',
     });
 
-    const response = await GET(new Request('http://localhost/p/field-atlas/tasks/tsk_map_sites/brief'), {
+    const response = await GET(new Request('http://localhost/projects/field-atlas/quests/tsk_map_sites/brief'), {
       params: Promise.resolve({ projectSlug: 'field-atlas', taskId: 'tsk_map_sites' }),
     });
 
@@ -49,7 +49,7 @@ describe('task work brief route', () => {
     state.actor = { id: 'usr_viewer' };
     state.getTaskWorkBrief.mockResolvedValue({ filename: 'brief.md', markdown: 'Saved.\n' });
 
-    await GET(new Request('http://localhost/p/field-atlas/tasks/tsk_map_sites/brief'), {
+    await GET(new Request('http://localhost/projects/field-atlas/quests/tsk_map_sites/brief'), {
       params: Promise.resolve({ projectSlug: 'field-atlas', taskId: 'tsk_map_sites' }),
     });
 
@@ -63,7 +63,7 @@ describe('task work brief route', () => {
   it('returns the ordinary missing-task fixture as a generic 404 response', async () => {
     state.getTaskWorkBrief.mockRejectedValue(new DomainError('NOT_FOUND', 'Task not found'));
 
-    const response = await GET(new Request('http://localhost/p/field-atlas/tasks/missing/brief'), {
+    const response = await GET(new Request('http://localhost/projects/field-atlas/quests/missing/brief'), {
       params: Promise.resolve({ projectSlug: 'field-atlas', taskId: 'missing' }),
     });
 

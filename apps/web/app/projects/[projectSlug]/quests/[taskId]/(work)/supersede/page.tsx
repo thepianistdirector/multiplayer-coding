@@ -1,16 +1,16 @@
 import Link from 'next/link';
-import { Bar, ContentTitle } from '../../../../../../components/tanduna/LocationBar';
-import { TaskSupersessionForm } from '../../../../../../components/tanduna/TaskSupersessionForm';
-import { TaskSupersessionNotice } from '../../../../../../components/tanduna/TaskSupersessionNotice';
-import { isFrameworkControlError } from '../../../../../../lib/conversation-form';
-import { requireActor } from '../../../../../../lib/actor';
-import { getApp } from '../../../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../../../lib/not-found';
+import { Bar, ContentTitle } from '../../../../../../../components/tanduna/LocationBar';
+import { TaskSupersessionForm } from '../../../../../../../components/tanduna/TaskSupersessionForm';
+import { TaskSupersessionNotice } from '../../../../../../../components/tanduna/TaskSupersessionNotice';
+import { isFrameworkControlError } from '../../../../../../../lib/conversation-form';
+import { requireActor } from '../../../../../../../lib/actor';
+import { getApp } from '../../../../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../../../../lib/not-found';
 import {
   replacementPlanPage,
   supersessionTaskView,
   type ReplacementPage,
-} from '../../../../../../lib/task-supersession-form';
+} from '../../../../../../../lib/task-supersession-form';
 import {
   supersedeTaskAction,
   listReplacementPlansAction,
@@ -50,7 +50,7 @@ export default async function SupersedeTaskPage({
       error = 'Published plans could not be loaded. Retry the list below.';
     }
   }
-  const href = `/p/${project.slug}/tasks/${task.id}`;
+  const href = `/projects/${project.slug}/quests/${task.id}`;
   return (
     <>
       <Bar

@@ -40,7 +40,7 @@ describe('human roadmap', () => {
     expect(html).toContain('This project has not published its long-term roadmap yet.');
     expect(html).toContain('Wave 1 · Dec 8–21: fixtures');
     expect(html).toContain('1 of 2 done');
-    expect(html).toContain('<a href="/p/demo/tasks/t1"');
+    expect(html).toContain('<a href="/projects/demo/quests/t1"');
     expect(html).toContain('Formula fixtures</a><span class="td-muted"> — Users get correct totals.</span>');
     expect(html).not.toContain('Details follow here.');
     expect(html.indexOf('Office matrix')).toBeGreaterThan(html.indexOf('Wave 2'));

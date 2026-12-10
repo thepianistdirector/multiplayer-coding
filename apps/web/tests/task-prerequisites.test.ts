@@ -69,17 +69,17 @@ describe('ordinary recorded task prerequisites', () => {
   it('shows linked titles and recorded statuses before the frozen record, preserving hashes, IDs and waves', () => {
     const before = structuredClone(metadata);
     const prerequisites: TaskPrerequisite[] = [{ taskId: 'first', title: 'Prepare the data format', status: 'BLOCKED', read: 'available' }, { taskId: 'second', title: 'Write the import guide', status: 'READY', read: 'available' }, { taskId: 'missing', title: null, status: null, read: 'unavailable' }];
-    const html = renderToStaticMarkup(createElement(TaskPublicationStatus, { publication: metadata, prerequisites, taskHrefBase: '/p/project/tasks' }));
+    const html = renderToStaticMarkup(createElement(TaskPublicationStatus, { publication: metadata, prerequisites, taskHrefBase: '/projects/project/quests' }));
     const prominent = html.split('<details>')[0]!;
-    expect(prominent).toContain('href="/p/project/tasks/first"'); expect(prominent).toContain('Prepare the data format'); expect(prominent).toContain('Blocked'); expect(prominent).toContain('Ready'); expect(prominent).toContain('Unavailable prerequisite'); expect(prominent).toContain('Unknown');
-    expect(prominent).not.toContain('href="/p/project/tasks/missing"'); expect(prominent).not.toContain(metadata.snapshotHash);
+    expect(prominent).toContain('href="/projects/project/quests/first"'); expect(prominent).toContain('Prepare the data format'); expect(prominent).toContain('Blocked'); expect(prominent).toContain('Ready'); expect(prominent).toContain('Unavailable prerequisite'); expect(prominent).toContain('Unknown');
+    expect(prominent).not.toContain('href="/projects/project/quests/missing"'); expect(prominent).not.toContain(metadata.snapshotHash);
     expect(html).toContain('Wave 2'); expect(html).toContain('Second wave'); expect(html).toContain(metadata.snapshotHash);
     expect(metadata).toEqual(before);
   });
 
   it('uses the public brief route for readable prerequisites and labels unqueried ones separately', () => {
-    const html = renderToStaticMarkup(createElement(TaskPrerequisites, { taskIds: ['ready', 'partial'], prerequisites: [{ taskId: 'ready', title: 'Recorded prerequisite', status: 'DONE', read: 'available' }, { taskId: 'partial', title: null, status: null, read: 'not_loaded' }], taskHrefBase: '/projects/project/tasks' }));
-    expect(html).toContain('href="/projects/project/tasks/ready"'); expect(html).toContain('Done'); expect(html).toContain('Not checked'); expect(html).toContain('Unknown'); expect(html).not.toContain('href="/projects/project/tasks/partial"');
+    const html = renderToStaticMarkup(createElement(TaskPrerequisites, { taskIds: ['ready', 'partial'], prerequisites: [{ taskId: 'ready', title: 'Recorded prerequisite', status: 'DONE', read: 'available' }, { taskId: 'partial', title: null, status: null, read: 'not_loaded' }], taskHrefBase: '/projects/project/quests' }));
+    expect(html).toContain('href="/projects/project/quests/ready"'); expect(html).toContain('Done'); expect(html).toContain('Not checked'); expect(html).toContain('Unknown'); expect(html).not.toContain('href="/projects/project/quests/partial"');
   });
 
   it('keeps list-card prerequisites honest when no metadata read was requested', () => {

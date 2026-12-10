@@ -46,10 +46,10 @@ const nextConfig: NextConfig = {
         destination: '/projects/:projectSlug/roadmap',
         permanent: false,
       },
-      // A project's quest list moved under /projects.
-      ...['', '/new'].map((page) => ({
-        source: `/p/:projectSlug/tasks${page}`,
-        destination: `/projects/:projectSlug/quests${page}`,
+      // Quests live under /projects/<slug>/quests. Old links are in notifications and pull requests.
+      ...['p', 'projects'].map((root) => ({
+        source: `/${root}/:projectSlug/tasks/:path*`,
+        destination: '/projects/:projectSlug/quests/:path*',
         permanent: false,
       })),
       // The guides are part of the docs.

@@ -43,7 +43,7 @@ describe('landing data', () => {
     twentyTwoProjects();
     const data = await loadLandingData(mocks as never);
     expect(data.projects.map((entry) => entry.project.slug)).toEqual([21, 20, 19, 18, 17, 16].map((n) => `project-${n}`));
-    expect(data).toMatchObject({ total: 22, openQuests: 640, quest: { title: 'Fix the parser', project: 'Project 3', href: '/projects/project-3/tasks/t1' } });
+    expect(data).toMatchObject({ total: 22, openQuests: 640, quest: { title: 'Fix the parser', project: 'Project 3', href: '/projects/project-3/quests/t1' } });
     expect(mocks.searchPublicQuests).toHaveBeenCalledWith({ q: '', available: true, limit: 1, offset: 0 });
     for (const read of Object.values(mocks)) expect(read).toHaveBeenCalledTimes(1);
   });
@@ -63,7 +63,7 @@ describe('landing page', () => {
   it('then shows a quest to take, the counts and what moved', async () => {
     twentyTwoProjects();
     const html = await wholePage();
-    expect(html).toMatch(/Open now<\/span><a[^>]*href="\/projects\/project-3\/tasks\/t1"/);
+    expect(html).toMatch(/Open now<\/span><a[^>]*href="\/projects\/project-3\/quests\/t1"/);
     expect(html).toContain('22 public projects');
     expect(html).toContain('640 open quests');
     expect(html).toContain('Quest of p21');

@@ -3,10 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { isDomainError } from '@multiplayer/domain';
-import { requireActor } from '../../../../../../lib/actor';
-import { getApp, saveApp } from '../../../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../../../lib/not-found';
-import { preserveTaskScopeText, readTaskEditValues, validateTaskEditValues, type TaskEditState } from '../../../../../../lib/task-edit-form';
+import { requireActor } from '../../../../../../../lib/actor';
+import { getApp, saveApp } from '../../../../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../../../../lib/not-found';
+import { preserveTaskScopeText, readTaskEditValues, validateTaskEditValues, type TaskEditState } from '../../../../../../../lib/task-edit-form';
 
 export async function updateTaskAction(_previous: TaskEditState, data: FormData): Promise<TaskEditState> {
   const user = await requireActor();
@@ -32,9 +32,8 @@ export async function updateTaskAction(_previous: TaskEditState, data: FormData)
     throw updated.error;
   }
   await saveApp(app);
-  revalidatePath(`/p/${project.slug}/tasks/${task.id}`);
-  revalidatePath(`/projects/${project.slug}/tasks/${task.id}`);
+  revalidatePath(`/projects/${project.slug}/quests/${task.id}`);
   revalidatePath(`/projects/${project.slug}/quests`);
   revalidatePath(`/projects/${project.slug}`);
-  redirect(`/projects/${project.slug}/tasks/${updated.saved.id}`);
+  redirect(`/projects/${project.slug}/quests/${updated.saved.id}`);
 }

@@ -16,7 +16,7 @@ import type { TaskActionState } from '../../../../../lib/task-form';
 
 /** The quest's one page. */
 function taskPath(slug: string, taskId: string): string {
-  return `/projects/${slug}/tasks/${taskId}`;
+  return `/projects/${slug}/quests/${taskId}`;
 }
 
 function refreshTask(slug: string, taskId: string): void {

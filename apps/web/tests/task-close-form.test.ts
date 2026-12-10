@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
-import { closeQuestAction } from '../app/p/[projectSlug]/tasks/[taskId]/close/actions';
+import { closeQuestAction } from '../app/projects/[projectSlug]/quests/[taskId]/(work)/close/actions';
 import { closeExpectedFields, questCanBeClosed, readCloseInput } from '../lib/task-close-form';
 
 const mocks = vi.hoisted(() => ({ getScopedTask: vi.fn(), closeQuest: vi.fn(), persist: vi.fn(), revalidate: vi.fn() }));
@@ -41,7 +41,7 @@ describe('closing a quest from the web', () => {
   });
 
   it('sends the revision and models the maintainer saw, with the reason', async () => {
-    await expect(closeQuestAction(idle, form('Already built in #131\r\n'))).rejects.toThrow('/projects/tanduna/tasks/tsk_1?notice=quest-closed');
+    await expect(closeQuestAction(idle, form('Already built in #131\r\n'))).rejects.toThrow('/projects/tanduna/quests/tsk_1?notice=quest-closed');
     expect(mocks.closeQuest).toHaveBeenCalledWith('owner', 'tanduna', {
       taskId: 'tsk_1',
       expected: { revisionId: 'trev_1', revisionHash: 'h1', status: 'READY', modelRequirement },

@@ -39,7 +39,7 @@ export function TaskEditForm({ action, slug, taskId, initialValues, textOnly = f
     });
     focusCriterion(index + offset);
   };
-  const taskPath = `/p/${slug}/tasks/${taskId}`;
+  const taskPath = `/projects/${slug}/quests/${taskId}`;
   return (
     <form id={formId} key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
       <input type="hidden" name="slug" value={slug} />

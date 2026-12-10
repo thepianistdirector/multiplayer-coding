@@ -33,7 +33,7 @@ const render = () => renderToStaticMarkup(
 /** The roadmap line for one quest, from its list item to the next. */
 const line = (taskId: string) => {
   const html = render();
-  const start = html.lastIndexOf('<li', html.indexOf(`/p/demo/tasks/${taskId}"`));
+  const start = html.lastIndexOf('<li', html.indexOf(`/projects/demo/quests/${taskId}"`));
   return html.slice(start, html.indexOf('</li>', start));
 };
 const questPageTag = (status: string) => renderToStaticMarkup(React.createElement(StatusTag, { kind: 'task', status }));
