@@ -14,7 +14,8 @@ export function collectAppRoutes(appDir: string): string[] {
         continue;
       }
       if (entry === 'page.tsx' || entry === 'page.ts' || entry === 'route.ts') {
-        const rel = relative(appDir, dir).replaceAll('\\', '/');
+        // A folder in parentheses groups files without being part of the address.
+        const rel = relative(appDir, dir).replaceAll('\\', '/').split('/').filter((part) => !part.startsWith('(')).join('/');
         routes.push(rel === '' ? '/' : `/${rel}`);
       }
     }
