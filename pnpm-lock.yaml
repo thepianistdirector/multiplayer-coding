@@ -42,30 +42,6 @@ importers:
         specifier: 5.9.2
         version: 5.9.2
 
-  apps/edge:
-    devDependencies:
-      '@cloudflare/workers-types':
-        specifier: 4.20260702.1
-        version: 4.20260702.1
-      '@multiplayer/eslint-config':
-        specifier: workspace:*
-        version: link:../../packages/eslint-config
-      eslint:
-        specifier: 9.39.5
-        version: 9.39.5(jiti@1.21.7)
-      typescript:
-        specifier: 5.9.2
-        version: 5.9.2
-      vite:
-        specifier: 7.3.8
-        version: 7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1)
-      vitest:
-        specifier: 4.1.12
-        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1))
-      wrangler:
-        specifier: 4.171.1
-        version: 4.171.1(@cloudflare/workers-types@4.20260702.1)(@types/node@24.3.0)(vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1)))
-
   apps/web:
     dependencies:
       '@clerk/backend':
@@ -146,7 +122,7 @@ importers:
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1))
       wrangler:
         specifier: 4.171.1
-        version: 4.171.1(@cloudflare/workers-types@4.20260702.1)(@types/node@24.3.0)(vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1)))
+        version: 4.171.1(@types/node@24.3.0)(vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1)))
 
   packages/billing:
     dependencies:
@@ -4453,7 +4429,8 @@ snapshots:
   '@cloudflare/workerd-windows-64@1.20261203.1':
     optional: true
 
-  '@cloudflare/workers-types@4.20260702.1': {}
+  '@cloudflare/workers-types@4.20260702.1':
+    optional: true
 
   '@cloudflare/workers-utils@0.62.0(vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1)))':
     dependencies:
@@ -4967,7 +4944,7 @@ snapshots:
       next: 15.5.29(@opentelemetry/api@1.10.0)(@playwright/test@1.55.1)(@types/node@24.3.0)(react-dom@19.1.10(react@19.1.10))(react@19.1.10)
       resolve.exports: 2.0.4
       ts-tqdm: 0.8.6
-      wrangler: 4.171.1(@cloudflare/workers-types@4.20260702.1)(@types/node@24.3.0)(vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1)))
+      wrangler: 4.171.1(@types/node@24.3.0)(vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1)))
       yargs: 18.2.0
     transitivePeerDependencies:
       - diff
@@ -7194,7 +7171,7 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261203.1
       '@cloudflare/workerd-windows-64': 1.20261203.1
 
-  wrangler@4.171.1(@cloudflare/workers-types@4.20260702.1)(@types/node@24.3.0)(vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1))):
+  wrangler@4.171.1(@types/node@24.3.0)(vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.3.0)(jsdom@26.1.0)(vite@7.3.8(@types/node@24.3.0)(jiti@1.21.7)(terser@5.51.4)(tsx@4.23.12)(yaml@2.9.1))):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261203.1)
@@ -7210,7 +7187,6 @@ snapshots:
       unenv: 2.0.0-rc.24
       workerd: 1.20261203.1
     optionalDependencies:
-      '@cloudflare/workers-types': 4.20260702.1
       fsevents: 2.3.3
     transitivePeerDependencies:
       - '@types/node'

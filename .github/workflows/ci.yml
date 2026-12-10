@@ -143,13 +143,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @multiplayer/web build
 
-  rust:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --workspace
-
   audit:
     runs-on: ubuntu-latest
     steps:

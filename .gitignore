@@ -11,11 +11,9 @@ coverage
 .visual-progress
 playwright-report
 test-results/
-target/
 *.tsbuildinfo
 **/*.tsbuildinfo
 apps/web/.next
-apps/runner-desktop/src-tauri/target
 *.log
 .vercel
 .wrangler
