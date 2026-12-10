@@ -83,10 +83,6 @@ export function addId(kind: 'skills' | 'links'): string {
 
 /* Values ------------------------------------------------------------------------ */
 
-export function emptyProfileValues(): ProfileFormValues {
-  return { displayName: '', bio: '', skills: [], links: [] };
-}
-
 export function fromPublicProfile(
   view: Pick<PublicProfileView, 'displayName' | 'bio' | 'skills' | 'links'>,
 ): ProfileFormValues {

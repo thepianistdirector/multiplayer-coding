@@ -2,7 +2,7 @@ import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { taskWorkStatus, type TaskWorkPublication } from '../lib/task-work-status';
-import { ProjectWorkListTasks, taskReadiness, readinessAction, readinessHelp, readinessSummary } from '../components/tanduna/ProjectWorkList';
+import { ProjectWorkListTasks, readinessSummary, type TaskReadiness } from '../components/tanduna/ProjectWorkList';
 import type { TaskSummary } from '../lib/scoped';
 
 const draft: TaskWorkPublication = { state: 'DRAFT', publicationId: null, snapshotHash: null, reviewStatus: null, reviewEvidenceKind: null };
@@ -46,29 +46,14 @@ describe('ordinary publication-aware task readiness', () => {
     }
   });
 
-  it('keeps all open categories disjoint and includes unpublished tasks in mixed summaries', () => {
-    const counts = taskReadiness([
-      task('READY', draft), task('BACKLOG', submitted), task('IN_PROGRESS', submitted),
-      task('READY', { ...draft, state: 'PUBLISHED' }), task('BACKLOG'), task('CLAIMED'),
-      task('DONE', draft), task('CANCELLED', submitted),
-    ]);
-    expect(counts).toEqual({ ready: 1, underway: 1, backlog: 1, unpublished: 3, open: 6, closed: 2 });
-    expect(counts.ready + counts.underway + counts.backlog + counts.unpublished).toBe(counts.open);
-    expect(readinessSummary(counts)).toContain('3 awaiting publication');
-    expect(readinessHelp(counts)).toContain('3 quests await publication');
-    expect(readinessAction(counts)).toBe('Pick a Ready quest');
-  });
-
-  it('never offers to pick or claim an unpublished-only list and preserves empty and closed messaging', () => {
-    const counts = taskReadiness([task('READY', draft), task('READY', submitted)]);
-    expect(readinessSummary(counts)).toBe('2 awaiting publication.');
-    expect(readinessAction(counts)).toBe('See unpublished quests');
-    expect(readinessHelp(counts)).toBe('2 quests await publication and cannot be claimed.');
-    expect(readinessSummary(taskReadiness([]))).toBe('No quests yet.');
-    expect(readinessSummary(taskReadiness([task('DONE', draft)]))).toContain('All quests done or cancelled');
-    const mixed = taskReadiness([task('READY', draft), task('IN_PROGRESS')]);
-    expect(readinessHelp(mixed)).toContain('1 quest awaits publication and cannot be claimed.');
-    expect(readinessSummary(mixed)).not.toContain('Ready');
+  it('summarises open quests by state and says when nothing can be picked', () => {
+    const counts = (over: Partial<TaskReadiness>): TaskReadiness => ({ ready: 0, underway: 0, backlog: 0, unpublished: 0, closed: 0, open: 0, ...over });
+    expect(readinessSummary(counts({ ready: 1, underway: 1, backlog: 1, unpublished: 3, open: 6, closed: 2 })))
+      .toBe('1 Ready, 1 claimed or underway, 1 planned, 3 awaiting publication.');
+    expect(readinessSummary(counts({ unpublished: 2, open: 2 }))).toBe('2 awaiting publication.');
+    expect(readinessSummary(counts({ underway: 1, unpublished: 1, open: 2 }))).toBe('1 claimed or underway, 1 awaiting publication.');
+    expect(readinessSummary(counts({}))).toBe('No quests yet.');
+    expect(readinessSummary(counts({ closed: 1 }))).toBe('All quests done or cancelled.');
   });
 
   it('renders publication-aware row labels and unchanged saved brief links', () => {

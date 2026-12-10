@@ -250,14 +250,6 @@ export function readCreationReturnRecord(storage: DraftStorage, state: string, n
   return parsed;
 }
 
-export function removeCreationReturnRecord(storage: DraftStorage, state: string): void {
-  try {
-    storage.removeItem(creationReturnKey(state));
-  } catch {
-    /* Nothing to remove. */
-  }
-}
-
 /**
  * Removes expired, future-dated, incoherent or unreadable records, and any record
  * `alsoRemove` selects. Called when a creation page mounts and when a creation is

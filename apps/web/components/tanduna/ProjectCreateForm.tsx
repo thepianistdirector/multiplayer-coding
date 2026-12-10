@@ -805,12 +805,6 @@ export function ProjectCreateForm({
   );
 }
 
-/** Exposed for the page that lands after creation, so the draft does not reappear on the next new project. */
-export function discardProjectDraft(draftKey: string): void {
-  if (typeof window === 'undefined') return;
-  clearProjectDraft(window.sessionStorage, draftKey);
-}
-
 /* Form primitives ----------------------------------------------------------- */
 
 function CreateButton({ disabled, done = false }: { disabled: boolean; done?: boolean }) {
