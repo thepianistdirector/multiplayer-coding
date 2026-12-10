@@ -117,7 +117,14 @@ export default async function PublishedRoadmapPage({
           plansHref={plansHref}
           emptyNotice={emptyWaves}
         />
-        {!showPlans && !result.plans.length ? null : !showPlans ? (
+        {!showPlans && !result.plans.length ? (
+          // Quests published one by one have no plan to open, so their progress shows here.
+          projectProgress.progress.total > 0 ? (
+            <div className="border-t border-[var(--border-subtle)] pt-6">
+              <ProjectProgress summary={projectProgressDisplay(projectProgress)} />
+            </div>
+          ) : null
+        ) : !showPlans ? (
           <p className="border-t border-[var(--border-subtle)] pt-6">
             <Link className="td-link" href={`${base}?plans=1#published-plans`} prefetch={false}>
               Show the published quest plans
