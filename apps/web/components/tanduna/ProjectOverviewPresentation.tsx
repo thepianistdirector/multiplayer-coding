@@ -6,7 +6,7 @@ import { authReturnEntry } from '../../lib/auth-return';
 import type { TaskSummary } from '../../lib/scoped';
 import { GitHubRepositoryConnection } from './GitHubRepositoryConnection';
 import { Empty } from './Empty';
-import { Bar, ContentTitle, Group } from './LocationBar';
+import { ContentTitle, Group } from './LocationBar';
 import type { MemberEntry } from './ProjectNav';
 import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
@@ -121,15 +121,6 @@ export function ProjectOverviewPresentation({
 
   return (
     <>
-      <Bar
-        crumbs={[{ label: project.name }]}
-        meta={<span>{plural(memberCount, 'member')}</span>}
-        actions={
-          <Link href={publicHref} className="td-btn td-btn-ghost td-btn-sm">
-            {isPublic ? 'Public page' : 'About'}
-          </Link>
-        }
-      />
       <main className="td-content td-content-wide">
         {/* After a GitHub callback the receipt renders first, before anything else on the page. */}
         {callbackStatus ? (

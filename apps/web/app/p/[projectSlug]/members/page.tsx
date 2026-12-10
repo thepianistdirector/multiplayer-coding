@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { authReturnEntry } from '../../../../lib/auth-return';
 import { Avatar } from '../../../../components/tanduna/Avatar';
 import { Empty } from '../../../../components/tanduna/Empty';
-import { Bar, ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
+import { ContentTitle, Group } from '../../../../components/tanduna/LocationBar';
 import { Tag } from '../../../../components/tanduna/Tag';
 import { isMaintainerRole, roleLabel, roleRank } from '../../../../components/tanduna/labels';
 import { currentActor } from '../../../../lib/actor';
@@ -76,16 +76,6 @@ export default async function MembersPage({
 
   return (
     <>
-      <Bar
-        crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Members' }]}
-        actions={
-          !membership ? (
-            <Link href={user ? `/projects/${project.slug}` : authReturnEntry('/auth/sign-in', `/projects/${project.slug}`)} className="td-btn td-btn-sm">
-              {user ? 'Join' : 'Sign in'}
-            </Link>
-          ) : null
-        }
-      />
       <main className="td-content td-content-wide">
         {shown ? (
           <p role="status" className="td-notice mb-4" data-tone={shown.tone}>
@@ -95,7 +85,13 @@ export default async function MembersPage({
         <ContentTitle
           title="Members"
           count={members.length}
-
+          actions={
+            !membership ? (
+              <Link href={user ? `/projects/${project.slug}` : authReturnEntry('/auth/sign-in', `/projects/${project.slug}`)} className="td-btn td-btn-sm">
+                {user ? 'Join' : 'Sign in'}
+              </Link>
+            ) : undefined
+          }
         />
         {members.length === 0 ? (
           <div className="mt-6">

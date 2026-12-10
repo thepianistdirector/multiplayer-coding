@@ -1254,6 +1254,11 @@ h3 {
     opacity: 0.55;
     cursor: not-allowed;
   }
+  /* Locked fields look locked without fading their labels below readable contrast. */
+  .td-fieldset:disabled :is(input, textarea, select) {
+    background: var(--bg-elevated);
+    cursor: not-allowed;
+  }
   .td-btn-primary {
     background: var(--accent-primary);
     border-color: var(--text-primary);
