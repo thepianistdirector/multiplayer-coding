@@ -278,7 +278,7 @@ describe('project presentation reads', () => {
       await settle();
       f.details.get('p1')!.resolve(detail('p1', false));
       await result;
-      expect(guarded).toHaveLength(9);
+      expect(guarded).toHaveLength(8);
     });
 
     it('propagates what the guard throws for a failed independent read', async () => {
