@@ -70,6 +70,15 @@ it('shows the Record to every visitor, and the empty Record only on your own pro
   expect(mocks.getPublicQuestRecords).toHaveBeenLastCalledWith('alice');
 });
 
+it('counts quests, not pull requests, and states no total once the list is cut off', async () => {
+  mocks.currentActor.mockResolvedValue(null);
+  mocks.getPublicProfile.mockResolvedValue(profile);
+  mocks.getPublicQuestRecords.mockResolvedValueOnce([merged(42, 'neon', 'Neon'), { ...merged(43, 'neon', 'Neon'), taskId: 'tsk_42' }]);
+  expect(await render()).toContain('1 quest merged in 1 project');
+  mocks.getPublicQuestRecords.mockResolvedValueOnce(Array.from({ length: 50 }, (_, index) => merged(index + 1, 'neon', 'Neon')));
+  expect(await render()).not.toMatch(/merged in \d|Latest 50/);
+});
+
 it('opens with the record: how much was merged, then one stamp per quest, before skills', async () => {
   mocks.currentActor.mockResolvedValue(null);
   mocks.getPublicProfile.mockResolvedValue({ ...profile, skills: [{ id: 'skl_1', name: 'TypeScript' }] });
