@@ -1,35 +1,37 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import { Empty } from '../../components/tanduna/Empty';
 import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
-import { Icon } from '../../components/tanduna/Icon';
-import { Bar, ContentTitle, Group } from '../../components/tanduna/LocationBar';
+import { ContentTitle, Group } from '../../components/tanduna/LocationBar';
+import { MyQuestList } from '../../components/tanduna/MyQuestList';
 import { ProjectListItem } from '../../components/tanduna/ProjectListItem';
 import { formatDate, isPublicProject } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
+import { loadMyQuests } from '../../lib/my-quests';
 import { listActorProjects } from '../../lib/scoped';
-import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Home · Tanduna' };
 
+/** Where you land when signed in: the quests you hold, what happened since, and your projects. */
 export default async function AppHome() {
   const user = await currentActor();
-  const app = await getApp();
   if (!user) {
     return (
       <SiteFrame viewer={null}>
         <main className="td-page">
           <div className="max-w-lg">
-            <h1 className="td-title !text-[24px] !leading-[30px]">Sign in to see your home</h1>
+            <h1 className="td-title !text-[24px] !leading-[30px]">Sign in to see your quests</h1>
             <p className="td-sub">
-              Your projects and inbox are here. Public projects can be read without an account.
+              The quests you claim, your notifications and your projects are here. Public projects can be read without an
+              account.
             </p>
             <div className="td-form-actions mt-5">
               <Link href="/auth/sign-in" className="td-btn td-btn-primary">
                 Sign in
               </Link>
-              <Link href="/explore" className="td-btn">
-                Explore projects
+              <Link href="/quests" className="td-btn">
+                Browse quests
               </Link>
             </div>
           </div>
@@ -38,75 +40,56 @@ export default async function AppHome() {
     );
   }
 
-  const [projects, inbox] = await Promise.all([
+  const app = await getApp();
+  const [quests, projects, inbox] = await Promise.all([
+    loadMyQuests(app, user.id),
     listActorProjects(app, user.id),
     app.inbox(user.id),
   ]);
+  const isOpen = (status: string) => status !== 'DONE' && status !== 'CANCELLED';
+  const open = quests.filter((quest) => isOpen(quest.status));
+  const closed = quests.filter((quest) => !isOpen(quest.status));
   const activeInbox = inbox.filter((item) => item.archivedAt == null);
   const unread = activeInbox.filter((item) => !item.read).length;
   const recent = [...activeInbox].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
+  // Public projects first; each row says whether it is public, unlisted or private.
+  const myProjects = [...projects].sort((a, b) => Number(isPublicProject(b)) - Number(isPublicProject(a)));
   const viewer = { displayName: user.displayName, username: user.username };
-  // Public projects anyone can read come first; unlisted and private ones stay listed as what they are.
-  const publicProjects = projects.filter((project) => isPublicProject(project));
-  const otherProjects = projects.filter((project) => !isPublicProject(project));
 
   return (
     <AppFrame viewer={viewer}>
-      <Bar
-        crumbs={[{ label: 'Home' }]}
-        actions={
-          <>
-            <Link href="/explore" className="td-btn td-btn-ghost td-btn-sm">
-              <Icon name="compass" size={14} />
-              Explore projects
-            </Link>
-            <Link href="/app/projects/new" className="td-btn td-btn-sm">
-              <Icon name="plus" size={14} />
-              New project
-            </Link>
-          </>
-        }
-      />
-      <main className="td-content td-content-wide">
+      <main className="td-content">
         <ContentTitle title="Home" />
 
         <Group
-          id="projects-title"
-          title="Your public projects"
-          count={publicProjects.length}
+          id="quests-title"
+          title="Your quests"
+          count={open.length}
+          {...(open.length > 0 ? { href: '/quests', hrefLabel: 'Browse quests' } : {})}
         >
-          {publicProjects.length > 0 ? (
-            <ul className="td-list">
-              {publicProjects.map((project) => (
-                <ProjectListItem key={project.id} project={project} href={`/p/${project.slug}`} />
-              ))}
-            </ul>
+          {open.length > 0 ? (
+            <MyQuestList rows={open} />
           ) : (
             <Empty
-              title="You are not in a public project yet."
+              align="start"
+              title="You hold no open quest."
+              body="Pick one from the board and claim it on its page."
               actions={
-                <>
-                  <Link href="/explore" className="td-btn td-btn-sm td-btn-primary">
-                    Explore projects
-                  </Link>
-                  <Link href="/app/projects/new" className="td-btn td-btn-sm">
-                    New project
-                  </Link>
-                </>
+                <Link href="/quests" className="td-btn td-btn-sm td-btn-primary">
+                  Browse quests
+                </Link>
               }
             />
           )}
+          {closed.length > 0 ? (
+            <details className="td-details mt-3">
+              <summary>Done or cancelled ({closed.length})</summary>
+              <div className="td-details-body">
+                <MyQuestList rows={closed} />
+              </div>
+            </details>
+          ) : null}
         </Group>
-
-        {otherProjects.length > 0 ? (
-          <Group id="other-projects-title" title="Unlisted and private projects" count={otherProjects.length}>
-            <ul className="td-list">
-              {otherProjects.map((project) => (
-                <ProjectListItem key={project.id} project={project} href={`/p/${project.slug}`} />
-              ))}
-            </ul>
-          </Group>
-        ) : null}
 
         <Group
           id="inbox-title"
@@ -135,6 +118,36 @@ export default async function AppHome() {
             </ul>
           ) : (
             <Empty align="start" title="Nothing in your inbox." />
+          )}
+        </Group>
+
+        <Group
+          id="projects-title"
+          title="Your projects"
+          count={myProjects.length}
+          {...(myProjects.length > 0 ? { href: '/app/projects/new', hrefLabel: 'New project' } : {})}
+        >
+          {myProjects.length > 0 ? (
+            <ul className="td-list">
+              {myProjects.map((project) => (
+                <ProjectListItem key={project.id} project={project} />
+              ))}
+            </ul>
+          ) : (
+            <Empty
+              align="start"
+              title="You are not in a project yet."
+              actions={
+                <>
+                  <Link href="/explore" className="td-btn td-btn-sm">
+                    Explore projects
+                  </Link>
+                  <Link href="/app/projects/new" className="td-btn td-btn-sm">
+                    New project
+                  </Link>
+                </>
+              }
+            />
           )}
         </Group>
       </main>

@@ -103,8 +103,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Read the Gauntlet check',
-        body: 'The Tanduna Gauntlet check appears on the pull request. It passes when you hold the claim, your linked GitHub account opened the pull request, every change stays inside the allowed paths and out of the excluded ones, and any CI checks reported on the commit finish without a failure. If it bounces, fix what it names and push again. My quests shows each quest you hold with its latest verdict.',
-        action: { label: 'My quests', href: '/app/quests' },
+        body: 'The Tanduna Gauntlet check appears on the pull request. It passes when you hold the claim, your linked GitHub account opened the pull request, every change stays inside the allowed paths and out of the excluded ones, and any CI checks reported on the commit finish without a failure. If it bounces, fix what it names and push again. Your home page shows each quest you hold with its latest verdict.',
+        action: { label: 'Your quests', href: '/app' },
       },
       {
         title: 'Get reviewed and merged',

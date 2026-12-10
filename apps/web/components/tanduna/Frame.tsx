@@ -35,7 +35,6 @@ function destinations(viewer: Viewer): Destination[] {
   if (!viewer) return [QUESTS, PROJECTS, ...PITCH, DOCS];
   return [
     { href: '/app', label: 'Home', icon: 'home', exact: true },
-    { href: '/app/quests', label: 'My quests', icon: 'flag' },
     { href: '/app/review', label: 'Review', icon: 'pull' },
     { href: '/app/inbox', label: 'Inbox', icon: 'inbox' },
     QUESTS,

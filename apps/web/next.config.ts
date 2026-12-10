@@ -44,6 +44,8 @@ const nextConfig: NextConfig = {
         destination: '/projects/:projectSlug/roadmap',
         permanent: false,
       },
+      // The quests you hold are on the home page now.
+      { source: '/app/quests', destination: '/app', permanent: false },
     ];
   },
 };
