@@ -594,6 +594,9 @@ export async function connectGitHubRepository(
   assertRepositoryVisibilityCompatible(project.visibility, facts.repository);
   const identity = await getSourceControlIdentity(ctx, actorId);
   assertPersonalIdentity(identity, facts);
+  // The role can change while GitHub answers. The database would refuse the write anyway,
+  // but as a raw permission error instead of FORBIDDEN.
+  await withActor(ctx.pool, actorId, (tx) => requireCapPg(tx, actorId, project.id, 'repo.connect'));
   return withService(ctx.servicePool, actorId, async (tx) => {
     const current = await loadProjectById(tx, project.id);
     assertRepositoryVisibilityCompatible(current.visibility, facts.repository);
