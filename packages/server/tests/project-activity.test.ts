@@ -54,7 +54,8 @@ describe('recent activity on a public project card', () => {
     expect(await activity()).toEqual({ kind: 'merged', questTitle: fields.title, at: START + 2 * HOUR });
   });
 
-  it('says a quest is in review only once its pull request leaves draft', async () => {
+  /** A published quest with one pull request on it, opened an hour in. */
+  async function questWithPull(state: 'open' | 'merged', draft: boolean) {
     const task = await app.createTask('usr_bob', projectId, fields);
     await app.publishQuest('usr_bob', task.id);
     await testQuery(
@@ -66,10 +67,15 @@ describe('recent activity on a public project card', () => {
     await testQuery(
       `INSERT INTO gauntlet_pulls (id, provider, provider_repository_id, pull_number, project_id, connection_id, task_id, title, html_url,
          pull_state, draft, head_sha, requested_at, publish_state, created_at, updated_at)
-       VALUES ('gpr_activity', 'github', '4242', 1, $1, 'conn_activity', $2, 'Work in progress', 'https://github.com/octo/activity/pull/1',
-         'open', true, $3, $4, 'NONE', $4, $4)`,
-      [projectId, task.id, 'a'.repeat(40), START + HOUR],
+       VALUES ('gpr_activity', 'github', '4242', 1, $1, 'conn_activity', $2, 'Night theme', 'https://github.com/octo/activity/pull/1',
+         $3, $4, $5, $6, 'NONE', $6, $6)`,
+      [projectId, task.id, state, draft, 'a'.repeat(40), START + HOUR],
     );
+    return task;
+  }
+
+  it('says a quest is in review only once its pull request leaves draft', async () => {
+    await questWithPull('open', true);
     expect(await activity()).toMatchObject({ kind: 'added' });
 
     await testQuery("UPDATE gauntlet_pulls SET draft = false WHERE id = 'gpr_activity'");
@@ -78,5 +84,17 @@ describe('recent activity on a public project card', () => {
     // Re-running the checks days later touches the row, but nothing new went to review.
     await testQuery("UPDATE gauntlet_pulls SET updated_at = $1 WHERE id = 'gpr_activity'", [START + 72 * HOUR]);
     expect(await activity()).toEqual({ kind: 'review', questTitle: fields.title, at: START + HOUR });
+  });
+
+  it('dates a merge from the quest record, whatever touches the pull request later', async () => {
+    const task = await questWithPull('merged', false);
+    await testQuery(
+      `INSERT INTO quest_records (id, user_id, project_id, task_id, provider, provider_repository_id, pull_number, html_url, merged_sha, merged_at, recorded_at)
+       VALUES ('qr_activity', 'usr_alice', $1, $2, 'github', '4242', 1, 'https://github.com/octo/activity/pull/1', $3, $4, $4)`,
+      [projectId, task.id, 'b'.repeat(40), START + 2 * HOUR],
+    );
+    // Editing a merged pull request days later touches its row.
+    await testQuery("UPDATE gauntlet_pulls SET updated_at = $1 WHERE id = 'gpr_activity'", [START + 72 * HOUR]);
+    expect(await activity()).toEqual({ kind: 'merged', questTitle: fields.title, at: START + 2 * HOUR });
   });
 });
