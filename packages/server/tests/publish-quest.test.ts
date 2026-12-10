@@ -57,6 +57,25 @@ describe('publishing a quest in one step', () => {
     expect(await countRows('tasks')).toBe(before);
   });
 
+  it('counts toward the project progress, with no plan behind it', async () => {
+    const progress = async () => (await app.getProjectProgress('neon-colony', null)).progress;
+    const before = await progress();
+    const task = await draft();
+    expect(await progress()).toEqual(before);
+
+    await app.publishQuest('usr_bob', task.id);
+    expect(await progress()).toEqual({ ...before, total: before.total + 1 });
+
+    await app.claimTask('usr_bob', task.id);
+    expect(await progress()).toEqual({ ...before, total: before.total + 1, active: before.active + 1 });
+
+    await app.markQuestDone('usr_bob', task.id, 7);
+    const finished = { ...before, total: before.total + 1, done: before.done + 1 };
+    expect(await progress()).toEqual(finished);
+    const [card] = await app.listPublicProjectCards([projectId]);
+    expect(card?.progress.progress).toEqual(finished);
+  });
+
   it('publishes once however often it is asked', async () => {
     const task = await draft();
     await app.publishQuest('usr_bob', task.id);
