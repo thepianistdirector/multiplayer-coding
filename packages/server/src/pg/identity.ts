@@ -7,6 +7,8 @@ import {
   isReservedUsername,
   isValidUsername,
   normalizeUsername,
+  PROJECT_SLUG_MAX,
+  PROJECT_SLUG_PATTERN,
   type Capability,
   type ProjectAccessInput,
   type EffectiveEntitlements,
@@ -201,6 +203,12 @@ export async function createProjectInTransaction(
   userId: string,
   input: CreateProjectFields,
 ): Promise<Project> {
+  if (input.slug.length > PROJECT_SLUG_MAX || !PROJECT_SLUG_PATTERN.test(input.slug)) {
+    throw new DomainError(
+      'INVALID_INPUT',
+      `A project address is lowercase letters and numbers joined by single dashes, at most ${PROJECT_SLUG_MAX} characters.`,
+    );
+  }
   try {
       const result = await tx.query<Record<string, unknown>>(
         `SELECT * FROM create_project_guarded(

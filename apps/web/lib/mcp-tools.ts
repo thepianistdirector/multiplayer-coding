@@ -458,7 +458,7 @@ const tools: RegisteredTool[] = [
       inputSchema: objectSchema(
         {
           name: stringSchema('Project name.', 200),
-          projectSlug: stringSchema('Slug for the new project.', 200),
+          projectSlug: stringSchema('Address of the new project: lowercase letters and numbers joined by single dashes, at most 48 characters.', 200),
           tagline: stringSchema('Short project promise.', 500),
           descriptionMarkdown: stringSchema('Project description in Markdown.', 100_000),
           visibility: { type: 'string', enum: ['PUBLIC', 'UNLISTED', 'PRIVATE'] },
