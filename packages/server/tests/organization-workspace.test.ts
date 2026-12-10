@@ -494,7 +494,6 @@ describe('fixed organization repository-first creation', () => {
 describe('beta repository-first capacity', () => {
   it('creates 22 private and four public projects as an ordinary member, with replay and private isolation', async () => {
     const { app, fake, org } = await fixture();
-    const checkout = vi.spyOn(app.adapters.billing, 'createCheckout');
     const beforeEntitlements = await app.userEntitlements('member');
     for (let n = 0; n < 26; n++) {
       const isPrivate = n < 22;
