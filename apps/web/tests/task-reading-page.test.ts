@@ -203,6 +203,17 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(await storeSnapshot()).toEqual(before);
   });
 
+  it('a quest published in one step can be edited, but not given new model instructions', async () => {
+    const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
+    mock.actor.mockResolvedValue(data.actors.get('owner')!);
+    const quest = await data.app.createTask('owner', data.project.id, { ...fields, title: 'Published in one step' });
+    await data.app.publishQuest('owner', quest.id);
+    const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ projectSlug: data.project.slug, taskId: quest.id }), searchParams: Promise.resolve({}) }));
+    expect(html).toContain(`/p/${data.project.slug}/tasks/${quest.id}/edit`);
+    expect(html).not.toContain('Set model instructions');
+    expect(html).not.toContain('id="publication-title"');
+  });
+
   it('names the connected repository instead of its internal connection ID', async () => {
     const { default: Page } = await import('../app/p/[projectSlug]/tasks/[taskId]/page');
     mock.actor.mockResolvedValue(data.actors.get('owner')!);

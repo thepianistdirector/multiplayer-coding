@@ -78,6 +78,16 @@ describe('publishing a quest in one step', () => {
     });
   });
 
+  it('keeps the model instructions fixed once published, and says why', async () => {
+    const task = await draft();
+    await app.publishQuest('usr_bob', task.id);
+    const instructions = { allowed: [{ provider: 'openai', model: 'gpt-6-astra', minEffort: 'high' as const }], note: 'Use high effort.' };
+    await expect(app.setTaskModelRequirement('usr_bob', task.id, instructions)).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+      message: expect.stringContaining('A published quest can change only'),
+    });
+  });
+
   it('closes like any published quest', async () => {
     const task = await draft();
     await app.publishQuest('usr_bob', task.id);
