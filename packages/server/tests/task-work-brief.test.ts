@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Project, Task } from '../src/models.js';
 import { createTaskWorkBrief } from '../src/task-work-brief.js';
+import type { TaskPublicationSummary } from '../src/task-publication-types.js';
 
 const project: Project = {
   id: 'prj_field_atlas',
@@ -180,17 +181,21 @@ describe('ordinary connected repository task brief', () => {
     expect(brief.markdown).not.toContain('## Current project repository context');
   });
 
-  it('keeps the reviewed content hash when the current connection changes', () => {
-    const reviewedHash = 'f'.repeat(64);
-    const first = createTaskWorkBrief(project, task, undefined, undefined, connection, reviewedHash);
-    const second = createTaskWorkBrief(project, task, undefined, undefined, {
+  it('keeps the published content hash when the current connection changes', () => {
+    const published: TaskPublicationSummary = {
+      state: 'PUBLISHED', publicationId: 'publication_fixture', reviewStatus: 'PASSED',
+      reviewEvidenceKind: 'fixture', snapshotHash: 'f'.repeat(64), roadmapPosition: 1, dependsOnTaskIds: [],
+    };
+    const first = createTaskWorkBrief(project, task, undefined, published, connection);
+    const second = createTaskWorkBrief(project, task, undefined, published, {
       ...connection, htmlUrl: 'https://github.com/fixture/replacement', fullName: 'fixture/replacement',
-    }, reviewedHash);
+    });
+    const hash = `### Publication content hash\n\n\`\`\`text\n${published.snapshotHash}\n\`\`\``;
     expect(first.markdown).toContain(connection.htmlUrl);
     expect(second.markdown).toContain('https://github.com/fixture/replacement');
     expect(second.markdown).toContain('The current location was not frozen or approved with the task revision.');
-    expect(first.markdown).toContain(reviewedHash);
-    expect(second.markdown).toContain(reviewedHash);
+    expect(first.markdown).toContain(hash);
+    expect(second.markdown).toContain(hash);
   });
 });
 
