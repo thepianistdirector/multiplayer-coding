@@ -39,7 +39,7 @@ describe('ordinary task revision editor', () => {
     expect(brief.markdown).toContain(edited.title);
     expect(brief.markdown).toContain(edited.goal);
     expect(brief.markdown).toContain(edited.body);
-    expect(brief.markdown).toContain('### Saved revision\n\n```text\n2\n```');
+    expect(brief.markdown).toContain('· revision 2\n');
     expect(brief.markdown.indexOf('Second result')).toBeLessThan(brief.markdown.indexOf('First result'));
   });
   it('corrects draft scope in saved readback, brief and the subsequently frozen snapshot', async () => {

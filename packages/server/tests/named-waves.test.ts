@@ -63,7 +63,7 @@ describe('ordinary named-wave draft lifecycle', () => {
     await app.decideProposal('owner', proposalId, true, 'yes');
     const view = await app.getScopedTaskView('waves', tasks[1]!, null);
     expect(view.task.publication?.wave).toEqual({ id: draft.plan.waves[1]!.id, name: 'Launch', position: 2 });
-    expect((await app.getTaskWorkBrief('waves', tasks[1]!, null)).markdown).toContain('### Wave\n\n```text\n2. Launch\n```');
+    expect((await app.getTaskWorkBrief('waves', tasks[1]!, null)).markdown).toContain('## Wave\n\n```text\n2. Launch\n```');
     expect((await app.getScopedTaskView('waves', tasks[2]!, null)).task.publication?.wave).toBeNull();
     const final = await app.getTaskPublication('waves', submitted.id, null);
     expect(final.request).toEqual(submitted.request);
@@ -130,7 +130,7 @@ describe('ordinary named-wave draft lifecycle', () => {
     expect(submitted.request.snapshot).toHaveProperty('waves', []);
     expect(submitted.request.snapshot.tasks[0]).toHaveProperty('waveId', null);
     expect((await app.getScopedTaskView('waves', tasks[0]!, 'owner')).task.publication?.wave).toBeNull();
-    expect((await app.getTaskWorkBrief('waves', tasks[0]!, 'owner')).markdown).toContain('### Wave\n\nUnassigned.');
+    expect((await app.getTaskWorkBrief('waves', tasks[0]!, 'owner')).markdown).not.toContain('## Wave');
   });
 });
 

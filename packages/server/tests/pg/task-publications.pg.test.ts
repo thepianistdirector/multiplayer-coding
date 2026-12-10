@@ -254,7 +254,7 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
     expect((await harness.app.getScopedProposalView(project.slug, proposal.id, 'member')).proposal.approvedOptionKey).toBe(input.optionKey);
     expect((await harness.app.listProjectTasks(project.slug, 'member')).tasks).toHaveLength(2);
     const brief = await harness.app.getTaskWorkBrief(project.slug, second.id, null);
-    expect(brief.markdown).toContain(publication.request.snapshotHash);
+    expect(brief.markdown).not.toContain('Draft:');
     expect(brief.markdown).toContain(first.id);
     // The repository location is read live; moving it never rewrites what was reviewed.
     const reviewed = async () => [
@@ -266,7 +266,6 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
     expect(relocated.rowCount).toBe(1);
     const moved = await harness.app.getTaskWorkBrief(project.slug, second.id, null);
     expect(moved.markdown).toContain('https://github.com/fixture/replacement');
-    expect(moved.markdown).toContain(publication.request.snapshotHash);
     expect(await reviewed()).toEqual(before);
     await expect(
       harness.app.setTaskModelRequirement('owner', first.id, {
@@ -405,9 +404,9 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
     );
     const tasks = await harness.app.listProjectTasks(project.slug, 'member');
     expect(tasks.tasks.map((task) => task.id)).toEqual([first.id]);
-    expect((await harness.app.getTaskWorkBrief(project.slug, first.id, null)).markdown).toContain(
-      'no Tanduna prepublication review is recorded',
-    );
+    const { markdown } = await harness.app.getTaskWorkBrief(project.slug, first.id, null);
+    expect(markdown).not.toContain('Draft:');
+    expect(markdown).not.toContain('was reviewed');
     expect((await harness.owner.query('SELECT id FROM task_publications')).rows).toEqual([]);
   });
 

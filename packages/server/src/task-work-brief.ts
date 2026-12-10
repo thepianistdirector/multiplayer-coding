@@ -35,29 +35,23 @@ function fenced(value: string, language = 'text'): string {
   return `${marker}${language}\n${value}\n${marker}`;
 }
 
-function savedValue(value: string | null): string {
-  return value === null ? 'Not configured.' : fenced(value);
-}
-
 function savedList(values: readonly string[], language = 'text'): string {
-  if (values.length === 0) return 'None saved.';
-  return values
-    .map((value, index) => `### ${index + 1}\n\n${fenced(value, language)}`)
-    .join('\n\n');
+  return values.length === 0 ? 'None saved.' : fenced(values.join('\n'), language);
 }
 
 function acceptanceCriteria(values: readonly string[]): string {
   if (values.length === 0) return 'None saved.';
-  return values
-    .map((value, index) => `### Criterion ${index + 1}\n\n${fenced(value, 'markdown')}`)
-    .join('\n\n');
+  return values.map((value, index) => `**${index + 1}.**\n\n${fenced(value, 'markdown')}`).join('\n\n');
 }
 
-function sizeBudgetLine(settings: GauntletSettings | null): string {
+function sizeBudget(settings: GauntletSettings | null): string[] {
   const resolved = settings ?? defaultGauntletSettings();
   const reason = raisedBudgetReason(resolved);
-  const origin = reason ? `raised in plan review above size ${resolved.sizeClass}: ${reason}` : resolved.maxChangedLines === null ? `size ${resolved.sizeClass}` : 'set by a maintainer';
-  return `${gauntletBudget(resolved)} changed lines (${origin}). Lockfiles and generated files do not count.`;
+  const origin = reason ? `raised in plan review above size ${resolved.sizeClass}` : resolved.maxChangedLines === null ? `size ${resolved.sizeClass}` : 'set by a maintainer';
+  return [
+    `${gauntletBudget(resolved)} changed lines (${origin}). Lockfiles and generated files do not count. Going over never bounces the pull request: add a \`## Size justification\` section to the description saying why the quest needs it.`,
+    ...(reason ? ['', 'Why it was raised:', '', fenced(reason)] : []),
+  ];
 }
 
 export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string, publication?: TaskPublicationSummary, repository?: TaskWorkBriefRepository | null, reviewedHash: string | null = null, gauntletSettings: GauntletSettings | null = null): TaskWorkBrief {
@@ -68,20 +62,40 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
   };
   const connection = repository?.projectId === project.id ? repository : null;
   const requirement = task.modelRequirement;
-  const reviewLabel = publication?.reviewEvidenceKind === 'fixture'
-    ? `fixture ${publication.reviewStatus} (not actual provider evidence)`
-    : publication?.reviewEvidenceKind === 'maintainer_agent'
-      ? `${publication.reviewStatus} by the submitting maintainer's own agent (self-review, not observed by Tanduna)`
-      : publication?.reviewStatus ?? 'not submitted for review';
   const models = requirement?.allowed.map((option) =>
     `- ${option.provider} / ${option.model}${option.minEffort ? ` · minimum effort ${option.minEffort}` : ''}`,
   ).join('\n');
-  const efforts = [...new Set(requirement?.allowed.flatMap((option) => option.minEffort ? [option.minEffort] : []) ?? [])];
+  // The server treats a quest with no publication entry as unpublished.
+  const draft = publication?.state !== 'PUBLISHED' && publication?.state !== 'LEGACY_UNREVIEWED';
   const markdown = [
     '# Quest work brief',
     '',
-    '> This brief contains saved work instructions. It does not reserve or claim the quest, start an agent, verify a model, report token usage, prove completed checks, or establish a merged contribution.',
+    fenced(task.title),
     '',
+    `Quest ID \`${task.id}\` · ${task.status} · revision ${task.revision}`,
+    '',
+    'Project:',
+    '',
+    fenced(project.slug),
+    '',
+    ...(task.claim ? ['Claimed by:', '', fenced(`${claimantDisplayName ?? task.claim.userId} since ${new Date(task.claim.claimedAt).toISOString()}`)] : ['Not claimed.']),
+    '',
+    ...(draft ? ['Draft: a maintainer has not published this quest, so it cannot be claimed yet.', ''] : []),
+    ...(publication?.state === 'PUBLISHED' && reviewedHash !== null && reviewedHash !== task.revisionHash
+      ? ['A maintainer edited these instructions after the plan they came from was reviewed.', '']
+      : []),
+    ...(task.supersession?.kind === 'closed' ? [
+      '## Closed by a maintainer', '',
+      'Closed, not completed. Nobody can claim it. The instructions below are kept as history.', '',
+      'Recorded by ' + task.supersession.createdBy + ' at ' + new Date(task.supersession.createdAt).toISOString(), '',
+      fenced(task.supersession.reason), '',
+    ] : task.supersession ? [
+      '## Superseded', '',
+      'Superseded, not completed. Do not work on it; the instructions below are kept as history.', '',
+      'Replaced by the plan:', '', fenced(task.supersession.replacementPlanTitle), '',
+      'Recorded by ' + task.supersession.createdBy + ' at ' + new Date(task.supersession.createdAt).toISOString(), '',
+      fenced(task.supersession.reason), '',
+    ] : []),
     '## Allowed work paths',
     '',
     savedList(fields.allowedPaths),
@@ -92,95 +106,11 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     '## Size budget',
     '',
-    sizeBudgetLine(gauntletSettings),
-    '',
-    'Size honestly. Going over the budget never bounces the pull request: the Gauntlet reports it to the reviewer. When you go over, add a `## Size justification` section to the description: why the extra lines are needed for this quest, and what could not be split. The reviewer checks it against the quest\'s goal. Do not split work only to fit the budget.',
+    ...sizeBudget(gauntletSettings),
     '',
     '## Proof commands',
     '',
     savedList(fields.requiredCommands, 'sh'),
-    '',
-    '## Project',
-    '',
-    '### Project ID',
-    '',
-    fenced(project.id),
-    '',
-    '### Project slug',
-    '',
-    fenced(project.slug),
-    '',
-    '### Project name',
-    '',
-    fenced(project.name),
-    '',
-    '## Quest',
-    '',
-    '### Quest ID',
-    '',
-    fenced(task.id),
-    '',
-    '### Title',
-    '',
-    fenced(task.title),
-    '',
-    '### Status',
-    '',
-    fenced(task.status),
-    '',
-    ...(task.supersession?.kind === 'closed' ? [
-      '### Closed by a maintainer', '',
-      'Closed, not completed. Nobody can claim it. The original instructions below are kept as history.', '',
-      'Recorded by ' + task.supersession.createdBy + ' at ' + new Date(task.supersession.createdAt).toISOString(), '',
-      fenced(task.supersession.reason), '',
-    ] : task.supersession ? [
-      '### Planning supersession', '',
-      'Superseded, not completed. The original instructions below are kept as history; the Publication section says whether they were reviewed. This planning closure is not proof that execution adapters prevent future execution.', '',
-      'Replacement plan:', '', fenced(task.supersession.replacementPlanTitle), '',
-      'Replacement poll: /p/' + project.slug + '/proposals/' + task.supersession.replacementProposalId, '',
-      'Replacement publication: ' + task.supersession.replacementPublicationId, '',
-      'Replacement snapshot hash: ' + task.supersession.replacementSnapshotHash, '',
-      'Recorded by ' + task.supersession.createdBy + ' at ' + new Date(task.supersession.createdAt).toISOString(), '',
-      fenced(task.supersession.reason), '',
-    ] : []),
-    '### Claimed by',
-    '',
-    task.claim ? fenced(`${claimantDisplayName ?? task.claim.userId} since ${new Date(task.claim.claimedAt).toISOString()}`) : 'Not claimed.',
-    '',
-    '### Saved revision',
-    '',
-    fenced(String(task.revision)),
-    '',
-    ...(publication?.state === 'PUBLISHED' && reviewedHash !== null && reviewedHash !== task.revisionHash
-      ? [`Edited after review: the reviewed plan record holds revision hash ${reviewedHash}; these instructions have revision hash ${task.revisionHash}, edited by a maintainer before anyone claimed the quest.`, '']
-      : []),
-    '### Publication',
-    '',
-    publication?.state === 'PUBLISHED'
-      ? publication.publicationId === null
-        ? 'Published by a maintainer.'
-        : 'Published after a textual task-plan review and approval of the linked poll option. This does not verify implementation or completed checks.'
-      : publication?.state === 'LEGACY_UNREVIEWED'
-        ? 'Legacy task — no Tanduna prepublication review is recorded.'
-        : `Maintainer draft — ${reviewLabel}. Not published to collaborators.`,
-    '',
-    ...(publication?.snapshotHash ? ['### Publication content hash', '', fenced(publication.snapshotHash), ''] : []),
-    ...(publication?.roadmapPosition ? ['### Roadmap position', '', String(publication.roadmapPosition), ''] : []),
-    '### Wave',
-    '',
-    publication?.wave ? fenced(`${publication.wave.position}. ${publication.wave.name}`) : 'Unassigned.',
-    '',
-    '### Prerequisites',
-    '',
-    publication?.dependsOnTaskIds.length ? savedList(publication.dependsOnTaskIds) : 'Not configured.',
-    '',
-    '### Required model',
-    '',
-    models ? `${fenced(models)}${requirement?.note ? `\n\n${fenced(requirement.note)}` : ''}` : 'Not configured.',
-    '',
-    '### Required effort',
-    '',
-    efforts.length ? efforts.join(', ') : 'Not configured.',
     '',
     '## Objective',
     '',
@@ -194,62 +124,25 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     acceptanceCriteria(fields.acceptanceCriteria),
     '',
-    '## Repository reference',
-    '',
-    '### Repository ID',
-    '',
-    savedValue(fields.repositoryId),
-    '',
-    '### Repository location',
-    '',
-    planning
-      ? 'See saved structured planning requirements and host source observations below. An absent observation is not a verified repository location.'
-      : connection
-      ? 'See current project repository context below. A repository location is not frozen in this task revision.'
-      : 'Not configured. Obtain the repository location from the project maintainer before starting work.',
-    '',
-    '### Base commit',
-    '',
-    savedValue(fields.baseSha),
-    '',
-    ...(connection ? [
-      '## Current project repository context',
-      '',
-      'This saved project connection is current context outside any approved immutable task revision and its publication content hash. It may change independently and does not prove a checked-out repository, branch, or commit.',
-      '',
-      fields.repositoryId === null
-        ? 'No repository ID is saved in this task revision. This connection does not assign a repository to the task.'
-        : fields.repositoryId === connection.id
-          ? 'The saved task repository ID matches this connection record. The current location was not frozen or approved with the task revision.'
-          : 'The saved task repository ID differs from this connection. Confirm the intended task repository with the maintainer.',
-      '',
-      '### Current connection ID',
-      '',
-      fenced(connection.id),
-      '',
-      '### Current repository name',
-      '',
-      fenced(connection.fullName),
-      '',
-      '### Current repository location',
-      '',
-      fenced(connection.htmlUrl),
-      '',
-    ] : []),
-    '## Expected artifact',
-    '',
-    savedValue(fields.expectedArtifactType),
-    '',
+    ...(fields.expectedArtifactType && fields.expectedArtifactType !== 'pull_request' ? ['## Expected artifact', '', fenced(fields.expectedArtifactType), ''] : []),
+    ...(publication?.wave ? ['## Wave', '', fenced(`${publication.wave.position}. ${publication.wave.name}`), ''] : []),
+    ...(publication?.dependsOnTaskIds.length ? ['## Prerequisites', '', 'These quests must be done or closed before you can claim this one:', '', savedList(publication.dependsOnTaskIds), ''] : []),
+    ...(models ? ['## Required model', '', fenced(models), '', ...(requirement?.note ? [fenced(requirement.note), ''] : [])] : []),
     '## Opening the pull request',
     '',
-    'Before a maintainer reads it, the Tanduna Gauntlet checks the pull request against this quest and reports a check run on it. It bounces a pull request that:',
+    ...(connection ? ['Repository:', '', fenced(connection.htmlUrl), ''] : planning ? [] : ['No repository is connected. Ask the maintainer where the code lives before you start.', '']),
+    ...(connection && fields.repositoryId !== connection.id
+      ? ['This quest is not linked to this repository, so the Gauntlet would bounce your pull request. Ask a maintainer to link it before you start.', '']
+      : []),
+    ...(fields.baseSha ? ['Base commit:', '', fenced(fields.baseSha), ''] : []),
+    'Claim the quest first (`tanduna.tasks.claim`, or Claim on its page). The Tanduna Gauntlet then bounces a pull request that:',
     '',
     `- does not name this quest: push branch \`quest/${task.id}\` (a suffix such as \`quest/${task.id}-short-name\` is fine) or add the line \`Quest: ${task.id}\` to the description;`,
-    '- is not opened by the GitHub account linked on Tanduna to the person holding the claim (link it in Profile settings, `/app/settings/profile`);',
+    '- is not opened by the GitHub account linked on Tanduna to the person holding the claim (link it at `/app/settings/profile`);',
     '- changes any path outside the allowed work paths, or any excluded path;',
     "- fails the repository's own CI.",
     '',
-    'The Gauntlet never merges and never runs code. A pull request that passes still needs a maintainer review.',
+    'The Gauntlet never merges and never runs code. A maintainer reviews what passes.',
     '',
     ...(planning ? [
       '## Saved structured planning requirements',

@@ -92,9 +92,8 @@ describe('task claims and model requirements', () => {
     });
     expect(normalizeOptionalMetadata(await savedTask())).toEqual(normalizeOptionalMetadata(task));
     const { markdown } = await app.getTaskWorkBrief('task-claims', task.id, null);
-    expect(markdown).toContain('### Claimed by\n\nNot claimed.');
-    expect(markdown).toContain('### Required model\n\nNot configured.');
-    expect(markdown).toContain('### Required effort\n\nNot configured.');
+    expect(markdown).toContain('\nNot claimed.\n');
+    expect(markdown).not.toContain('## Required model');
   });
 
   it.each(['BACKLOG', 'READY'] as const)('claims %s and restores that status on release', async (status) => {
@@ -485,16 +484,16 @@ describe('task claims and model requirements', () => {
       expect(summary?.modelRequirement).toEqual(requirement);
     }
     const { markdown } = await app.getTaskWorkBrief('task-claims', task.id, null);
-    expect(markdown).toContain(`### Status\n\n\`\`\`text\nCLAIMED\n\`\`\`\n\n### Claimed by\n\n\`\`\`text\nClaim alice since ${new Date(claimed.claim!.claimedAt).toISOString()}`);
-    expect(markdown).toContain('### Required model\n\n```text\n- openai / gpt-6-astra · minimum effort high\n- anthropic / claude-fable-5-1 · minimum effort medium\n- google / gemini · minimum effort high\n```');
+    expect(markdown).toContain('· CLAIMED · revision ');
+    expect(markdown).toContain(`Claimed by:\n\n\`\`\`text\nClaim alice since ${new Date(claimed.claim!.claimedAt).toISOString()}`);
+    expect(markdown).toContain('## Required model\n\n```text\n- openai / gpt-6-astra · minimum effort high\n- anthropic / claude-fable-5-1 · minimum effort medium\n- google / gemini · minimum effort high\n```');
     expect(markdown).toContain(requirement.note);
-    expect(markdown).toContain('### Required effort\n\nhigh, medium\n');
     await app.setTaskModelRequirement('usr_owner', task.id, {
       allowed: [{ provider: 'openai', model: 'gpt-6-astra', minEffort: null }], note: null,
     });
     const noEffort = await app.getTaskWorkBrief('task-claims', task.id, null);
-    expect(noEffort.markdown).toContain('### Required model\n\n```text\n- openai / gpt-6-astra\n```');
-    expect(noEffort.markdown).toContain('### Required effort\n\nNot configured.');
+    expect(noEffort.markdown).toContain('## Required model\n\n```text\n- openai / gpt-6-astra\n```');
+    expect(noEffort.markdown).not.toContain('minimum effort');
   });
 
   it('falls back to the claimant userId when no profile is known', async () => {

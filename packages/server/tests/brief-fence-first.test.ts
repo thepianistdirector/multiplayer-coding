@@ -32,11 +32,10 @@ describe('quest work brief puts the fence first', () => {
       '## Excluded work paths',
       '## Size budget',
       '## Proof commands',
-      '## Project',
+      '## Objective',
     ]);
-    const notice = markdown.indexOf('> This brief contains saved work instructions.');
-    expect(notice).toBeGreaterThan(0);
-    expect(notice).toBeLessThan(markdown.indexOf('## Allowed work paths'));
+    // One screen for an ordinary quest.
+    expect(markdown.split('\n').length).toBeLessThan(80);
     expect(markdown).toContain('```text\nsrc/current/**\n```');
     expect(markdown).not.toContain('src/first/**');
     for (const heading of ['## Allowed work paths', '## Excluded work paths', '## Size budget', '## Proof commands']) {
