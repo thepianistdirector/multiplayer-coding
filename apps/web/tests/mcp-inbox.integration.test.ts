@@ -54,10 +54,10 @@ describe('MCP Inbox', () => {
     return (await response.json()).result;
   }
   async function inbox(actorId: string, query = {}): Promise<InboxPage> {
-    const result = await call('tanduna.inbox.list', query, actorId);
+    const result = await call('tanduna.me.get', { inbox: query }, actorId);
     expect(result.isError, result.content[0]?.text).toBe(false);
     expect(JSON.parse(result.content[0]!.text)).toEqual(result.structuredContent);
-    return result.structuredContent as unknown as InboxPage;
+    return (result.structuredContent as unknown as { inbox: InboxPage }).inbox;
   }
 
   it('pages only the current actor’s Inbox with exact filters and keeps reads separate from triage', async () => {
@@ -75,7 +75,7 @@ describe('MCP Inbox', () => {
     expect((await inbox('bob', { cursor: first.nextCursor })).items).toEqual(
       [],
     );
-    expect((await call('tanduna.inbox.list', { cursor: 'malformed' }, 'alice')).isError).toBe(
+    expect((await call('tanduna.me.get', { inbox: { cursor: 'malformed' } }, 'alice')).isError).toBe(
       true,
     );
 
