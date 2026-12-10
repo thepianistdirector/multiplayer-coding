@@ -131,8 +131,36 @@ jobs:
         if: matrix.shard == 1
         run: pnpm --filter @multiplayer/server exec vitest run tests/rls-matrix.pg.test.ts --fileParallelism=false
 
+  # Builds the web app, then drives that build in a browser against a seeded database.
   web-build:
-    runs-on: ubuntu-latest
+    # Playwright 1.55 has no browser for newer Ubuntu releases.
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: multiplayer
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d multiplayer"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/multiplayer
+      DATABASE_MIGRATIONS_MODE: external
+      APP_ENV: development
+      AUTH_MODE: local
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      AUTH_GITHUB_MODE: mock
+      AUTH_EMAIL_MODE: mock
+      GITHUB_MODE: mock
+      GITHUB_CONNECTION_MODE: disabled
+      STORAGE_MODE: local
+      ANALYTICS_MODE: disabled
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -142,6 +170,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @multiplayer/web build
+      - run: pnpm --filter @multiplayer/web exec playwright install --with-deps chromium
+      - name: Seed the database
+        run: DATABASE_MIGRATIONS_MODE=apply pnpm seed
+      - name: Browser tests
+        run: pnpm test:e2e
 
   audit:
     runs-on: ubuntu-latest
