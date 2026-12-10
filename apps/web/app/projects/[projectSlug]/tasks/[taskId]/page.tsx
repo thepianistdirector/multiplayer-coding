@@ -75,6 +75,7 @@ export default async function PublicTaskPage({
         repository={connection && task.fields.repositoryId === connection.id ? { fullName: connection.fullName, htmlUrl: connection.htmlUrl } : null}
         mergedHref={connection && task.completion ? `${connection.htmlUrl}/pull/${task.completion.pullNumber}` : null}
         notice={<QuestNotice notice={query.notice} />}
+        holding={claimState?.kind === 'claimed' && claimState.mine}
         publish={controls?.publish ? <QuestPublishForm slug={project.slug} taskId={task.id} action={publishAction} /> : null}
         controls={
           controls ? (

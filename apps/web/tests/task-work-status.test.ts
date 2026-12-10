@@ -51,6 +51,7 @@ describe('ordinary publication-aware task readiness', () => {
     expect(readinessSummary(counts({ ready: 1, underway: 1, backlog: 1, unpublished: 3, open: 6, closed: 2 })))
       .toBe('1 Ready, 1 claimed or underway, 1 planned, 3 awaiting publication.');
     expect(readinessSummary(counts({ unpublished: 2, open: 2 }))).toBe('2 awaiting publication.');
+    expect(readinessSummary(counts({ underway: 1, unpublished: 1, open: 2 }))).toBe('1 claimed or underway, 1 awaiting publication.');
     expect(readinessSummary(counts({}))).toBe('No quests yet.');
     expect(readinessSummary(counts({ closed: 1 }))).toBe('All quests done or cancelled.');
   });

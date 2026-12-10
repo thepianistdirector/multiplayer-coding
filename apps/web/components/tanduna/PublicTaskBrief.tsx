@@ -71,11 +71,11 @@ function Terms({ values, none }: { values: readonly string[]; none: string }) {
  * One saved quest, as a ticket. The face says what the work is and its terms; the stub holds
  * the stamp and the one thing the reader can do now. Under it, one column: what done means,
  * what to do, how to ship it and the Gauntlet. Ids, the source commit and the rest of the saved
- * record sit folded in "Quest details". The Roadmap link there shows only when the publication
+ * record sit folded in "Quest details". `holding` says the reader has this quest claimed. The Roadmap link there shows only when the publication
  * is genuinely bound, and opens the project's current roadmap. `publish` and `controls` are the
  * maintainer's actions; `mergedHref` is the pull request that finished the quest.
  */
-export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], notice, publish, controls, mergedHref }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined }) {
+export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], notice, publish, controls, mergedHref, holding = false }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined; holding?: boolean }) {
   const fields = task.fields;
   const goal = fields.goal.trim();
   const body = fields.body.trim();
@@ -124,8 +124,8 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           {closedLine ? <p className={styles.stubLine}>{closedLine}</p> : null}
           {publish ?? null}
           {claim ?? null}
-          {/* Claiming is the primary action while the quest is free; once it is taken, handing it over is. */}
-          {finished ? null : <CopyForAgentButton briefHref={briefHref} className={`td-btn td-btn-lg ${task.claim ? 'td-btn-primary' : ''}`} />}
+          {/* Claiming is the main action while the quest is free; once you hold it, handing it to your agent is. */}
+          {finished ? null : <CopyForAgentButton briefHref={briefHref} className={`td-btn td-btn-lg ${holding ? 'td-btn-primary' : ''}`} />}
         </div>
         <div className={styles.face}>
           {goal ? (
