@@ -46,9 +46,9 @@ export function requireDraftTasks(plan: TaskPublicationDraftPlan, projectId: str
   for (const id of draftTaskIds(plan)) {
     const field = plan.unassignedTaskIds.includes(id) ? 'plan.unassignedTaskIds' : 'plan.waves[].taskIds';
     const task = tasks.find((task) => task.id === id && task.projectId === projectId);
-    if (!task) throw planningError('NOT_FOUND', `Task ${id} is not in this project`, field, 'tanduna.tasks.list');
+    if (!task) throw planningError('NOT_FOUND', `Task ${id} is not in this project`, field, 'tanduna.quests.list');
     const entry = state(id);
-    if (!entry || entry.state !== 'DRAFT' || entry.publicationId !== null || task.claim !== null) throw planningError('INVALID_STATE', `Task ${id} is not an unclaimed draft: only unclaimed draft tasks can be assigned to this plan`, field, 'tanduna.tasks.create');
+    if (!entry || entry.state !== 'DRAFT' || entry.publicationId !== null || task.claim !== null) throw planningError('INVALID_STATE', `Task ${id} is not an unclaimed draft: only unclaimed draft tasks can be assigned to this plan`, field, 'tanduna.quests.create');
   }
 }
 export function draftSubmission(draft: TaskPublicationDraft): SubmitTaskPublicationInput {

@@ -256,7 +256,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.get',
       title: 'Read a Tanduna project',
-      description: 'Read one visible project with its saved campaign story, members, connected GitHub repository, images (position 0 is the cover shown in discovery) and long-term roadmap (roadmap.updatedAt is the expectedUpdatedAt for tanduna.projects.update_roadmap). repository.connectionId is the value for a task\'s repositoryId (tanduna.tasks.update); repository is null when no repository is connected.',
+      description: 'Read one visible project with its saved campaign story, members, connected GitHub repository, images (position 0 is the cover shown in discovery) and long-term roadmap (roadmap.updatedAt is the expectedUpdatedAt for tanduna.projects.update_roadmap). repository.connectionId is the value for a quest\'s fields.repositoryId; repository is null when no repository is connected.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200) }, ['projectSlug']),
       annotations: readAnnotations,
     },
@@ -792,7 +792,7 @@ const tools: RegisteredTool[] = [
 ];
 
 /**
- * One name per concept across tools (TD-106). A project is projectSlug, a quest is taskId and its
+ * One name per concept across tools (TD-106). A project is projectSlug, a quest is questId and its
  * revision expectedRevision. A tool that used
  * another name still accepts it for one release: its schema lists the old name as deprecated, and the
  * call is read as if it had used the canonical name.

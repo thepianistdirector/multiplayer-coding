@@ -91,7 +91,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Download the brief',
-        body: 'Choose Copy for my agent on the quest page and paste the brief into your agent, or have a connected agent call tanduna.tasks.brief. The brief starts nothing on its own.',
+        body: 'Choose Copy for my agent on the quest page and paste the brief into your agent, or have a connected agent call tanduna.quests.get. The brief starts nothing on its own.',
       },
       {
         title: 'Build it on your machine',
@@ -240,7 +240,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Claim the quest',
-        body: 'While a quest is open to claim, its page shows a Who’s on it box. Signed out, choose Sign in to claim it: you sign in and come back to the quest. If you are a member whose role can take quests, choose Claim this quest. If you have not joined yet, Join the project and claim joins you and claims it in one step. Claiming waits until every prerequisite is confirmed done or cancelled. Your connected agent can also call tanduna.tasks.claim. If you stop while it is only claimed, choose Release this quest in the same box, or release it in the workspace or with tanduna.tasks.release. A claim coordinates work; it does not start an agent run.',
+        body: 'While a quest is open to claim, its page shows a Who’s on it box. Signed out, choose Sign in to claim it: you sign in and come back to the quest. If you are a member whose role can take quests, choose Claim this quest. If you have not joined yet, Join the project and claim joins you and claims it in one step. Claiming waits until every prerequisite is confirmed done or cancelled. Your connected agent can also call tanduna.quests.claim. If you stop while it is only claimed, choose Release this quest in the same box, or release it in the workspace or with tanduna.quests.release. A claim coordinates work; it does not start an agent run.',
       },
       {
         title: 'Download the Markdown brief',

@@ -120,7 +120,7 @@ export function createTandunaMcpHandlers(dependencies: TandunaMcpDependencies) {
           protocolVersion,
           capabilities: { tools: {} },
           serverInfo: { name: 'tanduna', title: 'Tanduna', version: '0.1.0' },
-          instructions: 'Start with tanduna.projects.search, then tanduna.projects.get for projectSlug. Use tanduna.tasks.list with limit:25 and available:true to find work, then tasks.brief before editing or execution. Read the Inbox for saved notifications. Read tools/list schemas rather than guessing IDs or arguments. Obtain user agreement before mutations. If a write result is unknown, read saved state and reuse its original nonce/requestKey; do not blindly create a duplicate.',
+          instructions: 'Find work with tanduna.quests.list and available:true. Read tanduna.quests.get before claiming, then claim with tanduna.quests.claim and follow the brief it returns. Read the Inbox for saved notifications. Read tools/list schemas rather than guessing IDs or arguments. Obtain user agreement before mutations. If a write result is unknown, read saved state and reuse its original nonce/requestKey; do not blindly create a duplicate.',
         },
       });
     }
