@@ -56,8 +56,10 @@ it('marks the section you are on, on public and work pages alike', () => {
   expect(current('/p/demo/storyline')).toEqual([]);
 });
 
-it('still says where a member without settings is on the project’s work home', () => {
-  expect(current('/p/demo', false)).toEqual(['Overview']);
+it('still says where a member without settings is on the project’s work pages', () => {
+  for (const path of ['/p/demo', '/p/demo/images', '/p/demo/story', '/p/demo/details']) {
+    expect(current(path, false), path).toEqual(['Overview']);
+  }
 });
 
 it('names the project and says when it is not public', () => {
