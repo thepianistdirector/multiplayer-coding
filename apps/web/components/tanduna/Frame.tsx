@@ -56,6 +56,10 @@ export function GlobalLinks({ viewer }: { viewer: Viewer }) {
             <Icon name="inbox" />
             <span className="td-nav-label">Inbox</span>
           </NavLink>
+          <NavLink href="/app/review" className="td-nav-link">
+            <Icon name="pull" />
+            <span className="td-nav-label">Review</span>
+          </NavLink>
           <NavLink href="/app/quests" className="td-nav-link">
             <Icon name="flag" />
             <span className="td-nav-label">My quests</span>

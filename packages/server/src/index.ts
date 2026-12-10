@@ -158,4 +158,5 @@ export {
   type GauntletPullView,
   type ClaimedQuest,
   type QuestGauntletView,
+  type ReviewQueueItem,
 } from './gauntlet.js';

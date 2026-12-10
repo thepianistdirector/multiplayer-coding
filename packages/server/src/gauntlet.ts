@@ -167,6 +167,21 @@ export interface PublicQuestRecord {
 }
 
 /** A quest the person holds or held, for their own My quests page. */
+/** An open pull request that passed the Gauntlet on its current head and waits for a maintainer. */
+export interface ReviewQueueItem {
+  projectSlug: string;
+  projectName: string;
+  taskId: string;
+  questTitle: string;
+  pullNumber: number;
+  title: string;
+  htmlUrl: string;
+  authorLogin: string | null;
+  changedLines: number | null;
+  budget: number | null;
+  passedAt: number;
+}
+
 export interface ClaimedQuest {
   taskId: string;
   title: string;
