@@ -10,6 +10,7 @@ import {
   normalizeGauntletSettings,
   parseQuestLink,
   pathMatchesAny,
+  questBranch,
   providerCheckState,
   type GauntletInput,
 } from '../src/index.js';
@@ -38,6 +39,21 @@ describe('quest link', () => {
     expect(parseQuestLink({ branch: 'feature/x', body: `Fixes the parser.\n\nQuest: https://tanduna.dev/projects/p/tasks/${TASK}` })).toEqual({ kind: 'linked', taskId: TASK, via: 'body' });
     expect(parseQuestLink({ branch: 'feature/x', body: `task: ${TASK}` })).toMatchObject({ taskId: TASK, via: 'body' });
     expect(parseQuestLink({ branch: `quest/${TASK}`, body: `Quest: ${TASK}` })).toMatchObject({ taskId: TASK, via: 'both' });
+  });
+
+  it('reads the short branch name, which starts the quest ID', () => {
+    const short = TASK.slice(0, 12);
+    expect(questBranch(TASK)).toBe('quest/7bc433b0');
+    expect(parseQuestLink({ branch: 'quest/7bc433b0', body: null })).toEqual({ kind: 'linked', taskId: short, via: 'branch', short: true });
+    // Only the short branch is a start to look up; an ID written in the description is taken as written.
+    expect(parseQuestLink({ branch: 'feature/x', body: `Quest: ${short}` })).toEqual({ kind: 'linked', taskId: short, via: 'body' });
+    expect(parseQuestLink({ branch: 'quest/7bc433b0-fix-parser', body: null })).toMatchObject({ taskId: short });
+    // Named twice, short in the branch and in full in the description: one quest.
+    expect(parseQuestLink({ branch: 'quest/7bc433b0', body: `Quest: ${TASK}` })).toEqual({ kind: 'linked', taskId: TASK, via: 'both' });
+    expect(parseQuestLink({ branch: 'quest/7bc433b0', body: `Quest: ${OTHER}` })).toMatchObject({ kind: 'conflict' });
+    // Fewer than eight characters, or a plain word, names no quest.
+    expect(parseQuestLink({ branch: 'quest/7bc433b', body: null })).toEqual({ kind: 'none' });
+    expect(parseQuestLink({ branch: 'quest/add-parser', body: null })).toEqual({ kind: 'none' });
   });
 
   it('never guesses between two quests and ignores ids outside a Quest line', () => {
@@ -208,7 +224,7 @@ describe('verdict', () => {
   it('bounces an unlinked pull request and skips the contract checks', () => {
     const verdict = evaluateGauntlet(input({ link: { kind: 'none' }, quest: null }));
     expect(verdict.status).toBe('BOUNCED');
-    expect(check(verdict, 'link').summary).toMatch(/quest\/<quest id>/);
+    expect(check(verdict, 'link').summary).toMatch(/quest\/1a2b3c4d.*Quest: <link>/);
     expect(check(verdict, 'claim').status).toBe('skip');
     expect(check(verdict, 'fence').status).toBe('skip');
   });

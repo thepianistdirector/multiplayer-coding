@@ -1,5 +1,5 @@
 import type { QuestGauntletView, GauntletPullView } from '@multiplayer/server';
-import { GAUNTLET_REASON_MAX, GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES, raisedBudgetReason, type GauntletCheck } from '@multiplayer/domain';
+import { GAUNTLET_REASON_MAX, GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES, questBranch, raisedBudgetReason, type GauntletCheck } from '@multiplayer/domain';
 import styles from './QuestGauntlet.module.css';
 
 /**
@@ -39,7 +39,7 @@ export function QuestGauntlet({
         <li>
           <b>Link</b>
           <span>
-            Branch <code>quest/{taskId}</code>, or a line <code>Quest: {questUrl}</code> in the description.
+            Branch <code>{questBranch(taskId)}</code>, or a line <code>Quest: {questUrl}</code> in the description.
           </span>
         </li>
         <li>

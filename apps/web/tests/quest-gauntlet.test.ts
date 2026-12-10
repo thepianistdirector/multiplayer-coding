@@ -51,7 +51,7 @@ beforeAll(() => {
 describe('quest Gauntlet section', () => {
   it('states the five rules with this quest’s link format, fence and budget', () => {
     const html = render(view());
-    expect(html).toContain(`<code>quest/${TASK}</code>`);
+    expect(html).toContain('<code>quest/7bc433b0</code>');
     expect(html).toContain(`Quest: https://tanduna.test/projects/motion-foundry/tasks/${TASK}`);
     expect(html).toContain('<code>src/export/**</code>');
     expect(html).not.toContain('<code>**</code>');

@@ -99,7 +99,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Open the pull request',
-        body: 'Push a branch named quest/<quest ID>, or add a line “Quest: <quest link>” to the description, then open the pull request on GitHub.',
+        body: 'Push the branch the quest page names (it looks like quest/1a2b3c4d), or add a line “Quest: <quest link>” to the description, then open the pull request on GitHub.',
       },
       {
         title: 'Read the Gauntlet check',
@@ -253,7 +253,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Open a pull request on GitHub',
-        body: 'Push a branch named quest/<quest ID>, or put a line “Quest: <quest link>” in the description. That is how the Gauntlet finds the quest. Review comments stay on GitHub, where a maintainer accepts the work or requests changes.',
+        body: 'Push the branch the quest page names (it looks like quest/1a2b3c4d), or put a line “Quest: <quest link>” in the description. That is how the Gauntlet finds the quest. Review comments stay on GitHub, where a maintainer accepts the work or requests changes.',
       },
       {
         title: 'Pass the Gauntlet, then review',

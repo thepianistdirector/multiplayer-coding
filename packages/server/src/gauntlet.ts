@@ -205,6 +205,8 @@ export interface GauntletStore {
   /** The project among these that asks this GitHub author to name a quest, or null when none does. */
   questRequiredBy(projectIds: string[], authorProviderUserId: string): Promise<{ projectId: string; projectSlug: string } | null>;
   quest(taskId: string): Promise<GauntletQuestContext | null>;
+  /** The one published quest of these public projects whose ID begins with this, or null when none or several do. */
+  questIdStartingWith(start: string, projectIds: string[]): Promise<string | null>;
   findPull(providerRepositoryId: string, pullNumber: number): Promise<GauntletPullRecord | null>;
   findPullsByHead(providerRepositoryId: string, headSha: string): Promise<GauntletPullRecord[]>;
   /**
@@ -415,7 +417,7 @@ export function gauntletFix(
   const over = Math.max(0, verdict.changedLines - verdict.budget);
   switch (check.reason) {
     case 'no_quest':
-      return `Push to a branch named quest/<quest ID> (a suffix such as quest/<quest ID>-short-name is fine) or add a "Quest: <quest link>" line to the description. Open quests: ${openQuestsUrl ?? quests}.`;
+      return `Push to the quest's branch, shown on its page (it looks like quest/1a2b3c4d, and a suffix such as quest/1a2b3c4d-fix-parser is fine), or add a "Quest: <quest link>" line to the description. Open quests: ${openQuestsUrl ?? quests}.`;
     case 'several_quests':
       return 'Keep exactly one quest ID across the branch name and every "Quest:" line in the description.';
     case 'unknown_quest':
@@ -548,7 +550,12 @@ export async function evaluateGauntletPull(
   // which the Record compares with the merge. A read that saw the merge never publishes.
   const factsAt = now();
 
-  const link = parseQuestLink({ branch: facts.headRef, body: facts.body });
+  const named = parseQuestLink({ branch: facts.headRef, body: facts.body });
+  // A short branch carries only the start of the ID. The lookup completes it only for a quest GitHub readers may see.
+  const link =
+    named.kind === 'linked' && named.short
+      ? { ...named, taskId: (await store.questIdStartingWith(named.taskId, connections.map((item) => item.projectId))) ?? named.taskId }
+      : named;
   const linkedTaskIds = link.kind === 'linked' ? [link.taskId] : link.kind === 'conflict' ? link.taskIds : [];
   const resolved = link.kind === 'linked' ? await store.quest(link.taskId) : null;
   // GitHub readers are anyone who can see the repository, so only a published quest of a public project connected to

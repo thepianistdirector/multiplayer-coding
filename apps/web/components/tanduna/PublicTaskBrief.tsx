@@ -16,6 +16,7 @@ import { PlainMarkdown } from './PlainMarkdown';
 import { ModelRequirementList, ModelInstructionHelp } from './TaskModel';
 import { StatusTag, Tag } from './Tag';
 import { licenseLabel, isOpenTask } from './labels';
+import { questBranch } from '@multiplayer/domain';
 import styles from './PublicTaskBrief.module.css';
 
 /**
@@ -226,7 +227,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
                 <li>{finished ? 'Download the brief.' : 'Copy the brief into your coding agent, or download it.'}</li>
                 <li>Work in the named repository from the saved base commit.</li>
                 <li>
-                  Open the pull request from branch <code className={styles.mono}>quest/{task.id}</code>. The Gauntlet checks it before a maintainer does.
+                  Open the pull request from branch <code className={styles.mono}>{questBranch(task.id)}</code>. The Gauntlet checks it before a maintainer does.
                 </li>
               </ol>
             )}

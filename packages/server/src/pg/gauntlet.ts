@@ -93,6 +93,11 @@ export function pgGauntletStore(ctx: PgContext): GauntletStore {
         const result = await tx.query<{ rule: { projectId: string; projectSlug: string } | null }>('SELECT gauntlet_quest_required($1, $2) AS rule', [projectIds, authorProviderUserId]);
         return result.rows[0]?.rule ?? null;
       }),
+    questIdStartingWith: (start, projectIds) =>
+      service(async (tx) => {
+        const result = await tx.query<{ id: string | null }>('SELECT gauntlet_quest_id($1, $2) AS id', [start, projectIds]);
+        return result.rows[0]?.id ?? null;
+      }),
     quest: (taskId) =>
       service(async (tx) => {
         const result = await tx.query<{ context: Record<string, unknown> | null }>('SELECT gauntlet_quest_context($1) AS context', [taskId]);
