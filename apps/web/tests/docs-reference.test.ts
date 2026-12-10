@@ -31,8 +31,7 @@ describe('ordinary public documentation', () => {
       'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.tasks.list',
       'tanduna.tasks.get', 'tanduna.tasks.get_requirements', 'tanduna.tasks.set_requirements', 'tanduna.tasks.set_model_requirement', 'tanduna.tasks.brief', 'tanduna.proposals.list',
       'tanduna.proposals.get', 'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.update_identity', 'tanduna.projects.set_category', 'tanduna.projects.update_roadmap', 'tanduna.projects.add_image', 'tanduna.projects.remove_image', 'tanduna.projects.join',
-      'tanduna.channels.read', 'tanduna.channels.post_message',
-      'tanduna.threads.read', 'tanduna.threads.post_reply', 'tanduna.inbox.list',
+      'tanduna.inbox.list',
       'tanduna.proposals.create', 'tanduna.proposals.open_vote',
       'tanduna.proposals.vote', 'tanduna.tasks.create', 'tanduna.tasks.claim',
       'tanduna.tasks.release', 'tanduna.tasks.update',
@@ -51,7 +50,6 @@ describe('ordinary public documentation', () => {
     expect(schemaByName.get('tanduna.tasks.brief').required).toEqual(['projectSlug', 'taskId']);
     expect(schemaByName.get('tanduna.tasks.update').required).toEqual(['projectSlug', 'taskId', 'fields']);
     expect(schemaByName.get('tanduna.repositories.candidates').additionalProperties).toBe(false);
-    expect(schemaByName.get('tanduna.channels.read').properties.since.type).toBe('integer');
     expect(markdown).toContain('signing in through Tanduna’s page in your browser');
     expect(markdown).toContain('claude mcp add --transport http tanduna https://tanduna.com/api/mcp');
     expect(markdown).toContain('A saved server entry alone is not a successful connection');
@@ -161,7 +159,7 @@ describe('ordinary public documentation', () => {
       expect(text).not.toMatch(/private projects? (created during beta )?stay free/i);
       expect(text).not.toMatch(/one published campaign|not announced/i);
     }
-    for (const text of [html, full, index]) expect(text).toContain('Reading, joining, discussing and voting are free');
+    for (const text of [html, full, index]) expect(text).toContain('Reading, joining and voting are free');
     expect(html).toContain('without a project limit');
     expect(html).toContain('a private project is not a campaign');
     expect(full).toContain('Your provider credentials stay on your machine');

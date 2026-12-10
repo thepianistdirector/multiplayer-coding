@@ -50,7 +50,7 @@ test('kind is labelled independently of visibility and never as a price or eligi
 
 test('participation is free for a public project and by membership or invitation otherwise, with no plan or price', () => {
   const publicWording = participationLabel(facts('OPEN_SOURCE', 'PUBLIC'));
-  expect(publicWording).toBe('Free to join, discuss and vote');
+  expect(publicWording).toBe('Free to join and vote');
   expect(participationLabel(facts('COMMUNITY_JAM', 'PUBLIC'))).toBe(publicWording);
   expect(participationLabel(facts('PRIVATE_COMMERCIAL', 'PUBLIC'))).toBe(publicWording);
 
