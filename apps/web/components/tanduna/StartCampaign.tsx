@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { authReturnEntry } from '../../lib/auth-return';
 import { SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
-import { StatusDot, Tag } from './Tag';
+import { StatusDot } from './Tag';
 import styles from './Marketing.module.css';
 
 /**

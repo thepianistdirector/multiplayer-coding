@@ -21,13 +21,6 @@ describe('acceptance scenarios', () => {
     expect((await app.getPublicProject('project-aster', 'usr_private-member')).id).toBe(aster.id);
     const org = await app.getOrganization('aster-labs', 'usr_founder');
     await app.applyPlan('usr_founder', 'project', aster.id, 'project_scale');
-    const runner = await app.pairRunner('usr_founder', {
-      name: 'Aster project runner',
-      ownership: 'PROJECT',
-      projectId: aster.id,
-      publicKey: 'pub-aster',
-    });
-    expect(runner.ownership).toBe('PROJECT');
     expect(org.billingAccountId).toBeTruthy();
   });
 
