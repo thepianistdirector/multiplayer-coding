@@ -256,6 +256,18 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
     const brief = await harness.app.getTaskWorkBrief(project.slug, second.id, null);
     expect(brief.markdown).toContain(publication.request.snapshotHash);
     expect(brief.markdown).toContain(first.id);
+    // The repository location is read live; moving it never rewrites what was reviewed.
+    const reviewed = async () => [
+      (await harness.owner.query('SELECT * FROM task_publications WHERE project_id = $1 ORDER BY id', [project.id])).rows,
+      (await harness.owner.query('SELECT * FROM task_publication_entries WHERE project_id = $1 ORDER BY task_id', [project.id])).rows,
+    ];
+    const before = await reviewed();
+    const relocated = await harness.owner.query("UPDATE repositories SET html_url = 'https://github.com/fixture/replacement', full_name = 'fixture/replacement' WHERE project_id = $1", [project.id]);
+    expect(relocated.rowCount).toBe(1);
+    const moved = await harness.app.getTaskWorkBrief(project.slug, second.id, null);
+    expect(moved.markdown).toContain('https://github.com/fixture/replacement');
+    expect(moved.markdown).toContain(publication.request.snapshotHash);
+    expect(await reviewed()).toEqual(before);
     await expect(
       harness.app.setTaskModelRequirement('owner', first.id, {
         allowed: [{ provider: 'fixture', model: 'fixture-model', minEffort: null }],
