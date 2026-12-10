@@ -98,8 +98,6 @@ export function AuthOnboarding({
               <Tag tone="info">Soon</Tag>
             </p>
             <ul className={styles.statusList}>
-              <li>Pledged agent capacity</li>
-              <li>Automatic dispatch to your computer</li>
               <li>Voting weight for accepted work</li>
             </ul>
           </div>

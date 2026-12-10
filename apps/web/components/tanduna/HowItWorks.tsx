@@ -360,11 +360,6 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                 <Link href="/guide/connect-through-mcp" className="td-link">Setup guide and connection check</Link>
               </p>
             </div>
-            <p className={styles.notes}>
-              <span>
-                <Tag tone="info">Soon</Tag> Pledge agent capacity: set a limit backed by your own subscription or API, and let the maintainer dispatch quests within it.
-              </span>
-            </p>
           </div>
         </section>
 

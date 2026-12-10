@@ -3,74 +3,17 @@ import { requireNotSuperseded } from '../task-supersession.js';
 import { approvedOptionForDecision, decidedStatus } from '../proposal-decision.js';
 import * as taskPublications from './task-publications.js';
 import { getProjectRepositoryConnection } from './source-control.js';
-import {
-  assertBuildSlotQuota,
-  capabilitiesForProjectRole,
-  DomainError,
-  executionRelevantChanged,
-  hashTaskRevision,
-  invalidatePledgeOnRevisionChange,
-  normalizePollPolicy,
-  normalizeProposalAnalysisUpdate,
-  normalizeProposalPoll,
-  snapshotPollVoters,
-  transitionBuildSlot,
-  transitionProposal,
-  AUTHOR_TYPES,
-  BUILD_SLOT_STATUSES,
-  PLEDGE_STATUSES,
-  PROPOSAL_STATUSES,
-  TASK_STATUSES,
-  type AuthorType,
-  type BuildSlotStatus,
-  type PledgeStatus,
-  type PollAdvisoryInput,
-  type PollMode,
-  type PollVoterSnapshot,
-  type PollWeightPolicyInput,
-  type ProposalAnalysisUpdateInput,
-  type ProposalPollInput,
-  type ProposalStatus,
-  type TaskRevisionFields,
-  type TaskStatus,
-} from '@multiplayer/domain';
+import { capabilitiesForProjectRole, DomainError, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, normalizePollPolicy, normalizeProposalAnalysisUpdate, normalizeProposalPoll, snapshotPollVoters, transitionProposal, AUTHOR_TYPES, PLEDGE_STATUSES, PROPOSAL_STATUSES, TASK_STATUSES, type AuthorType, type PledgeStatus, type PollAdvisoryInput, type PollMode, type PollVoterSnapshot, type PollWeightPolicyInput, type ProposalAnalysisUpdateInput, type ProposalPollInput, type ProposalStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
 import { createId, now } from '../ids.js';
 import { capturePollAnalytics } from '../analytics.js';
-import type { BuildSlot, Message, Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
+import type { Message, Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
 import { requireClaimablePublicationState, requireClosedPrerequisites, normalizeTaskNote, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from '../task-claims.js';
-import type {
-  ProjectBuildSlotListView,
-  ProjectHomeView,
-  ProjectProposalListView,
-  ProjectTaskListView,
-  ScopedBuildSlotView,
-  ScopedChannelView,
-  ScopedProposalView,
-  ScopedTaskView,
-} from '../query-types.js';
-import {
-  toProposalSummary,
-  toRunSummary,
-  toRunnerSummary,
-  toSlotSummary,
-  toTaskSummary,
-} from '../query-types.js';
-import {
-  asEpoch,
-  asEpochOrNull,
-  assertChildVisibleByGuc,
-  findProjectMember,
-  loadPublicProfiles,
-  loadProjectById,
-  loadVisibleProjectBySlug,
-  mapProjectMember,
-  projectEntitlementsPg,
-  projectOrgCapabilitiesPg,
-  requireCapPg,
-} from './authz.js';
+import type { ProjectHomeView, ProjectProposalListView, ProjectTaskListView, ScopedChannelView, ScopedProposalView, ScopedTaskView } from '../query-types.js';
+import { toProposalSummary, toTaskSummary } from '../query-types.js';
+import { asEpoch, asEpochOrNull, assertChildVisibleByGuc, findProjectMember, loadPublicProfiles, loadProjectById, loadVisibleProjectBySlug, mapProjectMember, projectOrgCapabilitiesPg, requireCapPg } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
 import { createTaskWorkBrief, type TaskWorkBrief } from '../task-work-brief.js';
-import { withActor, withService } from './client.js';
+import { withActor } from './client.js';
 import { questGauntletSettingsFor } from './gauntlet-settings.js';
 
 function asText(value: unknown, field: string): string {
@@ -98,11 +41,6 @@ function asProposalStatus(value: string): ProposalStatus {
 function asTaskStatus(value: string): TaskStatus {
   if ((TASK_STATUSES as readonly string[]).includes(value)) return value as TaskStatus;
   throw new DomainError('INVALID_STATE', 'Invalid task status');
-}
-
-function asBuildSlotStatus(value: string): BuildSlotStatus {
-  if ((BUILD_SLOT_STATUSES as readonly string[]).includes(value)) return value as BuildSlotStatus;
-  throw new DomainError('INVALID_STATE', 'Invalid build slot status');
 }
 
 function asPledgeStatus(value: string): PledgeStatus {
@@ -238,17 +176,6 @@ export function mapTask(row: Record<string, unknown>): Task {
     planningSourceEvidence: (row.planning_source_evidence ?? null) as Exclude<Task['planningSourceEvidence'], undefined>,
     planningRequirements: (row.planning_requirements ?? null) as Exclude<Task['planningRequirements'], undefined>,
     supersession: (row.supersession ?? null) as Exclude<Task['supersession'], undefined>,
-    createdAt: asEpoch(row.created_at),
-  };
-}
-
-function mapBuildSlot(row: Record<string, unknown>): BuildSlot {
-  return {
-    id: asText(row.id, 'id'),
-    projectId: asText(row.project_id, 'projectId'),
-    title: asText(row.title, 'title'),
-    status: asBuildSlotStatus(asText(row.status, 'status')),
-    taskId: asTextOrNull(row.task_id, 'taskId'),
     createdAt: asEpoch(row.created_at),
   };
 }
@@ -898,68 +825,6 @@ export async function setTaskModelRequirement(
   });
 }
 
-export async function activateBuildSlot(
-  ctx: PgContext,
-  userId: string,
-  projectId: string,
-  title: string,
-  taskId: string | null = null,
-): Promise<BuildSlot> {
-  return withActor(ctx.pool, userId, async (tx) => {
-    await requireCapPg(tx, userId, projectId, 'task.assign');
-    // SLOT-03: quota check + insert in one transaction. Lock the project row
-    // and every build_slot so two activators cannot both pass the cap.
-    const counted = await tx.query<{ lock_project_build_slot_quota: number | string | null }>(
-      'SELECT lock_project_build_slot_quota($1)',
-      [projectId],
-    );
-    const lockedCount = counted.rows[0]?.lock_project_build_slot_quota;
-    if (lockedCount === null || lockedCount === undefined) {
-      throw new DomainError('NOT_FOUND', 'Project not found');
-    }
-    assertBuildSlotQuota({
-      activeQuotaConsumingSlots: asEpoch(lockedCount),
-      effective: await projectEntitlementsPg(tx, projectId),
-    });
-    const slot: BuildSlot = {
-      id: createId('slt'),
-      projectId,
-      title,
-      status: transitionBuildSlot('QUEUED', 'ACTIVE'),
-      taskId,
-      createdAt: now(),
-    };
-    await tx.query(
-      `INSERT INTO build_slots (id, project_id, title, status, task_id, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [slot.id, slot.projectId, slot.title, slot.status, slot.taskId, slot.createdAt],
-    );
-    return slot;
-  });
-}
-
-export async function applyCapacityPass(
-  ctx: PgContext,
-  actorId: string,
-  projectId: string,
-): Promise<void> {
-  try {
-    await withService(ctx.servicePool, actorId, (tx) =>
-      tx.query('SELECT apply_capacity_pass_guarded($1, $2, $3, $4)', [
-        createId('grt'),
-        createId('aud'),
-        projectId,
-        actorId,
-      ]),
-    );
-  } catch (error) {
-    if ((error as { code?: unknown } | null)?.code === '42501') {
-      throw new DomainError('FORBIDDEN', 'Missing capability', { required: 'billing.manage' });
-    }
-    throw error;
-  }
-}
-
 export async function getScopedTask(
   ctx: PgContext,
   projectSlug: string,
@@ -1018,24 +883,6 @@ export async function getScopedProposal(
   });
 }
 
-export async function getScopedBuildSlot(
-  ctx: PgContext,
-  projectSlug: string,
-  slotId: string,
-  userId: string | null,
-): Promise<{ project: Project; slot: BuildSlot }> {
-  return withActor(ctx.pool, userId, async (tx) => {
-    const project = await loadVisibleProjectBySlug(tx, projectSlug, userId);
-    const result = await tx.query('SELECT * FROM build_slots WHERE id = $1 AND project_id = $2', [
-      slotId,
-      project.id,
-    ]);
-    const row = result.rows[0] as Record<string, unknown> | undefined;
-    if (!row) throw new DomainError('NOT_FOUND', 'Build slot not found');
-    return { project, slot: mapBuildSlot(row) };
-  });
-}
-
 export async function listProjectHome(
   ctx: PgContext,
   projectSlug: string,
@@ -1043,15 +890,11 @@ export async function listProjectHome(
 ): Promise<ProjectHomeView> {
   return withActor(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
-    const slots = await tx.query('SELECT * FROM build_slots WHERE project_id = $1', [project.id]);
-    const runs = await tx.query('SELECT * FROM runs WHERE project_id = $1', [project.id]);
     const members = await tx.query('SELECT 1 FROM project_members WHERE project_id = $1', [
       project.id,
     ]);
     return {
       project,
-      slots: (slots.rows as Record<string, unknown>[]).map((row) => toSlotSummary(mapBuildSlot(row))),
-      runs: (runs.rows as Record<string, unknown>[]).map((row) => toRunSummary(mapRunRow(row))),
       memberCount: members.rowCount ?? 0,
     };
   });
@@ -1140,13 +983,6 @@ export async function getScopedTaskView(
       'SELECT id, status, adapter, task_revision_hash FROM pledges WHERE task_id = $1',
       [task.id],
     );
-    const runners = viewerId
-      ? await tx.query(
-          `SELECT id, name, status, ownership FROM runners
-           WHERE owner_user_id = $1 OR project_id = $2`,
-          [viewerId, project.id],
-        )
-      : { rows: [] };
     return {
       project,
       task: await taskSummary(tx, task),
@@ -1156,14 +992,6 @@ export async function getScopedTaskView(
         adapter: pledge.adapter,
         taskRevisionHash: pledge.task_revision_hash,
       })),
-      runners: (runners.rows as Record<string, unknown>[]).map((row) =>
-        toRunnerSummary({
-          id: asText(row.id, 'id'),
-          name: asText(row.name, 'name'),
-          status: asText(row.status, 'status'),
-          ownership: asText(row.ownership, 'ownership'),
-        }),
-      ),
     };
   });
 }
@@ -1298,68 +1126,4 @@ export async function getScopedProposalView(
       canMaintain,
     };
   });
-}
-
-export async function listProjectBuildSlots(
-  ctx: PgContext,
-  projectSlug: string,
-  viewerId: string | null,
-): Promise<ProjectBuildSlotListView> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
-    const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
-    const result = await tx.query('SELECT * FROM build_slots WHERE project_id = $1', [project.id]);
-    const slots = (result.rows as Record<string, unknown>[]).map((row) =>
-      toSlotSummary(mapBuildSlot(row)),
-    );
-    const active = slots.filter(
-      (slot) => slot.status === 'ACTIVE' || slot.status === 'PAUSED' || slot.status === 'IN_REVIEW',
-    );
-    const max = (await projectEntitlementsPg(tx, project.id)).numeric.active_build_slots ?? 5;
-    return { project, slots, activeCount: active.length, max };
-  });
-}
-
-export async function getScopedBuildSlotView(
-  ctx: PgContext,
-  projectSlug: string,
-  slotId: string,
-  viewerId: string | null,
-): Promise<ScopedBuildSlotView> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
-    const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
-    const slotResult = await tx.query('SELECT * FROM build_slots WHERE id = $1 AND project_id = $2', [
-      slotId,
-      project.id,
-    ]);
-    const slotRow = slotResult.rows[0] as Record<string, unknown> | undefined;
-    if (!slotRow) throw new DomainError('NOT_FOUND', 'Build slot not found');
-    const slot = mapBuildSlot(slotRow);
-    const taskRow = slot.taskId
-      ? ((await tx.query('SELECT * FROM tasks WHERE id = $1', [slot.taskId])).rows[0] as
-          | Record<string, unknown>
-          | undefined)
-      : undefined;
-    const runs = await tx.query('SELECT * FROM runs WHERE project_id = $1 AND task_id = $2', [
-      slot.projectId,
-      slot.taskId,
-    ]);
-    return {
-      project,
-      slot: toSlotSummary(slot),
-      task: taskRow ? await taskSummary(tx, mapTask(taskRow)) : null,
-      runs: (runs.rows as Record<string, unknown>[]).map((row) => toRunSummary(mapRunRow(row))),
-    };
-  });
-}
-
-function mapRunRow(row: Record<string, unknown>) {
-  return {
-    id: asText(row.id, 'id'),
-    status: asText(row.status, 'status'),
-    branch: asTextOrNull(row.branch, 'branch'),
-    projectId: asText(row.project_id, 'projectId'),
-    runnerId: asText(row.runner_id, 'runnerId'),
-    pullRequestId: asTextOrNull(row.pull_request_id, 'pullRequestId'),
-    taskId: asText(row.task_id, 'taskId'),
-  };
 }

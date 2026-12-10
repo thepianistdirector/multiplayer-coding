@@ -16,7 +16,7 @@ import { publicUser, type JamTeam, type Project, type StoredUser, type User } fr
 import type { CreateLocalUserInput, SeedUserInput, JamDetailView, JamSummary, OrganizationMembersView, ProjectCampaignContentView, ProjectHomeView, ProjectOverviewView, ProjectProposalListView, ProjectTaskListView, ProjectWorkspaceView, PublicProfileView, ScopedChannelView, ScopedProposalView, ScopedTaskView } from './query-types.js';
 import { resolveProjectCampaignContent } from './project-campaign.js';
 import { createTaskWorkBrief, type TaskWorkBrief } from './task-work-brief.js';
-import { toJamSummary, toProposalSummary, toRunSummary, toRunnerSummary, toSlotSummary, toTaskSummary } from './query-types.js';
+import { toJamSummary, toProposalSummary, toTaskSummary } from './query-types.js';
 import { defaultBio } from './default-bio.js';
 export async function createSeedUser(app: MultiplayerApp, input: SeedUserInput): Promise<User> {
   const user = await createLocalUser(app, input);
@@ -190,14 +190,10 @@ export async function listProjectHome(
   viewerId: string | null,
 ): Promise<ProjectHomeView> {
   const project = await app.getPublicProject(projectSlug, viewerId);
-  const slots = app.db.buildSlots
-    .filter((slot) => slot.projectId === project.id)
-    .map(toSlotSummary);
-  const runs = app.db.runs.filter((run) => run.projectId === project.id).map(toRunSummary);
   const memberCount = app.db.projectMembers.filter(
     (member) => member.projectId === project.id,
   ).length;
-  return { project, slots, runs, memberCount };
+  return { project, memberCount };
 }
 
 export async function listProjectTasks(
@@ -256,16 +252,10 @@ export async function getScopedTaskView(
       adapter: pledge.adapter,
       taskRevisionHash: pledge.taskRevisionHash,
     }));
-  const runners = viewerId
-    ? app.db.runners
-        .filter((runner) => runner.ownerUserId === viewerId || runner.projectId === project.id)
-        .map(toRunnerSummary)
-    : [];
   return {
     project,
     task: Object.assign(toTaskSummary(task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName), { publication: getTaskPublicationSummary(app.db, task) }),
     pledges,
-    runners,
   };
 }
 
@@ -405,8 +395,7 @@ export async function listPublicProjectOverview(
   viewerId: string | null,
 ): Promise<ProjectOverviewView> {
   const { project, tasks } = await listProjectTasks(app, projectSlug, viewerId);
-  const { releases } = await listProjectReleases(app, projectSlug, viewerId);
-  return { project, tasks, releases };
+  return { project, tasks };
 }
 
 export async function getProjectCampaignContent(

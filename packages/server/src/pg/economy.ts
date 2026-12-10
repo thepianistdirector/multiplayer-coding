@@ -8,10 +8,10 @@ import {
 import { assertCapability, CAPABILITIES, capabilitiesForOrgRole, DomainError, type Capability } from '@multiplayer/domain';
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import { createId, now } from '../ids.js';
-import type { BuildJam, CreditAccount, JamScore, JamSubmission, JamTeam, JamTrack, Release } from '../models.js';
+import type { BuildJam, CreditAccount, JamScore, JamSubmission, JamTeam, JamTrack } from '../models.js';
 import type { JamDetailView, JamSummary, ProjectCampaignContentView, ProjectOverviewView } from '../query-types.js';
 import { resolveProjectCampaignContent } from '../project-campaign.js';
-import { toJamSummary, toReleaseSummary, toTaskSummary } from '../query-types.js';
+import { toJamSummary, toTaskSummary } from '../query-types.js';
 import { mapTask } from './governance.js';
 import { publicationSummaries } from './task-publications.js';
 import {
@@ -432,7 +432,6 @@ export async function listPublicProjectOverview(
   return withActor(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
     const tasks = await tx.query('SELECT * FROM tasks WHERE project_id = $1', [project.id]);
-    const releases = await tx.query('SELECT * FROM releases WHERE project_id = $1', [project.id]);
     const mappedTasks = (tasks.rows as Record<string, unknown>[]).map(mapTask);
     const names = await loadPublicProfiles(tx, mappedTasks.flatMap((task) => task.claim ? [task.claim.userId] : []));
     const publications = await publicationSummaries(tx, project.id);
@@ -442,9 +441,6 @@ export async function listPublicProjectOverview(
         ...toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined),
         ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
       })),
-      releases: (releases.rows as Record<string, unknown>[]).map((row) =>
-        toReleaseSummary(mapRelease(row)),
-      ),
     };
   });
 }
@@ -478,17 +474,6 @@ export async function getProjectCampaignContent(
       ctx.adapters.storage,
     );
   });
-}
-
-function mapRelease(row: Record<string, unknown>): Release {
-  return {
-    id: asText(row.id, 'id'),
-    projectId: asText(row.project_id, 'projectId'),
-    title: asText(row.title, 'title'),
-    tag: asText(row.tag, 'tag'),
-    body: asText(row.body, 'body'),
-    createdAt: asEpoch(row.created_at),
-  };
 }
 
 /** Enqueue a user notification in the same transaction; the outbox drainer writes the row. */

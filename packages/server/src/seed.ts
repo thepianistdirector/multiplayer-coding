@@ -156,7 +156,7 @@ export async function seedApp(app?: AppContract & TrustedSeeding): Promise<AppCo
     await target.postMessage(
       'usr_bob',
       general.id,
-      'Welcome to the Neon Colony current-build room. Pledges need an exact task revision.',
+      'Welcome to the Neon Colony current-build room. Claim a quest before you start on it.',
       'seed-1',
     );
   }
@@ -168,12 +168,6 @@ export async function seedApp(app?: AppContract & TrustedSeeding): Promise<AppCo
     'Should flora become a simulated ecosystem before combat systems?',
   );
   await target.openVote('usr_bob', proposal.id);
-
-  await target.createRelease('usr_bob', neon.id, {
-    title: 'Night Market 0.3',
-    tag: 'v0.3.0',
-    body: 'Playable district preview.',
-  });
 
   const at = Date.now();
   const jam = await target.createJam('usr_sponsor', {

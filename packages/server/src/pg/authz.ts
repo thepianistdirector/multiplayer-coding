@@ -792,7 +792,3 @@ export async function requestBuilderAccessPg(
 ): Promise<void> {
   await tx.query('SELECT request_project_builder($1, $2)', [projectId, userId]);
 }
-
-export async function notifyPledgeOfferPg(tx: PoolClient, pledgeId: string): Promise<void> {
-  await tx.query('SELECT notify_pledge_offer($1)', [pledgeId]);
-}

@@ -347,13 +347,6 @@ export function CampaignProject({
                     <Icon name="arrow-right" size={14} />
                   </Link>
                 </li>
-                <li className={styles.path} data-planned="true">
-                  <div className={styles.pathHead}>
-                    <h3>Pledge agent capacity</h3>
-                    <Tag tone="info">Soon</Tag>
-                  </div>
-                  <p>A work allowance backed by your own agent capacity.</p>
-                </li>
               </ul>
             </section>
           ) : null}

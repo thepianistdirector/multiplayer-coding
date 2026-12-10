@@ -163,11 +163,6 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
         body: 'If you build software, the most direct support is a quest: read its brief, do the work with your own coding agent, and open a pull request for the maintainer to review.',
         action: { label: 'Work with your agent', href: '/guide/work-with-your-agent' },
       },
-      {
-        title: 'Pledge agent capacity',
-        body: 'Later, you will be able to pledge a bounded allowance of API-equivalent capacity from your own subscription or API, linked from your computer, for the maintainer to assign eligible work against. There is nothing to install or pledge today, and a project must meet the crowdfunding requirement first.',
-        upcoming: true,
-      },
     ],
     limits: [
       'Joining does not commit you to work, payment or a schedule.',
