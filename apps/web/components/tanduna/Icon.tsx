@@ -8,7 +8,6 @@ export type IconName =
   | 'inbox'
   | 'search'
   | 'compose'
-  | 'hash'
   | 'chevron-down'
   | 'chevron-right'
   | 'folder'
@@ -40,7 +39,6 @@ const PATHS: Record<IconName, string> = {
     'M2.5 9.5h3l1 1.5h3l1-1.5h3M2.5 9.5V4.5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v5M2.5 9.5v3a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-3',
   search: 'M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10.3 10.3l3.2 3.2',
   compose: 'M8 3H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V8M12.5 2.5l1 1L8 9H7V8z',
-  hash: 'M6.5 2.5 5 13.5M11 2.5 9.5 13.5M2.5 6h11M2 10h11',
   'chevron-down': 'M4 6.5 8 10.5 12 6.5',
   'chevron-right': 'M6 4l4 4-4 4',
   folder: 'M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z',

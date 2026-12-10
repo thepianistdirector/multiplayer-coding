@@ -7,7 +7,6 @@ import { ProjectDisclosure } from './ProjectDisclosure';
 import { isPublicProject, kindLabel, roleLabel, roleRank, visibilityLabel } from './labels';
 
 export type ProjectNavProject = { slug: string; name: string; visibility: string; kind: string };
-/** `unreadCount` is the viewer's personal count from the batched backend list; absent or zero shows nothing. */
 export type MemberEntry = { userId: string; displayName: string; role: string; sponsored: boolean };
 export type SwitcherEntry = { slug: string; name: string; visibility: string };
 
