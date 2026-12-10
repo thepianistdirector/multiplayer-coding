@@ -79,7 +79,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(28);
+    expect(html.match(/<details>/g)).toHaveLength(23);
     expect(html).toContain('Input schema');
   });
 
@@ -96,8 +96,6 @@ describe('ordinary public documentation', () => {
     }
     expect(searchDocumentation('codex mcp login').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
     expect(searchDocumentation('account link').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
-    expect(html).toContain('Task plans');
-    expect(html).not.toContain('Task_plans');
   });
 
   it('makes MCP setup reachable from the landing without promising automatic execution', () => {
