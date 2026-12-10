@@ -1,4 +1,4 @@
-import type { PlanProgress } from '../../lib/landing-campaigns';
+import type { PlanProgress } from '../../lib/plan-progress';
 import { plural } from './labels';
 import { formatPercent, progressPercent } from './ProjectProgress';
 import styles from './PlanMeter.module.css';

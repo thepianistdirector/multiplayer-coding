@@ -13,8 +13,7 @@ import {
   GeneratedCover,
   generatedCover,
 } from '../components/tanduna/GeneratedCover';
-import { LandingPresentation } from '../components/tanduna/LandingPresentation';
-import { PREPARED_CAMPAIGN_SLUGS, type LandingCampaign } from '../lib/landing-campaigns';
+import { LandingProjects } from '../components/tanduna/LandingLive';
 
 /*
  * The reference covers are served through the Next image runtime. These tests
@@ -111,8 +110,8 @@ describe('generated cover records', () => {
   });
 
   it('leaves the six research projects under uploaded-image ownership, with no bundled fallback record', () => {
-    expect(PREPARED_CAMPAIGN_SLUGS).toEqual(['vital-rehearsal', 'grid-horizons', 'earth-rehearsal', 'civic-safelab', 'lean-model-lab', 'research-continuum']);
-    for (const slug of PREPARED_CAMPAIGN_SLUGS) expect(generatedCover(slug)).toBeNull();
+    const research = ['vital-rehearsal', 'grid-horizons', 'earth-rehearsal', 'civic-safelab', 'lean-model-lab', 'research-continuum'];
+    for (const slug of research) expect(generatedCover(slug)).toBeNull();
   });
 });
 
@@ -195,26 +194,6 @@ describe('generated cover call sites', () => {
     } as unknown as Project;
   }
 
-  function campaign(slug: string): LandingCampaign {
-    return {
-      slug,
-      name: slug,
-      tagline: `${slug} tagline`,
-      owner: null,
-      state: 'preparing',
-      category: 'games',
-      href: `/projects/${slug}`,
-      tasksHref: `/p/${slug}/tasks`,
-      excerpt: '',
-      plan: { done: 0, active: 0, open: 1, total: 1 },
-      members: 1,
-      releases: 0,
-      openDecisions: 0,
-      nextDecision: null,
-      nextTasks: [],
-    };
-  }
-
   it('Explore: the first card preloads its cover; the other cards and other spaces stay lazy', () => {
     const html = renderToStaticMarkup(
       createElement(DiscoveryCampaigns, {
@@ -277,34 +256,17 @@ describe('generated cover call sites', () => {
     expect(html).toContain(GENERATED_COVER_CAPTION);
   });
 
-  it('Landing: the lead cover is preloaded with the lead hint; grid cards stay lazy with the card hint', () => {
-    const html = renderToStaticMarkup(
-      createElement(LandingPresentation, {
-        viewer: null,
-        campaigns: [campaign('commonwild'), campaign('motion-foundry'), campaign('lore-commons'), campaign('nowhere')],
-        state: 'preparing',
-        presentation: null,
-        totals: { projects: 4, tasks: 4, decisions: 0 },
-      }),
-    );
-    const imgs = images(html);
-    const [lead] = bySlug(imgs, 'commonwild');
-    const cards = [...bySlug(imgs, 'motion-foundry'), ...bySlug(imgs, 'lore-commons')];
-    expect(lead?.attrs.fetchpriority).toBe('high');
-    expect(lead?.attrs.loading).toBeUndefined();
-    // At 390px this resolves to 348px, the measured rendered width, so the 384w candidate is chosen at 1x.
-    expect(lead?.attrs.sizes).toBe(
-      '(min-width: 1344px) 744.5px, (min-width: 930px) calc(58.334vw - 39.5px), (min-width: 900px) calc(100vw - 427px), (min-width: 768px) calc(100vw - 66px), calc(100vw - 42px)',
-    );
-    expect(cards).toHaveLength(2);
+  it('Landing: the project cards are the ones from Projects, all lazy under the hero', async () => {
+    const projects = ['commonwild', 'motion-foundry', 'summer-jam'].map((slug) => ({ project: project(slug), cover: null, progress: null, activity: null }));
+    const html = renderToStaticMarkup(await LandingProjects({ data: Promise.resolve({ total: 3, openQuests: 0, quest: null, projects }), signedIn: false }));
+    const cards = images(html);
+    expect(cards.map((img) => img.file).sort()).toEqual(['/project-references/commonwild-concept.png', '/project-references/motion-foundry-concept.png']);
     for (const card of cards) {
       expect(card.attrs.loading).toBe('lazy');
       expect(card.attrs.fetchpriority).toBeUndefined();
       expect(card.attrs.sizes).toBe(
-        '(min-width: 1344px) 414px, (min-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), (min-width: 640px) calc(50vw - 30px), calc(100vw - 42px)',
+        '(min-width: 1344px) 414px, not (max-width: 1024px) calc(33.334vw - 34px), (min-width: 768px) calc(50vw - 42px), not (max-width: 680px) calc(50vw - 30px), calc(100vw - 42px)',
       );
     }
-    // Exactly one preloaded picture on the page.
-    expect(imgs.filter((img) => img.attrs.fetchpriority === 'high')).toHaveLength(1);
   });
 });

@@ -9,7 +9,7 @@ import { PlanMeter } from './PlanMeter';
 import type { ProgressSummary } from './ProjectProgress';
 import { Tag } from './Tag';
 import { exploreHref, type ExploreFilters } from '../../lib/campaign-discovery';
-import type { PlanProgress } from '../../lib/landing-campaigns';
+import type { PlanProgress } from '../../lib/plan-progress';
 import type { ProjectMedia } from '../../lib/project-media-form';
 import { kindLabel, plural, visibilityLabel } from './labels';
 import styles from './DiscoveryCampaigns.module.css';
@@ -182,12 +182,14 @@ function ProjectCover({
   project,
   media = null,
   priority = false,
+  showCaption = false,
   sizes,
 }: {
   project: Pick<Project, 'slug' | 'name' | 'category' | 'tagline'>;
   /** The first saved image, when the page supplied one for this project. */
   media?: ProjectMedia | null;
   priority?: boolean;
+  showCaption?: boolean;
   sizes: string;
 }) {
   const cover = generatedCover(project.slug);
@@ -197,7 +199,7 @@ function ProjectCover({
     <ProjectScene {...projectArt(project)} />
   );
   // Keyed by media id so a cover that failed earlier is tried again when it comes back after another one.
-  if (media) return <DiscoveryProjectCover key={media.id} media={media} priority={priority} fallback={art} />;
+  if (media) return <DiscoveryProjectCover key={media.id} media={media} priority={priority} showCaption={showCaption} fallback={art} />;
   return art;
 }
 
@@ -277,6 +279,60 @@ function CardActivity({ activity, now }: { activity: ProjectActivity | null; now
       <strong>{`${ACTIVITY_LABELS[activity.kind]} ${timeAgo(activity.at, now)}`}</strong>
       <span>{activity.questTitle}</span>
     </p>
+  );
+}
+
+export type ProjectCardEntry = {
+  project: Project;
+  cover: ProjectMedia | null;
+  progress: ProgressSummary | null;
+  activity: ProjectActivity | null;
+};
+
+/**
+ * Public project cards, the same on Projects and on the home page. `priorityFirst` loads the
+ * first cover eagerly, for a grid at the top of its page.
+ */
+export function ProjectGrid({
+  entries,
+  now,
+  priorityFirst = false,
+  showCaption = false,
+}: {
+  entries: ProjectCardEntry[];
+  /** The time the activity ages are counted from. */
+  now: number;
+  priorityFirst?: boolean;
+  showCaption?: boolean;
+}) {
+  return (
+    <div className={styles.grid}>
+      {entries.map(({ project, cover, progress, activity }, index) => (
+        <article key={project.id} className={styles.card}>
+          <Link href={`/projects/${project.slug}`} className={styles.cardCover} {...coverLinkA11y(cover)}>
+            <ProjectCover
+              project={project}
+              media={cover}
+              priority={priorityFirst && index === 0}
+              showCaption={showCaption}
+              sizes={CARD_COVER_SIZES}
+            />
+          </Link>
+          <div className={styles.cardBody}>
+            <p className={styles.cardMeta}>
+              <span>{kindAndCategory(project)}</span>
+              <span>{declaredLicense(project.licenseSpdx)}</span>
+            </p>
+            <h3>
+              <Link href={`/projects/${project.slug}`}>{project.name}</Link>
+            </h3>
+            <p className={styles.cardTagline}>{project.tagline}</p>
+            {progress && progress.progress.total > 0 ? <CardProgress summary={progress} size="sm" /> : null}
+            <CardActivity activity={activity} now={now} />
+          </div>
+        </article>
+      ))}
+    </div>
   );
 }
 
@@ -421,34 +477,16 @@ export function DiscoveryCampaigns({
         </div>
 
         {listed.length > 0 ? (
-          <div className={styles.grid}>
-            {listed.map((project, index) => {
-              const progress = progressFor(project);
-              return (
-              <article key={project.id} className={styles.card}>
-                <Link
-                  href={`/projects/${project.slug}`}
-                  className={styles.cardCover}
-                  {...coverLinkA11y(coverFor(project))}
-                >
-                  <ProjectCover project={project} media={coverFor(project)} priority={index === 0} sizes={CARD_COVER_SIZES} />
-                </Link>
-                <div className={styles.cardBody}>
-                  <p className={styles.cardMeta}>
-                    <span>{kindAndCategory(project)}</span>
-                    <span>{declaredLicense(project.licenseSpdx)}</span>
-                  </p>
-                  <h3>
-                    <Link href={`/projects/${project.slug}`}>{project.name}</Link>
-                  </h3>
-                  <p className={styles.cardTagline}>{project.tagline}</p>
-                  {progress && progress.progress.total > 0 ? <CardProgress summary={progress} size="sm" /> : null}
-                  <CardActivity activity={activityFor(project)} now={now} />
-                </div>
-              </article>
-              );
-            })}
-          </div>
+          <ProjectGrid
+            entries={listed.map((project) => ({
+              project,
+              cover: coverFor(project),
+              progress: progressFor(project),
+              activity: activityFor(project),
+            }))}
+            now={now}
+            priorityFirst
+          />
         ) : (
           <div className={styles.emptyResults}>
           <Empty

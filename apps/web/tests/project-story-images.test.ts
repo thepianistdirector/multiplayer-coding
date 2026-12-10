@@ -5,8 +5,8 @@ import { PlainMarkdown, storyImageMarkerId } from '../components/tanduna/PlainMa
 import { appendMarkdownBlock, storyImageMarker } from '../components/tanduna/StoryImagePicker';
 import type { ProjectMedia } from '../lib/project-media-form';
 import { ProjectStoryForm } from '../components/tanduna/ProjectStoryForm';
-import { LandingPresentation } from '../components/tanduna/LandingPresentation';
-import type { LandingCampaign } from '../lib/landing-campaigns';
+import type { Project } from '@multiplayer/server';
+import { LandingProjects } from '../components/tanduna/LandingLive';
 
 const media: ProjectMedia = { id: 'pim_saved', projectId: 'project', contentType: 'image/png', byteSize: 123, altText: 'Saved description', caption: 'Saved caption', isReference: true, position: 0, createdAt: 1, expiresAt: null };
 const render = (source: string, images: ProjectMedia[] = []) => renderToStaticMarkup(createElement(PlainMarkdown, { source, images }));
@@ -50,9 +50,9 @@ describe('uploaded images in project stories', () => {
     const html = render('# Heading\n\n**Bold** and [link](/explore).\n\n' + storyImageMarker(media.id), [{ ...media, isReference: false, caption: '' }]);
     expect(html).toContain('<h3>Heading</h3>'); expect(html).toContain('<strong>Bold</strong>'); expect(html).toContain('href="/explore"'); expect(html).not.toContain('Concept reference');
   });
-  it('uses an uploaded landing cover and keeps its authored words in the reading order', () => {
-    const campaign: LandingCampaign = { slug: 'vital-rehearsal', name: 'Vital', tagline: 'Research', owner: 'Owner', state: 'preparing', category: 'science', href: '/projects/vital-rehearsal', tasksHref: '/p/vital-rehearsal/tasks', excerpt: '', plan: { done: 0, active: 0, open: 0, total: 0 }, members: 1, releases: 0, openDecisions: 0, nextDecision: null, nextTasks: [], cover: media };
-    const html = renderToStaticMarkup(createElement(LandingPresentation, { viewer: null, campaigns: [campaign], state: 'preparing', presentation: null, totals: { projects: 1, tasks: 0, decisions: 0 } }));
+  it('uses an uploaded landing cover and keeps its authored words in the reading order', async () => {
+    const project = { id: 'project', slug: 'vital-rehearsal', name: 'Vital', tagline: 'Research', category: 'science', kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: 'MIT' } as unknown as Project;
+    const html = renderToStaticMarkup(await LandingProjects({ data: Promise.resolve({ total: 1, openQuests: 0, quest: null, projects: [{ project, cover: media, progress: null, activity: null }] }), signedIn: false }));
     expect(html).toContain('src="/api/v1/project-media/pim_saved"'); expect(html).toContain('Saved caption');
     const coverLink = html.match(/<a\b[^>]*href="\/projects\/vital-rehearsal"[^>]*>[\s\S]*?<\/a>/)?.[0];
     expect(coverLink).toContain('alt="Saved description"'); expect(coverLink).not.toContain('aria-hidden="true"'); expect(coverLink).toContain('tabindex="-1"');
