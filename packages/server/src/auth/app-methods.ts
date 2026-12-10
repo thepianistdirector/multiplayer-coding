@@ -1,4 +1,3 @@
-import { insertChannelHistoryMember, removeChannelHistoryMember } from '../channel-history-file-state.js';
 import { withTaskPublicationWrite } from '../task-publication-file-persistence.js';
 import { loadConfig } from '@multiplayer/config';
 import {
@@ -26,6 +25,7 @@ import {
   type StoredUser,
   type User,
 } from '../models.js';
+import { insertProjectMember } from '../models.js';
 import type { AuthSessionResult, ProjectJoinLinkSummary, SessionSummary } from '../query-types.js';
 import {
   emailsEqual,
@@ -1293,7 +1293,7 @@ export async function joinProjectByLink(
       sponsored: false,
       createdAt: now(),
     };
-    insertChannelHistoryMember(app.db, member);
+    insertProjectMember(app.db, member);
   }
   terminalizePendingJoinRequest(app, project.id, userId, userId);
   return { member: { ...member }, projectSlug: project.slug };
@@ -1423,7 +1423,7 @@ async function decideJoinRequest(
       (item) => item.projectId === request.projectId && item.userId === request.userId,
     );
     if (!existing) {
-      insertChannelHistoryMember(app.db, {
+      insertProjectMember(app.db, {
         projectId: request.projectId,
         userId: request.userId,
         role: 'MEMBER',
@@ -1538,7 +1538,7 @@ export async function removeMember(
   if (project.ownerUserId === userId) {
     throw new DomainError('INVALID_STATE', 'Cannot remove the project owner');
   }
-  removeChannelHistoryMember(app.db, memberIndex);
+  app.db.projectMembers.splice(memberIndex, 1);
   });
 }
 

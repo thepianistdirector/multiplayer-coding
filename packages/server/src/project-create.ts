@@ -1,4 +1,3 @@
-import { insertChannelHistoryMember } from './channel-history-file-state.js';
 import {
   assertOwnedProjectQuota,
   getProjectPricingPhase,
@@ -9,7 +8,7 @@ import {
 } from '@multiplayer/domain';
 import type { MultiplayerApp } from './app.js';
 import { createId, now } from './ids.js';
-import type { Project } from './models.js';
+import { insertProjectMember, type Project } from './models.js';
 
 export interface CreateProjectFields {
   name: string;
@@ -115,7 +114,7 @@ export function applyFileProjectCreation(
     archivedAt: null,
   };
   app.db.projects.push(project);
-  insertChannelHistoryMember(app.db, {
+  insertProjectMember(app.db, {
     projectId: project.id,
     userId,
     role: 'OWNER',

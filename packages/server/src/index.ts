@@ -1,7 +1,3 @@
-export { MESSAGE_REACTION_PRESETS } from './message-reactions.js';
-export type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
-export type { ScopedChannelMetadata, ChannelHistoryMessage, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
-export { CHANNEL_HISTORY_LIMITS } from './channel-history.js';
 export { ORGANIZATION_DETAILS_LIMITS, parseOrganizationDetailsPatch } from './organization-details.js';
 export type { OrganizationDetailsPatch } from './organization-details.js';
 export { PROFILE_DETAILS_LIMITS, parseProfileDetailsPatch } from './profile-details.js';
@@ -70,7 +66,6 @@ export type {
   ClerkIdentity,
 } from './auth/index.js';
 export type {
-  ChannelSummary,
   AuthSessionResult,
   CreateLocalUserInput,
   InboxNotification,
@@ -78,7 +73,6 @@ export type {
   InboxQuery,
   InboxStateFilter,
   MemberSummary,
-  MessageSummary,
   OrganizationMembersView,
   OrgMemberSummary,
   PledgeSummary,
@@ -91,7 +85,6 @@ export type {
   ProposalSummary,
   PublicProfileView,
   SessionSummary,
-  ScopedChannelView,
   ScopedProposalView,
   ScopedTaskView,
   TaskSummary,
@@ -139,8 +132,6 @@ export * from './task-planning-requirements.js';
 export { createGitHubTaskPlanningEvidenceAdapter, createPublicGitHubTaskPlanningEvidenceAdapter, taskPlanningEvidenceAdapterFromEnv } from './task-planning-source-observer.js';
 export type { ProjectMedia, ProjectMediaRecord, StagedProjectMedia, ProjectMediaSelection, CreateStagedProjectMediaInput, UpdateProjectMediaInput } from './project-media.js';
 export { PROJECT_MEDIA_LIMITS } from './project-media.js';
-export { CHANNEL_CONVERSATION_LIMITS } from './channel-conversation.js';
-export type { ChannelConversationQuery, ChannelConversationPage } from './channel-conversation.js';
 
 export type { PublishedPlanReadDisplay, FrozenTaskReference } from './task-publication-plans.js';
 export { feedbackAdapterFromEnv } from './feedback-adapter.js';
@@ -158,9 +149,7 @@ export type { ProjectProgressBaseline, ConfirmProjectProgressBaselineResult, Pro
 export type { ProjectRoadmap, ProjectRoadmapHorizon, ProjectRoadmapQuarter, ProjectRoadmapQuarterStatus, ProjectRoadmapView, UpdateProjectRoadmapInput } from './project-roadmap.js';
 export { PROJECT_ROADMAP_LIMITS, PROJECT_ROADMAP_QUARTER_STATUSES, parseUpdateProjectRoadmapInput } from './project-roadmap.js';
 
-export type { MessageThreadQuery, MessageThreadPage, MessageThreadSummary } from './message-threads.js';
 
-export type { MessageMention } from './message-mentions.js';
 
 export {
   gauntletCheckOutput,

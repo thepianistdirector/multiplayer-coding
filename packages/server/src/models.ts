@@ -1,5 +1,3 @@
-import type { SavedMessageReaction, SavedMessageReactionVersion } from './message-reactions.js';
-import { hydrateChannelHistory, type ProjectMessageCounter, type MessageArrivalPosition, type ProjectMemberReadBaseline, type SavedChannelReadState } from './channel-history-file-state.js';
 import type { ProjectProgressBaselineRecord } from './project-progress.js';
 import type { ProjectRoadmapRecord } from './project-roadmap.js';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from './task-planning-requirements.js';
@@ -291,7 +289,6 @@ export interface Channel {
 }
 
 export interface Message {
-  mentions?: import('./message-mentions.js').MessageMention[];
   /** Null/absent on legacy top-level messages. */
   threadRootId?: string | null;
   id: string;
@@ -713,14 +710,6 @@ export interface AppDatabase extends TaskPublicationStore {
   projectInvites: StoredProjectInvite[];
   channels: Channel[];
   messages: Message[];
-  messageMentions: import('./message-mentions.js').SavedMessageMentions[];
-  threadSubscriptions: import('./message-threads.js').ThreadSubscription[];
-  projectMessageCounters: ProjectMessageCounter[];
-  messageArrivalPositions: MessageArrivalPosition[];
-  projectMemberReadBaselines: ProjectMemberReadBaseline[];
-  channelReadStates: SavedChannelReadState[];
-  messageReactions: SavedMessageReaction[];
-  messageReactionVersions: SavedMessageReactionVersion[];
   proposals: Proposal[];
   proposalOptions: ProposalOption[];
   proposalVotes: ProposalVote[];
@@ -1009,14 +998,6 @@ export function emptyDatabase(): AppDatabase {
     projectInvites: [],
     channels: [],
     messages: [],
-    messageMentions: [],
-    threadSubscriptions: [],
-    projectMessageCounters: [],
-    messageArrivalPositions: [],
-    projectMemberReadBaselines: [],
-    channelReadStates: [],
-    messageReactions: [],
-    messageReactionVersions: [],
     proposals: [],
     proposalOptions: [],
     proposalVotes: [],
@@ -1099,7 +1080,7 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
       );
     }
   }
-  return hydrateChannelHistory({
+  return {
     ...base,
     ...partial,
     projects: (partial.projects ?? base.projects).map((project) => ({
@@ -1166,7 +1147,13 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     projectJoinLinks: partial.projectJoinLinks ?? base.projectJoinLinks,
     emails: partial.emails ?? base.emails,
     webhookDeliveries: partial.webhookDeliveries ?? [],
-  });
+  };
+}
+
+/** A repeated join never adds a second membership row. */
+export function insertProjectMember(db: AppDatabase, member: ProjectMember): void {
+  if (!db.projectMembers.some((row) => row.projectId === member.projectId && row.userId === member.userId))
+    db.projectMembers.push(member);
 }
 
 export type { Capability };

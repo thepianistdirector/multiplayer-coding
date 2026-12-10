@@ -109,15 +109,6 @@ async function creationFixture() {
   return { app, fake, candidate, input: { project: projectFields, repositoryCandidateId: candidate.id } };
 }
 describe('repository-first project creation across storage backends', () => {
-  it('commits channel history metadata with a repository-created project', async () => {
-    const { app, input } = await creationFixture();
-    const created = await app.createProjectWithRepository('usr_alice', input);
-    const channel = (await app.loadProjectWorkspace(created.project.slug, 'usr_alice')).channels[0]!.id;
-    expect((await app.readChannelHistory(created.project.slug, channel, 'usr_alice')).readState).toMatchObject({ readThrough: 0, observedArrivalCeiling: 0, unreadCount: 0 });
-    const message = await app.postMessage('usr_alice', channel, 'First project message', 'history-creation');
-    expect((await app.readChannelHistory(created.project.slug, channel, 'usr_alice')).messages).toMatchObject([{ id: message.id, arrivalPosition: 1 }]);
-  });
-
   it('reauthorization lists each repository once using the refreshed choice and preserves earlier request replay', async () => {
     const { app, candidate, input } = await creationFixture();
     vi.spyOn(Date, 'now').mockReturnValue(candidate.expiresAt - 500_000);
@@ -275,5 +266,4 @@ describe('repository-first project creation across storage backends', () => {
     await expect(app.connectGitHubRepository('usr_alice', selection)).resolves.toMatchObject({ fullName: 'octo/neon-colony' });
     expect(await app.getProjectRepositoryConnection('neon-colony', null)).toMatchObject({ fullName: 'octo/neon-colony' });
   });
-
 });

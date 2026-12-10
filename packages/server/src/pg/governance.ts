@@ -1,14 +1,13 @@
-import { loadMessageMentions } from './message-mentions.js';
 import { requireNotSuperseded } from '../task-supersession.js';
 import { approvedOptionForDecision, decidedStatus } from '../proposal-decision.js';
 import * as taskPublications from './task-publications.js';
 import { getProjectRepositoryConnection } from './source-control.js';
-import { capabilitiesForProjectRole, DomainError, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, normalizePollPolicy, normalizeProposalAnalysisUpdate, normalizeProposalPoll, snapshotPollVoters, transitionProposal, AUTHOR_TYPES, PLEDGE_STATUSES, PROPOSAL_STATUSES, TASK_STATUSES, type AuthorType, type PledgeStatus, type PollAdvisoryInput, type PollMode, type PollVoterSnapshot, type PollWeightPolicyInput, type ProposalAnalysisUpdateInput, type ProposalPollInput, type ProposalStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
+import { capabilitiesForProjectRole, DomainError, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, normalizePollPolicy, normalizeProposalAnalysisUpdate, normalizeProposalPoll, snapshotPollVoters, transitionProposal, PLEDGE_STATUSES, PROPOSAL_STATUSES, TASK_STATUSES, type PledgeStatus, type PollAdvisoryInput, type PollMode, type PollVoterSnapshot, type PollWeightPolicyInput, type ProposalAnalysisUpdateInput, type ProposalPollInput, type ProposalStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
 import { createId, now } from '../ids.js';
 import { capturePollAnalytics } from '../analytics.js';
-import type { Message, Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
+import type { Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
 import { requireClaimablePublicationState, requireClosedPrerequisites, normalizeTaskNote, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from '../task-claims.js';
-import type { ProjectHomeView, ProjectProposalListView, ProjectTaskListView, ScopedChannelView, ScopedProposalView, ScopedTaskView } from '../query-types.js';
+import type { ProjectHomeView, ProjectProposalListView, ProjectTaskListView, ScopedProposalView, ScopedTaskView } from '../query-types.js';
 import { toProposalSummary, toTaskSummary } from '../query-types.js';
 import { asEpoch, asEpochOrNull, assertChildVisibleByGuc, findProjectMember, loadPublicProfiles, loadProjectById, loadVisibleProjectBySlug, mapProjectMember, projectOrgCapabilitiesPg, requireCapPg } from './authz.js';
 import type { PgContext, PoolClient } from './client.js';
@@ -53,11 +52,6 @@ function asPollMode(value: string): PollMode {
   throw new DomainError('INVALID_STATE', 'Invalid poll mode');
 }
 
-function asAuthorType(value: string): AuthorType {
-  if ((AUTHOR_TYPES as readonly string[]).includes(value)) return value as AuthorType;
-  throw new DomainError('INVALID_STATE', 'Invalid author type');
-}
-
 function asNetworkPolicy(value: unknown): TaskRevisionFields['networkPolicy'] {
   if (value === 'none' || value === 'restricted' || value === 'full') return value;
   throw new DomainError('INVALID_STATE', 'Invalid network policy');
@@ -82,21 +76,6 @@ function mapTaskFields(value: unknown): TaskRevisionFields {
     secretScope: asStringArray(row.secretScope, 'secretScope'),
     maxExecutionPermissions: asStringArray(row.maxExecutionPermissions, 'maxExecutionPermissions'),
     expectedArtifactType: asTextOrNull(row.expectedArtifactType, 'expectedArtifactType'),
-  };
-}
-
-export function mapMessage(row: Record<string, unknown>): Message {
-  return {
-    id: asText(row.id, 'id'),
-    projectId: asText(row.project_id, 'projectId'),
-    channelId: asText(row.channel_id, 'channelId'),
-    authorUserId: asTextOrNull(row.author_user_id, 'authorUserId'),
-    authorType: asAuthorType(asText(row.author_type, 'authorType')),
-    body: asText(row.body, 'body'),
-    createdAt: asEpoch(row.created_at),
-    deletedAt: asEpochOrNull(row.deleted_at),
-    nonce: asText(row.nonce, 'nonce'),
-    threadRootId: asTextOrNull(row.thread_root_id, 'threadRootId'),
   };
 }
 
@@ -180,17 +159,6 @@ export function mapTask(row: Record<string, unknown>): Task {
   };
 }
 
-async function loadChannelRow(tx: PoolClient, channelId: string): Promise<Record<string, unknown>> {
-  const result = await tx.query('SELECT * FROM lookup_channel_by_id($1)', [channelId]);
-  const row = result.rows[0] as Record<string, unknown> | undefined;
-  if (!row) throw new DomainError('NOT_FOUND', 'Channel not found');
-  if (row.name == null) {
-    await assertChildVisibleByGuc(tx, asText(row.project_id, 'projectId'));
-    throw new DomainError('NOT_FOUND', 'Channel not found');
-  }
-  return row;
-}
-
 async function loadProposalRow(tx: PoolClient, proposalId: string): Promise<Record<string, unknown>> {
   const result = await tx.query('SELECT * FROM lookup_proposal_by_id($1)', [proposalId]);
   const row = result.rows[0] as Record<string, unknown> | undefined;
@@ -224,98 +192,6 @@ async function taskSummary(tx: PoolClient, task: Task) {
   const names = await loadPublicProfiles(tx, task.claim ? [task.claim.userId] : []);
   const publications = await taskPublications.publicationSummaries(tx, task.projectId);
   return { ...toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined), ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}) };
-}
-
-async function findMessageByNonce(
-  tx: PoolClient,
-  channelId: string,
-  nonce: string,
-): Promise<Message | null> {
-  const result = await tx.query('SELECT * FROM messages WHERE channel_id = $1 AND nonce = $2', [
-    channelId,
-    nonce,
-  ]);
-  const row = result.rows[0] as Record<string, unknown> | undefined;
-  return row
-    ? {
-        ...mapMessage(row),
-        mentions: (await loadMessageMentions(tx, [String(row.id)])).get(String(row.id)) ?? [],
-      }
-    : null;
-}
-
-async function checkChannelNonceScope(tx: PoolClient,channelId:string,nonce:string):Promise<void> {
-  try { await tx.query('SELECT check_channel_nonce_scope($1,$2)',[channelId,nonce]); }
-  catch(error) {
-    const e=error as {code?:string;detail?:string};
-    if(e.code==='23505'&&e.detail==='THREAD_NONCE_SCOPE') throw new DomainError('CONFLICT','Message nonce already used',{kind:'THREAD_NONCE_SCOPE'});
-    throw error;
-  }
-}
-export async function postMessage(
-  ctx: PgContext,
-  userId: string,
-  channelId: string,
-  body: string,
-  nonce = createId('nce'),
-): Promise<Message> {
-  const { message, created } = await withActor(ctx.pool, userId, async (tx) => {
-    const channel = await loadChannelRow(tx, channelId);
-    const projectId = asText(channel.project_id, 'projectId');
-    await requireCapPg(tx, userId, projectId, 'channel.write');
-    await checkChannelNonceScope(tx,channelId,nonce);
-    const existing = await findMessageByNonce(tx, channelId, nonce);
-    if (existing) {
-      if (existing.threadRootId || existing.authorUserId !== userId) throw new DomainError('CONFLICT','Message nonce already used',{kind:'THREAD_NONCE_SCOPE'});
-      return { message: existing, created: false };
-    }
-    const message: Message = {
-      id: createId('msg'),
-      projectId,
-      channelId,
-      authorUserId: userId,
-      authorType: 'HUMAN',
-      threadRootId: null,
-      body,
-      createdAt: now(),
-      deletedAt: null,
-      nonce,
-    };
-    const inserted = await tx.query(
-      `INSERT INTO messages (
-         id, project_id, channel_id, author_user_id, author_type, body, created_at, deleted_at, nonce
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       ON CONFLICT (channel_id, nonce) DO NOTHING RETURNING id`,
-      [
-        message.id,
-        message.projectId,
-        message.channelId,
-        message.authorUserId,
-        message.authorType,
-        message.body,
-        message.createdAt,
-        message.deletedAt,
-        message.nonce,
-      ],
-    );
-    if (inserted.rowCount === 0) {
-      // A concurrent winner commits before DO NOTHING completes. Read its saved
-      // message in a fresh statement without aborting this transaction.
-      await checkChannelNonceScope(tx,channelId,nonce);
-      const raced = await findMessageByNonce(tx, channelId, nonce);
-      if (raced) {
-        if (raced.threadRootId || raced.authorUserId !== userId) throw new DomainError('CONFLICT','Message nonce already used',{kind:'THREAD_NONCE_SCOPE'});
-        return { message: raced, created: false };
-      }
-      throw new DomainError('CONFLICT', 'Please try again');
-    }
-    message.mentions=(await loadMessageMentions(tx,[message.id])).get(message.id) ?? [];
-    return { message, created: true };
-  });
-  if (created) {
-    void ctx.adapters.realtime.publish(`project:${message.projectId}`, 'message.created', message);
-  }
-  return message;
 }
 
 export async function createProposal(
@@ -914,46 +790,6 @@ export async function listProjectTasks(
     return {
       project,
       tasks: tasks.map((task) => ({ ...toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined), ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}) })),
-    };
-  });
-}
-
-export async function getScopedChannel(
-  ctx: PgContext,
-  projectSlug: string,
-  channelId: string,
-  viewerId: string | null,
-): Promise<ScopedChannelView> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
-    const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
-    const channelResult = await tx.query(
-      'SELECT id, name FROM channels WHERE id = $1 AND project_id = $2',
-      [channelId, project.id],
-    );
-    const channel = channelResult.rows[0] as { id: string; name: string } | undefined;
-    if (!channel) throw new DomainError('NOT_FOUND', 'Channel not found');
-    const messageRows = await tx.query('SELECT * FROM messages WHERE channel_id = $1 AND thread_root_id IS NULL AND deleted_at IS NULL ORDER BY created_at', [
-      channel.id,
-    ]);
-    const messages = (messageRows.rows as Record<string, unknown>[]).map(mapMessage);
-    const mentions = await loadMessageMentions(tx,messages.map(m=>m.id));
-    const authorIds = messages
-      .map((message) => message.authorUserId)
-      .filter((id): id is string => Boolean(id));
-    const names = await loadPublicProfiles(tx, authorIds);
-    return {
-      project,
-      channel: { id: channel.id, name: channel.name },
-      messages: messages.map((message) => ({
-        id: message.id,
-        body: message.body,
-        mentions: mentions.get(message.id) ?? [],
-        createdAt: message.createdAt,
-        authorType: message.authorType,
-        authorDisplayName: message.authorUserId
-          ? (names.get(message.authorUserId) ?? message.authorType)
-          : message.authorType,
-      })),
     };
   });
 }

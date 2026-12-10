@@ -18,7 +18,6 @@
     "@multiplayer/db": "workspace:*",
     "@multiplayer/domain": "workspace:*",
     "@multiplayer/github": "workspace:*",
-    "@multiplayer/realtime": "workspace:*",
     "@multiplayer/storage": "workspace:*",
     "pg": "8.23.0"
   },

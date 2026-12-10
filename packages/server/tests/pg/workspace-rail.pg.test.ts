@@ -17,10 +17,6 @@ import { insertUser, openPgHarness, PG_ENABLED, resetHarness, type PgHarness } f
 async function originalWorkspace(ctx: PgContext, slug: string, actor: string | null) {
   return withActor(ctx.pool, actor, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, slug, actor);
-    const channels = await tx.query<{ id: string; name: string }>(
-      'SELECT id, name FROM channels WHERE project_id = $1 ORDER BY name ASC, id ASC',
-      [project.id],
-    );
     const rows = await tx.query('SELECT * FROM project_members WHERE project_id = $1', [
       project.id,
     ]);
@@ -39,7 +35,6 @@ async function originalWorkspace(ctx: PgContext, slug: string, actor: string | n
     }
     return {
       project,
-      channels: channels.rows,
       members: members.map((member) => ({
         userId: member.userId,
         role: member.role,
@@ -96,11 +91,6 @@ async function seedProjects(h: PgHarness, count: number) {
     `INSERT INTO project_members(project_id,user_id,role,sponsored,created_at)
      SELECT id,'rail_owner','OWNER',false,0 FROM projects`,
   );
-  await h.owner.query(
-    `INSERT INTO channels(id,project_id,name,kind) VALUES
-      ('rail_chan_b',$1,'Beta','PROJECT_GENERAL'),('rail_chan_a',$1,'Alpha','PROJECT_GENERAL')`,
-    [projectId(count - 1)],
-  );
 }
 
 describe.skipIf(!PG_ENABLED)('bounded workspace rail', () => {
@@ -136,7 +126,7 @@ describe.skipIf(!PG_ENABLED)('bounded workspace rail', () => {
         expect(actual.rail.map((p) => p.id)).toEqual(
           Array.from({ length: 8 }, (_, i) => projectId(i)),
         );
-        expect(after.queries).toHaveLength(actor ? 13 : 10);
+        expect(after.queries).toHaveLength(actor ? 12 : 9);
         const oldRows = before.queries.find(
           (q) => q.sql === 'SELECT * FROM projects ORDER BY created_at ASC, id ASC',
         )!;
@@ -284,7 +274,9 @@ describe.skipIf(!PG_ENABLED)('bounded workspace rail', () => {
       });
       expect(
         observed.queries.some(
-          (q) => q.sql.includes('FROM channels') || q.sql.startsWith('SELECT p.*'),
+          (q) =>
+            q.sql === 'SELECT * FROM project_members WHERE project_id = $1' ||
+            q.sql.startsWith('SELECT p.*'),
         ),
       ).toBe(false);
     }

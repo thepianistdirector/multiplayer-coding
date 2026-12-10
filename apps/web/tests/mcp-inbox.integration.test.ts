@@ -36,12 +36,11 @@ for (const backend of ['file', 'PostgreSQL'] as const) {
           }),
         );
       }
-      const project = await app.createSeedProject('owner', projectInput('mcp-inbox'));
-      for (const id of ['alice', 'bob']) await app.joinCommunity(id, project.id);
-      // Mentions are the cheapest way to save five notices for one person.
-      const channel = (await app.loadProjectWorkspace(project.slug, 'owner')).channels[0]!.id;
-      for (let index = 0; index < 5; index++)
-        await app.postMessage('owner', channel, `@alice Notice ${index}`, `notice-${index}`);
+      // Both backends save a notice for an invitation, so five projects give alice five.
+      for (let index = 0; index < 5; index++) {
+        const project = await app.createSeedProject('owner', projectInput(`mcp-inbox-${index}`));
+        await app.inviteToProject('owner', project.id, 'alice@mcp-inbox.invalid', 'MEMBER');
+      }
     }, 60000);
     afterAll(async () => {
       await harness?.close();
@@ -76,7 +75,7 @@ for (const backend of ['file', 'PostgreSQL'] as const) {
     }
 
     it('pages only the current actor’s Inbox with exact filters and keeps reads separate from triage', async () => {
-      const filter = { category: 'MENTION', limit: 2 };
+      const filter = { limit: 2 };
       const first = await inbox('alice', filter);
       expect(first.items).toHaveLength(2);
       expect(first.nextCursor).not.toBeNull();
@@ -87,12 +86,24 @@ for (const backend of ['file', 'PostgreSQL'] as const) {
       expect(last.nextCursor).toBeNull();
       const all = [...first.items, ...second.items, ...last.items];
       expect(new Set(all.map((item) => item.id)).size).toBe(5);
-      expect((await inbox('bob', { category: 'MENTION', cursor: first.nextCursor })).items).toEqual(
+      expect((await inbox('bob', { cursor: first.nextCursor })).items).toEqual(
         [],
       );
       expect((await call('tanduna.inbox.list', { cursor: 'malformed' }, 'alice')).isError).toBe(
         true,
       );
+
+      // Nothing saves a categorised notice today, so give two rows one to prove the filter is exact.
+      const tagged = [all[1]!.id, all[3]!.id].sort();
+      if (harness)
+        await harness.owner.query("UPDATE notifications SET category = 'TASK' WHERE id = ANY($1)", [
+          tagged,
+        ]);
+      else
+        for (const row of (app as MultiplayerApp).db.notifications)
+          if (tagged.includes(row.id)) row.category = 'TASK';
+      const filtered = await inbox('alice', { category: 'TASK' });
+      expect(filtered.items.map((item) => item.id).sort()).toEqual(tagged);
 
       const readId = first.items[0]!.id;
       const archivedId = first.items[1]!.id;
