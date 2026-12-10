@@ -28,7 +28,7 @@ function line(overrides: Partial<GauntletInput>, label: string, questUrl: string
 
 describe('Gauntlet failure texts name the fix (TD-305)', () => {
   const cases: Array<[string, Partial<GauntletInput>, string, string[]]> = [
-    ['no quest named', { link: { kind: 'none' } }, 'Quest link', ['quest/<first 8 characters of the quest ID>', '"Quest: <quest link>"', 'https://tanduna.com/quests']],
+    ['no quest named', { link: { kind: 'none' } }, 'Quest link', ["the quest's branch", '"Quest: <quest link>"', 'https://tanduna.com/quests']],
     ['two quests named', { link: { kind: 'conflict', taskIds: [TASK, 'tsk_other1'] } }, 'Quest link', ['exactly one quest ID', 'every "Quest:" line']],
     ['unknown quest', { quest: null }, 'Quest link', ['quest ID', 'https://tanduna.com/quests']],
     ['another repository, or none', { sameRepository: false }, 'Quest link', ['repository named in the quest', 'If the brief names none, ask a maintainer']],
