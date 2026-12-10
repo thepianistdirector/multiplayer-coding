@@ -10,7 +10,6 @@ export const MCP_ARGUMENT_NAMES: readonly { name: string; meaning: string }[] = 
   { name: 'projectSlug', meaning: 'the project, including the slug of a new project' },
   { name: 'taskId', meaning: 'a quest' },
   { name: 'expectedRevision', meaning: 'the revision of the quest you last read' },
-  { name: 'expectedModelRequirement', meaning: "a quest's permitted models exactly as you last read them" },
 ];
 
 export function mcpArgumentNamesMarkdown(): string {
