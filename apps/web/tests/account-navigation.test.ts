@@ -58,7 +58,9 @@ describe('ordinary account navigation', () => {
     const handle = header.match(/<a[^>]*class="td-sitenav-user"[^>]*>([\s\S]*?)<\/a>/);
     expect(handle?.[0]).toContain('href="/u/local-person"');
     expect(handle?.[1]).toBe('@local-person');
-    expect(header).toContain('Signed in as @local-person');
+    // Narrow screens hide the handle, so the menu carries the way to your profile.
+    const menu = header.slice(header.indexOf('<details'));
+    expect(menu.match(/<a[^>]*href="\/u\/local-person"[^>]*>[\s\S]*?<\/a>/)?.[0]).toContain('Signed in as @local-person');
     expect(renderToStaticMarkup(createElement(frame, { viewer: null, children: 'Page' }))).not.toContain('td-sitenav-user');
   });
 
