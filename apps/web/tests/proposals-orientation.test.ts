@@ -152,7 +152,6 @@ test('anchors appear only for long content, one word each, to the existing secti
   assert.deepEqual(proposalAnchors({ phase: 'closed', long: false }), []);
   assert.deepEqual(proposalAnchors({ phase: 'closed', long: true }), [
     { href: '#poll-title', label: 'Options' },
-    { href: '#discuss-title', label: 'Discuss' },
   ]);
   assert.deepEqual(proposalAnchors({ phase: 'open', long: true })[0], { href: '#poll-title', label: 'Ballot' });
   assert.ok(proposalAnchors({ phase: 'before', long: true }).every((anchor) => !anchor.label.includes(' ')), 'labels are one word');

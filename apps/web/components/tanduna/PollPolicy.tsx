@@ -230,7 +230,7 @@ export function PollStanding({
       }
       break;
     case 'role-excluded':
-      body = `Your role (${roleLabel(standing.role)}) can read and discuss but does not vote in this project’s polls.`;
+      body = `Your role (${roleLabel(standing.role)}) can read but does not vote in this project’s polls.`;
       break;
     case 'eligible-when-opens':
       body = `As a ${roleLabel(standing.role)} you can vote once voting opens.`;

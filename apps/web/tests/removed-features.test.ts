@@ -71,3 +71,17 @@ it('keeps no project follows', () => {
   ).toEqual([]);
 });
 
+// Chat was a second place to discuss what pull requests and issues already hold; deleted (#203).
+it('keeps no channels or threads in the web app', () => {
+  expect(
+    linesMatching(
+      /\/channels\/|\/threads\/|channelId|threadId|ChannelHistory|ThreadedConversation|tanduna\.(channels|threads)\./,
+      ['app', 'components', 'lib'],
+    ),
+  ).toEqual([]);
+});
+
+
+it('points nobody at a channel in copy or illustrations', () => {
+  expect(linesMatching(/\bchannels?\b(?!\.write)|name="hash"/i, ['app', 'components', 'lib'])).toEqual([]);
+});

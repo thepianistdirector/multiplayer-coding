@@ -6,7 +6,7 @@
 
 /** One orientation sentence for a populated list: what a visitor can do, without promising a vote. */
 export const PROPOSAL_LIST_ORIENTATION =
-  'Open a proposal to compare options, discuss the decision and check voting eligibility.';
+  'Open a proposal to compare options and check voting eligibility.';
 
 export type PublicationStatus = 'SUBMITTED' | 'REVIEWED' | 'PUBLISHED' | 'REJECTED' | 'WITHDRAWN';
 
@@ -66,17 +66,17 @@ export function publicationBoxText(input: { optionLabel: string; optionKey: stri
   return `This frozen quest set implements ${option}. A recorded passing review is required before voting. Approval of this exact option publishes the quests.`;
 }
 
-/** Body length past which the options and discussion sit more than a screen below the heading. */
+/** Body length past which the options sit more than a screen below the heading. */
 export const LONG_BODY_CHARS = 1500;
 
 export function hasLongProposalContent(input: { body: string; hasPublication: boolean }): boolean {
   return input.hasPublication || input.body.trim().length > LONG_BODY_CHARS;
 }
 
-export type ProposalAnchor = { href: string; label: 'Ballot' | 'Options' | 'Plan' | 'Discuss' };
+export type ProposalAnchor = { href: string; label: 'Ballot' | 'Options' | 'Plan' };
 
 /**
- * At most three one-word in-page links to existing focusable section ids, only
+ * At most two one-word in-page links to existing focusable section ids, only
  * when the content between the heading and those sections is long. "Plan" is
  * offered only when a frozen task plan is actually attached.
  */
@@ -88,7 +88,6 @@ export function proposalAnchors(input: {
   if (!input.long) return [];
   const anchors: ProposalAnchor[] = [{ href: '#poll-title', label: input.phase === 'open' ? 'Ballot' : 'Options' }];
   if (input.hasPublication) anchors.push({ href: '#plan-title', label: 'Plan' });
-  anchors.push({ href: '#discuss-title', label: 'Discuss' });
   return anchors;
 }
 

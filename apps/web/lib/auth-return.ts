@@ -1,20 +1,9 @@
 import { safeNextPath } from '../components/tanduna/AuthContract';
 
-/** This flow returns only to a saved channel route, never an arbitrary destination. */
-export function conversationReturnPath(candidate: unknown): string | null {
-  const path = safeNextPath(candidate);
-  return path && path.length <= 600 && /^\/p\/[a-zA-Z0-9_-]+\/channels\/[a-zA-Z0-9_-]+$/.test(path)
-    ? path
-    : null;
-}
-
 /** Keep the user's project intent within the explicit, read-only return routes. */
 export function authReturnPath(candidate: unknown): string | null {
   const path = safeNextPath(candidate);
   if (!path || path.length > 600) return null;
-  if (conversationReturnPath(path)) return path;
-  if (/^\/p\/[a-zA-Z0-9_-]+\/threads\/[a-zA-Z0-9_-]+(?:\?reply=[a-zA-Z0-9_-]+)?$/.test(path))
-    return path;
   if (/^\/projects\/[a-zA-Z0-9_-]+$/.test(path)) return path;
   // A public quest page, so a visitor who signs in to claim it lands back on it.
   if (/^\/projects\/[a-zA-Z0-9_-]+\/tasks\/[a-zA-Z0-9_-]+$/.test(path)) return path;

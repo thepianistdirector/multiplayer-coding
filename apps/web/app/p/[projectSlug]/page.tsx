@@ -18,7 +18,7 @@ export default async function ProjectHome({ params, searchParams }: { params: Pr
   const viewerId = user?.id ?? null;
   const { project, memberCount } = await loadOrNotFound(() => listProjectHome(app, projectSlug, viewerId));
   // Every query is viewer-scoped through the contract; any denial collapses to the shared 404.
-  // Channels are listed in the sidebar; the overview reads the workspace only for the viewer's membership.
+  // The overview reads the workspace only for the viewer's membership.
   // Published direction: one bounded header read, same viewer, existence only. No full plan getter.
   const [{ tasks }, { proposals }, { members }, { plans: planHeaders }, projectProgress] = await Promise.all([
     loadOrNotFound(() => listProjectTasks(app, projectSlug, viewerId)),

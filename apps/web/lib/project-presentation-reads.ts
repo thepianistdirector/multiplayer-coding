@@ -37,7 +37,6 @@ export type ProjectPresentationReadsInput = {
 };
 
 export type ProjectPresentationReads = {
-  channels: Awaited<ReturnType<AppContract['loadProjectWorkspace']>>['channels'];
   members: Awaited<ReturnType<AppContract['loadProjectWorkspace']>>['members'];
   proposals: ProposalSummary[];
   storySections: Awaited<ReturnType<AppContract['getProjectCampaignContent']>>['storySections'];
@@ -106,7 +105,7 @@ export async function loadProjectPresentationReads({
     ? proposalList.then(({ proposals }) => loadCapacityProposal(app, project.slug, proposals, viewerId, guard))
     : Promise.resolve(null);
   const [
-    { channels, members },
+    { members },
     { proposals },
     { storySections, links },
     repositoryValue,
@@ -115,7 +114,6 @@ export async function loadProjectPresentationReads({
     progressValue,
   ] = await Promise.all([workspace, proposalList, content, repository, images, capacityProposal, projectProgress]);
   return {
-    channels,
     members,
     proposals,
     storySections,

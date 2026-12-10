@@ -14,7 +14,8 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
   - [x] Organizations (#210; pages only, server methods go with the tables in A5)
 - [ ] A3 Conversation features
   - [x] Quest questions (#211; tables go in A5)
-  - [x] Project follows (tables go in A5)
+  - [x] Project follows (#212; tables go in A5)
+  - [x] Channels and threads: web app and MCP (server code next; tables go in A5)
 - [ ] A4 One backend
 - [ ] A5 Drop dormant tables
 

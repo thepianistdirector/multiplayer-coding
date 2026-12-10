@@ -151,7 +151,6 @@ describe('project presentation reads', () => {
     f.details.get('p1')!.resolve(detail('p1', false));
     f.workspace.resolve(WORKSPACE);
     expect(await result).toEqual({
-      channels: WORKSPACE.channels,
       members: WORKSPACE.members,
       proposals: [summary('p1')],
       storySections: CONTENT.storySections,

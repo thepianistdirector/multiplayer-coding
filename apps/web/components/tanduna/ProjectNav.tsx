@@ -4,11 +4,9 @@ import { SidebarHeader, type Viewer } from './Frame';
 import { Icon, type IconName } from './Icon';
 import { NavLink } from './NavLink';
 import { ProjectDisclosure } from './ProjectDisclosure';
-import { isPublicProject, kindLabel, plural, roleLabel, roleRank, visibilityLabel } from './labels';
+import { isPublicProject, kindLabel, roleLabel, roleRank, visibilityLabel } from './labels';
 
 export type ProjectNavProject = { slug: string; name: string; visibility: string; kind: string };
-/** `unreadCount` is the viewer's personal count from the batched backend list; absent or zero shows nothing. */
-export type ChannelEntry = { id: string; name: string; unreadCount?: number };
 export type MemberEntry = { userId: string; displayName: string; role: string; sponsored: boolean };
 export type SwitcherEntry = { slug: string; name: string; visibility: string };
 
@@ -103,25 +101,6 @@ function SectionLinks({ slug }: { slug: string }) {
   );
 }
 
-function ChannelLinks({ slug, channels }: { slug: string; channels: ChannelEntry[] }) {
-  return (
-    <>
-      {channels.map((channel) => (
-        <NavLink key={channel.id} href={`/p/${slug}/channels/${channel.id}`} className="td-nav-link">
-          <Icon name="hash" />
-          <span className="td-nav-label">{channel.name}</span>
-          {channel.unreadCount !== undefined && channel.unreadCount > 0 ? (
-            <span className="td-history-nav-count">
-              <span aria-hidden="true">{channel.unreadCount}</span>
-              <span className="sr-only">{plural(channel.unreadCount, 'unread message')}</span>
-            </span>
-          ) : null}
-        </NavLink>
-      ))}
-    </>
-  );
-}
-
 /** The project's identity at the head of its section list: name, visibility and kind, and its public page. */
 function ProjectHead({ project }: { project: ProjectNavProject }) {
   const isPublic = isPublicProject(project);
@@ -158,20 +137,18 @@ function HelpLinks() {
 
 /**
  * Workspace sidebar for a project: brand row and account items, the project's
- * identity, its three primary sections and the records disclosure, its channels,
+ * identity, its three primary sections and the records disclosure,
  * the other projects the viewer can open (closed until needed), and help.
  * Compact 28px rows, 13px type, one icon per row. No icon-only controls: Explore
  * is a row below the brand, and creation lives beside the list it creates into.
  */
 export function ProjectSidebar({
   project,
-  channels,
   switcher,
   viewer = null,
   yourProjects,
 }: {
   project: ProjectNavProject;
-  channels: ChannelEntry[];
   switcher: SwitcherEntry[];
   viewer?: Viewer;
   yourProjects?: SwitcherEntry[] | undefined;
@@ -208,18 +185,6 @@ export function ProjectSidebar({
         <ProjectHead project={project} />
         <SectionLinks slug={project.slug} />
       </div>
-      <div className="td-nav-group">
-        <p className="td-nav-caption">
-          <span>Channels</span>
-        </p>
-        {channels.length === 0 ? (
-          <p className="td-nav-empty">No channels yet.</p>
-        ) : (
-          <nav aria-label="Channels" className="td-nav td-nav-sub">
-            <ChannelLinks slug={project.slug} channels={channels} />
-          </nav>
-        )}
-      </div>
       {viewer === null ? null : (
         <details className="td-nav-details td-nav-group">
           <summary className="td-nav-caption td-nav-summary">
@@ -248,24 +213,14 @@ export function ProjectSidebar({
   );
 }
 
-/** Sections and channels only, for callers composing their own menu. */
-export function ProjectMenuLinks({ project, channels }: { project: ProjectNavProject; channels: ChannelEntry[] }) {
+/** The project and its sections only, for callers composing their own menu. */
+export function ProjectMenuLinks({ project }: { project: ProjectNavProject }) {
   return (
     <>
       <div className="td-nav-group">
         <ProjectHead project={project} />
         <SectionLinks slug={project.slug} />
       </div>
-      {channels.length > 0 ? (
-        <div className="td-nav-group">
-          <p className="td-nav-caption">
-            <span>Channels</span>
-          </p>
-          <nav aria-label="Channels" className="td-nav td-nav-sub">
-            <ChannelLinks slug={project.slug} channels={channels} />
-          </nav>
-        </div>
-      ) : null}
     </>
   );
 }
@@ -273,7 +228,7 @@ export function ProjectMenuLinks({ project, channels }: { project: ProjectNavPro
 /**
  * Small-screen strip under the top bar: the same three primary sections as the
  * sidebar, then the records group as a drop-down whose summary names the current
- * section when the route is inside it. Channels stay in the menu. Four items fit
+ * section when the route is inside it. Four items fit
  * at 320px without scrolling; if a label ever does not fit, the strip wraps
  * rather than clipping.
  */

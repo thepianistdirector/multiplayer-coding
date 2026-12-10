@@ -8,7 +8,6 @@ for (const backend of ['file', 'PostgreSQL'] as const) describe.skipIf(backend =
   let app: AppContract, pg: PgHarness | undefined;
   const users = new Map<string, User>();
   const save = vi.fn(async (_app: AppContract) => {});
-  let channelId: string;
   beforeAll(async () => {
     if (backend === 'PostgreSQL') { pg = await openPgHarness(); await resetHarness(pg); app = pg.app; }
     else app = new MultiplayerApp();
@@ -16,7 +15,6 @@ for (const backend of ['file', 'PostgreSQL'] as const) describe.skipIf(backend =
     const p = await app.createSeedProject('owner', projectInput('mcp-quality'));
     await app.joinCommunity('member', p.id);
     await app.createSeedProject('owner', projectInput('mcp-hidden', { visibility: 'PRIVATE' }));
-    channelId = (await app.loadProjectWorkspace(p.slug, 'owner')).channels[0]!.id;
   }, 60000);
   afterAll(async () => { await pg?.close(); });
   async function call(name: string, args: object, actorId = 'owner'): Promise<McpToolResult> {
@@ -53,19 +51,5 @@ for (const backend of ['file', 'PostgreSQL'] as const) describe.skipIf(backend =
     expect((bare.tasks as Record<string, unknown>[])[0]).not.toHaveProperty('planningRequirements');
     expect(((await call('tanduna.tasks.list', { projectSlug: 'mcp-quality', limit: 7, query: 'task 30' })).structuredContent!.tasks as unknown[]).length).toBe(1);
     expect((await call('tanduna.tasks.list', { projectSlug: 'mcp-quality', limit: 101 })).structuredContent).toMatchObject({ error: { code: 'INVALID_INPUT' } });
-  });
-  it('posts and replays without loading channel history, then reports an uncertain save honestly', async () => {
-    const history = vi.spyOn(app, 'getScopedChannel');
-    const args = { projectSlug: 'mcp-quality', channelId, body: 'Original message', nonce: 'quality-message-nonce' };
-    const first = await call('tanduna.channels.post_message', args);
-    expect(first.isError).toBe(false); expect(history).not.toHaveBeenCalled();
-    save.mockRejectedValueOnce(new Error('Synthetic post-write response failure'));
-    const uncertain = await call('tanduna.channels.post_message', args);
-    expect(uncertain.structuredContent).toMatchObject({ error: { code: 'OUTCOME_UNKNOWN' } });
-    expect(uncertain.content[0]!.text).toContain('may already have been saved');
-    const retry = await call('tanduna.channels.post_message', args);
-    expect(retry.structuredContent).toMatchObject({ message: { id: (first.structuredContent!.message as { id: string }).id } });
-    expect((await app.readChannelConversation('mcp-quality', channelId, 'owner')).messages).toHaveLength(1);
-    history.mockRestore();
   });
 });

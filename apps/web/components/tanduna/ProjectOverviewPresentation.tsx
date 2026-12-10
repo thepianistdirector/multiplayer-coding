@@ -7,7 +7,7 @@ import type { TaskSummary } from '../../lib/scoped';
 import { GitHubRepositoryConnection } from './GitHubRepositoryConnection';
 import { Empty } from './Empty';
 import { Bar, ContentTitle, Group } from './LocationBar';
-import type { MemberEntry, ChannelEntry } from './ProjectNav';
+import type { MemberEntry } from './ProjectNav';
 import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
 import type { ProjectMedia } from '../../lib/project-media-form';
@@ -37,9 +37,8 @@ export interface ProjectOverviewPresentationProps {
   proposalCount: number;
   /** True when at least one approved task plan is published and visible to this viewer; enables the one Roadmap link. */
   hasPublishedPlan?: boolean;
-  /** Kept for existing callers; the overview no longer lists people or channels. */
+  /** Kept for existing callers; the overview no longer lists people. */
   members?: MemberEntry[];
-  channels?: ChannelEntry[];
   connection: ComponentProps<typeof GitHubRepositoryConnection>['initialConnection'];
   canConnect: boolean;
   canEditStory?: boolean;

@@ -2,7 +2,7 @@ import { DomainError } from '@multiplayer/domain';
 import { seedApp } from '@multiplayer/server';
 import { expect, test } from 'vitest';
 import { isCollapsibleAuthError } from '../lib/not-found';
-import { getScopedChannel, listProjectTasks, loadProjectWorkspace } from '../lib/scoped';
+import { listProjectTasks, loadProjectWorkspace } from '../lib/scoped';
 
 async function thrown(fn: () => Promise<unknown>): Promise<unknown> {
   try {
@@ -38,30 +38,25 @@ test('anonymous can read a public project and is denied a private one', async ()
   expect(isCollapsibleAuthError(missingErr)).toBe(true);
 });
 
-test('anonymous cannot see Aster org or a private channel', async () => {
+test('anonymous cannot see Aster org or a private workspace', async () => {
   const app = await seedApp();
   const orgErr = await thrown(() => app.listOrganizationMembers('aster-labs', null));
   const missingOrg = await thrown(() => app.listOrganizationMembers('aster-dynamics', null));
   expect(isCollapsibleAuthError(orgErr)).toBe(true);
   expect(isCollapsibleAuthError(missingOrg)).toBe(true);
 
-  const founderWs = await loadProjectWorkspace(app, 'project-aster', 'usr_founder');
-  const channelId = founderWs.channels[0]?.id ?? 'chn_missing';
-  const privateChannel = await thrown(() => getScopedChannel(app, 'project-aster', channelId, null));
-  const missingChannel = await thrown(() => getScopedChannel(app, 'no-such-project', 'chn_x', null));
-  expect(isCollapsibleAuthError(privateChannel)).toBe(true);
-  expect(isCollapsibleAuthError(missingChannel)).toBe(true);
+  const privateWorkspace = await thrown(() => loadProjectWorkspace(app, 'project-aster', null));
+  const missingWorkspace = await thrown(() => loadProjectWorkspace(app, 'no-such-project', null));
+  expect(isCollapsibleAuthError(privateWorkspace)).toBe(true);
+  expect(isCollapsibleAuthError(missingWorkspace)).toBe(true);
 });
 
-test('member can load org and channel after requireView', async () => {
+test('member can load the org, and anyone a public workspace', async () => {
   const app = await seedApp();
   const org = await app.listOrganizationMembers('aster-labs', 'usr_founder');
   expect(org.org.slug).toBe('aster-labs');
   expect(org.members.length).toBeGreaterThan(0);
 
   const neon = await loadProjectWorkspace(app, 'neon-colony', null);
-  const channel = neon.channels.find((item) => item.name === 'current-build');
-  expect(channel).toBeTruthy();
-  const view = await getScopedChannel(app, 'neon-colony', channel!.id, null);
-  expect(view.messages.length).toBeGreaterThan(0);
+  expect(neon.project.slug).toBe('neon-colony');
 });

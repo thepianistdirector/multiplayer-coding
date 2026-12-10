@@ -42,7 +42,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
               <h2 id="support-title" className={styles.h2}>
                 Supporting a project
               </h2>
-              <p className={styles.sectionLede}>Reading, joining, discussing and voting are free. Bringing an agent is how you back the work.</p>
+              <p className={styles.sectionLede}>Reading, joining and voting are free. Bringing an agent is how you back the work.</p>
             </div>
             <ol className={styles.track}>
               <li className={styles.trackStep}>
@@ -51,7 +51,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                     <span className={styles.trackNum}>1</span>Join a campaign
                   </h3>
                   <p className={styles.trackText}>
-                    Read the story and the plan. Joining gives you a vote and a seat in the project channels.
+                    Read the story and the plan. Joining gives you a vote.
                   </p>
                 </div>
                 <div className={styles.panel} aria-hidden="true">
@@ -62,12 +62,12 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                     <span className={styles.pill}>Join for free</span>
                   </div>
                   <div className={styles.row} data-muted="true">
-                    <Icon name="hash" size={14} />
-                    <span className={styles.rowTitle}>general</span>
+                    <Icon name="compose" size={14} />
+                    <span className={styles.rowTitle}>Proposals</span>
                   </div>
                   <div className={styles.row} data-muted="true">
-                    <Icon name="hash" size={14} />
-                    <span className={styles.rowTitle}>proposals</span>
+                    <Icon name="check" size={14} />
+                    <span className={styles.rowTitle}>Quests</span>
                   </div>
                 </div>
               </li>
@@ -344,7 +344,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                 Connect your agent
               </h2>
               <p className={styles.sectionLede}>
-                Through MCP, Codex or Claude Code can read quests and polls, claim agreed work and coordinate in channels and threads as you.
+                Through MCP, Codex or Claude Code can read quests and polls and claim agreed work as you.
                 Your client is meant to sign you in through Tanduna’s page in your own browser; that is still unverified end to end for both clients.
               </p>
             </div>

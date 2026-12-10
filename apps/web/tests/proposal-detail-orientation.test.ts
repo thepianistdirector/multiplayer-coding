@@ -24,7 +24,6 @@ const state = vi.hoisted(() => ({
   view: null as unknown,
   publication: null as unknown,
   members: [] as unknown[],
-  channels: [] as unknown[],
 }));
 
 vi.mock('next/navigation', () => ({
@@ -47,7 +46,7 @@ vi.mock('../lib/actor', () => ({
 vi.mock('../lib/app-instance', () => ({
   getApp: async () => ({
     getScopedProposalView: async () => state.view,
-    loadProjectWorkspace: async () => ({ project: PROJECT, channels: state.channels, members: state.members, rail: [] }),
+    loadProjectWorkspace: async () => ({ project: PROJECT, members: state.members, rail: [] }),
     getTaskPublication: async () => state.publication,
   }),
   saveApp: async () => undefined,
@@ -67,7 +66,6 @@ const MEMBERS = [
   { userId: 'u-maint', role: 'MAINTAINER', displayName: 'Mai', sponsored: false },
   { userId: 'u-member', role: 'MEMBER', displayName: 'Mel', sponsored: false },
 ];
-const CHANNELS = [{ id: 'ch-1', name: 'proposals' }];
 const EQUAL_POLICY = {
   roleWeights: {},
   roleWeightCap: 0,
@@ -214,7 +212,6 @@ function scenario(input: {
     : [];
   state.viewer = input.viewer ?? null;
   state.members = MEMBERS;
-  state.channels = CHANNELS;
   state.publication = pub;
   state.view = {
     publicationId: pub ? pub.id : null,
@@ -270,20 +267,18 @@ function assertOrder(html: string, markers: string[], why: string) {
 
 /** The sections every detail must still carry, exactly once, in reading order. */
 function assertSkeleton(html: string, why: string) {
-  assertOrder(html, ['id="poll-title"', 'class="td-standing"', 'id="weighting-title"', 'id="discuss-title"'], why);
-  for (const id of ['poll-title', 'weighting-title', 'discuss-title']) {
+  assertOrder(html, ['id="poll-title"', 'class="td-standing"', 'id="weighting-title"'], why);
+  for (const id of ['poll-title', 'weighting-title']) {
     assert.equal(count(html, `id="${id}"`), 1, `${why}: id ${id} is unique`);
   }
   assert.equal(count(html, 'class="td-standing"'), 1, `${why}: one compact standing block`);
   const view = state.view as { canMaintain: boolean; proposal: { status: string } };
   assert.equal(count(html, '<summary>Decision'), view.canMaintain ? 1 : 0, `${why}: decision controls belong only to maintainers`);
   if (view.canMaintain) assertOrder(html, ['id="poll-title"', '<summary>Decision'], `${why}: ballot before maintainer act`);
-  assert.ok(html.includes('href="/p/demo/channels/ch-1"'), `${why}: discuss link retained`);
   assert.ok(html.includes('>Rules<'), `${why}: rules retained`);
   assert.ok(html.includes('<h2 id="poll-title" tabindex="-1" class="scroll-mt-36 md:scroll-mt-20">'), `${why}: poll heading is a native focus target`);
-  assert.ok(html.includes('<h2 id="discuss-title" tabindex="-1" class="scroll-mt-36 md:scroll-mt-20">'), `${why}: discuss heading is a native focus target`);
   assert.ok(html.includes('<h2 id="weighting-title">'), `${why}: weighting heading unchanged`);
-  assert.equal(count(html, 'tabindex="-1"'), state.publication ? 3 : 2, `${why}: exact poll/discuss and optional plan targets`);
+  assert.equal(count(html, 'tabindex="-1"'), state.publication ? 2 : 1, `${why}: exact poll and optional plan targets`);
   if (state.publication) {
     assert.ok(html.includes('id="plan-title" tabindex="-1"'), `${why}: actual plan target`);
     assertOrder(html, ['id="poll-title"', 'id="plan-title"'], `${why}: plan follows ballot`);
@@ -334,9 +329,9 @@ test('approved poll with a PUBLISHED plan: truthful next step, roadmap link, fac
   assert.ok(!html.includes('/proposals/prop-1/tasks'), 'no maintainer plan link');
   assert.ok(!html.includes('href="/p/demo/tasks/task-1"'), 'no workspace task links for anonymous');
   // Long content: outcome and anchors precede full body; ballot precedes the full frozen plan.
-  assertOrder(html, [PUBLISHED_NEXT, 'href="#poll-title"', 'href="#plan-title"', 'href="#discuss-title"', SHORT_BODY, 'id="poll-title"', 'class="td-standing"', PLAN_HEADING, PLAN_FIRST_TASK], 'published order');
+  assertOrder(html, [PUBLISHED_NEXT, 'href="#poll-title"', 'href="#plan-title"', SHORT_BODY, 'id="poll-title"', 'class="td-standing"', PLAN_HEADING, PLAN_FIRST_TASK], 'published order');
   assert.ok(html.includes('2. Frozen second task'), 'full plan keeps every numbered task');
-  assert.ok(html.includes('>Options<') && html.includes('>Discuss<'), 'anchor labels');
+  assert.ok(html.includes('>Options<') && html.includes('>Plan<'), 'anchor labels');
   assert.ok(html.includes('aria-label="On this page"'), 'anchors are a labelled nav');
 });
 
@@ -459,7 +454,7 @@ test('long VOTING plan: full body precedes anonymous standing and frozen plan; n
   const html = await render();
   assertSkeleton(html, 'voting anonymous');
   assert.ok(html.includes('Sign in to vote.'), 'anonymous guidance retained');
-  assertOrder(html, ['href="#poll-title"', '>Ballot<', 'href="#plan-title"', 'href="#discuss-title"', '<h3>Why</h3>', BODY_END, 'id="poll-title"', 'Sign in to vote.', PLAN_HEADING, PLAN_FIRST_TASK, 'id="discuss-title"'], 'voting order');
+  assertOrder(html, ['href="#poll-title"', '>Ballot<', 'href="#plan-title"', '<h3>Why</h3>', BODY_END, 'id="poll-title"', 'Sign in to vote.', PLAN_HEADING, PLAN_FIRST_TASK], 'voting order');
   assert.ok(!html.includes('<form') && !html.includes('name="option"'), 'no ballot for anonymous');
   assert.ok(!html.includes('Record the decision'), 'no decision control for anonymous');
   assert.ok(html.includes('No ballots yet.'), 'running result retained');
@@ -518,7 +513,6 @@ test('proposal display projection excludes unrelated records and provider metada
   state.view = structuredClone(state.view);
   state.publication = structuredClone(state.publication);
   state.members = structuredClone(state.members);
-  state.channels = structuredClone(state.channels);
   const view = displayRecord(state.view);
   const proposal = displayRecord(view.proposal);
   const plan = displayRecord(state.publication);
@@ -544,7 +538,6 @@ test('proposal display projection excludes unrelated records and provider metada
     ...state.members.map((member) => ({ ...displayRecord(member), unrelated: marker })),
     { userId: 'not-in-roster', role: 'MEMBER', displayName: marker },
   ];
-  state.channels = state.channels.map((channel) => ({ ...displayRecord(channel), unrelated: marker }));
   plan.createdBy = marker;
   const request = displayRecord(plan.request);
   request.requestId = marker;
@@ -552,7 +545,7 @@ test('proposal display projection excludes unrelated records and provider metada
   const evidence = displayRecord(displayRecord(plan.review).evidence);
   evidence.outputText = marker;
   evidence.startupNotices = [marker];
-  const before = structuredClone({ view: state.view, publication: state.publication, members: state.members, channels: state.channels });
+  const before = structuredClone({ view: state.view, publication: state.publication, members: state.members });
   const element = await ProposalPage({
     params: Promise.resolve({ projectSlug: 'demo', proposalId: 'prop-1' }),
     searchParams: Promise.resolve({}),
@@ -563,7 +556,7 @@ test('proposal display projection excludes unrelated records and provider metada
   assert.ok(!serialized.includes('revisionId'));
   assert.ok(serialized.includes('Frozen first task'));
   assert.ok(serialized.includes('Name the expected output of task two.'));
-  assert.deepEqual({ view: state.view, publication: state.publication, members: state.members, channels: state.channels }, before);
+  assert.deepEqual({ view: state.view, publication: state.publication, members: state.members }, before);
   assert.deepEqual(Object.keys(props.actions).sort(), ['castBallot', 'decide', 'openVoting', 'toTask']);
   assert.equal(props.actions.castBallot.name, 'castBallotAction');
   assert.equal(props.actions.openVoting.name, 'openVotingAction');

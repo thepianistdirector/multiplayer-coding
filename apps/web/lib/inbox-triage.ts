@@ -39,8 +39,9 @@ export const INBOX_CATEGORIES = [
   'JAM',
 ] as const satisfies readonly NotificationCategory[];
 
-/** Releases and jams are gone: an old notification keeps its label, but neither gets a filter. */
-export const INBOX_FILTERS = INBOX_CATEGORIES.filter((category) => category !== 'RELEASE' && category !== 'JAM');
+/** Chat, releases and jams are gone: an old notification keeps its label, but none of them gets a filter. */
+const RETIRED_CATEGORIES: readonly string[] = ['MENTION', 'REPLY', 'RELEASE', 'JAM'];
+export const INBOX_FILTERS = INBOX_CATEGORIES.filter((category) => !RETIRED_CATEGORIES.includes(category));
 
 export type InboxState = (typeof INBOX_STATES)[number];
 export type InboxCategory = (typeof INBOX_CATEGORIES)[number];

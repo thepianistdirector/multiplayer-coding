@@ -199,7 +199,7 @@ function CreatorPlans() {
       </div>
       <p className={styles.sectionLede}>
         During beta, everyone may create unlimited public and private projects for free. Public projects created
-        during beta stay free after it. Reading, joining, discussing and voting are free. Nothing is charged
+        during beta stay free after it. Reading, joining and voting are free. Nothing is charged
         during beta.
       </p>
       <table className={styles.table}>

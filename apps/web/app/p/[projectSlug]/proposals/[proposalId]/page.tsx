@@ -142,7 +142,7 @@ export default async function ProposalPage({
     publicationId,
   } = await loadOrNotFound(() => getScopedProposalView(app, projectSlug, proposalId, viewerId));
   // Same viewer scope as the layout: member names and roles for the roster and the viewer's own standing.
-  const { channels, members } = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId));
+  const { members } = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId));
 
   const publication = publicationId ? await loadOrNotFound(() => app.getTaskPublication(projectSlug, publicationId, viewerId)) : null;
   const status = proposal.status;
@@ -275,7 +275,6 @@ export default async function ProposalPage({
       roster,
       eligibleRoleLabels,
     },
-    channels: channels.map((channel) => ({ id: channel.id, name: channel.name })),
   };
 
   return (

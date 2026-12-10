@@ -39,7 +39,7 @@ test('anonymous private project and missing project are identical 404s', async (
   expect(await privateProject.text()).not.toContain('Project Aster');
 });
 
-test('anonymous private channel URL is 404', async ({ request }) => {
+test('an old chat link to a private project is a 404 like a missing one', async ({ request }) => {
   const privateChannel = await request.get('/p/project-aster/channels/chn_secret');
   const missingChannel = await request.get('/p/no-such-project/channels/chn_secret');
   expect(privateChannel.status()).toBe(404);

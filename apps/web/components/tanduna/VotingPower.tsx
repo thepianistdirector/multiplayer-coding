@@ -98,7 +98,7 @@ export function VotingPower({
       }
       break;
     case 'role-excluded':
-      line = `${roleLabel(standing.role)}s read and discuss; they do not vote here.`;
+      line = `${roleLabel(standing.role)}s can read; they do not vote here.`;
       break;
     case 'eligible-when-opens':
       parts = partsFor({ entry: null, policy, role: standing.role, equal: equalBallots });

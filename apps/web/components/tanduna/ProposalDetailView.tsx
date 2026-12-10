@@ -4,7 +4,7 @@
  * This file is a client boundary on purpose. Do not remove the directive.
  *
  * The whole synchronous presentation of the proposal page (location bar, main,
- * ballot, decision disclosure, frozen plan, recommendation, rules, discussion)
+ * ballot, decision disclosure, frozen plan, recommendation, rules)
  * renders from plain props inside this one module, the same mitigation the
  * frozen plan view established. The props are the display projection built by
  * `lib/proposal-detail-display.ts` on the server; server actions arrive as typed
@@ -66,7 +66,6 @@ export function ProposalDetailView({ display, actions }: { display: ProposalDeta
     publicationBoxText,
     longTaskList,
     rules,
-    channels,
   } = display;
   const status = proposal.status;
   const projectSlug = project.slug;
@@ -354,7 +353,7 @@ export function ProposalDetailView({ display, actions }: { display: ProposalDeta
             ) : null}
           </div>
 
-          <aside aria-label="Rules and discussion">
+          <aside aria-label="Rules">
             <Group id="weighting-title" title="Rules" flush>
               <PollWeighting
                 policy={policy}
@@ -367,25 +366,6 @@ export function ProposalDetailView({ display, actions }: { display: ProposalDeta
                 votingMembersNow={votingMembersNow}
                 roster={rules.roster}
               />
-            </Group>
-
-            <Group id="discuss-title" title="Discuss" count={channels.length} anchorTarget>
-              {channels.length > 0 ? (
-                <ul className="td-list">
-                  {channels.map((channel) => (
-                    <li key={channel.id} className="td-row !min-h-[36px]">
-                      <Icon name="hash" className="shrink-0 text-[var(--text-muted)]" />
-                      <div className="td-row-main">
-                        <Link href={`/p/${project.slug}/channels/${channel.id}`} className="td-row-title !text-[13px]">
-                          {channel.name}
-                        </Link>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="td-more">No channels yet.</p>
-              )}
             </Group>
           </aside>
         </div>

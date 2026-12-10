@@ -63,7 +63,7 @@ const input = { projectSlug: 'mcp-plans', proposalId: 'poll1', expectedRevision:
 
 describe('ordinary MCP poll-bound task plans', () => {
   it('advertises the four explicit lifecycle tools and revision requirements without execution or publication claims', () => {
-    expect(TANDUNA_MCP_TOOLS).toHaveLength(46);
+    expect(TANDUNA_MCP_TOOLS).toHaveLength(42);
     expect(TANDUNA_MCP_TOOLS.filter(tool => names.includes(tool.name)).map((tool) => tool.name)).toEqual(names);
     const [get, save, submit, list] = TANDUNA_MCP_TOOLS.filter(tool => names.includes(tool.name));
     expect(get!.annotations.readOnlyHint).toBe(true);

@@ -137,10 +137,6 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.projects.add_image',
       'tanduna.projects.remove_image',
       'tanduna.projects.join',
-      'tanduna.channels.read',
-      'tanduna.channels.post_message',
-      'tanduna.threads.read',
-      'tanduna.threads.post_reply',
       'tanduna.inbox.list',
       'tanduna.proposals.create',
       'tanduna.proposals.open_vote',
@@ -255,24 +251,6 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     expect(await responseBody(response)).toMatchObject({
       result: { isError: false, structuredContent: { project } },
     });
-  });
-
-  it('scopes and posts an idempotent channel message before saving', async () => {
-    const getScopedChannelMetadata = vi.fn().mockResolvedValue({ channel: { id: 'chn_1' } });
-    const postMessage = vi.fn().mockResolvedValue({ id: 'msg_1', body: 'Hello' });
-    const app = fakeApp({ getScopedChannelMetadata, postMessage });
-    const { POST, saveApp } = setup(app);
-    await POST(request({
-      jsonrpc: '2.0', id: 5, method: 'tools/call',
-      params: {
-        name: 'tanduna.channels.post_message',
-        arguments: { projectSlug: 'commonwild', channelId: 'chn_1', body: 'Hello', nonce: 'client-1' },
-      },
-    }));
-
-    expect(getScopedChannelMetadata).toHaveBeenCalledExactlyOnceWith('commonwild', 'chn_1', actor.id);
-    expect(postMessage).toHaveBeenCalledExactlyOnceWith(actor.id, 'chn_1', 'Hello', 'client-1');
-    expect(saveApp).toHaveBeenCalledExactlyOnceWith(app);
   });
 
   it('creates discussion alternatives without inventing estimates or a recommendation', async () => {

@@ -2,9 +2,9 @@
  * Anonymous reads behind the featured projects on the landing.
  *
  * Every read here uses a null viewer, so only publicly readable rows are ever
- * used. The featured set is a fixed list of at most six slugs, each project
- * reads at most VIEW_LIMIT poll views and at most CHANNEL_LIMIT channels, so the
- * fan-out is bounded by constants, not by data.
+ * used. The featured set is a fixed list of at most six slugs and each project
+ * reads at most VIEW_LIMIT poll views, so the fan-out is bounded by constants,
+ * not by data.
  *
  * Reads that do not depend on each other start together. The order of the
  * results is the order of the inputs, never the order in which the app answered,
@@ -14,13 +14,7 @@
  */
 import type { AppContract, ProjectProgress, ProjectMedia, Project, ProposalSummary, ScopedProposalView, TaskSummary } from '@multiplayer/server';
 import { isOpenProposal } from '../components/tanduna/labels';
-import {
-  getScopedChannel,
-  getScopedProposalView,
-  listProjectProposals,
-  listProjectTasks,
-  loadProjectWorkspace,
-} from './scoped';
+import { getScopedProposalView, listProjectProposals, listProjectTasks, loadProjectWorkspace } from './scoped';
 
 /** Saved public rows behind one featured project. Read anonymously; nothing is invented. */
 export type LoadedCampaign = {
@@ -31,22 +25,12 @@ export type LoadedCampaign = {
   tasks: TaskSummary[];
   members: number;
   owner: string | null;
-  channels: Awaited<ReturnType<typeof loadProjectWorkspace>>['channels'];
   /** Full poll views for a bounded, stably ordered subset of the proposals: open polls first. */
   views: ScopedProposalView[];
 };
 
-/** The busiest of a project's first channels, with its messages. */
-export type BusiestThread = {
-  channel: LoadedCampaign['channels'][number];
-  messages: Awaited<ReturnType<typeof getScopedChannel>>['messages'];
-};
-
 /** Full poll views read per project. */
 export const VIEW_LIMIT = 4;
-
-/** Channels read when choosing the presentation thread. */
-export const CHANNEL_LIMIT = 4;
 
 /**
  * Every featured project at once, in the given order. Each project's reads are
@@ -92,7 +76,6 @@ export async function loadCampaign(app: AppContract, project: Project): Promise<
     tasks,
     members: workspace.members.length,
     owner: workspace.members.find((member) => member.role === 'OWNER')?.displayName ?? null,
-    channels: workspace.channels,
     views: polls.views,
   };
 }
@@ -117,31 +100,6 @@ async function readSelectedPolls(
     if (view && sameProject(`poll ${proposal.id}`, project, view.project)) views.push(view);
   });
   return { proposals, views };
-}
-
-/**
- * The channel with the most messages among the project's first CHANNEL_LIMIT
- * channels, read anonymously and all at once. Ties keep the earlier channel, as
- * the one-at-a-time loop did. Null when there are no channels or none has a
- * message.
- */
-export async function readBusiestThread(
-  app: AppContract,
-  project: Pick<Project, 'slug'>,
-  channels: LoadedCampaign['channels'],
-): Promise<BusiestThread | null> {
-  const first = channels.slice(0, CHANNEL_LIMIT);
-  const read = await Promise.all(first.map((channel) => getScopedChannel(app, project.slug, channel.id, null)));
-  let thread: BusiestThread | null = null;
-  for (let index = 0; index < first.length; index += 1) {
-    const channel = first[index];
-    const result = read[index];
-    if (!channel || !result) continue;
-    const { messages } = result;
-    if (!thread || messages.length > thread.messages.length) thread = { channel, messages };
-  }
-  if (thread && thread.messages.length === 0) return null;
-  return thread;
 }
 
 /** True when a scoped read came back for the project it was requested for; otherwise logs and returns false. */

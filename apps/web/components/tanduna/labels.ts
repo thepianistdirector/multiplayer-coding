@@ -106,7 +106,7 @@ export function isMaintainerRole(role: string): boolean {
 }
 
 /**
- * Public visibility means anyone can read, join and discuss the project. It grants
+ * Public visibility means anyone can read and join the project. It grants
  * no license.
  */
 export function isPublicProject(project: Pick<ProjectFacts, 'visibility'>): boolean {
@@ -125,13 +125,13 @@ export function campaignLabel(project: Pick<ProjectFacts, 'visibility'>): string
 }
 
 /**
- * What taking part means for a person, from visibility alone. Reading, joining,
- * discussion and voting in a public project are free. Unlisted and private
+ * What taking part means for a person, from visibility alone. Reading, joining
+ * and voting in a public project are free. Unlisted and private
  * projects are reached through membership or an invitation. Creator publication
  * plans are a separate matter and are never inferred from a project.
  */
 export function participationLabel(project: Pick<ProjectFacts, 'visibility'>): string {
-  return isPublicProject(project) ? 'Free to join, discuss and vote' : 'Members and invited people';
+  return isPublicProject(project) ? 'Free to join and vote' : 'Members and invited people';
 }
 
 /** What the public repository fact reads as while project records do not carry one. */

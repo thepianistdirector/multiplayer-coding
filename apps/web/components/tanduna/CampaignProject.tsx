@@ -3,7 +3,6 @@ import { taskWorkStatus } from '../../lib/task-work-status';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import type {
-  ChannelSummary,
   MemberSummary,
   Project,
   ProposalSummary,
@@ -65,8 +64,8 @@ const HERO_COVER_SIZES =
  * repository IDs. Unlisted and private projects a member can open use the same
  * layout with plain wording and without the public-only sections.
  *
- * Contribution paths link only to places that exist today: tasks, proposals,
- * channels and the theoretical capacity preview. A public project's
+ * Contribution paths link only to places that exist today: tasks, proposals
+ * and the theoretical capacity preview. A public project's
  * task links open the public task page, where the saved Markdown brief can be
  * downloaded; unlisted and private projects keep their workspace task pages. The
  * brief is saved instructions only; published waves and model instructions do not
@@ -87,7 +86,6 @@ export function CampaignProject({
   tasks,
   proposals,
   members,
-  channels,
   storySections,
   relatedLinks,
   capacityProposal,
@@ -109,7 +107,6 @@ export function CampaignProject({
   tasks: TaskSummary[];
   proposals: ProposalSummary[];
   members: MemberSummary[];
-  channels: ChannelSummary[];
   /** Saved full story (stage, vision, milestone, roles, proposed waves), or null when none is saved. */
   storySections: readonly StorySection[] | null;
   relatedLinks?: readonly { label: string; url: string }[] | null;
@@ -309,7 +306,7 @@ export function CampaignProject({
                 </li>
                 <li className={styles.path}>
                   <h3>Steer the direction</h3>
-                  <p>Discuss the alternatives, compare estimates and vote. Maintainers decide.</p>
+                  <p>Compare the alternatives and their estimates, then vote. Maintainers decide.</p>
                   <Link href={proposalsHref} className={styles.pathLink}>
                     {openProposals.length > 0
                       ? `Read ${plural(openProposals.length, 'open proposal')}`
@@ -522,24 +519,6 @@ export function CampaignProject({
             ) : null}
           </section>
 
-          <section className={styles.conversation} aria-labelledby="conversation-title">
-            <div className={styles.sideHead}>
-              <h2 id="conversation-title">Conversation</h2>
-              <span>{channels.length}</span>
-            </div>
-            {channels.length > 0 ? (
-              <ul>
-                {channels.map((channel) => (
-                  <li key={channel.id}>
-                    <Icon name="hash" size={14} />
-                    <Link href={`/p/${project.slug}/channels/${channel.id}`}>{channel.name}</Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>No channels yet.</p>
-            )}
-          </section>
         </aside>
       </div>
     </main>

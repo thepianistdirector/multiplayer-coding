@@ -32,6 +32,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return nextSecurityHeaderSources();
   },
+  // Chat is gone; its old links (bookmarks, saved notifications) land on the project.
+  async redirects() {
+    return ['channels', 'threads'].map((section) => ({
+      source: `/p/:projectSlug/${section}/:id`,
+      destination: '/p/:projectSlug',
+      permanent: false,
+    }));
+  },
 };
 
 export default nextConfig;
