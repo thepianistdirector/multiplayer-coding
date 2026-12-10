@@ -12,7 +12,7 @@ import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
 import type { ProjectMedia } from '../../lib/project-media-form';
 import { StatusDot, StatusTag, Tag } from './Tag';
-import { REPOSITORY_NOT_RECORDED, kindLabel, licenseLabel, plural, roleLabel, visibilityLabel } from './labels';
+import { REPOSITORY_NOT_RECORDED, kindLabel, licenseLabel, roleLabel, visibilityLabel } from './labels';
 import { taskWorkStatus } from '../../lib/task-work-status';
 import { RepositoryName } from './RepositoryName';
 
