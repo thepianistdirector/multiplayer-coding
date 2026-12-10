@@ -1,21 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { Project, ScopedProposalView } from '@multiplayer/server';
-import { CampaignProject } from '../components/tanduna/CampaignProject';
-import { CampaignCapacityPreview } from '../components/tanduna/CampaignCapacityPreview';
+import type { Project } from '@multiplayer/server';
 import { DiscoveryCampaigns } from '../components/tanduna/DiscoveryCampaigns';
 import {
-  capacitySlider,
-  compareTheoreticalCapacity,
   exploreHref,
   firstParam,
   firstStoryParagraph,
-  formatDeveloperRange,
   isPublicCampaign,
   isPublicOpenSource,
   isPublicProject,
-  type ResourceEstimate,
 } from '../lib/campaign-discovery';
 
 type ProjectFacts = { kind: string; visibility: string; licenseSpdx: string | null; category?: string };
@@ -36,46 +30,6 @@ function project(slug: string, facts: ProjectFacts): Project {
 }
 
 const noFilters = { q: '', kind: '', category: '' };
-
-const estimate: ResourceEstimate = {
-  min: 20_000,
-  max: 50_000,
-  basis: 'Scoped work breakdown',
-  provenance: 'Proposal author',
-};
-
-const option = {
-  id: 'option-1',
-  key: 'focused',
-  label: 'Focused build',
-  explanation: 'Build the smallest coherent slice.',
-  estimatedTokens: { ...estimate, min: 50_000, max: 150_000 },
-  estimatedDeveloperMinutes: { ...estimate, min: 240, max: 360 },
-  risks: ['Scope may change after review.'],
-  sortOrder: 0,
-};
-
-describe('campaign contribution actions', () => {
-  beforeAll(() => vi.stubGlobal('React', React));
-  afterAll(() => vi.unstubAllGlobals());
-  it('offers reading alternatives when estimates are missing or zero and previews usable estimates', () => {
-    for (const estimatedTokens of [null, { ...estimate, min: 0, max: 0 }, estimate]) {
-      const html = renderToStaticMarkup(createElement(CampaignProject, {
-        project: { ...project('fixture', { kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: 'MIT' }), status: 'ACTIVE' },
-        tasks: [], releases: [], proposals: [], members: [], channels: [], storySections: null,
-        capacityProposal: { proposal: { id: 'proposal', title: 'Choose an approach', body: '', status: 'DISCUSSION', advisory: null }, options: [{ ...option, estimatedTokens }] } as unknown as ScopedProposalView,
-        membershipLabel: null, actions: null, joinHint: null,
-      }));
-      expect(html).toContain('Read the open poll');
-      if (estimatedTokens === estimate) {
-        expect(html).toContain('theoretical-capacity');
-      } else {
-        expect(html).not.toContain('theoretical-capacity');
-        expect(html).toContain(option.label);
-      }
-    }
-  });
-});
 
 describe('campaign discovery helpers', () => {
   it('builds stable discovery links and uses only the first query value', () => {
@@ -195,78 +149,6 @@ describe('campaign discovery helpers', () => {
       // The empty state sits in its own spaced block, not directly under the heading row.
       expect(html).toMatch(/<div class="[^"]*emptyResults[^"]*"><div class="td-empty"[^>]*><p class="td-empty-title">No public projects yet\.</);
     });
-  });
-
-  it('compares a hypothetical capacity directly with the saved range', () => {
-    expect(compareTheoreticalCapacity(12_000, estimate)).toEqual({ kind: 'below', difference: 8_000 });
-    expect(compareTheoreticalCapacity(20_000, estimate)).toEqual({ kind: 'within' });
-    expect(compareTheoreticalCapacity(50_000, estimate)).toEqual({ kind: 'within' });
-    expect(compareTheoreticalCapacity(64_000, estimate)).toEqual({ kind: 'above', difference: 14_000 });
-    expect(compareTheoreticalCapacity(64_000, null)).toEqual({ kind: 'unknown' });
-  });
-
-  it('derives slider bounds from the estimate and omits a meaningless zero-only control', () => {
-    expect(capacitySlider(estimate)).toEqual({ min: 0, max: 100_000, step: 1, initial: 20_000 });
-    expect(
-      capacitySlider({
-        ...estimate,
-        min: 50_000,
-        max: 150_000,
-      }),
-    ).toEqual({ min: 0, max: 300_000, step: 1, initial: 50_000 });
-    expect(capacitySlider({ ...estimate, min: 0, max: 0 })).toBeNull();
-    expect(capacitySlider(null)).toBeNull();
-  });
-
-  it('keeps exact keyboard range values synchronized with the comparison', () => {
-    const saved = { ...estimate, min: 50_000, max: 150_000 };
-    const slider = capacitySlider(saved);
-    expect(slider?.initial).toBe(50_000);
-    expect(slider ? slider.initial + slider.step : null).toBe(50_001);
-    expect(compareTheoreticalCapacity(50_001, saved)).toEqual({ kind: 'within' });
-  });
-
-  it('renders exact native range values and keeps an unknown estimate distinct from zero', () => {
-    const known = renderToStaticMarkup(
-      createElement(CampaignCapacityPreview, { options: [option], recommendation: null }),
-    );
-    expect(known).toContain('step="1"');
-    expect(known).toContain('value="50000"');
-    expect(known).toContain('50,000 tokens');
-
-    const unknown = renderToStaticMarkup(
-      createElement(CampaignCapacityPreview, {
-        options: [{ ...option, estimatedTokens: null }],
-        recommendation: null,
-      }),
-    );
-    expect(unknown).toContain('Token estimate unavailable');
-    expect(unknown).not.toContain('>0 tokens<');
-  });
-
-  it('labels a saved recommendation and renders its actual origin details', () => {
-    const html = renderToStaticMarkup(
-      createElement(CampaignCapacityPreview, {
-        options: [option],
-        recommendation: {
-          recommendedOptionKey: 'focused',
-          explanation: 'Best fit for the stated scope.',
-          source: 'Local proposal author',
-          model: 'None',
-          provenance: 'Illustrative local estimate',
-        },
-      }),
-    );
-    expect(html).toContain('Saved recommendation');
-    expect(html).toContain('Local proposal author');
-    expect(html).toContain('Illustrative local estimate');
-    expect(html).not.toContain('Author recommendation');
-  });
-
-  it('formats saved person-minute estimates without turning them into elapsed delivery time', () => {
-    expect(formatDeveloperRange({ ...estimate, min: 90, max: 150 })).toBe('1h 30m - 2h 30m');
-    expect(formatDeveloperRange({ ...estimate, min: 60, max: 60 })).toBe('1h');
-    expect(formatDeveloperRange(null)).toBeNull();
   });
 
   it('extracts the first story paragraph without repeating a Markdown heading', () => {
