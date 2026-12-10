@@ -210,6 +210,12 @@ describe('Gauntlet v0 across storage backends', () => {
       expect((await open(unlinked())).gauntlet).toEqual([]);
     });
 
+    it('leaves a project reviewer alone too', async () => {
+      await ownerTestPool()!.query("UPDATE project_members SET role = 'REVIEWER' WHERE project_id = $1 AND user_id = 'other'", [projectId]);
+      await linkIdentity('other', '900');
+      expect((await open(unlinked())).gauntlet).toEqual([]);
+    });
+
     it('does not start on a pull request that is already closed', async () => {
       expect((await open(unlinked({ state: 'closed' }), {}, 'closed')).gauntlet).toEqual([]);
     });
@@ -219,11 +225,29 @@ describe('Gauntlet v0 across storage backends', () => {
       expect((await open(unlinked())).gauntlet).toEqual([]);
     });
 
+    it('says nothing more about a pull request it had bounced once turned off', async () => {
+      await open(unlinked());
+      await app.setQuestRule('owner', SLUG, false);
+
+      expect((await open(unlinked({ headSha: HEAD_B }), {}, 'synchronize')).gauntlet).toEqual([]);
+      await deliver('check_run', { action: 'completed', check_run: { name: 'test', head_sha: HEAD_B, pull_requests: [{ number: 7 }] } });
+      expect(gate.published.map((check) => check.headSha)).toEqual([HEAD_A]);
+    });
+
     it('can be changed by a maintainer only', async () => {
       await expect(app.setQuestRule('member', SLUG, false)).rejects.toMatchObject({ code: 'FORBIDDEN' });
       expect(await app.getQuestRule(SLUG, 'member')).toEqual({ requireQuest: true, canChange: false });
       expect(await app.getQuestRule(SLUG, 'owner')).toEqual({ requireQuest: true, canChange: true });
     });
+  });
+
+  it('keeps bouncing a pull request whose quest line was removed', async () => {
+    const stripped = (headSha: string) => pull({ headRef: 'feature/other', body: 'No quest here', headSha });
+    await push(pull());
+    await push(stripped(HEAD_B), 'synchronize');
+    await push(stripped('c'.repeat(40)), 'synchronize');
+
+    expect(gate.published.map((check) => check.conclusion)).toEqual(['success', 'failure', 'failure']);
   });
 
   it('bounces fence and claim violations, then passes on a fixed push with a new check run', async () => {
