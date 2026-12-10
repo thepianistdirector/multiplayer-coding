@@ -306,7 +306,9 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(raised).toMatchObject({ budget: 900, settings: { sizeClass: 'S', maxChangedLines: 900, budgetReason: 'Migration plus UI' } });
     expect((await app.getQuestGauntlet(SLUG, taskId, null)).settings.budgetReason).toBe('Migration plus UI');
     const brief = await app.getTaskWorkBrief(SLUG, taskId, 'member');
-    expect(brief.markdown).toContain('900 changed lines (raised in plan review above size S: Migration plus UI).');
+    expect(brief.markdown).toContain('900 changed lines (raised in plan review above size S).');
+    // A maintainer wrote the reason, so it stays inside a code block like the rest of their text.
+    expect(brief.markdown).toContain('Why it was raised:\n\n```text\nMigration plus UI\n```');
     expect(brief.markdown).toContain('add a `## Size justification` section to the description');
 
     const facts = pull({

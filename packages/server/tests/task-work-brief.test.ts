@@ -95,6 +95,8 @@ describe('saved task work brief', () => {
       },
     });
 
+    // No publication entry means the server treats the quest as unpublished.
+    expect(brief.markdown).toContain('Draft: a maintainer has not published this quest');
     for (const absent of ['## Wave', '## Prerequisites', '## Required model', '## Expected artifact', 'Base commit']) {
       expect(brief.markdown).not.toContain(absent);
     }
@@ -173,7 +175,7 @@ describe('ordinary connected repository task brief', () => {
     expect(brief.markdown).not.toContain('https://github.com/');
   });
 
-  it('shows the connection as it is now, and warns when the quest was saved for another one', () => {
+  it('shows the connection as it is now, and warns when the Gauntlet would not accept it for this quest', () => {
     const published: TaskPublicationSummary = {
       state: 'PUBLISHED', publicationId: 'publication_fixture', reviewStatus: 'PASSED',
       reviewEvidenceKind: 'fixture', snapshotHash: 'f'.repeat(64), roadmapPosition: 1, dependsOnTaskIds: [],
@@ -183,10 +185,15 @@ describe('ordinary connected repository task brief', () => {
       ...connection, htmlUrl: 'https://github.com/fixture/replacement', fullName: 'fixture/replacement',
     });
     expect(first.markdown).toContain(connection.htmlUrl);
-    expect(first.markdown).not.toContain('different repository connection');
+    expect(first.markdown).not.toContain('not linked to this repository');
+    expect(first.markdown).not.toContain('Draft:');
     expect(second.markdown).toContain('https://github.com/fixture/replacement');
     const other = createTaskWorkBrief(project, task, undefined, published, { ...connection, id: 'repo_other' });
-    expect(other.markdown).toContain('This quest was saved for a different repository connection.');
+    expect(other.markdown).toContain('This quest is not linked to this repository');
+    const unlinked = createTaskWorkBrief(project, { ...task, fields: { ...task.fields, repositoryId: null } }, undefined, published, connection);
+    expect(unlinked.markdown).toContain('This quest is not linked to this repository');
+    const waiting = createTaskWorkBrief(project, task, undefined, { ...published, dependsOnTaskIds: ['tsk_before'] }, connection);
+    expect(waiting.markdown).toContain('These quests must be done or closed before you can claim this one:');
   });
 });
 
