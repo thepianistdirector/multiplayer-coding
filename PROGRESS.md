@@ -35,12 +35,12 @@ Merged since A4 and not deployed: production needs migrations 0077–0082 first 
 - [x] B3 Claims that end (#219, migration 0078)
 - [x] B4 Review queue and notifications (#224, migration 0080)
 - [x] B5 A Gauntlet that matches its promise (#225, #226, migration 0081)
-- [ ] B6 Agent handoff and MCP
+- [x] B6 Agent handoff and MCP
   - [x] One-screen brief and "Copy for my agent" (#227, #228)
   - [x] Short quest branches (#229, migration 0082)
   - [x] MCP: removed tools nobody needs (#230)
-  - [x] MCP: six `quests.*` tools replace the task tools
-  - [ ] MCP: one `projects.update`, `me.get`, `review.list`
+  - [x] MCP: six `quests.*` tools replace the task tools (#231)
+  - [x] MCP: one `projects.update`, `me.get`, `review.list` (12 tools)
 - [ ] B7 A quest from a GitHub issue
 
 ## C. One interface

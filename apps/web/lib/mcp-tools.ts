@@ -361,7 +361,8 @@ const tools: RegisteredTool[] = [
       const query = input.query === undefined || input.query === '' ? '' : nonNulText(input.query, 'query', 200);
       if (input.projectSlug === undefined) {
         if (input.view !== undefined || input.status !== undefined) throw new ToolInputError('view and status need a projectSlug');
-        const cursor = input.cursor ?? '0';
+        // A null cursor is the end of the list, not the start of it.
+        const cursor = input.cursor === undefined ? '0' : input.cursor;
         if (typeof cursor !== 'string' || !/^\d{1,9}$/.test(cursor)) throw new ToolInputError('cursor must be the nextCursor of the previous page');
         const offset = Number(cursor);
         const { total, quests } = await app.searchPublicQuests({ q: query.trim(), available: input.available === true, limit, offset });

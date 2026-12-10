@@ -26,7 +26,7 @@ export interface ProjectCategoryDependencies {
 }
 
 /**
- * Save through the same server path as tanduna.projects.set_category. The typed value is trimmed, like at
+ * Save through the same server path as tanduna.projects.update (category). The typed value is trimmed, like at
  * creation; the saved value the page was rendered with travels JSON-encoded in `expected`. Returns null once saved.
  */
 export async function saveProjectCategory(data: FormData, dependencies: ProjectCategoryDependencies): Promise<ProjectCategoryState | null> {

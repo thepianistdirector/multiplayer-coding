@@ -29,18 +29,18 @@ describe('ordinary public documentation', () => {
     const names = [...markdown.matchAll(/^### (tanduna\.[a-z_.]+)$/gm)].map((match) => match[1]);
     expect(names).toEqual([
       'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.quests.list', 'tanduna.quests.get',
-      'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.update_identity', 'tanduna.projects.set_category', 'tanduna.projects.update_roadmap', 'tanduna.projects.add_image', 'tanduna.projects.remove_image', 'tanduna.projects.join',
-      'tanduna.inbox.list',
-      'tanduna.quests.create', 'tanduna.quests.update', 'tanduna.quests.claim', 'tanduna.quests.release',
+      'tanduna.me.get', 'tanduna.projects.create', 'tanduna.projects.update',
+      'tanduna.quests.create', 'tanduna.quests.update', 'tanduna.quests.claim', 'tanduna.quests.release', 'tanduna.review.list',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(18);
+    expect(schemas).toHaveLength(12);
     const schemaByName = new Map(names.map((name, index) => [name, schemas[index]]));
     expect(TANDUNA_MCP_TOOLS.map(tool => tool.name)).toEqual(names);
     for (const tool of TANDUNA_MCP_TOOLS) expect(schemaByName.get(tool.name), tool.name).toEqual(tool.inputSchema);
     expect(schemaByName.get('tanduna.quests.get').required).toEqual(['projectSlug', 'questId']);
     expect(schemaByName.get('tanduna.quests.update').required).toEqual(['projectSlug', 'questId']);
-    expect(schemaByName.get('tanduna.repositories.candidates').additionalProperties).toBe(false);
+    expect(schemaByName.get('tanduna.me.get').additionalProperties).toBe(false);
+    expect(schemaByName.get('tanduna.projects.update').required).toEqual(['projectSlug']);
     expect(markdown).toContain('signing in through Tanduna’s page in your browser');
     expect(markdown).toContain('claude mcp add --transport http tanduna https://tanduna.com/api/mcp');
     expect(markdown).toContain('A saved server entry alone is not a successful connection');
@@ -75,7 +75,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(18);
+    expect(html.match(/<details>/g)).toHaveLength(12);
     expect(html).toContain('Input schema');
   });
 

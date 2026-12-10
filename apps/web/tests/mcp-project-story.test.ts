@@ -5,7 +5,7 @@ import { TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
 import { docsFullMarkdown } from '../lib/docs-reference';
 import { createTestApp, testQuery } from '../../../packages/server/tests/helpers/test-app';
 
-const name = 'tanduna.projects.update_story';
+const name = 'tanduna.projects.update';
 const content: ProjectCampaignContentSnapshot = {
   descriptionMarkdown: 'A saved introduction.\r\n  Preserve its indentation.',
   storySections: [{ heading: 'Vision', bodyMarkdown: 'Build together.' }, { heading: 'First milestone', bodyMarkdown: 'A proposed milestone, not completed work.' }],
@@ -31,14 +31,15 @@ describe('ordinary MCP public campaign story', () => {
   it('advertises the complete replacement and stale-snapshot contract in endpoint and generated docs', () => {
     const tool = TANDUNA_MCP_TOOLS.find(tool => tool.name === name)!;
     expect(tool.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: false });
-    expect(tool.inputSchema.required).toEqual(['projectSlug', 'expected', 'content']);
-    expect(tool.description).toContain('stale snapshot');
-    expect(docsFullMarkdown()).toContain('### tanduna.projects.update_story');
+    expect(tool.inputSchema.required).toEqual(['projectSlug']);
+    expect((tool.inputSchema.properties as Record<string, { required: string[] }>).story!.required).toEqual(['expected', 'content']);
+    expect(tool.description).toContain('a stale value is refused');
+    expect(docsFullMarkdown()).toContain('### tanduna.projects.update');
   });
 
   it('saves agreed text and ordered metadata, then reads the same values through projects.get', async () => {
     const { app, project, call, expected, persist } = await fixture();
-    const result = await call(name, { projectSlug: project.slug, expected, content });
+    const result = await call(name, { projectSlug: project.slug, story: { expected, content } });
     expect(result.isError).toBe(false);
     expect(result.structuredContent.campaign.project.descriptionMarkdown).toBe(content.descriptionMarkdown);
     expect(result.structuredContent.campaign.storySections).toEqual(content.storySections);
@@ -57,8 +58,8 @@ describe('ordinary MCP public campaign story', () => {
 
   it('rejects stale edits without overwriting the newer saved story or persisting a rejected result', async () => {
     const { app, project, call, expected, persist } = await fixture();
-    expect((await call(name, { projectSlug: project.slug, expected, content })).isError).toBe(false);
-    const stale = await call(name, { projectSlug: project.slug, expected, content: { ...content, descriptionMarkdown: 'Stale replacement' } });
+    expect((await call(name, { projectSlug: project.slug, story: { expected, content } })).isError).toBe(false);
+    const stale = await call(name, { projectSlug: project.slug, story: { expected, content: { ...content, descriptionMarkdown: 'Stale replacement' } } });
     expect(stale.isError).toBe(true);
     expect(stale.content[0].text).toContain('CONFLICT');
     expect((await app.getProjectCampaignContent(project.slug, 'story_owner')).project.descriptionMarkdown).toBe(content.descriptionMarkdown);
@@ -67,8 +68,8 @@ describe('ordinary MCP public campaign story', () => {
 
   it('clears nullable metadata and preserves an intentionally empty description', async () => {
     const { project, call, expected } = await fixture();
-    await call(name, { projectSlug: project.slug, expected, content });
-    const cleared = await call(name, { projectSlug: project.slug, expected: content, content: { descriptionMarkdown: '', storySections: null, links: [] } });
+    await call(name, { projectSlug: project.slug, story: { expected, content } });
+    const cleared = await call(name, { projectSlug: project.slug, story: { expected: content, content: { descriptionMarkdown: '', storySections: null, links: [] } } });
     expect(cleared.isError).toBe(false);
     expect(cleared.structuredContent.campaign).toMatchObject({ project: { descriptionMarkdown: '' }, storySections: null, links: [] });
   });
@@ -76,7 +77,7 @@ describe('ordinary MCP public campaign story', () => {
   it('rejects invalid or unrelated fields without changing the existing story', async () => {
     const { app, project, call, expected, persist } = await fixture();
     for (const changed of [{ ...content, links: [{ label: 'Bad link', url: 'not-a-url' }] }, { ...content, coverObjectKey: 'unrelated' }, { ...content, storySections: [{ heading: '', bodyMarkdown: 'Blank heading' }] }]) {
-      expect((await call(name, { projectSlug: project.slug, expected, content: changed })).isError).toBe(true);
+      expect((await call(name, { projectSlug: project.slug, story: { expected, content: changed } })).isError).toBe(true);
     }
     expect(persist).not.toHaveBeenCalled();
     expect((await app.getProjectCampaignContent(project.slug, 'story_owner')).project.descriptionMarkdown).toBe(expected.descriptionMarkdown);
@@ -84,7 +85,7 @@ describe('ordinary MCP public campaign story', () => {
 
   it('does not report success when saving fails after the application call', async () => {
     const { project, call, expected } = await fixture(async () => { throw new Error('Local fixture disk unavailable'); });
-    const result = await call(name, { projectSlug: project.slug, expected, content });
+    const result = await call(name, { projectSlug: project.slug, story: { expected, content } });
     expect(result.isError).toBe(true);
     expect(result.structuredContent).toMatchObject({ error: { code: 'OUTCOME_UNKNOWN' } });
     expect(result.content[0].text).toContain('may already have been saved');
