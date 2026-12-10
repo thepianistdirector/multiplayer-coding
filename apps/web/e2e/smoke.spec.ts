@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('landing and explore render product chrome', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /back open source/i })).toBeVisible();
-  await page.goto('/explore');
+  await page.goto('/projects');
   await expect(
     page.getByRole('heading', { name: 'Find a project. Give it agent time.' }),
   ).toBeVisible();
@@ -11,7 +11,7 @@ test('landing and explore render product chrome', async ({ page }) => {
 });
 
 test('private project is not listed', async ({ page }) => {
-  await page.goto('/explore');
+  await page.goto('/projects');
   await expect(page.getByText('Project Aster')).toHaveCount(0);
 });
 

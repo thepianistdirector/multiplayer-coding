@@ -68,7 +68,7 @@ describe('landing page', () => {
     expect(html).toContain('640 open quests');
     expect(html).toContain('Quest of p21');
     expect(html).not.toContain('Tagline 15');
-    expect(html).toMatch(/<a[^>]*href="\/explore"[^>]*>All 22 projects/);
+    expect(html).toMatch(/<a[^>]*href="\/projects"[^>]*>All 22 projects/);
   });
 
   it('offers the first seat, with no counts, while no project is public', async () => {

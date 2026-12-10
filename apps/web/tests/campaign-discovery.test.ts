@@ -35,9 +35,9 @@ describe('campaign discovery helpers', () => {
   it('builds stable discovery links and uses only the first query value', () => {
     expect(firstParam(['games', 'science'])).toBe('games');
     expect(exploreHref({ q: 'local memory', kind: 'OPEN_SOURCE', category: 'developer-tools' })).toBe(
-      '/explore?q=local+memory&kind=OPEN_SOURCE&category=developer-tools',
+      '/projects?q=local+memory&kind=OPEN_SOURCE&category=developer-tools',
     );
-    expect(exploreHref({})).toBe('/explore');
+    expect(exploreHref({})).toBe('/projects');
   });
 
   it('lists every public project by visibility alone, independent of kind and declared license', () => {
