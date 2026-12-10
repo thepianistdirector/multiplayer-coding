@@ -305,9 +305,44 @@ describe('provider check state', () => {
     expect(providerCheckState('completed', 'success')).toBe('success');
     expect(providerCheckState('completed', 'skipped')).toBe('neutral');
     expect(providerCheckState('completed', 'neutral')).toBe('neutral');
-    for (const conclusion of ['failure', 'cancelled', 'timed_out', 'action_required', 'startup_failure', 'stale']) {
+    for (const conclusion of ['failure', 'cancelled', 'timed_out', 'startup_failure', 'stale']) {
       expect(providerCheckState('completed', conclusion)).toBe('failure');
     }
+    // A run held for a maintainer's approval, or for something the author must do, has not failed.
+    expect(providerCheckState('completed', 'action_required')).toBe('action_required');
+    // `waiting` is GitHub's status for a job held by a deployment protection rule.
+    expect(providerCheckState('waiting', null)).toBe('action_required');
     expect(providerCheckState('completed', null)).toBe('pending');
+  });
+});
+
+describe('reason codes', () => {
+  const reason = (overrides: Partial<GauntletInput>, key: string) => check(evaluateGauntlet(input(overrides)), key).reason;
+
+  it('says why each check did not pass', () => {
+    const quest = input().quest!;
+    const big = [{ path: 'src/a.ts', additions: 700, deletions: 0 }];
+    expect(reason({ link: { kind: 'none' }, quest: null }, 'link')).toBe('no_quest');
+    expect(reason({ link: { kind: 'conflict', taskIds: [TASK, OTHER] }, quest: null }, 'link')).toBe('several_quests');
+    expect(reason({ quest: null }, 'link')).toBe('unknown_quest');
+    expect(reason({ sameRepository: false }, 'link')).toBe('other_repository');
+    expect(reason({ quest: { ...quest, open: false } }, 'link')).toBe('quest_closed');
+    expect(reason({ quest: { ...quest, published: false } }, 'link')).toBe('quest_unpublished');
+    expect(reason({ claim: null }, 'claim')).toBe('no_claim');
+    expect(reason({ claim: { holderProviderUserId: null, holderName: 'Ada' } }, 'claim')).toBe('claimer_not_linked');
+    expect(reason({ authorProviderUserId: '7' }, 'claim')).toBe('claimed_by_other');
+    expect(reason({ files: [{ path: 'other/x.ts', additions: 1, deletions: 0 }] }, 'fence')).toBe('outside_fence');
+    expect(reason({ filesTruncated: true }, 'fence')).toBe('fence_uncountable');
+    expect(reason({ filesTruncated: true }, 'size')).toBe('size_uncountable');
+    expect(reason({ files: big }, 'size')).toBe('over_budget');
+    expect(reason({ files: big, body: '## Size justification\nA generated table.' }, 'size')).toBe('over_budget_explained');
+    expect(reason({ ciChecks: [{ name: 'test', state: 'failure' }] }, 'ci')).toBe('ci_failed');
+    expect(evaluateGauntlet(input()).checks.map((item) => item.reason)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+  });
+
+  it('waits, and does not bounce, while CI needs an approval or an action', () => {
+    const verdict = evaluateGauntlet(input({ ciChecks: [{ name: 'test', state: 'action_required' }, { name: 'lint', state: 'success' }] }));
+    expect(verdict.status).toBe('PENDING');
+    expect(check(verdict, 'ci')).toMatchObject({ status: 'pending', reason: 'ci_needs_action', details: ['test'] });
   });
 });

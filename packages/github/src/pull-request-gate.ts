@@ -136,7 +136,8 @@ const numbers = (value: unknown): number[] =>
  * all of them are ignored, because re-reading on an echo made concurrent
  * deliveries write duplicate check runs (14 on one pull request in the first
  * live run). CI completion arrives as check_run completed for the CI's own runs
- * and as commit statuses, so check_suite completed adds nothing.
+ * and as commit statuses, so a completed check suite matters only when it waits
+ * for an approval: it has no run, and the Gauntlet's own never concludes that way.
  */
 export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheckName: string): GateWebhookTrigger | null {
   const body = obj(payload);
@@ -161,8 +162,9 @@ export function gateTriggerFromWebhook(event: string, payload: unknown, ownCheck
   if (event === 'check_suite') {
     // GitHub sends rerequested only to the App that owns the suite: someone pressed "Re-run all checks".
     const suite = obj(body.check_suite);
-    if (action !== 'rerequested' || !suite) return null;
-    return { providerRepositoryId, pullNumbers: numbers(suite.pull_requests), headSha: sha(suite.head_sha), closed: false, link: null, rerun: true };
+    const rerun = action === 'rerequested';
+    if (!suite || !(rerun || (action === 'completed' && suite.conclusion === 'action_required'))) return null;
+    return { providerRepositoryId, pullNumbers: numbers(suite.pull_requests), headSha: sha(suite.head_sha), closed: false, link: null, rerun };
   }
   if (event === 'check_run') {
     const run = obj(body.check_run);
@@ -205,6 +207,8 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
       const pull = await client.getPullRequest(repository.installationId, owner, name, number);
       // Sequential on purpose: one installation's rate limit, and a stable order for replay.
       const { files, truncated } = await client.listPullRequestFiles(repository.installationId, owner, name, number);
+      // Before the runs: a suite counted here with no run is held, and a run it gets later is in the list below.
+      const suites = await client.listCheckSuites(repository.installationId, owner, name, pull.head.sha);
       const runs = await client.listCheckRuns(repository.installationId, owner, name, pull.head.sha);
       // Every run of this App's check on the commit: the default listing keeps only the newest per name, so
       // another pull request's run on a shared commit could hide this pull request's own.
@@ -244,6 +248,10 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
               status: status.state === 'pending' ? 'pending' : 'completed',
               conclusion: status.state === 'pending' ? null : status.state === 'error' ? 'failure' : status.state,
             })),
+          // A workflow waiting for a maintainer's approval has a suite and no run yet, so it shows nowhere above.
+          ...suites
+            .filter((suite) => suite.conclusion === 'action_required' && suite.checkRunCount === 0 && suite.appId !== ownAppId)
+            .map((suite) => ({ name: suite.appName ?? 'CI', status: 'completed', conclusion: 'action_required' })),
         ],
       };
     },

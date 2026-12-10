@@ -49,6 +49,13 @@ describe('Gauntlet failure texts name the fix (TD-305)', () => {
     for (const phrase of phrases) expect(text).toContain(phrase);
   });
 
+  it('tells the author what a held CI run needs, without bouncing the pull request', () => {
+    const text = line({ ciChecks: [{ name: 'GitHub Actions', state: 'action_required' }] }, 'CI');
+    expect(text).not.toContain('FAIL.**');
+    expect(text).toContain('**Fix:**');
+    expect(text).toContain('A maintainer approves the run');
+  });
+
   it('every failing check of every case carries a fix', () => {
     for (const [, overrides] of cases) {
       const verdict = evaluateGauntlet(input(overrides));

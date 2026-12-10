@@ -94,6 +94,12 @@ describe('gate webhook triggers', () => {
     expect(gateTriggerFromWebhook('ping', null, OWN)).toBeNull();
   });
 
+  it('looks again when a suite waits for approval, since no check run will say so', () => {
+    expect(gateTriggerFromWebhook('check_suite', { action: 'completed', repository, check_suite: { conclusion: 'action_required', head_sha: HEAD, pull_requests: [] } }, OWN)).toEqual({
+      providerRepositoryId: '42', pullNumbers: [], headSha: HEAD, closed: false, link: null, rerun: false,
+    });
+  });
+
   it('ignores every check suite completion, which echoed its own writes, and treats "Re-run all checks" as a re-run', () => {
     // Our own suite completing echoed every check run we wrote; CI suites are covered by their check runs.
     for (const app of [{ id: OWN_APP }, { id: 15368 }]) {
@@ -118,6 +124,8 @@ describe('live pull request gate', () => {
       { status: 200, body: pull },
       token,
       { status: 200, body: [{ filename: 'src/a.ts', previous_filename: 'src/old.ts', status: 'renamed', additions: 3, deletions: 1 }] },
+      token,
+      { status: 200, body: { total_count: 0, check_suites: [] } },
       token,
       { status: 200, body: { check_runs: [checkRun(1, 'test'), checkRun(2, OWN, 'completed', 'failure', OWN_APP, gateCheckExternalId('42', 4)), checkRun(3, 'lint', 'in_progress', null)] } },
       token,
@@ -150,6 +158,8 @@ describe('live pull request gate', () => {
     expect(paths).toEqual([
       '/repos/octo/project/pulls/3',
       '/repos/octo/project/pulls/3/files',
+      // Suites before runs: a run that appears between the two reads is then in the run list.
+      `/repos/octo/project/commits/${HEAD}/check-suites`,
       `/repos/octo/project/commits/${HEAD}/check-runs`,
       `/repos/octo/project/commits/${HEAD}/check-runs`,
       `/repos/octo/project/commits/${HEAD}/status`,
@@ -159,6 +169,37 @@ describe('live pull request gate', () => {
     expect(Object.fromEntries(own)).toEqual({ per_page: '100', check_name: OWN, app_id: String(OWN_APP), filter: 'all' });
   });
 
+  it('reads a workflow held for approval, which has no check run yet, as waiting for an action', async () => {
+    const suite = (id: number, appId: number, name: string, conclusion: string | null, runs: number) => ({
+      id, status: conclusion ? 'completed' : 'queued', conclusion, latest_check_runs_count: runs, app: { id: appId, name },
+    });
+    const fake = queued(
+      token, { status: 200, body: pull },
+      token, { status: 200, body: [] },
+      token,
+      {
+        status: 200,
+        body: {
+          total_count: 5,
+          check_suites: [
+            suite(1, 15368, 'GitHub Actions', 'action_required', 0),
+            suite(2, 15368, 'GitHub Actions', 'success', 2),
+            // Held, but its runs are already listed above.
+            suite(3, 60, 'DCO', 'action_required', 1),
+            // An app that opens a suite and never reports is not CI.
+            suite(4, 55, 'Quiet App', null, 0),
+            suite(5, OWN_APP, OWN, 'action_required', 0),
+          ],
+        },
+      },
+      token, { status: 200, body: { check_runs: [] } },
+      token, { status: 200, body: { check_runs: [] } },
+      token, { status: 200, body: { state: 'pending', sha: HEAD, total_count: 0, statuses: [] } },
+    );
+    const gate = createGitHubPullRequestGate(fake.client, OWN_APP);
+    expect((await gate.readPullRequest(repo, 3, OWN)).checks).toEqual([{ name: 'GitHub Actions', status: 'completed', conclusion: 'action_required' }]);
+  });
+
   it('adopts only the latest run GitHub reports as this App\'s own', async () => {
     const read = (runs: unknown[], ownAppId: number) => {
       const fake = queued(
@@ -166,6 +207,8 @@ describe('live pull request gate', () => {
         { status: 200, body: pull },
         token,
         { status: 200, body: [] },
+        token,
+        { status: 200, body: { total_count: 0, check_suites: [] } },
         token,
         { status: 200, body: { check_runs: runs } },
         token,
@@ -195,6 +238,8 @@ describe('live pull request gate', () => {
       { status: 200, body: pull },
       token,
       { status: 200, body: [] },
+      token,
+      { status: 200, body: { total_count: 0, check_suites: [] } },
       token,
       { status: 200, body: { check_runs: [checkRun(20, OWN, 'completed', 'success', OWN_APP, gateCheckExternalId('42', 3)), checkRun(21, OWN, 'completed', 'failure', 999)] } },
       token,
@@ -259,6 +304,8 @@ describe('live pull request gate', () => {
       { status: 200, body: { ...pull, state: 'closed', merged: true, merged_at: '2026-12-09T08:00:05Z' } },
       token,
       { status: 200, body: [] },
+      token,
+      { status: 200, body: { total_count: 0, check_suites: [] } },
       token,
       // GitHub's default listing keeps only the newest run per name: the other pull request's.
       { status: 200, body: { check_runs: [theirs] } },
