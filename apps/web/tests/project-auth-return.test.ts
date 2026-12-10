@@ -1,30 +1,15 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  MultiplayerApp,
-  seedApp,
-  type SupabaseAuthClient,
-  type SupabaseVerifiedIdentity,
-} from '@multiplayer/server';
+import { MultiplayerApp, seedApp } from '@multiplayer/server';
 import PublicProjectPage from '../app/projects/[projectSlug]/page';
 import SignInPage from '../app/auth/sign-in/page';
 import SignUpPage from '../app/auth/sign-up/page';
-import { AuthSignInForm } from '../components/tanduna/AuthSignInForm';
-import { AuthSignUpForm } from '../components/tanduna/AuthSignUpForm';
 import { StartCampaign } from '../components/tanduna/StartCampaign';
-import {
-  afterAuthDestination,
-  authReturnEntry,
-  conversationReturnCookie,
-} from '../lib/auth-return';
+import { afterAuthDestination, authReturnEntry } from '../lib/auth-return';
 import { handleSignInRequest } from '../lib/sign-in';
-import {
-  handleSupabaseCallback,
-  handleSupabaseOnboarding,
-  handleSupabasePasswordSignIn,
-  supabaseGitHubAuthorizeResponse,
-} from '../lib/supabase-auth-handlers';
+import { handleUsernameClaim } from '../lib/auth-http';
+import { handleClerkExchange, type ClerkGateway } from '../lib/clerk-auth';
 
 const state = vi.hoisted(() => ({
   app: null as unknown,
@@ -53,47 +38,24 @@ const projectPath = '/projects/neon-colony';
 const creationPath = '/app/projects/new';
 const threadPath = '/p/neon-colony/threads/msg_root';
 const replyPath = '/p/neon-colony/threads/msg_root?reply=msg_saved';
-const env = {
-  AUTH_MODE: 'supabase',
-  NEXT_PUBLIC_APP_URL: 'https://app.test',
-  NEXT_PUBLIC_SUPABASE_URL: 'https://fixture.supabase.co',
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'fixture-public-key',
-};
-const identity: SupabaseVerifiedIdentity = {
-  subject: 'da7e3a70-3ba4-457e-984e-ec3da1a04b50',
-  email: 'project-return@local.test',
-  displayName: 'Project return',
-  source: 'github',
-  verifiedAt: Date.now(),
+const clerkId = 'user_2ProjectReturn000000000000';
+const gateway: ClerkGateway = {
+  verifySessionToken: async () => ({ userId: clerkId, sessionId: 'sess_project' }),
+  getUser: async () => ({
+    id: clerkId,
+    primary_email_address_id: 'idn',
+    email_addresses: [
+      { id: 'idn', email_address: 'project-return@local.test', verification: { status: 'verified' } },
+    ],
+  }),
 };
 
-function request(path: string, data: Record<string, string>, cookie?: string) {
+function request(path: string, data: Record<string, string>) {
   return new Request(`https://app.test${path}`, {
     method: 'POST',
-    headers: {
-      origin: 'https://app.test',
-      'content-type': 'application/json',
-      ...(cookie ? { cookie } : {}),
-    },
+    headers: { origin: 'https://app.test', 'content-type': 'application/json' },
     body: JSON.stringify(data),
   });
-}
-
-function client(): SupabaseAuthClient {
-  return {
-    signUp: vi.fn(),
-    signInWithPassword: vi.fn(async () => ({
-      accessToken: 'fixture-access',
-      refreshToken: 'fixture-refresh',
-      identity,
-    })),
-    requestPasswordRecovery: vi.fn(),
-    updatePassword: vi.fn(),
-    verifyAccessToken: vi.fn(async () => identity),
-    githubAuthorizeUrl: vi.fn(
-      () => 'https://fixture.supabase.co/auth/v1/authorize?provider=github',
-    ),
-  };
 }
 
 describe('project intent through sign-in and onboarding', () => {
@@ -125,29 +87,15 @@ describe('project intent through sign-in and onboarding', () => {
   });
 
   it.each([projectPath, creationPath, threadPath, replyPath])(
-    'keeps %s in password, signup and provider entry forms',
+    'keeps %s in the sign-in form and on the way over from sign-up',
     async (destination) => {
-      vi.stubEnv('AUTH_MODE', 'supabase');
-      for (const html of [
-        renderToStaticMarkup(
-          createElement(AuthSignInForm, {
-            mode: 'supabase',
-            demoAccounts: null,
-            nextPath: destination,
-          }),
-        ),
-        renderToStaticMarkup(createElement(AuthSignUpForm, { nextPath: destination })),
-      ]) {
-        expect(html).toContain(`name="next" value="${destination}"`);
-        expect(html).toContain(`/api/v1/auth/github?next=${encodeURIComponent(destination)}`);
-      }
       const signIn = renderToStaticMarkup(
         await SignInPage({ searchParams: Promise.resolve({ next: destination }) }),
       );
       const signUp = renderToStaticMarkup(
         await SignUpPage({ searchParams: Promise.resolve({ next: destination }) }),
       );
-      expect(signIn).toContain(`/auth/sign-up?next=${encodeURIComponent(destination)}`);
+      expect(signIn).toContain(`name="next" value="${destination}"`);
       expect(signUp).toContain(`/auth/sign-in?next=${encodeURIComponent(destination)}`);
       expect(signIn + signUp).not.toContain('this conversation');
     },
@@ -189,18 +137,14 @@ describe('project intent through sign-in and onboarding', () => {
   );
 
   it.each([projectPath, creationPath, threadPath, replyPath])(
-    'preserves %s through provider password and username confirmation',
+    'preserves %s through Clerk sign-in and username setup',
     async (destination) => {
       const app = new MultiplayerApp();
-      const first = await handleSupabasePasswordSignIn(
-        request('/api/v1/auth/sign-in', {
-          email: identity.email,
-          password: 'fixture',
-          next: destination,
-        }),
+      const first = await handleClerkExchange(
+        request('/api/v1/auth/clerk/exchange', { token: 'fixture', next: destination }),
         app,
         state.persist,
-        { client: client(), env },
+        { gateway },
       );
       expect((await first.json()).redirectTo).toBe(
         `/auth/onboarding?next=${encodeURIComponent(destination)}`,
@@ -208,7 +152,7 @@ describe('project intent through sign-in and onboarding', () => {
       state.token = decodeURIComponent(
         first.headers.get('set-cookie')!.match(/mp_session=([^;]+)/)![1]!,
       );
-      const ready = await handleSupabaseOnboarding(
+      const ready = await handleUsernameClaim(
         request('/api/v1/auth/onboarding', { username: 'project_return', next: destination }),
         app,
         state.persist,
@@ -218,37 +162,6 @@ describe('project intent through sign-in and onboarding', () => {
       expect(app.db.projectMembers).toHaveLength(0);
     },
   );
-
-  it('retains the project in the path-only OAuth cookie and consumes it only after account confirmation', async () => {
-    const auth = client();
-    const app = new MultiplayerApp();
-    const start = supabaseGitHubAuthorizeResponse({ client: auth, env }, projectPath);
-    expect(auth.githubAuthorizeUrl).toHaveBeenCalledWith('https://app.test/auth/callback');
-    const cookie = start.headers.get('set-cookie')!.split(';')[0]!;
-    expect(conversationReturnCookie(cookie)).toBe(projectPath);
-    const preview = await handleSupabaseCallback(
-      request('/api/v1/auth/callback', { accessToken: 'fixture-access' }, cookie),
-      app,
-      state.persist,
-      { client: auth, env },
-    );
-    expect(await preview.json()).toMatchObject({ status: 'account_confirmation_required' });
-    expect(preview.headers.get('set-cookie')).toBeNull();
-    const confirmed = await handleSupabaseCallback(
-      request(
-        '/api/v1/auth/callback',
-        { accessToken: 'fixture-access', confirmAccount: 'true' },
-        cookie,
-      ),
-      app,
-      state.persist,
-      { client: auth, env },
-    );
-    expect((await confirmed.json()).redirectTo).toBe(
-      `/auth/onboarding?next=${encodeURIComponent(projectPath)}`,
-    );
-    expect(confirmed.headers.get('set-cookie')).toContain('Max-Age=0');
-  });
 
   it.each([
     'https://other.test/projects/neon',
