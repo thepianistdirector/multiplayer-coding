@@ -757,7 +757,6 @@ h3 {
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 20px;
-    max-width: 1184px;
     padding-block: 10px;
   }
   .td-projectbar-name {
