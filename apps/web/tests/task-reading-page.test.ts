@@ -258,6 +258,9 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     // first and sits flush, so Objective below it keeps its spacing.
     expect(html).not.toContain('<p class="td-row-facts"><span>Draft</span>');
     expect(html).toContain('<section class="td-group !mt-0" aria-labelledby="publication-title">');
+    // A draft publishes in one step: one button, and nothing sends the maintainer to a poll or a review.
+    expect(html).toContain('>Publish quest</button>');
+    expect(html).not.toMatch(/Create a poll|through a poll|publication review/i);
     expect(html).toContain('<section class="td-group" aria-labelledby="objective-title">');
     expect(html).toContain(fields.goal);
     expect(await storeSnapshot()).toEqual(before);
