@@ -157,6 +157,15 @@ describe('Gauntlet v0 across storage backends', () => {
     expect(Object.keys(view.pulls[0]!)).not.toContain('publishError');
   });
 
+  it('finds the quest from its short branch name, and holds the claim for it', async () => {
+    await push(pull({ headRef: `quest/${taskId.slice(4, 12)}-parser` }));
+
+    expect(gate.published[0]).toMatchObject({ conclusion: 'success' });
+    expect(gate.published[0]!.detailsUrl).toMatch(new RegExp(`/tasks/${taskId}$`));
+    expect((await app.getQuestGauntlet(SLUG, taskId, null)).pulls).toHaveLength(1);
+    expect(await sweepInTwoDays()).toBe(0);
+  });
+
   it('ignores pull requests that name no quest and replays of a delivery', async () => {
     const unlinked = pull({ headRef: 'feature/other', body: 'No quest here' });
     gate.putPullRequest(unlinked);

@@ -75,10 +75,11 @@ describe('saved task work brief', () => {
   });
 
   it('tells the agent how the Gauntlet links and judges the pull request', () => {
-    const brief = createTaskWorkBrief(project, task);
+    const id = 'tsk_7bc433b02b9333efdb453c4f74979395';
+    const brief = createTaskWorkBrief(project, { ...task, id });
     expect(brief.markdown).toContain('## Opening the pull request');
-    expect(brief.markdown).toContain(`\`quest/${task.id}\``);
-    expect(brief.markdown).toContain(`\`Quest: ${task.id}\``);
+    expect(brief.markdown).toContain('`quest/7bc433b0`');
+    expect(brief.markdown).toContain(`\`Quest: ${id}\``);
     expect(brief.markdown).toContain('never merges and never runs code');
   });
 
