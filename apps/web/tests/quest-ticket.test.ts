@@ -88,6 +88,11 @@ describe('the quest page reads as a ticket', () => {
     expect(waitingOn('DONE')).toContain('data-stamp="open">Open<');
   });
 
+  it('does not claim a quest is waiting when the one before it could not be read', () => {
+    const html = render({ publication: publication('PUBLISHED', ['tsk_first']), prerequisites: [{ taskId: 'tsk_first', title: null, status: null, read: 'failed' }] });
+    expect(html).toContain('data-stamp="draft">Unconfirmed<');
+  });
+
   it('names a prerequisite the reader cannot see without printing its id up front', () => {
     const html = render({ publication: publication('PUBLISHED', ['tsk_secret0000']), prerequisites: [{ taskId: 'tsk_secret0000', title: null, status: null, read: 'unavailable' }] });
     expect(unfolded(html)).toContain('Unavailable prerequisite');
@@ -174,7 +179,8 @@ describe('the stamp says where a quest stands', () => {
   });
 
   it('says a free quest is waiting when something has to be finished first', () => {
-    expect(questStamp({ status: 'READY' } as never, null, [], true)).toEqual({ tone: 'draft', label: 'Waiting' });
-    expect(questStamp({ status: 'CLAIMED' } as never, null, [], true)).toEqual({ tone: 'claimed', label: 'Claimed' });
+    expect(questStamp({ status: 'READY' } as never, null, [], 'waiting')).toEqual({ tone: 'draft', label: 'Waiting' });
+    expect(questStamp({ status: 'READY' } as never, null, [], 'unknown')).toEqual({ tone: 'draft', label: 'Unconfirmed' });
+    expect(questStamp({ status: 'CLAIMED' } as never, null, [], 'waiting')).toEqual({ tone: 'claimed', label: 'Claimed' });
   });
 });

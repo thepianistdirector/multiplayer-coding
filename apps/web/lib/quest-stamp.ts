@@ -1,4 +1,5 @@
 import type { AppContract, GauntletPullView } from '@multiplayer/server';
+import type { PrerequisiteHold } from './task-prerequisites';
 import { taskWorkStatus, type TaskWorkPublication } from './task-work-status';
 
 /** Where a quest stands, as the one word stamped on its ticket. */
@@ -22,9 +23,9 @@ const IN_PLAN_REVIEW: Record<string, string> = {
 /**
  * A finished state wins over everything; then publication; then the verdict on an open pull
  * request, passed before bounced so one good attempt is not hidden by a bad one; then the work
- * status; then the claim. `waiting`: a prerequisite is not finished, so it cannot be taken yet.
+ * status; then the claim. A free quest held by a prerequisite is not stamped Open.
  */
-export function questStamp(task: StampTask, publication: TaskWorkPublication | null, pulls: readonly StampPull[], waiting = false): QuestStamp {
+export function questStamp(task: StampTask, publication: TaskWorkPublication | null, pulls: readonly StampPull[], hold: PrerequisiteHold = null): QuestStamp {
   if (task.supersession) return { tone: 'closed', label: task.supersession.kind === 'closed' ? 'Closed' : 'Replaced' };
   if (task.status === 'DONE') return task.completion ? { tone: 'merged', label: 'Merged' } : { tone: 'done', label: 'Done' };
   if (task.status === 'CANCELLED') return { tone: 'closed', label: 'Closed' };
@@ -36,6 +37,8 @@ export function questStamp(task: StampTask, publication: TaskWorkPublication | n
   if (task.status === 'BLOCKED') return { tone: 'draft', label: 'Blocked' };
   if (task.status === 'IN_PROGRESS') return { tone: 'claimed', label: 'In progress' };
   if (task.status === 'IN_REVIEW') return { tone: 'claimed', label: 'In review' };
-  if (!task.claim && (task.status === 'READY' || task.status === 'BACKLOG')) return waiting ? { tone: 'draft', label: 'Waiting' } : { tone: 'open', label: 'Open' };
+  if (!task.claim && (task.status === 'READY' || task.status === 'BACKLOG')) {
+    return hold ? { tone: 'draft', label: hold === 'waiting' ? 'Waiting' : 'Unconfirmed' } : { tone: 'open', label: 'Open' };
+  }
   return { tone: 'claimed', label: 'Claimed' };
 }
