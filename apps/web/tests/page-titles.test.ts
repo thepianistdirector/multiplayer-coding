@@ -17,7 +17,7 @@ const app = vi.hoisted(() => ({
     if (taskId !== 'tsk_1') throw new Error('Task not found');
     return { project: { name: 'Demo' }, task: { title: 'Export to WebM', fields: { goal: 'The timeline exports as WebM.' } } };
   },
-  getPublicProfile: async (username: string) => ({ username, displayName: 'Ada' }),
+  getPublicProfile: async (username: string) => ({ username, displayName: 'Ada', bio: username === 'ada' ? 'I write compilers.' : 'Ada on Tanduna' }),
 }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => app, saveApp: async () => {} }));
 
@@ -41,7 +41,9 @@ describe('page titles', () => {
       title: 'Export to WebM · Demo · Tanduna',
       description: 'The timeline exports as WebM.',
     });
-    expect(await profile.generateMetadata(params({ username: 'ada' }))).toEqual({ title: 'Ada (@ada) · Tanduna' });
+    expect(await profile.generateMetadata(params({ username: 'ada' }))).toEqual({ title: 'Ada (@ada) · Tanduna', description: 'I write compilers.' });
+    // The bio an account starts with was not written by the person, so it describes nothing.
+    expect(await profile.generateMetadata(params({ username: 'newcomer' }))).toEqual({ title: 'Ada (@newcomer) · Tanduna' });
     expect(reads.map((read) => read.at(-1))).toEqual([null, null, null]);
   });
 
