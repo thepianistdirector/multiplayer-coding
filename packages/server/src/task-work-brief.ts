@@ -44,11 +44,14 @@ function acceptanceCriteria(values: readonly string[]): string {
   return values.map((value, index) => `**${index + 1}.**\n\n${fenced(value, 'markdown')}`).join('\n\n');
 }
 
-function sizeBudgetLine(settings: GauntletSettings | null): string {
+function sizeBudget(settings: GauntletSettings | null): string[] {
   const resolved = settings ?? defaultGauntletSettings();
   const reason = raisedBudgetReason(resolved);
-  const origin = reason ? `raised in plan review above size ${resolved.sizeClass}: ${reason}` : resolved.maxChangedLines === null ? `size ${resolved.sizeClass}` : 'set by a maintainer';
-  return `${gauntletBudget(resolved)} changed lines (${origin}). Lockfiles and generated files do not count.`;
+  const origin = reason ? `raised in plan review above size ${resolved.sizeClass}` : resolved.maxChangedLines === null ? `size ${resolved.sizeClass}` : 'set by a maintainer';
+  return [
+    `${gauntletBudget(resolved)} changed lines (${origin}). Lockfiles and generated files do not count. Going over never bounces the pull request: add a \`## Size justification\` section to the description saying why the quest needs it.`,
+    ...(reason ? ['', 'Why it was raised:', '', fenced(reason)] : []),
+  ];
 }
 
 export function createTaskWorkBrief(project: Project, task: Task, claimantDisplayName?: string, publication?: TaskPublicationSummary, repository?: TaskWorkBriefRepository | null, reviewedHash: string | null = null, gauntletSettings: GauntletSettings | null = null): TaskWorkBrief {
@@ -62,7 +65,8 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
   const models = requirement?.allowed.map((option) =>
     `- ${option.provider} / ${option.model}${option.minEffort ? ` · minimum effort ${option.minEffort}` : ''}`,
   ).join('\n');
-  const draft = publication !== undefined && publication.state !== 'PUBLISHED' && publication.state !== 'LEGACY_UNREVIEWED';
+  // The server treats a quest with no publication entry as unpublished.
+  const draft = publication?.state !== 'PUBLISHED' && publication?.state !== 'LEGACY_UNREVIEWED';
   const markdown = [
     '# Quest work brief',
     '',
@@ -73,6 +77,9 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     ...(task.claim ? ['Claimed by:', '', fenced(`${claimantDisplayName ?? task.claim.userId} since ${new Date(task.claim.claimedAt).toISOString()}`)] : ['Not claimed.']),
     '',
     ...(draft ? ['Draft: a maintainer has not published this quest, so it cannot be claimed yet.', ''] : []),
+    ...(publication?.state === 'PUBLISHED' && reviewedHash !== null && reviewedHash !== task.revisionHash
+      ? ['A maintainer edited these instructions after the plan they came from was reviewed.', '']
+      : []),
     ...(task.supersession?.kind === 'closed' ? [
       '## Closed by a maintainer', '',
       'Closed, not completed. Nobody can claim it. The instructions below are kept as history.', '',
@@ -95,7 +102,7 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     '',
     '## Size budget',
     '',
-    `${sizeBudgetLine(gauntletSettings)} Going over never bounces the pull request: add a \`## Size justification\` section to the description saying why the quest needs it.`,
+    ...sizeBudget(gauntletSettings),
     '',
     '## Proof commands',
     '',
@@ -114,17 +121,14 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
     acceptanceCriteria(fields.acceptanceCriteria),
     '',
     ...(fields.expectedArtifactType && fields.expectedArtifactType !== 'pull_request' ? ['## Expected artifact', '', fenced(fields.expectedArtifactType), ''] : []),
-    ...(publication?.state === 'PUBLISHED' && reviewedHash !== null && reviewedHash !== task.revisionHash
-      ? ['A maintainer edited these instructions after the plan they came from was reviewed.', '']
-      : []),
     ...(publication?.wave ? ['## Wave', '', fenced(`${publication.wave.position}. ${publication.wave.name}`), ''] : []),
-    ...(publication?.dependsOnTaskIds.length ? ['## Prerequisites', '', 'Finish these quests first:', '', savedList(publication.dependsOnTaskIds), ''] : []),
+    ...(publication?.dependsOnTaskIds.length ? ['## Prerequisites', '', 'These quests must be done or closed before you can claim this one:', '', savedList(publication.dependsOnTaskIds), ''] : []),
     ...(models ? ['## Required model', '', fenced(models), '', ...(requirement?.note ? [fenced(requirement.note), ''] : [])] : []),
     '## Opening the pull request',
     '',
     ...(connection ? ['Repository:', '', fenced(connection.htmlUrl), ''] : planning ? [] : ['No repository is connected. Ask the maintainer where the code lives before you start.', '']),
-    ...(connection && fields.repositoryId !== null && fields.repositoryId !== connection.id
-      ? ['This quest was saved for a different repository connection. Confirm the repository with the maintainer.', '']
+    ...(connection && fields.repositoryId !== connection.id
+      ? ['This quest is not linked to this repository, so the Gauntlet would bounce your pull request. Ask a maintainer to link it before you start.', '']
       : []),
     ...(fields.baseSha ? ['Base commit:', '', fenced(fields.baseSha), ''] : []),
     'Claim the quest first (`tanduna.tasks.claim`, or Claim on its page). The Tanduna Gauntlet then bounces a pull request that:',
