@@ -5,13 +5,9 @@ import { legacyTaskCanBeSuperseded } from '../../../../../lib/task-supersession-
 import { questCanBeClosed } from '../../../../../lib/task-close-form';
 import { TaskSupersessionNotice } from '../../../../../components/tanduna/TaskSupersessionNotice';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { TASK_EFFORT_LEVELS } from '@multiplayer/server';
 import type { ReactNode } from 'react';
-import { capabilitiesForProjectRole, isDomainError, type ProjectRole } from '@multiplayer/domain';
-import { TaskQuestions } from '../../../../../components/tanduna/TaskQuestions';
-import { loadTaskQuestionSection } from '../../../../../lib/task-question-web';
-import { askQuestionAction, recordAnswerAction, readQuestionStateAction } from './question-actions';
+import { capabilitiesForProjectRole, type ProjectRole } from '@multiplayer/domain';
 import { Avatar } from '../../../../../components/tanduna/Avatar';
 import { Empty } from '../../../../../components/tanduna/Empty';
 import { Icon } from '../../../../../components/tanduna/Icon';
@@ -136,19 +132,6 @@ export default async function TaskPage({
   const { project, task } = await loadOrNotFound(() => app.getScopedTask(projectSlug, taskId, viewerId));
   const workspace = await loadOrNotFound(() => loadProjectWorkspace(app, projectSlug, viewerId));
   const { members } = workspace;
-  // Questions: native capabilities for this feature only. Malformed selection/cursor
-  // parameters are a generic 404 here; authorization codes keep the existing collapse.
-  // Started now and settled below together with the independent task-summary chain,
-  // so neither read waits for the other once the task and workspace are authorized.
-  const questionSectionRead = loadOrNotFound(async () => {
-    try {
-      return await loadTaskQuestionSection(app, { slug: projectSlug, taskId }, user ?? null, task.revision, workspace, query);
-    } catch (error) {
-      if (isDomainError(error) && error.code === 'INVALID_INPUT') notFound();
-      throw error;
-    }
-  });
-  const questionOrigin = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
   const membership = viewerId ? (members.find((member) => member.userId === viewerId) ?? null) : null;
   const caps = membership ? capabilitiesForProjectRole(membership.role as ProjectRole) : null;
   const canMaintain = caps?.has('task.create') ?? false;
@@ -159,7 +142,7 @@ export default async function TaskPage({
   })();
   // Names the task's repository; an unreadable connection only falls back to the saved ID.
   const connectionRead = app.getProjectRepositoryConnection(projectSlug, viewerId).catch(() => null);
-  const [questionSection, { taskSummary, prerequisites, pledgeCount }, connection] = await Promise.all([questionSectionRead, summaryRead, connectionRead]);
+  const [{ taskSummary, prerequisites, pledgeCount }, connection] = await Promise.all([summaryRead, connectionRead]);
   const repositoryLink = connection && task.fields.repositoryId === connection.id ? { id: connection.id, fullName: connection.fullName, htmlUrl: connection.htmlUrl } : null;
   const frozen = taskPublicationFrozen(taskSummary.publication);
   // Frozen editing notice only: effective task.create through the native capability
@@ -290,17 +273,6 @@ export default async function TaskPage({
                 <Empty align="start" title="No acceptance criteria saved." />
               )}
             </Group>
-
-            <TaskQuestions
-              data={questionSection}
-              origin={questionOrigin}
-              actions={{
-                ask: questionSection.ask ? askQuestionAction.bind(null, projectSlug, taskId) : null,
-                askRead: questionSection.ask ? readQuestionStateAction.bind(null, projectSlug, taskId, null) : null,
-                record: questionSection.answer ? recordAnswerAction.bind(null, projectSlug, taskId, questionSection.answer.questionId) : null,
-                answerRead: questionSection.answer ? readQuestionStateAction.bind(null, projectSlug, taskId, questionSection.answer.questionId) : null,
-              }}
-            />
           </div>
 
           <aside aria-label="Quest properties">

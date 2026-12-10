@@ -4,7 +4,6 @@ import type { MessageReactionKey, MessageReactionState } from './message-reactio
 import type { ScopedChannelMetadata, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
 import type { ProjectProgress, ConfirmProjectProgressBaselineResult, PublicProjectCard } from './project-progress.js';
 import type { ProjectRoadmapView, UpdateProjectRoadmapInput } from './project-roadmap.js';
-import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, TaskQuestionView, TaskQuestionDecisionView, QuestionPage, QuestionPageQuery } from './task-questions.js';
 import type { ContactEmailService } from './contact-email.js';
 import type { FeedbackInput, FeedbackContext, FeedbackResult } from './feedback.js';
 import type { OrganizationDetailsPatch } from './organization-details.js';
@@ -93,34 +92,6 @@ export interface MemorySnapshot {
 }
 
 export interface AppContract {
-  createTaskQuestion(
-    actorId: string,
-    projectSlug: string,
-    input: CreateTaskQuestionInput,
-  ): Promise<TaskQuestionView>;
-  getTaskQuestion(
-    projectSlug: string,
-    questionId: string,
-    viewerId: string | null,
-  ): Promise<TaskQuestionView>;
-  listTaskQuestions(
-    projectSlug: string,
-    taskId: string,
-    viewerId: string | null,
-    query?: QuestionPageQuery,
-  ): Promise<QuestionPage<TaskQuestionView>>;
-  recordTaskQuestionDecision(
-    actorId: string,
-    projectSlug: string,
-    questionId: string,
-    input: RecordTaskQuestionDecisionInput,
-  ): Promise<{ recorded: TaskQuestionDecisionView; question: TaskQuestionView }>;
-  listTaskQuestionDecisions(
-    projectSlug: string,
-    questionId: string,
-    viewerId: string | null,
-    query?: QuestionPageQuery,
-  ): Promise<QuestionPage<TaskQuestionDecisionView>>;
 
   /** Trusted host-only webhook service; never expose through unsigned user or MCP transport. */
   contactEmail?: ContactEmailService | undefined;

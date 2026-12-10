@@ -51,3 +51,10 @@ it('keeps no organization pages', () => {
     ),
   ).toEqual([]);
 });
+
+// Quest questions duplicated the pull request and the project's issues; deleted (#203).
+it('keeps no quest questions', () => {
+  expect(
+    linesMatching(/task_?questions?|task-question/i, ['app', 'components', 'lib', '../../packages/server/src']),
+  ).toEqual([]);
+});

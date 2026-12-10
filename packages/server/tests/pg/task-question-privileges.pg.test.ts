@@ -10,6 +10,7 @@ import {
 } from '@multiplayer/db';
 import { describe, expect, it } from 'vitest';
 import { PgApp } from '../../src/pg/app.js';
+import { withActor } from '../../src/pg/client.js';
 import { requiredDatabaseUrl } from '../helpers/test-app.js';
 
 const functions = [
@@ -229,6 +230,15 @@ describe.skipIf(process.env.TEST_PG !== '1')('task-question migration privilege 
           ).rows[0]!.allowed,
         ).toBe(!fn.startsWith('task_question_authority('));
       }
+      // The application no longer uses these tables, but until a migration drops them
+      // their saved rows stay behind row-level security.
+      await app.createSeedUser({
+        id: 'outsider',
+        username: 'question_outsider',
+        email: 'outsider@question.invalid',
+        displayName: 'Outsider',
+        password: 'password123',
+      });
       const input = {
         taskId: task.id,
         expectedTaskRevision: task.revision,
@@ -238,36 +248,19 @@ describe.skipIf(process.env.TEST_PG !== '1')('task-question migration privilege 
         contextUrl: null,
         nonce: 'same',
       };
-      const questions = await Promise.all([
-        app.createTaskQuestion('owner', project.slug, input),
-        app.createTaskQuestion('owner', project.slug, input),
-      ]);
-      expect(questions[0]!.id).toBe(questions[1]!.id);
-      const decision = {
-        expectedDecisionRevision: 0,
-        disposition: 'WAIT' as const,
-        answer: 'Wait for evidence',
-        citedProposalId: null,
-        nonce: 'decision',
-      };
-      const recorded = await app.recordTaskQuestionDecision(
-        'owner',
-        project.slug,
-        questions[0]!.id,
-        decision,
+      await withActor(pool, 'owner', (tx) =>
+        tx.query('SELECT public.create_task_question_guarded($1,$2,$3::jsonb)', [
+          project.slug,
+          'question_acl',
+          JSON.stringify(input),
+        ]),
       );
-      expect(
-        await app.recordTaskQuestionDecision('owner', project.slug, questions[0]!.id, decision),
-      ).toEqual(recorded);
-      await expect(
-        app.recordTaskQuestionDecision('owner', project.slug, questions[0]!.id, {
-          ...decision,
-          nonce: 'stale',
-        }),
-      ).rejects.toMatchObject({ code: 'CONFLICT' });
-      expect(
-        (await app.getTaskQuestion(project.slug, questions[0]!.id, 'owner')).latestDecision?.answer,
-      ).toBe(decision.answer);
+      await owner.query("UPDATE projects SET visibility='PRIVATE' WHERE id=$1", [project.id]);
+      const visibleTo = async (actor: string | null) =>
+        (await withActor(pool, actor, (tx) => tx.query('SELECT id FROM task_questions'))).rows;
+      expect(await visibleTo('owner')).toEqual([{ id: 'question_acl' }]);
+      expect(await visibleTo('outsider')).toEqual([]);
+      expect(await visibleTo(null)).toEqual([]);
       const client = await owner.connect();
       try {
         for (const role of roles) {

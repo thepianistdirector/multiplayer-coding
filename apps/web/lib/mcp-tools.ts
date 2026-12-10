@@ -1,7 +1,7 @@
 import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import { publicationReviewMode, publicationWebAdapterIsDisabled } from './task-publication-web';
 import type { AppContract, InboxQuery, MessageThreadQuery, ProjectMedia, ProjectMediaSelection, SaveTaskPublicationDraftInput, TaskPublication } from '@multiplayer/server';
-import { isCalendarDay, parseCreateTaskQuestion, parseRecordTaskQuestionDecision, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
+import { isCalendarDay, parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
 import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
 
 /** Outline caps: a plan may hold 1000 tasks, each depending on all the others. */
@@ -311,164 +311,6 @@ const taskFieldsSchema = objectSchema(
 const PROJECT_IMAGE_BASE64_LIMIT = Math.ceil((3 * 1024 * 1024) / 3) * 4;
 
 const tools: RegisteredTool[] = [
-  {
-    definition: {
-      name: 'tanduna.task_questions.create',
-      title: 'Record a blocking task question',
-      description:
-        'Save one question tied to the current task revision. Coordination only; does not post a message or change execution authority.',
-      inputSchema: objectSchema(
-        {
-          projectSlug: stringSchema('Project slug', 200),
-          taskId: stringSchema('Task ID', 300),
-          expectedRevision: { type: 'integer', minimum: 1, description: 'The quest revision from your last read.' },
-          channelId: stringSchema('Scoped channel ID', 300),
-          question: stringSchema('Question', 4000),
-          blockedWork: stringSchema('Work waiting on this answer', 2000),
-          contextUrl: nullableStringSchema('Optional HTTP(S) context link; never fetched', 2048),
-          nonce: stringSchema('Exact-input retry nonce', 300),
-        },
-        [
-          'projectSlug',
-          'taskId',
-          'expectedRevision',
-          'channelId',
-          'question',
-          'blockedWork',
-          'nonce',
-        ],
-      ),
-      annotations: writeAnnotations({ idempotent: true }),
-    },
-    mutates: true,
-    async run({ app, actorId }, value) {
-      const input = record(value);
-      exactKeys(input, [
-        'projectSlug',
-        'taskId',
-        'expectedRevision',
-        'channelId',
-        'question',
-        'blockedWork',
-        'contextUrl',
-        'nonce',
-      ]);
-      const { projectSlug, expectedRevision, ...fields } = input;
-      return app.createTaskQuestion(
-        actorId,
-        text(projectSlug, 'projectSlug', 200),
-        parseCreateTaskQuestion({ ...fields, expectedTaskRevision: expectedRevision }),
-      );
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.task_questions.get',
-      title: 'Read a task question',
-      description:
-        'Read current decision and its original task revision. CONTINUE is not execution permission.',
-      inputSchema: objectSchema(
-        {
-          projectSlug: stringSchema('Project slug', 200),
-          questionId: stringSchema('Question ID', 300),
-        },
-        ['projectSlug', 'questionId'],
-      ),
-      annotations: readAnnotations,
-    },
-    mutates: false,
-    async run({ app, actorId }, value) {
-      const input = record(value);
-      exactKeys(input, ['projectSlug', 'questionId']);
-      return app.getTaskQuestion(
-        text(input.projectSlug, 'projectSlug', 200),
-        text(input.questionId, 'questionId', 300),
-        actorId,
-      );
-    },
-  },
-  ...(['list', 'history'] as const).map((kind) => ({
-    definition: {
-      name: kind === 'list' ? 'tanduna.task_questions.list' : 'tanduna.task_questions.history',
-      title: kind === 'list' ? 'List task questions' : 'Read question decision history',
-      description: 'Bounded read: default25/max100; retain exact scope and size with the cursor.',
-      inputSchema: objectSchema(
-        {
-          projectSlug: stringSchema('Project slug', 200),
-          [kind === 'list' ? 'taskId' : 'questionId']: stringSchema('Saved ID', 300),
-          limit: { type: 'integer', minimum: 1, maximum: 100 },
-          after: stringSchema('Saved cursor', 2048),
-        },
-        ['projectSlug', kind === 'list' ? 'taskId' : 'questionId'],
-      ),
-      annotations: readAnnotations,
-    },
-    mutates: false,
-    async run({ app, actorId }: ToolContext, value: unknown) {
-      const input = record(value);
-      const key = kind === 'list' ? 'taskId' : 'questionId';
-      exactKeys(input, ['projectSlug', key, 'limit', 'after']);
-      const query = {
-        ...(input.limit !== undefined ? { limit: positiveRevision(input.limit, 'limit') } : {}),
-        ...(input.after !== undefined ? { after: text(input.after, 'after', 2048) } : {}),
-      };
-      return kind === 'list'
-        ? app.listTaskQuestions(
-            text(input.projectSlug, 'projectSlug', 200),
-            text(input[key], key, 300),
-            actorId,
-            query,
-          )
-        : app.listTaskQuestionDecisions(
-            text(input.projectSlug, 'projectSlug', 200),
-            text(input[key], key, 300),
-            actorId,
-            query,
-          );
-    },
-  })),
-  {
-    definition: {
-      name: 'tanduna.task_questions.record_decision',
-      title: 'Record a maintainer decision',
-      description:
-        'An authorized maintainer explicitly records WAIT, CONTINUE or STOP for the pinned task revision. A decided poll may be cited; no poll, task, PR or runner is mutated.',
-      inputSchema: objectSchema(
-        {
-          projectSlug: stringSchema('Project slug', 200),
-          questionId: stringSchema('Question ID', 300),
-          expectedDecisionRevision: { type: 'integer', minimum: 0 },
-          disposition: { type: 'string', enum: ['WAIT', 'CONTINUE', 'STOP'] },
-          answer: stringSchema('Exact answer and instructions', 4000),
-          citedProposalId: nullableStringSchema('Optional decided poll ID', 300),
-          nonce: stringSchema('Exact-input decision retry nonce', 300),
-        },
-        ['projectSlug', 'questionId', 'expectedDecisionRevision', 'disposition', 'answer', 'nonce'],
-      ),
-      annotations: writeAnnotations({ idempotent: true }),
-    },
-    mutates: true,
-    async run({ app, actorId }, value) {
-      const input = record(value);
-      exactKeys(input, [
-        'projectSlug',
-        'questionId',
-        'expectedDecisionRevision',
-        'disposition',
-        'answer',
-        'citedProposalId',
-        'nonce',
-      ]);
-      const { projectSlug, questionId, ...fields } = input;
-      return app.recordTaskQuestionDecision(
-        actorId,
-        text(projectSlug, 'projectSlug', 200),
-        text(questionId, 'questionId', 300),
-        parseRecordTaskQuestionDecision(fields),
-      );
-    },
-  },
-
   {
     definition: {
       name: 'tanduna.projects.search',
@@ -1682,7 +1524,6 @@ const tools: RegisteredTool[] = [
  */
 export const MCP_DEPRECATED_ARGUMENTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'tanduna.projects.create': { slug: 'projectSlug' },
-  'tanduna.task_questions.create': { expectedTaskRevision: 'expectedRevision' },
   'tanduna.tasks.set_model_requirement': { expectedRequirement: 'expectedModelRequirement' },
   'tanduna.task_plans.save_draft': { expectedRevision: 'expectedDraftRevision' },
 };

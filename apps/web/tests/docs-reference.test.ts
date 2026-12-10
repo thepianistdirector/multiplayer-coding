@@ -19,7 +19,7 @@ describe('ordinary public documentation', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('serves public Markdown with the fifty-two exact tools and usable schemas', async () => {
+  it('serves public Markdown with the exact tools and usable schemas', async () => {
     const index = getIndex();
     const full = getFull();
     expect(index.status).toBe(200);
@@ -28,9 +28,6 @@ describe('ordinary public documentation', () => {
     const markdown = await full.text();
     const names = [...markdown.matchAll(/^### (tanduna\.[a-z_.]+)$/gm)].map((match) => match[1]);
     expect(names).toEqual([
-      'tanduna.task_questions.create', 'tanduna.task_questions.get',
-      'tanduna.task_questions.list', 'tanduna.task_questions.history',
-      'tanduna.task_questions.record_decision',
       'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.tasks.list',
       'tanduna.tasks.get', 'tanduna.tasks.get_requirements', 'tanduna.tasks.set_requirements', 'tanduna.tasks.set_model_requirement', 'tanduna.tasks.brief', 'tanduna.proposals.list',
       'tanduna.proposals.get', 'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.update_identity', 'tanduna.projects.set_category', 'tanduna.projects.update_roadmap', 'tanduna.projects.add_image', 'tanduna.projects.remove_image', 'tanduna.projects.join',
@@ -47,7 +44,7 @@ describe('ordinary public documentation', () => {
       'tanduna.tasks.get_gauntlet', 'tanduna.tasks.set_gauntlet',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(51);
+    expect(schemas).toHaveLength(46);
     const schemaByName = new Map(names.map((name, index) => [name, schemas[index]]));
     expect(TANDUNA_MCP_TOOLS.map(tool => tool.name)).toEqual(names);
     for (const tool of TANDUNA_MCP_TOOLS) expect(schemaByName.get(tool.name), tool.name).toEqual(tool.inputSchema);
@@ -63,30 +60,10 @@ describe('ordinary public documentation', () => {
     expect(markdown).not.toContain('tanduna-mcp-codex-login.mjs');
   });
 
-  it('documents the actual durable-question surface without granting execution or hosted acceptance', async () => {
+  it('lists exactly the served tools in the reference table', () => {
     const reference = readFileSync(new URL('../../../docs/product/tanduna-mcp.md', import.meta.url), 'utf8');
-    const conversation = readFileSync(new URL('../../../docs/product/mcp-conversation-reads.md', import.meta.url), 'utf8');
     const tableNames = [...reference.matchAll(/^\| `(tanduna\.[a-z_.]+)` \|/gm)].map(match => match[1]);
     expect([...tableNames].sort()).toEqual(TANDUNA_MCP_TOOLS.map(tool => tool.name).sort());
-    for (const text of [AGENT_SETUP_BRIEF, await getIndex().text(), await getFull().text()]) {
-      for (const required of ['tanduna.task_questions.create', 'tanduna.task_questions.record_decision',
-        'expectedRevision (the quest revision', 'expectedDecisionRevision', 'matchesCurrentTaskRevision',
-        'WAIT, CONTINUE or STOP', 'does not accept a task or grant execution permission',
-        'documentation is not hosted-client acceptance']) expect(text).toContain(required);
-      expect(text).not.toContain('no tool marks a saved blocker resolved');
-      expect(text).not.toContain('current expectedTaskRevision');
-    }
-    // llms-full may list the deprecated alias in its rename table and schemas; the brief never teaches it.
-    expect(AGENT_SETUP_BRIEF).not.toContain('expectedTaskRevision');
-    expect(reference).not.toContain('current `expectedTaskRevision`');
-    expect(conversation).not.toContain('There is no saved decision object');
-    expect(conversation).toContain('never records that decision automatically');
-    expect(reference).toContain('`recorded` (the original historical answer)');
-    expect(reference).toContain('`question` (the current view)');
-    expect(reference).toContain('A stale `expectedDecisionRevision` conflicts');
-    expect(reference).toContain('Questions beside acceptance criteria');
-    expect(reference).toContain('does not prove a deployed or authenticated hosted-client workflow');
-    expect(reference).not.toContain('do not provide a web question editor');
   });
 
   it('reuses canonical guide content and finds body terms as well as exact tool names', async () => {
@@ -109,7 +86,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(51);
+    expect(html.match(/<details>/g)).toHaveLength(46);
     expect(html).toContain('Input schema');
   });
 
@@ -126,8 +103,8 @@ describe('ordinary public documentation', () => {
     }
     expect(searchDocumentation('codex mcp login').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
     expect(searchDocumentation('account link').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
-    expect(html).toContain('Task questions');
-    expect(html).not.toContain('Task_questions');
+    expect(html).toContain('Task publications');
+    expect(html).not.toContain('Task_publications');
   });
 
   it('makes MCP setup reachable from the landing without promising automatic execution', () => {

@@ -8,7 +8,7 @@ const mock = vi.hoisted(() => ({ app: vi.fn(), actor: vi.fn() }));
 vi.mock('../lib/app-instance', () => ({ getApp: mock.app }));
 vi.mock('../lib/actor', () => ({ currentActor: mock.actor }));
 // Supply only Next's client router context; the actual page, components, native
-// task reads, role capabilities, questions and publication lifecycle still run.
+// task reads, role capabilities and publication lifecycle still run.
 vi.mock('next/navigation', async (original) => ({
   ...(await original<typeof import('next/navigation')>()),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -127,19 +127,6 @@ async function fixture() {
   await app.reviewTaskPublication('owner', submitted.id);
   await app.openVote('owner', proposal.id);
   await app.decideProposal('owner', proposal.id, true, 'yes');
-  const workspace = await app.loadProjectWorkspace(project.slug, 'owner');
-  for (const task of [published, editable]) {
-    const saved = await app.getScopedTask(project.slug, task.id, 'owner');
-    await app.createTaskQuestion('owner', project.slug, {
-      taskId: task.id,
-      expectedTaskRevision: saved.task.revision,
-      channelId: workspace.channels[0]!.id,
-      question: 'Keep this recorded question.',
-      blockedWork: 'Implementation',
-      contextUrl: null,
-      nonce: `reading-${task.id}`,
-    });
-  }
   return { app, actors, project, published, editable, legacy };
 }
 
@@ -179,7 +166,6 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     );
     for (const criterion of fields.acceptanceCriteria) expect(html).toContain(criterion);
     expect(html).toContain(`/p/${data.project.slug}/tasks/${data.published.id}/brief`);
-    expect(html).toContain('Keep this recorded question.');
     expect(html).not.toContain(`/p/${data.project.slug}/tasks/${data.published.id}/edit`);
     expect(html).not.toContain('Edit instructions');
     expect(html).not.toContain('tanduna.tasks.set_requirements');
@@ -209,7 +195,6 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html.includes(notice)).toBe(effectiveEditor);
     expect(html).toContain(fields.goal);
     expect(html).toContain('Reviewed');
-    expect(html).toContain('Keep this recorded question.');
     // This notice correction must not broaden the existing page's unrelated
     // membership-only editor widgets or its immutable-content guards.
     expect(html).not.toContain('id="publication-title"');
@@ -272,7 +257,6 @@ describe('task reading preserves facts while scoping editing guidance', () => {
     expect(html).toContain('<section class="td-group !mt-0" aria-labelledby="publication-title">');
     expect(html).toContain('<section class="td-group" aria-labelledby="objective-title">');
     expect(html).toContain(fields.goal);
-    expect(html).toContain('Keep this recorded question.');
     expect(data.app.db).toEqual(before);
   });
 });

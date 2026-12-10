@@ -118,11 +118,6 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
     };
 
     expect(body.result.tools.map((tool) => tool.name)).toEqual([
-      'tanduna.task_questions.create',
-      'tanduna.task_questions.get',
-      'tanduna.task_questions.list',
-      'tanduna.task_questions.history',
-      'tanduna.task_questions.record_decision',
       'tanduna.projects.search',
       'tanduna.projects.get',
       'tanduna.tasks.list',
@@ -170,12 +165,6 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.tasks.get_gauntlet',
       'tanduna.tasks.set_gauntlet',
     ]);
-    for (const name of ['get', 'list', 'history'])
-      expect(body.result.tools.find(tool => tool.name === `tanduna.task_questions.${name}`)?.annotations)
-        .toMatchObject({ readOnlyHint: true, destructiveHint: false, idempotentHint: true });
-    for (const name of ['create', 'record_decision'])
-      expect(body.result.tools.find(tool => tool.name === `tanduna.task_questions.${name}`)?.annotations)
-        .toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.projects.search')?.annotations)
       .toMatchObject({ readOnlyHint: true, destructiveHint: false });
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.tasks.update')?.annotations)

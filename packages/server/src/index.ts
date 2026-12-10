@@ -2,8 +2,6 @@ export { MESSAGE_REACTION_PRESETS } from './message-reactions.js';
 export type { MessageReactionKey, MessageReactionState } from './message-reactions.js';
 export type { ScopedChannelMetadata, ChannelHistoryMessage, ChannelHistoryQuery, ChannelHistoryPage, ChannelReadState, ChannelUnreadList } from './channel-history.js';
 export { CHANNEL_HISTORY_LIMITS } from './channel-history.js';
-export { parseCreateTaskQuestion, parseRecordTaskQuestionDecision } from './task-questions.js';
-export type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, TaskQuestionView, TaskQuestionDecisionView, QuestionPage, QuestionPageQuery } from './task-questions.js';
 export { ORGANIZATION_DETAILS_LIMITS, parseOrganizationDetailsPatch } from './organization-details.js';
 export type { OrganizationDetailsPatch } from './organization-details.js';
 export { PROFILE_DETAILS_LIMITS, parseProfileDetailsPatch } from './profile-details.js';

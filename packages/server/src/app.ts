@@ -14,8 +14,6 @@ import { appendChannelMessage, insertChannelHistoryMember } from './channel-hist
 import { getProjectProgress, confirmProjectProgressBaseline, listPublicProjectCards } from './project-progress.js';
 import * as projectRoadmap from './project-roadmap.js';
 import type { UpdateProjectRoadmapInput } from './project-roadmap.js';
-import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, QuestionPageQuery } from './task-questions.js';
-import * as taskQuestions from './task-questions.js';
 import * as feedback from './feedback.js';
 import { fileFeedbackStore } from './feedback-file.js';
 import { feedbackAdapterFromEnv } from './feedback-adapter.js';
@@ -152,31 +150,6 @@ export function isFileBackedApp(app: unknown): app is MultiplayerApp {
 
 export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeeding {
   readonly [FILE_BACKED_APP] = true;
-  createTaskQuestion(actor: string, slug: string, input: CreateTaskQuestionInput) {
-    return taskQuestions.createTaskQuestion(this, actor, slug, input);
-  }
-  getTaskQuestion(slug: string, id: string, actor: string | null) {
-    return taskQuestions.getTaskQuestion(this, slug, id, actor);
-  }
-  listTaskQuestions(slug: string, taskId: string, actor: string | null, query?: QuestionPageQuery) {
-    return taskQuestions.listTaskQuestions(this, slug, taskId, actor, query);
-  }
-  recordTaskQuestionDecision(
-    actor: string,
-    slug: string,
-    id: string,
-    input: RecordTaskQuestionDecisionInput,
-  ) {
-    return taskQuestions.recordTaskQuestionDecision(this, actor, slug, id, input);
-  }
-  listTaskQuestionDecisions(
-    slug: string,
-    id: string,
-    actor: string | null,
-    query?: QuestionPageQuery,
-  ) {
-    return taskQuestions.listTaskQuestionDecisions(this, slug, id, actor, query);
-  }
 
   feedbackAvailable(): boolean { return this.adapters.feedback !== undefined; }
   submitFeedback(input: feedback.FeedbackInput, context: feedback.FeedbackContext) { return feedback.submitFeedback(fileFeedbackStore(this), this.adapters.feedback, input, context); }
