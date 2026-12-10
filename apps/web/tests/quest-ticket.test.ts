@@ -93,6 +93,16 @@ describe('the quest page reads as a ticket', () => {
     expect(html).toContain('data-stamp="draft">Unconfirmed<');
   });
 
+  it('keeps the saved network and permission limits in the details', () => {
+    const limited = { ...open, fields: { ...fields, networkPolicy: 'restricted', maxExecutionPermissions: ['read-files', 'run-tests'] } } as unknown as SavedTask;
+    const html = render({ task: limited });
+    expect(html).toContain('Network');
+    expect(html).toContain('Restricted');
+    expect(html).toContain('read-files, run-tests');
+    expect(unfolded(html)).not.toContain('read-files');
+    expect(render()).not.toContain('Permissions');
+  });
+
   it('names a prerequisite the reader cannot see without printing its id up front', () => {
     const html = render({ publication: publication('PUBLISHED', ['tsk_secret0000']), prerequisites: [{ taskId: 'tsk_secret0000', title: null, status: null, read: 'unavailable' }] });
     expect(unfolded(html)).toContain('Unavailable prerequisite');
