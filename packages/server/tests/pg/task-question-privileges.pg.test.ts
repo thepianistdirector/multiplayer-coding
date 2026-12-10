@@ -78,7 +78,8 @@ describe.skipIf(process.env.TEST_PG !== '1')('task-question migration privilege 
         maxExecutionPermissions: [],
         expectedArtifactType: null,
       });
-      const channelId = (await app.loadProjectWorkspace(project.slug, 'owner')).channels[0]!.id;
+      const channels = await owner.query('SELECT id FROM channels WHERE project_id=$1 LIMIT 1', [project.id]);
+      const channelId = channels.rows[0].id as string;
       const beforeTask = await app.getScopedTask(project.slug, task.id, 'owner');
       for (const role of roles) {
         await owner.query(`CREATE ROLE "${role}" NOLOGIN`);

@@ -52,16 +52,6 @@ async function seedActors(harness: PgHarness): Promise<void> {
   });
 }
 
-async function generalChannel(owner: Pool, projectId: string): Promise<string> {
-  const result = await owner.query<{ id: string }>(
-    `SELECT id FROM channels WHERE project_id = $1 AND name = 'general'`,
-    [projectId],
-  );
-  const id = result.rows[0]?.id;
-  if (!id) throw new Error('missing general channel');
-  return id;
-}
-
 describe.skipIf(!PG_ENABLED)('governance pg', () => {
   let harness: PgHarness;
 
@@ -75,40 +65,6 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
 
   afterAll(async () => {
     await harness?.close();
-  });
-
-  it('posts a message, is idempotent on nonce, and rejects outsider/observer writes', async () => {
-    await seedActors(harness);
-    const project = await harness.app.createSeedProject('usr_owner', projectInput('gov-chat'));
-    await harness.app.joinCommunity('usr_member', project.id);
-    await harness.app.joinCommunity('usr_obs', project.id);
-    await harness.owner.query(
-      `UPDATE project_members SET role = 'OBSERVER' WHERE project_id = $1 AND user_id = $2`,
-      [project.id, 'usr_obs'],
-    );
-    const channelId = await generalChannel(harness.owner, project.id);
-
-    const first = await harness.app.postMessage('usr_member', channelId, 'hello', 'nce_dup');
-    expect(first.body).toBe('hello');
-    expect(first.authorUserId).toBe('usr_member');
-    expect(first.authorType).toBe('HUMAN');
-    expect(first.nonce).toBe('nce_dup');
-    expect(first.id.startsWith('msg_')).toBe(true);
-
-    const replay = await harness.app.postMessage('usr_member', channelId, 'ignored', 'nce_dup');
-    expect(replay.id).toBe(first.id);
-    expect(replay.body).toBe('hello');
-
-    await expect(harness.app.postMessage('usr_obs', channelId, 'nope')).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-    });
-    await expect(harness.app.postMessage('usr_out', channelId, 'nope')).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-    });
-    await expect(harness.app.postMessage('usr_member', 'chn_missing', 'nope')).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-      message: 'Channel not found',
-    });
   });
 
   it('runs create → openVote → vote → decide and enforces the state machine', async () => {
@@ -375,18 +331,6 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
     const allowed = await harness.app.getScopedTask(priv.slug, secret.id, 'usr_owner');
     expect(allowed.task.title).toBe('Secret launch');
     await expect(harness.app.getScopedTask(pub.slug, 'tsk_missing', 'usr_owner')).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-  });
-
-  it('rejects private-channel writes from outsiders without disclosing existence', async () => {
-    await seedActors(harness);
-    const priv = await harness.app.createSeedProject(
-      'usr_owner',
-      projectInput('gov-priv-chat', { visibility: 'PRIVATE', kind: 'PRIVATE_COMMERCIAL' }),
-    );
-    const channelId = await generalChannel(harness.owner, priv.id);
-    await expect(harness.app.postMessage('usr_out', channelId, 'leak')).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
