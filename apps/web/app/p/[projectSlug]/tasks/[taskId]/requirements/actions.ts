@@ -22,8 +22,7 @@ const NOT_CONNECTED =
   "The quest's repository is no longer connected to this project. Set a connected one with tanduna.tasks.update (repositoryId) through MCP, then save again.";
 
 /**
- * Saves a draft quest's planning requirements through the same server path as
- * `tanduna.tasks.set_requirements`. The server enforces the revision, the edit
+ * Saves a draft quest's planning requirements. The server enforces the revision, the edit
  * boundary and the repository; this action only turns its answers into form text.
  */
 export async function saveRequirementsAction(

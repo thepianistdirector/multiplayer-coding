@@ -62,7 +62,7 @@ describe('planning errors name the argument at fault and the tool that supplies 
   });
 
   it('planning requirements name the requirement path and the revision tool', async () => {
-    await expect(app.setTaskPlanningRequirements('owner', task.id, null, 9)).rejects.toMatchObject({ ...hint('CONFLICT', 'expectedRevision', 'tanduna.tasks.get_requirements'), message: expect.stringContaining('not 9') });
+    await expect(app.setTaskPlanningRequirements('owner', task.id, null, 9)).rejects.toMatchObject({ ...hint('CONFLICT', 'expectedRevision', 'tanduna.tasks.get'), message: expect.stringContaining('not 9') });
     await expect(app.setTaskPlanningRequirements('owner', task.id, { schemaVersion: 2 } as never, task.revision))
       .rejects.toMatchObject({ ...hint('INVALID_INPUT', 'requirements'), message: expect.stringMatching(/^planningRequirements: /) });
   });

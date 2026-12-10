@@ -29,17 +29,16 @@ describe('ordinary public documentation', () => {
     const names = [...markdown.matchAll(/^### (tanduna\.[a-z_.]+)$/gm)].map((match) => match[1]);
     expect(names).toEqual([
       'tanduna.projects.search', 'tanduna.projects.get', 'tanduna.tasks.list',
-      'tanduna.tasks.get', 'tanduna.tasks.get_requirements', 'tanduna.tasks.set_requirements', 'tanduna.tasks.set_model_requirement', 'tanduna.tasks.brief',
+      'tanduna.tasks.get', 'tanduna.tasks.brief',
       'tanduna.repositories.candidates', 'tanduna.projects.create', 'tanduna.projects.update_story', 'tanduna.projects.update_identity', 'tanduna.projects.set_category', 'tanduna.projects.update_roadmap', 'tanduna.projects.add_image', 'tanduna.projects.remove_image', 'tanduna.projects.join',
       'tanduna.inbox.list',
       'tanduna.tasks.create', 'tanduna.tasks.publish', 'tanduna.tasks.claim',
       'tanduna.tasks.release', 'tanduna.tasks.update',
-      'tanduna.task_plans.list_published',
-      'tanduna.tasks.supersede', 'tanduna.tasks.close',
+      'tanduna.tasks.close',
       'tanduna.tasks.get_gauntlet', 'tanduna.tasks.set_gauntlet',
     ]);
     const schemas = [...markdown.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]!));
-    expect(schemas).toHaveLength(28);
+    expect(schemas).toHaveLength(23);
     const schemaByName = new Map(names.map((name, index) => [name, schemas[index]]));
     expect(TANDUNA_MCP_TOOLS.map(tool => tool.name)).toEqual(names);
     for (const tool of TANDUNA_MCP_TOOLS) expect(schemaByName.get(tool.name), tool.name).toEqual(tool.inputSchema);
@@ -80,7 +79,7 @@ describe('ordinary public documentation', () => {
     expect(html).toContain('name="q"');
     expect(html).toContain('href="/llms-full.txt"');
     for (const guide of GUIDE_SECTIONS) expect(html).toContain(`href="${guideHref(guide.slug)}"`);
-    expect(html.match(/<details>/g)).toHaveLength(28);
+    expect(html.match(/<details>/g)).toHaveLength(23);
     expect(html).toContain('Input schema');
   });
 
@@ -97,8 +96,6 @@ describe('ordinary public documentation', () => {
     }
     expect(searchDocumentation('codex mcp login').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
     expect(searchDocumentation('account link').guides.map(guide => guide.slug)).toContain('connect-through-mcp');
-    expect(html).toContain('Task plans');
-    expect(html).not.toContain('Task_plans');
   });
 
   it('makes MCP setup reachable from the landing without promising automatic execution', () => {

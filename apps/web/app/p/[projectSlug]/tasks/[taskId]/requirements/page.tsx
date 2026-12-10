@@ -15,8 +15,7 @@ const sameModelChoice = (left: { provider: string; model: string; effort: string
 const questWording = (message: string) => message.replace(/\btask\b/g, 'quest');
 
 /**
- * Planning requirements for a draft quest: the web route to the state
- * `tanduna.tasks.set_requirements` writes. Shown to maintainers while the quest is an
+ * Planning requirements for a draft quest. Shown to maintainers while the quest is an
  * unclaimed, unsuperseded draft; the server still enforces the full edit boundary.
  */
 export default async function TaskRequirementsPage({

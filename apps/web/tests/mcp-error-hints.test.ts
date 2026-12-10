@@ -7,17 +7,17 @@ import { callTandunaMcpTool, domainErrorHint, TANDUNA_MCP_TOOLS } from '../lib/m
 
 const call = (error: DomainError) => {
   const getScopedTask = vi.fn().mockRejectedValue(error);
-  return callTandunaMcpTool('tanduna.tasks.get_requirements', { projectSlug: 'project', taskId: 'tsk_x' }, {
+  return callTandunaMcpTool('tanduna.tasks.get', { projectSlug: 'project', taskId: 'tsk_x' }, {
     app: { getScopedTask } as unknown as AppContract, actorId: 'viewer', saveApp: vi.fn(),
   });
 };
 
 describe('MCP errors name the argument and the tool that fixes it', () => {
   it('adds the argument and next tool to the text and structured error', async () => {
-    const result = await call(new DomainError('CONFLICT', 'The quest is at revision 3, not 2.', { argument: 'expectedRevision', nextTool: 'tanduna.tasks.get_requirements' }));
+    const result = await call(new DomainError('CONFLICT', 'The quest is at revision 3, not 2.', { argument: 'expectedRevision', nextTool: 'tanduna.tasks.get' }));
     expect(result?.isError).toBe(true);
-    expect(result?.content[0]).toEqual({ type: 'text', text: 'CONFLICT: The quest is at revision 3, not 2. Argument: expectedRevision; tanduna.tasks.get_requirements gives a valid value.' });
-    expect(result?.structuredContent).toMatchObject({ error: { code: 'CONFLICT', argument: 'expectedRevision', nextTool: 'tanduna.tasks.get_requirements', recovery: expect.stringContaining('Fix expectedRevision with a value from tanduna.tasks.get_requirements') } });
+    expect(result?.content[0]).toEqual({ type: 'text', text: 'CONFLICT: The quest is at revision 3, not 2. Argument: expectedRevision; tanduna.tasks.get gives a valid value.' });
+    expect(result?.structuredContent).toMatchObject({ error: { code: 'CONFLICT', argument: 'expectedRevision', nextTool: 'tanduna.tasks.get', recovery: expect.stringContaining('Fix expectedRevision with a value from tanduna.tasks.get') } });
   });
 
   it('keeps not-found errors generic, without any hint that would tell which lookup failed', async () => {

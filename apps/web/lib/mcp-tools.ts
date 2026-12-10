@@ -1,44 +1,6 @@
 import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, GAUNTLET_SIZE_CLASSES, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
-import type { AppContract, InboxQuery, ProjectMedia, ProjectMediaSelection, TaskPublication } from '@multiplayer/server';
-import { parseTaskPlanningRequirements, parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
-import { parseMcpTaskModelRequirement, taskModelRequirementSchema, taskPlanningRequirementsSchema } from './mcp-task-planning-schema';
-
-/** Outline caps: a plan may hold 1000 tasks, each depending on all the others. */
-const OUTLINE_DEPENDENCIES = 5;
-export const OUTLINE_TASKS = { one: 50, list: 10 } as const;
-
-/**
- * A submitted plan as agents read it: the frozen snapshot holds every task's full text, which
- * made one plan tens of thousands of characters. Agents get its binding and a bounded outline
- * (the first tasks in roadmap order, each with its first dependencies and the counts); each
- * task stays readable with tanduna.tasks.get or tanduna.tasks.brief.
- */
-export function compactPublication(publication: TaskPublication, taskLimit: number = OUTLINE_TASKS.one) {
-  const { snapshot, ...binding } = publication.request;
-  return {
-    ...publication,
-    request: {
-      ...binding,
-      plan: {
-        schemaVersion: snapshot.schemaVersion,
-        proposalId: snapshot.approval.proposalId,
-        optionKey: snapshot.approval.optionKey,
-        title: snapshot.approval.title,
-        waves: 'waves' in snapshot ? snapshot.waves : [],
-        taskCount: snapshot.tasks.length,
-        tasks: snapshot.tasks.slice(0, taskLimit).map((task) => ({
-          taskId: task.taskId,
-          revision: task.revision,
-          title: task.fields.title,
-          waveId: 'waveId' in task ? task.waveId : null,
-          dependsOnTaskIds: task.dependsOnTaskIds.slice(0, OUTLINE_DEPENDENCIES),
-          dependencyCount: task.dependsOnTaskIds.length,
-        })),
-        moreTasks: Math.max(0, snapshot.tasks.length - taskLimit),
-      },
-    },
-  };
-}
+import type { AppContract, InboxQuery, ProjectMedia, ProjectMediaSelection } from '@multiplayer/server';
+import { parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
 
 type JsonObject = Record<string, unknown>;
 
@@ -272,7 +234,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.get',
       title: 'Read a Tanduna project',
-      description: 'Read one visible project with its saved campaign story, members, connected GitHub repository, images (position 0 is the cover shown in discovery) and long-term roadmap (roadmap.updatedAt is the expectedUpdatedAt for tanduna.projects.update_roadmap). repository.connectionId is the value for a task\'s repositoryId (tanduna.tasks.update) and for repository.connectionId in tanduna.tasks.set_requirements; repository is null when no repository is connected.',
+      description: 'Read one visible project with its saved campaign story, members, connected GitHub repository, images (position 0 is the cover shown in discovery) and long-term roadmap (roadmap.updatedAt is the expectedUpdatedAt for tanduna.projects.update_roadmap). repository.connectionId is the value for a task\'s repositoryId (tanduna.tasks.update); repository is null when no repository is connected.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200) }, ['projectSlug']),
       annotations: readAnnotations,
     },
@@ -355,68 +317,6 @@ const tools: RegisteredTool[] = [
         text(input.taskId, 'taskId', 300),
         actorId,
       );
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.tasks.get_requirements',
-      title: 'Read saved task planning requirements',
-      description: 'Read scoped maintainer planning requirements, current task revision, model instructions and field-specific completeness. Saved observations are host-supplied; completeness is not execution readiness or model attestation.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), taskId: stringSchema('Task ID.', 300) }, ['projectSlug', 'taskId']),
-      annotations: readAnnotations,
-    },
-    mutates: false,
-    async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'taskId']);
-      const scoped = await app.getScopedTask(text(input.projectSlug, 'projectSlug', 200), text(input.taskId, 'taskId', 300), actorId);
-      return app.getTaskPlanningRequirements(actorId, scoped.task.id);
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.tasks.set_requirements',
-      title: 'Save task planning requirements',
-      description: 'Replace or clear planning requirements for an editable maintainer draft without claim, frozen publication or execution history. expectedRevision is mandatory; read again after a conflict. Pass expectedModelRequirement (task.modelRequirement from the same read, including null) to refuse the save if the permitted models changed meanwhile. Incomplete drafts save with specific feedback. The host supplies source observations; callers cannot submit them. This does not attest a model, execute work or approve publication.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), taskId: stringSchema('Task ID.', 300), expectedRevision: revisionSchema, requirements: taskPlanningRequirementsSchema, expectedModelRequirement: taskModelRequirementSchema }, ['projectSlug', 'taskId', 'expectedRevision', 'requirements']),
-      annotations: writeAnnotations({ destructive: true }),
-    },
-    mutates: true,
-    async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'expectedRevision', 'requirements', 'expectedModelRequirement']);
-      const expectedRevision = positiveRevision(input.expectedRevision, 'expectedRevision');
-      const requirements = parseTaskPlanningRequirements(input.requirements);
-      let expectedModelRequirement;
-      try {
-        expectedModelRequirement = 'expectedModelRequirement' in input ? parseMcpTaskModelRequirement(input.expectedModelRequirement) : undefined;
-      } catch (error) {
-        throw new ToolInputError((error as Error).message);
-      }
-      const scoped = await app.getScopedTask(text(input.projectSlug, 'projectSlug', 200), text(input.taskId, 'taskId', 300), actorId);
-      await app.setTaskPlanningRequirements(actorId, scoped.task.id, requirements, expectedRevision, expectedModelRequirement);
-      return app.getTaskPlanningRequirements(actorId, scoped.task.id);
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.tasks.set_model_requirement',
-      title: 'Save permitted task model instructions',
-      description: 'Replace or clear permitted models and minimum effort on an editable maintainer task. Supply the exact last observed expectedModelRequirement, including null, to reject conflicting changes. The existing setter normalizes these instructions. Align them with saved planning preferences; this does not attest an executed model or change runner authorization.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), taskId: stringSchema('Task ID.', 300), requirement: taskModelRequirementSchema, expectedModelRequirement: taskModelRequirementSchema }, ['projectSlug', 'taskId', 'requirement', 'expectedModelRequirement']),
-      annotations: writeAnnotations({ destructive: true }),
-    },
-    mutates: true,
-    async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'requirement', 'expectedModelRequirement']);
-      let requirement, expectedRequirement;
-      try {
-        requirement = parseMcpTaskModelRequirement(input.requirement);
-        expectedRequirement = parseMcpTaskModelRequirement(input.expectedModelRequirement);
-      } catch (error) {
-        throw new ToolInputError((error as Error).message);
-      }
-      const scoped = await app.getScopedTask(text(input.projectSlug, 'projectSlug', 200), text(input.taskId, 'taskId', 300), actorId);
-      await app.setTaskModelRequirement(actorId, scoped.task.id, requirement, expectedRequirement);
-      return app.getTaskPlanningRequirements(actorId, scoped.task.id);
     },
   },
   {
@@ -874,59 +774,9 @@ const tools: RegisteredTool[] = [
   },
   {
     definition: {
-      name: 'tanduna.task_plans.list_published',
-      title: 'List published task plans',
-      description: 'Read separate immutable published plans for one visible project, newest publication first. Each plan keeps its own wave order; do not merge them into a global wave registry or infer executed/completed work. Each plan carries request.plan, a bounded outline: waves, taskCount, the first 10 tasks in roadmap order (ID, title, wave, first 5 dependencies and dependencyCount) and moreTasks; read any task with tanduna.tasks.get. Follow nextCursor with the same limit; reset means an invalid or changed cursor restarted the first page.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), limit: { type: 'integer', minimum: 1, maximum: 25, default: 10 }, cursor: stringSchema('Opaque nextCursor from the previous page using the same project and limit.', 4096) }, ['projectSlug']),
-      annotations: readAnnotations,
-    },
-    mutates: false,
-    async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'limit', 'cursor']);
-      const slug = text(input.projectSlug, 'projectSlug', 200);
-      const limit = input.limit === undefined ? undefined : positiveRevision(input.limit, 'limit');
-      if (limit !== undefined && limit > 25) throw new ToolInputError('limit must be at most 25');
-      const cursor = input.cursor === undefined ? undefined : text(input.cursor, 'cursor', 4096);
-      const page = await app.listPublishedTaskPlans(slug, actorId, { ...(limit === undefined ? {} : { limit }), ...(cursor === undefined ? {} : { cursor }) });
-      return { ...page, plans: page.plans.map((plan) => compactPublication(plan, OUTLINE_TASKS.list)) };
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.tasks.supersede',
-      title: 'Move an open quest to a newer published plan',
-      description: 'Close one unclaimed, unstarted quest (Backlog or Ready) because a different, already published plan replaces it. Take the plan\'s publication ID from tanduna.task_plans.list_published. The old quest becomes CANCELLED with a record naming the replacement plan; its text stays as history and the old plan shows it as moved. A claimed or started quest is never changed. Pass expectedRevision from your last read (tanduna.tasks.get); a changed quest is refused. Repeating the call with the same plan and reason returns the same record. Obtain the user\'s agreement before calling.',
-      inputSchema: objectSchema({
-        projectSlug: stringSchema('Project slug.', 200),
-        taskId: stringSchema('Quest (task) ID to close.', 160),
-        expectedRevision: { type: 'integer', minimum: 1, description: 'Task revision from your last read.' },
-        replacementPublicationId: stringSchema('Publication ID of the published plan that replaces this quest (tanduna.task_plans.list_published).', 160),
-        reason: stringSchema('Why the quest moves, for the record (1 to 2000 characters).', 2000),
-      }, ['projectSlug', 'taskId', 'expectedRevision', 'replacementPublicationId', 'reason']),
-      annotations: writeAnnotations({ destructive: true, idempotent: true }),
-    },
-    mutates: true,
-    async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'taskId', 'expectedRevision', 'replacementPublicationId', 'reason']);
-      const slug = text(input.projectSlug, 'projectSlug', 200);
-      if (!Number.isSafeInteger(input.expectedRevision) || (input.expectedRevision as number) < 1) throw new ToolInputError('expectedRevision must be a positive integer');
-      const { task } = await app.getScopedTask(slug, text(input.taskId, 'taskId', 160), actorId);
-      if (task.revision !== input.expectedRevision) throw new DomainError('CONFLICT', `The quest is at revision ${task.revision}. Read it again with tanduna.tasks.get before superseding.`);
-      if (task.status !== 'BACKLOG' && task.status !== 'READY' && !task.supersession) throw new DomainError('INVALID_STATE', 'Claimed or started quests cannot be superseded; only an open (Backlog or Ready) quest can.');
-      const saved = await app.supersedeLegacyTask(actorId, slug, {
-        taskId: task.id,
-        expected: { revisionId: task.revisionId, revisionHash: task.revisionHash, status: task.supersession?.previousStatus ?? (task.status as 'BACKLOG' | 'READY'), modelRequirement: task.modelRequirement },
-        replacementPublicationId: text(input.replacementPublicationId, 'replacementPublicationId', 160),
-        reason: text(input.reason, 'reason', 2000),
-      });
-      return { task: { id: saved.id, status: saved.status, revision: saved.revision, supersession: saved.supersession } };
-    },
-  },
-  {
-    definition: {
       name: 'tanduna.tasks.close',
       title: 'Close an open quest without a replacement',
-      description: 'Take one unclaimed, unstarted quest (Backlog or Ready) off the board when no newer plan replaces it: it was built another way, or it is no longer wanted. The quest becomes CANCELLED with a closure record holding your reason; its text stays as history, nobody can claim it, and it is never counted as done or shown on a profile Record. To move a quest into a newer plan, use tanduna.tasks.supersede instead. A claimed or started quest is never changed. Pass expectedRevision from your last read (tanduna.tasks.get); a quest whose revision changed is refused. Repeating the call with the same reason returns the same record. Obtain the user\'s agreement before calling.',
+      description: 'Take one unclaimed, unstarted quest (Backlog or Ready) off the board when no newer plan replaces it: it was built another way, or it is no longer wanted. The quest becomes CANCELLED with a closure record holding your reason; its text stays as history, nobody can claim it, and it is never counted as done or shown on a profile Record. A claimed or started quest is never changed. Pass expectedRevision from your last read (tanduna.tasks.get); a quest whose revision changed is refused. Repeating the call with the same reason returns the same record. Obtain the user\'s agreement before calling.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         taskId: stringSchema('Quest (task) ID to close.', 160),
@@ -999,14 +849,13 @@ const tools: RegisteredTool[] = [
 
 
 /**
- * One name per concept across tools (TD-106). A project is projectSlug, a quest is taskId, its
- * revision expectedRevision and its permitted models expectedModelRequirement. A tool that used
+ * One name per concept across tools (TD-106). A project is projectSlug, a quest is taskId and its
+ * revision expectedRevision. A tool that used
  * another name still accepts it for one release: its schema lists the old name as deprecated, and the
  * call is read as if it had used the canonical name.
  */
 export const MCP_DEPRECATED_ARGUMENTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'tanduna.projects.create': { slug: 'projectSlug' },
-  'tanduna.tasks.set_model_requirement': { expectedRequirement: 'expectedModelRequirement' },
 };
 
 function canonicalArguments(value: unknown, aliases: Readonly<Record<string, string>>): unknown {
