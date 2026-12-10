@@ -2,7 +2,6 @@ import type { SavedMessageReaction, SavedMessageReactionVersion } from './messag
 import { hydrateChannelHistory, type ProjectMessageCounter, type MessageArrivalPosition, type ProjectMemberReadBaseline, type SavedChannelReadState } from './channel-history-file-state.js';
 import type { ProjectProgressBaselineRecord } from './project-progress.js';
 import type { ProjectRoadmapRecord } from './project-roadmap.js';
-import type { TaskQuestion, TaskQuestionDecision } from './task-questions.js';
 import type { TaskPlanningRequirements, TaskPlanningSourceEvidence } from './task-planning-requirements.js';
 import type { ProjectMediaRecord } from './project-media.js';
 import type { TaskSupersession } from './task-supersession.js';
@@ -682,8 +681,6 @@ export interface ProfileLink { id: string; label: string; url: string }
 export interface UserProfileDetails { userId: string; skills: ProfileSkill[]; links: ProfileLink[] }
 
 export interface AppDatabase extends TaskPublicationStore {
-  taskQuestions: TaskQuestion[];
-  taskQuestionDecisions: TaskQuestionDecision[];
   profileDetails: UserProfileDetails[];
   projectMedia: ProjectMediaRecord[];
   projectProgressBaselines: ProjectProgressBaselineRecord[];
@@ -983,8 +980,6 @@ function hydrateNotification(notification: PersistedNotification): Notification 
 
 export function emptyDatabase(): AppDatabase {
   return {
-    taskQuestions: [],
-    taskQuestionDecisions: [],
     profileDetails: [],
     projectMedia: [],
     projectProgressBaselines: [],
@@ -1142,8 +1137,6 @@ export function hydrateDatabase(partial: Partial<PersistedDatabase> = {}): AppDa
     projectMedia: partial.projectMedia ?? [],
     projectProgressBaselines: partial.projectProgressBaselines ?? [],
     projectRoadmaps: partial.projectRoadmaps ?? [],
-    taskQuestions: partial.taskQuestions ?? [],
-    taskQuestionDecisions: partial.taskQuestionDecisions ?? [],
     profileDetails: partial.profileDetails ?? [],
     sessions: (partial.sessions ?? base.sessions).map(hydrateSession),
     taskPublicationDrafts: partial.taskPublicationDrafts ?? [],

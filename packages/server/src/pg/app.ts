@@ -8,8 +8,6 @@ import type { ChannelHistoryQuery } from '../channel-history.js';
 import { getProjectProgress, confirmProjectProgressBaseline, listPublicProjectCards } from './project-progress.js';
 import * as projectRoadmap from './project-roadmap.js';
 import type { UpdateProjectRoadmapInput } from '../project-roadmap.js';
-import type { CreateTaskQuestionInput, RecordTaskQuestionDecisionInput, QuestionPageQuery } from '../task-questions.js';
-import * as taskQuestions from './task-questions.js';
 import * as feedback from '../feedback.js';
 import { pgFeedbackStore } from './feedback.js';
 import type { OrganizationDetailsPatch } from '../organization-details.js';
@@ -73,31 +71,6 @@ export interface PgAppOptions {
 }
 
 export class PgApp implements AppContract, TrustedSeeding {
-  createTaskQuestion(actor: string, slug: string, input: CreateTaskQuestionInput) {
-    return taskQuestions.createTaskQuestion(this.ctx(), actor, slug, input);
-  }
-  getTaskQuestion(slug: string, id: string, actor: string | null) {
-    return taskQuestions.getTaskQuestion(this.ctx(), slug, id, actor);
-  }
-  listTaskQuestions(slug: string, taskId: string, actor: string | null, query?: QuestionPageQuery) {
-    return taskQuestions.listTaskQuestions(this.ctx(), slug, taskId, actor, query);
-  }
-  recordTaskQuestionDecision(
-    actor: string,
-    slug: string,
-    id: string,
-    input: RecordTaskQuestionDecisionInput,
-  ) {
-    return taskQuestions.recordTaskQuestionDecision(this.ctx(), actor, slug, id, input);
-  }
-  listTaskQuestionDecisions(
-    slug: string,
-    id: string,
-    actor: string | null,
-    query?: QuestionPageQuery,
-  ) {
-    return taskQuestions.listTaskQuestionDecisions(this.ctx(), slug, id, actor, query);
-  }
 
   contactEmail?: import('../contact-email.js').ContactEmailService | undefined;
   feedbackAvailable(): boolean { return this.adapters.feedback !== undefined; }

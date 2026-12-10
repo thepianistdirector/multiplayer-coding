@@ -88,11 +88,6 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.tasks.claim` | Claim an available published or legacy task using its saved ID, with an optional coordination note. |
 | `tanduna.tasks.release` | Release a claim under existing claimant/maintainer rules; returns the saved task or a minimal release receipt. |
 | `tanduna.tasks.update` | Replace all fields of a scoped task with a new revision. Existing product behavior may invalidate execution pledges. |
-| `tanduna.task_questions.create` | Save one question and blocked work pinned to a task revision and scoped channel. |
-| `tanduna.task_questions.get` | Read a question, current decision and whether its pinned task revision is still current. |
-| `tanduna.task_questions.list` | Page through a task's saved questions. |
-| `tanduna.task_questions.history` | Page through a question's immutable decision history. |
-| `tanduna.task_questions.record_decision` | Record an explicit maintainer WAIT, CONTINUE or STOP decision against its expected decision revision. |
 | `tanduna.task_plans.get_draft` | Read a maintainer's saved poll-bound plan and revision. |
 | `tanduna.task_plans.save_draft` | Save named waves, task assignments and dependencies against the expected draft revision. |
 | `tanduna.task_plans.submit_draft` | Freeze the exact saved revision with the person's agreement and queue textual review. Submission does not publish the tasks. |
@@ -148,20 +143,6 @@ A real passing recorded review permits voting. The maintainer then approves the 
 Each quest has a changed-line budget: its size class (S 300, M 600, L 1200) or a maintainer override. Lockfiles and generated files do not count. Going over the budget never bounces a pull request (owner decision 2026-12-09): the Gauntlet reports a size warning, says whether the description has a `## Size justification` section and quotes its first lines. The reviewer checks that justification against the quest's goal: was the size needed, or could the work be trimmed or split? Contributors size honestly and do not split work only to fit a budget.
 
 A quest bigger than its size type is accepted in plan review by raising its budget with `tanduna.tasks.set_gauntlet` and a one-line `budgetReason`. A raised budget without a reason is refused. The quest page, the work brief and the Gauntlet check show the budget and the reason. The automatic textual plan review does not read the budget; the maintainer who approves the plan does.
-
-## Durable task questions
-
-The backend and MCP implement durable coordination records. The task-detail workspace consumer adds Questions beside acceptance criteria: eligible contributors can Ask, and maintainers can record an answer, with older answers under History. Its current integration and runtime evidence belongs in `PROGRESS.md`; this source description does not prove a deployed or authenticated hosted-client workflow. Use the connected endpoint's actual schemas and IDs; no notification or agent wakeup is provided.
-
-Read the task and project first. Within the person's agreed scope, call `tanduna.task_questions.create` with `projectSlug`, `taskId`, current `expectedRevision` (the quest revision you last read), a returned `channelId`, one `question`, the dependent `blockedWork`, and a `nonce`. Optional `contextUrl` accepts an explicit HTTP(S)://authority URL and is never fetched. Creation requires the existing `channel.write` capability and visibility of both task and channel. It neither posts a message nor changes the task. Exact question text and its original task revision are preserved.
-
-Read `tanduna.task_questions.get` before deciding. Only an actor with the existing `proposal.decide` capability may call `tanduna.task_questions.record_decision`. Send `projectSlug`, `questionId`, the read `decisionRevision` as `expectedDecisionRevision`, one string disposition (`WAIT`, `CONTINUE` or `STOP`), exact `answer`, and a nonce. Optional `citedProposalId` must identify a visible, decided poll from the same project; its recorded revision and outcome are preserved as citation evidence. A poll outcome or channel reply never records a decision automatically.
-
-Each decision appends history. A stale `expectedDecisionRevision` conflicts. After an uncertain write, read the saved question and history; an exact replay uses the identical input and original nonce. Reusing that nonce with changed input conflicts. A decision replay returns `recorded` (the original historical answer) separately from `question` (the current view); do not mistake the replayed answer for the latest decision. Do not invent a new nonce merely to repeat an uncertain write.
-
-Questions remain tied to their original task revision. Check `matchesCurrentTaskRevision`, `currentTaskRevision` and `currentTaskRevisionId` before applying an answer to current work. A decision about an older revision is historical context; it does not silently resolve a question about the new revision. Pause dependent work while waiting; independent work can continue. `CONTINUE` is coordination, not maintainer acceptance of completed work, a task-status change, a merge, or execution permission.
-
-`tanduna.task_questions.list` takes `projectSlug` and `taskId`; `history` takes `projectSlug` and `questionId`. Both default to 25 items, accept at most 100, and return `hasMore` and `nextCursor`. Pass `nextCursor` as `after` with the same scope and limit. Question and citation reads still enforce current visibility, including private and unpublished task boundaries. No caller-supplied actor or role grants access.
 
 ## Transport and implementation notes
 
