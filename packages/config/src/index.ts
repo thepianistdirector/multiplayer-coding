@@ -25,9 +25,7 @@ export interface AppConfig {
   appName: string;
   appUrl: string;
   appEnv: string;
-  authMode: 'local' | 'supabase' | 'clerk';
-  supabaseUrl: string;
-  supabasePublishableKey: string;
+  authMode: 'local' | 'clerk';
   persistenceMode: 'file' | 'memory' | 'postgres';
   dataDir: string;
   githubMode: 'mock' | 'live';
@@ -115,11 +113,7 @@ export function loadConfig(env: NodeJS.Dict<string> = process.env): AppConfig {
     appName: env.NEXT_PUBLIC_APP_NAME ?? 'MULTIPLAYER',
     appUrl: env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
     appEnv: env.APP_ENV ?? 'development',
-    authMode:
-      env.AUTH_MODE === 'supabase' ? 'supabase' : env.AUTH_MODE === 'clerk' ? 'clerk' : 'local',
-    supabaseUrl: env.NEXT_PUBLIC_SUPABASE_URL ?? env.SUPABASE_URL ?? '',
-    supabasePublishableKey:
-      env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? env.SUPABASE_PUBLISHABLE_KEY ?? '',
+    authMode: env.AUTH_MODE === 'clerk' ? 'clerk' : 'local',
     persistenceMode:
       env.PERSISTENCE_MODE === 'postgres'
         ? 'postgres'
@@ -193,15 +187,7 @@ export function assertProductionConfig(config: AppConfig, env: NodeJS.Dict<strin
   // session to anyone who names a login. assertLiveGitHubSecrets only validated
   // credentials once live was already selected, which is the wrong direction: the
   // dangerous configuration is the default one.
-  if (config.authMode === 'supabase') {
-    const missingSupabase = [
-      !config.supabaseUrl ? 'NEXT_PUBLIC_SUPABASE_URL' : null,
-      !config.supabasePublishableKey ? 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY' : null,
-    ].filter((key): key is string => key != null);
-    if (missingSupabase.length > 0) {
-      throw new Error(`AUTH_MODE=supabase requires ${missingSupabase.join(' and ')}`);
-    }
-  } else if (config.authMode === 'clerk') {
+  if (config.authMode === 'clerk') {
     // The keys live outside AppConfig: only the Clerk routes read them, and the secret never reaches a client.
     for (const key of [
       'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY',
