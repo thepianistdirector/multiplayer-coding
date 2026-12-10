@@ -615,6 +615,9 @@ export async function updateTask(
   });
 }
 
+/** How long a claim lasts without an open pull request. The database function holds the same 48 hours. */
+const CLAIM_LASTS_MS = 48 * 60 * 60 * 1000;
+
 export async function claimTask(
   ctx: PgContext,
   userId: string,
@@ -636,7 +639,7 @@ export async function claimTask(
     await taskPublications.requireTaskPublicationVisible(tx, await loadProjectById(tx, task.projectId), task, userId);
     const publication = await tx.query<{ state: string }>('SELECT state FROM task_publication_entries WHERE task_id = $1', [task.id]);
     requireClaimablePublicationState(publication.rows[0]?.state);
-    if (task.status === 'CLAIMED' && task.claim?.userId === userId) return task;
+    if (task.status === 'CLAIMED' && task.claim?.userId === userId && now() - task.claim.claimedAt < CLAIM_LASTS_MS) return task;
     const open = await tx.query<{ id: string }>(
       `SELECT dep.id FROM task_publication_entries e
        JOIN task_publications p ON p.id = e.publication_id
@@ -647,15 +650,16 @@ export async function claimTask(
       [task.id],
     );
     requireClosedPrerequisites(open.rows.map((row) => row.id));
-    if (task.claim || (task.status !== 'BACKLOG' && task.status !== 'READY')) {
-      throw new DomainError('INVALID_STATE', 'Task cannot be claimed in its current state');
-    }
+    // The database decides whether the quest is free: it knows when someone else's claim has ended.
     try {
       const result = await tx.query('SELECT * FROM claim_task_guarded($1, $2, $3)', [taskId, normalizeTaskNote(note), now()]);
       const row = result.rows[0] as Record<string, unknown> | undefined;
       if (!row) throw new DomainError('NOT_FOUND', 'Task not found');
       return mapTask(row);
     } catch (error) {
+      if ((error as { code?: string }).code === '22023') {
+        throw new DomainError('INVALID_STATE', 'Task cannot be claimed in its current state');
+      }
       throwTaskClaimError(error);
     }
   });
