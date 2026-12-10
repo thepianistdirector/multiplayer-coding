@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
  * Browser tabs and shared links say what the page is. Titles are read as an anonymous
@@ -23,6 +24,9 @@ vi.mock('../lib/app-instance', () => ({ getApp: async () => app, saveApp: async 
 const params = <T>(value: T) => ({ params: Promise.resolve(value) });
 
 describe('page titles', () => {
+  // The pages are imported here for their metadata; their components expect a global React.
+  beforeAll(() => vi.stubGlobal('React', React));
+  afterAll(() => vi.unstubAllGlobals());
   beforeEach(() => reads.splice(0));
 
   it('names the project, its roadmap, the quest and the person', async () => {
