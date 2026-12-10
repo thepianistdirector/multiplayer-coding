@@ -406,7 +406,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.me.get',
       title: 'Read my account',
-      description: 'The signed-in person in one read: the linked GitHub account (the Gauntlet needs it on a pull request), the quests they hold or held to the end, the repositories they can create a project from, and their inbox, newest first. Pass inbox to filter or page it. Reading never marks or archives a notice.',
+      description: 'The signed-in person in one read: the linked GitHub account (the Gauntlet needs it on a pull request), the quests they hold or held to the end (at most 50, unfinished first), the repositories they can create a project from, and their inbox, newest first. Pass inbox to filter or page it. Reading never marks or archives a notice.',
       inputSchema: objectSchema({
         inbox: objectSchema({
           state: { type: 'string', enum: inboxStates, default: 'ALL', description: 'ALL means everything not archived.' },
@@ -517,7 +517,7 @@ const tools: RegisteredTool[] = [
       name: 'tanduna.projects.update',
       title: 'Change a project',
       description: 'Project owners and admins change one thing per call; send exactly one of story, identity, category, roadmap, addImage or removeImage. Read tanduna.projects.get first: every change except an image is compared with what you read, and a stale value is refused. Obtain the person’s agreement first, and after an uncertain result read the project before retrying.',
-      inputSchema: objectSchema({
+      inputSchema: { ...objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         story: { ...objectSchema({
           expected: { ...campaignContentSchema(true), description: 'project.descriptionMarkdown, campaign.storySections and campaign.links from the latest read, with null values and array order preserved.' },
@@ -544,7 +544,7 @@ const tools: RegisteredTool[] = [
           cover: { type: 'boolean', description: 'true makes this the cover (first image).' },
         }, ['contentType', 'altText']), oneOf: [{ required: ['imageUrl'], not: { required: ['imageBase64'] } }, { required: ['imageBase64'], not: { required: ['imageUrl'] } }], description: 'One PNG, JPEG or WebP of at most 3 MiB; send exactly one of imageUrl or imageBase64. A project holds at most 6 images (8 MiB in total). Illustrations only: no real people, logos or text baked in.' },
         removeImage: { ...objectSchema({ imageId: stringSchema('Image id from tanduna.projects.get.', 300) }, ['imageId']), description: 'Remove one image; the next one becomes the cover when the first goes.' },
-      }, ['projectSlug']),
+      }, ['projectSlug']), minProperties: 2, maxProperties: 2 },
       annotations: writeAnnotations({ destructive: true }),
     },
     mutates: true,

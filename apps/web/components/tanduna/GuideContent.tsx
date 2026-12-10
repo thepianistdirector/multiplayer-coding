@@ -297,7 +297,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Use the tools as yourself',
-        body: 'In your authenticated client you can discover and join projects, create and publish quests, download briefs, claim or release work and inspect Inbox notices. Each call uses your Tanduna permissions.',
+        body: 'In your authenticated client you can discover projects, create and publish quests, download briefs, claim or release work and inspect Inbox notices. Each call uses your Tanduna permissions.',
         note: 'Your client may ask you to approve a change, especially when replacing saved content. Confirm the intended Tanduna operation in that client. A blocked client confirmation is not a successful server write. If the client reports that Tanduna needs authentication, sign in again from the client.',
       },
     ],

@@ -50,6 +50,12 @@ describe('MCP account, review and project tools', () => {
     );
   });
 
+  it('publishes a schema that asks for exactly one project change', () => {
+    const schema = TANDUNA_MCP_TOOLS.find((tool) => tool.name === 'tanduna.projects.update')!.inputSchema;
+    // projectSlug is required and nothing unknown is allowed, so two properties means one change.
+    expect(schema).toMatchObject({ required: ['projectSlug'], additionalProperties: false, minProperties: 2, maxProperties: 2 });
+  });
+
   it('tells a new account who it is, what it holds and what it was told', async () => {
     const { owner, newcomer } = await fixture();
     const empty = await newcomer('tanduna.me.get', {});
