@@ -21,7 +21,7 @@ export async function updateStoryAction(
       revalidatePath(`/p/${slug}/story`);
       revalidatePath(`/p/${slug}`);
       revalidatePath(`/projects/${slug}`);
-      revalidatePath('/explore');
+      revalidatePath('/projects');
       revalidatePath('/');
     },
   });

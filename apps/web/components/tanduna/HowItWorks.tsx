@@ -299,7 +299,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
             <div className={styles.ctaInner}>
               <h2 className={styles.h2}>Pick a project you want to exist.</h2>
               <div className={styles.actions}>
-                <Link href="/explore" className="td-btn td-btn-hero">
+                <Link href="/projects" className="td-btn td-btn-hero">
                   Explore campaigns
                 </Link>
                 <Link href="/guide" className="td-btn td-btn-ghost td-btn-lg">

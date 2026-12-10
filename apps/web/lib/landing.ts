@@ -8,7 +8,7 @@ import { loadPublicDiscoveryCards } from './project-progress';
 import { cachedPublicRead } from './public-read-cache';
 import { countOpenQuests } from './quest-board';
 
-/** How many project cards the home page shows; /explore has all of them. */
+/** How many project cards the home page shows; /projects has all of them. */
 const LANDING_PROJECTS = 6;
 
 export type LandingData = {

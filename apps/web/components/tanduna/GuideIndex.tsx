@@ -20,7 +20,7 @@ export function GuideIndex({ signedIn }: { signedIn: boolean }) {
           Maintainers review every pull request.
         </p>
         <div className={styles.headActions}>
-          <Link href="/explore" className="td-btn td-btn-hero">
+          <Link href="/projects" className="td-btn td-btn-hero">
             Explore projects
           </Link>
           {signedIn ? (

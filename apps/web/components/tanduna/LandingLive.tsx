@@ -80,7 +80,7 @@ export function LandingProjectsLoading() {
   );
 }
 
-/** The projects that moved last, with the same card as /explore. */
+/** The projects that moved last, with the same card as /projects. */
 export async function LandingProjects({ data, signedIn }: Live & { signedIn: boolean }) {
   const live = await data;
   if (!live) {
@@ -101,7 +101,7 @@ export async function LandingProjects({ data, signedIn }: Live & { signedIn: boo
     <ProjectsSection title="Roadmaps on Tanduna">
       <ProjectGrid entries={live.projects} now={Date.now()} showCaption />
       <p className={styles.bandFoot}>
-        <Link href="/explore" className={styles.textLink}>
+        <Link href="/projects" className={styles.textLink}>
           {live.total > 1 ? `All ${live.total} projects` : 'All projects'}
           <Icon name="arrow-right" size={12} />
         </Link>
@@ -150,7 +150,7 @@ function FirstSeat({ signedIn }: { signedIn: boolean }) {
           <Link href={signedIn ? '/app/projects/new' : '/start'} className={`${styles.btn} ${styles.btnInk}`}>
             {signedIn ? 'New project' : 'Publish your roadmap'}
           </Link>
-          <Link href="/explore" className={`${styles.btn} ${styles.btnOutline}`}>
+          <Link href="/projects" className={`${styles.btn} ${styles.btnOutline}`}>
             Explore projects
           </Link>
         </div>
