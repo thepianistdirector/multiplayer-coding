@@ -12,7 +12,7 @@ import { ProjectOverviewPresentation } from '../components/tanduna/ProjectOvervi
 const fixture = vi.hoisted(() => ({
   actor: vi.fn(),
   app: {
-    getProjectProgress: vi.fn(), listProjectHome: vi.fn(), listProjectTasks: vi.fn(), loadProjectWorkspace: vi.fn(), getProjectRepositoryConnection: vi.fn(), listProjectMedia: vi.fn(), capabilitiesFor: vi.fn(), listPublishedTaskPlanHeaders: vi.fn(), getPublishedTaskPlanTaskPage: vi.fn(), listPublishedTaskPlans: vi.fn(), canEditProjectIdentity: vi.fn(),
+    getProjectProgress: vi.fn(), listProjectHome: vi.fn(), listProjectTasks: vi.fn(), loadProjectWorkspace: vi.fn(), getProjectRepositoryConnection: vi.fn(), listProjectMedia: vi.fn(), capabilitiesFor: vi.fn(), listPublishedTaskPlanHeaders: vi.fn(), getPublishedTaskPlanTaskPage: vi.fn(), listPublishedTaskPlans: vi.fn(), canEditProjectIdentity: vi.fn(), getQuestRule: vi.fn(),
   },
 }));
 vi.mock('../lib/actor', () => ({ currentActor: fixture.actor }));
@@ -28,7 +28,7 @@ describe('ordinary project overview presentation boundary', () => {
     fixture.app.listProjectHome.mockResolvedValue({ project, memberCount: 0 });
     fixture.app.getProjectProgress.mockResolvedValue({ project, progress: { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 0, done: 0 }, originalBaseline: null });
     fixture.app.listProjectTasks.mockResolvedValue({ tasks: [] });
-    fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [], channels: [] }); fixture.app.getProjectRepositoryConnection.mockResolvedValue(null); fixture.app.listProjectMedia.mockResolvedValue([]); fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect'])); fixture.app.listPublishedTaskPlanHeaders.mockResolvedValue({ plans: [], nextCursor: null, reset: false }); fixture.app.canEditProjectIdentity.mockResolvedValue(false);
+    fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [], channels: [] }); fixture.app.getProjectRepositoryConnection.mockResolvedValue(null); fixture.app.listProjectMedia.mockResolvedValue([]); fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect'])); fixture.app.listPublishedTaskPlanHeaders.mockResolvedValue({ plans: [], nextCursor: null, reset: false }); fixture.app.canEditProjectIdentity.mockResolvedValue(false); fixture.app.getQuestRule.mockResolvedValue({ requireQuest: false, canChange: false });
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
