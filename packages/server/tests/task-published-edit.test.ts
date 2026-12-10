@@ -7,6 +7,7 @@ import { preparePublicationReadFixture } from './helpers/publication-read-fixtur
 import type { Pool } from 'pg';
 import { withActor } from '../src/pg/client.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { seedBuildSlot } from './helpers/legacy-history.js';
 
 const fields: TaskRevisionFields = {
   title: 'Parser handles empty input', goal: 'Handle empty input', body: 'Return an empty list for empty input.',
@@ -105,12 +106,17 @@ describe('editing the text of a published quest', () => {
     }
   });
 
-  it('refuses edits once the quest is claimed', async () => {
+  it('refuses edits once the quest is claimed, and again when it has build-slot history', async () => {
     const { task } = await publish();
     await app.claimTask('member', task.id, 'Starting');
     const claimed = (await app.getScopedTask('edit-quests', task.id, 'owner')).task;
     await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining('Claimed or started quests cannot be edited') });
     expect((await app.getScopedTask('edit-quests', task.id, 'owner')).task).toEqual(claimed);
+    if (!(app instanceof MultiplayerApp)) await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
+
+    await app.releaseTaskClaim('member', task.id);
+    await seedBuildSlot(app, task);
+    await expect(app.updateTask('owner', task.id, textEdit(task.fields))).rejects.toMatchObject({ code: 'INVALID_STATE' });
     if (!(app instanceof MultiplayerApp)) await expect(sqlRetitle(task.id)).rejects.toMatchObject({ code: '22023' });
   });
 

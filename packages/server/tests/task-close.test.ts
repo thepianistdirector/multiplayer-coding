@@ -6,6 +6,7 @@ import { registerTaskPublicationPersistence } from '../src/task-publication-file
 import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { createTestApp, type TestApp } from './helpers/test-app.js';
+import { seedPledge } from './helpers/legacy-history.js';
 
 const fields = (title: string): TaskRevisionFields => ({
   title, goal: 'Handle empty input', body: 'Return an empty list for empty input.',
@@ -116,6 +117,12 @@ describe('closing an open quest without a replacement plan', () => {
     await app.supersedeLegacyTask('owner', 'close-quests', { taskId: movedQuest.id, expected: expected(movedQuest), replacementPublicationId: next.publication.id, reason: 'Moved' });
     await expect(app.closeQuest('owner', 'close-quests', { taskId: movedQuest.id, expected: expected(movedQuest), reason: 'Close it' }))
       .rejects.toMatchObject({ code: 'CONFLICT' });
+
+    // Saved pledge history blocks the close.
+    const pledged = (await publish('Pledged plan', ['Pledged quest'])).tasks[0]!;
+    await seedPledge(app, pledged, 'member');
+    await expect(app.closeQuest('owner', 'close-quests', { taskId: pledged.id, expected: expected(pledged), reason: 'Pledged' }))
+      .rejects.toMatchObject({ code: 'INVALID_STATE' });
 
     const pending = await submit('Pending plan', ['Under review']);
     const underReview = (await app.getScopedTask('close-quests', pending.tasks[0]!.id, 'owner')).task;

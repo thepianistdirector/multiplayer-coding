@@ -9,6 +9,7 @@ import { withActor } from '../src/pg/client.js';
 import { TASK_EFFORT_LEVELS, type Task, type TaskModelRequirement } from '../src/models.js';
 import { createFileBackedApp, loadDatabase, persistDatabase } from '../src/persist.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { seedRun } from './helpers/legacy-history.js';
 
 const fields: TaskRevisionFields = {
   title: 'Implement task claims',
@@ -238,6 +239,21 @@ describe('task claims and model requirements', () => {
     await makePrivate();
     await removeClaimant();
     expect(await app.listClaimedQuests('usr_alice')).toEqual([]);
+  });
+
+  it('refuses release while a saved run has not finished, or its unused lease could still start it', async () => {
+    await app.claimTask('usr_alice', task.id);
+    const run = await seedRun(app, task, 'usr_alice', 'RUNNING');
+    for (const userId of ['usr_alice', 'usr_owner']) {
+      await expect(app.releaseTaskClaim(userId, task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    }
+    await expect(app.releaseOwnTaskClaim('usr_alice', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await run.setStatus('COMPLETED');
+    const lease = await run.addUnusedLease();
+    await expect(app.releaseTaskClaim('usr_alice', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    expect((await savedTask()).claim?.userId).toBe('usr_alice');
+    await lease.expire();
+    expect((await app.releaseTaskClaim('usr_alice', task.id)).claim).toBeNull();
   });
 
   it('releases only the caller’s own plain claim, once, with the holder checked in the same step', async () => {
