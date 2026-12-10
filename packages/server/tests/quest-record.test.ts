@@ -160,7 +160,7 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     expect(await records()).toHaveLength(1);
     // The other quest of the plan is untouched; a merged quest leaves the open board.
     expect((await app.getScopedTask(SLUG, taskIdB, 'owner')).task.status).toBe('CLAIMED');
-    expect((await app.listPublicQuests()).map((quest) => quest.task.id)).not.toContain(taskId);
+    expect((await app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0 })).quests.map((quest) => quest.task.id)).not.toContain(taskId);
   });
 
   it('keeps the Record of a quest whose stored supersession is JSON null, and leaves that quest open', async () => {

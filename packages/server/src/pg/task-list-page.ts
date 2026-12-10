@@ -4,7 +4,7 @@ import { toTaskSummary } from '../query-types.js';
 import type { TaskPublicationSummary } from '../task-publication-types.js';
 import { asEpoch, loadPublicProfiles, loadVisibleProjectBySlug } from './authz.js';
 import type { Task } from '../models.js';
-import { PUBLIC_QUEST_LIMIT, type PublicQuest, type PublicQuestPage, type PublicQuestQuery } from '../public-quests.js';
+import type { PublicQuest, PublicQuestFacets, PublicQuestPage, PublicQuestQuery } from '../public-quests.js';
 import { type PgContext, type PoolClient, withActor } from './client.js';
 
 /**
@@ -196,44 +196,52 @@ function summaryTask(row: Record<string, unknown>): Parameters<typeof toTaskSumm
 }
 
 /**
- * Open tasks across every public project in one anonymous transaction: the projects and tasks
- * SELECT policies decide what an anonymous reader may see (no drafts, no private projects), the
- * same scope listProjectTaskPage uses with a null viewer. Replaces one paged read per project.
+ * The board's quests: open tasks of every public project, read as an anonymous visitor (the projects
+ * and tasks SELECT policies decide what that is: no drafts, no private projects) and filtered in the
+ * database before paging, so that none is out of reach.
+ *
+ * Unclaimed quests come first, and every project shows its first quest before any project shows its
+ * second, so one long roadmap cannot fill the front page.
  */
-export function listPublicQuests(ctx: PgContext): Promise<PublicQuest[]> {
-  return withActor(ctx.pool, null, (tx) =>
-    readPublicQuests(
-      tx,
-      `WHERE ${PUBLIC_OPEN}
-       ORDER BY p.name COLLATE "C", p.id COLLATE "C", t.created_at ASC, t.id COLLATE "C" ASC
-       LIMIT $1`,
-      [PUBLIC_QUEST_LIMIT],
-    ),
-  );
-}
-
-/** The board's quests, filtered in the database before paging so that none is out of reach. */
 export function searchPublicQuests(ctx: PgContext, query: PublicQuestQuery): Promise<PublicQuestPage> {
   return withActor(ctx.pool, null, async (tx) => {
     const matching = `LEFT JOIN task_publication_entries e ON e.task_id = t.id
        WHERE ${PUBLIC_OPEN}
          AND ($1::text = '' OR strpos(lower(t.title), lower($1)) > 0
            OR strpos(lower(COALESCE(t.fields->>'goal', '')), lower($1)) > 0 OR strpos(lower(p.name), lower($1)) > 0)
-         AND (NOT $2::boolean OR ${CLAIMABLE})`;
-    const values = [query.q, query.available];
+         AND (NOT $2::boolean OR ${CLAIMABLE})
+         AND ($3::text = '' OR p.category = $3)
+         AND ($4::text = '' OR EXISTS (SELECT 1 FROM quest_gauntlet_settings s WHERE s.task_id = t.id AND s.size_class = $4))`;
+    const values = [query.q, query.available, query.category ?? '', query.size ?? ''];
     const count = await tx.query(`SELECT count(*) AS total FROM tasks t JOIN projects p ON p.id = t.project_id ${matching}`, values);
     const quests = await readPublicQuests(
       tx,
       `${matching}
-       ORDER BY (t.claim IS NOT NULL AND t.claim <> 'null'::jsonb), p.name COLLATE "C", p.id COLLATE "C", t.created_at ASC, t.id COLLATE "C" ASC
-       LIMIT $3 OFFSET $4`,
+       ORDER BY ${CLAIMED},
+         row_number() OVER (PARTITION BY p.id, ${CLAIMED} ORDER BY t.created_at, t.id COLLATE "C"),
+         p.name COLLATE "C", p.id COLLATE "C"
+       LIMIT $5 OFFSET $6`,
       [...values, query.limit, query.offset],
     );
     return { total: Number(count.rows[0]!.total), quests };
   });
 }
 
+export function getPublicQuestFacets(ctx: PgContext): Promise<PublicQuestFacets> {
+  return withActor(ctx.pool, null, async (tx) => {
+    const result = await tx.query(
+      `SELECT p.category, count(*) AS open FROM tasks t JOIN projects p ON p.id = t.project_id
+       WHERE ${PUBLIC_OPEN} GROUP BY p.category`,
+    );
+    return {
+      open: result.rows.reduce((sum, row) => sum + Number(row.open), 0),
+      categories: result.rows.map((row) => String(row.category ?? '')).filter(Boolean).sort(),
+    };
+  });
+}
+
 const PUBLIC_OPEN = "p.visibility = 'PUBLIC' AND t.status NOT IN ('DONE', 'CANCELLED')";
+const CLAIMED = "(t.claim IS NOT NULL AND t.claim <> 'null'::jsonb)";
 
 /** Reads quests as tickets; `rest` joins, filters and orders them. */
 async function readPublicQuests(tx: PoolClient, rest: string, values: unknown[]): Promise<PublicQuest[]> {

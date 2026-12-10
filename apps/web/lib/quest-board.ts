@@ -1,4 +1,4 @@
-import { PUBLIC_QUEST_LIMIT, type AppContract, type PublicQuest } from '@multiplayer/server';
+import type { AppContract, PublicQuest } from '@multiplayer/server';
 import { cachedPublicRead } from './public-read-cache';
 
 /** One quest on the board: an open, publicly readable task, its project and its saved size class. */
@@ -11,42 +11,41 @@ export type QuestSize = (typeof QUEST_SIZES)[number];
 export type QuestBoardFilters = {
   q: string;
   category: string;
-  /** Only quests nobody has claimed yet. */
+  /** Only quests a contributor can claim now. */
   unclaimed: boolean;
   /** Only quests whose saved size class is this one; '' shows every quest, sized or not. */
   size: QuestSize | '';
-  /** Show every match instead of the first QUEST_PAGE_SIZE. */
-  all: boolean;
+  /** Which page of the matches, from 1. */
+  page: number;
 };
 
 export const QUEST_PAGE_SIZE = 48;
 
 export type QuestBoard = {
+  /** This page's quests. */
   quests: QuestBoardEntry[];
   categories: string[];
   /** Open quests before filters, so the page can tell "none match" from "none exist". */
-  total: number;
-  /** The server read stopped at its limit, so more open quests exist than `total`. */
-  capped: boolean;
+  open: number;
+  /** Open quests that match the filters, on every page. */
+  matching: number;
+  page: number;
+  pages: number;
 };
 
-/** "12 open quests", or "500+ open quests" when the server read stopped at its limit. */
-export function openQuestCount(total: number, capped: boolean): string {
-  if (capped) return `${PUBLIC_QUEST_LIMIT}+ open quests`;
-  return `${total} open ${total === 1 ? 'quest' : 'quests'}`;
+/** "1,234 open quests". */
+export function openQuestCount(open: number): string {
+  return `${open.toLocaleString('en-US')} open ${open === 1 ? 'quest' : 'quests'}`;
 }
 
 /** Open quests across every public project, for counts outside the board. */
-export async function countOpenQuests(app: AppContract): Promise<{ total: number; capped: boolean }> {
-  const rows = await publicQuestRows(app);
-  return { total: rows.filter(({ task }) => !CLOSED.has(task.status)).length, capped: rows.length >= PUBLIC_QUEST_LIMIT };
+export async function countOpenQuests(app: AppContract): Promise<number> {
+  return (await publicQuestFacets(app)).open;
 }
 
-const CLOSED = new Set(['DONE', 'CANCELLED']);
-
 /** The board and the landing count share one public read, cached briefly (see public-read-cache). */
-function publicQuestRows(app: AppContract) {
-  return cachedPublicRead('public-quests', () => app.listPublicQuests());
+function publicQuestFacets(app: AppContract) {
+  return cachedPublicRead('public-quest-facets', () => app.getPublicQuestFacets());
 }
 
 export function readQuestFilters(params: Record<string, string | string[] | undefined>): QuestBoardFilters {
@@ -56,59 +55,48 @@ export function readQuestFilters(params: Record<string, string | string[] | unde
     category: first(params.category).trim(),
     unclaimed: first(params.open) === '1',
     size: QUEST_SIZES.find((size) => size === first(params.size).trim().toUpperCase()) ?? '',
-    all: first(params.all) === '1',
+    page: /^[1-9]\d{0,4}$/.test(first(params.page)) ? Number(first(params.page)) : 1,
   };
 }
 
-/** A filter change starts again from the first page unless it sets `all` itself. */
+/** A filter change starts again from the first page unless it sets `page` itself. */
 export function questFilterHref(filters: QuestBoardFilters, change: Partial<QuestBoardFilters>): string {
-  const next = { ...filters, all: false, ...change };
+  const next = { ...filters, page: 1, ...change };
   const query = new URLSearchParams();
   if (next.q) query.set('q', next.q);
   if (next.category) query.set('category', next.category);
   if (next.unclaimed) query.set('open', '1');
   if (next.size) query.set('size', next.size);
-  if (next.all) query.set('all', '1');
+  if (next.page > 1) query.set('page', String(next.page));
   const text = query.toString();
   return text ? `/quests?${text}` : '/quests';
 }
 
 /**
- * Unclaimed quests first, then by project and roadmap position. Pure so it can be
- * tested without an app instance.
- */
-export function filterQuests(entries: readonly QuestBoardEntry[], filters: QuestBoardFilters): QuestBoardEntry[] {
-  const needle = filters.q.toLowerCase();
-  return entries
-    .filter(({ task }) => !CLOSED.has(task.status))
-    .filter(({ project }) => !filters.category || project.category === filters.category)
-    .filter(({ task }) => !filters.unclaimed || task.claim === null)
-    .filter(({ sizeClass }) => !filters.size || sizeClass === filters.size)
-    .filter(
-      ({ project, task }) =>
-        !needle ||
-        task.title.toLowerCase().includes(needle) ||
-        task.goal.toLowerCase().includes(needle) ||
-        project.name.toLowerCase().includes(needle),
-    )
-    .sort((a, b) => {
-      const claimed = Number(a.task.claim !== null) - Number(b.task.claim !== null);
-      if (claimed !== 0) return claimed;
-      if (a.project.name !== b.project.name) return a.project.name.localeCompare(b.project.name);
-      return (a.task.publication?.roadmapPosition ?? 0) - (b.task.publication?.roadmapPosition ?? 0);
-    });
-}
-
-/**
- * Open quests across every public project, as an anonymous reader sees them, so a signed-in
- * maintainer's drafts never reach this public board. One server read (`listPublicQuests`) replaces
- * the former per-project paged reads; visibility and publication rules stay the server's.
+ * One page of open quests across every public project, as an anonymous reader sees them, so a
+ * signed-in maintainer's drafts never reach this public board. The server filters, orders and pages.
  */
 export async function loadQuestBoard(app: AppContract, filters: QuestBoardFilters): Promise<QuestBoard> {
-  const rows = await publicQuestRows(app);
-  const all = rows.filter(({ task }) => !CLOSED.has(task.status));
-  const categories = [...new Set(all.map(({ project }) => project.category).filter(Boolean))].sort();
-  return { quests: filterQuests(all, filters), categories, total: all.length, capped: rows.length >= PUBLIC_QUEST_LIMIT };
+  const read = (page: number) =>
+    app.searchPublicQuests({
+      q: filters.q,
+      category: filters.category,
+      size: filters.size,
+      available: filters.unclaimed,
+      limit: QUEST_PAGE_SIZE,
+      offset: (page - 1) * QUEST_PAGE_SIZE,
+    });
+  // Only the front page is kept: most visits ask for it, and every other key comes from the address bar.
+  const front = !filters.q && !filters.category && !filters.unclaimed && !filters.size && filters.page === 1;
+  const [facets, asked] = await Promise.all([
+    publicQuestFacets(app),
+    front ? cachedPublicRead('public-quests-front', () => read(1)) : read(filters.page),
+  ]);
+  const pages = Math.max(1, Math.ceil(asked.total / QUEST_PAGE_SIZE));
+  const page = Math.min(filters.page, pages);
+  // An old or hand-typed page number past the end shows the last page, not an empty board.
+  const result = page === filters.page ? asked : await read(page);
+  return { quests: result.quests, categories: facets.categories, open: facets.open, matching: result.total, page, pages };
 }
 
 /** "creative-tools" → "Creative tools". */

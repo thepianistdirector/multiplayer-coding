@@ -76,7 +76,7 @@ describe('closing an open quest without a replacement plan', () => {
     const stored = (await app.getScopedTask('close-quests', quest.id, 'member')).task;
     expect(stored).toMatchObject({ status: 'CANCELLED', title: 'Built elsewhere', supersession: { kind: 'closed', reason: 'Already built in #131' } });
     expect(stored.claim ?? null).toBeNull();
-    const board = (await app.listPublicQuests()).map((item) => item.task.id);
+    const board = (await app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0 })).quests.map((item) => item.task.id);
     expect(board).not.toContain(quest.id);
     expect(board).toContain(plan.tasks[1]!.id);
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { PgContext } from '../src/pg/client.js';
-import { listProjectTaskPage, listPublicQuests } from '../src/pg/task-list-page.js';
+import { listProjectTaskPage, searchPublicQuests } from '../src/pg/task-list-page.js';
 
-// The public quest board reads up to PUBLIC_QUEST_LIMIT open tasks on every /quests and landing
-// render. Selecting whole task rows sent each quest's body, fence and planning evidence from
+// The public quest board reads a page of open tasks on every /quests render. Selecting whole task
+// rows sent each quest's body, fence and planning evidence from
 // Postgres on every view (the likely cause of the 2026-12-09 network-transfer quota outage).
 // The read must ask only for what a quest ticket shows; the Postgres suite proves the summaries
 // stay identical (task-list-page.test.ts).
@@ -13,15 +13,15 @@ describe('public quest board read', () => {
     const client = {
       query: async (sql: string) => {
         statements.push(sql);
-        return { rows: [] };
+        return { rows: /count\(\*\) AS total/.test(sql) ? [{ total: '0' }] : [] };
       },
       release: () => undefined,
     };
     const ctx = { pool: { connect: async () => client } } as unknown as PgContext;
 
-    await expect(listPublicQuests(ctx)).resolves.toEqual([]);
+    await expect(searchPublicQuests(ctx, { q: '', available: false, limit: 48, offset: 0 })).resolves.toEqual({ total: 0, quests: [] });
 
-    const read = statements.find((sql) => /FROM tasks t JOIN projects p/.test(sql));
+    const read = statements.find((sql) => /FROM tasks t JOIN projects p/.test(sql) && !/count\(\*\) AS total/.test(sql));
     expect(read).toBeDefined();
     expect(read).not.toMatch(/\bt\.\*/);
     expect(read).not.toMatch(/planning_source_evidence/);
