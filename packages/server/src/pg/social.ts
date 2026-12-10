@@ -109,9 +109,8 @@ export async function inviteToProject(
     if (project.archivedAt != null || project.status === 'ARCHIVED') {
       throw new DomainError('INVALID_STATE', 'Archived projects cannot be invited to');
     }
-    // Ownership is never grantable through invites (parity with
-    // MultiplayerApp). Runs after the capability gate so unauthorized callers
-    // see the same collapsed errors on both backends.
+    // Ownership is never grantable through invites. Runs after the capability
+    // gate so unauthorized callers learn nothing from this error.
     if (role === 'OWNER') {
       throw new DomainError('INVALID_STATE', 'Cannot invite as owner');
     }
@@ -252,8 +251,7 @@ async function joinCommunityTx(
       throw new DomainError('NOT_FOUND', 'Not found');
     }
   } else if (project.visibility === 'UNLISTED') {
-    // Exact parity with MultiplayerApp.joinCommunity: requireView, whose
-    // access input is live-invite filtered in projectAccessFor.
+    // requireView's access input is live-invite filtered in projectAccessFor.
     await requireViewPg(tx, userId, project);
   }
   const existing = await findProjectMember(tx, projectId, userId);

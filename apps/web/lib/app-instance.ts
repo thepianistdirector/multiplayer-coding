@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { loadConfig, type AppConfig } from '@multiplayer/config';
 import {
   createAnalyticsAdapter,
@@ -16,17 +15,12 @@ import {
   type ConfiguredPullRequestGate,
   type GitHubConnectionAdapter,
   type TaskPlanningEvidenceAdapter,
-  createFileBackedApp,
   createPgRuntime,
-  isFileBackedApp,
-  persistDatabase,
   type AnalyticsAdapter,
   type AnalyticsAdapterOptions,
   type AppContract,
 } from '@multiplayer/server';
 import { applyHyperdriveBindings, currentRequestScope } from './hyperdrive';
-
-const DATA_FILE = path.resolve(process.cwd(), process.env.DATA_DIR ?? '../../.data', 'app.json');
 
 const globalForApp = globalThis as unknown as {
   __mpApp?: Promise<AppContract>;
@@ -45,13 +39,11 @@ export interface AnalyticsRuntimeApp extends AppContract {
 
 export interface AppRuntimeFactories {
   createAnalyticsAdapter(options?: AnalyticsAdapterOptions): AnalyticsAdapter;
-  createFileBackedApp(file: string): Promise<AnalyticsRuntimeApp>;
   createPgRuntime(databaseUrl: string): Promise<AnalyticsRuntimeApp>;
 }
 
 const defaultFactories: AppRuntimeFactories = {
   createAnalyticsAdapter,
-  createFileBackedApp,
   createPgRuntime,
 };
 
@@ -65,29 +57,17 @@ function analyticsOptions(config: AppConfig): AnalyticsAdapterOptions {
   };
 }
 
-function resolveDataFile(env: NodeJS.Dict<string>, cwd: string): string {
-  return path.resolve(cwd, env.DATA_DIR ?? '../../.data', 'app.json');
-}
-
 export async function createConfiguredAppRuntime(
   env: NodeJS.Dict<string> = process.env,
   factories: AppRuntimeFactories = defaultFactories,
-  cwd = process.cwd(),
 ): Promise<AnalyticsRuntimeApp> {
   const config = loadConfig(env);
   const analytics = factories.createAnalyticsAdapter(analyticsOptions(config));
   const githubConnection = githubConnectionAdapterFromEnv(env);
   // Resolved before any store opens, so a misconfigured live Gauntlet fails the first request instead of running half-wired.
   const pullRequestGate = pullRequestGateFromEnv(env, githubConnection);
-  let app: AnalyticsRuntimeApp;
-
-  if (config.persistenceMode === 'postgres') {
-    const databaseUrl = env.DATABASE_URL;
-    if (!databaseUrl) throw new Error('DATABASE_URL is required when PERSISTENCE_MODE=postgres');
-    app = await factories.createPgRuntime(databaseUrl);
-  } else {
-    app = await factories.createFileBackedApp(resolveDataFile(env, cwd));
-  }
+  if (!env.DATABASE_URL) throw new Error('DATABASE_URL is required');
+  const app = await factories.createPgRuntime(env.DATABASE_URL);
 
   const contact = contactEmailConfigFromEnv(env);
   if (contact) {
@@ -126,7 +106,6 @@ const requestRuntimes = new WeakMap<object, Promise<AnalyticsRuntimeApp>>();
 export async function getApp(
   env: NodeJS.Dict<string> = process.env,
   factories: AppRuntimeFactories = defaultFactories,
-  cwd = process.cwd(),
 ): Promise<AppContract> {
   // Only Workers wait here; everywhere else the runtime is created in the same tick as before.
   if (env.DATABASE_HYPERDRIVE === '1') {
@@ -136,7 +115,7 @@ export async function getApp(
     const scope = await currentRequestScope();
     let runtime = requestRuntimes.get(scope);
     if (!runtime) {
-      runtime = createConfiguredAppRuntime(env, factories, cwd);
+      runtime = createConfiguredAppRuntime(env, factories);
       requestRuntimes.set(scope, runtime);
     }
     return runtime;
@@ -154,7 +133,7 @@ export async function getApp(
     );
   }
   if (!globalForApp.__mpApp) {
-    const pending = createConfiguredAppRuntime(env, factories, cwd);
+    const pending = createConfiguredAppRuntime(env, factories);
     globalForApp.__mpApp = pending;
     globalForApp.__mpGauntletMode = gauntletMode;
     void pending.catch(() => {
@@ -167,13 +146,5 @@ export async function getApp(
   return globalForApp.__mpApp;
 }
 
-export async function saveApp(app: AppContract): Promise<void> {
-  // Not `instanceof`: under `next dev` the cached runtime may come from another route's copy of the class.
-  if (isFileBackedApp(app)) {
-    await persistDatabase(app.db, DATA_FILE);
-  }
-}
-
-export function dataFile(): string {
-  return DATA_FILE;
-}
+/** Every write is already saved by the time it returns. Callers go away in the next change. */
+export async function saveApp(_app: AppContract): Promise<void> {}

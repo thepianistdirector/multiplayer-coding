@@ -6,43 +6,40 @@ Needs Node 22 and the pnpm version in `package.json`. No credentials.
 pnpm install --frozen-lockfile
 ```
 
-## Run with the file fixture
+## Run the app
 
-```sh
-export APP_ENV=development PERSISTENCE_MODE=file AUTH_MODE=local
-export NEXT_PUBLIC_APP_URL=http://localhost:3000
-export AUTH_GITHUB_MODE=mock AUTH_EMAIL_MODE=mock GITHUB_MODE=mock
-export GITHUB_CONNECTION_MODE=disabled STORAGE_MODE=local
-export ANALYTICS_MODE=disabled
-export DATA_DIR="$PWD/.data"
-pnpm seed
-pnpm --filter @multiplayer/web dev
-```
-
-Open <http://localhost:3000> and sign in as `alice@local.test` (contributor) or `bob@local.test` (maintainer), password `password123`. These accounts exist only in the fixture.
-
-`pnpm seed:oss` instead of `pnpm seed` also adds 20 open-source projects and their quests.
-
-`DATA_DIR` must be absolute, because the seed script and the web app run from different folders. Seeding replaces `.data/app.json`.
-
-## Postgres
-
-Start a local Postgres in Docker (container `multiplayer-pg`, port 54322):
+The app stores everything in PostgreSQL. Start a local one in Docker (container `multiplayer-pg`, port 54322):
 
 ```sh
 pnpm dev:services
 ```
 
-Run the app on it:
+```sh
+export APP_ENV=development AUTH_MODE=local DATABASE_MIGRATIONS_MODE=apply
+export DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54322/multiplayer
+export NEXT_PUBLIC_APP_URL=http://localhost:3000
+export AUTH_GITHUB_MODE=mock AUTH_EMAIL_MODE=mock GITHUB_MODE=mock
+export GITHUB_CONNECTION_MODE=disabled STORAGE_MODE=local
+export ANALYTICS_MODE=disabled
+```
+
+On a new database, load the demo data once (running it again fails, because the accounts already exist):
 
 ```sh
-export DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54322/multiplayer
-export PERSISTENCE_MODE=postgres DATABASE_MIGRATIONS_MODE=apply
 pnpm seed
+```
+
+Then start the app:
+
+```sh
 pnpm --filter @multiplayer/web dev
 ```
 
-Run the server tests on it. They create the database and truncate its tables, so never point them at data you care about:
+Open <http://localhost:3000> and sign in as `alice@local.test` (contributor) or `bob@local.test` (maintainer), password `password123`. These accounts exist only in the demo data.
+
+## Tests
+
+The server tests create their database and truncate its tables, so never point them at data you care about:
 
 ```sh
 TEST_PG_URL=postgres://postgres:postgres@127.0.0.1:54322/tanduna_test pnpm test:integration

@@ -145,7 +145,7 @@ export async function signIn(
   // Storage is canonical (lower(email)) from 0014 onward, so the lookups must be
   // case-insensitive too: otherwise an address accepted at registration is
   // rejected at sign-in. Normalizing here as well keeps the two DEFINER lookups
-  // agreeing with the in-memory backend on exactly which string is compared.
+  // agreeing on exactly which string is compared.
   const normalizedEmail = email.toLowerCase().trim();
   // The database clock defines the authorization fence. Capturing it in the same
   // trusted read that obtains the password material prevents a forged Node clock

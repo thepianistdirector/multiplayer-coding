@@ -1,12 +1,10 @@
 import { waveDates } from './wave-dates.js';
 import { canonicalize, DomainError, hashTaskRevision } from '@multiplayer/domain';
-import type { MultiplayerApp } from './app.js';
 import type { Proposal, ProposalOption, Task } from './models.js';
 import { createId, now } from './ids.js';
 import type { TaskPublicationReviewState } from './task-publication-review.js';
 import type { TaskPublication, TaskPublicationDraft } from './task-publication-types.js';
-import { publicationStore, requireCurrentPublicationSnapshot, requirePublicationReviewBinding } from './task-publications.js';
-import { taskPublicationPersistence, withTaskPublicationWrite } from './task-publication-file-persistence.js';
+import { requirePublicationReviewBinding } from './task-publications.js';
 
 export type CorrectionReview = TaskPublicationReviewState & { status: 'CHANGES_REQUESTED' };
 export interface CreateTaskPublicationCorrectionInput {
@@ -105,47 +103,8 @@ export async function prepareCorrection(publication: TaskPublication, poll: Prop
   return { proposal, options: copiedOptions, tasks, draft };
 }
 
-export async function createTaskPublicationCorrectionDraft(app: MultiplayerApp, actorId: string, slug: string, supplied: CreateTaskPublicationCorrectionInput): Promise<TaskPublicationCorrectionResult> {
-  const input = parseTaskPublicationCorrectionInput(supplied);
-  const project = await app.getProjectBySlug(slug, actorId);
-  if (project.visibility !== 'PUBLIC') throw new DomainError('INVALID_STATE', 'Corrections are available for public project plans.');
-  const authorize = async () => { await app.requireCap(actorId,project,'task.create'); await app.requireCap(actorId,project,'proposal.create'); };
-  await authorize();
-  return withTaskPublicationWrite(app, async () => {
-    await authorize();
-    const store = publicationStore(app.db);
-    const prior = correctionRetry(store.taskPublicationDrafts.filter(row => row.projectId === project.id), actorId,input);
-    if (prior) return prior;
-    const source = store.taskPublications.find(row => row.id === input.sourcePublicationId && row.projectId === project.id);
-    if (!source) throw new DomainError('NOT_FOUND','Task publication not found');
-    const poll = app.db.proposals.find(row => row.id === source.proposalId && row.projectId === project.id);
-    if (!poll) throw new DomainError('NOT_FOUND','Poll not found');
-    requireCurrentPublicationSnapshot(source,poll,app.db.proposalOptions,app.db.tasks);
-    const records = await prepareCorrection(source,poll,app.db.proposalOptions.filter(row => row.proposalId === poll.id),actorId,input);
-    await authorize();
-    requireCorrectionSource(source,input);
-    requireCurrentPublicationSnapshot(source,poll,app.db.proposalOptions,app.db.tasks);
-    const entries = records.tasks.map(task => ({ taskId: task.id, projectId: project.id, state: 'DRAFT' as const, publicationId: null }));
-    const staged = { ...app.db, proposals: [...app.db.proposals,records.proposal], proposalOptions: [...app.db.proposalOptions,...records.options], tasks: [...app.db.tasks,...records.tasks],
-      taskPublicationDrafts: [...store.taskPublicationDrafts,records.draft], taskPublicationEntries: [...store.taskPublicationEntries,...entries] };
-    await taskPublicationPersistence(app)(staged,() => {
-      app.db.proposals.push(records.proposal); app.db.proposalOptions.push(...records.options); app.db.tasks.push(...records.tasks);
-      store.taskPublicationDrafts.push(records.draft); store.taskPublicationEntries.push(...entries);
-    });
-    return { proposalId: records.proposal.id, draft: structuredClone(records.draft), created: true };
-  });
-}
-
 export interface TaskPublicationCorrectionLookup { sourcePublicationId: string; requestKey: string }
 export function parseTaskPublicationCorrectionLookup(input: TaskPublicationCorrectionLookup): TaskPublicationCorrectionLookup {
   if (!input || !text(input.sourcePublicationId,160) || !text(input.requestKey,128)) throw new DomainError('INVALID_INPUT','Invalid correction lookup');
   return {sourcePublicationId:input.sourcePublicationId,requestKey:input.requestKey};
-}
-/** Read-only recovery after a page reload, including a lost response to the original create. */
-export async function getTaskPublicationCorrectionDraft(app: MultiplayerApp, actorId: string, slug: string, supplied: TaskPublicationCorrectionLookup): Promise<TaskPublicationCorrectionResult | null> {
-  const input=parseTaskPublicationCorrectionLookup(supplied),project=await app.getProjectBySlug(slug,actorId);
-  if(project.visibility!=='PUBLIC')throw new DomainError('INVALID_STATE','Corrections are available for public project plans.');
-  await app.requireCap(actorId,project,'task.create');await app.requireCap(actorId,project,'proposal.create');
-  const draft=publicationStore(app.db).taskPublicationDrafts.find(row=>row.projectId===project.id&&row.plan.correctionSource?.publicationId===input.sourcePublicationId&&row.plan.correctionSource.createdBy===actorId&&row.plan.correctionSource.requestKey===input.requestKey);
-  return draft?{proposalId:draft.proposalId,draft:structuredClone(draft),created:false}:null;
 }

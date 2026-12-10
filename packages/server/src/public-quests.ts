@@ -14,5 +14,3 @@ export interface PublicQuest {
  * filters in memory; the cap keeps one read bounded as projects grow.
  */
 export const PUBLIC_QUEST_LIMIT = 500;
-
-export const CLOSED_TASK_STATUSES = new Set(['DONE', 'CANCELLED']);

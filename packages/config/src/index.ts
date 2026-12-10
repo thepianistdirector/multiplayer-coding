@@ -26,8 +26,6 @@ export interface AppConfig {
   appUrl: string;
   appEnv: string;
   authMode: 'local' | 'clerk';
-  persistenceMode: 'file' | 'memory' | 'postgres';
-  dataDir: string;
   githubMode: 'mock' | 'live';
   authGitHubMode: 'mock' | 'live';
   authEmailMode: 'mock' | 'live';
@@ -114,17 +112,6 @@ export function loadConfig(env: NodeJS.Dict<string> = process.env): AppConfig {
     appUrl: env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000',
     appEnv: env.APP_ENV ?? 'development',
     authMode: env.AUTH_MODE === 'clerk' ? 'clerk' : 'local',
-    persistenceMode:
-      env.PERSISTENCE_MODE === 'postgres'
-        ? 'postgres'
-        : env.PERSISTENCE_MODE === 'memory'
-          ? 'memory'
-          : env.PERSISTENCE_MODE === 'file'
-            ? 'file'
-            : env.DATABASE_URL
-              ? 'postgres'
-              : 'file',
-    dataDir: env.DATA_DIR ?? '.data',
     githubMode: env.GITHUB_MODE === 'live' ? 'live' : 'mock',
     authGitHubMode: env.AUTH_GITHUB_MODE === 'live' ? 'live' : 'mock',
     authEmailMode: env.AUTH_EMAIL_MODE === 'live' ? 'live' : 'mock',
@@ -203,11 +190,8 @@ export function assertProductionConfig(config: AppConfig, env: NodeJS.Dict<strin
     throw new Error('LOCAL_SESSION_SECRET must be rotated for production');
   }
   // On Cloudflare Workers the connection strings come from Hyperdrive bindings at request time.
-  if (
-    config.persistenceMode !== 'postgres' ||
-    (!env.DATABASE_URL && env.DATABASE_HYPERDRIVE !== '1')
-  ) {
-    throw new Error('Production requires PERSISTENCE_MODE=postgres and DATABASE_URL');
+  if (!env.DATABASE_URL && env.DATABASE_HYPERDRIVE !== '1') {
+    throw new Error('Production requires DATABASE_URL');
   }
   // A no-op transport cannot be treated as successful in production. Until a
   // live provider is configured, refusing to boot is the only truthful behavior:

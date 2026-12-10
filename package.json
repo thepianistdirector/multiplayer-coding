@@ -44,8 +44,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:reset": "node scripts/db-reset.mjs",
-    "seed": "node scripts/seed.mjs",
-    "seed:oss": "node scripts/seed-oss.mjs"
+    "seed": "node scripts/seed.mjs"
   },
   "devDependencies": {
     "@multiplayer/eslint-config": "workspace:*",

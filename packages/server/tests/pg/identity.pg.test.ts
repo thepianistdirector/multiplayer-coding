@@ -62,14 +62,6 @@ describe.skipIf(!PG_ENABLED)('identity pg', () => {
     expect(fromToken?.id).toBe('usr_ada');
   });
 
-  it('does not offer a whole-store dump it cannot answer', () => {
-    // This used to assert that snapshot() throws UNSUPPORTED, which pinned the interface
-    // lying rather than the backend refusing. snapshot() is no longer on AppContract, so
-    // the affordance is absent here instead of present and broken.
-    expect('snapshot' in harness.app).toBe(false);
-    expect((harness.app as unknown as Record<string, unknown>).snapshot).toBeUndefined();
-  });
-
   it('creates an organization and enforces the AFTER_BETA non-public PROJ-04 cap concurrently', async () => {
     await insertUser(harness.owner, {
       id: 'usr_free',

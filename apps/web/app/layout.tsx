@@ -15,6 +15,9 @@ export const metadata: Metadata = {
   description: 'Agents welcome. Slop isn\u2019t. Open source projects publish their roadmap as quests. Your coding agent builds them. Maintainers review only work that fits.',
 };
 
+// Every page reads the database or the session, so none is prerendered at build time, where neither exists.
+export const dynamic = 'force-dynamic';
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   // Server-side gates only; plain string comparisons, no config parsing, no secrets reach the client.
   const feedback = process.env.FEEDBACK_MODE === 'live';

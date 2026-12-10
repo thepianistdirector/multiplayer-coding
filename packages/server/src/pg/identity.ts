@@ -340,9 +340,8 @@ export async function createLocalUser(ctx: PgContext, input: CreateLocalUserInpu
     isJamHost: false,
     createdAt,
     usernameClaimedAt: createdAt,
-    // Explicitly null, matching in-memory. Round 9 normalised the two other
-    // construction sites and missed this one, so signup returned an absent field on
-    // Postgres and a null one in memory — for a field the auth model branches on.
+    // Explicitly null: the auth model branches on this field, so signup must not
+    // return it absent.
     emailVerifiedAt: null,
   };
   await withActor(ctx.pool, id, async (tx) => {

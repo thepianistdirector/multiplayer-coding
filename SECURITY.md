@@ -55,7 +55,7 @@ Use mock modes so contributors never need production secrets:
 GITHUB_MODE=mock
 STORAGE_MODE=local
 AUTH_MODE=local
-PERSISTENCE_MODE=file
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54322/multiplayer
 ```
 
 Demo passwords in seed data are for local environments only. Never reuse them in hosted environments.

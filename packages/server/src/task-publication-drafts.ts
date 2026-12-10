@@ -1,11 +1,8 @@
 import { validWaveDates, waveDates } from './wave-dates.js';
-import { DomainError } from '@multiplayer/domain';
 import { planningError } from './planning-errors.js';
-import type { MultiplayerApp } from './app.js';
 import type { Task, Proposal } from './models.js';
-import { createId, now } from './ids.js';
-import { publicationEntry, publicationForProposal, publicationStore, submitTaskPublication } from './task-publications.js';
-import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, SubmitTaskPublicationInput, TaskPublicationDraft, TaskPublicationDraftPlan } from './task-publication-types.js';
+import { createId } from './ids.js';
+import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationInput, TaskPublicationDraft, TaskPublicationDraftPlan } from './task-publication-types.js';
 
 function invalid(message: string, argument: string, nextTool?: string): never { throw planningError('INVALID_INPUT', message, argument, nextTool); }
 function object(value: unknown): value is Record<string, unknown> { return value !== null && typeof value === 'object' && !Array.isArray(value); }
@@ -58,44 +55,4 @@ export function draftSubmission(draft: TaskPublicationDraft): SubmitTaskPublicat
   if (!draft.plan.optionKey || draftTaskIds(draft.plan).length === 0 || draft.plan.waves.some((wave) => wave.taskIds.length === 0)) invalid('The saved draft needs a poll option and tasks, and no empty wave, before it can be submitted. Fix it with tanduna.task_plans.save_draft, then submit with the revision that returns.', 'expectedDraftRevision', 'tanduna.task_plans.save_draft');
   return { proposalId: draft.proposalId, optionKey: draft.plan.optionKey, waves: structuredClone(draft.plan.waves),
     taskIds: draftTaskIds(draft.plan), dependencies: structuredClone(draft.plan.dependencies) };
-}
-
-export async function getTaskPublicationDraft(app: MultiplayerApp, slug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null> {
-  const project = await app.getProjectBySlug(slug, viewerId);
-  if (!viewerId || !(await app.capabilitiesFor(viewerId, project)).has('task.create')) throw new DomainError('NOT_FOUND', 'Roadmap draft not found');
-  if (!app.db.proposals.some((proposal) => proposal.id === proposalId && proposal.projectId === project.id)) throw planningError('NOT_FOUND', 'Poll not found', 'proposalId', 'tanduna.proposals.list');
-  return structuredClone(publicationStore(app.db).taskPublicationDrafts.find((draft) => draft.proposalId === proposalId && draft.projectId === project.id) ?? null);
-}
-export async function saveTaskPublicationDraft(app: MultiplayerApp, userId: string, projectId: string, supplied: SaveTaskPublicationDraftInput): Promise<TaskPublicationDraft> {
-  const input = structuredClone(supplied);
-  const project = app.db.projects.find((project) => project.id === projectId);
-  if (!project) throw new DomainError('NOT_FOUND', 'Project not found');
-  await app.requireCap(userId, project, 'task.create');
-  // No awaits below: compare and mutate the current in-memory revision together.
-  const proposal = app.db.proposals.find((proposal) => proposal.id === input.proposalId && proposal.projectId === projectId);
-  if (!proposal) throw planningError('NOT_FOUND', 'Poll not found', 'proposalId', 'tanduna.proposals.list');
-  requireEditableDraftPoll(proposal, Boolean(publicationForProposal(app.db, proposal.id)));
-  const store = publicationStore(app.db);
-  const current = store.taskPublicationDrafts.find((draft) => draft.proposalId === proposal.id);
-  requireDraftRevision(current, input.expectedRevision);
-  const plan = normalizeDraftPlan(input.plan, current);
-  if (plan.optionKey !== null && !app.db.proposalOptions.some((option) => option.proposalId === proposal.id && option.key === plan.optionKey)) invalid(`Option ${plan.optionKey} is not on this poll`, 'plan.optionKey', 'tanduna.proposals.get');
-  requireDraftTasks(plan, projectId, app.db.tasks, (id) => {
-    const task = app.db.tasks.find((task) => task.id === id);
-    return task ? publicationEntry(app.db, task) : undefined;
-  });
-  const next = { projectId, proposalId: proposal.id, revision: (current?.revision ?? 0) + 1, plan, updatedBy: userId, updatedAt: now() };
-  if (current) Object.assign(current, next); else store.taskPublicationDrafts.push(next);
-  return structuredClone(next);
-}
-export async function submitTaskPublicationDraft(app: MultiplayerApp, userId: string, projectId: string, supplied: SubmitTaskPublicationDraftInput) {
-  const input = structuredClone(supplied);
-  const project = app.db.projects.find((project) => project.id === projectId);
-  if (!project) throw new DomainError('NOT_FOUND', 'Project not found');
-  await app.requireCap(userId, project, 'task.create');
-  const read = () => publicationStore(app.db).taskPublicationDrafts.find((draft) => draft.projectId === projectId && draft.proposalId === input.proposalId);
-  const draft = read();
-  requireDraftRevision(draft, input.expectedDraftRevision, 'expectedDraftRevision');
-  if (!draft) throw planningError('NOT_FOUND', 'No roadmap draft is saved for this poll', 'proposalId', 'tanduna.task_plans.save_draft');
-  return submitTaskPublication(app, userId, projectId, draftSubmission(draft), () => requireDraftRevision(read(), input.expectedDraftRevision, 'expectedDraftRevision'));
 }

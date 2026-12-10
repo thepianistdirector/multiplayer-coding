@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateGauntlet, type GauntletInput } from '@multiplayer/domain';
 import { gauntletCheckOutput } from '../src/gauntlet.js';
-import { hydrateDatabase } from '../src/models.js';
 
 const TASK = 'tsk_abcdef1';
 
@@ -35,13 +34,5 @@ describe('Gauntlet size output', () => {
     const output = gauntletCheckOutput(evaluateGauntlet(input({ body, files: [{ path: 'src/a.ts', additions: 700, deletions: 0 }] })), null);
     expect(output.summary).toContain('  - ```Run `pnpm test` after the ``migration``.```');
     expect(output.summary).toContain('  - `` `edge` case ``');
-  });
-});
-
-describe('file-backed Gauntlet settings saved before the budget reason', () => {
-  it('load with no reason and keep their budget', () => {
-    const legacy = { taskId: TASK, projectId: 'prj_1', settings: { sizeClass: 'S', maxChangedLines: 900 }, updatedBy: 'usr_1', updatedAt: 1 };
-    const db = hydrateDatabase({ questGauntletSettings: [legacy] } as never);
-    expect(db.questGauntletSettings[0]!.settings).toEqual({ sizeClass: 'S', maxChangedLines: 900, budgetReason: null });
   });
 });

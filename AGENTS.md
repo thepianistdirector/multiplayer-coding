@@ -11,7 +11,7 @@ The product is being reworked. [Issue #203](https://github.com/thepianistdirecto
 | Path | Owns |
 | --- | --- |
 | `apps/web` | Next.js app, server actions, API routes and the MCP server (`lib/mcp-*.ts`) |
-| `packages/server` | `AppContract`, its Postgres implementation (`src/pg`) and a file implementation that #203 removes |
+| `packages/server` | `AppContract` and its Postgres implementation (`src/pg`) |
 | `packages/domain` | Pure rules, including the Gauntlet (`src/gauntlet.ts`) |
 | `packages/github` | Every call to GitHub |
 | `packages/db` | Connection pools and SQL migrations. `migrations/` is the only schema source |
@@ -32,7 +32,7 @@ pnpm --filter @multiplayer/web test
 pnpm --filter @multiplayer/web build
 ```
 
-The server and web tests need PostgreSQL and empty its tables. The server tests use `postgres://postgres:postgres@localhost:5432/tanduna_test`; each web worker creates its own database from `postgres://postgres:postgres@localhost:5432/tanduna_web`. Set `TEST_PG_URL` to point elsewhere. See [local development](docs/operations/local-development.md#postgres).
+The server and web tests need PostgreSQL and empty its tables. The server tests use `postgres://postgres:postgres@localhost:5432/tanduna_test`; each web worker creates its own database from `postgres://postgres:postgres@localhost:5432/tanduna_web`. Set `TEST_PG_URL` to point elsewhere. See [local development](docs/operations/local-development.md#tests).
 
 Builds and tests run on a remote box or in CI, not on the owner's Mac.
 

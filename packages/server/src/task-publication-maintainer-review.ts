@@ -1,6 +1,4 @@
 import { DomainError } from '@multiplayer/domain';
-import type { MultiplayerApp } from './app.js';
-import { taskPublicationPersistence, withTaskPublicationWrite } from './task-publication-file-persistence.js';
 import {
   applyPlanningPublicationFeedback,
   hashTaskPublicationSnapshot,
@@ -11,12 +9,7 @@ import {
   type TaskPublicationReviewResult,
 } from './task-publication-review.js';
 import type { TaskPublication } from './task-publication-types.js';
-import {
-  publicationHasProviderPass,
-  publicationStore,
-  requireReviewRetryAvailable,
-  taskReviewRecovery,
-} from './task-publications.js';
+import { requireReviewRetryAvailable } from './task-publications.js';
 
 /**
  * Plan review run by the submitting maintainer's own agent (owner decision 2026-12-08): Tanduna hands the agent
@@ -110,64 +103,5 @@ export function maintainerReviewResult(
     limitations: parsed.limitations,
     findings: parsed.findings,
     evidence,
-  });
-}
-
-function reviewWindow(app: MultiplayerApp) {
-  const recovery = taskReviewRecovery(
-    (app.adapters as { taskPublicationReviewRecovery?: Parameters<typeof taskReviewRecovery>[0] }).taskPublicationReviewRecovery,
-  );
-  return { at: recovery.clock(), windowMs: recovery.timeoutMs + recovery.graceMs };
-}
-
-async function scopedPublication(app: MultiplayerApp, actorId: string, slug: string, publicationId: string) {
-  const project = await app.getProjectBySlug(slug, actorId);
-  await app.requireCap(actorId, project, 'task.create');
-  const record = publicationStore(app.db).taskPublications.find((item) => item.id === publicationId && item.projectId === project.id);
-  if (!record) throw new DomainError('NOT_FOUND', 'Task publication not found');
-  return { project, record };
-}
-
-export async function getMaintainerReviewBrief(app: MultiplayerApp, actorId: string, slug: string, publicationId: string): Promise<MaintainerReviewBrief> {
-  const { record } = await scopedPublication(app, actorId, slug, publicationId);
-  const { at, windowMs } = reviewWindow(app);
-  requireMaintainerReviewOpen(record, actorId, at, windowMs);
-  await requireIntactPublicationRequest(record);
-  return maintainerReviewBrief(record);
-}
-
-export async function submitMaintainerReview(
-  app: MultiplayerApp,
-  actorId: string,
-  slug: string,
-  publicationId: string,
-  input: SubmitMaintainerReviewInput,
-): Promise<TaskPublication> {
-  const model = parseMaintainerReviewModel(input.model);
-  const { project, record } = await scopedPublication(app, actorId, slug, publicationId);
-  await requireIntactPublicationRequest(record);
-  return withTaskPublicationWrite(app, async () => {
-    await app.requireCap(actorId, project, 'task.create');
-    const { at, windowMs } = reviewWindow(app);
-    requireMaintainerReviewOpen(record, actorId, at, windowMs);
-    const next = structuredClone(record);
-    next.review = maintainerReviewResult(record, actorId, model, input.output, at);
-    next.reviewAttempt = null;
-    next.status = publicationHasProviderPass(next) ? 'REVIEWED' : 'SUBMITTED';
-    const staged = structuredClone(app.db);
-    const stagedStore = publicationStore(staged);
-    const index = stagedStore.taskPublications.findIndex((item) => item.id === record.id);
-    if (index < 0) throw new DomainError('NOT_FOUND', 'Task publication not found');
-    stagedStore.taskPublications[index] = structuredClone(next);
-    let committed = false;
-    const commit = () => {
-      if (committed) return;
-      // Promoted only after a durable write; a failed write leaves the live record, and so poll visibility, unchanged.
-      Object.assign(record, structuredClone(next));
-      committed = true;
-    };
-    await taskPublicationPersistence(app)(staged, commit);
-    commit();
-    return structuredClone(record);
   });
 }

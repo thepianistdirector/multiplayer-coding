@@ -2,7 +2,6 @@ export const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 export const OAUTH_CLAIM_LEASE_MS = 30 * 1000;
 /** Leaves ten seconds for claim release before a stale-lease takeover is possible. */
 export const OAUTH_PROVIDER_EXCHANGE_TIMEOUT_MS = 20 * 1000;
-export const OAUTH_COMPLETION_TTL_MS = 5 * 60 * 1000;
 export const MAGIC_LINK_TTL_MS = 15 * 60 * 1000;
 export const SESSION_TTL_MS = 7 * 24 * 3600 * 1000;
 export const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000;

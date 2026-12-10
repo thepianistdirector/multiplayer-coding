@@ -17,7 +17,6 @@ function runtimeFixture(): AnalyticsRuntimeApp {
 
 function factoriesWithLocalTransport() {
   const fetchAnalytics = vi.fn(async () => ({ ok: true, status: 202 }));
-  const fileApp = runtimeFixture();
   const pgApp = runtimeFixture();
   const factories: AppRuntimeFactories = {
     createAnalyticsAdapter: vi.fn((options: AnalyticsAdapterOptions = {}) =>
@@ -25,11 +24,12 @@ function factoriesWithLocalTransport() {
         options.mode === 'posthog' ? { ...options, fetch: fetchAnalytics } : options,
       ),
     ),
-    createFileBackedApp: vi.fn(async () => fileApp),
     createPgRuntime: vi.fn(async () => pgApp),
   };
-  return { factories, fetchAnalytics, fileApp, pgApp };
+  return { factories, fetchAnalytics, pgApp };
 }
+
+const databaseUrl = 'postgres://postgres:fixture@127.0.0.1:65432/tanduna_analytics_fixture';
 
 const postHogEnv = {
   ANALYTICS_MODE: 'posthog',
@@ -39,22 +39,20 @@ const postHogEnv = {
 };
 
 describe('web runtime analytics composition', () => {
-  it('keeps file-backed analytics disabled by default without inferring provider mode', async () => {
-    const { factories, fetchAnalytics, fileApp } = factoriesWithLocalTransport();
+  it('keeps analytics disabled by default without inferring provider mode', async () => {
+    const { factories, fetchAnalytics, pgApp } = factoriesWithLocalTransport();
 
     const app = await createConfiguredAppRuntime(
       {
-        PERSISTENCE_MODE: 'file',
+        DATABASE_URL: databaseUrl,
         POSTHOG_HOST: 'https://eu.i.posthog.com',
         POSTHOG_PROJECT_TOKEN: 'phc_unused_without_explicit_mode',
       },
       factories,
-      '/workspace/apps/web',
     );
 
-    expect(app).toBe(fileApp);
-    expect(factories.createFileBackedApp).toHaveBeenCalledWith('/workspace/.data/app.json');
-    expect(factories.createPgRuntime).not.toHaveBeenCalled();
+    expect(app).toBe(pgApp);
+    expect(factories.createPgRuntime).toHaveBeenCalledWith(databaseUrl);
     expect(factories.createAnalyticsAdapter).toHaveBeenCalledWith({ mode: 'disabled' });
     await expect(
       app.adapters.analytics?.capture({
@@ -66,17 +64,11 @@ describe('web runtime analytics composition', () => {
     expect(fetchAnalytics).not.toHaveBeenCalled();
   });
 
-  it('attaches explicit PostHog analytics to the file-backed runtime using only a local transport', async () => {
-    const { factories, fetchAnalytics, fileApp } = factoriesWithLocalTransport();
-    const app = await createConfiguredAppRuntime(
-      { ...postHogEnv, PERSISTENCE_MODE: 'file', DATA_DIR: '/tmp/tanduna-analytics-fixture' },
-      factories,
-    );
+  it('attaches explicit PostHog analytics using only a local transport', async () => {
+    const { factories, fetchAnalytics, pgApp } = factoriesWithLocalTransport();
+    const app = await createConfiguredAppRuntime({ ...postHogEnv, DATABASE_URL: databaseUrl }, factories);
 
-    expect(app).toBe(fileApp);
-    expect(factories.createFileBackedApp).toHaveBeenCalledWith(
-      '/tmp/tanduna-analytics-fixture/app.json',
-    );
+    expect(app).toBe(pgApp);
     expect(factories.createAnalyticsAdapter).toHaveBeenCalledWith({
       mode: 'posthog',
       host: 'https://eu.i.posthog.com',
@@ -94,28 +86,14 @@ describe('web runtime analytics composition', () => {
     expect(fetchAnalytics.mock.calls[0]?.[0]).toBe('https://eu.i.posthog.com/i/v0/e/');
   });
 
-  it('attaches the same explicit PostHog configuration to the PostgreSQL runtime', async () => {
-    const { factories, fetchAnalytics, pgApp } = factoriesWithLocalTransport();
-    const databaseUrl = 'postgres://postgres:fixture@127.0.0.1:65432/tanduna_analytics_fixture';
-    const app = await createConfiguredAppRuntime(
-      { ...postHogEnv, PERSISTENCE_MODE: 'postgres', DATABASE_URL: databaseUrl },
-      factories,
-    );
+  it('refuses to start without a database', async () => {
+    const { factories } = factoriesWithLocalTransport();
 
-    expect(app).toBe(pgApp);
-    expect(factories.createPgRuntime).toHaveBeenCalledWith(databaseUrl);
-    expect(factories.createFileBackedApp).not.toHaveBeenCalled();
-    await expect(
-      app.adapters.analytics?.capture({
-        event: 'proposal decided',
-        distinctId: 'usr_fixture',
-        properties: { proposal_id: 'prp_fixture' },
-      }),
-    ).resolves.toEqual({ status: 'accepted', httpStatus: 202 });
-    expect(fetchAnalytics).toHaveBeenCalledOnce();
+    await expect(createConfiguredAppRuntime({}, factories)).rejects.toThrow('DATABASE_URL is required');
+    expect(factories.createPgRuntime).not.toHaveBeenCalled();
   });
 
-  it('rejects incomplete PostHog configuration before constructing either runtime', async () => {
+  it('rejects incomplete PostHog configuration before constructing the runtime', async () => {
     const { factories, fetchAnalytics } = factoriesWithLocalTransport();
 
     await expect(
@@ -126,7 +104,6 @@ describe('web runtime analytics composition', () => {
     ).rejects.toThrow('ANALYTICS_MODE=posthog requires POSTHOG_PROJECT_TOKEN');
 
     expect(factories.createAnalyticsAdapter).not.toHaveBeenCalled();
-    expect(factories.createFileBackedApp).not.toHaveBeenCalled();
     expect(factories.createPgRuntime).not.toHaveBeenCalled();
     expect(fetchAnalytics).not.toHaveBeenCalled();
   });
@@ -142,72 +119,72 @@ describe('web runtime cache', () => {
   });
 
   it('validates current explicit analytics configuration before reusing a cached runtime', async () => {
-    const { factories, fileApp } = factoriesWithLocalTransport();
-    const env: NodeJS.Dict<string> = { ANALYTICS_MODE: 'disabled', PERSISTENCE_MODE: 'file' };
+    const { factories, pgApp } = factoriesWithLocalTransport();
+    const env: NodeJS.Dict<string> = { ANALYTICS_MODE: 'disabled', DATABASE_URL: databaseUrl };
 
-    const cached = getApp(env, factories, '/workspace/apps/web');
-    await expect(cached).resolves.toBe(fileApp);
+    const cached = getApp(env, factories);
+    await expect(cached).resolves.toBe(pgApp);
 
     env.ANALYTICS_MODE = 'posthog';
     env.POSTHOG_HOST = 'https://eu.i.posthog.com';
-    await expect(getApp(env, factories, '/workspace/apps/web')).rejects.toThrow(
+    await expect(getApp(env, factories)).rejects.toThrow(
       'ANALYTICS_MODE=posthog requires POSTHOG_PROJECT_TOKEN',
     );
-    expect(factories.createFileBackedApp).toHaveBeenCalledOnce();
+    expect(factories.createPgRuntime).toHaveBeenCalledOnce();
 
     env.ANALYTICS_MODE = 'disabled';
-    await expect(getApp(env, factories, '/workspace/apps/web')).resolves.toBe(fileApp);
-    expect(factories.createFileBackedApp).toHaveBeenCalledOnce();
+    await expect(getApp(env, factories)).resolves.toBe(pgApp);
+    expect(factories.createPgRuntime).toHaveBeenCalledOnce();
   });
 
   it('does not cache a cold configuration failure and can construct after correction', async () => {
-    const { factories, fileApp } = factoriesWithLocalTransport();
+    const { factories, pgApp } = factoriesWithLocalTransport();
     const env: NodeJS.Dict<string> = {
       ANALYTICS_MODE: 'posthog',
       POSTHOG_HOST: 'https://eu.i.posthog.com',
-      PERSISTENCE_MODE: 'file',
+      DATABASE_URL: databaseUrl,
     };
 
-    await expect(getApp(env, factories, '/workspace/apps/web')).rejects.toThrow(
+    await expect(getApp(env, factories)).rejects.toThrow(
       'ANALYTICS_MODE=posthog requires POSTHOG_PROJECT_TOKEN',
     );
     expect(globalRuntime.__mpApp).toBeUndefined();
-    expect(factories.createFileBackedApp).not.toHaveBeenCalled();
+    expect(factories.createPgRuntime).not.toHaveBeenCalled();
 
     env.ANALYTICS_MODE = 'disabled';
-    await expect(getApp(env, factories, '/workspace/apps/web')).resolves.toBe(fileApp);
-    expect(factories.createFileBackedApp).toHaveBeenCalledOnce();
+    await expect(getApp(env, factories)).resolves.toBe(pgApp);
+    expect(factories.createPgRuntime).toHaveBeenCalledOnce();
   });
 
   it('removes a rejected runtime creation promise so a later call can retry', async () => {
     const { factories } = factoriesWithLocalTransport();
     const recovered = runtimeFixture();
-    vi.mocked(factories.createFileBackedApp)
+    vi.mocked(factories.createPgRuntime)
       .mockRejectedValueOnce(new Error('fixture runtime unavailable'))
       .mockResolvedValueOnce(recovered);
-    const env = { ANALYTICS_MODE: 'disabled', PERSISTENCE_MODE: 'file' };
+    const env = { ANALYTICS_MODE: 'disabled', DATABASE_URL: databaseUrl };
 
-    const failed = getApp(env, factories, '/workspace/apps/web');
+    const failed = getApp(env, factories);
     await expect(failed).rejects.toThrow('fixture runtime unavailable');
     expect(globalRuntime.__mpApp).toBeUndefined();
 
-    const retried = getApp(env, factories, '/workspace/apps/web');
+    const retried = getApp(env, factories);
     expect(retried).not.toBe(failed);
     await expect(retried).resolves.toBe(recovered);
-    expect(factories.createFileBackedApp).toHaveBeenCalledTimes(2);
+    expect(factories.createPgRuntime).toHaveBeenCalledTimes(2);
   });
 
   it('does not let a stale rejection clear a replacement cache promise', async () => {
     const { factories } = factoriesWithLocalTransport();
     let rejectRuntime!: (error: Error) => void;
-    vi.mocked(factories.createFileBackedApp).mockImplementationOnce(
+    vi.mocked(factories.createPgRuntime).mockImplementationOnce(
       () =>
         new Promise((_resolve, reject) => {
           rejectRuntime = reject;
         }),
     );
-    const env = { ANALYTICS_MODE: 'disabled', PERSISTENCE_MODE: 'file' };
-    const stale = getApp(env, factories, '/workspace/apps/web');
+    const env = { ANALYTICS_MODE: 'disabled', DATABASE_URL: databaseUrl };
+    const stale = getApp(env, factories);
     const replacementApp = runtimeFixture();
     const replacement = Promise.resolve(replacementApp);
     globalRuntime.__mpApp = replacement;
@@ -216,6 +193,6 @@ describe('web runtime cache', () => {
     await expect(stale).rejects.toThrow('stale fixture failure');
 
     expect(globalRuntime.__mpApp).toBe(replacement);
-    await expect(getApp(env, factories, '/workspace/apps/web')).resolves.toBe(replacementApp);
+    await expect(getApp(env, factories)).resolves.toBe(replacementApp);
   });
 });

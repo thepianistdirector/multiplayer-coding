@@ -4,7 +4,6 @@ import type { TaskRevisionFields } from '@multiplayer/domain';
 import { createGitHubAdapter, createMockPullRequestGate, type MockPullRequestGate, type PullRequestFactsInput } from '@multiplayer/github';
 import { defaultAdapters } from '../src/app.js';
 import { questIdFromDetailsUrl } from '../src/gauntlet.js';
-import { hydrateDatabase } from '../src/models.js';
 import type { TaskPublicationReviewAdapter } from '../src/task-publication-review.js';
 import { preparePublicationReadFixture } from './helpers/publication-read-fixture.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
@@ -300,19 +299,5 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     await deliver(event(pull(), 'opened'));
     expect(gate.published).toHaveLength(1);
     expect(gate.published[0]!.factsReadAt).toBeGreaterThanOrEqual(finishedAt);
-  });
-});
-
-
-describe('file-backed Records saved before merged quests closed (TD-306)', () => {
-  it('close their open quest on load, and leave a superseded one alone', () => {
-    const task = (id: string, extra: Record<string, unknown> = {}) => ({ id, projectId: 'prj_1', status: 'CLAIMED', claim: { userId: 'member' }, ...extra });
-    const record = (taskId: string) => ({ id: `qrec_${taskId}`, userId: 'member', projectId: 'prj_1', taskId, provider: 'github', providerRepositoryId: '42', pullNumber: 1, htmlUrl: 'u', mergedSha: 's', mergedAt: 2, recordedAt: 3 });
-    const db = hydrateDatabase({
-      tasks: [task('tsk_a'), task('tsk_b', { supersession: { kind: 'closed' } }), task('tsk_c')],
-      questRecords: [record('tsk_a'), record('tsk_b')],
-    } as never);
-    expect(db.tasks.map((row) => [row.id, row.status])).toEqual([['tsk_a', 'DONE'], ['tsk_b', 'CLAIMED'], ['tsk_c', 'CLAIMED']]);
-    expect(db.tasks[0]!.claim).toMatchObject({ userId: 'member' });
   });
 });

@@ -1,7 +1,5 @@
 import { type TaskRevisionFields } from '@multiplayer/domain';
-import { MultiplayerApp } from './app.js';
 import type { AppContract, TrustedSeeding } from './contract.js';
-import { emptyDatabase } from './models.js';
 import { defaultBio } from './default-bio.js';
 
 const PASSWORD = 'password123';
@@ -25,10 +23,7 @@ function fields(over: Partial<TaskRevisionFields> = {}): TaskRevisionFields {
   };
 }
 
-export async function seedApp(): Promise<MultiplayerApp>;
-export async function seedApp<T extends AppContract & TrustedSeeding>(app: T): Promise<T>;
-export async function seedApp(app?: AppContract & TrustedSeeding): Promise<AppContract> {
-  const target = app ?? new MultiplayerApp(emptyDatabase());
+export async function seedApp<T extends AppContract & TrustedSeeding>(target: T): Promise<T> {
   const users = [
     { id: 'usr_alice', username: 'alice', email: 'alice@local.test', displayName: 'Alice Builder', isPlatformAdmin: false, isJamHost: false },
     { id: 'usr_bob', username: 'bob', email: 'bob@local.test', displayName: 'Bob Maintainer', isPlatformAdmin: false, isJamHost: false },

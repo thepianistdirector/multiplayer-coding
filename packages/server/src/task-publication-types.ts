@@ -55,12 +55,6 @@ export interface TaskPublicationReviewRecovery {
   now?: () => number;
 }
 
-export interface TaskPublicationStore {
-  taskPublicationDrafts: TaskPublicationDraft[];
-  taskPublications: TaskPublication[];
-  taskPublicationEntries: TaskPublicationEntry[];
-}
-
 export interface SubmitTaskPublicationInput {
   proposalId: string;
   /** The exact option this task set implements, required even for a binary poll. */

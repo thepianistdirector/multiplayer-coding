@@ -13,7 +13,7 @@ export { PROJECT_CATEGORY_MAX, parseUpdateProjectCategoryInput } from './project
 export type { UpdateProjectCategoryInput } from './project-category.js';
 export type { TaskPageRequest, ProjectTaskPage, TaskPageFilters, TaskViewCounts } from './task-list-page.js';
 export { PUBLIC_QUEST_LIMIT, type PublicQuest } from './public-quests.js';
-export { MultiplayerApp, defaultAdapters, hashPassword, isFileBackedApp, verifyPassword } from './app.js';
+export { defaultAdapters, hashPassword, verifyPassword } from './app.js';
 export type { AppAdapters } from './app.js';
 export { createPollAnalysisAdapter } from './poll-analysis.js';
 export type {
@@ -93,9 +93,8 @@ export type {
 export { PgApp } from './pg/app.js';
 export { createPgRuntime } from './pg/runtime.js';
 export { seedApp, DEMO_PASSWORD } from './seed.js';
-export { emptyDatabase, hydrateDatabase, TASK_EFFORT_LEVELS } from './models.js';
+export { TASK_EFFORT_LEVELS } from './models.js';
 export type {
-  AppDatabase,
   Notification,
   NotificationCategory,
   Organization,
@@ -108,7 +107,6 @@ export type {
   TaskReleaseReceipt,
   User,
 } from './models.js';
-export { persistDatabase, loadDatabase, createFileBackedApp, migrateLegacyPasswordHashes } from './persist.js';
 
 export * from './task-publication-types.js';
 export { isCalendarDay, type WaveDates } from './wave-dates.js';
@@ -118,19 +116,19 @@ export type { MaintainerAgentReviewEvidence, MaintainerReviewBrief, SubmitMainta
 export { createDisabledGitHubConnectionAdapter, createLiveGitHubConnectionAdapter, githubConnectionAdapterFromEnv } from './source-control.js';
 export { pullRequestGateFromEnv, type ConfiguredPullRequestGate, type GauntletMode } from './gauntlet-mode.js';
 export type { GitHubConnectionAdapter, GitHubConnectionCompletion, GitHubConnectionPurpose, LiveGitHubConnectionOptions } from './source-control.js';
-export type { SourceControlIdentityRecord, GitHubConnectionStateRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
+export type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection } from './models.js';
 export type { CreateProjectFields } from './project-create.js';
 
 export type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeader, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 
-export { TASK_SUPERSESSION_LIMITS, parseCloseQuestInput, parseSupersedeLegacyTaskInput, type CloseQuestInput, type SupersedeLegacyTaskInput, type TaskClosure, type TaskReplacement, type TaskSupersession } from './task-supersession.js';
+export { parseCloseQuestInput, parseSupersedeLegacyTaskInput, type CloseQuestInput, type SupersedeLegacyTaskInput, type TaskClosure, type TaskReplacement, type TaskSupersession } from './task-supersession.js';
 
 export { parseTaskPublicationCorrectionInput } from './task-publication-corrections.js';
 export type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionResult, TaskPublicationCorrectionSource, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';
 
 export * from './task-planning-requirements.js';
 export { createGitHubTaskPlanningEvidenceAdapter, createPublicGitHubTaskPlanningEvidenceAdapter, taskPlanningEvidenceAdapterFromEnv } from './task-planning-source-observer.js';
-export type { ProjectMedia, ProjectMediaRecord, StagedProjectMedia, ProjectMediaSelection, CreateStagedProjectMediaInput, UpdateProjectMediaInput } from './project-media.js';
+export type { ProjectMedia, StagedProjectMedia, ProjectMediaSelection, CreateStagedProjectMediaInput, UpdateProjectMediaInput } from './project-media.js';
 export { PROJECT_MEDIA_LIMITS } from './project-media.js';
 
 export type { PublishedPlanReadDisplay, FrozenTaskReference } from './task-publication-plans.js';
