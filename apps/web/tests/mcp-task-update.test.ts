@@ -53,14 +53,13 @@ function transport(
 }
 async function fixture() {
   const app = await createTestApp();
-  for (const id of ['owner', 'member'])
-    await app.createSeedUser({
-      id,
-      email: `${id}@planning.test`,
-      username: `planning_${id}`,
-      displayName: id,
-      password: 'password123',
-    });
+  await app.createSeedUser({
+    id: 'owner',
+    email: 'owner@planning.test',
+    username: 'planning_owner',
+    displayName: 'owner',
+    password: 'password123',
+  });
   const project = await app.createSeedProject('owner', {
     name: 'Planning transport',
     slug: 'planning-transport',
@@ -69,7 +68,6 @@ async function fixture() {
     visibility: 'PUBLIC',
     kind: 'OPEN_SOURCE',
   });
-  await app.joinCommunity('member', project.id);
   const task = await app.createTask('owner', project.id, structuredClone(fields));
   return { app, task, scope: { projectSlug: project.slug, taskId: task.id } };
 }

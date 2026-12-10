@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AppContract, User } from '@multiplayer/server';
-import { createTestApp } from '../../../packages/server/tests/helpers/test-app';
 import { docsFullMarkdown, MCP_ARGUMENT_NAMES } from '../lib/docs-reference';
 import { createTandunaMcpHandlers } from '../lib/mcp-handler';
 import { MCP_DEPRECATED_ARGUMENTS, TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
@@ -32,6 +31,10 @@ describe('MCP argument names', () => {
       expect(current.filter((key) => retired.has(key)), tool.name).toEqual([]);
       expect(required.filter((key) => properties[key]?.deprecated), tool.name).toEqual([]);
     }
+    expect(schemaOf('tanduna.projects.create').required).toContain('repositoryCandidateId');
+    // The documented names are arguments some tool takes.
+    const taken = new Set(TANDUNA_MCP_TOOLS.flatMap((tool) => Object.keys((tool.inputSchema as unknown as Schema).properties)));
+    expect(MCP_ARGUMENT_NAMES.map((entry) => entry.name).filter((name) => !taken.has(name))).toEqual([]);
   });
 
   it('lets a schema-validating client send exactly one spelling: the canonical name or the old one', () => {
@@ -62,20 +65,11 @@ describe('MCP argument names', () => {
     }
   });
 
-  it('accepts the old name, the new name, but never both at once', async () => {
-    const app = await createTestApp();
-    await app.createSeedUser({ id: 'owner', email: 'owner@names.test', username: 'names_owner', displayName: 'Owner', password: 'password123' });
-    const project = await app.createSeedProject('owner', { name: 'Argument names', slug: 'argument-names', tagline: 'Fixture', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE' });
-    const task = await app.createTask('owner', project.id, {
-      title: 'Name the arguments', goal: 'One name per concept', body: 'Fixture', acceptanceCriteria: ['Done'], repositoryId: null, baseSha: null,
-      allowedPaths: ['docs/**'], prohibitedPaths: [], requiredCommands: [], networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: null,
-    });
-    const call = transport(app);
-    const scope = { projectSlug: project.slug, taskId: task.id };
-
+  it('refuses the old name and the new one together', async () => {
+    const call = transport({} as AppContract);
     for (const [tool, aliases] of Object.entries(MCP_DEPRECATED_ARGUMENTS)) {
       for (const [old, canonical] of Object.entries(aliases)) {
-        const both = await call(tool, { ...scope, [old]: null, [canonical]: null });
+        const both = await call(tool, { [old]: null, [canonical]: null });
         expect(both.isError, tool).toBe(true);
         expect(both.content[0]!.text, tool).toContain(`Send ${canonical} only; ${old} is its deprecated name`);
       }
