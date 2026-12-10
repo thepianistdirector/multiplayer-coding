@@ -47,6 +47,22 @@ describe('co-maintainers', () => {
     expect(await roleOf('usr_bob')).toBe('OWNER');
   });
 
+  it('promotes an existing member while the project is paused, without a builder notice', async () => {
+    await testQuery("UPDATE projects SET status = 'PAUSED' WHERE id = $1", [projectId]);
+
+    await app.setCoMaintainer('usr_bob', 'neon-colony', 'observer', true);
+    expect(await roleOf('usr_observer')).toBe('MAINTAINER');
+    expect((await app.inbox('usr_observer')).map((notice) => notice.title)).not.toContain('Builder access granted');
+  });
+
+  it('refuses a database call with no signed-in person, even on an archived project', async () => {
+    await testQuery("UPDATE projects SET status = 'ARCHIVED', archived_at = 1 WHERE id = $1", [projectId]);
+
+    await expect(
+      testQuery('SELECT set_project_co_maintainer($1, $2, NULL, true, 1)', [projectId, 'usr_private-member']),
+    ).rejects.toThrow('co-maintainer change denied');
+  });
+
   it('leaves an admin as an admin', async () => {
     await app.setCoMaintainer('usr_bob', 'neon-colony', 'reviewer', true);
     await testQuery("UPDATE project_members SET role = 'ADMIN' WHERE project_id = $1 AND user_id = $2", [projectId, 'usr_reviewer']);
