@@ -10,6 +10,7 @@ const app = vi.hoisted(() => ({
   getProjectRepositoryConnection: vi.fn(),
   createTask: vi.fn(),
   publishQuest: vi.fn(),
+  setQuestGauntletSettings: vi.fn(),
 }));
 vi.mock('../lib/actor', () => ({ requireActor: async () => ({ id: 'usr_maintainer' }) }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => app, saveApp: async () => {} }));
@@ -49,6 +50,18 @@ describe('creating a quest', () => {
     expect(board.clearPublicReadCache).toHaveBeenCalled();
   });
 
+  it('saves the size picked in the form before the quest goes on the board', async () => {
+    const data = form('publish');
+    data.set('sizeClass', 'S');
+    await expect(createQuestAction({ status: 'idle' }, data)).rejects.toThrow('notice=published');
+    expect(app.setQuestGauntletSettings).toHaveBeenCalledWith('usr_maintainer', 'atlas', 'tsk_new', {
+      sizeClass: 'S',
+      maxChangedLines: null,
+      budgetReason: null,
+    });
+    expect(app.setQuestGauntletSettings.mock.invocationCallOrder[0]).toBeLessThan(app.publishQuest.mock.invocationCallOrder[0]!);
+  });
+
   it('keeps it a draft when saved as a draft', async () => {
     await expect(createQuestAction({ status: 'idle' }, form('draft'))).rejects.toThrow('/p/atlas/tasks/tsk_new');
     expect(app.publishQuest).not.toHaveBeenCalled();
@@ -68,5 +81,8 @@ describe('creating a quest', () => {
     expect(html).toMatch(/<button[^>]*value="draft" name="intent">Save draft<\/button>/);
     expect(html.indexOf('Publish quest')).toBeLessThan(html.indexOf('Save draft'));
     expect(html).not.toMatch(/poll|plan review/i);
+    // Three sizes, M picked unless the maintainer says otherwise.
+    expect(html.match(/name="sizeClass"/g)).toHaveLength(3);
+    expect(html).toMatch(/<input[^>]*name="sizeClass"[^>]*checked=""[^>]*value="M"|<input[^>]*name="sizeClass"[^>]*value="M"[^>]*checked=""/);
   });
 });
