@@ -207,6 +207,8 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
       const pull = await client.getPullRequest(repository.installationId, owner, name, number);
       // Sequential on purpose: one installation's rate limit, and a stable order for replay.
       const { files, truncated } = await client.listPullRequestFiles(repository.installationId, owner, name, number);
+      // Before the runs: a suite counted here with no run is held, and a run it gets later is in the list below.
+      const suites = await client.listCheckSuites(repository.installationId, owner, name, pull.head.sha);
       const runs = await client.listCheckRuns(repository.installationId, owner, name, pull.head.sha);
       // Every run of this App's check on the commit: the default listing keeps only the newest per name, so
       // another pull request's run on a shared commit could hide this pull request's own.
@@ -216,7 +218,6 @@ export function createGitHubPullRequestGate(client: GitHubAppClient, ownAppId: n
         filter: 'all',
       });
       const combined = await client.getCombinedStatus(repository.installationId, owner, name, pull.head.sha);
-      const suites = await client.listCheckSuites(repository.installationId, owner, name, pull.head.sha);
       const own = latestOwnRun(ownRuns, ownCheckName, ownAppId, gateCheckExternalId(repository.providerRepositoryId, pull.number));
       return {
         providerRepositoryId: repository.providerRepositoryId,

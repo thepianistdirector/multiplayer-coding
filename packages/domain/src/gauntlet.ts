@@ -220,7 +220,7 @@ export interface GauntletCheck {
   summary: string;
   /** Offending paths or check names, or the size justification's first lines, capped for display. */
   details: string[];
-  /** Absent when the check passed or was skipped, and on verdicts stored before reasons existed. */
+  /** Set when someone has something to do about it. Absent on verdicts stored before reasons existed. */
   reason?: GauntletReason;
 }
 
@@ -371,6 +371,8 @@ export function evaluateGauntlet(input: GauntletInput): GauntletVerdict {
 
 /** Maps a provider check-run or commit-status result to the Gauntlet's CI states. */
 export function providerCheckState(status: string | null | undefined, conclusion: string | null | undefined): ProviderCheckState {
+  // GitHub's status for a job held by a deployment protection rule: someone has to approve it.
+  if (status === 'waiting') return 'action_required';
   if (status && status !== 'completed') return 'pending';
   switch (conclusion) {
     case 'success':
