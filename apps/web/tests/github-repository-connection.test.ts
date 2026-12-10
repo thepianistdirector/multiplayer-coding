@@ -78,7 +78,7 @@ describe('ordinary GitHub repository picker', () => {
       'could not be confirmed',
     );
   });
-  it('distinguishes finished authorization from a saved repository and states personal ownership', () => {
+  it('distinguishes finished authorization from a saved repository and states which repositories qualify', () => {
     const html = renderToStaticMarkup(
       createElement(GitHubRepositoryConnection, {
         projectSlug: 'project',
@@ -90,7 +90,7 @@ describe('ordinary GitHub repository picker', () => {
     );
     expect(html).toContain('No repository connected.');
     expect(html).toContain('Choose a repository.');
-    expect(html).toContain('owned by your GitHub account');
+    expect(html).toContain('you own or administer');
     expect(html).not.toContain('Repository connection saved and confirmed.');
   });
   it('keeps unknown observed license distinct and configured availability truthful', () => {

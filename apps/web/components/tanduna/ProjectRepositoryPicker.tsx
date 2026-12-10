@@ -405,7 +405,7 @@ export function ProjectRepositoryPicker({
           disabled={disabled || busy}
         >
           <legend className="td-label !mb-0" id={listId}>
-            Repositories you own
+            Repositories you own or administer
             {identityLogin ? <span className="font-normal text-[var(--text-muted)]"> · GitHub account {identityLogin}</span> : null}
           </legend>
           <ul className="td-options">
@@ -482,8 +482,8 @@ export function ProjectRepositoryPicker({
             {candidates.length > 0
               ? 'Choices last a short while after GitHub answers. Reload choices to list them again.'
               : identityLogin
-                ? `GitHub account ${identityLogin} is linked, but the GitHub App lists no repository you own. Grant it access to one, then reload choices.`
-                : 'Authorize GitHub to list the repositories you own personally.'}
+                ? `GitHub account ${identityLogin} is linked, but the GitHub App lists no repository you own or administer. Grant it access to one, then reload choices.`
+                : 'Authorize GitHub to list the repositories you own or administer.'}
           </p>
           {fieldError ? (
             <p id={errorId} className="td-error">
