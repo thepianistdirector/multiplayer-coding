@@ -87,6 +87,7 @@ describe('MCP quest tools', () => {
     const read = await newcomer('tanduna.quests.get', { projectSlug: 'parser', questId });
     expect(read.structuredContent.quest).toMatchObject({ id: questId, fields: { title: fields.title } });
     expect(read.structuredContent.brief).toContain(fields.goal);
+    expect(read.structuredContent.briefFilename).toMatch(/\.md$/);
     expect(read.structuredContent.gauntlet).toMatchObject({ budget: 600, pulls: [] });
   });
 
@@ -107,6 +108,27 @@ describe('MCP quest tools', () => {
     const revision = (await owner('tanduna.quests.get', scope)).structuredContent.quest.revision;
     const closed = await owner('tanduna.quests.update', { ...scope, expectedRevision: revision, close: { reason: 'Already built' } });
     expect(closed.structuredContent.quest.status).toBe('CANCELLED');
+  });
+
+  it('says how to get the brief when it cannot be read once the claim is saved', async () => {
+    const app = {
+      getScopedTask: vi.fn(async () => ({ task: { id: 'tsk_1' } })),
+      getSourceControlIdentity: vi.fn(async () => ({ login: 'octo' })),
+      claimTask: vi.fn(async () => ({ id: 'tsk_1', status: 'CLAIMED' })),
+      getTaskWorkBrief: vi.fn(async () => { throw new Error('read failed'); }),
+    } as unknown as AppContract;
+
+    const claimed = await as(app, 'owner')('tanduna.quests.claim', { projectSlug: 'parser', questId: 'tsk_1' });
+
+    expect(claimed.isError).toBe(false);
+    expect(claimed.structuredContent).toMatchObject({ quest: { status: 'CLAIMED' }, brief: null, briefNextStep: expect.stringContaining('tanduna.quests.get') });
+  });
+
+  it.each(['', ' ', '-1', '1.5', 'next'])('refuses a cursor that no listing returned: %j', async (cursor) => {
+    const searchPublicQuests = vi.fn();
+    const result = await as({ searchPublicQuests } as unknown as AppContract, 'owner')('tanduna.quests.list', { cursor });
+    expect(result.isError).toBe(true);
+    expect(searchPublicQuests).not.toHaveBeenCalled();
   });
 
   it('marks a quest done from the pull request that merged it', async () => {
