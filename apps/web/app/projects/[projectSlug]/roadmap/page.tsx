@@ -1,9 +1,6 @@
 import Link from 'next/link';
 import { ProjectProgress } from '../../../../components/tanduna/ProjectProgress';
-import { ProjectProgressBaseline } from '../../../../components/tanduna/ProjectProgressBaseline';
 import { projectProgressDisplay } from '../../../../lib/project-progress';
-import { progressBaselineDisplay } from '../../../../lib/project-progress-baseline';
-import { confirmOriginalPlan } from './actions';
 import { SiteFrame } from '../../../../components/tanduna/Frame';
 import { PublishedTaskPlanPage } from '../../../../components/tanduna/PublishedTaskPlanPage';
 import { HumanRoadmap, type HumanRoadmapPlan } from '../../../../components/tanduna/HumanRoadmap';
@@ -55,10 +52,9 @@ export default async function PublishedRoadmapPage({
   const showPlans =
     Boolean(raw) || query.plans === '1' || Object.keys(query).some((key) => key.startsWith('taskCursor.'));
   const pageSize = showPlans ? TASK_PAGE_SIZE : QUEST_LIST_SIZE;
-  const [result, projectProgress, capabilities, roadmap] = await Promise.all([
+  const [result, projectProgress, roadmap] = await Promise.all([
     loadOrNotFound(() => app.listPublishedTaskPlanHeaders(projectSlug, viewerId, raw ? { cursor: raw } : {})),
     loadOrNotFound(() => app.getProjectProgress(projectSlug, viewerId)),
-    actor ? app.capabilitiesFor(actor.id, project) : Promise.resolve(null),
     loadOrNotFound(() => app.getProjectRoadmap(projectSlug, viewerId)),
   ]);
   const listed = await Promise.all(
@@ -101,7 +97,7 @@ export default async function PublishedRoadmapPage({
   const base = `/projects/${projectSlug}/roadmap`;
   // Only an accepted later page differs: the plan list below explains it. On the first page,
   // including a reset one, Next waves carries the only empty notice.
-  const emptyWaves = headerCursor ? 'No waves on this page.' : 'No quest plan has been published yet.';
+  const emptyWaves = headerCursor ? 'No waves on this page.' : 'No waves yet.';
   const plansHref = `${base}?${new URLSearchParams([...(headerCursor ? [['cursor', headerCursor]] : []), ['plans', '1']]).toString()}`;
   return (
     <SiteFrame viewer={actor ? { displayName: actor.displayName, username: actor.username } : null}>
@@ -133,15 +129,6 @@ export default async function PublishedRoadmapPage({
         <h2 id="published-plans-title" className="text-lg font-medium">Published quest plans</h2>
         <p>Each plan keeps its own waves and quest order, frozen when it was published.</p>
         <ProjectProgress summary={projectProgressDisplay(projectProgress)} />
-        <ProjectProgressBaseline
-          key={`${project.id}:${viewerId ?? 'anonymous'}`}
-          projectSlug={project.slug}
-          taskCount={projectProgress.progress.total}
-          waveCount={projectProgress.waves.total}
-          baseline={projectProgress.originalBaseline ? progressBaselineDisplay(projectProgress.originalBaseline) : null}
-          canConfirm={capabilities?.has('project.configure') ?? false}
-          action={confirmOriginalPlan.bind(null, project.slug)}
-        />
         {result.reset ? (
           <p role="status" className="td-notice">
             That page no longer matches this roadmap. Showing the latest published plans.

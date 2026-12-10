@@ -41,24 +41,31 @@ export const publishedProgressPredicate = `p.status = 'PUBLISHED' AND p.publishe
   AND p.review->>'snapshotHash' = p.request->>'snapshotHash'
   AND p.request->'snapshot'->>'projectId' = p.project_id`;
 
-/** Expand each selected frozen plan once inside PostgreSQL; transfer no task bodies.
- * The canonical entry prevents historical snapshots from contributing a task twice.
- * DISTINCT ON also bounds malformed duplicate historical items to one current identity.
+/** Every quest in the published scope: the ones in each selected plan, plus the ones published in one
+ * step, which have no plan. `$2` picks plans; when it is set, only their quests count.
+ * `project` is the test the caller's `$1` needs. Plans are expanded inside PostgreSQL, so no task body
+ * is transferred, and DISTINCT ON keeps a task repeated across historical snapshots from counting twice.
  */
-const currentTasks = `selected_publications AS MATERIALIZED (
+const currentTasks = (project: '=$1' | '=ANY($1::text[])') => `selected_publications AS MATERIALIZED (
   SELECT p.id,p.project_id,p.request FROM task_publications p
-  WHERE p.project_id=$1 AND ${publishedProgressPredicate} AND ($2::text[] IS NULL OR p.id=ANY($2))
+  WHERE p.project_id${project} AND ${publishedProgressPredicate} AND ($2::text[] IS NULL OR p.id=ANY($2))
 ), frozen AS MATERIALIZED (
   SELECT p.id AS publication_id,p.project_id,d.item->>'taskId' AS task_id,d.ordinality,
     CASE WHEN p.request->'snapshot'->>'schemaVersion' IN ('2','3') THEN d.item->>'waveId' END AS wave_id
   FROM selected_publications p
   CROSS JOIN LATERAL jsonb_array_elements(p.request->'snapshot'->'tasks') WITH ORDINALITY d(item,ordinality)
-), current_tasks AS (
+), planned_tasks AS (
   SELECT DISTINCT ON(t.id) t.id,f.project_id,f.publication_id,f.wave_id,t.status,t.supersession
   FROM frozen f JOIN task_publication_entries e ON e.task_id=f.task_id AND e.project_id=f.project_id
     AND e.publication_id=f.publication_id AND e.state='PUBLISHED'
   JOIN tasks t ON t.id=e.task_id AND t.project_id=e.project_id
   ORDER BY t.id,f.ordinality
+), current_tasks AS (
+  SELECT * FROM planned_tasks
+  UNION ALL
+  SELECT t.id,e.project_id,NULL,NULL,t.status,t.supersession
+  FROM task_publication_entries e JOIN tasks t ON t.id=e.task_id AND t.project_id=e.project_id
+  WHERE $2::text[] IS NULL AND e.project_id${project} AND e.publication_id IS NULL AND e.state='PUBLISHED'
 )`;
 const counts = `count(*) FILTER(WHERE status<>'CANCELLED' AND (supersession IS NULL OR supersession='null'::jsonb)) AS total,
  count(*) FILTER(WHERE status='DONE' AND (supersession IS NULL OR supersession='null'::jsonb)) AS done,
@@ -83,7 +90,7 @@ export async function loadPublicationProgress(
   const result = new Map<string, PublicationProgress>();
   if (!ids.length) return result;
   const rows = await tx.query(
-    `WITH ${currentTasks} SELECT publication_id,wave_id,${counts}
+    `WITH ${currentTasks('=$1')} SELECT publication_id,wave_id,${counts}
     FROM current_tasks GROUP BY publication_id,wave_id`,
     [projectId, ids],
   );
@@ -108,7 +115,7 @@ export function getProjectProgress(
   return withProgressSnapshot(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, slug, viewerId);
     const rows = await tx.query(
-      `WITH ${currentTasks}, groups AS (
+      `WITH ${currentTasks('=$1')}, groups AS (
       SELECT publication_id,wave_id,${counts} FROM current_tasks GROUP BY publication_id,wave_id
     ) SELECT COALESCE(sum(total),0) AS total,COALESCE(sum(done),0) AS done,
       COALESCE(sum(active),0) AS active,COALESCE(sum(blocked),0) AS blocked,COALESCE(sum(cancelled),0) AS cancelled,
@@ -147,7 +154,7 @@ export async function listPublicProjectCards(ctx: PgContext, projectIds: string[
     if (!projects.length) return [];
     const ids = projects.map((project) => project.id);
     const grouped = await tx.query(
-      `WITH ${currentTasks.replace('p.project_id=$1', 'p.project_id=ANY($1::text[])')}, groups AS (
+      `WITH ${currentTasks('=ANY($1::text[])')}, groups AS (
       SELECT project_id,publication_id,wave_id,${counts} FROM current_tasks GROUP BY project_id,publication_id,wave_id
     ) SELECT project_id,COALESCE(sum(total),0) AS total,COALESCE(sum(done),0) AS done,
       COALESCE(sum(active),0) AS active,COALESCE(sum(blocked),0) AS blocked,COALESCE(sum(cancelled),0) AS cancelled,

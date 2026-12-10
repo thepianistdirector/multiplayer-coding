@@ -191,7 +191,7 @@ export function ProjectProgress({
         <p className={styles.empty}>
           {progress.cancelled > 0
             ? `No quests in the current published scope. Excluded: ${plural(progress.cancelled, 'cancelled or replaced quest')}.`
-            : 'No published scope yet. Progress appears once a quest plan is published.'}
+            : 'No published quests yet. Progress appears once a quest is published.'}
         </p>
       ) : (
         <>
