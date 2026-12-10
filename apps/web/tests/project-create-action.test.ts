@@ -32,7 +32,7 @@ describe('repository-first project create action', () => {
   it('opens the new project, or its images page when the image details need another look', () => {
     const created = { status: 'created' as const, projectSlug: 'garden', message: null };
     expect(createdProjectHref({ ...created, imageDetailsApplied: true })).toBe('/projects/garden');
-    expect(createdProjectHref({ ...created, imageDetailsApplied: false })).toBe('/p/garden/images?creationRecovered=1');
+    expect(createdProjectHref({ ...created, imageDetailsApplied: false })).toBe('/projects/garden/settings/images?creationRecovered=1');
   });
 
   it('creates without images and delegates candidate verification to the atomic core', async () => {

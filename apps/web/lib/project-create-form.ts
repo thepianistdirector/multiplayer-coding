@@ -201,7 +201,7 @@ export type ProjectFormState =
  */
 export function createdProjectHref(state: Extract<ProjectFormState, { status: 'created' }>): string {
   const slug = encodeURIComponent(state.projectSlug);
-  return state.imageDetailsApplied ? `/projects/${slug}` : `/p/${slug}/images?creationRecovered=1`;
+  return state.imageDetailsApplied ? `/projects/${slug}` : `/projects/${slug}/settings/images?creationRecovered=1`;
 }
 
 /** The sessionStorage key of one actor's new-project draft. */

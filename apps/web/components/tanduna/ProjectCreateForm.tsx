@@ -624,7 +624,7 @@ export function ProjectCreateForm({
             <Field
               field="slug"
               label="Address"
-              hint={`/p/${values.slug.trim() || '…'} · follows the name until you edit it.`}
+              hint={`/projects/${values.slug.trim() || '…'} · follows the name until you edit it.`}
               value={values.slug}
               onChange={setSlug}
               error={errorFor('slug')}

@@ -67,7 +67,7 @@ export function ProjectStoryForm({
   /** The project's saved images, offered for placement in the story text. Placement never uploads or removes one. */
   images?: ProjectMedia[];
 }) {
-  const imagesHref = `/p/${slug}/images`;
+  const imagesHref = `/projects/${slug}/settings/images`;
   const guarded = useMemo(
     () => guardFormAction(action, (_error, data) => projectStoryUncertain(data)),
     [action],

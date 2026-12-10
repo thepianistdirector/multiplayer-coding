@@ -52,6 +52,9 @@ const nextConfig: NextConfig = {
         destination: '/projects/:projectSlug/quests/:path*',
         permanent: false,
       })),
+      // Members and the settings forms moved under /projects too.
+      { source: '/p/:projectSlug/members', destination: '/projects/:projectSlug/members', permanent: false },
+      { source: '/p/:projectSlug/:page(details|story|images)', destination: '/projects/:projectSlug/settings/:page', permanent: false },
       // The guides are part of the docs.
       { source: '/guide', destination: '/docs', permanent: false },
       { source: '/guide/:section', destination: '/docs/:section', permanent: false },

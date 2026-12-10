@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation';
-import { Bar, ContentTitle } from '../../../../components/tanduna/LocationBar';
-import { ProjectCategoryForm } from '../../../../components/tanduna/ProjectCategoryForm';
-import { ProjectDetailsForm } from '../../../../components/tanduna/ProjectDetailsForm';
-import { requireActor } from '../../../../lib/actor';
-import { getApp } from '../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../lib/not-found';
-import { detailsExpectedField } from '../../../../lib/project-details-form';
+import { Bar, ContentTitle } from '../../../../../../components/tanduna/LocationBar';
+import { ProjectCategoryForm } from '../../../../../../components/tanduna/ProjectCategoryForm';
+import { ProjectDetailsForm } from '../../../../../../components/tanduna/ProjectDetailsForm';
+import { requireActor } from '../../../../../../lib/actor';
+import { getApp } from '../../../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../../../lib/not-found';
+import { detailsExpectedField } from '../../../../../../lib/project-details-form';
 import { saveProjectCategoryAction, saveProjectDetailsAction } from './actions';
 import type { Metadata } from 'next';
 

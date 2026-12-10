@@ -75,7 +75,7 @@ test('controlled drafts retain text entered before hydration and after the next 
       next: (p) => p.locator('textarea[name=body]').fill('Another field'),
     },
     {
-      path: '/p/neon-colony/story',
+      path: '/projects/neon-colony/settings/story',
       fields: [['textarea[name=descriptionMarkdown]', 'Early project story']],
       next: (p) => p.getByRole('button', { name: 'Add section', exact: true }).click(),
     },

@@ -55,7 +55,7 @@ describe('page titles', () => {
   });
 
   it('titles the work pages by section and project', async () => {
-    const layout = await import('../app/p/[projectSlug]/layout');
+    const layout = await import('../app/projects/[projectSlug]/work-layout');
     expect(await layout.generateMetadata(params({ projectSlug: 'demo' }))).toEqual({
       title: { default: 'Demo · Tanduna', template: '%s · Demo · Tanduna' },
     });
@@ -63,7 +63,7 @@ describe('page titles', () => {
       title: { default: 'Tanduna', template: '%s · Tanduna' },
     });
     expect((await import('../app/projects/[projectSlug]/quests/(work)/page')).metadata.title).toBe('Quests');
-    expect((await import('../app/p/[projectSlug]/members/page')).metadata.title).toBe('Members');
+    expect((await import('../app/projects/[projectSlug]/members/page')).metadata.title).toBe('Members');
   });
 
   it('names the signed-in pages and the project list', async () => {

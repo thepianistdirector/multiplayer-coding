@@ -1,8 +1,8 @@
-import { ProjectImagesPresentation } from '../../../../components/tanduna/ProjectImagesPresentation';
-import { requireActor } from '../../../../lib/actor';
-import { getApp } from '../../../../lib/app-instance';
-import { loadOrNotFound } from '../../../../lib/not-found';
-import { projectDraftKey } from '../../../../lib/project-create-form';
+import { ProjectImagesPresentation } from '../../../../../../components/tanduna/ProjectImagesPresentation';
+import { requireActor } from '../../../../../../lib/actor';
+import { getApp } from '../../../../../../lib/app-instance';
+import { loadOrNotFound } from '../../../../../../lib/not-found';
+import { projectDraftKey } from '../../../../../../lib/project-create-form';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Project images' };

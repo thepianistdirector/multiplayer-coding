@@ -13,7 +13,7 @@ describe('saved gallery invalidation', () => {
     expect(result.status).toBe(status);
     if (status === 200) {
       expect(mocks.revalidate).toHaveBeenCalledWith('/');
-      expect(mocks.revalidate).toHaveBeenCalledWith('/p/example/story');
+      expect(mocks.revalidate).toHaveBeenCalledWith('/projects/example/settings/story');
       expect(mocks.revalidate).toHaveBeenCalledWith('/projects/example');
     } else expect(mocks.revalidate).not.toHaveBeenCalled();
   });
