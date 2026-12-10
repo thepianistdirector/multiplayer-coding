@@ -9,6 +9,7 @@ import { TASK_EFFORT_LEVELS } from '@multiplayer/server';
 import type { ReactNode } from 'react';
 import { capabilitiesForProjectRole, CLAIM_LASTS_MS, type ProjectRole } from '@multiplayer/domain';
 import { Avatar } from '../../../../../components/tanduna/Avatar';
+import { CopyForAgentButton } from '../../../../../components/tanduna/CopyForAgentButton';
 import { Empty } from '../../../../../components/tanduna/Empty';
 import { Icon } from '../../../../../components/tanduna/Icon';
 import { Bar, ContentTitle, Group } from '../../../../../components/tanduna/LocationBar';
@@ -204,6 +205,7 @@ export default async function TaskPage({
             <Link href={publicHref} className="td-btn td-btn-ghost td-btn-sm">
               {unpublished ? 'Preview page' : 'Public page'}
             </Link>
+            {task.supersession || task.status === 'DONE' ? null : <CopyForAgentButton briefHref={briefHref} className="td-btn td-btn-primary td-btn-sm" />}
             <a href={briefHref} className="td-btn td-btn-sm" title="Download the saved brief (Markdown)">
               <Icon name="list" size={14} />
               Download brief

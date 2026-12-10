@@ -1,5 +1,6 @@
 'use client';
 
+import { CopyForAgentButton } from './CopyForAgentButton';
 import Link from 'next/link';
 import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
 import { taskWorkStatus } from '../../lib/task-work-status';
@@ -85,6 +86,8 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const showRoadmap = hasPublishedProviderReview(publication);
   // BACKLOG is the saved planning state; the task vocabulary has no draft value.
   const inBacklog = task.status === 'BACKLOG';
+  // Nothing to hand to an agent once a quest is done, closed or replaced.
+  const finished = Boolean(task.supersession) || task.status === 'DONE';
   const unpublished = publication?.state === 'DRAFT' || publication?.state === 'SUBMITTED';
 
   return (
@@ -127,7 +130,8 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           <p className={styles.emptyLine}>No objective saved.</p>
         )}
         <div className={styles.actions}>
-          <a href={briefHref} className="td-btn td-btn-primary td-btn-lg">
+          {finished ? null : <CopyForAgentButton briefHref={briefHref} className="td-btn td-btn-primary td-btn-lg" />}
+          <a href={briefHref} className={finished ? 'td-btn td-btn-primary td-btn-lg' : 'td-btn td-btn-ghost td-btn-lg'}>
             Download Markdown brief
           </a>
           {showRoadmap ? (
@@ -219,7 +223,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
               </ol>
             ) : (
               <ol className={styles.steps}>
-                <li>Download the brief and hand it to your coding agent.</li>
+                <li>Copy the brief into your coding agent, or download it.</li>
                 <li>Work in the named repository from the saved base commit.</li>
                 <li>
                   Open the pull request from branch <code className={styles.mono}>quest/{task.id}</code>. The Gauntlet checks it before a maintainer does.

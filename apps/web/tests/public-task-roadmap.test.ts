@@ -39,7 +39,8 @@ function one(html:string,href:string,text:string):Anchor{
 /** The download and back actions keep their exact targets and classes whatever the roadmap gate decides. */
 function expectExistingActions(html:string,task:SavedTask){
   const download=one(html,`/p/project/tasks/${task.id}/brief`,'Download Markdown brief');
-  expect(download.markup).toContain('class="td-btn td-btn-primary td-btn-lg"');
+  // Copy for my agent leads on an open quest; the download leads once there is nothing to hand over.
+  expect(download.markup).toContain(task.supersession||task.status==='DONE'?'class="td-btn td-btn-primary td-btn-lg"':SECONDARY);
   const back=one(html,PROJECT_HREF,'Back to project');
   expect(back.markup).toContain(SECONDARY);
   return {download,back};
