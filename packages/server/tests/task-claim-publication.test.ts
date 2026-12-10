@@ -83,11 +83,14 @@ describe('ordinary task claim publication state', () => {
     await app.openVote('owner', poll.id);
     await app.decideProposal('owner', poll.id, true, 'yes');
     const available = async () => (await app.listProjectTaskPage('claim-publication', 'member', { available: true })).tasks.map((task) => task.id);
+    const everywhere = async () => (await app.searchPublicQuests({ q: '', available: true, limit: 25, offset: 0 })).quests.map((quest) => quest.task.id);
     expect(await available()).toEqual([first.id]);
+    expect(await everywhere()).toEqual([first.id]);
     await expect(app.claimTask('member', second.id)).rejects.toMatchObject({ code: 'INVALID_STATE', message: expect.stringContaining(first.id) });
     expect((await app.getScopedTask('claim-publication', second.id, 'owner')).task.claim).toBeNull();
     await ownerTestPool()!.query("UPDATE tasks SET status = 'DONE' WHERE id = $1", [first.id]);
     expect(await available()).toEqual([second.id]);
+    expect(await everywhere()).toEqual([second.id]);
     expect((await app.claimTask('member', second.id)).status).toBe('CLAIMED');
   });
 

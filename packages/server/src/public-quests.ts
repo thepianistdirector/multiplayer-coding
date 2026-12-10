@@ -14,3 +14,18 @@ export interface PublicQuest {
  * filters in memory; the cap keeps one read bounded as projects grow.
  */
 export const PUBLIC_QUEST_LIMIT = 500;
+
+export interface PublicQuestQuery {
+  /** Matched against the title, the goal and the project name; '' matches every quest. */
+  q: string;
+  /** Only quests a contributor can claim now. */
+  available: boolean;
+  limit: number;
+  offset: number;
+}
+
+export interface PublicQuestPage {
+  /** Every match, not only this page. */
+  total: number;
+  quests: PublicQuest[];
+}

@@ -1,6 +1,5 @@
 import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, GAUNTLET_SIZE_CLASSES, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import type { AppContract, InboxQuery, ProjectMedia, ProjectMediaSelection } from '@multiplayer/server';
-import { filterQuests } from './quest-board';
 import { parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
 
 type JsonObject = Record<string, unknown>;
@@ -350,7 +349,7 @@ const tools: RegisteredTool[] = [
       name: 'tanduna.quests.list',
       title: 'Find quests',
       description: 'Without projectSlug: open quests across every public project, unclaimed first; filter with query and available. With projectSlug: that project’s quests, with view (open by default, closed or all) and status as well. Pass nextCursor (or page.nextCursor) back as cursor with the same filters for the next page.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), query: { type: 'string', maxLength: 200 }, available: { type: 'boolean', description: 'true keeps only quests nobody holds.' }, limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 }, cursor: stringSchema('Cursor from the previous page.', 16000), view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES } }),
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), query: { type: 'string', maxLength: 200 }, available: { type: 'boolean', description: 'true keeps only quests you can claim now: nobody holds them and their prerequisites are finished.' }, limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 }, cursor: stringSchema('Cursor from the previous page.', 16000), view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES } }),
       annotations: readAnnotations,
     },
     mutates: false,
@@ -362,13 +361,14 @@ const tools: RegisteredTool[] = [
       const query = input.query === undefined || input.query === '' ? '' : nonNulText(input.query, 'query', 200);
       if (input.projectSlug === undefined) {
         if (input.view !== undefined || input.status !== undefined) throw new ToolInputError('view and status need a projectSlug');
-        const offset = input.cursor === undefined ? 0 : Number(input.cursor);
-        if (!Number.isSafeInteger(offset) || offset < 0) throw new ToolInputError('cursor must be the nextCursor of the previous page');
-        const found = filterQuests(await app.listPublicQuests(), { q: query.trim(), category: '', unclaimed: input.available === true, size: '', all: false });
+        const cursor = input.cursor ?? '0';
+        if (typeof cursor !== 'string' || !/^\d{1,9}$/.test(cursor)) throw new ToolInputError('cursor must be the nextCursor of the previous page');
+        const offset = Number(cursor);
+        const { total, quests } = await app.searchPublicQuests({ q: query.trim(), available: input.available === true, limit, offset });
         return {
-          total: found.length,
-          quests: found.slice(offset, offset + limit).map(({ project, task, sizeClass }) => ({ id: task.id, projectSlug: project.slug, projectName: project.name, title: task.title, goal: task.goal, status: task.status, size: sizeClass, claimedBy: task.claim?.displayName ?? null })),
-          nextCursor: offset + limit < found.length ? String(offset + limit) : null,
+          total,
+          quests: quests.map(({ project, task, sizeClass }) => ({ id: task.id, projectSlug: project.slug, projectName: project.name, title: task.title, goal: task.goal, status: task.status, size: sizeClass, claimedBy: task.claim?.displayName ?? null })),
+          nextCursor: offset + limit < total ? String(offset + limit) : null,
         };
       }
       const { tasks, ...page } = await app.listProjectTaskPage(nonNulText(input.projectSlug, 'projectSlug', 200), actorId, {
@@ -398,7 +398,7 @@ const tools: RegisteredTool[] = [
       const slug = text(input.projectSlug, 'projectSlug', 200);
       const { task } = await app.getScopedTask(slug, text(input.questId, 'questId', 300), actorId);
       const [brief, gauntlet] = await Promise.all([app.getTaskWorkBrief(slug, task.id, actorId), app.getQuestGauntlet(slug, task.id, actorId)]);
-      return { quest: task, brief: brief.markdown, gauntlet };
+      return { quest: task, brief: brief.markdown, briefFilename: brief.filename, ...(brief.planning ? { planning: brief.planning } : {}), gauntlet };
     },
   },
   {
@@ -619,7 +619,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.quests.update',
       title: 'Change a quest',
-      description: 'Maintainers change one thing about a quest per call; send exactly one of: fields (replaces every saved field of a quest nobody has claimed or started; pass expectedRevision to refuse a stale edit), publish true (puts a draft on the quest board), gauntlet (size and line budget, or null for the default; going over the budget warns the reviewer, never bounces), done (marks the quest done with the number of the merged pull request that passed the Gauntlet), or close with expectedRevision (takes an open quest off the board; it never counts as done). Obtain the person’s agreement first.',
+      description: 'Maintainers change one thing about a quest per call; send exactly one of: fields (the complete saved fields of a quest nobody has claimed or started; a draft may change any of them, a published quest only its title, goal, body and acceptanceCriteria, so send the rest unchanged; pass expectedRevision to refuse a stale edit), publish true (puts a draft on the quest board), gauntlet (size and line budget, or null for the default; going over the budget warns the reviewer, never bounces), done (marks the quest done with the number of the merged pull request that passed the Gauntlet), or close with expectedRevision (takes an open quest off the board; it never counts as done). Obtain the person’s agreement first.',
       inputSchema: objectSchema(
         {
           ...questScope,
@@ -700,11 +700,11 @@ const tools: RegisteredTool[] = [
       const quest = await app.claimTask(actorId, task.id, note);
       // The claim is saved by now: a brief that cannot be read is left out, never an error.
       const brief = await app.getTaskWorkBrief(slug, quest.id, actorId).then((found) => found.markdown, () => null);
+      const claimed = { quest, brief, ...(brief === null ? { briefNextStep: 'Your claim is saved. Read the brief with tanduna.quests.get and the same projectSlug and questId.' } : {}) };
       return identity
-        ? { quest, brief, githubAccount: { login: identity.login } }
+        ? { ...claimed, githubAccount: { login: identity.login } }
         : {
-            quest,
-            brief,
+            ...claimed,
             githubAccount: null,
             nextStep:
               'Link your GitHub account in Profile settings (/app/settings/profile on this Tanduna site) before opening the pull request. The Gauntlet bounces a pull request whose author is not the GitHub account linked by the claim holder.',

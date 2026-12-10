@@ -37,6 +37,28 @@ describe('bounded task pagination', () => {
     }
   });
 
+  it('searches every open public quest, past the cap of the single board read', async () => {
+    const anonymous = async (input: TaskPageRequest) => (await traverse({ ...input, pageSize: 100 }, null)).flatMap((page) => page.tasks);
+    const search = (query: { q?: string; available?: boolean; offset?: number } = {}) =>
+      fixture.app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0, ...query });
+    const open = await anonymous({ view: 'open' });
+    expect(open.length).toBeGreaterThan(PUBLIC_QUEST_LIMIT);
+
+    // Paging reaches every quest exactly once, the unclaimed ones first.
+    const seen = [];
+    for (let offset = 0; offset < open.length; offset += 100) seen.push(...(await search({ offset })).quests);
+    expect(seen.map((quest) => quest.task.id).sort()).toEqual(open.map((task) => task.id).sort());
+    const claimed = seen.map((quest) => Number(quest.task.claim !== null));
+    expect(claimed).toEqual([...claimed].sort());
+    expect((await search()).total).toBe(open.length);
+
+    // The filter applies before the bound: a quest the capped read never reaches is still found.
+    const unreached = open.at(-1)!;
+    expect((await search({ q: unreached.title.toUpperCase() })).quests.map((quest) => quest.task.id)).toEqual([unreached.id]);
+    // "Available" means what it means on a project's own list.
+    expect((await search({ available: true })).total).toBe((await anonymous({ view: 'open', available: true })).length);
+  });
+
   it('visits all 1,000 tasks exactly once in stable order and returns exact Previous pages', async () => {
     const pages = await traverse({ view: 'all' });
     const ids = pages.flatMap((page) => page.tasks.map((task) => task.id));

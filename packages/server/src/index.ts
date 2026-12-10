@@ -12,7 +12,7 @@ export type { ProjectIdentitySnapshot, UpdateProjectIdentityInput } from './proj
 export { PROJECT_CATEGORY_MAX, parseUpdateProjectCategoryInput } from './project-category.js';
 export type { UpdateProjectCategoryInput } from './project-category.js';
 export type { TaskPageRequest, ProjectTaskPage, TaskPageFilters, TaskViewCounts } from './task-list-page.js';
-export { PUBLIC_QUEST_LIMIT, type PublicQuest } from './public-quests.js';
+export { PUBLIC_QUEST_LIMIT, type PublicQuest, type PublicQuestPage, type PublicQuestQuery } from './public-quests.js';
 export { defaultAdapters, hashPassword, verifyPassword } from './app.js';
 export type { AppAdapters } from './app.js';
 export { createPollAnalysisAdapter } from './poll-analysis.js';
