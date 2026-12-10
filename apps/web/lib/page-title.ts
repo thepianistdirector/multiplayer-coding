@@ -15,3 +15,14 @@ export async function publicMetadata(read: (app: AppContract) => Promise<Metadat
     return {};
   }
 }
+
+/**
+ * The title of a project section whose page sits beside its layout, where the layout's title
+ * template does not reach.
+ */
+export async function projectSectionMetadata(section: string, projectSlug: string): Promise<Metadata> {
+  const { title } = await publicMetadata(async (app) => ({
+    title: pageTitle(section, (await app.getPublicProject(projectSlug, null)).name),
+  }));
+  return { title: title ?? pageTitle(section) };
+}
