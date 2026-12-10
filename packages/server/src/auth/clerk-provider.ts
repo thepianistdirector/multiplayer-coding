@@ -1,7 +1,17 @@
 import { createHash } from 'node:crypto';
 import { DomainError } from '@multiplayer/domain';
 import { isTransportSafeEmail, normalizeEmail } from './constants.js';
-import { supabaseAppUserId, type SupabaseVerifiedIdentity } from './supabase-provider.js';
+
+/** Who Clerk says is signing in. */
+export interface ClerkIdentity {
+  subject: string;
+  email: string;
+  displayName: string;
+  source: 'email' | 'github';
+  verifiedAt: number;
+  /** The Clerk session behind a browser sign-in; its end (webhook) revokes the app session. Absent for a bearer actor. */
+  externalSessionId?: string;
+}
 
 // Clerk user and session ids are case-sensitive base62 after a fixed prefix.
 const CLERK_USER_ID = /^user_[A-Za-z0-9]{1,64}$/;
@@ -17,16 +27,8 @@ export function isClerkSessionId(value: unknown): value is string {
   return typeof value === 'string' && CLERK_SESSION_ID.test(value);
 }
 
-/** The app user id an identity signs into, whichever provider verified it. */
-export function identityAppUserId(identity: SupabaseVerifiedIdentity): string {
-  return identity.provider === 'clerk'
-    ? clerkAppUserId(identity.subject)
-    : supabaseAppUserId(identity.subject);
-}
-
 /** An app session minted from Clerk must name the Clerk session behind it, so Clerk can end it. */
-export function requireExternalSession(identity: SupabaseVerifiedIdentity): void {
-  if (identity.provider !== 'clerk') return;
+export function requireExternalSession(identity: ClerkIdentity): void {
   if (!identity.externalSessionId || identity.externalSessionId.length > 200) {
     throw new DomainError('UNAUTHORIZED', 'The Clerk session is missing');
   }
@@ -98,7 +100,7 @@ export function clerkVerifiedIdentity(
   raw: unknown,
   externalSessionId?: string,
   at = Date.now(),
-): SupabaseVerifiedIdentity {
+): ClerkIdentity {
   const user = (raw != null && typeof raw === 'object' ? raw : {}) as RawClerkUser;
   const subject = typeof user.id === 'string' ? user.id : '';
   clerkAppUserId(subject);
@@ -136,7 +138,6 @@ export function clerkVerifiedIdentity(
     (item) => typeof item?.provider === 'string' && item.provider.includes('github'),
   );
   return {
-    provider: 'clerk',
     subject,
     email,
     displayName: displayName.slice(0, 120),

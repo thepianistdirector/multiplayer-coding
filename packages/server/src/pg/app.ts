@@ -228,16 +228,15 @@ export class PgApp implements AppContract, TrustedSeeding {
   sessionUser(token: string | null) {
     return sessions.sessionUser(this.ctx(), token);
   }
-  resolveSupabaseActor(identity: import('../auth/supabase-provider.js').SupabaseVerifiedIdentity) {
-    return auth.resolveSupabaseActor(this.ctx(), identity);
+  resolveClerkActor(identity: import('../auth/clerk-provider.js').ClerkIdentity) {
+    return auth.resolveClerkActor(this.ctx(), identity);
   }
-  completeSupabaseSignIn(input: {
-    identity: import('../auth/supabase-provider.js').SupabaseVerifiedIdentity;
+  completeClerkSignIn(input: {
+    identity: import('../auth/clerk-provider.js').ClerkIdentity;
     ip?: string | null;
     userAgent?: string | null;
-    passwordRecovery?: true;
   }) {
-    return auth.completeSupabaseSignIn(this.ctx(), input);
+    return auth.completeClerkSignIn(this.ctx(), input);
   }
   beginGitHubOAuth(input: { redirectTo?: string | null; reauthSessionToken?: string | null }) {
     return auth.beginGitHubOAuth(this.ctx(), input);

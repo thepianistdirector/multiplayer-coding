@@ -53,8 +53,6 @@ export {
   hashToken,
   randomToken,
   sanitizeRedirect,
-  createSupabaseAuthClient,
-  supabaseAppUserId,
   clerkAppUserId,
   clerkVerifiedIdentity,
   isClerkSessionId,
@@ -71,11 +69,7 @@ export type {
   GitHubOAuthIdentity,
   GitHubOAuthProvider,
   OutgoingEmail,
-  SupabaseAuthClient,
-  SupabaseAuthClientOptions,
-  SupabaseAuthSession,
-  SupabaseSignUpResult,
-  SupabaseVerifiedIdentity,
+  ClerkIdentity,
 } from './auth/index.js';
 export type {
   ChannelSummary,

@@ -52,8 +52,7 @@ import {
   normalizeGitHubOAuthIdentity,
   type GitHubOAuthIdentity,
 } from './providers.js';
-import { type SupabaseVerifiedIdentity } from './supabase-provider.js';
-import { externalRevocationTarget, identityAppUserId, pendingUsernameSuffix, requireExternalSession } from './clerk-provider.js';
+import { clerkAppUserId, externalRevocationTarget, pendingUsernameSuffix, requireExternalSession, type ClerkIdentity } from './clerk-provider.js';
 import { defaultBio } from '../default-bio.js';
 
 let unknownUserPasswordHash: string | undefined;
@@ -474,8 +473,7 @@ export async function sessionUser(app: MultiplayerApp, token: string | null): Pr
   return row ? publicUser(row) : null;
 }
 
-function assertExternalSessionLive(app: MultiplayerApp, identity: SupabaseVerifiedIdentity): void {
-  if (identity.provider !== 'clerk') return;
+function assertExternalSessionLive(app: MultiplayerApp, identity: ClerkIdentity): void {
   const ended = app.db.externalSessionEnds.some(
     (end) =>
       end.provider === 'clerk' &&
@@ -485,40 +483,26 @@ function assertExternalSessionLive(app: MultiplayerApp, identity: SupabaseVerifi
   if (ended) throw new DomainError('UNAUTHORIZED', 'The Clerk session has ended');
 }
 
-export async function completeSupabaseSignIn(
+export async function completeClerkSignIn(
   app: MultiplayerApp,
   input: {
-    identity: SupabaseVerifiedIdentity;
+    identity: ClerkIdentity;
     ip?: string | null;
     userAgent?: string | null;
-    /** Trusted caller only: provider password update and identity verification succeeded. */
-    passwordRecovery?: true;
   },
 ): Promise<AuthSessionResult> {
   requireExternalSession(input.identity);
   // Before anything is created (an ended Clerk user must not reserve an account or its email), and
   // again after the last await, right before the synchronous issuance.
   assertExternalSessionLive(app, input.identity);
-  const wasPresent = app.db.users.some((item) => item.id === identityAppUserId(input.identity));
-  const user = await resolveSupabaseActor(app, input.identity);
+  const wasPresent = app.db.users.some((item) => item.id === clerkAppUserId(input.identity.subject));
+  const user = await resolveClerkActor(app, input.identity);
   assertExternalSessionLive(app, input.identity);
   const issued = issueSession(app, user.id, {
     ip: input.ip ?? null,
     userAgent: input.userAgent ?? null,
   });
-  if (input.identity.provider === 'clerk') {
-    issued.session.externalSession = { provider: 'clerk', id: input.identity.externalSessionId! };
-  }
-  if (input.passwordRecovery === true) {
-    // No await between creating the replacement and retiring every previous family.
-    // Invalid identities fail before this point and leave existing sessions intact.
-    const revokedAt = now();
-    for (const session of app.db.sessions) {
-      if (session.userId === user.id && session.id !== issued.session.id) {
-        revokeSessionFamily(app, session, revokedAt);
-      }
-    }
-  }
+  issued.session.externalSession = { provider: 'clerk', id: input.identity.externalSessionId! };
   return {
     token: issued.token,
     refreshToken: issued.refreshToken,
@@ -528,19 +512,16 @@ export async function completeSupabaseSignIn(
   };
 }
 
-export async function resolveSupabaseActor(
+export async function resolveClerkActor(
   app: MultiplayerApp,
-  identity: SupabaseVerifiedIdentity,
+  identity: ClerkIdentity,
 ): Promise<User> {
-  const userId = identityAppUserId(identity);
+  const userId = clerkAppUserId(identity.subject);
   const email = normalizeEmail(identity.email);
   if (!isTransportSafeEmail(email) || !Number.isFinite(identity.verifiedAt)) {
     throw new DomainError('UNAUTHORIZED', 'Email confirmation is required');
   }
-  if (
-    identity.provider === 'clerk' &&
-    app.db.externalSessionEnds.some((end) => end.provider === 'clerk' && end.kind === 'user' && end.externalId === identity.subject)
-  ) {
+  if (app.db.externalSessionEnds.some((end) => end.provider === 'clerk' && end.kind === 'user' && end.externalId === identity.subject)) {
     throw new DomainError('UNAUTHORIZED', 'The Clerk user has ended');
   }
 

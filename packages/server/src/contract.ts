@@ -36,7 +36,7 @@ import type {
 } from '@multiplayer/domain';
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import type { TaskWorkBrief } from './task-work-brief.js';
-import type { SupabaseVerifiedIdentity } from './auth/supabase-provider.js';
+import type { ClerkIdentity } from './auth/clerk-provider.js';
 import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, AppDatabase, Notification, Message, Organization, JoinRequest, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
 import type {
   AuthSessionResult,
@@ -205,13 +205,12 @@ export interface AppContract {
   getProjectBySlug(slug: string, userId: string | null): Promise<Project>;
   signIn(email: string, password: string): Promise<{ token: string; refreshToken: string; user: User }>;
   sessionUser(token: string | null): Promise<User | null>;
-  resolveSupabaseActor(identity: SupabaseVerifiedIdentity): Promise<User>;
-  completeSupabaseSignIn(input: {
-    identity: SupabaseVerifiedIdentity;
+  /** The account behind a verified Clerk identity, created on first sight. */
+  resolveClerkActor(identity: ClerkIdentity): Promise<User>;
+  completeClerkSignIn(input: {
+    identity: ClerkIdentity;
     ip?: string | null;
     userAgent?: string | null;
-    /** Trusted caller only: provider password update and identity verification succeeded. */
-    passwordRecovery?: true;
   }): Promise<AuthSessionResult>;
   beginGitHubOAuth(input: {
     redirectTo?: string | null;
