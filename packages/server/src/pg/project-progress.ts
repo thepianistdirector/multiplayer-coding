@@ -151,7 +151,7 @@ const latestActivity = `SELECT DISTINCT ON (t.project_id) t.project_id, t.title,
   CROSS JOIN LATERAL (VALUES
     ('added', t.created_at),
     ('claimed', (t.claim->>'claimedAt')::bigint),
-    ('review', (SELECT max(g.updated_at) FROM gauntlet_pulls g WHERE g.task_id=t.id AND g.pull_state='open')),
+    ('review', (SELECT max(g.updated_at) FROM gauntlet_pulls g WHERE g.task_id=t.id AND g.pull_state='open' AND NOT g.draft)),
     ('merged', (SELECT max(g.updated_at) FROM gauntlet_pulls g WHERE g.task_id=t.id AND g.pull_state='merged')),
     ('merged', (t.completion->>'markedAt')::bigint)
   ) AS event(kind, at)

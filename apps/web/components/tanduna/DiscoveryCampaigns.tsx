@@ -174,36 +174,30 @@ const OTHER_COVER_SIZES =
 /**
  * One project's cover: the saved image when the maintainers chose one, else the
  * reference image when the slug has one, else the decorative scene. The saved
- * image falls back to that same art if it cannot be served. `note` adds the
- * scene's corner label; the reference image carries its own caption. `priority`
- * loads the picture eagerly for the first card. `sizes` is the rendered
- * width of this frame per breakpoint, for the reference image's candidates.
+ * image falls back to that same art if it cannot be served. `priority` loads
+ * the picture eagerly for the first card. `sizes` is the rendered width of
+ * this frame per breakpoint, for the reference image's candidates.
  */
 function ProjectCover({
   project,
   media = null,
   priority = false,
-  note = false,
   sizes,
 }: {
   project: Pick<Project, 'slug' | 'name' | 'category' | 'tagline'>;
   /** The first saved image, when the page supplied one for this project. */
   media?: ProjectMedia | null;
   priority?: boolean;
-  note?: boolean;
   sizes: string;
 }) {
   const cover = generatedCover(project.slug);
   const art = cover ? (
     <GeneratedCover cover={cover} priority={priority} sizes={sizes} />
   ) : (
-    <>
-      <ProjectScene {...projectArt(project)} />
-      {note ? <span className={styles.coverNote}>Concept illustration</span> : null}
-    </>
+    <ProjectScene {...projectArt(project)} />
   );
   // Keyed by media id so a cover that failed earlier is tried again when it comes back after another one.
-  if (media) return <DiscoveryProjectCover key={media.id} media={media} priority={priority} showCaption={note} fallback={art} />;
+  if (media) return <DiscoveryProjectCover key={media.id} media={media} priority={priority} fallback={art} />;
   return art;
 }
 
@@ -259,7 +253,7 @@ function CardProgress({ summary, size }: { summary: ProgressSummary; size: 'sm' 
 }
 
 const ACTIVITY_LABELS: Record<ProjectActivity['kind'], string> = {
-  added: 'New quest',
+  added: 'Quest added',
   claimed: 'Claimed',
   review: 'In review',
   merged: 'Merged',
