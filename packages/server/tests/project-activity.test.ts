@@ -74,5 +74,9 @@ describe('recent activity on a public project card', () => {
 
     await testQuery("UPDATE gauntlet_pulls SET draft = false WHERE id = 'gpr_activity'");
     expect(await activity()).toEqual({ kind: 'review', questTitle: fields.title, at: START + HOUR });
+
+    // Re-running the checks days later touches the row, but nothing new went to review.
+    await testQuery("UPDATE gauntlet_pulls SET updated_at = $1 WHERE id = 'gpr_activity'", [START + 72 * HOUR]);
+    expect(await activity()).toEqual({ kind: 'review', questTitle: fields.title, at: START + HOUR });
   });
 });
