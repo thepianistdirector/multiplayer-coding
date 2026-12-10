@@ -2,8 +2,8 @@
 -- password to be entered again, which an account signed in through Clerk does not have, so no one using the
 -- web could change a role.
 --
--- Only MEMBER <-> MAINTAINER moves here: the owner, admins and other roles are never overwritten by a removal,
--- and an admin stays an admin when added.
+-- Adding gives the maintainer role (an admin stays an admin). Removing takes only the maintainer role and
+-- leaves a member. The owner's row is never touched.
 CREATE FUNCTION public.set_project_co_maintainer(
   p_project_id text, p_user_id text, p_actor_id text, p_maintainer boolean, p_now bigint
 ) RETURNS boolean

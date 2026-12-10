@@ -13,15 +13,16 @@ describe('co-maintainers', () => {
     (await app.listProjectMembers('neon-colony', 'usr_bob')).members.find((member) => member.userId === userId)?.role;
 
   it('lets the owner add a maintainer by username, and take the role back', async () => {
-    expect(await roleOf('usr_reviewer')).toBeUndefined();
+    const newcomer = 'usr_private-member';
+    expect(await roleOf(newcomer)).toBeUndefined();
 
-    await app.setCoMaintainer('usr_bob', 'neon-colony', ' @Reviewer ', true);
-    expect(await roleOf('usr_reviewer')).toBe('MAINTAINER');
-    const project = await app.getProjectBySlug('neon-colony', 'usr_reviewer');
-    expect((await app.capabilitiesFor('usr_reviewer', project)).has('task.create')).toBe(true);
+    await app.setCoMaintainer('usr_bob', 'neon-colony', ' @AsterMember ', true);
+    expect(await roleOf(newcomer)).toBe('MAINTAINER');
+    const project = await app.getProjectBySlug('neon-colony', newcomer);
+    expect((await app.capabilitiesFor(newcomer, project)).has('task.create')).toBe(true);
 
-    await app.setCoMaintainer('usr_bob', 'neon-colony', 'reviewer', false);
-    expect(await roleOf('usr_reviewer')).toBe('MEMBER');
+    await app.setCoMaintainer('usr_bob', 'neon-colony', 'astermember', false);
+    expect(await roleOf(newcomer)).toBe('MEMBER');
   });
 
   it('refuses everyone but the owner, a maintainer included', async () => {
