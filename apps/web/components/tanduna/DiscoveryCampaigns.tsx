@@ -19,9 +19,9 @@ import styles from './DiscoveryCampaigns.module.css';
  * Covers. A project whose maintainers saved images shows the first of them, with their own alt text and
  * caption, marked as a concept reference only when they marked it so (see DiscoveryProjectCover). Without
  * one, the prepared projects show their labelled concept art (an exact slug map in GeneratedCover). Every
- * other project shows its initials: nothing drawn that could pass for a screenshot.
+ * other project's card shows its initials: nothing drawn that could pass for a screenshot.
  */
-export function ProjectInitials({ name }: { name: string }) {
+function ProjectInitials({ name }: { name: string }) {
   return (
     <span className={styles.initials} data-cover="initials" aria-hidden="true">
       {initials(name)}

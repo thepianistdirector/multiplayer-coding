@@ -8,7 +8,6 @@ import type {
   TaskSummary,
 } from '@multiplayer/server';
 import { Avatar } from './Avatar';
-import { ProjectInitials } from './DiscoveryCampaigns';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
 import { InlineMarkdown, PlainMarkdown, markdownBodyText } from './PlainMarkdown';
@@ -69,7 +68,7 @@ const HERO_COVER_SIZES =
  * alt text and caption, and the rest follow the story as a plain gallery. They
  * are shown as what they are: uploaded images, a concept reference where marked,
  * never a generated cover or a screenshot. Without saved images the page keeps
- * the prepared reference image or the project's initials.
+ * only the prepared reference image, if there is one.
  * The story text may also place any of the saved images in its body with an
  * image marker; the same scoped list is handed to the Markdown renderer for
  * that, and an image placed in the body still appears in the gallery as saved.
@@ -128,7 +127,7 @@ export function CampaignProject({
   // understood before the first screen ends. The full story follows below.
   const storyExcerpt = firstStoryParagraph(project.descriptionMarkdown, project.tagline);
   // A saved gallery's first image is the cover. Otherwise the prepared projects show their labelled
-  // concept art and every other project shows its initials.
+  // concept art. A project with neither has no cover: its name and actions come first.
   const uploadedCover = images[0] ?? null;
   const moreImages = images.length > 1;
   const cover = uploadedCover ? null : generatedCover(project.slug);
@@ -156,36 +155,38 @@ export function CampaignProject({
           {joinHint ? <p className={styles.joinHint}>{joinHint}</p> : null}
         </div>
 
-        <div className={styles.heroArt}>
-          {uploadedCover ? (
-            <a
-              href={mediaPreviewUrl(uploadedCover.id)}
-              target="_blank"
-              rel="noreferrer"
-              className={styles.heroCover}
-              style={{ display: 'block' }}
-              aria-label={`Open the cover image at full size in a new tab: ${uploadedCover.altText}`}
-            >
-              <img
-                src={mediaPreviewUrl(uploadedCover.id)}
-                alt={uploadedCover.altText}
-                style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
-                loading="eager"
-                decoding="async"
-              />
-            </a>
-          ) : (
-            <div className={styles.heroCover}>
-              {cover ? <GeneratedCover cover={cover} priority sizes={HERO_COVER_SIZES} /> : <ProjectInitials name={project.name} />}
-            </div>
-          )}
-          {uploadedCover && (uploadedCover.isReference || uploadedCover.caption.trim()) ? (
-            <p className={styles.heroCaption}>
-              {uploadedCover.isReference ? <Tag tone="muted" dot={false}>Reference</Tag> : null}
-              {uploadedCover.caption.trim() ? <span>{uploadedCover.caption}</span> : null}
-            </p>
-          ) : null}
-        </div>
+        {uploadedCover || cover ? (
+          <div className={styles.heroArt}>
+            {uploadedCover ? (
+              <a
+                href={mediaPreviewUrl(uploadedCover.id)}
+                target="_blank"
+                rel="noreferrer"
+                className={styles.heroCover}
+                style={{ display: 'block' }}
+                aria-label={`Open the cover image at full size in a new tab: ${uploadedCover.altText}`}
+              >
+                <img
+                  src={mediaPreviewUrl(uploadedCover.id)}
+                  alt={uploadedCover.altText}
+                  style={{ display: 'block', width: '100%', height: '100%', objectFit: 'cover' }}
+                  loading="eager"
+                  decoding="async"
+                />
+              </a>
+            ) : (
+              <div className={styles.heroCover}>
+                {cover ? <GeneratedCover cover={cover} priority sizes={HERO_COVER_SIZES} /> : null}
+              </div>
+            )}
+            {uploadedCover && (uploadedCover.isReference || uploadedCover.caption.trim()) ? (
+              <p className={styles.heroCaption}>
+                {uploadedCover.isReference ? <Tag tone="muted" dot={false}>Reference</Tag> : null}
+                {uploadedCover.caption.trim() ? <span>{uploadedCover.caption}</span> : null}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         <aside className={styles.snapshot} aria-label="Plan progress">
           {publishedProgress ? (
