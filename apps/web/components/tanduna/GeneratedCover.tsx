@@ -7,7 +7,7 @@ import styles from './GeneratedCover.module.css';
  * These are ideas to build from zero: each picture shows what the project wants
  * to make, not software that exists. The map is exact by slug and static; there is
  * no provider, storage or upload path behind it, and no other project gets an
- * image from here. Callers fall back to their existing generated scenes for every
+ * image from here. Callers fall back to the project's initials for every
  * other slug.
  *
  * Serving: every record points at an immutable PNG under `public/`. The picture is

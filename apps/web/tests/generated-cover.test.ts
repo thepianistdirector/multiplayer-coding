@@ -254,6 +254,24 @@ describe('generated cover call sites', () => {
     );
     expect(hero?.attrs.alt).toBe(GENERATED_COVERS['patchwork-studio']!.alt);
     expect(html).toContain(GENERATED_COVER_CAPTION);
+    expect(html).toMatch(/heroCover/);
+  });
+
+  it('Project page: a project with no picture has no cover at all, so its name comes first', () => {
+    const html = renderToStaticMarkup(
+      createElement(CampaignProject, {
+        project: project('summer-jam'),
+        tasks: [],
+        members: [],
+        storySections: null,
+        membershipLabel: null,
+        actions: null,
+        joinHint: null,
+      }),
+    );
+    expect(html).toContain('<h1>summer-jam</h1>');
+    expect(html).not.toMatch(/heroArt|heroCover|data-cover|data-scene/);
+    expect(images(html)).toEqual([]);
   });
 
   it('Landing: the project cards are the ones from Projects, all lazy under the hero', async () => {
