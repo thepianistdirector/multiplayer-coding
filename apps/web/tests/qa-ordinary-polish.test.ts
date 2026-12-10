@@ -47,7 +47,6 @@ function discovery() {
     createElement(DiscoveryCampaigns, {
       publicProjects: [project],
       otherProjects: [],
-      featured: { project },
       kinds: [],
       categories: [],
       filters: { q: '', kind: '', category: '' },
@@ -65,11 +64,10 @@ describe('ordinary QA product polish', () => {
     mocks.inbox.mockResolvedValue([]);
   });
 
-  it('describes supported search fields and opens the featured project', () => {
+  it('describes supported search fields and links to the project', () => {
     const html = discovery();
     expect(html).toContain('placeholder="Name, tagline or slug"');
     expect(html).not.toContain('Search names, stories');
-    expect(html).toContain('Explore the project');
     expect(html).toContain('href="/projects/project-one"');
   });
   it.each([null, viewer])('keeps the public brand on the landing for viewer %s', (who) => {
