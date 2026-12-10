@@ -4,11 +4,11 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 // When the database refuses connections (Neon over quota, 2026-12-09), the landing still explains
 // Tanduna and says live projects are offline, instead of answering 500.
-const mocks = vi.hoisted(() => ({ actor: vi.fn(), searchProjects: vi.fn(), listPublicQuests: vi.fn() }));
+const mocks = vi.hoisted(() => ({ actor: vi.fn(), searchProjects: vi.fn(), getPublicQuestFacets: vi.fn() }));
 vi.mock('next/navigation', () => ({ usePathname: () => '/', useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('next/server', async (importOriginal) => ({ ...(await importOriginal<typeof import('next/server')>()), connection: async () => {} }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
-vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, listPublicQuests: mocks.listPublicQuests }) }));
+vi.mock('../lib/app-instance', () => ({ getApp: async () => ({ searchProjects: mocks.searchProjects, getPublicQuestFacets: mocks.getPublicQuestFacets }) }));
 
 import LandingPage from '../app/page';
 import PageError from '../app/error';
@@ -38,11 +38,11 @@ describe('pages without live data', () => {
     mocks.actor.mockResolvedValue(null);
     mocks.searchProjects.mockResolvedValue([]);
     // With no public projects there is nothing to count, so a failing quest read cannot matter.
-    mocks.listPublicQuests.mockRejectedValue(quotaError);
+    mocks.getPublicQuestFacets.mockRejectedValue(quotaError);
     const html = text(renderToStaticMarkup(await LandingPage()));
     expect(html).toContain('The first roadmaps are on their way');
     expect(html).not.toContain('Projects are offline for a moment');
-    expect(mocks.listPublicQuests).not.toHaveBeenCalled();
+    expect(mocks.getPublicQuestFacets).not.toHaveBeenCalled();
   });
 
   it('shows a retry and the pages that need no live data when a page fails', () => {

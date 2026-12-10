@@ -13,7 +13,7 @@ const fields = (title: string): TaskRevisionFields => ({
   repositoryId: null, baseSha: null, allowedPaths: ['src/**'], prohibitedPaths: [], requiredCommands: ['pnpm test'],
   networkPolicy: 'none', secretScope: [], maxExecutionPermissions: [], expectedArtifactType: 'pull_request',
 });
-const none: QuestBoardFilters = { q: '', category: '', unclaimed: false, size: '', all: false };
+const none: QuestBoardFilters = { q: '', category: '', unclaimed: false, size: '', page: 1 };
 
 describe('quest board size filter', () => {
   let app: TestApp;
@@ -35,7 +35,8 @@ describe('quest board size filter', () => {
   });
 
   it('returns each quest size class from the server query, null when no Gauntlet rules are saved', async () => {
-    const sizes = Object.fromEntries((await app.listPublicQuests()).map((quest) => [quest.task.id, quest.sizeClass]));
+    const { quests } = await app.searchPublicQuests({ q: '', available: false, limit: 48, offset: 0 });
+    const sizes = Object.fromEntries(quests.map((quest) => [quest.task.id, quest.sizeClass]));
     expect(sizes).toEqual({ [ids.small]: 'S', [ids.medium]: 'M', [ids.large]: 'L', [ids.unsized]: null });
   });
 

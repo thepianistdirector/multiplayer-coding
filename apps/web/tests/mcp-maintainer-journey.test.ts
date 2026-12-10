@@ -58,7 +58,7 @@ describe('MCP covers the maintainer journey to published quests', () => {
   it('publishes a saved draft in one call', async () => {
     const { app, task, call } = await fixture();
     expect(await call('tanduna.quests.update', { projectSlug: 'journey', questId: task.id, publish: true })).toMatchObject({ isError: false, structuredContent: { quest: { id: task.id, status: 'READY' } } });
-    const quest = (await app.listPublicQuests()).find((item) => item.task.id === task.id);
+    const quest = (await app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0 })).quests.find((item) => item.task.id === task.id);
     expect(quest?.task.publication?.state).toBe('PUBLISHED');
   });
 
