@@ -9,9 +9,9 @@ const state = vi.hoisted(() => ({ actor: null as null | Record<string, unknown>,
 vi.mock('../lib/actor', () => ({ currentActor: async () => state.actor }));
 vi.mock('../lib/app-instance', () => ({ getApp: async () => state.app }));
 vi.mock('../lib/scoped', () => ({ listActorProjects: async () => [] }));
-vi.mock('next/navigation', () => ({ usePathname: () => '/app/quests', useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/app', useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
 
-const { default: MyQuestsPage } = await import('../app/app/quests/page');
+const { default: Home } = await import('../app/app/page');
 
 function pull(number: number, updatedAt: number, status: GauntletPullView['status'], pullState: GauntletPullView['pullState'] = 'open'): GauntletPullView {
   return {
@@ -47,23 +47,26 @@ describe('my quests rows', () => {
   });
 });
 
-describe('my quests page', () => {
+describe('your quests on the home page', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('points to the board when nothing is held, and lists open and closed quests apart', async () => {
+  it('come first, point to the board when nothing is held, and keep closed ones apart', async () => {
     state.actor = { id: 'usr_a', displayName: 'Ana', username: 'ana', isJamHost: false };
-    state.app = { listClaimedQuests: async () => [], getQuestGauntlet: async () => ({ pulls: [] }) };
-    const empty = renderToStaticMarkup(await MyQuestsPage());
+    state.app = { inbox: async () => [], listClaimedQuests: async () => [], getQuestGauntlet: async () => ({ pulls: [] }) };
+    const empty = renderToStaticMarkup(await Home());
     expect(empty).toContain('You hold no open quest.');
     expect(empty).toContain('href="/quests"');
 
     state.app = {
+      inbox: async () => [],
       listClaimedQuests: async () => [quest('tsk_a', 'CLAIMED'), quest('tsk_d', 'DONE')],
       getQuestGauntlet: async (_slug: string, taskId: string) => ({ pulls: taskId === 'tsk_d' ? [pull(9, 1, 'PASSED', 'merged')] : [] }),
     };
-    const html = renderToStaticMarkup(await MyQuestsPage());
+    const html = renderToStaticMarkup(await Home());
     expect(html).toContain('href="/projects/demo/tasks/tsk_a"');
+    expect(html.indexOf('href="/projects/demo/tasks/tsk_a"')).toBeLessThan(html.indexOf('id="inbox-title"'));
+    expect(html.indexOf('id="inbox-title"')).toBeLessThan(html.indexOf('id="projects-title"'));
     expect(html).toContain('No pull request yet');
     expect(html.indexOf('Done or cancelled')).toBeLessThan(html.indexOf('PR #9'));
     expect(html).toContain('Gauntlet passed');
@@ -71,6 +74,6 @@ describe('my quests page', () => {
 
   it('asks a signed-out visitor to sign in', async () => {
     state.actor = null;
-    expect(renderToStaticMarkup(await MyQuestsPage())).toContain('Sign in to see your quests');
+    expect(renderToStaticMarkup(await Home())).toContain('Sign in to see your quests');
   });
 });

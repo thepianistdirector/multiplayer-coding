@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
 vi.mock('../lib/app-instance', () => ({
-  getApp: async () => ({ inbox: mocks.inbox }),
+  getApp: async () => ({ inbox: mocks.inbox, listClaimedQuests: async () => [] }),
 }));
 vi.mock('../lib/scoped', () => ({
   listActorProjects: mocks.projects,
@@ -122,15 +122,13 @@ describe('ordinary QA product polish', () => {
     expect(html).toContain('Active notice 1');
     expect(html).not.toContain('Active notice 0');
   });
-  it('offers Explore once in the location bar instead of repeating it in every group header', async () => {
+  it('leaves Explore to the top bar once you have a project, with no second bar repeating it', async () => {
     mocks.projects.mockResolvedValue([project]);
     const html = renderToStaticMarkup(await AppHome());
-    const explore = (part: string) => part.match(/<a[^>]*href="\/explore"/g)?.length ?? 0;
-    const [beforeMain, main = ''] = html.split('<main');
-    // With a public project on Home, only the location bar offers it.
-    expect(explore(beforeMain!.slice(beforeMain!.lastIndexOf('class="td-bar"')))).toBe(1);
-    expect(explore(main)).toBe(0);
-    expect(main).not.toMatch(/<div class="td-group-head">(?:(?!<\/div>)[\s\S])*href="\/explore"/);
+    const [, main = ''] = html.split('<main');
+    expect(html).not.toContain('class="td-bar"');
+    expect(main).not.toMatch(/<a[^>]*href="\/explore"/);
+    expect(main).toContain('href="/projects/project-one"');
   });
   it('renders an empty active inbox when all saved notifications are archived', async () => {
     mocks.inbox.mockResolvedValue([
