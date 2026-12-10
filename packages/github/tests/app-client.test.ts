@@ -113,24 +113,57 @@ describe('GitHub App client', () => {
     expect(facts.license).toEqual({ key: 'agpl-3.0', name: 'GNU AGPLv3', spdxId: 'AGPL-3.0', htmlUrl: 'https://github.com/octo/project/blob/main/LICENSE', path: 'LICENSE' });
   });
 
-  it('reads issues, pulls, reviews, checks, and commit statuses with stable actor ids', async () => {
-    const issue = { id: 1, node_id: 'I_1', number: 1, title: 'Plan', state: 'open', html_url: 'https://github.com/octo/project/issues/1', user: actor, assignees: [], labels: [{ name: 'planning' }] };
-    const review = { id: 9, node_id: 'REV_9', state: 'APPROVED', body: '', commit_id: 'abc', submitted_at: '2026-09-05T09:10:00Z', html_url: 'https://github.com/octo/project/pull/3#review-9', user: actor };
+  it('reads pulls, reviews, checks, and commit statuses with stable actor ids', async () => {
+        const review = { id: 9, node_id: 'REV_9', state: 'APPROVED', body: '', commit_id: 'abc', submitted_at: '2026-09-05T09:10:00Z', html_url: 'https://github.com/octo/project/pull/3#review-9', user: actor };
     const check = { id: 11, node_id: 'CHK_11', name: 'test', status: 'completed', conclusion: 'success', html_url: 'https://github.com/check/11', started_at: null, completed_at: '2026-09-05T09:12:00Z' };
     const status = { id: 12, node_id: 'ST_12', state: 'success', context: 'ci', description: null, target_url: null, creator: actor };
     const fake = queued(
-      token, { status: 200, body: [issue, { ...issue, id: 2, pull_request: {} }] },
       token, { status: 200, body: [pull] },
       token, { status: 200, body: [review] },
       token, { status: 200, body: { check_runs: [check] } },
       token, { status: 200, body: { state: 'success', sha: 'abc', total_count: 1, statuses: [status] } },
     );
     const api = client(fake.transport);
-    expect((await api.listIssues(99, 'octo', 'project'))[0]?.author?.id).toBe(7);
     expect(await api.listPullRequests(99, 'octo', 'project')).toHaveLength(1);
     expect((await api.listPullRequestReviews(99, 'octo', 'project', 3))[0]?.state).toBe('APPROVED');
     expect((await api.listCheckRuns(99, 'octo', 'project', 'abc'))[0]?.conclusion).toBe('success');
     expect((await api.getCombinedStatus(99, 'octo', 'project', 'abc')).statuses[0]?.creator?.nodeId).toBe('U_7');
+  });
+
+  const rawIssue = { id: 1, node_id: 'I_1', number: 1, title: 'Plan', body: 'Do it.', state: 'open', html_url: 'https://github.com/octo/project/issues/1', user: actor, assignees: [], labels: [{ name: 'planning' }] };
+
+  it('reads one page of open issues, without pull requests, with a token for that repository only', async () => {
+    const fake = queued(
+      token, { status: 200, body: repo },
+      { status: 200, headers: { link: '<https://api.example.test/more>; rel="next"' }, body: [rawIssue, { ...rawIssue, id: 2, number: 2, pull_request: {} }, { ...rawIssue, id: 3, number: 3, body: null }] },
+    );
+    const issues = await client(fake.transport).listPublicIssues(99, 42, 'octo', 'project');
+    expect(issues?.map((item) => [item.number, item.body])).toEqual([[1, 'Do it.'], [3, '']]);
+    expect(fake.requests.map((request) => request.url)).toEqual([
+      'https://api.example.test/app/installations/99/access_tokens',
+      'https://api.example.test/repos/octo/project',
+      'https://api.example.test/repos/octo/project/issues?state=open&sort=updated&per_page=100',
+    ]);
+    expect(JSON.parse(String(fake.requests[0]?.body))).toEqual({ repository_ids: [42] });
+  });
+
+  it('reads one issue, and answers null for a pull request or a missing number', async () => {
+    const one = queued(token, { status: 200, body: repo }, { status: 200, body: rawIssue });
+    expect((await client(one.transport).getPublicIssue(99, 42, 'octo', 'project', 1))?.title).toBe('Plan');
+    expect(one.requests[2]?.url).toBe('https://api.example.test/repos/octo/project/issues/1');
+    const pullRequest = queued(token, { status: 200, body: repo }, { status: 200, body: { ...rawIssue, pull_request: {} } });
+    expect(await client(pullRequest.transport).getPublicIssue(99, 42, 'octo', 'project', 1)).toBeNull();
+    const missing = queued(token, { status: 200, body: repo }, { status: 404, body: { message: 'Not Found' } });
+    expect(await client(missing.transport).getPublicIssue(99, 42, 'octo', 'project', 1)).toBeNull();
+  });
+
+  it.each([
+    ['became private', { ...repo, private: true }],
+    ['now belongs to another repository', { ...repo, id: 43 }],
+  ])('reads no issues when the name %s', async (_label, found) => {
+    const fake = queued(token, { status: 200, body: found });
+    expect(await client(fake.transport).listPublicIssues(99, 42, 'octo', 'project')).toBeNull();
+    expect(fake.requests).toHaveLength(2);
   });
 
   it('paginates combined commit statuses with coherent root metadata', async () => {
