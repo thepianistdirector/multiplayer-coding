@@ -43,9 +43,11 @@ const nextConfig: NextConfig = {
       })),
       {
         source: '/p/:projectSlug/proposals/:path*',
-        destination: '/projects/:projectSlug/roadmap',
+        destination: '/projects/:projectSlug',
         permanent: false,
       },
+      // The roadmap is the project page now.
+      { source: '/projects/:projectSlug/roadmap', destination: '/projects/:projectSlug', permanent: false },
       // Quests live under /projects/<slug>/quests. Old links are in notifications and pull requests.
       ...['p', 'projects'].map((root) => ({
         source: `/${root}/:projectSlug/tasks/:path*`,

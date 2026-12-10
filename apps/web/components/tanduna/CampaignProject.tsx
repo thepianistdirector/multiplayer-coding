@@ -5,10 +5,12 @@ import Link from 'next/link';
 import type {
   MemberSummary,
   Project,
+  ProjectRoadmap,
   TaskSummary,
 } from '@multiplayer/server';
 import { Avatar } from './Avatar';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
+import { HumanRoadmap, type HumanRoadmapPlan } from './HumanRoadmap';
 import { InlineMarkdown, PlainMarkdown, parseBlocks } from './PlainMarkdown';
 import { PlanMeter } from './PlanMeter';
 import { ProjectProgress, type ProgressSummary } from './ProjectProgress';
@@ -50,8 +52,8 @@ const HERO_COVER_SIZES =
   '(min-width: 1280px) 479.1px, not (max-width: 900px) calc(40.375vw - 37.7px), not (max-width: 650px) calc(100vw - 50px), calc(100vw - 34px)';
 
 /**
- * Public presentation of one project. Every public project uses this story-first
- * layout, whatever its kind or license; those stay separate facts in the hero tags
+ * The project page: the story, then the roadmap, then the open quests. Every public project
+ * uses this layout, whatever its kind or license; those stay separate facts in the hero tags
  * and the fact sheet. Saved repository and license observations are shown
  * separately. Nothing here is inferred from slug, kind, declared license or task
  * repository IDs. Unlisted and private projects a member can open use the same
@@ -84,8 +86,14 @@ export function CampaignProject({
   joinHint,
   images = [],
   publishedProgress,
+  roadmap = null,
+  plans = [],
 }: {
   project: Project;
+  /** The saved long-term roadmap, if any. */
+  roadmap?: ProjectRoadmap | null;
+  /** Published plans whose quests the roadmap lists by wave. */
+  plans?: HumanRoadmapPlan[];
   /**
    * Canonical published-plan progress from the public route. When present it replaces
    * the task-list meter in the snapshot; owner-visible tasks never stand in for it.
@@ -107,6 +115,9 @@ export function CampaignProject({
   // "Open" is every quest not DONE or CANCELLED; each row says its own state.
   const openTasks = tasks.filter((task) => isOpenTask(task.status));
   const closedTasks = tasks.length - openTasks.length;
+  // A quest listed in a roadmap wave is not listed again below it.
+  const inWaves = new Set(plans.flatMap((plan) => plan.quests.map((quest) => quest.taskId)));
+  const otherTasks = openTasks.filter((task) => !inWaves.has(task.id));
   const maintainers = members
     .filter((member) => isMaintainerRole(member.role))
     .sort((a, b) => roleRank(a.role) - roleRank(b.role));
@@ -185,7 +196,7 @@ export function CampaignProject({
 
         <aside className={styles.snapshot} aria-label="Plan progress">
           {publishedProgress ? (
-            <ProjectProgress summary={publishedProgress} href={`/projects/${project.slug}/roadmap`} heading="Project progress" />
+            <ProjectProgress summary={publishedProgress} heading="Project progress" />
           ) : (
             <PlanMeter plan={planProgress(tasks)} size="lg" />
           )}
@@ -222,17 +233,9 @@ export function CampaignProject({
             </section>
           ) : null}
 
-          {moreImages ? (
-            <section aria-labelledby="images-title">
-              <div className={styles.sectionHeading}>
-                <div>
-                  <h2 id="images-title">More images</h2>
-                </div>
-              </div>
-              <ProjectMediaGallery images={images} projectName={project.name} omitCover />
-            </section>
-          ) : null}
+          <HumanRoadmap roadmap={roadmap} plans={plans} projectSlug={project.slug} />
 
+          {inWaves.size > 0 && otherTasks.length === 0 ? null : (
           <section className={styles.activity} aria-labelledby="activity-title">
             <div className={styles.sectionHeading}>
               <div>
@@ -242,13 +245,13 @@ export function CampaignProject({
 
             <div className={styles.activityBlock}>
               <div className={styles.blockHead}>
-                <h3>Open quests</h3>
-                <span>{openTasks.length}</span>
+                <h3>{inWaves.size > 0 ? 'Other open quests' : 'Open quests'}</h3>
+                <span>{otherTasks.length}</span>
                 <Link href={tasksHref}>All quests</Link>
               </div>
-              {openTasks.length > 0 ? (
+              {otherTasks.length > 0 ? (
                 <ul className={styles.rows}>
-                  {openTasks.map((task) => {
+                  {otherTasks.map((task) => {
                     const workStatus = taskWorkStatus(task.status, task.publication);
                     return (
                       <li key={task.id}>
@@ -273,6 +276,18 @@ export function CampaignProject({
             </div>
 
           </section>
+          )}
+
+          {moreImages ? (
+            <section aria-labelledby="images-title">
+              <div className={styles.sectionHeading}>
+                <div>
+                  <h2 id="images-title">More images</h2>
+                </div>
+              </div>
+              <ProjectMediaGallery images={images} projectName={project.name} omitCover />
+            </section>
+          ) : null}
         </div>
 
         <aside className={styles.sideColumn} aria-label="Project details">

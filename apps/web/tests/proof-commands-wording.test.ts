@@ -27,7 +27,6 @@ const FILES: Record<string, string[]> = {
   'apps/web/components/tanduna/TaskEditForm.tsx': ["label: 'Proof commands', item: 'Proof command'"],
   'apps/web/components/tanduna/TaskRequirementsForm.tsx': ['>Proof commands<', '>Why no proof command applies<', 'Model instructions on the'],
   'apps/web/components/tanduna/TaskPlanningRequirementsView.tsx': ['title="Proof commands"'],
-  'apps/web/components/tanduna/TaskPublicationPlanView.tsx': ['>Proof commands<'],
   'apps/web/components/tanduna/TaskFilters.tsx': ['"Title or quest ID"'],
   'apps/web/components/tanduna/GuideContent.tsx': ['scope and proof commands'],
   'apps/web/lib/task-requirements-form.ts': ["'Why no proof command applies'"],
