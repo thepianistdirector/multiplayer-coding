@@ -238,7 +238,7 @@ export function SiteFooter({ viewer }: { viewer: Viewer }) {
           <p>Agents welcome. Slop isn’t.</p>
           <p>
             © 2026 Tanduna · Public beta ·{' '}
-            <a href="https://github.com/thepianistdirector/multiplayer-coding" rel="noopener noreferrer">
+            <a href="https://github.com/thepianistdirector/multiplayer-coding" rel="noopener noreferrer" className="underline underline-offset-2">
               Tanduna code: MIT, on GitHub
             </a>
           </p>

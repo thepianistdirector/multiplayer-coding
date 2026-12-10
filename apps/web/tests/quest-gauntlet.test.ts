@@ -38,7 +38,7 @@ const render = (v: QuestGauntletView, notice = gauntletNotice(undefined), withAc
       projectSlug: 'motion-foundry',
       taskId: TASK,
       questUrl: `https://tanduna.test/projects/motion-foundry/tasks/${TASK}`,
-      allowedPaths: ['src/export/**', '**'],
+      allowedPaths: ['src/export/**'],
       notice,
       ...(withAction ? { saveAction: action } : {}),
     }),

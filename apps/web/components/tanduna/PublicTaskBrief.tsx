@@ -92,6 +92,8 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const dependencies = publication?.dependsOnTaskIds ?? [];
   const finishedFirst = new Set((prerequisites ?? []).filter(prerequisiteClosed).map((item) => item.taskId));
   const stamp = questStamp(task, publication ?? null, pulls, dependencies.some((id) => !finishedFirst.has(id)));
+  // The details repeat the saved work status only when the stamp says something else.
+  const workStatus = humanize(taskWorkStatus(task.status, publication));
   // One rule covering the repository makes the others moot; excluded paths still bind.
   const anyFile = fields.allowedPaths.length === 0 || fields.allowedPaths.includes('**');
   const repositoryLink = repository ? <a href={repository.htmlUrl}><RepositoryName fullName={repository.fullName} /></a> : null;
@@ -236,7 +238,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
           </div>
           <dl className={styles.facts}>
             <Fact label="Quest ID"><code className={styles.mono}>{task.id}</code></Fact>
-            <Fact label="Status">{humanize(taskWorkStatus(task.status, publication))}</Fact>
+            {workStatus === stamp.label ? null : <Fact label="Status">{workStatus}</Fact>}
             <Fact label="Revision">Revision {task.revision}</Fact>
             <Fact label="License">{licenseLabel(project.licenseSpdx)}</Fact>
             {publication?.wave ? <Fact label="Wave">{`${publication.wave.position}. ${publication.wave.name}`}</Fact> : null}
