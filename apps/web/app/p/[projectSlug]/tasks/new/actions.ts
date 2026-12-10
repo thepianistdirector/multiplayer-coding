@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { isDomainError } from '@multiplayer/domain';
+import { GAUNTLET_DEFAULT_SIZE_CLASS, GAUNTLET_SIZE_CLASSES, isDomainError } from '@multiplayer/domain';
 import { requireActor } from '../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
 import { loadOrNotFound, loadOrNotFoundAsync } from '../../../../../lib/not-found';
@@ -30,6 +30,9 @@ export async function createQuestAction(_previous: TaskCreateState, formData: Fo
     }
     throw created.error;
   }
+  // Saved before publishing, so a quest never reaches the board without its size.
+  const sizeClass = GAUNTLET_SIZE_CLASSES.find((size) => size === values.sizeClass) ?? GAUNTLET_DEFAULT_SIZE_CLASS;
+  await app.setQuestGauntletSettings(user.id, project.slug, created.task.id, { sizeClass, maxChangedLines: null, budgetReason: null });
   const publish = formData.get('intent') === 'publish';
   if (publish) await app.publishQuest(user.id, created.task.id);
   await saveApp(app);

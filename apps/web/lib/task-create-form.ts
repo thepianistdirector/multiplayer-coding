@@ -1,6 +1,6 @@
 import type { TaskRevisionFields } from '@multiplayer/domain';
 
-export const TASK_CREATE_FIELDS = ['title', 'goal', 'body', 'acceptanceCriteria', 'allowedPaths', 'prohibitedPaths', 'requiredCommands'] as const;
+export const TASK_CREATE_FIELDS = ['title', 'goal', 'body', 'acceptanceCriteria', 'allowedPaths', 'prohibitedPaths', 'requiredCommands', 'sizeClass'] as const;
 export type TaskCreateField = (typeof TASK_CREATE_FIELDS)[number];
 export type TaskCreateValues = Record<TaskCreateField, string>;
 export type TaskCreateError = { field: TaskCreateField; message: string };
@@ -11,11 +11,11 @@ export type TaskCreateState =
 
 export const TASK_CREATE_LIMITS: Record<TaskCreateField, number> = {
   title: 160, goal: 2000, body: 20000, acceptanceCriteria: 10000,
-  allowedPaths: 10000, prohibitedPaths: 10000, requiredCommands: 10000,
+  allowedPaths: 10000, prohibitedPaths: 10000, requiredCommands: 10000, sizeClass: 1,
 };
 
 export function emptyTaskCreateValues(): TaskCreateValues {
-  return { title: '', goal: '', body: '', acceptanceCriteria: '', allowedPaths: '', prohibitedPaths: '', requiredCommands: '' };
+  return { title: '', goal: '', body: '', acceptanceCriteria: '', allowedPaths: '', prohibitedPaths: '', requiredCommands: '', sizeClass: '' };
 }
 
 export function readTaskCreateValues(formData: FormData): TaskCreateValues {

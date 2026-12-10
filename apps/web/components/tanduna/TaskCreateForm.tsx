@@ -1,5 +1,6 @@
 'use client';
 
+import { GAUNTLET_DEFAULT_SIZE_CLASS, GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES } from '@multiplayer/domain';
 import Link from 'next/link';
 import { useActionState, useEffect, useMemo, useRef } from 'react';
 import { guardFormAction } from '../../lib/conversation-form';
@@ -75,6 +76,18 @@ export function TaskCreateForm({
             {error ? <p id={`${id}-error`} className="text-sm text-[var(--danger)]">{error}</p> : null}
           </div>;
         })}
+        <fieldset className="grid gap-2">
+          <legend className="td-label mb-2">Size</legend>
+          <p className="td-more !mt-0">The most lines a pull request may change.</p>
+          <div className="flex flex-wrap gap-x-6">
+            {GAUNTLET_SIZE_CLASSES.map((size) => (
+              <label key={size} className="flex min-h-11 items-center gap-2">
+                <input type="radio" name="sizeClass" value={size} defaultChecked={size === ((state.status !== 'idle' && state.values.sizeClass) || GAUNTLET_DEFAULT_SIZE_CLASS)} />
+                <span><b>{size}</b> up to {GAUNTLET_SIZE_BUDGETS[size]} lines</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <p className="td-more !mt-0" data-testid="task-create-repository">
           {repository ? (
             <>Pull requests to <span className="font-mono">{repository}</span> that name this quest are checked by the Gauntlet.</>
