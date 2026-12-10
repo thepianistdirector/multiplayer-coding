@@ -39,7 +39,7 @@ export interface ProjectDetailsDependencies {
   revalidate(): void;
 }
 
-/** Save through the same server path as tanduna.projects.update_identity. Returns null once the save is confirmed. */
+/** Save through the same server path as tanduna.projects.update (identity). Returns null once the save is confirmed. */
 export async function saveProjectDetails(data: FormData, dependencies: ProjectDetailsDependencies): Promise<ProjectDetailsState | null> {
   const { values, expected } = readProjectDetails(data);
   const rejected = (message: string): ProjectDetailsState => ({ status: 'rejected', message, values });

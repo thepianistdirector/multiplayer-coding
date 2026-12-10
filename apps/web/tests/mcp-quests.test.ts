@@ -124,7 +124,7 @@ describe('MCP quest tools', () => {
     expect(claimed.structuredContent).toMatchObject({ quest: { status: 'CLAIMED' }, brief: null, briefNextStep: expect.stringContaining('tanduna.quests.get') });
   });
 
-  it.each(['', ' ', '-1', '1.5', 'next'])('refuses a cursor that no listing returned: %j', async (cursor) => {
+  it.each(['', ' ', '-1', '1.5', 'next', null])('refuses a cursor that no listing returned: %j', async (cursor) => {
     const searchPublicQuests = vi.fn();
     const result = await as({ searchPublicQuests } as unknown as AppContract, 'owner')('tanduna.quests.list', { cursor });
     expect(result.isError).toBe(true);

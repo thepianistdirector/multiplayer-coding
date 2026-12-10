@@ -122,20 +122,14 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
       'tanduna.projects.get',
       'tanduna.quests.list',
       'tanduna.quests.get',
-      'tanduna.repositories.candidates',
+      'tanduna.me.get',
       'tanduna.projects.create',
-      'tanduna.projects.update_story',
-      'tanduna.projects.update_identity',
-      'tanduna.projects.set_category',
-      'tanduna.projects.update_roadmap',
-      'tanduna.projects.add_image',
-      'tanduna.projects.remove_image',
-      'tanduna.projects.join',
-      'tanduna.inbox.list',
+      'tanduna.projects.update',
       'tanduna.quests.create',
       'tanduna.quests.update',
       'tanduna.quests.claim',
       'tanduna.quests.release',
+      'tanduna.review.list',
     ]);
     expect(body.result.tools.find((tool) => tool.name === 'tanduna.projects.search')?.annotations)
       .toMatchObject({ readOnlyHint: true, destructiveHint: false });
@@ -192,15 +186,21 @@ describe('Tanduna MCP Streamable HTTP handler', () => {
 
   it('lists only projected actor-bound repository choices and tells an agent how to authorize missing choices', async () => {
     const listGitHubRepositoryCandidates = vi.fn().mockResolvedValue([{ id: 'choice', fullName: 'owner/repo', visibility: 'PRIVATE', installationAccountLogin: 'owner', expiresAt: 123, userId: 'hidden', installationId: 99 }]);
-    const { POST, saveApp } = setup(fakeApp({ listGitHubRepositoryCandidates }));
-    const call = () => POST(request({ jsonrpc: '2.0', id: 'choices', method: 'tools/call', params: { name: 'tanduna.repositories.candidates', arguments: {} } }));
-    expect(await responseBody(await call())).toMatchObject({ result: { isError: false, structuredContent: { candidates: [{ id: 'choice', fullName: 'owner/repo', visibility: 'PRIVATE', installationAccount: 'owner', expiresAt: 123 }], projectCreationUrl: '/app/projects/new' } } });
+    const { POST, saveApp } = setup(fakeApp({
+      listGitHubRepositoryCandidates,
+      getSourceControlIdentity: vi.fn().mockResolvedValue(null),
+      listClaimedQuests: vi.fn().mockResolvedValue([]),
+      queryInbox: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+    }));
+    const call = (method: string, params: object) => POST(request({ jsonrpc: '2.0', id: 'choices', method, params }));
+    const body = await responseBody(await call('tools/call', { name: 'tanduna.me.get', arguments: {} })) as { result: { structuredContent: { repositoryCandidates: unknown; projectCreationUrl: string } } };
+    expect(body.result.structuredContent.repositoryCandidates).toEqual([{ id: 'choice', fullName: 'owner/repo', visibility: 'PRIVATE', installationAccount: 'owner', expiresAt: 123 }]);
+    expect(body.result.structuredContent.projectCreationUrl).toBe('/app/projects/new');
     expect(listGitHubRepositoryCandidates).toHaveBeenCalledExactlyOnceWith(actor.id);
     expect(saveApp).not.toHaveBeenCalled();
-    listGitHubRepositoryCandidates.mockResolvedValue([]);
-    const missing = JSON.stringify(await responseBody(await call()));
-    expect(missing).toContain('/app/projects/new');
-    expect(missing).toContain('No repository choice is available');
+    const listed = await responseBody(await call('tools/list', {})) as { result: { tools: Array<{ name: string; description: string }> } };
+    expect(listed.result.tools.find((tool) => tool.name === 'tanduna.projects.create')?.description)
+      .toContain('when that list is empty, the person authorizes a repository at /app/projects/new');
   });
 
   it('awaits project creation, passes explicit null license metadata, then saves', async () => {

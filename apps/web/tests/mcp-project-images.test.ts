@@ -24,28 +24,30 @@ async function fixture(actor = 'image_owner') {
 }
 
 describe('MCP project images', () => {
-  it('advertises the image tools in the endpoint and the generated docs', () => {
-    const add = TANDUNA_MCP_TOOLS.find((tool) => tool.name === 'tanduna.projects.add_image')!;
-    expect(add.inputSchema.required).toEqual(['projectSlug', 'contentType', 'altText']);
-    expect(Object.keys(add.inputSchema.properties as object)).toEqual(expect.arrayContaining(['imageUrl', 'imageBase64']));
-    expect((add.inputSchema as { oneOf?: unknown }).oneOf).toEqual([
+  it('advertises the image changes in the endpoint and the generated docs', () => {
+    const tool = TANDUNA_MCP_TOOLS.find((item) => item.name === 'tanduna.projects.update')!;
+    const properties = tool.inputSchema.properties as Record<string, { required: string[]; properties: object; oneOf?: unknown }>;
+    const add = properties.addImage!;
+    expect(add.required).toEqual(['contentType', 'altText']);
+    expect(Object.keys(add.properties)).toEqual(expect.arrayContaining(['imageUrl', 'imageBase64']));
+    expect(add.oneOf).toEqual([
       { required: ['imageUrl'], not: { required: ['imageBase64'] } },
       { required: ['imageBase64'], not: { required: ['imageUrl'] } },
     ]);
-    expect(add.annotations).toMatchObject({ readOnlyHint: false });
-    expect(TANDUNA_MCP_TOOLS.find((tool) => tool.name === 'tanduna.projects.remove_image')?.annotations).toMatchObject({ destructiveHint: true });
-    expect(docsFullMarkdown()).toContain('### tanduna.projects.add_image');
+    expect(properties.removeImage!.required).toEqual(['imageId']);
+    expect(tool.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+    expect(docsFullMarkdown()).toContain('"addImage"');
   });
 
   it('adds images in order, puts a cover first, lists them in projects.get and removes one', async () => {
     const { app, project, call, persist } = await fixture();
-    const first = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageBase64: PNG, contentType: 'image/png', altText: 'A board of open quests' });
+    const first = await call('tanduna.projects.update', { projectSlug: project.slug, addImage: { imageBase64: PNG, contentType: 'image/png', altText: 'A board of open quests' } });
     expect(first.isError).toBe(false);
-    const cover = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageBase64: PNG, contentType: 'image/png', altText: 'Wide cover scene', caption: 'Cover', cover: true });
+    const cover = await call('tanduna.projects.update', { projectSlug: project.slug, addImage: { imageBase64: PNG, contentType: 'image/png', altText: 'Wide cover scene', caption: 'Cover', cover: true } });
     expect(cover.isError).toBe(false);
-    const emptyCaption = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageBase64: PNG, contentType: 'image/png', altText: 'Diagram 🧭', caption: '' });
+    const emptyCaption = await call('tanduna.projects.update', { projectSlug: project.slug, addImage: { imageBase64: PNG, contentType: 'image/png', altText: 'Diagram 🧭', caption: '' } });
     expect(emptyCaption.structuredContent.image).toMatchObject({ caption: '', position: 2 });
-    await call('tanduna.projects.remove_image', { projectSlug: project.slug, imageId: emptyCaption.structuredContent.image.id });
+    await call('tanduna.projects.update', { projectSlug: project.slug, removeImage: { imageId: emptyCaption.structuredContent.image.id } });
     expect(cover.structuredContent.images.map((image: { altText: string }) => image.altText)).toEqual(['Wide cover scene', 'A board of open quests']);
     expect(cover.structuredContent.image).toMatchObject({ position: 0, caption: 'Cover', contentType: 'image/png', url: `/api/v1/project-media/${cover.structuredContent.image.id}` });
 
@@ -53,7 +55,7 @@ describe('MCP project images', () => {
     expect(read.structuredContent.images.map((image: { id: string }) => image.id)).toEqual(cover.structuredContent.images.map((image: { id: string }) => image.id));
     expect((await app.listProjectMedia(project.slug, null))[0]?.altText).toBe('Wide cover scene');
 
-    const removed = await call('tanduna.projects.remove_image', { projectSlug: project.slug, imageId: cover.structuredContent.image.id });
+    const removed = await call('tanduna.projects.update', { projectSlug: project.slug, removeImage: { imageId: cover.structuredContent.image.id } });
     expect(removed.isError).toBe(false);
     expect(removed.structuredContent.images).toMatchObject([{ altText: 'A board of open quests', position: 0 }]);
     expect(persist).toHaveBeenCalledTimes(5);
@@ -61,16 +63,16 @@ describe('MCP project images', () => {
 
   it('rejects bad input and people who cannot configure the project, without saving', async () => {
     const owner = await fixture();
-    const fake = await owner.call('tanduna.projects.add_image', { projectSlug: owner.project.slug, imageBase64: Buffer.from('not a picture at all, just text bytes here').toString('base64'), contentType: 'image/png', altText: 'Fake' });
+    const fake = await owner.call('tanduna.projects.update', { projectSlug: owner.project.slug, addImage: { imageBase64: Buffer.from('not a picture at all, just text bytes here').toString('base64'), contentType: 'image/png', altText: 'Fake' } });
     expect(fake.isError).toBe(true);
-    const prefixed = await owner.call('tanduna.projects.add_image', { projectSlug: owner.project.slug, imageBase64: `data:image/png;base64,${PNG}`, contentType: 'image/png', altText: 'Prefixed' });
+    const prefixed = await owner.call('tanduna.projects.update', { projectSlug: owner.project.slug, addImage: { imageBase64: `data:image/png;base64,${PNG}`, contentType: 'image/png', altText: 'Prefixed' } });
     expect(prefixed.isError).toBe(true);
-    const missing = await owner.call('tanduna.projects.remove_image', { projectSlug: owner.project.slug, imageId: 'no_such_image' });
+    const missing = await owner.call('tanduna.projects.update', { projectSlug: owner.project.slug, removeImage: { imageId: 'no_such_image' } });
     expect(missing.isError).toBe(true);
     expect(owner.persist).not.toHaveBeenCalled();
 
     const guest = await fixture('image_guest');
-    const denied = await guest.call('tanduna.projects.add_image', { projectSlug: guest.project.slug, imageBase64: PNG, contentType: 'image/png', altText: 'Not mine' });
+    const denied = await guest.call('tanduna.projects.update', { projectSlug: guest.project.slug, addImage: { imageBase64: PNG, contentType: 'image/png', altText: 'Not mine' } });
     expect(denied.isError).toBe(true);
     expect(await guest.app.listProjectMedia(guest.project.slug, null)).toEqual([]);
     expect(await guest.app.listStagedProjectMedia('image_guest')).toEqual([]);
@@ -103,9 +105,9 @@ describe('MCP project images from the connected repository', () => {
       expect(init.redirect).toBe('manual'); // Workers throw on redirect: 'error'
       return new Response(PNG_BYTES, { status: 200 });
     }));
-    const raw = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageUrl: 'https://raw.githubusercontent.com/octo/images/main/docs/assets/cover.png', contentType: 'image/png', altText: 'Cover from the repo', cover: true });
+    const raw = await call('tanduna.projects.update', { projectSlug: project.slug, addImage: { imageUrl: 'https://raw.githubusercontent.com/octo/images/main/docs/assets/cover.png', contentType: 'image/png', altText: 'Cover from the repo', cover: true } });
     expect(raw.isError).toBe(false);
-    const blob = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageUrl: 'https://github.com/Octo/Images/blob/main/docs/assets/board.png', contentType: 'image/png', altText: 'Board from the repo' });
+    const blob = await call('tanduna.projects.update', { projectSlug: project.slug, addImage: { imageUrl: 'https://github.com/Octo/Images/blob/main/docs/assets/board.png', contentType: 'image/png', altText: 'Board from the repo' } });
     expect(blob.isError).toBe(false);
     expect(fetched).toEqual([
       'https://raw.githubusercontent.com/octo/images/main/docs/assets/cover.png',
@@ -134,12 +136,12 @@ describe('MCP project images from the connected repository', () => {
       'https://raw.githubusercontent.com/octo/images/main/a.png#',
       'https://raw.githubusercontent.com/octo/images/main/%E0%A4%A.png',
     ]) {
-      const result = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageUrl, contentType: 'image/png', altText: 'Refused' });
+      const result = await call('tanduna.projects.update', { projectSlug: project.slug, addImage: { imageUrl, contentType: 'image/png', altText: 'Refused' } });
       expect(result.isError, imageUrl).toBe(true);
     }
-    const both = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageUrl: 'https://raw.githubusercontent.com/octo/images/main/a.png', imageBase64: PNG, contentType: 'image/png', altText: 'Both' });
+    const both = await call('tanduna.projects.update', { projectSlug: project.slug, addImage: { imageUrl: 'https://raw.githubusercontent.com/octo/images/main/a.png', imageBase64: PNG, contentType: 'image/png', altText: 'Both' } });
     expect(both.isError).toBe(true);
-    const neither = await call('tanduna.projects.add_image', { projectSlug: project.slug, contentType: 'image/png', altText: 'Neither' });
+    const neither = await call('tanduna.projects.update', { projectSlug: project.slug, addImage: { contentType: 'image/png', altText: 'Neither' } });
     expect(neither.isError).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(await app.listProjectMedia(project.slug, 'image_owner')).toEqual([]);
@@ -175,7 +177,7 @@ describe('MCP project images from the connected repository', () => {
     await connect(project.id);
     const fetchSpy = vi.fn(async () => new Response(PNG_BYTES, { status: 200 }));
     vi.stubGlobal('fetch', fetchSpy);
-    const result = await call('tanduna.projects.add_image', { projectSlug: project.slug, imageUrl: 'https://raw.githubusercontent.com/octo/images/main/a.png', contentType: 'image/png', altText: 'Guest' });
+    const result = await call('tanduna.projects.update', { projectSlug: project.slug, addImage: { imageUrl: 'https://raw.githubusercontent.com/octo/images/main/a.png', contentType: 'image/png', altText: 'Guest' } });
     expect(result.isError).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(await app.listProjectMedia(project.slug, 'image_owner')).toEqual([]);

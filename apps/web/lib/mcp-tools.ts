@@ -232,6 +232,61 @@ function gauntletSettings(value: unknown): GauntletSettings | null {
   return settings;
 }
 
+const roadmapSchema: JsonObject = {
+  anyOf: [
+    objectSchema({
+      vision: stringSchema('Where the project is going and what changes for its users, in plain words.', 1200),
+      horizons: { type: 'array', maxItems: 4, items: objectSchema({
+        label: stringSchema('Horizon, for example "5 years".', 60),
+        summary: stringSchema('What the project looks like at that horizon.', 800),
+        goals: { type: 'array', maxItems: 8, items: stringSchema('One concrete goal.', 240) },
+      }, ['label', 'summary', 'goals']) },
+      quarters: { type: 'array', maxItems: 8, items: objectSchema({
+        label: stringSchema('Quarter, for example "Q1 · Dec 2026 – Feb 2027".', 60),
+        status: { type: 'string', enum: ['done', 'now', 'next', 'later'] },
+        theme: stringSchema('The quarter in a few words.', 120),
+        summary: { type: 'string', maxLength: 800, description: 'What the quarter delivers for users. May be empty.' },
+        goals: { type: 'array', maxItems: 8, items: stringSchema('One concrete goal.', 240) },
+      }, ['label', 'status', 'theme', 'summary', 'goals']) },
+    }, ['vision', 'horizons', 'quarters']),
+    { type: 'null' },
+  ],
+  description: 'The complete roadmap, or null to remove it.',
+};
+
+const PROJECT_CHANGES = ['story', 'identity', 'category', 'roadmap', 'addImage', 'removeImage'] as const;
+
+async function addProjectImage(app: AppContract, actorId: string, slug: string, input: JsonObject) {
+  exactKeys(input, ['imageUrl', 'imageBase64', 'contentType', 'altText', 'caption', 'cover']);
+  const contentType = enumValue(input.contentType, 'contentType', ['image/png', 'image/jpeg', 'image/webp'] as const);
+  // Length and character limits (in code points) are the media service's; the tool only requires real alt text.
+  if (typeof input.altText !== 'string' || input.altText.trim().length === 0) throw new ToolInputError('altText must describe the image');
+  if (input.caption !== undefined && typeof input.caption !== 'string') throw new ToolInputError('caption must be a string');
+  if (input.cover !== undefined && typeof input.cover !== 'boolean') throw new ToolInputError('cover must be a boolean');
+  if ((input.imageUrl === undefined) === (input.imageBase64 === undefined)) throw new ToolInputError('Send exactly one of imageUrl or imageBase64');
+  let bytes: Uint8Array;
+  if (input.imageUrl !== undefined) {
+    // Only someone who can configure the project makes the server download anything for it.
+    const project = await app.getPublicProject(slug, actorId);
+    if (!(await app.capabilitiesFor(actorId, project)).has('project.configure')) throw new DomainError('FORBIDDEN', 'Missing project.configure capability');
+    const connection = await app.getProjectRepositoryConnection(slug, actorId);
+    bytes = await fetchRepositoryImage(input.imageUrl, connection?.fullName ?? null);
+  } else bytes = decodeImageBase64(input.imageBase64);
+  const current = await app.listProjectMedia(slug, actorId);
+  const staged = await app.createStagedProjectMedia(actorId, { uploadKey: crypto.randomUUID(), bytes, contentType, altText: input.altText, caption: input.caption ?? '', isReference: false });
+  const added = selection(staged);
+  const kept = current.map(selection);
+  let images: ProjectMedia[];
+  try {
+    images = await app.updateProjectMedia(actorId, slug, { expected: kept, images: input.cover === true ? [added, ...kept] : [...kept, added] });
+  } catch (error) {
+    // Do not leave the bytes in the actor's staging quota when the project refuses them.
+    await app.deleteStagedProjectMedia(actorId, staged.id).catch(() => undefined);
+    throw error;
+  }
+  return { image: imageView(images.find((image) => image.id === staged.id)!), images: images.map(imageView) };
+}
+
 const tools: RegisteredTool[] = [
   {
     definition: {
@@ -255,7 +310,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.get',
       title: 'Read a Tanduna project',
-      description: 'Read one visible project with its saved campaign story, members, connected GitHub repository, images (position 0 is the cover shown in discovery) and long-term roadmap (roadmap.updatedAt is the expectedUpdatedAt for tanduna.projects.update_roadmap). repository.connectionId is the value for a quest\'s fields.repositoryId; repository is null when no repository is connected.',
+      description: 'Read one visible project with its saved campaign story, members, connected GitHub repository, images (position 0 is the cover shown in discovery) and long-term roadmap (roadmap.updatedAt is the expectedUpdatedAt when tanduna.projects.update replaces the roadmap). repository.connectionId is the value for a quest\'s fields.repositoryId; repository is null when no repository is connected.',
       inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200) }, ['projectSlug']),
       annotations: readAnnotations,
     },
@@ -306,7 +361,8 @@ const tools: RegisteredTool[] = [
       const query = input.query === undefined || input.query === '' ? '' : nonNulText(input.query, 'query', 200);
       if (input.projectSlug === undefined) {
         if (input.view !== undefined || input.status !== undefined) throw new ToolInputError('view and status need a projectSlug');
-        const cursor = input.cursor ?? '0';
+        // A null cursor is the end of the list, not the start of it.
+        const cursor = input.cursor === undefined ? '0' : input.cursor;
         if (typeof cursor !== 'string' || !/^\d{1,9}$/.test(cursor)) throw new ToolInputError('cursor must be the nextCursor of the previous page');
         const offset = Number(cursor);
         const { total, quests } = await app.searchPublicQuests({ q: query.trim(), available: input.available === true, limit, offset });
@@ -348,29 +404,49 @@ const tools: RegisteredTool[] = [
   },
   {
     definition: {
-      name: 'tanduna.repositories.candidates',
-      title: 'List project-creation repository choices',
-      description: 'List unexpired repositories authorized through Tanduna\'s browser project-creation flow. Open /app/projects/new to authorize GitHub when no choices are available.',
-      inputSchema: objectSchema({}),
+      name: 'tanduna.me.get',
+      title: 'Read my account',
+      description: 'The signed-in person in one read: the linked GitHub account (the Gauntlet needs it on a pull request), the quests they hold or held to the end (at most 50, unfinished first), the repositories they can create a project from, and their inbox, newest first. Pass inbox to filter or page it. Reading never marks or archives a notice.',
+      inputSchema: objectSchema({
+        inbox: objectSchema({
+          state: { type: 'string', enum: inboxStates, default: 'ALL', description: 'ALL means everything not archived.' },
+          category: { type: 'string', enum: inboxCategories },
+          limit: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
+          cursor: stringSchema('inbox.nextCursor from the previous read; keep the same state and category.', 2048),
+        }),
+      }),
       annotations: readAnnotations,
     },
     mutates: false,
     async run({ app, actorId }, value) {
       const input = record(value);
-      exactKeys(input, []);
-      const candidates = await app.listGitHubRepositoryCandidates(actorId);
-      if (candidates.length === 0) {
-        throw new ToolInputError('No repository choice is available. Open /app/projects/new to authorize GitHub and choose a repository, then retry.');
-      }
+      exactKeys(input, ['inbox']);
+      const filter = input.inbox === undefined ? {} : record(input.inbox, 'inbox');
+      exactKeys(filter, ['state', 'category', 'limit', 'cursor']);
+      const query: InboxQuery = {};
+      if (filter.state !== undefined) query.state = enumValue(filter.state, 'inbox.state', inboxStates);
+      if (filter.category !== undefined) query.category = enumValue(filter.category, 'inbox.category', inboxCategories);
+      if (filter.limit !== undefined) query.limit = conversationLimit(filter.limit);
+      if (filter.cursor !== undefined) query.cursor = nonNulText(filter.cursor, 'inbox.cursor', 2048);
+      const [identity, claimed, candidates, inbox] = await Promise.all([
+        app.getSourceControlIdentity(actorId),
+        app.listClaimedQuests(actorId),
+        app.listGitHubRepositoryCandidates(actorId),
+        app.queryInbox(actorId, query),
+      ]);
       return {
-        candidates: candidates.map((candidate) => ({
+        githubAccount: identity ? { login: identity.login } : null,
+        claimedQuests: claimed.map(({ taskId, ...quest }) => ({ questId: taskId, ...quest })),
+        repositoryCandidates: candidates.map((candidate) => ({
           id: candidate.id,
           fullName: candidate.fullName,
           visibility: candidate.visibility,
           installationAccount: candidate.installationAccountLogin,
           expiresAt: candidate.expiresAt,
         })),
+        // Where a person authorizes more repositories.
         projectCreationUrl: '/app/projects/new',
+        inbox,
       };
     },
   },
@@ -378,7 +454,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.projects.create',
       title: 'Create a Tanduna project',
-      description: 'Create one project atomically with a previously authorized GitHub repository. Read tanduna.repositories.candidates first. Browser uploads may supply only existing ordered media IDs; binary data is not accepted here.',
+      description: 'Create one project atomically with a previously authorized GitHub repository. Take repositoryCandidateId from repositoryCandidates in tanduna.me.get; when that list is empty, the person authorizes a repository at /app/projects/new. Browser uploads may supply only existing ordered media IDs; binary data is not accepted here.',
       inputSchema: objectSchema(
         {
           name: stringSchema('Project name.', 200),
@@ -389,7 +465,7 @@ const tools: RegisteredTool[] = [
           kind: { type: 'string', enum: ['OPEN_SOURCE', 'PRIVATE_COMMERCIAL'] },
           licenseSpdx: nullableStringSchema('Observed SPDX license, or null when not recorded.', 100),
           category: stringSchema('Project category.', 100),
-          repositoryCandidateId: stringSchema('Opaque candidate ID from tanduna.repositories.candidates.', 300),
+          repositoryCandidateId: stringSchema('A repositoryCandidates id from tanduna.me.get.', 300),
           orderedMediaIds: {
             type: 'array',
             maxItems: 6,
@@ -438,214 +514,76 @@ const tools: RegisteredTool[] = [
   },
   {
     definition: {
-      name: 'tanduna.projects.update_story',
-      title: 'Update a public campaign story',
-      description: 'Replace the description, ordered story sections and related links of a public project you can configure. Read tanduna.projects.get first: build expected from project.descriptionMarkdown, campaign.storySections and campaign.links, preserving null and array order. Pass the agreed replacement as content. Both complete snapshots are required; a stale snapshot rejects the save. New content has a combined 300000-byte UTF-8 text limit. Empty description, empty arrays or null metadata clear those fields. Story sections override the full description when present; the description still supplies the introduction. This does not change repository, license, cover, tasks or billing. After an uncertain result, read the saved story before retrying.',
-      inputSchema: objectSchema({
-        projectSlug: stringSchema('Public project slug.', 200),
-        expected: { ...campaignContentSchema(true), description: 'Complete prior snapshot from the latest project read; preserve saved bytes and null values.' },
-        content: { ...campaignContentSchema(), description: 'Complete replacement approved by the person. Text and array order are preserved.' },
-      }, ['projectSlug', 'expected', 'content']),
-      annotations: writeAnnotations({ destructive: true }),
-    },
-    mutates: true,
-    async run({ app, actorId }, value) {
-      const input = record(value);
-      exactKeys(input, ['projectSlug', 'expected', 'content']);
-      const parsed = parseUpdateProjectCampaignContentInput({ expected: input.expected, content: input.content });
-      return { campaign: await app.updateProjectCampaignContent(actorId, text(input.projectSlug, 'projectSlug', 200), parsed) };
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.projects.update_identity',
-      title: 'Correct a project name and tagline',
-      description: 'Project owners and admins replace the project\'s name and tagline. Read tanduna.projects.get first and pass project.name and project.tagline exactly as expected; a changed value rejects the save. content is the agreed replacement: one line each, not blank, name up to 200 and tagline up to 500 characters (Unicode code points). The slug, visibility, story, repository and tasks do not change.',
-      inputSchema: objectSchema({
-        projectSlug: stringSchema('Project slug.', 200),
-        expected: { ...objectSchema({ name: { type: 'string' }, tagline: { type: 'string' } }, ['name', 'tagline']), description: 'project.name and project.tagline from the latest tanduna.projects.get, byte for byte.' },
-        content: { ...objectSchema({ name: stringSchema('New project name.', PROJECT_NAME_MAX), tagline: stringSchema('New one-line tagline.', PROJECT_TAGLINE_MAX) }, ['name', 'tagline']), description: 'The replacement the person agreed to.' },
-      }, ['projectSlug', 'expected', 'content']),
-      annotations: writeAnnotations({ destructive: true }),
-    },
-    mutates: true,
-    async run({ app, actorId }, value) {
-      const input = record(value);
-      exactKeys(input, ['projectSlug', 'expected', 'content']);
-      const parsed = parseUpdateProjectIdentityInput({ expected: input.expected, content: input.content });
-      const project = await app.updateProjectIdentity(actorId, text(input.projectSlug, 'projectSlug', 200), parsed);
-      return { project: { slug: project.slug, name: project.name, tagline: project.tagline } };
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.projects.set_category',
-      title: 'Change a project category',
-      description: 'Project owners and admins replace the project\'s free-text category, which Explore and the quest board filter by. Read tanduna.projects.get first and pass project.category exactly as expectedCategory; a changed value rejects the save. category is the agreed replacement: one line, not blank, up to 100 characters (Unicode code points). Short lowercase words read best, such as games, science or developer tools. Nothing else about the project changes.',
-      inputSchema: objectSchema({
-        projectSlug: stringSchema('Project slug.', 200),
-        expectedCategory: { type: 'string', description: 'project.category from the latest tanduna.projects.get, byte for byte.' },
-        category: stringSchema('New project category.', PROJECT_CATEGORY_MAX),
-      }, ['projectSlug', 'expectedCategory', 'category']),
-      annotations: writeAnnotations({ destructive: true }),
-    },
-    mutates: true,
-    async run({ app, actorId }, value) {
-      const input = record(value);
-      exactKeys(input, ['projectSlug', 'expectedCategory', 'category']);
-      const parsed = parseUpdateProjectCategoryInput({ expected: input.expectedCategory, content: input.category });
-      const project = await app.updateProjectCategory(actorId, text(input.projectSlug, 'projectSlug', 200), parsed);
-      return { project: { slug: project.slug, category: project.category } };
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.projects.update_roadmap',
-      title: 'Save a project roadmap',
-      description: 'Maintainers save the long-term roadmap people read first on the project Roadmap page: a plain-language vision, horizons (for example 5 years, 3 years, 12 months) and quarters with a status (done, now, next, later). The next waves and quests come from published task plans, not from this tool. Read tanduna.projects.get first and pass roadmap.updatedAt as expectedUpdatedAt (null when no roadmap is saved); a stale value is rejected. roadmap replaces the whole roadmap; null removes it. Limits: vision 1200 characters, 4 horizons, 8 quarters, labels 60, themes 120, summaries 800, 8 goals of 240 each.',
-      inputSchema: objectSchema({
-        projectSlug: stringSchema('Project slug.', 200),
-        expectedUpdatedAt: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'null' }], description: 'roadmap.updatedAt from the latest tanduna.projects.get, or null when none is saved.' },
-        roadmap: {
-          anyOf: [
-            objectSchema({
-              vision: stringSchema('Where the project is going and what changes for its users, in plain words.', 1200),
-              horizons: { type: 'array', maxItems: 4, items: objectSchema({
-                label: stringSchema('Horizon, for example "5 years".', 60),
-                summary: stringSchema('What the project looks like at that horizon.', 800),
-                goals: { type: 'array', maxItems: 8, items: stringSchema('One concrete goal.', 240) },
-              }, ['label', 'summary', 'goals']) },
-              quarters: { type: 'array', maxItems: 8, items: objectSchema({
-                label: stringSchema('Quarter, for example "Q1 · Dec 2026 – Feb 2027".', 60),
-                status: { type: 'string', enum: ['done', 'now', 'next', 'later'] },
-                theme: stringSchema('The quarter in a few words.', 120),
-                summary: { type: 'string', maxLength: 800, description: 'What the quarter delivers for users. May be empty.' },
-                goals: { type: 'array', maxItems: 8, items: stringSchema('One concrete goal.', 240) },
-              }, ['label', 'status', 'theme', 'summary', 'goals']) },
-            }, ['vision', 'horizons', 'quarters']),
-            { type: 'null' },
-          ],
-          description: 'The complete roadmap, or null to remove it.',
-        },
-      }, ['projectSlug', 'expectedUpdatedAt', 'roadmap']),
-      annotations: writeAnnotations({ destructive: true }),
-    },
-    mutates: true,
-    async run({ app, actorId }, value) {
-      const input = record(value);
-      exactKeys(input, ['projectSlug', 'expectedUpdatedAt', 'roadmap']);
-      const parsed = parseUpdateProjectRoadmapInput({ expectedUpdatedAt: input.expectedUpdatedAt, roadmap: input.roadmap });
-      return { roadmap: await app.updateProjectRoadmap(actorId, text(input.projectSlug, 'projectSlug', 200), parsed) };
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.projects.add_image',
-      title: 'Add an image to a project',
-      description: 'Maintainers add one image to a project they can configure: a PNG, JPEG or WebP of at most 3 MiB, with alt text that describes it. Send exactly one of imageUrl (preferred: a file in this project\'s connected public GitHub repository, as https://raw.githubusercontent.com/<owner>/<repo>/<ref>/<path> or https://github.com/<owner>/<repo>/blob/<ref>/<path>; Tanduna downloads it) or imageBase64 (the bytes, base64-encoded). cover true puts it first (position 0, the cover shown in Explore and on the landing); otherwise it goes last. A project holds at most 6 images (8 MiB in total). Use illustrative images only: no real people, logos or text baked in. Read tanduna.projects.get afterwards to see the saved order.',
+      name: 'tanduna.projects.update',
+      title: 'Change a project',
+      description: 'Project owners and admins change one thing per call; send exactly one of story, identity, category, roadmap, addImage or removeImage. Read tanduna.projects.get first: every change except an image is compared with what you read, and a stale value is refused. Obtain the person’s agreement first, and after an uncertain result read the project before retrying.',
       inputSchema: { ...objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
-        imageUrl: { type: 'string', description: 'A file in the project\'s connected GitHub repository (raw.githubusercontent.com or github.com blob/raw URL).', maxLength: 2000 },
-        imageBase64: { type: 'string', description: 'The image bytes, base64-encoded (no data: prefix). Use imageUrl instead when the image is in the repository.', maxLength: PROJECT_IMAGE_BASE64_LIMIT },
-        contentType: { type: 'string', enum: ['image/png', 'image/jpeg', 'image/webp'] },
-        altText: { type: 'string', description: 'What the image shows, for people who cannot see it.', minLength: 1, maxLength: 300 },
-        caption: { type: 'string', description: 'Optional caption shown with the image.', maxLength: 500 },
-        cover: { type: 'boolean', description: 'true makes this the cover (first image).' },
-      }, ['projectSlug', 'contentType', 'altText']), oneOf: [{ required: ['imageUrl'], not: { required: ['imageBase64'] } }, { required: ['imageBase64'], not: { required: ['imageUrl'] } }] },
-      annotations: writeAnnotations(),
+        story: { ...objectSchema({
+          expected: { ...campaignContentSchema(true), description: 'project.descriptionMarkdown, campaign.storySections and campaign.links from the latest read, with null values and array order preserved.' },
+          content: { ...campaignContentSchema(), description: 'The complete replacement. Empty description, empty arrays or null metadata clear those fields.' },
+        }, ['expected', 'content']), description: 'The description, story sections and related links of a public project, up to 300000 UTF-8 bytes together. Story sections override the full description when present; the description still supplies the introduction.' },
+        identity: { ...objectSchema({
+          expected: { ...objectSchema({ name: { type: 'string' }, tagline: { type: 'string' } }, ['name', 'tagline']), description: 'project.name and project.tagline from the latest read, byte for byte.' },
+          content: objectSchema({ name: stringSchema('New project name.', PROJECT_NAME_MAX), tagline: stringSchema('New one-line tagline.', PROJECT_TAGLINE_MAX) }, ['name', 'tagline']),
+        }, ['expected', 'content']), description: 'The name and tagline, one line each. The slug does not change.' },
+        category: { ...objectSchema({
+          expected: { type: 'string', description: 'project.category from the latest read, byte for byte.' },
+          content: stringSchema('New category.', PROJECT_CATEGORY_MAX),
+        }, ['expected', 'content']), description: 'The free-text category Explore and the quest board filter by. Short lowercase words read best, such as games or developer tools.' },
+        roadmap: { ...objectSchema({
+          expectedUpdatedAt: { anyOf: [{ type: 'integer', minimum: 1 }, { type: 'null' }], description: 'roadmap.updatedAt from the latest read, or null when none is saved.' },
+          content: roadmapSchema,
+        }, ['expectedUpdatedAt', 'content']), description: 'The long-term roadmap people read first: vision (1200 characters), up to 4 horizons and 8 quarters. It replaces the whole roadmap.' },
+        addImage: { ...objectSchema({
+          imageUrl: { type: 'string', description: 'Preferred: a file in the project\'s connected public GitHub repository (raw.githubusercontent.com or github.com blob/raw URL); Tanduna downloads it.', maxLength: 2000 },
+          imageBase64: { type: 'string', description: 'The image bytes, base64-encoded (no data: prefix).', maxLength: PROJECT_IMAGE_BASE64_LIMIT },
+          contentType: { type: 'string', enum: ['image/png', 'image/jpeg', 'image/webp'] },
+          altText: { type: 'string', description: 'What the image shows, for people who cannot see it.', minLength: 1, maxLength: 300 },
+          caption: { type: 'string', description: 'Optional caption shown with the image.', maxLength: 500 },
+          cover: { type: 'boolean', description: 'true makes this the cover (first image).' },
+        }, ['contentType', 'altText']), oneOf: [{ required: ['imageUrl'], not: { required: ['imageBase64'] } }, { required: ['imageBase64'], not: { required: ['imageUrl'] } }], description: 'One PNG, JPEG or WebP of at most 3 MiB; send exactly one of imageUrl or imageBase64. A project holds at most 6 images (8 MiB in total). Illustrations only: no real people, logos or text baked in.' },
+        removeImage: { ...objectSchema({ imageId: stringSchema('Image id from tanduna.projects.get.', 300) }, ['imageId']), description: 'Remove one image; the next one becomes the cover when the first goes.' },
+      }, ['projectSlug']), minProperties: 2, maxProperties: 2 },
+      annotations: writeAnnotations({ destructive: true }),
     },
     mutates: true,
     async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'imageUrl', 'imageBase64', 'contentType', 'altText', 'caption', 'cover']);
+      const input = record(value);
+      exactKeys(input, ['projectSlug', ...PROJECT_CHANGES]);
+      const changes = PROJECT_CHANGES.filter((key) => input[key] !== undefined);
+      if (changes.length !== 1) throw new ToolInputError('Send exactly one of story, identity, category, roadmap, addImage or removeImage.');
+      const change = changes[0]!;
       const slug = text(input.projectSlug, 'projectSlug', 200);
-      const contentType = enumValue(input.contentType, 'contentType', ['image/png', 'image/jpeg', 'image/webp'] as const);
-      // Length and character limits (in code points) are the media service's; the tool only requires real alt text.
-      if (typeof input.altText !== 'string' || input.altText.trim().length === 0) throw new ToolInputError('altText must describe the image');
-      if (input.caption !== undefined && typeof input.caption !== 'string') throw new ToolInputError('caption must be a string');
-      if (input.cover !== undefined && typeof input.cover !== 'boolean') throw new ToolInputError('cover must be a boolean');
-      if ((input.imageUrl === undefined) === (input.imageBase64 === undefined)) throw new ToolInputError('Send exactly one of imageUrl or imageBase64');
-      let bytes: Uint8Array;
-      if (input.imageUrl !== undefined) {
-        // Only someone who can configure the project makes the server download anything for it.
-        const project = await app.getPublicProject(slug, actorId);
-        if (!(await app.capabilitiesFor(actorId, project)).has('project.configure')) throw new DomainError('FORBIDDEN', 'Missing project.configure capability');
-        const connection = await app.getProjectRepositoryConnection(slug, actorId);
-        bytes = await fetchRepositoryImage(input.imageUrl, connection?.fullName ?? null);
-      } else bytes = decodeImageBase64(input.imageBase64);
-      const current = await app.listProjectMedia(slug, actorId);
-      const staged = await app.createStagedProjectMedia(actorId, { uploadKey: crypto.randomUUID(), bytes, contentType, altText: input.altText, caption: input.caption ?? '', isReference: false });
-      const added = selection(staged);
-      const kept = current.map(selection);
-      let images: ProjectMedia[];
-      try {
-        images = await app.updateProjectMedia(actorId, slug, { expected: kept, images: input.cover === true ? [added, ...kept] : [...kept, added] });
-      } catch (error) {
-        // Do not leave the bytes in the actor's staging quota when the project refuses them.
-        await app.deleteStagedProjectMedia(actorId, staged.id).catch(() => undefined);
-        throw error;
+      const body = record(input[change], change);
+      switch (change) {
+        case 'story':
+          exactKeys(body, ['expected', 'content']);
+          return { campaign: await app.updateProjectCampaignContent(actorId, slug, parseUpdateProjectCampaignContentInput({ expected: body.expected, content: body.content })) };
+        case 'identity': {
+          exactKeys(body, ['expected', 'content']);
+          const project = await app.updateProjectIdentity(actorId, slug, parseUpdateProjectIdentityInput({ expected: body.expected, content: body.content }));
+          return { project: { slug: project.slug, name: project.name, tagline: project.tagline } };
+        }
+        case 'category': {
+          exactKeys(body, ['expected', 'content']);
+          const project = await app.updateProjectCategory(actorId, slug, parseUpdateProjectCategoryInput({ expected: body.expected, content: body.content }));
+          return { project: { slug: project.slug, category: project.category } };
+        }
+        case 'roadmap':
+          exactKeys(body, ['expectedUpdatedAt', 'content']);
+          return { roadmap: await app.updateProjectRoadmap(actorId, slug, parseUpdateProjectRoadmapInput({ expectedUpdatedAt: body.expectedUpdatedAt, roadmap: body.content })) };
+        case 'addImage':
+          return addProjectImage(app, actorId, slug, body);
+        case 'removeImage': {
+          exactKeys(body, ['imageId']);
+          const imageId = text(body.imageId, 'removeImage.imageId', 300);
+          const current = (await app.listProjectMedia(slug, actorId)).map(selection);
+          if (!current.some((image) => image.id === imageId)) throw new ToolInputError('No image with that id on this project. Read tanduna.projects.get for the current ids.');
+          const images = await app.updateProjectMedia(actorId, slug, { expected: current, images: current.filter((image) => image.id !== imageId) });
+          return { images: images.map(imageView) };
+        }
       }
-      return { image: imageView(images.find((image) => image.id === staged.id)!), images: images.map(imageView) };
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.projects.remove_image',
-      title: 'Remove an image from a project',
-      description: 'Maintainers remove one image from a project they can configure, by the id that tanduna.projects.get lists. The remaining images keep their order; the next one becomes the cover when the first is removed.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), imageId: stringSchema('Image id from tanduna.projects.get.', 300) }, ['projectSlug', 'imageId']),
-      annotations: writeAnnotations({ destructive: true, idempotent: true }),
-    },
-    mutates: true,
-    async run({ app, actorId }, value) {
-      const input = record(value); exactKeys(input, ['projectSlug', 'imageId']);
-      const slug = text(input.projectSlug, 'projectSlug', 200);
-      const imageId = text(input.imageId, 'imageId', 300);
-      const current = (await app.listProjectMedia(slug, actorId)).map(selection);
-      if (!current.some((image) => image.id === imageId)) throw new ToolInputError('No image with that id on this project. Read tanduna.projects.get for the current ids.');
-      const images = await app.updateProjectMedia(actorId, slug, { expected: current, images: current.filter((image) => image.id !== imageId) });
-      return { images: images.map(imageView) };
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.projects.join',
-      title: 'Join a Tanduna project',
-      description: 'Join one visible community project as the logged-in user using the existing membership rules.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200) }, ['projectSlug']),
-      annotations: writeAnnotations({ idempotent: true }),
-    },
-    mutates: true,
-    async run({ app, actorId }, value) {
-      const input = record(value);
-      exactKeys(input, ['projectSlug']);
-      const project = await app.getProjectBySlug(text(input.projectSlug, 'projectSlug', 200), actorId);
-      const membership = await app.joinCommunity(actorId, project.id);
-      return { projectId: project.id, membership: membership ?? null };
-    },
-  },
-  {
-    definition: {
-      name: 'tanduna.inbox.list',
-      title: 'Read my Tanduna Inbox',
-      description: 'Read saved notifications for the current authenticated person, newest first. Default 50, maximum 100; ALL means non-archived. Reading never marks, archives or schedules.',
-      inputSchema: objectSchema({
-        state: { type: 'string', enum: inboxStates, default: 'ALL' },
-        category: { type: 'string', enum: inboxCategories },
-        limit: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
-        cursor: stringSchema('Opaque nextCursor; retain the same state and category while paging.', 2048),
-      }, []),
-      annotations: readAnnotations,
-    },
-    mutates: false,
-    async run({ app, actorId }, value) {
-      const input = record(value);
-      exactKeys(input, ['state', 'category', 'limit', 'cursor']);
-      const query: InboxQuery = {};
-      if (input.state !== undefined) query.state = enumValue(input.state, 'state', inboxStates);
-      if (input.category !== undefined) query.category = enumValue(input.category, 'category', inboxCategories);
-      if (input.limit !== undefined) query.limit = conversationLimit(input.limit);
-      if (input.cursor !== undefined) query.cursor = nonNulText(input.cursor, 'cursor', 2048);
-      return app.queryInbox(actorId, query);
     },
   },
   {
@@ -787,6 +725,21 @@ const tools: RegisteredTool[] = [
       const input = record(value);
       exactKeys(input, ['questId']);
       return { quest: await app.releaseTaskClaim(actorId, text(input.questId, 'questId', 300)) };
+    },
+  },
+  {
+    definition: {
+      name: 'tanduna.review.list',
+      title: 'Pull requests waiting for review',
+      description: 'Pull requests that passed the Gauntlet and are waiting for review in the projects you maintain, longest wait first (up to 100). Review and merge them on GitHub, then mark the quest done with tanduna.quests.update.',
+      inputSchema: objectSchema({}),
+      annotations: readAnnotations,
+    },
+    mutates: false,
+    async run({ app, actorId }, value) {
+      exactKeys(record(value), []);
+      const waiting = await app.listReviewQueue(actorId);
+      return { pullRequests: waiting.map(({ taskId, ...pull }) => ({ ...pull, questId: taskId })) };
     },
   },
 ];

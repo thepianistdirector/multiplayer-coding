@@ -27,35 +27,36 @@ async function fixture(actor = 'roadmap_owner') {
 }
 
 describe('MCP project roadmap', () => {
-  it('advertises update_roadmap with its required fields in the endpoint and the docs', () => {
-    const tool = TANDUNA_MCP_TOOLS.find((item) => item.name === 'tanduna.projects.update_roadmap')!;
-    expect(tool.inputSchema.required).toEqual(['projectSlug', 'expectedUpdatedAt', 'roadmap']);
+  it('advertises the roadmap change with its required fields in the endpoint and the docs', () => {
+    const tool = TANDUNA_MCP_TOOLS.find((item) => item.name === 'tanduna.projects.update')!;
+    type Node = { required: string[]; properties: Record<string, Node>; anyOf: Node[]; items: Node };
+    const change = (tool.inputSchema as unknown as Node).properties.roadmap!;
+    expect(change.required).toEqual(['expectedUpdatedAt', 'content']);
     expect(tool.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
-    expect(docsFullMarkdown()).toContain('### tanduna.projects.update_roadmap');
+    expect(docsFullMarkdown()).toContain('### tanduna.projects.update');
     // An empty quarter summary is valid input; the advertised schema must not reject it.
-    type Node = { properties: Record<string, Node>; anyOf: Node[]; items: Node };
-    const quarter = (tool.inputSchema as unknown as Node).properties.roadmap.anyOf[0]!.properties.quarters.items.properties.summary;
+    const quarter = change.properties.content!.anyOf[0]!.properties.quarters!.items.properties.summary;
     expect(quarter).toEqual(expect.not.objectContaining({ minLength: expect.anything() }));
   });
 
   it('saves the roadmap, returns it from projects.get and rejects a stale token', async () => {
     const { project, call, persist } = await fixture();
     expect((await call('tanduna.projects.get', { projectSlug: project.slug })).structuredContent.roadmap).toEqual({ roadmap: null, updatedAt: null });
-    const saved = await call('tanduna.projects.update_roadmap', { projectSlug: project.slug, expectedUpdatedAt: null, roadmap });
+    const saved = await call('tanduna.projects.update', { projectSlug: project.slug, roadmap: { expectedUpdatedAt: null, content: roadmap } });
     expect(saved.isError).toBe(false);
     expect(saved.structuredContent.roadmap.roadmap).toEqual(roadmap);
     expect(persist).toHaveBeenCalled();
     const read = (await call('tanduna.projects.get', { projectSlug: project.slug })).structuredContent.roadmap;
     expect(read).toEqual(saved.structuredContent.roadmap);
-    const stale = await call('tanduna.projects.update_roadmap', { projectSlug: project.slug, expectedUpdatedAt: null, roadmap });
+    const stale = await call('tanduna.projects.update', { projectSlug: project.slug, roadmap: { expectedUpdatedAt: null, content: roadmap } });
     expect(stale.isError).toBe(true);
   });
 
   it('refuses a guest and a malformed roadmap without saving', async () => {
     const guest = await fixture('roadmap_guest');
-    expect((await guest.call('tanduna.projects.update_roadmap', { projectSlug: guest.project.slug, expectedUpdatedAt: null, roadmap })).isError).toBe(true);
+    expect((await guest.call('tanduna.projects.update', { projectSlug: guest.project.slug, roadmap: { expectedUpdatedAt: null, content: roadmap } })).isError).toBe(true);
     const owner = await fixture();
-    const bad = await owner.call('tanduna.projects.update_roadmap', { projectSlug: owner.project.slug, expectedUpdatedAt: null, roadmap: { ...roadmap, quarters: [{ ...roadmap.quarters[0], status: 'soon' }] } });
+    const bad = await owner.call('tanduna.projects.update', { projectSlug: owner.project.slug, roadmap: { expectedUpdatedAt: null, content: { ...roadmap, quarters: [{ ...roadmap.quarters[0], status: 'soon' }] } } });
     expect(bad.isError).toBe(true);
     expect((await owner.call('tanduna.projects.get', { projectSlug: owner.project.slug })).structuredContent.roadmap).toEqual({ roadmap: null, updatedAt: null });
   });

@@ -92,10 +92,10 @@ describe('category form', () => {
     const read = await call('tanduna.projects.get', { projectSlug: 'category-web' });
     const expectedCategory = read.structuredContent.project.category;
     expect(expectedCategory).toBe(LEGACY);
-    const stale = await call('tanduna.projects.set_category', { projectSlug: 'category-web', expectedCategory: 'tools', category: 'games' });
+    const stale = await call('tanduna.projects.update', { projectSlug: 'category-web', category: { expected: 'tools', content: 'games' } });
     expect(stale.isError).toBe(true);
     expect(saveApp).not.toHaveBeenCalled();
-    const saved = await call('tanduna.projects.set_category', { projectSlug: 'category-web', expectedCategory, category: 'games' });
+    const saved = await call('tanduna.projects.update', { projectSlug: 'category-web', category: { expected: expectedCategory, content: 'games' } });
     expect(saved.structuredContent).toEqual({ project: { slug: 'category-web', category: 'games' } });
     expect(saveApp).toHaveBeenCalledTimes(1);
     expect((await call('tanduna.projects.get', { projectSlug: 'category-web' })).structuredContent.project.category).toBe('games');

@@ -61,22 +61,16 @@ The rendered/Markdown reference derives their exact input schemas from the endpo
 | `tanduna.projects.get` | Read a visible project's saved campaign story, members and connected repository; `repository.connectionId` is what quests use as their repository. |
 | `tanduna.quests.list` | Find quests. Without `projectSlug`: open quests across every public project, unclaimed first, with `query` and `available` filters. With it: that project's quests in bounded pages. |
 | `tanduna.quests.get` | Read one quest in one call: saved fields and claim, the Markdown work brief, and its Gauntlet rules with recent pull request verdicts. |
-| `tanduna.repositories.candidates` | Read unexpired repository choices authorized through the browser flow. |
-| `tanduna.projects.create` | Create a project atomically with an authorized repository candidate; it does not create or publish a repository. |
-| `tanduna.projects.update_story` | Replace a public campaign description, ordered story sections and related links against its exact previously read content. Requires project.configure. |
-| `tanduna.projects.set_category` | Change a project's free-text category against the exact category previously read. One line, up to 100 characters. Same callers as `update_identity`. |
-| `tanduna.projects.update_identity` | Rename a project or change its tagline against the exact name and tagline previously read. One line each, up to 200 and 500 characters. Requires a project owner or admin. |
-| `tanduna.projects.add_image` | Add one PNG, JPEG or WebP image (at most 3 MiB) with alt text, from `imageUrl` (a file in the project's connected public GitHub repository, downloaded by Tanduna) or `imageBase64`, to a project; `cover: true` makes it the first image, which discovery shows as the cover. At most 6 images. Requires project.configure. |
-| `tanduna.projects.update_roadmap` | Save the project's long-term roadmap for people: vision, horizons and quarters. Pass `roadmap.updatedAt` from `tanduna.projects.get` as `expectedUpdatedAt`. Requires project.configure. |
-| `tanduna.projects.remove_image` | Remove one project image by the id `tanduna.projects.get` lists. Requires project.configure. |
-| `tanduna.projects.join` | Join a visible project under existing membership rules. |
-| `tanduna.inbox.list` | Read the current actor’s saved notifications with bounded state/category filtering; reading does not mark or archive. |
+| `tanduna.me.get` | The signed-in person in one read: linked GitHub account, the quests they hold or held, the repositories they can create a project from, and their inbox. `inbox` filters or pages it; reading does not mark or archive. |
+| `tanduna.projects.create` | Create a project atomically with an authorized repository candidate from `tanduna.me.get`; it does not create or publish a repository. |
+| `tanduna.projects.update` | Make exactly one change to a project: `story`, `identity`, `category`, `roadmap`, `addImage` or `removeImage`. Story, identity, category and roadmap are compared with what was read, and a stale value is refused. Requires a project owner or admin. |
 | `tanduna.quests.create` | Create a quest using the complete saved revision contract; `publish: true` puts it on the quest board in the same call, otherwise it is a maintainer draft. `sizeClass` S, M (default) or L sets the line budget. |
 | `tanduna.quests.update` | Make exactly one change to a quest: `fields` (replace every field), `publish: true`, `close` with a reason, `done` with the merged pull request's number, or `gauntlet` (size class and changed-line budget; `null` resets it). |
 | `tanduna.quests.claim` | Claim an open quest, with an optional note, and get its work brief. Joins a public project; lasts 48 hours unless a pull request is open; at most three per person per project. |
 | `tanduna.quests.release` | Release a claim under existing claimant/maintainer rules; returns the saved quest or a minimal release receipt. |
+| `tanduna.review.list` | The pull requests that passed the Gauntlet and wait for review in the projects the person maintains, longest wait first. |
 
-The adapter does not expose invitations, member-role administration, releases, Build Jams, billing, treasury, general repository administration, pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Claim and release are available through both the web and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the quest after an uncertain response before retrying. Repository authorization begins in the web workspace; the tools can read its saved candidates and create a project with one. A maintainer publishes a draft quest with `tanduna.quests.update` and `publish: true`, or from its page. Capacity pledging, automatic execution and billing are not operational.
+The adapter does not expose invitations, member-role administration, releases, Build Jams, billing, treasury, general repository administration, opening, reviewing or merging pull requests, runners, pledges, leases, runs, or provider operations. Their presence elsewhere in source does not establish that they are operational. Claim and release are available through both the web and MCP. A successful claim coordinates work; it does not execute instructions or accept a contribution. Claim retries by the same person preserve the original claim; release is not marked idempotent, so read the quest after an uncertain response before retrying. Repository authorization begins in the web workspace; the tools can read its saved candidates and create a project with one. A maintainer publishes a draft quest with `tanduna.quests.update` and `publish: true`, or from its page. Capacity pledging, automatic execution and billing are not operational.
 
 ## Finding and claiming a quest
 
@@ -88,17 +82,24 @@ The `fields` change of `tanduna.quests.update` replaces the complete revision; o
 
 ## Inbox
 
-`tanduna.inbox.list` reads the current actor's saved notices, newest first: default 50, maximum 100. `state` is `ALL` (non-archived), `UNREAD`, `READ` or `ARCHIVED`; optional `category` selects one category. Pass `nextCursor` as `cursor` with the same filters; omit it for a later latest check. The cursor is an ordering marker, not an access grant or delivery checkpoint. Reading never marks or archives.
+`tanduna.me.get` returns the person's saved notices as `inbox`, newest first: `items` and `nextCursor`. Its optional `inbox` argument takes `state` (`ALL`, which means not archived, `UNREAD`, `READ` or `ARCHIVED`), `category`, `limit` (default 50, maximum 100) and `cursor` (the previous `nextCursor`, with the same filters; omit it for a later latest check). The cursor is an ordering marker, not an access grant or delivery checkpoint. Reading never marks or archives.
 
 In-app notices do not wake inactive clients or create a background schedule. Confirm these capabilities through the connected endpoint’s actual tool list; local handler tests do not prove hosted client authentication.
 
 Questions about a quest or its pull request go on GitHub, through tools the person authorized separately. A reply is advice, not acceptance of the work.
 
-## Public campaign story editing
+## Changing a project
 
-Read `tanduna.projects.get` before a story change. Build the complete `expected` snapshot from `project.descriptionMarkdown`, `campaign.storySections` and `campaign.links`; preserve exact text, nulls and array order. Agree on the replacement with the person and call `tanduna.projects.update_story` with `projectSlug`, `expected` and the complete replacement `content`. The existing `project.configure` capability is required, and this operation is limited to public projects. Empty descriptions, empty arrays or null metadata can clear content. Nonempty story sections supply the full story; the description still supplies the introduction.
+Read `tanduna.projects.get`, agree on the change with the person, then call `tanduna.projects.update` with `projectSlug` and exactly one of:
 
-A concurrent change rejects the stale save. After a conflict or uncertain result, read the saved project before retrying. Successful results return the authoritative campaign view after normal persistence. This operation does not upload covers or alter the project address, repository, license, frozen task plans or billing. New content text is limited to 300,000 UTF-8 bytes in total; the endpoint schema lists individual field and item limits.
+- `story` (`expected`, `content`): the description, ordered story sections and related links of a public project. Build `expected` from `project.descriptionMarkdown`, `campaign.storySections` and `campaign.links`; preserve exact text, nulls and array order. Empty descriptions, empty arrays or null metadata clear content. Nonempty story sections supply the full story; the description still supplies the introduction. New text is limited to 300,000 UTF-8 bytes in total.
+- `identity` (`expected`, `content`): name and tagline, one line each, up to 200 and 500 characters.
+- `category` (`expected`, `content`): one line, up to 100 characters.
+- `roadmap` (`expectedUpdatedAt`, `content`): the long-term roadmap; `null` content removes it. Pass `roadmap.updatedAt` as read, or `null` when none is saved.
+- `addImage` (`imageUrl` or `imageBase64`, `contentType`, `altText`, `caption`, `cover`): one PNG, JPEG or WebP of at most 3 MiB. `imageUrl` must be a file in the project's connected public GitHub repository. `cover: true` makes it the first image, which discovery shows as the cover. At most 6 images.
+- `removeImage` (`imageId`): remove one image by the id `tanduna.projects.get` lists.
+
+A concurrent change rejects a stale save. After a conflict or uncertain result, read the saved project before retrying. A change never alters the project address, repository, license or quests.
 
 ## Publishing quests
 

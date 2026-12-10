@@ -3,7 +3,7 @@ import type { AppContract } from '@multiplayer/server';
 import { describe, expect, it, vi } from 'vitest';
 import { callTandunaMcpTool, TANDUNA_MCP_TOOLS } from '../lib/mcp-tools';
 
-const name = 'tanduna.inbox.list';
+const name = 'tanduna.me.get';
 const states = ['ALL', 'UNREAD', 'READ', 'ARCHIVED'];
 const categories = [
   'GENERAL',
@@ -58,6 +58,9 @@ const page = {
 function fixture() {
   const methods = {
     queryInbox: vi.fn().mockResolvedValue(page),
+    getSourceControlIdentity: vi.fn().mockResolvedValue(null),
+    listClaimedQuests: vi.fn().mockResolvedValue([]),
+    listGitHubRepositoryCandidates: vi.fn().mockResolvedValue([]),
     inbox: vi.fn(),
     markNotificationRead: vi.fn(),
     archiveNotifications: vi.fn(),
@@ -76,7 +79,9 @@ function fixture() {
 describe('MCP bounded Inbox transport', () => {
   it('advertises current-user reads with the complete state/category enums and bounded cursor', () => {
     const tool = TANDUNA_MCP_TOOLS.find((tool) => tool.name === name)!;
-    expect(tool.inputSchema).toMatchObject({
+    expect(tool.inputSchema).toMatchObject({ type: 'object', additionalProperties: false, required: [] });
+    const filter = (tool.inputSchema.properties as Record<string, { properties: object }>).inbox!;
+    expect(filter).toMatchObject({
       type: 'object',
       additionalProperties: false,
       required: [],
@@ -87,7 +92,7 @@ describe('MCP bounded Inbox transport', () => {
         cursor: { minLength: 1, maxLength: 2048 },
       },
     });
-    expect(Object.keys(tool.inputSchema.properties as object)).toEqual([
+    expect(Object.keys(filter.properties)).toEqual([
       'state',
       'category',
       'limit',
@@ -110,10 +115,10 @@ describe('MCP bounded Inbox transport', () => {
     'forwards only supplied filters, preserving typed and legacy targets without side effects',
     async (query) => {
       const f = fixture();
-      const result = await callTandunaMcpTool(name, query, f.ctx);
+      const result = await callTandunaMcpTool(name, query && { inbox: query }, f.ctx);
       expect(result?.isError).toBe(false);
-      expect(result?.structuredContent).toBe(page);
-      expect(JSON.parse(result!.content[0]!.text)).toEqual(page);
+      expect(result?.structuredContent?.inbox).toBe(page);
+      expect(JSON.parse(result!.content[0]!.text).inbox).toEqual(page);
       expect(f.queryInbox).toHaveBeenCalledExactlyOnceWith('current-actor', query ?? {});
       for (const method of [
         f.saveApp,
@@ -132,7 +137,7 @@ describe('MCP bounded Inbox transport', () => {
     const f = fixture();
     for (const state of states)
       for (const category of categories) {
-        expect((await callTandunaMcpTool(name, { state, category }, f.ctx))?.isError).toBe(false);
+        expect((await callTandunaMcpTool(name, { inbox: { state, category } }, f.ctx))?.isError).toBe(false);
         expect(f.queryInbox).toHaveBeenLastCalledWith('current-actor', { state, category });
       }
     expect(f.saveApp).not.toHaveBeenCalled();
@@ -168,7 +173,10 @@ describe('MCP bounded Inbox transport', () => {
     { notificationIds: ['typed'] },
   ])('rejects unsupported filters and caller identity before querying: %j', async (query) => {
     const f = fixture();
-    expect((await callTandunaMcpTool(name, query, f.ctx))?.isError).toBe(true);
+    // Neither as the inbox filter nor beside it.
+    expect((await callTandunaMcpTool(name, { inbox: query }, f.ctx))?.isError).toBe(true);
+    if (query && typeof query === 'object' && !Array.isArray(query))
+      expect((await callTandunaMcpTool(name, query, f.ctx))?.isError).toBe(true);
     expect(f.queryInbox).not.toHaveBeenCalled();
     expect(f.saveApp).not.toHaveBeenCalled();
   });
@@ -177,7 +185,7 @@ describe('MCP bounded Inbox transport', () => {
     const f = fixture();
     const empty = { items: [], nextCursor: null };
     f.queryInbox.mockResolvedValueOnce(empty);
-    expect((await callTandunaMcpTool(name, { state: 'ARCHIVED' }, f.ctx))?.structuredContent).toBe(
+    expect((await callTandunaMcpTool(name, { inbox: { state: 'ARCHIVED' } }, f.ctx))?.structuredContent?.inbox).toBe(
       empty,
     );
   });
