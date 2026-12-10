@@ -95,7 +95,7 @@ describe('ordinary public documentation', () => {
   });
 
   it('makes MCP setup reachable from the landing without promising automatic execution', () => {
-    const html = renderToStaticMarkup(createElement(LandingPresentation, { viewer: null, campaigns: [], state: 'example', totals: { projects: 0, quests: null } }));
+    const html = renderToStaticMarkup(createElement(LandingPresentation, { viewer: null }));
     expect(html).toContain('href="/guide/connect-through-mcp"');
     expect(html).toContain('Copy setup for my agent');
     expect(html).toContain('find open quests');
