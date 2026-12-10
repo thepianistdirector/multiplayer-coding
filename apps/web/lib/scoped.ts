@@ -12,14 +12,7 @@ export type {
   MemberSummary,
   MessageSummary,
   OrgMemberSummary,
-  PledgeSummary,
   ProposalSummary,
-  PullSummary,
-  ReleaseSummary,
-  RunEventSummary,
-  RunSummary,
-  RunnerSummary,
-  SlotSummary,
   TaskSummary,
   VoteSummary,
 } from '@multiplayer/server';
@@ -42,10 +35,6 @@ export function listOwnJamTeams(
 
 export function listActorProjects(app: AppContract, userId: string) {
   return app.listActorProjects(userId);
-}
-
-export function listPersonalRunners(app: AppContract, userId: string) {
-  return app.listPersonalRunners(userId);
 }
 
 export function getPublicProfile(app: AppContract, username: string, expectedUserId?: string) {
@@ -88,15 +77,6 @@ export function getScopedTaskView(
   return app.getScopedTaskView(projectSlug, taskId, viewerId);
 }
 
-export function getScopedRunView(
-  app: AppContract,
-  projectSlug: string,
-  runId: string,
-  viewerId: string | null,
-) {
-  return app.getScopedRunView(projectSlug, runId, viewerId);
-}
-
 export function getRunExecution(
   app: AppContract,
   projectSlug: string,
@@ -123,67 +103,12 @@ export function getScopedProposalView(
   return app.getScopedProposalView(projectSlug, proposalId, viewerId);
 }
 
-export function listProjectBuildSlots(
-  app: AppContract,
-  projectSlug: string,
-  viewerId: string | null,
-) {
-  return app.listProjectBuildSlots(projectSlug, viewerId);
-}
-
-export function getScopedBuildSlotView(
-  app: AppContract,
-  projectSlug: string,
-  slotId: string,
-  viewerId: string | null,
-) {
-  return app.getScopedBuildSlotView(projectSlug, slotId, viewerId);
-}
-
-export function listProjectPulls(app: AppContract, projectSlug: string, viewerId: string | null) {
-  return app.listProjectPulls(projectSlug, viewerId);
-}
-
-export function getScopedPullView(
-  app: AppContract,
-  projectSlug: string,
-  pullNumber: string,
-  viewerId: string | null,
-) {
-  return app.getScopedPullView(projectSlug, pullNumber, viewerId);
-}
-
-export function listProjectReleases(
-  app: AppContract,
-  projectSlug: string,
-  viewerId: string | null,
-) {
-  return app.listProjectReleases(projectSlug, viewerId);
-}
-
-export function getScopedRelease(
-  app: AppContract,
-  projectSlug: string,
-  releaseId: string,
-  viewerId: string | null,
-) {
-  return app.getScopedRelease(projectSlug, releaseId, viewerId);
-}
-
 export function listProjectMembers(
   app: AppContract,
   projectSlug: string,
   viewerId: string | null,
 ) {
   return app.listProjectMembers(projectSlug, viewerId);
-}
-
-export function getProjectTreasury(
-  app: AppContract,
-  projectSlug: string,
-  viewerId: string | null,
-) {
-  return app.getProjectTreasury(projectSlug, viewerId);
 }
 
 export function listPublicProjectOverview(

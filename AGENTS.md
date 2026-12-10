@@ -17,7 +17,7 @@ The product is being reworked. [Issue #203](https://github.com/thepianistdirecto
 | `packages/db` | Connection pools and SQL migrations. `migrations/` is the only schema source |
 | `packages/config` | Environment parsing |
 
-`packages/{runner-protocol,billing,storage,realtime}` are scheduled for deletion. The old runner (edge worker, Rust crates, desktop shell) is kept at tag `archive/runner-2026-12`.
+`packages/{billing,storage,realtime}` are scheduled for deletion. The old runner (edge worker, Rust crates, desktop shell) is kept at tag `archive/runner-2026-12`.
 
 ## Checks
 

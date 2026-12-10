@@ -50,7 +50,6 @@ export type LandingCampaign = {
   /** Immutable original published count when the project admin confirmed it. */
   originalTaskCount?: number | null;
   members: number;
-  releases: number;
   /** Every saved proposal still in DISCUSSION or VOTING; closed decisions are not counted. */
   openDecisions: number;
   /** An open proposal to read next, or null. Never a closed decision. */

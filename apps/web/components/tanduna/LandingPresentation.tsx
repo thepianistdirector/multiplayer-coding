@@ -803,10 +803,6 @@ function FeaturedCampaign({ campaign }: { campaign: LandingCampaign }) {
             <dd>{campaign.members}</dd>
           </div>
           <div>
-            <dt>Releases</dt>
-            <dd>{campaign.releases}</dd>
-          </div>
-          <div>
             <dt>Open quests</dt>
             <dd>{campaign.plan.open + campaign.plan.active}</dd>
           </div>

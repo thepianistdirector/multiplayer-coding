@@ -60,7 +60,6 @@ import { createServicePool, serviceDatabaseUrl } from '@multiplayer/db';
 import type { PgContext, Pool } from './client.js';
 import * as auth from './auth.js';
 import * as economy from './economy.js';
-import * as execution from './execution.js';
 import * as governance from './governance.js';
 import * as identity from './identity.js';
 import { listFollowedPublicProjects } from './followed-projects.js';
@@ -459,12 +458,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   setTaskModelRequirement(userId: string, taskId: string, requirement: TaskModelRequirement | null, expectedRequirement?: TaskModelRequirement | null) {
     return governance.setTaskModelRequirement(this.ctx(), userId, taskId, requirement, expectedRequirement);
   }
-  activateBuildSlot(userId: string, projectId: string, title: string, taskId?: string | null) {
-    return governance.activateBuildSlot(this.ctx(), userId, projectId, title, taskId);
-  }
-  applyCapacityPass(actorId: string, projectId: string) {
-    return governance.applyCapacityPass(this.ctx(), actorId, projectId);
-  }
   getScopedTask(projectSlug: string, taskId: string, userId: string | null) {
     return governance.getScopedTask(this.ctx(), projectSlug, taskId, userId);
   }
@@ -473,70 +466,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   getScopedProposal(projectSlug: string, proposalId: string, userId: string | null) {
     return governance.getScopedProposal(this.ctx(), projectSlug, proposalId, userId);
-  }
-  getScopedBuildSlot(projectSlug: string, slotId: string, userId: string | null) {
-    return governance.getScopedBuildSlot(this.ctx(), projectSlug, slotId, userId);
-  }
-
-  pairRunner(
-    userId: string,
-    input: { name: string; ownership: 'PERSONAL' | 'PROJECT'; projectId?: string; publicKey: string },
-  ) {
-    return execution.pairRunner(this.ctx(), userId, input);
-  }
-  revokeRunner(actorId: string, runnerId: string) {
-    return execution.revokeRunner(this.ctx(), actorId, runnerId);
-  }
-  offerPledge(
-    userId: string,
-    input: {
-      taskId: string;
-      runnerId: string;
-      adapter: 'codex' | 'simulated';
-      capabilityLabel: string;
-      maxDurationMs: number;
-      maxAttempts: number;
-      autoStart: boolean;
-      workspaceWrite: boolean;
-      networkPolicy: TaskRevisionFields['networkPolicy'];
-      signature: string;
-    },
-  ) {
-    return execution.offerPledge(this.ctx(), userId, input);
-  }
-  acceptPledge(actorId: string, pledgeId: string) {
-    return execution.acceptPledge(this.ctx(), actorId, pledgeId);
-  }
-  async claimLease(runnerId: string, token: string, presentedDigest: string) {
-    const result = await execution.claimLease(this.ctx(), runnerId, token, presentedDigest);
-    return result;
-  }
-  appendRunEvent(runId: string, type: string, body: string, leaseToken?: string) {
-    return execution.appendRunEvent(this.ctx(), runId, type, body, leaseToken);
-  }
-  markRunRunning(runId: string, leaseToken?: string) {
-    return execution.markRunRunning(this.ctx(), runId, leaseToken);
-  }
-  checkpointRun(runId: string, checkpoint: string, leaseToken?: string) {
-    return execution.checkpointRun(this.ctx(), runId, checkpoint, leaseToken);
-  }
-  blockProviderLimit(runId: string, summary: string, leaseToken?: string) {
-    return execution.blockProviderLimit(this.ctx(), runId, summary, leaseToken);
-  }
-  completeSimulatedRun(runId: string, leaseToken?: string) {
-    return execution.completeSimulatedRun(this.ctx(), runId, leaseToken);
-  }
-  cancelRun(userId: string, runId: string) {
-    return execution.cancelRun(this.ctx(), userId, runId);
-  }
-  getScopedRun(projectSlug: string, runId: string, userId: string | null) {
-    return execution.getScopedRun(this.ctx(), projectSlug, runId, userId);
-  }
-  getScopedPull(projectSlug: string, pullNumber: string, userId: string | null) {
-    return execution.getScopedPull(this.ctx(), projectSlug, pullNumber, userId);
-  }
-  reviewPullRequest(userId: string, projectId: string, pullRequestId: string, approved: boolean) {
-    return execution.reviewPullRequest(this.ctx(), userId, projectId, pullRequestId, approved);
   }
 
   applyBillingWebhook(signature: string, rawBody: string) {
@@ -575,9 +504,6 @@ export class PgApp implements AppContract, TrustedSeeding {
     planKey: 'builder_plus' | 'project_boost' | 'project_scale',
   ) {
     return economy.applyPlan(this.ctx(), actorUserId, subjectType, subjectId, planKey);
-  }
-  creditTreasury(actorId: string, projectId: string, amountMicro: number, reason: string) {
-    return economy.creditTreasury(this.ctx(), actorId, projectId, amountMicro, reason);
   }
   createJam(
     actorId: string,
@@ -623,9 +549,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   createSeedUser(input: SeedUserInput) {
     return identity.createSeedUser(this.ctx(), input);
   }
-  createRelease(userId: string, projectId: string, input: { title: string; tag: string; body: string }) {
-    return economy.createRelease(this.ctx(), userId, projectId, input);
-  }
   listPublicJams() {
     return economy.listPublicJams(this.ctx());
   }
@@ -640,9 +563,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   listFollowedPublicProjects(userId: string) {
     return listFollowedPublicProjects(this.ctx(), userId);
-  }
-  listPersonalRunners(userId: string) {
-    return execution.listPersonalRunners(this.ctx(), userId);
   }
   updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch) {
     return identity.updateProfile(this.ctx(), actorId, input, expected);
@@ -690,41 +610,14 @@ export class PgApp implements AppContract, TrustedSeeding {
   getScopedTaskView(projectSlug: string, taskId: string, viewerId: string | null) {
     return governance.getScopedTaskView(this.ctx(), projectSlug, taskId, viewerId);
   }
-  getScopedRunView(projectSlug: string, runId: string, viewerId: string | null) {
-    return execution.getScopedRunView(this.ctx(), projectSlug, runId, viewerId);
-  }
-  getRunExecution(projectSlug: string, runId: string, viewerId: string | null) {
-    return execution.getRunExecution(this.ctx(), projectSlug, runId, viewerId);
-  }
   listProjectProposals(projectSlug: string, viewerId: string | null) {
     return governance.listProjectProposals(this.ctx(), projectSlug, viewerId);
   }
   getScopedProposalView(projectSlug: string, proposalId: string, viewerId: string | null) {
     return governance.getScopedProposalView(this.ctx(), projectSlug, proposalId, viewerId);
   }
-  listProjectBuildSlots(projectSlug: string, viewerId: string | null) {
-    return governance.listProjectBuildSlots(this.ctx(), projectSlug, viewerId);
-  }
-  getScopedBuildSlotView(projectSlug: string, slotId: string, viewerId: string | null) {
-    return governance.getScopedBuildSlotView(this.ctx(), projectSlug, slotId, viewerId);
-  }
-  listProjectPulls(projectSlug: string, viewerId: string | null) {
-    return execution.listProjectPulls(this.ctx(), projectSlug, viewerId);
-  }
-  getScopedPullView(projectSlug: string, pullNumber: string, viewerId: string | null) {
-    return execution.getScopedPullView(this.ctx(), projectSlug, pullNumber, viewerId);
-  }
-  listProjectReleases(projectSlug: string, viewerId: string | null) {
-    return economy.listProjectReleases(this.ctx(), projectSlug, viewerId);
-  }
-  getScopedRelease(projectSlug: string, releaseId: string, viewerId: string | null) {
-    return economy.getScopedRelease(this.ctx(), projectSlug, releaseId, viewerId);
-  }
   listProjectMembers(projectSlug: string, viewerId: string | null) {
     return identity.listProjectMembers(this.ctx(), projectSlug, viewerId);
-  }
-  getProjectTreasury(projectSlug: string, viewerId: string | null) {
-    return economy.getProjectTreasury(this.ctx(), projectSlug, viewerId);
   }
   listPublicProjectOverview(projectSlug: string, viewerId: string | null) {
     return economy.listPublicProjectOverview(this.ctx(), projectSlug, viewerId);
@@ -755,8 +648,5 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   listOrganizationMembers(orgSlug: string, viewerId: string | null) {
     return identity.listOrganizationMembers(this.ctx(), orgSlug, viewerId);
-  }
-  listTreasuryLedger(projectSlug: string, viewerId: string | null) {
-    return economy.listTreasuryLedger(this.ctx(), projectSlug, viewerId);
   }
 }

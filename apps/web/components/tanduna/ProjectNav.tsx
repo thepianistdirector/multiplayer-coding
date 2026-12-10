@@ -28,12 +28,12 @@ export const PROJECT_GROUP_LABEL = 'Project';
  * Workspace sections by job. The first group is primary and uncaptioned: orient
  * (Overview), decide (Proposals), contribute (Tasks). The second group holds the
  * records about the project that are consulted rather than worked in; it renders
- * as a disclosure. Builds, Treasury, Story and Images are reached from the
- * Overview instead of everyday navigation, so Overview stays current on them.
+ * as a disclosure. Story and Images are reached from the Overview instead of
+ * everyday navigation, so Overview stays current on them.
  * Every href is an existing route.
  */
 export function projectGroups(slug: string): NavGroup[] {
-  const overviewChildren = ['builds', 'treasury', 'story', 'images'].map((path) => `/p/${slug}/${path}`);
+  const overviewChildren = ['story', 'images'].map((path) => `/p/${slug}/${path}`);
   return [
     {
       label: null,
@@ -51,8 +51,6 @@ export function projectGroups(slug: string): NavGroup[] {
       items: [
         { label: 'Needs', href: `/p/${slug}/needs`, exact: false, icon: 'sparkle', also: [] },
         { label: 'Members', href: `/p/${slug}/members`, exact: false, icon: 'users', also: [] },
-        { label: 'Pulls', href: `/p/${slug}/pulls`, exact: false, icon: 'pull', also: [] },
-        { label: 'Releases', href: `/p/${slug}/releases`, exact: false, icon: 'tag', also: [] },
       ],
     },
   ];

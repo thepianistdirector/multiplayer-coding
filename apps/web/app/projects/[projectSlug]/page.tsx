@@ -47,7 +47,7 @@ export default async function PublicProjectPage({
   const user = await currentActor();
   const app = await getApp();
   const viewerId = user?.id ?? null;
-  const { project, tasks, releases } = await loadOrNotFound(() =>
+  const { project, tasks } = await loadOrNotFound(() =>
     listPublicProjectOverview(app, projectSlug, viewerId),
   );
   // Only after the overview has authorized the viewer. The saved campaign story
@@ -75,7 +75,7 @@ export default async function PublicProjectPage({
       publishedProgress: projectProgressDisplay(projectProgress),
       images,
       repository: repository ? { htmlUrl: repository.htmlUrl, fullName: repository.fullName, licenseSpdx: repository.licenseSpdx } : null,
-      project, tasks, releases, proposals, members, channels, storySections, relatedLinks: links, capacityProposal,
+      project, tasks, proposals, members, channels, storySections, relatedLinks: links, capacityProposal,
       membershipLabel: membership ? (membership.role === 'MEMBER' ? 'Member' : `Member · ${roleLabel(membership.role)}`) : null,
       joinHint: membership ? null : user ? 'Joining is free and gives you a vote.' : null,
     }}

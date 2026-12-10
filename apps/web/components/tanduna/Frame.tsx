@@ -60,10 +60,6 @@ export function GlobalLinks({ viewer }: { viewer: Viewer }) {
             <Icon name="flag" />
             <span className="td-nav-label">My quests</span>
           </NavLink>
-          <NavLink href="/app/runners" className="td-nav-link">
-            <Icon name="runner" />
-            <span className="td-nav-label">Runners</span>
-          </NavLink>
         </>
       ) : (
         <>

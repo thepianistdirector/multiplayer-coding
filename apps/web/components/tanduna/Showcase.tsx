@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ScopedProposalView } from '@multiplayer/server';
 import { showcaseIntro } from '../../lib/campaign-discovery';
 import { formatTokenRange, isEqualWeightPolicy, percentOf } from '../../lib/poll-form';
-import type { MessageSummary, PullSummary, ReleaseSummary, TaskSummary } from '../../lib/scoped';
+import type { MessageSummary, TaskSummary } from '../../lib/scoped';
 import { Mark } from '../Mark';
 import { Avatar } from './Avatar';
 import { BetaTag } from './Frame';
@@ -24,8 +24,6 @@ export type Presentation = {
   view: ScopedProposalView;
   thread: { channel: ChannelEntry; messages: MessageSummary[] } | null;
   tasks: TaskSummary[];
-  pulls: PullSummary[];
-  releases: ReleaseSummary[];
 };
 
 const DECISION_LINE: Record<string, string> = {
@@ -507,12 +505,10 @@ export function DiscussionScene({ presentation }: { presentation: Presentation }
   );
 }
 
-/** Tasks beside review: what the project is building and what came back. Live data only. */
+/** What the project is building. Live data only. */
 export function WorkScene({ presentation }: { presentation: Presentation }) {
-  const { project, tasks, pulls, releases } = presentation;
+  const { project, tasks } = presentation;
   const openTasks = tasks.filter((task) => isOpenTask(task.status)).slice(0, 5);
-  const shownPulls = [...pulls].sort((a, b) => b.number - a.number).slice(0, 3);
-  const shownReleases = releases.slice(0, 2);
   const tasksHref = `/p/${project.slug}/tasks`;
   return (
     <div className="td-scene">
@@ -557,63 +553,6 @@ export function WorkScene({ presentation }: { presentation: Presentation }) {
             </ul>
           ) : (
             <p className="td-more">No open quests right now.</p>
-          )}
-        </div>
-        <div className="td-scene-pane">
-          <p className="td-scene-title">
-            <Icon name="pull" size={14} />
-            Review
-            <Link href={`/p/${project.slug}/pulls`}>All pull requests</Link>
-          </p>
-          {shownPulls.length > 0 ? (
-            <ul className="td-list">
-              {shownPulls.map((pull) => (
-                <li key={pull.id} className="td-row">
-                  <Icon name="pull" className="shrink-0 text-[var(--text-muted)]" />
-                  <div className="td-row-main">
-                    {pull.htmlUrl ? (
-                      <a href={pull.htmlUrl} className="td-row-title" rel="noopener noreferrer">
-                        #{pull.number} {pull.title}
-                      </a>
-                    ) : (
-                      <span className="td-row-title">
-                        #{pull.number} {pull.title}
-                      </span>
-                    )}
-                  </div>
-                  <div className="td-row-meta">
-                    <Tag tone={pull.draft ? 'accent' : 'info'}>{pull.draft ? 'Draft' : 'Ready'}</Tag>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="td-more">No pull requests linked yet.</p>
-          )}
-          <p className="td-scene-title mt-4">
-            <Icon name="tag" size={14} />
-            Releases
-            <Link href={`/p/${project.slug}/releases`}>All releases</Link>
-          </p>
-          {shownReleases.length > 0 ? (
-            <ul className="td-list">
-              {shownReleases.map((release) => (
-                <li key={release.id} className="td-row">
-                  <Icon name="tag" className="shrink-0 text-[var(--text-muted)]" />
-                  <div className="td-row-main">
-                    <Link href={`/projects/${project.slug}/releases/${release.id}`} className="td-row-title">
-                      {release.title}
-                    </Link>
-                    {release.body ? <p className="td-row-sub">{release.body}</p> : null}
-                  </div>
-                  <div className="td-row-meta">
-                    <span className="font-mono">{release.tag}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="td-more">No releases yet.</p>
           )}
         </div>
       </div>

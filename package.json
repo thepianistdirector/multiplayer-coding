@@ -36,7 +36,7 @@
     "dev:services": "node scripts/dev-services.mjs",
     "build": "turbo build",
     "test": "turbo test",
-    "test:unit": "pnpm --filter @multiplayer/domain test && pnpm --filter @multiplayer/billing test && pnpm --filter @multiplayer/github test && pnpm --filter @multiplayer/storage test && pnpm --filter @multiplayer/realtime test && pnpm --filter @multiplayer/runner-protocol test && pnpm --filter @multiplayer/config test",
+    "test:unit": "pnpm --filter @multiplayer/domain test && pnpm --filter @multiplayer/billing test && pnpm --filter @multiplayer/github test && pnpm --filter @multiplayer/storage test && pnpm --filter @multiplayer/realtime test && pnpm --filter @multiplayer/config test",
     "test:integration": "pnpm --filter @multiplayer/server test",
     "test:e2e": "pnpm --filter @multiplayer/web test:e2e",
     "lint": "turbo lint",

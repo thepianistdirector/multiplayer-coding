@@ -221,10 +221,6 @@ export function isOpenTask(status: string): boolean {
   return !CLOSED_TASK.has(status);
 }
 
-export function isActiveRun(status: string): boolean {
-  return !TERMINAL_RUN.has(status);
-}
-
 export function isOpenProposal(status: string): boolean {
   return OPEN_PROPOSAL.has(status);
 }

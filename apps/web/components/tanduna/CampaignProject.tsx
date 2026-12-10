@@ -10,7 +10,6 @@ import type {
   MemberSummary,
   Project,
   ProposalSummary,
-  ReleaseSummary,
   ScopedProposalView,
   TaskSummary,
 } from '@multiplayer/server';
@@ -91,7 +90,6 @@ export function CampaignProject({
   repository,
   project,
   tasks,
-  releases,
   proposals,
   members,
   channels,
@@ -116,7 +114,6 @@ export function CampaignProject({
   /** The saved gallery in its order, first image as cover; empty or omitted when none is saved. */
   images?: ProjectMedia[];
   tasks: TaskSummary[];
-  releases: ReleaseSummary[];
   proposals: ProposalSummary[];
   members: MemberSummary[];
   channels: ChannelSummary[];
@@ -252,10 +249,6 @@ export function CampaignProject({
             <div>
               <dt>Open decisions</dt>
               <dd>{openProposals.length}</dd>
-            </div>
-            <div>
-              <dt>Releases</dt>
-              <dd>{releases.length}</dd>
             </div>
           </dl>
         </aside>
@@ -493,29 +486,6 @@ export function CampaignProject({
               )}
             </div>
 
-            <div className={styles.activityBlock}>
-              <div className={styles.blockHead}>
-                <h3>Releases</h3>
-                <span>{releases.length}</span>
-                {releases.length > 0 ? <Link href={`/p/${project.slug}/releases`}>All releases</Link> : null}
-              </div>
-              {releases.length > 0 ? (
-                <ul className={styles.rows}>
-                  {releases.map((release) => (
-                    <li key={release.id}>
-                      <Icon name="tag" size={15} />
-                      <div>
-                        <Link href={`/projects/${project.slug}/releases/${release.id}`}>{release.title}</Link>
-                        {release.body.trim() ? <p>{release.body}</p> : null}
-                      </div>
-                      <code>{release.tag}</code>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className={styles.emptyLine}>No releases yet.</p>
-              )}
-            </div>
           </section>
         </div>
 

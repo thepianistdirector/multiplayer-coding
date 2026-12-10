@@ -305,12 +305,6 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
         action: { label: 'How voting works', href: '/guide/how-voting-works' },
         note: GITHUB_IDENTITY_NOTE,
       },
-      {
-        title: 'Automatic dispatch to your computer',
-        body: 'Connecting a personal computer and automatic quest dispatch are upcoming. Use quest briefs with your own agent for now.',
-        action: { label: 'See runners', href: '/app/runners' },
-        upcoming: true,
-      },
     ],
     limits: [
       'A downloaded brief does not reserve the quest, prove that work ran or count as a contribution.',
