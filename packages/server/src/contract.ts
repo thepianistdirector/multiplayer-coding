@@ -31,7 +31,7 @@ import type {
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import type { TaskWorkBrief } from './task-work-brief.js';
 import type { ClerkIdentity } from './auth/clerk-provider.js';
-import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, AppDatabase, Notification, Organization, JoinRequest, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
+import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, Notification, Organization, JoinRequest, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
 import type {
   AuthSessionResult,
   CreateLocalUserInput,
@@ -74,16 +74,6 @@ export interface ViewerContext {
 export interface TrustedSeeding {
   createSeedUser(input: SeedUserInput): Promise<User>;
   createSeedProject(actorId: string, input: CreateProjectFields): Promise<Project>;
-}
-
-/**
- * Dumping the whole store is an in-memory affordance, not a backend-agnostic one. It sat on
- * AppContract, where Postgres could only answer by throwing UnsupportedError — the interface
- * said every backend does this and one of the two never could. Callers that genuinely want a
- * dump (persistence, fixtures) hold a MultiplayerApp already.
- */
-export interface MemorySnapshot {
-  snapshot(): Promise<AppDatabase>;
 }
 
 export interface AppContract {

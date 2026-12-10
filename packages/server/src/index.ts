@@ -13,7 +13,7 @@ export { PROJECT_CATEGORY_MAX, parseUpdateProjectCategoryInput } from './project
 export type { UpdateProjectCategoryInput } from './project-category.js';
 export type { TaskPageRequest, ProjectTaskPage, TaskPageFilters, TaskViewCounts } from './task-list-page.js';
 export { PUBLIC_QUEST_LIMIT, type PublicQuest } from './public-quests.js';
-export { MultiplayerApp, defaultAdapters, hashPassword, isFileBackedApp, verifyPassword } from './app.js';
+export { defaultAdapters, hashPassword, verifyPassword } from './app.js';
 export type { AppAdapters } from './app.js';
 export { createPollAnalysisAdapter } from './poll-analysis.js';
 export type {
@@ -93,9 +93,8 @@ export type {
 export { PgApp } from './pg/app.js';
 export { createPgRuntime } from './pg/runtime.js';
 export { seedApp, DEMO_PASSWORD } from './seed.js';
-export { emptyDatabase, hydrateDatabase, TASK_EFFORT_LEVELS } from './models.js';
+export { TASK_EFFORT_LEVELS } from './models.js';
 export type {
-  AppDatabase,
   Notification,
   NotificationCategory,
   Organization,
@@ -108,7 +107,6 @@ export type {
   TaskReleaseReceipt,
   User,
 } from './models.js';
-export { persistDatabase, loadDatabase, createFileBackedApp, migrateLegacyPasswordHashes } from './persist.js';
 
 export * from './task-publication-types.js';
 export { isCalendarDay, type WaveDates } from './wave-dates.js';

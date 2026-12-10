@@ -1,12 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { DomainError } from '@multiplayer/domain';
-import type { MultiplayerApp } from './app.js';
-import type { ProfileLink, ProfileSkill, UserProfileDetails } from './models.js';
-import type { PublicProfileView } from './query-types.js';
-import {
-  taskPublicationPersistence,
-  withTaskPublicationWrite,
-} from './task-publication-file-persistence.js';
+import type { ProfileLink, ProfileSkill } from './models.js';
 
 export interface ProfileDetailsPatch {
   displayName?: string;
@@ -159,65 +153,4 @@ export function requireExpectedProfileFields(
       'Your profile changed. Reload the saved profile before retrying these fields.',
     );
   }
-}
-
-export async function updateProfile(
-  app: MultiplayerApp,
-  actorId: string,
-  input: ProfileDetailsPatch,
-  expectedFields?: ProfileDetailsPatch,
-): Promise<PublicProfileView> {
-  const patch = parseProfileDetailsPatch(input);
-  const expected = parseExpectedProfileFields(patch, expectedFields);
-  return withTaskPublicationWrite(app, async () => {
-    const initialUser = app.db.users.find((row) => row.id === actorId);
-    if (!initialUser) throw new DomainError('UNAUTHORIZED', 'Sign in to edit your profile');
-    const previous = await app.getPublicProfile(initialUser.username);
-    // Ordinary identity writes do not share this queue. Refresh after the awaited read
-    // so a completed username claim/save cannot be replaced by a stale full-user copy.
-    const user = app.db.users.find((row) => row.id === actorId);
-    if (!user) throw new DomainError('UNAUTHORIZED', 'Sign in to edit your profile');
-    const current = app.db.profileDetails.find((row) => row.userId === actorId);
-    requireExpectedProfileFields(
-      {
-        displayName: user.displayName,
-        bio: user.bio,
-        skills: current?.skills ?? [],
-        links: current?.links ?? [],
-      },
-      expected,
-    );
-    const details: UserProfileDetails = {
-      userId: actorId,
-      skills: patch.skills ?? current?.skills ?? [],
-      links: patch.links ?? current?.links ?? [],
-    };
-    const nextUser = {
-      ...user,
-      displayName: patch.displayName ?? user.displayName,
-      bio: patch.bio ?? user.bio,
-    };
-    // Commit only after durable persistence; all user fields below come from the fresh row.
-    const result = {
-      ...previous,
-      username: user.username,
-      displayName: nextUser.displayName,
-      bio: nextUser.bio,
-      skills: details.skills,
-      links: details.links,
-    };
-    if (Object.keys(patch).length) {
-      const staged = {
-        ...app.db,
-        users: app.db.users.map((row) => (row.id === actorId ? nextUser : row)),
-        profileDetails: [...app.db.profileDetails.filter((row) => row.userId !== actorId), details],
-      };
-      await taskPublicationPersistence(app)(staged, () => {
-        user.displayName = nextUser.displayName;
-        user.bio = nextUser.bio;
-        app.db.profileDetails = staged.profileDetails;
-      });
-    }
-    return structuredClone(result);
-  });
 }

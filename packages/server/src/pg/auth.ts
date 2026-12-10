@@ -1075,13 +1075,13 @@ export async function claimUsername(
   sessionToken: string,
   username: string,
 ): Promise<User> {
-  // See the in-memory twin: bound to a live session because a bare userId let the
-  // previous holder reclaim the handle immediately after a transfer.
+  // Bound to a live session because a bare userId let the previous holder reclaim
+  // the handle immediately after a transfer.
   const at = now();
   const session = await withActor(ctx.pool, null, (tx) =>
     lookupLiveSessionByToken(tx, sessionToken, at),
   );
-  // See the in-memory twin: UNAUTHORIZED matches the other session-gated methods.
+  // UNAUTHORIZED matches the other session-gated methods.
   if (!session) throw new DomainError('UNAUTHORIZED', 'Unauthorized');
   const userId = session.userId;
   return withActor(ctx.pool, userId, async (tx) => {

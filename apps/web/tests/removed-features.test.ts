@@ -103,3 +103,16 @@ it('builds no in-memory store in the web tests', () => {
 it('builds no in-memory store in the server tests', () => {
   expect(linesMatching(/\bMultiplayerApp\b|persistDatabase|loadDatabase/, ['../../packages/server/tests'])).toEqual([]);
 });
+
+it('ships no file-backed store', () => {
+  expect(
+    linesMatching(/\bMultiplayerApp\b|PERSISTENCE_MODE|persistDatabase|createFileBackedApp|\bemptyDatabase\b/, [
+      '../../packages/server/src',
+      '../../packages/config/src',
+      '../../scripts',
+      'lib',
+      'wrangler.jsonc',
+      '../../.env.example',
+    ]),
+  ).toEqual([]);
+});

@@ -1,8 +1,6 @@
 import { TASK_STATUSES, type TaskStatus } from '@multiplayer/domain';
-import type { MultiplayerApp } from './app.js';
 import type { Project, Task } from './models.js';
-import { toTaskSummary, type TaskSummary } from './query-types.js';
-import { canReadTaskPublication, getTaskPublicationSummary, openPrerequisites } from './task-publications.js';
+import { type TaskSummary } from './query-types.js';
 
 export type TaskListView = 'open' | 'closed' | 'all';
 export interface TaskPageRequest {
@@ -144,95 +142,5 @@ export function taskPageNavigation(
             id: last.id,
           })
         : null,
-  };
-}
-
-export async function listProjectTaskPage(
-  app: MultiplayerApp,
-  projectSlug: string,
-  viewerId: string | null,
-  input: TaskPageRequest = {},
-): Promise<ProjectTaskPage> {
-  const project = await app.getPublicProject(projectSlug, viewerId);
-  const filters = normalizeTaskPage(input);
-  let cursor = decodeTaskCursor(project.id, filters, input.cursor);
-  let reset = Boolean(input.cursor && !cursor);
-  const candidates = app.db.tasks.filter((task) => task.projectId === project.id);
-  const visible = await Promise.all(
-    candidates.map((task) => canReadTaskPublication(app, project, task, viewerId)),
-  );
-  const tasks = candidates.filter((_, index) => visible[index]);
-  const totals = { all: tasks.length, open: 0, closed: 0, ready: 0, underway: 0, backlog: 0, unpublished: 0 };
-  const filteredCounts = { all: 0, open: 0, closed: 0 };
-  const q = filters.q.toLowerCase();
-  const publicationStates = new Map(
-    app.db.taskPublicationEntries.filter((entry) => entry.projectId === project.id).map((entry) => [entry.taskId, entry.state]),
-  );
-  const matching = tasks
-    .filter((task) => {
-      const closed = taskIsClosed(task.status);
-      const state = publicationStates.get(task.id) ?? 'DRAFT';
-      totals[closed ? 'closed' : 'open']++;
-      if (!closed)
-        totals[
-          state === 'DRAFT' || state === 'SUBMITTED' ? 'unpublished'
-            : task.status === 'READY' ? 'ready' : taskIsUnderway(task.status) ? 'underway' : 'backlog'
-        ]++;
-      if (filters.status && filters.status !== task.status) return false;
-      if (q && !task.title.toLowerCase().includes(q) && !task.id.toLowerCase().includes(q))
-        return false;
-      if (filters.available) {
-        if (
-          task.claim != null ||
-          !['BACKLOG', 'READY'].includes(task.status) ||
-          (state !== 'PUBLISHED' && state !== 'LEGACY_UNREVIEWED') ||
-          openPrerequisites(app.db, task).length > 0
-        )
-          return false;
-      }
-      filteredCounts.all++;
-      filteredCounts[closed ? 'closed' : 'open']++;
-      return taskInView(task.status, filters.view);
-    })
-    .sort(compareTaskKeys);
-  const select = () => {
-    const eligible = cursor
-      ? matching.filter((task) =>
-          cursor!.direction === 'after'
-            ? compareTaskKeys(task, cursor!) > 0
-            : compareTaskKeys(task, cursor!) < 0,
-        )
-      : matching;
-    return cursor?.direction === 'before'
-      ? eligible.slice(-filters.pageSize)
-      : eligible.slice(0, filters.pageSize);
-  };
-  let rows = select();
-  if (rows.length === 0 && matching.length > 0 && cursor) {
-    cursor = null;
-    reset = true;
-    rows = select();
-  }
-  const firstIndex = rows.length ? matching.indexOf(rows[0]!) : 0;
-  return {
-    project,
-    totals,
-    filteredCounts,
-    tasks: rows.map((task) => ({
-      ...toTaskSummary(
-        task,
-        app.db.users.find((user) => user.id === task.claim?.userId)?.displayName,
-      ),
-      publication: getTaskPublicationSummary(app.db, task),
-    })),
-    page: taskPageNavigation(
-      project.id,
-      filters,
-      rows,
-      matching.length,
-      firstIndex > 0,
-      firstIndex + rows.length < matching.length,
-      reset,
-    ),
   };
 }

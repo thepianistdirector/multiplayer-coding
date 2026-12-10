@@ -1,9 +1,7 @@
 import { DomainError } from '@multiplayer/domain';
-import type { MultiplayerApp } from './app.js';
 import type { Project } from './models.js';
 import type { TaskPublication } from './task-publication-types.js';
 import type { TaskPublicationReviewFailure } from './task-publication-review.js';
-import { publicationStore } from './task-publications.js';
 
 export interface TaskReviewMessageQuery { limit?: number; cursor?: string }
 export interface TaskReviewMessage {
@@ -105,21 +103,4 @@ export function taskReviewMessagePage(records: { record: TaskReviewMessageRecord
     items: page.flatMap(({ record, project }) => { const message = taskReviewMessage(record, project); return message ? [message] : []; }),
     nextCursor: records.length > limit && last ? `${last.createdAt}:${encodeURIComponent(last.id)}` : null,
   };
-}
-
-/** Current stored results, not delivered notifications or persistent unread state. */
-export async function listTaskReviewMessages(app: MultiplayerApp, userId: string, query: TaskReviewMessageQuery = {}): Promise<TaskReviewMessagePage> {
-  const { limit, cursor } = normalizeTaskReviewMessageQuery(query);
-  const eligible = new Map<string, Project>();
-  for (const project of app.db.projects) {
-    if (project.visibility === 'PUBLIC' && (await app.capabilitiesFor(userId, project)).has('task.create')) eligible.set(project.id, project);
-  }
-  const records = publicationStore(app.db).taskPublications
-    .filter((record) => record.createdBy === userId && eligible.has(record.projectId)
-      && (record.review.status === 'CHANGES_REQUESTED' || record.review.status === 'FAILED') && record.status !== 'WITHDRAWN'
-      && (!cursor || record.createdAt < cursor.createdAt || (record.createdAt === cursor.createdAt && record.id < cursor.id)))
-    .sort((a, b) => b.createdAt - a.createdAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
-    .slice(0, limit + 1)
-    .map((record) => ({ record, project: eligible.get(record.projectId)! }));
-  return taskReviewMessagePage(records, limit);
 }

@@ -1,9 +1,6 @@
-import { assertCapability, canonicalize, capabilitiesForOrgRole, capabilitiesForProjectRole, DomainError, unionCapabilities } from '@multiplayer/domain';
-import type { MultiplayerApp } from './app.js';
+import { canonicalize, DomainError } from '@multiplayer/domain';
 import type { Task, TaskModelRequirement } from './models.js';
 import { TASK_EFFORT_LEVELS } from './models.js';
-import { now } from './ids.js';
-import { publicationEntry, publicationHasProviderPass, publicationStore } from './task-publications.js';
 
 /** Planning closure only; this record is not execution, completion or review evidence for the old task. */
 export type TaskSupersession = TaskReplacement | TaskClosure;
@@ -87,67 +84,4 @@ function requireExpected(task: Task, expected: SupersedeLegacyTaskInput['expecte
 export function requireSupersessionExpected(task: Task, input: SupersedeLegacyTaskInput): void {
   requireExpected(task, input.expected);
   if (task.supersession && (task.supersession.kind === 'closed' || task.supersession.replacementPublicationId !== input.replacementPublicationId || task.supersession.reason !== input.reason)) throw new DomainError('CONFLICT', 'Task already has a different supersession record.');
-}
-/** Unclaimed, open, and with no pledge, run, build-slot or manifest history: the shared rule for moving or closing. */
-function requireUnstarted(app: MultiplayerApp, task: Task): void {
-  if (app.db.pledges.some(row => row.taskId === task.id) || app.db.runs.some(row => row.taskId === task.id) || app.db.buildSlots.some(row => row.taskId === task.id) || app.db.manifests.some(row => row.manifest.taskId === task.id)) throw new DomainError('INVALID_STATE', 'Task has execution, pledge or build-slot history');
-}
-
-export async function supersedeLegacyTask(app: MultiplayerApp, actorId: string, slug: string, supplied: SupersedeLegacyTaskInput): Promise<Task> {
-  const input = parseSupersedeLegacyTaskInput(supplied);
-  const project = await app.getProjectBySlug(slug, actorId);
-  await app.requireCap(actorId, project, 'task.create');
-  // No awaited work after these current-state checks or before the final memory mutation.
-  const current = app.db.projects.find(row => row.id === project.id && row.slug === slug);
-  if (!current) throw new DomainError('NOT_FOUND', 'Project not found');
-  if (current.visibility !== 'PUBLIC') throw new DomainError('INVALID_STATE', 'Planning supersession requires a public project');
-  const member = app.db.projectMembers.find(row => row.projectId === current.id && row.userId === actorId);
-  const org = app.db.organizationMembers.find(row => row.organizationId === current.organizationId && row.userId === actorId);
-  assertCapability(unionCapabilities(member ? capabilitiesForProjectRole(member.role) : new Set(), org ? capabilitiesForOrgRole(org.role) : new Set()), 'task.create');
-  const task = app.db.tasks.find(row => row.id === input.taskId && row.projectId === current.id);
-  if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
-  requireSupersessionExpected(task, input);
-  if (task.supersession) return structuredClone(task);
-  const entry = publicationEntry(app.db, task);
-  const store = publicationStore(app.db);
-  // An open legacy task, or an open quest of a published plan moving to a different published plan (#129 B).
-  // Either way the task id may appear in no other frozen snapshot: a quest is never moved between plans by id.
-  const legacy = entry.state === 'LEGACY_UNREVIEWED' && entry.publicationId === null;
-  const published = entry.state === 'PUBLISHED' && entry.publicationId !== null && entry.publicationId !== input.replacementPublicationId;
-  if ((!legacy && !published) || task.claim || !['BACKLOG', 'READY'].includes(task.status) || store.taskPublications.some(row => row.id !== entry.publicationId && row.request.snapshot.tasks.some(item => item.taskId === task.id))) throw new DomainError('INVALID_STATE', 'Only unclaimed, open legacy tasks or published quests can be superseded');
-  requireUnstarted(app, task);
-  const replacement = store.taskPublications.find(row => row.id === input.replacementPublicationId && row.projectId === current.id);
-  const poll = replacement && app.db.proposals.find(row => row.id === replacement.proposalId && row.projectId === current.id);
-  if (!replacement || replacement.status !== 'PUBLISHED' || replacement.publishedAt === null || !publicationHasProviderPass(replacement) || !poll || poll.status !== 'DECIDED_APPROVED' || poll.approvedOptionKey !== replacement.optionKey || replacement.request.snapshot.projectId !== current.id || replacement.request.snapshot.approval.proposalId !== poll.id || replacement.request.snapshot.approval.optionKey !== replacement.optionKey) throw new DomainError('INVALID_STATE', 'Choose an actually published replacement plan from this project');
-  task.supersession = { replacementPublicationId: replacement.id, replacementProposalId: poll.id, replacementSnapshotHash: replacement.request.snapshotHash, replacementPlanTitle: replacement.request.snapshot.approval.title, previousStatus: input.expected.status, taskRevisionId: task.revisionId, taskRevisionHash: task.revisionHash, reason: input.reason, createdBy: actorId, createdAt: now() };
-  task.status = 'CANCELLED';
-  return structuredClone(task);
-}
-
-/** Close an open quest nobody claimed or started, without a replacement plan (#145). */
-export async function closeQuest(app: MultiplayerApp, actorId: string, slug: string, supplied: CloseQuestInput): Promise<Task> {
-  const input = parseCloseQuestInput(supplied);
-  const project = await app.getProjectBySlug(slug, actorId);
-  await app.requireCap(actorId, project, 'task.create');
-  // No awaited work after these current-state checks or before the final memory mutation.
-  const current = app.db.projects.find(row => row.id === project.id && row.slug === slug);
-  if (!current) throw new DomainError('NOT_FOUND', 'Project not found');
-  const member = app.db.projectMembers.find(row => row.projectId === current.id && row.userId === actorId);
-  const org = app.db.organizationMembers.find(row => row.organizationId === current.organizationId && row.userId === actorId);
-  assertCapability(unionCapabilities(member ? capabilitiesForProjectRole(member.role) : new Set(), org ? capabilitiesForOrgRole(org.role) : new Set()), 'task.create');
-  const task = app.db.tasks.find(row => row.id === input.taskId && row.projectId === current.id);
-  if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
-  requireExpected(task, input.expected);
-  if (task.supersession) {
-    if (task.supersession.kind !== 'closed' || task.supersession.reason !== input.reason) throw new DomainError('CONFLICT', 'Task already has a different supersession record.');
-    return structuredClone(task);
-  }
-  const entry = publicationEntry(app.db, task);
-  const legacy = entry.state === 'LEGACY_UNREVIEWED' && entry.publicationId === null;
-  const published = entry.state === 'PUBLISHED' && entry.publicationId !== null;
-  if ((!legacy && !published) || task.claim || !['BACKLOG', 'READY'].includes(task.status)) throw new DomainError('INVALID_STATE', 'Only unclaimed, open published quests or legacy tasks can be closed');
-  requireUnstarted(app, task);
-  task.supersession = { kind: 'closed', previousStatus: input.expected.status, taskRevisionId: task.revisionId, taskRevisionHash: task.revisionHash, reason: input.reason, createdBy: actorId, createdAt: now() };
-  task.status = 'CANCELLED';
-  return structuredClone(task);
 }

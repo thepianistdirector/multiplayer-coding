@@ -6,10 +6,9 @@
  *
  * `capabilitiesForPg` unions project-role caps, org-role caps, platform-admin
  * (all CAPABILITIES), and jam-host (`jam.host`) — covering treasury.manage,
- * jam.host, and plan.apply. `projectOrgCapabilitiesPg` matches in-memory
- * `MultiplayerApp.capabilitiesFor` exactly (project + org roles only).
- * `requireCapPg` uses `projectOrgCapabilitiesPg` so a platform admin cannot
- * mutate a project they do not have a project/org cap on (in-memory parity).
+ * jam.host, and plan.apply. `projectOrgCapabilitiesPg` counts project and org
+ * roles only. `requireCapPg` uses it so a platform admin cannot mutate a project
+ * they do not have a project/org cap on.
  */
 import {
   assertCanViewProject,
@@ -530,7 +529,7 @@ export async function findOrgMemberRole(
   return role ? asOrgRole(role) : null;
 }
 
-/** Exact parity with in-memory `MultiplayerApp.capabilitiesFor`. */
+/** Capabilities from project and org roles only. */
 export async function projectOrgCapabilitiesPg(
   tx: PoolClient,
   userId: string,
@@ -577,8 +576,7 @@ export async function capabilitiesForPg(
 }
 
 /**
- * Project mutations: project + org caps only — matches in-memory
- * `MultiplayerApp.requireCap(userId, project, cap)`. Platform-admin
+ * Project mutations: project + org caps only. Platform-admin
  * caps belong on the no-project `requireCap` / `platformCapabilitiesPg` path.
  */
 export async function requireCapPg(

@@ -1,7 +1,4 @@
 import { DomainError } from '@multiplayer/domain';
-import type { MultiplayerApp } from './app.js';
-import type { Project } from './models.js';
-import { now } from './ids.js';
 
 /**
  * A project's long-term roadmap for people: where it is going (vision), what it wants to reach at
@@ -140,47 +137,4 @@ export function storedProjectRoadmap(value: unknown): ProjectRoadmap | null {
   } catch {
     return null;
   }
-}
-
-/** Match project_roadmaps SELECT (can_read_project_content), narrower than project-row visibility. */
-function canReadContent(app: MultiplayerApp, project: Project, viewerId: string | null): boolean {
-  return (
-    (project.visibility === 'PUBLIC' && project.status !== 'DRAFT') ||
-    app.db.projectMembers.some((member) => member.projectId === project.id && member.userId === viewerId)
-  );
-}
-
-export async function getProjectRoadmap(app: MultiplayerApp, slug: string, viewerId: string | null): Promise<ProjectRoadmapView> {
-  const project = await app.getProjectBySlug(slug, viewerId);
-  if (!canReadContent(app, project, viewerId)) return { roadmap: null, updatedAt: null };
-  const row = app.db.projectRoadmaps.find((item) => item.projectId === project.id);
-  // A stored value the parser refuses reads as no roadmap but keeps its token, as in Postgres.
-  return row ? { roadmap: storedProjectRoadmap(row.roadmap), updatedAt: row.updatedAt } : { roadmap: null, updatedAt: null };
-}
-
-export async function updateProjectRoadmap(
-  app: MultiplayerApp,
-  actorId: string,
-  slug: string,
-  input: UpdateProjectRoadmapInput,
-): Promise<ProjectRoadmapView> {
-  const { expectedUpdatedAt, roadmap } = parseUpdateProjectRoadmapInput(input);
-  const project = await app.getProjectBySlug(slug, actorId);
-  // Content visibility first: a pending invitee sees the project row but not its roadmap.
-  if (!canReadContent(app, project, actorId)) throw new DomainError('NOT_FOUND', 'Project not found');
-  await app.requireCap(actorId, project, 'project.configure');
-  const index = app.db.projectRoadmaps.findIndex((item) => item.projectId === project.id);
-  const current = index === -1 ? null : app.db.projectRoadmaps[index]!;
-  if ((current?.updatedAt ?? null) !== expectedUpdatedAt) {
-    throw new DomainError('CONFLICT', 'The roadmap changed. Read it again before saving.');
-  }
-  if (roadmap === null) {
-    if (index !== -1) app.db.projectRoadmaps.splice(index, 1);
-    return { roadmap: null, updatedAt: null };
-  }
-  const updatedAt = Math.max(now(), (current?.updatedAt ?? 0) + 1);
-  const record: ProjectRoadmapRecord = { projectId: project.id, roadmap: structuredClone(roadmap), updatedBy: actorId, updatedAt };
-  if (index === -1) app.db.projectRoadmaps.push(record);
-  else app.db.projectRoadmaps[index] = record;
-  return { roadmap: structuredClone(roadmap), updatedAt };
 }

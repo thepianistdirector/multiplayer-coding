@@ -1,9 +1,6 @@
 import { waveDates } from './wave-dates.js';
-import { emptyPublicationProgress, emptyTaskProgress, fileCurrentPublishedTasks, filePublicationProgress, progressTaskStatus, type TaskProgressCounts, type PublicationProgress, type CurrentPublishedTaskState } from './project-progress.js';
-import { DomainError, hashTaskRevision } from '@multiplayer/domain';
-import type { MultiplayerApp } from './app.js';
+import { emptyPublicationProgress, emptyTaskProgress, type TaskProgressCounts, type PublicationProgress, type CurrentPublishedTaskState } from './project-progress.js';
 import type { TaskPublication } from './task-publication-types.js';
-import { publicationHasProviderPass, publicationStore } from './task-publications.js';
 
 export interface PublishedTaskPlanRequest {
   limit?: number;
@@ -62,42 +59,6 @@ export function publishedPlanPage(
         ).toString('base64url')
       : null;
   return { plans, nextCursor, reset };
-}
-export async function listPublishedTaskPlans(
-  app: MultiplayerApp,
-  slug: string,
-  viewerId: string | null,
-  input: PublishedTaskPlanRequest = {},
-): Promise<PublishedTaskPlanPage> {
-  const project = await app.getProjectBySlug(slug, viewerId);
-  const limit = planPageLimit(input);
-  const cursor = decodePlanCursor(project.id, limit, input.cursor);
-  const selected = publicationStore(app.db)
-    .taskPublications.filter(
-      (plan) =>
-        plan.projectId === project.id &&
-        plan.status === 'PUBLISHED' &&
-        plan.publishedAt !== null &&
-        publicationHasProviderPass(plan),
-    )
-    .filter(
-      (plan) =>
-        !cursor ||
-        comparePublishedPlan({ id: plan.id, publishedAt: plan.publishedAt! }, cursor) > 0,
-    )
-    .sort((a, b) =>
-      comparePublishedPlan(
-        { id: a.id, publishedAt: a.publishedAt! },
-        { id: b.id, publishedAt: b.publishedAt! },
-      ),
-    )
-    .slice(0, limit + 1);
-  return publishedPlanPage(
-    project.id,
-    limit,
-    structuredClone(selected),
-    Boolean(input.cursor && !cursor),
-  );
 }
 
 /** A small immutable plan listing; task bodies and review transcripts are read separately. */
@@ -233,71 +194,6 @@ export function publicationHeader(publication: TaskPublication, progress: Public
         : snapshot.waves.map((wave) => ({ id: wave.id, name: wave.name, ...waveDates(wave), progress: progress.waves.get(wave.id) ?? emptyTaskProgress() })),
   };
 }
-export async function listPublishedTaskPlanHeaders(
-  app: MultiplayerApp,
-  slug: string,
-  viewerId: string | null,
-  input: PublishedTaskPlanRequest = {},
-): Promise<PublishedTaskPlanHeaderPage> {
-  const project = await app.getProjectBySlug(slug, viewerId);
-  const limit = planPageLimit(input),
-    cursor = decodePlanCursor(project.id, limit, input.cursor);
-  const selected = publicationStore(app.db)
-    .taskPublications.filter(
-      (plan) =>
-        plan.projectId === project.id &&
-        plan.status === 'PUBLISHED' &&
-        plan.publishedAt !== null &&
-        publicationHasProviderPass(plan),
-    )
-    .filter(
-      (plan) =>
-        !cursor ||
-        comparePublishedPlan({ id: plan.id, publishedAt: plan.publishedAt! }, cursor) > 0,
-    )
-    .sort((a, b) =>
-      comparePublishedPlan(
-        { id: a.id, publishedAt: a.publishedAt! },
-        { id: b.id, publishedAt: b.publishedAt! },
-      ),
-    )
-    .slice(0, limit + 1);
-  const last = selected.slice(0, limit).at(-1);
-  const current = fileCurrentPublishedTasks(app,project,viewerId,selected);
-  return {
-    plans: selected.slice(0, limit).map(plan => publicationHeader(plan,filePublicationProgress(current.get(plan.id)))),
-    nextCursor:
-      selected.length > limit && last
-        ? Buffer.from(
-            JSON.stringify({
-              v: 1,
-              projectId: project.id,
-              limit,
-              publishedAt: last.publishedAt,
-              id: last.id,
-            }),
-          ).toString('base64url')
-        : null,
-    reset: Boolean(input.cursor && !cursor),
-  };
-}
-function publicationDisplay(publication: TaskPublication): PublishedPlanReadDisplay {
-  const review = publication.review;
-  if (review.status !== 'PASSED') throw new DomainError('NOT_FOUND', 'Task publication not found');
-  return {
-    snapshotHash: publication.request.snapshotHash,
-    review: {
-      summary: review.summary,
-      limitations: [...review.limitations],
-      findings: review.findings.map(({ taskId, severity, detail }) => ({
-        taskId,
-        severity,
-        detail,
-      })),
-      selfReviewModel: review.evidence.kind === 'maintainer_agent' ? review.evidence.model : null,
-    },
-  };
-}
 /** Keep IDs deduplicated; an absent historical reference deliberately stays absent. */
 export function wantedFrozenTaskIds(
   tasks: PublishedTaskPlanTaskPage['tasks'],
@@ -309,67 +205,4 @@ export function wantedFrozenTaskIds(
       ...display.review.findings.flatMap(({ taskId }) => (taskId === null ? [] : [taskId])),
     ]),
   ];
-}
-export async function getPublishedTaskPlanTaskPage(
-  app: MultiplayerApp,
-  slug: string,
-  publicationId: string,
-  viewerId: string | null,
-  input: PublishedTaskPlanTaskRequest = {},
-): Promise<PublishedTaskPlanTaskPage> {
-  const project = await app.getProjectBySlug(slug, viewerId);
-  const publication = publicationStore(app.db).taskPublications.find(
-    (plan) =>
-      plan.id === publicationId &&
-      plan.projectId === project.id &&
-      plan.status === 'PUBLISHED' &&
-      plan.publishedAt !== null &&
-      publicationHasProviderPass(plan),
-  );
-  if (!publication) throw new DomainError('NOT_FOUND', 'Task publication not found');
-  const current = fileCurrentPublishedTasks(app,project,viewerId,[publication]).get(publication.id);
-  const plan = publicationHeader(publication,filePublicationProgress(current)),
-    size = publishedTaskPageSize(input);
-  const position = publishedTaskPosition(
-    project.id,
-    publicationId,
-    size,
-    plan.taskCount,
-    input.cursor,
-  );
-  const start = position ?? 0;
-  // Slice before cloning: never copy every frozen task merely to return one page.
-  const tasks = structuredClone(publication.request.snapshot.tasks.slice(start, start + size)).map(
-    (task, index) => ({ position: start + index + 1, task }),
-  );
-  const display = publicationDisplay(publication);
-  const wanted = new Set(wantedFrozenTaskIds(tasks, display));
-  const references: FrozenTaskReference[] = [];
-  if (wanted.size)
-    publication.request.snapshot.tasks.forEach((task, index) => {
-      if (wanted.has(task.taskId))
-        references.push({ taskId: task.taskId, title: task.fields.title, position: index + 1 });
-    });
-  return {
-    currentTasks: await Promise.all(tasks.map(async ({ task }) => {
-      const live = current?.get(task.taskId)?.task;
-      return {
-        taskId: task.taskId,
-        status: live ? progressTaskStatus(live.status) : null,
-        editedTitle: live && live.revisionHash !== (await hashTaskRevision(task.fields)) ? live.title : null,
-        movedTo: live?.supersession && live.supersession.kind !== 'closed' ? { proposalId: live.supersession.replacementProposalId, title: live.supersession.replacementPlanTitle } : null,
-      };
-    })),
-    plan,
-    display,
-    references,
-    tasks,
-    page: publishedTaskNavigation(
-      plan,
-      size,
-      start + tasks.length,
-      start + tasks.length < plan.taskCount,
-      Boolean(input.cursor && position === null),
-    ),
-  };
 }
