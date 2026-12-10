@@ -1,27 +1,39 @@
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { AppFrame, SidebarHeader, SiteFrame } from '../components/tanduna/Frame';
+import { AppFrame, SiteFrame } from '../components/tanduna/Frame';
 import { requestAccountSignOut } from '../components/tanduna/AccountAction';
-import { AppNavLinks } from '../components/tanduna/AppNav';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/' }));
 
 const viewer = { displayName: 'Local Person', username: 'local-person' };
+const frames = [['site', SiteFrame], ['workspace', AppFrame]] as const;
+/** Where the top bar's own navigation goes, in order. */
+function primaryLinks(html: string): string[] {
+  const nav = /<nav aria-label="Primary"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '';
+  return [...nav.matchAll(/href="([^"]+)"/g)].map(([, href]) => href!);
+}
 describe('ordinary account navigation', () => {
   beforeAll(() => vi.stubGlobal('React', React));
   afterAll(() => vi.unstubAllGlobals());
 
-  it('sends workspace brand links to the landing while keeping Home at the account hub', () => {
-    const html = renderToStaticMarkup(createElement(AppFrame, {
-      viewer,
-      sidebar: createElement(AppNavLinks, { viewer, projects: [] }),
-      children: 'Workspace',
-    }));
-    const brands = [...html.matchAll(/<a\b[^>]*class="td-ws"[^>]*>/g)].map(([tag]) => tag);
-    expect(brands).toHaveLength(3);
-    for (const brand of brands) expect(brand).toContain('href="/"');
-    expect(html).toMatch(/href="\/app"[^>]*>[\s\S]*?Home<\/span>/);
+  it('puts one top bar on workspace pages, with no sidebar and no footer', () => {
+    const html = renderToStaticMarkup(createElement(AppFrame, { viewer, children: 'Workspace' }));
+    expect(html.match(/<header\b/g)).toHaveLength(1);
+    expect(html).toContain('<header class="td-sitenav">');
+    expect(html).not.toContain('<aside');
+    expect(html).not.toContain('class="td-footer"');
+    expect(html).toMatch(/<div id="content"[^>]*>Workspace</);
+  });
+
+  it.each(frames)('reaches every signed-in destination from the %s top bar', (_name, frame) => {
+    const html = renderToStaticMarkup(createElement(frame, { viewer, children: 'Page' }));
+    expect(primaryLinks(html)).toEqual(['/app', '/app/quests', '/app/review', '/app/inbox', '/quests', '/explore', '/docs']);
+  });
+
+  it.each(frames)('shows a visitor the public destinations in the %s top bar', (_name, frame) => {
+    const html = renderToStaticMarkup(createElement(frame, { viewer: null, children: 'Page' }));
+    expect(primaryLinks(html)).toEqual(['/quests', '/explore', '/how-it-works', '/start', '/docs']);
   });
 
   it('closes site pages with the footer and lets signed-in management pages leave it out', () => {
@@ -39,24 +51,15 @@ describe('ordinary account navigation', () => {
     expect(root(managed)).not.toContain('min-h-dvh');
   });
 
-  it('shows the signed-in username in the site header, its menu and the workspace sidebar', () => {
+  it.each(frames)('shows the signed-in username in the %s header and its menu', (_name, frame) => {
     // React may or may not separate adjacent text with <!-- -->; compare the text alone.
     const text = (html: string) => html.replace(/<!-- -->/g, '');
-    const site = text(renderToStaticMarkup(createElement(SiteFrame, { viewer, children: 'Page' })));
-    const header = site.split('</header>')[0]!;
+    const header = text(renderToStaticMarkup(createElement(frame, { viewer, children: 'Page' }))).split('</header>')[0]!;
     const handle = header.match(/<a[^>]*class="td-sitenav-user"[^>]*>([\s\S]*?)<\/a>/);
     expect(handle?.[0]).toContain('href="/u/local-person"');
     expect(handle?.[1]).toBe('@local-person');
     expect(header).toContain('Signed in as @local-person');
-    const sidebar = text(renderToStaticMarkup(createElement(SidebarHeader, { viewer })));
-    const profile = sidebar.match(/<a[^>]*class="td-sidebar-user"[^>]*>([\s\S]*?)<\/a>/);
-    expect(profile?.[0]).toContain('href="/u/local-person"');
-    // The visible name and handle are the link's accessible name; no aria-label overrides them.
-    expect(profile?.[0]).not.toContain('aria-label');
-    expect(profile?.[1]).toContain('<span class="td-sidebar-user-name">Local Person</span>');
-    expect(profile?.[1]).toContain('<span class="td-sidebar-user-handle">@local-person</span>');
-    const signedOut = renderToStaticMarkup(createElement(SiteFrame, { viewer: null, children: 'Page' }));
-    expect(signedOut).not.toContain('td-sitenav-user');
+    expect(renderToStaticMarkup(createElement(frame, { viewer: null, children: 'Page' }))).not.toContain('td-sitenav-user');
   });
 
   it('requests sign-out with POST and accepts only the confirmed response', async () => {
@@ -91,44 +94,16 @@ describe('ordinary account navigation', () => {
   });
 
   for (const signedIn of [false, true]) {
-    it(`keeps a ${signedIn ? 'sign-out POST' : 'sign-in link'} in the public header outside the disclosure`, () => {
-      const html = renderToStaticMarkup(
-        createElement(SiteFrame, { viewer: signedIn ? viewer : null, children: 'Page' }),
-      );
+    it.each(frames)(`keeps a ${signedIn ? 'sign-out POST' : 'sign-in link'} in the %s header outside the menu`, (_name, frame) => {
+      const html = renderToStaticMarkup(createElement(frame, { viewer: signedIn ? viewer : null, children: 'Page' }));
       const headerBeforeMenu = html.split('<details')[0]!;
       if (signedIn) {
         expect(headerBeforeMenu).toContain('action="/api/v1/auth/sign-out" method="post"');
         expect(headerBeforeMenu).toContain('>Sign out</button>');
       } else {
-        expect(headerBeforeMenu).toContain(
-          'class="td-btn td-btn-sm shrink-0" href="/auth/sign-in"',
-        );
+        expect(headerBeforeMenu).toContain('class="td-btn td-btn-sm shrink-0" href="/auth/sign-in"');
         expect(headerBeforeMenu).not.toContain('>Sign out</button>');
       }
-    });
-
-    it(`keeps the ${signedIn ? 'signed-in' : 'signed-out'} workspace account action in desktop and mobile chrome`, () => {
-      const who = signedIn ? viewer : null;
-      const html = renderToStaticMarkup(
-        createElement(AppFrame, {
-          viewer: who,
-          sidebar: createElement(SidebarHeader, { viewer: who }),
-          children: 'Workspace',
-        }),
-      );
-      const sidebar = html.split('</aside>')[0]!;
-      const mobileBeforeMenu = html.split('class="td-mobilebar"')[1]!.split('<details')[0]!;
-      const action = signedIn
-        ? 'action="/api/v1/auth/sign-out" method="post"'
-        : 'href="/auth/sign-in"';
-      expect(sidebar).toContain(action);
-      expect(mobileBeforeMenu).toContain(action);
-      if (signedIn) expect(sidebar).toContain('Signed in as Local Person');
-      // The brand's margin-right: auto (.td-ws) is the bar's only spring, so the account action
-      // sits beside the menu at the right edge; a second auto margin after it split the
-      // free space and left the action floating mid-bar on phones.
-      const afterBrand = html.split('class="td-mobilebar"')[1]!.split('</a>').slice(1).join('</a>').split('<summary')[0]!;
-      expect(afterBrand).not.toMatch(/class="[^"]*\bm[lrx]-auto\b/);
     });
   }
 });
