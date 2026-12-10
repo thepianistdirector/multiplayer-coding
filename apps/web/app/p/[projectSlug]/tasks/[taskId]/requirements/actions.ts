@@ -59,8 +59,7 @@ export async function saveRequirementsAction(
     return { status: 'rejected', message: requirementsMessage(error.message), ...(field ? { field } : {}) };
   }
   await saveApp(app);
-  const path = `/p/${project.slug}/tasks/${task.id}`;
+  const path = `/projects/${project.slug}/tasks/${task.id}`;
   revalidatePath(path);
-  revalidatePath(`/projects/${project.slug}/tasks/${task.id}`);
   redirect(`${path}?notice=requirements-saved`);
 }

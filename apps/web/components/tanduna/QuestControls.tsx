@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { TASK_EFFORT_LEVELS, type TaskModelRequirement } from '@multiplayer/server';
 import type { QuestControlsState } from '../../lib/quest-controls';
 import type { TaskFormAction } from '../../lib/task-form';
+import { RevealOnMount } from './RevealOnMount';
 import { SubmitButton } from './SubmitButton';
 import { TaskModelForm, TaskReleaseForm } from './TaskForms';
 import styles from './QuestControls.module.css';
@@ -24,7 +25,7 @@ const NOTICE: Record<string, { tone: 'success' | 'accent' | 'danger'; text: Reac
 /** What the last action did, from the `?notice=` it came back with. */
 export function QuestNotice({ notice }: { notice: string | string[] | undefined }) {
   const shown = typeof notice === 'string' && Object.hasOwn(NOTICE, notice) ? NOTICE[notice] : undefined;
-  return shown ? <p role="status" className="td-notice mb-4" data-tone={shown.tone}>{shown.text}</p> : null;
+  return shown ? <RevealOnMount><p role="status" className="td-notice mb-4" data-tone={shown.tone}>{shown.text}</p></RevealOnMount> : null;
 }
 
 /** A draft's one next step, on its ticket. */
