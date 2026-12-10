@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { AppNavLinks } from '../../components/tanduna/AppNav';
 import { Empty } from '../../components/tanduna/Empty';
 import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
 import { Icon } from '../../components/tanduna/Icon';
@@ -44,18 +43,12 @@ export default async function AppHome() {
   const unread = activeInbox.filter((item) => !item.read).length;
   const recent = [...activeInbox].sort((a, b) => b.createdAt - a.createdAt).slice(0, 6);
   const viewer = { displayName: user.displayName, username: user.username };
-  const navProjects = projects.map((project) => ({
-    slug: project.slug,
-    name: project.name,
-    visibility: project.visibility,
-  }));
-  const nav = <AppNavLinks projects={navProjects} viewer={viewer} />;
   // Public projects anyone can read come first; unlisted and private ones stay listed as what they are.
   const publicProjects = projects.filter((project) => isPublicProject(project));
   const otherProjects = projects.filter((project) => !isPublicProject(project));
 
   return (
-    <AppFrame viewer={viewer} sidebar={nav}>
+    <AppFrame viewer={viewer}>
       <Bar
         crumbs={[{ label: 'Home' }]}
         actions={

@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { AppNavLinks } from '../../../components/tanduna/AppNav';
 import { Empty } from '../../../components/tanduna/Empty';
 import { AppFrame, SiteFrame } from '../../../components/tanduna/Frame';
 import { Bar, ContentTitle } from '../../../components/tanduna/LocationBar';
@@ -7,7 +6,6 @@ import { Tag } from '../../../components/tanduna/Tag';
 import { currentActor } from '../../../lib/actor';
 import { getApp } from '../../../lib/app-instance';
 import { waitedFor } from '../../../lib/review-queue';
-import { listActorProjects } from '../../../lib/scoped';
 
 /** Pull requests that passed the Gauntlet in the viewer's projects, longest wait first. */
 export default async function ReviewPage() {
@@ -30,18 +28,12 @@ export default async function ReviewPage() {
     );
   }
   const app = await getApp();
-  const [projects, items] = await Promise.all([listActorProjects(app, user.id), app.listReviewQueue(user.id)]);
+  const items = await app.listReviewQueue(user.id);
   const viewer = { displayName: user.displayName, username: user.username };
-  const nav = (
-    <AppNavLinks
-      projects={projects.map((project) => ({ slug: project.slug, name: project.name, visibility: project.visibility }))}
-      viewer={viewer}
-    />
-  );
   const now = Date.now();
 
   return (
-    <AppFrame viewer={viewer} sidebar={nav}>
+    <AppFrame viewer={viewer}>
       <Bar crumbs={[{ label: 'Review' }]} />
       <main className="td-content">
         <ContentTitle title="Review" sub="Pull requests that passed the Gauntlet in your projects. The longest wait is first." />
