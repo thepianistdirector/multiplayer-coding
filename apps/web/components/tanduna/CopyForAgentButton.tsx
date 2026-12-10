@@ -3,34 +3,36 @@
 import { useState } from 'react';
 import { copyBrief } from '../../lib/copy-brief';
 
-type State = { kind: 'idle' | 'copied' | 'failed' } | { kind: 'manual'; text: string };
+const LABEL = {
+  idle: 'Copy for my agent',
+  copying: 'Copying…',
+  copied: 'Copied. Paste it into your agent',
+  // The download sits next to this button on every page that has it.
+  failed: 'Couldn’t copy. Download it instead',
+};
+const ANNOUNCE = { idle: '', copying: '', copied: 'Quest brief copied to clipboard.', failed: 'Could not copy the brief. Download it instead.' };
 
 /** One press puts the whole quest brief on the clipboard, ready to paste into a coding agent. */
 export function CopyForAgentButton({ briefHref, className }: { briefHref: string; className: string }) {
-  const [state, setState] = useState<State>({ kind: 'idle' });
+  const [state, setState] = useState<keyof typeof LABEL>('idle');
 
   async function copy() {
+    if (state === 'copying') return;
+    setState('copying');
     try {
-      const refused = await copyBrief(briefHref);
-      setState(refused === null ? { kind: 'copied' } : { kind: 'manual', text: refused });
+      await copyBrief(briefHref);
+      setState('copied');
     } catch {
-      setState({ kind: 'failed' });
+      setState('failed');
     }
   }
 
   return (
     <>
-      <button type="button" className={className} onClick={copy}>
-        {state.kind === 'copied' ? 'Copied. Paste it into your agent' : 'Copy for my agent'}
+      <button type="button" className={className} aria-busy={state === 'copying'} onClick={copy}>
+        {LABEL[state]}
       </button>
-      <span className="sr-only" role="status">{state.kind === 'copied' ? 'Quest brief copied to clipboard.' : ''}</span>
-      {state.kind === 'failed' ? <p role="alert" className="w-full">Could not load the brief. Try again, or download it.</p> : null}
-      {state.kind === 'manual' ? (
-        <label className="block w-full">
-          Your browser blocked the copy. Select the brief below and copy it.
-          <textarea className="td-input mt-2 w-full" rows={10} readOnly value={state.text} onFocus={(event) => event.currentTarget.select()} />
-        </label>
-      ) : null}
+      <span className="sr-only" role="status">{ANNOUNCE[state]}</span>
     </>
   );
 }
