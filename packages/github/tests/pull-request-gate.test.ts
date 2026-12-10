@@ -72,10 +72,17 @@ describe('gate webhook triggers', () => {
         pullNumbers: [3],
         headSha: HEAD,
         closed: false,
-        link: { headRef: 'quest/tsk_abcdef12', body: '' },
+        link: { headRef: 'quest/tsk_abcdef12', body: '', authorProviderUserId: '', insider: false },
         rerun: false,
       });
     }
+    const author = (user: Record<string, unknown>, association: string) =>
+      gateTriggerFromWebhook('pull_request', { action: 'opened', number: 3, repository, pull_request: { head: { sha: HEAD, ref: 'fix' }, user, author_association: association } }, OWN)?.link;
+    expect(author({ id: 900, login: 'drive-by', type: 'User' }, 'CONTRIBUTOR')).toMatchObject({ authorProviderUserId: '900', insider: false });
+    for (const association of ['OWNER', 'MEMBER', 'COLLABORATOR']) expect(author({ id: 7, login: 'ana', type: 'User' }, association)?.insider).toBe(true);
+    expect(author({ id: 1, login: 'dependabot[bot]', type: 'Bot' }, 'NONE')?.insider).toBe(true);
+    // Only the dependency and release bots are let through: a coding agent's bot account is an outsider.
+    expect(author({ id: 2, login: 'some-agent[bot]', type: 'Bot' }, 'NONE')?.insider).toBe(false);
     expect(gateTriggerFromWebhook('pull_request', { action: 'closed', number: 3, repository }, OWN)?.closed).toBe(true);
     expect(gateTriggerFromWebhook('pull_request', { action: 'labeled', number: 3, repository }, OWN)).toBeNull();
     expect(gateTriggerFromWebhook('pull_request', { action: 'opened', number: 3 }, OWN)).toBeNull();
