@@ -157,7 +157,7 @@ describe('GitHub repository connection', () => {
 
     permission.mockResolvedValueOnce({ userId: 7, permission: 'admin' });
     await expect(connect()).resolves.toMatchObject({ ownerProviderId: '8', fullName: 'acme/neon-colony' });
-    expect(permission).toHaveBeenLastCalledWith(99, 'acme', 'neon-colony', 'octo');
+    expect(permission).toHaveBeenLastCalledWith(99, organizationRepository.id, 'acme', 'neon-colony', 'octo');
   });
 
   it('creates a project from an organization repository for its admin and nobody else', async () => {
