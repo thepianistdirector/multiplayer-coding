@@ -244,6 +244,15 @@ describe('Gauntlet v0 across storage backends', () => {
       expect(gate.published).toHaveLength(0);
     });
 
+    it('keeps judging a pull request once it has named a quest, even if GitHub could not be read then', async () => {
+      await open(unlinked());
+      gate.failNext.read = new Error('GitHub timed out');
+      await open(unlinked({ body: `Quest: ${taskId}` }), {}, 'edited');
+      await app.setQuestRule('owner', SLUG, false);
+
+      expect((await open(unlinked({ headSha: HEAD_B }), {}, 'synchronize')).gauntlet).toEqual([{ pullNumber: 7, status: 'BOUNCED', publishState: 'PUBLISHED' }]);
+    });
+
     it('can be changed by a maintainer only', async () => {
       await expect(app.setQuestRule('member', SLUG, false)).rejects.toMatchObject({ code: 'FORBIDDEN' });
       expect(await app.getQuestRule(SLUG, 'member')).toEqual({ requireQuest: true, canChange: false });
