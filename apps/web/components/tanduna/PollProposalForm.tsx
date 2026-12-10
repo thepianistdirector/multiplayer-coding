@@ -541,7 +541,7 @@ export function PollProposalForm({
                 <TextField
                   field={advisoryField('provenance')}
                   label="Where to read the full analysis"
-                  hint="A channel message, document or link, and when it was written."
+                  hint="A document or link, and when it was written."
                   value={values.advisory.provenance}
                   onChange={(value) => setAdvisory('provenance', value)}
                   error={errorFor(advisoryField('provenance'))}
@@ -574,7 +574,7 @@ export function PollProposalForm({
               Roster and weights freeze when voting opens.
             </p>
             <p>
-              Eligible: members whose role can post in project channels ({eligibleRoles.join(', ')}
+              Eligible: members with a voting role ({eligibleRoles.join(', ')}
               ). Weight changes what a ballot counts, never whether an agent may run work.
             </p>
           </div>

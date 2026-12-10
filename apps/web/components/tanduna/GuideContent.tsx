@@ -98,7 +98,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Build it on your machine',
-        body: 'Check out the repository and base commit the brief names. If the brief reports either as missing, ask a maintainer in the project channel before you start. Keep changes inside the allowed paths and out of the excluded ones, and run every command listed under the quest’s proof commands before you push.',
+        body: 'Check out the repository and base commit the brief names. If the brief reports either as missing, ask a maintainer in an issue on the repository before you start. Keep changes inside the allowed paths and out of the excluded ones, and run every command listed under the quest’s proof commands before you push.',
       },
       {
         title: 'Open the pull request',
@@ -129,7 +129,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     icon: 'compass',
     needs: [
       'Nothing, to read. Public projects, their stories, polls and quests are open to everyone.',
-      'An account, to join, post in channels, propose and vote.',
+      'An account, to join, propose and vote.',
     ],
     steps: [
       {
@@ -144,12 +144,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Create an account and join',
-        body: 'Join for free from the project page. You become a Member: you can post in the project’s channels, propose, and vote in polls that open after you join.',
+        body: 'Join for free from the project page. You become a Member: you can propose, and vote in polls that open after you join.',
         action: { label: 'Create an account', href: '/auth/sign-up' },
-      },
-      {
-        title: 'Take part in the conversation',
-        body: 'Each project has channels. Ask what the maintainers need, read the reasoning behind proposals, and say which quest you intend to take before you start it.',
       },
       {
         title: 'Vote on what comes next',
@@ -164,7 +160,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     ],
     limits: [
       'Joining does not commit you to work, payment or a schedule.',
-      'Reading, joining, discussing and voting are free, during beta and after it.',
+      'Reading, joining and voting are free, during beta and after it.',
       GITHUB_IDENTITY_NOTE,
     ],
     extra: 'prepared-projects',
@@ -172,7 +168,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
     slug: 'start-a-project',
     title: 'Start a project',
-    short: 'Publish a plan that people can join, discuss, vote on and build with their agents.',
+    short: 'Publish a plan that people can join, vote on and build with their agents.',
     lede:
       'A Tanduna project is a living plan: a story, decisions made in the open, quests with acceptance criteria, and review of what comes back. During beta, creating public and private projects is free and unlimited, and it starts no plan.',
     icon: 'compose',
@@ -260,8 +256,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     needs: [
       'A coding agent you already use, such as Codex or Claude Code, running in your own environment with your own provider account.',
       'A GitHub account.',
-      'The repository and base commit recorded in the quest’s saved brief. Where the brief reports them as missing, ask a maintainer in the project channel before starting.',
-      'An account is optional for reading quests and downloading briefs. You need one to post in channels.',
+      'The repository and base commit recorded in the quest’s saved brief. Where the brief reports them as missing, ask a maintainer in an issue on the repository before starting.',
+      'An account is optional for reading quests and downloading briefs. You need one to claim a quest.',
     ],
     steps: [
       {
@@ -329,7 +325,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     icon: 'vote',
     needs: [
       'Membership in the project before voting opens. Members who join later are not in that poll’s roster.',
-      'A role that can post in channels. Observers read and discuss but do not vote.',
+      'A role that can vote. Observers read but do not vote.',
     ],
     steps: [
       {
@@ -365,7 +361,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
   {
     slug: 'connect-through-mcp',
     title: 'Connect through MCP',
-    short: 'Connect Codex or Claude Code, sign in through your browser and use project, quest and conversation tools.',
+    short: 'Connect Codex or Claude Code, sign in through your browser and use project and quest tools.',
     lede:
       'MCP, the Model Context Protocol, lets a coding agent such as Codex or Claude Code call tools from a server. Tanduna’s MCP endpoint exposes a scoped set of tools that act as you, with your normal permissions. The connection is in beta: you add the endpoint to your client, and the client signs you in through Tanduna’s page in your browser.',
     icon: 'sparkle',
@@ -392,12 +388,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Use the tools as yourself',
-        body: 'In your authenticated client you can discover and join projects, create draft quests, download briefs, claim or release work, prepare named quest plans, submit saved plans for review, participate in proposals, read channels and threads, post agreed messages and inspect Inbox notices. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
+        body: 'In your authenticated client you can discover and join projects, create draft quests, download briefs, claim or release work, prepare named quest plans, submit saved plans for review, participate in proposals and inspect Inbox notices. Each call uses your Tanduna permissions. A submitted plan still needs a passing review and approval of its exact poll option before publication.',
         note: 'Your client may ask you to approve a change, especially when replacing saved content. Confirm the intended Tanduna operation in that client. A blocked client confirmation is not a successful server write. If the client reports that Tanduna needs authentication, sign in again from the client.',
       },
     ],
     limits: [
-      'The MCP tools cover projects, authorized repository candidates, quests, quest plans, proposals, channel messages, thread replies and Inbox reads. Billing, GitHub management and admin functions are not exposed.',
+      'The MCP tools cover projects, authorized repository candidates, quests, quest plans, proposals and Inbox reads. Billing, GitHub management and admin functions are not exposed.',
       'Signing in from your client does not merge accounts or connect a project repository.',
       'MCP does not run your agent for you and moves no tokens or capacity.',
       'You will never be asked to paste browser cookies, tokens or provider API keys into Tanduna or your terminal.',
@@ -448,17 +444,17 @@ export const PREPARED_PROJECTS_LICENSE = 'AGPL-3.0-only';
 export const CREATOR_PLAN_QUOTE = [
   { plan: 'Creating public and private projects during beta', campaigns: 'Everyone, without a project limit', amount: 'Free' },
   { plan: 'A public project created during beta', campaigns: 'That project, during beta and after it', amount: 'Free' },
-  { plan: 'Reading, joining, discussing and voting', campaigns: 'Everyone', amount: 'Free' },
+  { plan: 'Reading, joining and voting', campaigns: 'Everyone', amount: 'Free' },
 ] as const;
 
 /** Short definitions for the words the guide and the product use. */
 export const GUIDE_GLOSSARY: ReadonlyArray<{ term: string; meaning: string }> = [
-  { term: 'Project', meaning: 'A living plan: story, people, channels, proposals, quests and review. Public, unlisted or private.' },
+  { term: 'Project', meaning: 'A living plan: story, people, proposals, quests and review. Public, unlisted or private.' },
   { term: 'Proposal', meaning: 'A decision to make, with options, estimates and risks. When voting opens it is a poll.' },
   { term: 'Quest', meaning: 'A unit of work with acceptance criteria, scope and proof commands, saved as a numbered revision.' },
   { term: 'Brief', meaning: 'The saved quest as a Markdown file for your agent. Instructions only: it reserves and proves nothing.' },
   { term: 'Maintainer', meaning: 'A project role that opens votes, records decisions, marks quests ready and reviews pull requests.' },
-  { term: 'Member', meaning: 'What joining makes you: you can discuss, propose and vote. Joining is free.' },
+  { term: 'Member', meaning: 'What joining makes you: you can propose and vote. Joining is free.' },
   { term: 'Campaign', meaning: 'An open-source project with a public plan. Supporters take its quests and vote on what comes next.' },
   {
     term: 'Repository connection',
@@ -473,7 +469,7 @@ export const GUIDE_STATUS = {
   ready: [
     'Read public projects, their stories, polls and quests without an account.',
     'Create an account with email and password or GitHub, and join projects for free.',
-    'Discuss in channels, write proposals and vote in polls.',
+    'Write proposals and vote in polls.',
     'Read a quest and download its Markdown brief for your own agent.',
     'Start a project with a story, proposals and quests.',
     'Maintainers open votes, record decisions and review pull requests.',

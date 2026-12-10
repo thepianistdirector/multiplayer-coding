@@ -368,7 +368,7 @@ export function ProposalAnalysisForm({
               value={values.advisory.provenance}
               onChange={(value) => setAdvisory('provenance', value)}
               error={errorFor(analysisAdvisoryField('provenance'))}
-              hint="A channel message, document, or link, with its date."
+              hint="A document or link, with its date."
             />
           </div>
         ) : (

@@ -2,28 +2,21 @@ import Link from 'next/link';
 import type { ScopedProposalView } from '@multiplayer/server';
 import { showcaseIntro } from '../../lib/campaign-discovery';
 import { formatTokenRange, isEqualWeightPolicy, percentOf } from '../../lib/poll-form';
-import type { MessageSummary, TaskSummary } from '../../lib/scoped';
 import { Mark } from '../Mark';
-import { Avatar } from './Avatar';
 import { BetaTag } from './Frame';
 import { Icon } from './Icon';
 import { Bar } from './LocationBar';
-import { MessageTime, messageTimestamp } from './MessageTime';
-import { MessageBody } from './MessageBody';
-import { PollOptionList, PollOutcomeSummary, optionLabel, outcomeSentence, type PollPhase } from './PollOptions';
+import { PollOptionList, PollOutcomeSummary, optionLabel, type PollPhase } from './PollOptions';
 import { PolicyRulesTable, contributionRule, formatMoment, policyRules, pollWeightTag } from './PollPolicy';
-import { projectGroups, type ChannelEntry } from './ProjectNav';
-import { StatusDot, StatusTag, Tag } from './Tag';
-import { humanize, isOpenTask, kindLabel, plural, visibilityLabel } from './labels';
+import { projectGroups } from './ProjectNav';
+import { StatusTag, Tag } from './Tag';
+import { humanize, kindLabel, plural, visibilityLabel } from './labels';
 
 /** Real, anonymously readable data behind the landing presentation. */
 export type Presentation = {
   project: { slug: string; name: string; tagline: string; kind: string; visibility: string };
-  channels: ChannelEntry[];
   memberCount: number;
   view: ScopedProposalView;
-  thread: { channel: ChannelEntry; messages: MessageSummary[] } | null;
-  tasks: TaskSummary[];
 };
 
 const DECISION_LINE: Record<string, string> = {
@@ -122,7 +115,7 @@ export function Showcase({
     );
   }
 
-  const { project, channels, memberCount, view } = presentation;
+  const { project, memberCount, view } = presentation;
   const { proposal, options } = view;
   const status = proposal.status;
   const intro = showcaseIntro(proposal.body);
@@ -200,21 +193,6 @@ export function Showcase({
                 ))}
               </div>
             </div>
-            {channels.length > 0 ? (
-              <div className="td-nav-group">
-                <p className="td-nav-caption">
-                  <span>Channels</span>
-                </p>
-                <div className="td-nav td-nav-sub">
-                  {channels.slice(0, 4).map((channel) => (
-                    <Link key={channel.id} href={`${workspaceHref}/channels/${channel.id}`} className="td-nav-link">
-                      <Icon name="hash" />
-                      <span className="td-nav-label">{channel.name}</span>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            ) : null}
           </nav>
           <div className="td-panel">
             <div className="td-demo-full">
@@ -409,153 +387,5 @@ export function Showcase({
         {caption ?? `A poll from ${project.name}. Every control opens the real page.`}
       </p>
     </section>
-  );
-}
-
-/** Conversation beside the poll, with the decision kept apart from the tally. Live data only. */
-export function DiscussionScene({ presentation }: { presentation: Presentation }) {
-  const { project, thread, view } = presentation;
-  const { proposal, options } = view;
-  const facts = pollFacts(view, project.slug);
-  const channelHref = thread ? `/p/${project.slug}/channels/${thread.channel.id}` : `/p/${project.slug}`;
-  const messages = thread ? thread.messages.slice(-4) : [];
-  const result =
-    facts.phase === 'before'
-      ? 'Voting has not opened.'
-      : outcomeSentence({
-          outcome: view.weightedOutcome,
-          options,
-          totalWeight: view.totalWeight,
-          phase: facts.phase,
-          equalBallots: facts.equalBallots,
-        });
-  return (
-    <div className="td-scene">
-      <Bar
-        preview
-        crumbs={[
-          { label: project.name, href: `/p/${project.slug}` },
-          thread ? { label: `#${thread.channel.name}`, href: channelHref } : { label: 'Channels' },
-        ]}
-        actions={
-          <Link href={facts.href} className="td-btn td-btn-sm">
-            Open this poll
-            <Icon name="arrow-right" size={14} />
-          </Link>
-        }
-      />
-      <div className="td-scene-body">
-        <div className="td-scene-pane">
-          <p className="td-scene-title">
-            <Icon name="hash" size={14} />
-            {thread ? thread.channel.name : 'Conversation'}
-            {thread ? <span className="td-group-count">{plural(thread.messages.length, 'message')}</span> : null}
-            {thread ? <Link href={channelHref}>Open channel</Link> : null}
-          </p>
-          {messages.length > 0 ? (
-            <ol className="td-thread !pb-0">
-              {messages.map((message) => {
-                const at = messageTimestamp(message);
-                return (
-                  <li key={message.id} className="td-msg">
-                    <Avatar name={message.authorDisplayName} />
-                    <div className="min-w-0">
-                      <div className="td-msg-head">
-                        <span className="td-msg-author">{message.authorDisplayName}</span>
-                        {message.authorType !== 'HUMAN' ? <Tag tone="muted">{humanize(message.authorType)}</Tag> : null}
-                        {at !== null ? <MessageTime at={at} /> : null}
-                      </div>
-                      <p className="td-msg-body"><MessageBody body={message.body} mentions={message.mentions} /></p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          ) : (
-            <p className="td-more">No messages yet.</p>
-          )}
-        </div>
-        <div className="td-scene-pane">
-          <p className="td-scene-title">
-            <Icon name="vote" size={14} />
-            Poll
-            <Link href={facts.href}>Open</Link>
-          </p>
-          <p className="m-0 text-[14px] font-medium text-[var(--text-primary)]">{proposal.title}</p>
-          <p className="td-more !mt-1">{facts.phaseLine}</p>
-          <dl className="td-props mt-3">
-            <dt>Status</dt>
-            <dd>
-              <StatusTag kind="proposal" status={proposal.status} />
-            </dd>
-            <dt>Result</dt>
-            <dd className="!items-start !py-1.5 leading-snug">{result}</dd>
-            <dt>Decision</dt>
-            <dd className="!items-start !py-1.5 leading-snug">{DECISION_LINE[proposal.status] ?? humanize(proposal.status)}</dd>
-            {proposal.voteOpenedAt !== null ? (
-              <>
-                <dt>Roster</dt>
-                <dd>{plural(proposal.voteSnapshot.length, 'eligible member')}, frozen at opening</dd>
-              </>
-            ) : null}
-          </dl>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** What the project is building. Live data only. */
-export function WorkScene({ presentation }: { presentation: Presentation }) {
-  const { project, tasks } = presentation;
-  const openTasks = tasks.filter((task) => isOpenTask(task.status)).slice(0, 5);
-  const tasksHref = `/p/${project.slug}/tasks`;
-  return (
-    <div className="td-scene">
-      <Bar
-        preview
-        crumbs={[{ label: project.name, href: `/p/${project.slug}` }, { label: 'Quests', href: tasksHref }]}
-        actions={
-          <Link href={tasksHref} className="td-btn td-btn-sm">
-            All quests
-            <Icon name="arrow-right" size={14} />
-          </Link>
-        }
-      />
-      <div className="td-scene-body">
-        <div className="td-scene-pane">
-          <p className="td-scene-title">
-            <Icon name="check" size={14} />
-            Quests
-            <span className="td-group-count">{openTasks.length} open</span>
-          </p>
-          {openTasks.length > 0 ? (
-            <ul className="td-list">
-              {openTasks.map((task) => (
-                <li key={task.id} className="td-row">
-                  <StatusDot kind="task" status={task.status} />
-                  <div className="td-row-main">
-                    <Link href={`/p/${project.slug}/tasks/${task.id}`} className="td-row-title">
-                      {task.title}
-                    </Link>
-                    {task.acceptanceCriteria.length > 0 ? (
-                      <p className="td-row-sub">
-                        {plural(task.acceptanceCriteria.length, 'acceptance criterion', 'acceptance criteria')}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="td-row-meta">
-                    <StatusTag kind="task" status={task.status} />
-                    <span>rev {task.revision}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="td-more">No open quests right now.</p>
-          )}
-        </div>
-      </div>
-    </div>
   );
 }

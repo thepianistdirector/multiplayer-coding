@@ -28,7 +28,7 @@ export function mcpArgumentNamesMarkdown(): string {
   ].join('\n');
 }
 
-export const BETA_POLICY = 'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Reading, joining, discussing and voting are free. Nothing is charged during beta.';
+export const BETA_POLICY = 'During beta, everyone may create unlimited public and private projects for free. Public projects created during beta stay free after it. Reading, joining and voting are free. Nothing is charged during beta.';
 const MCP_SETUP = [
   'Create your Tanduna account and choose your username on the website first. Then add the endpoint to your client and sign in through your browser:',
   '```sh\n' + MCP_CONNECT_COMMANDS.join('\n') + '\n```',
@@ -41,7 +41,7 @@ const MCP_SETUP = [
 
 export const DOCS_QUICKSTART = [
   { title: 'Find your project', body: 'Explore public projects, read their plans and join one to participate.', href: '/explore', action: 'Explore projects' },
-  { title: 'Choose how to help', body: 'Choose a quest with acceptance criteria, discuss a proposal, or vote when its poll is open.', href: '/guide/support-a-project', action: 'Contributor guide' },
+  { title: 'Choose how to help', body: 'Choose a quest with acceptance criteria, or vote when a poll is open.', href: '/guide/support-a-project', action: 'Contributor guide' },
   { title: 'Bring your agent', body: 'Connect Codex or Claude Code and sign in through your browser, or download a quest brief and work locally. Claim agreed work through MCP or the workspace.', href: '/guide/connect-through-mcp', action: 'Connect your agent' },
 ] as const;
 

@@ -7,7 +7,7 @@ import { listActorProjects, loadProjectWorkspace } from '../../../lib/scoped';
 
 /**
  * Workspace chrome for everything under /p/[slug]: one stable sidebar with the
- * project's identity, grouped sections and channels, and a content panel where
+ * project's identity and grouped sections, and a content panel where
  * each page renders its own location bar. On small screens the sections stay
  * visible as a strip under the top bar. No marketing masthead and no second
  * identity strip.
@@ -23,13 +23,9 @@ export default async function ProjectLayout({
   const user = await currentActor();
   const app = await getApp();
   // Private, forbidden and missing projects collapse to the same 404 before anything renders.
-  const { project, channels, members, rail } = await loadOrNotFound(() =>
+  const { project, rail } = await loadOrNotFound(() =>
     loadProjectWorkspace(app, projectSlug, user?.id ?? null),
   );
-  const unread = user && members.some((member) => member.userId === user.id)
-    ? await loadOrNotFound(() => app.listChannelUnread(project.slug, user.id)) : null;
-  const counts = new Map(unread?.channels.map(({ channel, readState }) => [channel.id, readState?.unreadCount ?? 0]));
-  const navigationChannels = channels.map((channel) => ({ ...channel, unreadCount: counts.get(channel.id) ?? 0 }));
   const yourProjects = user ? await listActorProjects(app, user.id) : undefined;
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
 
@@ -39,7 +35,6 @@ export default async function ProjectLayout({
       sidebar={
         <ProjectSidebar
           project={project}
-          channels={navigationChannels}
           switcher={rail}
           viewer={viewer}
           yourProjects={yourProjects?.map((item) => ({ slug: item.slug, name: item.name, visibility: item.visibility }))}

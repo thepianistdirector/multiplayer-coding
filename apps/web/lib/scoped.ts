@@ -5,9 +5,7 @@
 import type { AppContract, TaskPageRequest } from '@multiplayer/server';
 
 export type {
-  ChannelSummary,
   MemberSummary,
-  MessageSummary,
   ProposalSummary,
   TaskSummary,
   VoteSummary,
@@ -37,15 +35,6 @@ export function listProjectHome(app: AppContract, projectSlug: string, viewerId:
 
 export function listProjectTasks(app: AppContract, projectSlug: string, viewerId: string | null) {
   return app.listProjectTasks(projectSlug, viewerId);
-}
-
-export function getScopedChannel(
-  app: AppContract,
-  projectSlug: string,
-  channelId: string,
-  viewerId: string | null,
-) {
-  return app.getScopedChannel(projectSlug, channelId, viewerId);
 }
 
 export function getScopedTaskView(

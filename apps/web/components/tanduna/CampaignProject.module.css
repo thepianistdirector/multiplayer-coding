@@ -590,8 +590,7 @@
   color: var(--text-primary);
 }
 
-.people ul,
-.conversation ul {
+.people ul {
   display: grid;
   gap: 12px;
   margin: 17px 0 0;
@@ -625,30 +624,9 @@
 
 .people small,
 .people > p,
-.conversation > p,
 .morePeople {
   color: var(--text-muted);
   font-size: 10px;
-}
-
-.conversation li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  color: var(--text-muted);
-}
-
-.conversation li a {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.conversation li a:hover {
-  color: var(--accent-primary);
 }
 
 @media (max-width: 900px) {

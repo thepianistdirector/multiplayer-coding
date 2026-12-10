@@ -13,7 +13,7 @@ import {
   type LandingCampaign,
   type LandingState,
 } from '../lib/landing-campaigns';
-import { compareProposals, loadFeaturedCampaigns, readBusiestThread, type LoadedCampaign } from '../lib/landing-featured';
+import { compareProposals, loadFeaturedCampaigns, type LoadedCampaign } from '../lib/landing-featured';
 import { cachedPublicRead } from '../lib/public-read-cache';
 import { countOpenQuests, openQuestCount } from '../lib/quest-board';
 
@@ -73,7 +73,7 @@ async function loadLandingData(app: AppContract) {
   // project's tasks, polls or links.
   const loaded = await loadFeaturedCampaigns(app, featured.projects);
   const campaigns = loaded.map((entry) => toCampaign(entry, featured.state));
-  const presentation = await choosePresentation(app, loaded);
+  const presentation = choosePresentation(loaded);
 
   return {
     campaigns,
@@ -153,10 +153,9 @@ function compareViews(a: ScopedProposalView, b: ScopedProposalView): number {
 
 /**
  * Richest public poll across the featured projects, reusing the poll views
- * already loaded. The busiest of the first four channels is read for the chosen
- * project only, with a null viewer.
+ * already loaded.
  */
-async function choosePresentation(app: AppContract, loaded: LoadedCampaign[]): Promise<Presentation | null> {
+function choosePresentation(loaded: LoadedCampaign[]): Presentation | null {
   let best: { entry: LoadedCampaign; view: ScopedProposalView } | null = null;
   for (const entry of loaded) {
     for (const view of entry.views) {
@@ -166,7 +165,6 @@ async function choosePresentation(app: AppContract, loaded: LoadedCampaign[]): P
   if (!best) return null;
   const { entry, view } = best;
   const { project } = entry;
-  const thread = await readBusiestThread(app, project, entry.channels);
   return {
     project: {
       slug: project.slug,
@@ -175,10 +173,7 @@ async function choosePresentation(app: AppContract, loaded: LoadedCampaign[]): P
       kind: project.kind,
       visibility: project.visibility,
     },
-    channels: entry.channels,
     memberCount: entry.members,
     view,
-    thread,
-    tasks: entry.tasks,
   };
 }

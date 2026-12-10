@@ -43,11 +43,6 @@ export type ProposalOutcomeDisplay = BackendOutcome;
 /** A roster entry as the backend records it; only the display fields are read from it. */
 type BackendVoterEntry = PollVoterEntryDisplay;
 
-export interface ProposalChannelDisplay {
-  id: string;
-  name: string;
-}
-
 export interface ProposalApprovedOptionDisplay {
   key: string;
   label: string;
@@ -121,7 +116,6 @@ export interface ProposalDetailDisplay {
     roster: PollRosterDisplay;
     eligibleRoleLabels: string[];
   };
-  channels: ProposalChannelDisplay[];
 }
 
 function displayEstimate(estimate: BackendEstimate): BackendEstimate {

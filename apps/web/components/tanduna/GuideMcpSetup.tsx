@@ -82,7 +82,7 @@ export function GuideMcpSetup() {
       <ul className={styles.plainList}>
         <li>Run the login on the computer where your browser is; the browser returns to your client on that computer.</li>
         <li>Your client keeps and refreshes the access itself. You never paste a password or token into the terminal.</li>
-        <li>Beta: browser sign-in from each client has not yet been confirmed end to end on tanduna.com. If it fails, tell us on the project channel.</li>
+        <li>Beta: browser sign-in from each client has not yet been confirmed end to end on tanduna.com. If it fails, tell us in a GitHub issue.</li>
       </ul>
 
       <h3 className={styles.subTitle}>Check the connection</h3>

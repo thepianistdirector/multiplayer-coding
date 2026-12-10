@@ -36,7 +36,7 @@ export function AuthOnboarding({
             <Icon name="compass" />
           </div>
           <h2 className={styles.pathTitle}>Support a project</h2>
-          <p className={styles.pathText}>Read a project’s plan, join for free, discuss and vote.</p>
+          <p className={styles.pathText}>Read a project’s plan, join for free and vote.</p>
           <Link href="/explore" className="td-btn td-btn-primary">
             Explore projects
             <Icon name="arrow-right" size={14} />
@@ -85,7 +85,7 @@ export function AuthOnboarding({
               <Tag tone="success">Ready now</Tag>
             </p>
             <ul className={styles.statusList}>
-              <li>Read, join, discuss and vote.</li>
+              <li>Read, join and vote.</li>
               <li>Download quest briefs for your agent.</li>
               <li>Start a project and publish its plan.</li>
               <li>
