@@ -256,6 +256,23 @@ describe('generated cover call sites', () => {
     expect(html).toContain(GENERATED_COVER_CAPTION);
   });
 
+  it('Project page: a project with no picture has no cover at all, so its name comes first', () => {
+    const html = renderToStaticMarkup(
+      createElement(CampaignProject, {
+        project: project('summer-jam'),
+        tasks: [],
+        members: [],
+        storySections: null,
+        membershipLabel: null,
+        actions: null,
+        joinHint: null,
+      }),
+    );
+    expect(html).toContain('<h1>summer-jam</h1>');
+    expect(html).not.toContain('data-cover="initials"');
+    expect(images(html)).toEqual([]);
+  });
+
   it('Landing: the project cards are the ones from Projects, all lazy under the hero', async () => {
     const projects = ['commonwild', 'motion-foundry', 'summer-jam'].map((slug) => ({ project: project(slug), cover: null, progress: null, activity: null }));
     const html = renderToStaticMarkup(await LandingProjects({ data: Promise.resolve({ total: 3, openQuests: 0, quest: null, projects }), signedIn: false }));
