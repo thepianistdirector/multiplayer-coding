@@ -85,7 +85,7 @@ Last updated: 2026-12-09 22:00 UTC (item 15 now covers TD-202, TD-203 and TD-204
 ### 17. Database access, to ship one-step publishing and then drop the old tables
 
 - **Blocked:** there is no connection string for the production database. Two things wait for it:
-  - Everything merged after slice A4 (one-step publishing, claims that end, co-maintainers, the review queue, the Gauntlet rules, short quest branches and the smaller MCP) needs migrations 0077–0082 applied first. They drop no table or column. Until then no deploy can go out from `main`.
+  - Everything merged after slice A4 (one-step publishing, claims that end, co-maintainers, the review queue, the Gauntlet rules, short quest branches and the smaller MCP) needs migrations 0077–0083 applied first. They drop no table or column. Until then no deploy can go out from `main`.
   - Slice A5 drops the tables of the deleted features, after a full dump that is checked to restore.
 - **Why the owner:** it is your Neon account's owner credential.
 - **Action:** in the Neon console, open the production project, Connect, choose the owner role with pooling off, and copy the connection string. Then run in a Mac terminal: `pbpaste > ~/.config/tanduna/database_url && chmod 600 ~/.config/tanduna/database_url`

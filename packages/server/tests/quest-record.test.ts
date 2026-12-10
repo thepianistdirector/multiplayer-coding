@@ -105,6 +105,14 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     await ownerTestPool()!.query(sql, params);
   }
 
+  async function mergeNotices(userId: string) {
+    const result = await ownerTestPool()!.query<{ title: string; body: string; target_url: string }>(
+      "SELECT title, body, target_url FROM notifications WHERE user_id = $1 AND title = 'Your quest was merged'",
+      [userId],
+    );
+    return result.rows;
+  }
+
   beforeEach(async () => {
     clock = T0;
     gate = createMockPullRequestGate();
@@ -161,6 +169,30 @@ describe('Record v1: a merged quest pull request on the public profile', () => {
     // The other quest of the plan is untouched; a merged quest leaves the open board.
     expect((await app.getScopedTask(SLUG, taskIdB, 'owner')).task.status).toBe('CLAIMED');
     expect((await app.searchPublicQuests({ q: '', available: false, limit: 100, offset: 0 })).quests.map((quest) => quest.task.id)).not.toContain(taskId);
+  });
+
+  it('tells the author once that their quest was merged, with a link to it', async () => {
+    const { mergedAt } = await passThenMerge(1000);
+    await close(pull(), mergedAt);
+    expect(await mergeNotices('member')).toEqual([
+      { title: 'Your quest was merged', body: 'Pull request #7 for "Record quest" was merged in Record quests.', target_url: `/projects/${SLUG}/tasks/${taskId}` },
+    ]);
+    expect(await mergeNotices('owner')).toEqual([]);
+  });
+
+  it.each([
+    ['sends no merge notice to an author who can no longer open the project', false],
+    ['still tells an author who left but is a platform admin, who can open any project', true],
+  ])('%s', async (_name, platformAdmin) => {
+    await owner('UPDATE users SET is_platform_admin = $1 WHERE id = $2', [platformAdmin, 'member']);
+    gate.putPullRequest(pull());
+    await deliver(event(pull(), 'opened'));
+    // The project goes private, and the author leaves it, while the pull request waits.
+    await owner("UPDATE projects SET visibility = 'PRIVATE' WHERE id = $1", [projectId]);
+    await owner("DELETE FROM project_members WHERE project_id = $1 AND user_id = 'member'", [projectId]);
+    await close(pull(), gate.published.at(-1)!.writtenAt + 1000);
+    expect(await storedRecords()).toEqual([{ taskId }]);
+    expect(await mergeNotices('member')).toHaveLength(platformAdmin ? 1 : 0);
   });
 
   it('keeps the Record of a quest whose stored supersession is JSON null, and leaves that quest open', async () => {
