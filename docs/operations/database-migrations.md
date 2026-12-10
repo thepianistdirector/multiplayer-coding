@@ -5,6 +5,10 @@ The schema is the ordered SQL files in `packages/db/migrations/`. `migrate()` in
 - Locally the app applies them itself with `DATABASE_MIGRATIONS_MODE=apply`.
 - Staging and production use `DATABASE_MIGRATIONS_MODE=external`: apply migrations with the database owner role before deploying the code that needs them. The Worker's roles cannot change the schema.
 
+## A new hosted database
+
+Before the first migration, create the runtime roles `app_user` and `app_service` with strong generated passwords. Migrations 0002 and 0009 keep existing roles, and create missing ones with development passwords.
+
 ## Rules
 
 1. Never edit a migration that has run in production. Add a new one.

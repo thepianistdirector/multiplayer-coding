@@ -16,7 +16,7 @@ A pull request that names a quest gets a GitHub check:
 | Claim | Its author holds the claim on that quest |
 | Fence | Every changed file is inside the paths the quest allows |
 | Size | Changed lines against the quest's budget. Going over warns the reviewer and never fails the check |
-| CI | The repository's own checks pass |
+| CI | The checks GitHub reports for the commit pass. If it reports none, this check is skipped |
 
 ## Connect your agent
 
