@@ -89,7 +89,8 @@ describe('review queue and Gauntlet notices', () => {
     await pull(3);
     await touch();
 
-    const ready = { title: 'Ready for review', target_url: '/review' };
+    // The database writes this link (migration 0080); the web app redirects it to /review.
+    const ready = { title: 'Ready for review', target_url: '/app/review' };
     expect(await notices('usr_bob')).toEqual([ready]);
     expect(await notices('usr_reviewer')).toEqual([ready]);
     expect(await notices('usr_observer')).toEqual([]);
@@ -114,7 +115,7 @@ describe('review queue and Gauntlet notices', () => {
     await putInOrganization('usr_private-member', 'ORG_ADMIN');
     await pull(3);
 
-    expect(await notices('usr_private-member')).toEqual([{ title: 'Ready for review', target_url: '/review' }]);
+    expect(await notices('usr_private-member')).toEqual([{ title: 'Ready for review', target_url: '/app/review' }]);
   });
 
   it('does not tell an organization admin about a draft they cannot open', async () => {
