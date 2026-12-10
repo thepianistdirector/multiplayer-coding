@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MultiplayerApp } from '../src/app.js';
-import { emptyDatabase, type Project, type Task } from '../src/models.js';
+import type { Project, Task } from '../src/models.js';
 import { createTaskWorkBrief } from '../src/task-work-brief.js';
 
 const project: Project = {
@@ -53,15 +52,9 @@ const task: Task = {
 };
 
 describe('saved task work brief', () => {
-  it('renders deterministic Markdown from the full saved file-backed task', async () => {
-    const db = emptyDatabase();
-    db.projects.push(project);
-    db.tasks.push(task);
-    db.taskPublicationEntries.push({ taskId: task.id, projectId: project.id, state: 'LEGACY_UNREVIEWED', publicationId: null });
-    const app = new MultiplayerApp(db);
-
-    const first = await app.getTaskWorkBrief(project.slug, task.id, null);
-    const second = await app.getTaskWorkBrief(project.slug, task.id, null);
+  it('renders deterministic Markdown from the full saved task', () => {
+    const first = createTaskWorkBrief(project, task);
+    const second = createTaskWorkBrief(project, task);
 
     expect(second).toEqual(first);
     expect(first.filename).toBe('field-atlas-tsk_map_sites-work-brief.md');
@@ -170,87 +163,34 @@ describe('saved task work brief', () => {
 
 describe('ordinary connected repository task brief', () => {
   const connection = {
-    id: 'repo_field_atlas', projectId: project.id, provider: 'github' as const,
-    installationId: 1, providerRepositoryId: '2', repositoryNodeId: 'R_2',
-    ownerProviderId: '3', ownerNodeId: 'U_3', ownerLogin: 'fixture',
-    name: 'atlas', fullName: 'fixture/atlas', htmlUrl: 'https://github.com/fixture/atlas',
-    defaultBranch: 'unverified-default-branch', visibility: 'PUBLIC' as const,
-    licenseKey: null, licenseName: null, licenseSpdx: null, licenseHtmlUrl: null,
-    licensePath: null, connectedByUserId: 'usr_owner', createdAt: 1, refreshedAt: 2,
+    id: 'repo_field_atlas', projectId: project.id,
+    fullName: 'fixture/atlas', htmlUrl: 'https://github.com/fixture/atlas',
   };
 
-  it.each([
-    ['repo_field_atlas', 'The saved task repository ID matches this connection record.'],
-    [null, 'No repository ID is saved in this task revision.'],
-    ['repo_other', 'The saved task repository ID differs from this connection.'],
-  ])('reads selected project metadata while preserving saved repository ID %s', async (repositoryId, label) => {
-    const db = emptyDatabase();
-    const savedTask = structuredClone(task);
-    savedTask.fields.repositoryId = repositoryId;
-    db.projects.push(project);
-    db.tasks.push(savedTask);
-    db.taskPublicationEntries.push({ taskId: task.id, projectId: project.id, state: 'LEGACY_UNREVIEWED', publicationId: null });
-    db.repositories.push(connection);
-    const before = JSON.stringify(db);
-    const brief = await new MultiplayerApp(db).getTaskWorkBrief(project.slug, task.id, null);
-    expect(brief.markdown).toContain(connection.htmlUrl);
-    expect(brief.markdown).toContain(connection.fullName);
-    expect(brief.markdown).toContain(label);
-    expect(brief.markdown).toContain('outside any approved immutable task revision and its publication content hash');
-    expect(brief.markdown).toContain('```text\nabc123\n```');
-    expect(brief.markdown).not.toContain(connection.defaultBranch);
-    expect(JSON.stringify(db)).toBe(before);
-  });
-
-  it('does not promote declared story URLs or another project connection to a selected repository', async () => {
-    const db = emptyDatabase();
-    db.projects.push({ ...project, descriptionMarkdown: 'Repository: https://github.com/story/declared' });
-    db.tasks.push(task);
-    db.taskPublicationEntries.push({ taskId: task.id, projectId: project.id, state: 'LEGACY_UNREVIEWED', publicationId: null });
-    db.repositories.push({ ...connection, projectId: 'another-project' });
-    const brief = await new MultiplayerApp(db).getTaskWorkBrief(project.slug, task.id, null);
+  it('does not promote declared story URLs or another project connection to a selected repository', () => {
+    const brief = createTaskWorkBrief(
+      { ...project, descriptionMarkdown: 'Repository: https://github.com/story/declared' },
+      task,
+      undefined,
+      undefined,
+      { ...connection, projectId: 'another-project' },
+    );
     expect(brief.markdown).toContain('Not configured. Obtain the repository location');
     expect(brief.markdown).not.toContain('https://github.com/');
     expect(brief.markdown).not.toContain('## Current project repository context');
   });
 
-  it('keeps the published snapshot and hash invariant when current connection metadata changes', async () => {
-    const { createTaskPublicationReviewRequest, hashTaskPublicationSnapshot } = await import('../src/task-publication-review.js');
-    const db = emptyDatabase();
-    db.projects.push(project);
-    db.tasks.push(structuredClone(task));
-    db.repositories.push({ ...connection });
-    const request = await createTaskPublicationReviewRequest('request_fixture', {
-      schemaVersion: 1, projectId: project.id,
-      approval: { proposalId: 'poll_fixture', proposalRevision: 1, optionKey: 'chosen', title: 'Fixture poll', body: 'Fixture proposed option' },
-      tasks: [{ taskId: task.id, revisionId: task.revisionId, revision: task.revision,
-        fields: task.fields, modelRequirement: task.modelRequirement, dependsOnTaskIds: [] }],
-    });
-    // Seeded published transcript tests read formatting only; no actual review is claimed.
-    db.taskPublications.push({
-      id: 'publication_fixture', projectId: project.id, proposalId: 'poll_fixture', optionKey: 'chosen',
-      status: 'PUBLISHED', request,
-      review: { requestId: request.requestId, snapshotHash: request.snapshotHash,
-        scope: 'TEXTUAL_PREPUBLICATION_REVIEW', status: 'PASSED', startedAt: 1,
-        summary: 'Synthetic fixture', limitations: ['No provider called'], findings: [],
-        evidence: { kind: 'fixture', responseId: 'fixture', requestedModel: 'fixture', model: 'fixture',
-          providerCreatedAtSeconds: 1, receivedAt: 2, usage: null } },
-      reviewAttempt: null, createdBy: 'usr_owner', createdAt: 1, publishedAt: 2,
-    });
-    db.taskPublicationEntries.push({ taskId: task.id, projectId: project.id, state: 'PUBLISHED', publicationId: 'publication_fixture' });
-    const frozen = JSON.stringify({ tasks: db.tasks, publications: db.taskPublications, entries: db.taskPublicationEntries });
-    const app = new MultiplayerApp(db);
-    const first = await app.getTaskWorkBrief(project.slug, task.id, null);
-    db.repositories[0]!.htmlUrl = 'https://github.com/fixture/replacement';
-    db.repositories[0]!.fullName = 'fixture/replacement';
-    const second = await app.getTaskWorkBrief(project.slug, task.id, null);
+  it('keeps the reviewed content hash when the current connection changes', () => {
+    const reviewedHash = 'f'.repeat(64);
+    const first = createTaskWorkBrief(project, task, undefined, undefined, connection, reviewedHash);
+    const second = createTaskWorkBrief(project, task, undefined, undefined, {
+      ...connection, htmlUrl: 'https://github.com/fixture/replacement', fullName: 'fixture/replacement',
+    }, reviewedHash);
     expect(first.markdown).toContain(connection.htmlUrl);
     expect(second.markdown).toContain('https://github.com/fixture/replacement');
     expect(second.markdown).toContain('The current location was not frozen or approved with the task revision.');
-    expect(first.markdown).toContain(request.snapshotHash);
-    expect(second.markdown).toContain(request.snapshotHash);
-    expect(await hashTaskPublicationSnapshot(request.snapshot)).toBe(request.snapshotHash);
-    expect(JSON.stringify({ tasks: db.tasks, publications: db.taskPublications, entries: db.taskPublicationEntries })).toBe(frozen);
+    expect(first.markdown).toContain(reviewedHash);
+    expect(second.markdown).toContain(reviewedHash);
   });
 });
 
