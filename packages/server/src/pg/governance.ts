@@ -659,7 +659,10 @@ export async function claimTask(
       [task.id],
     );
     requireClosedPrerequisites(open.rows.map((row) => row.id));
-    // The database decides whether the quest is free: it knows when someone else's claim has ended.
+    // A claim younger than 48 hours still holds. For an older one the database decides: an open pull request keeps it.
+    if (task.claim ? now() - task.claim.claimedAt < CLAIM_LASTS_MS : task.status !== 'BACKLOG' && task.status !== 'READY') {
+      throw new DomainError('INVALID_STATE', 'Task cannot be claimed in its current state');
+    }
     try {
       const result = await tx.query('SELECT * FROM claim_task_guarded($1, $2, $3)', [taskId, normalizeTaskNote(note), now()]);
       const row = result.rows[0] as Record<string, unknown> | undefined;

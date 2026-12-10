@@ -154,7 +154,9 @@ describe('task claims and model requirements', () => {
     expect(released.status).toBe(status);
     expect(released.claim).toBeNull();
     expect(await savedTask()).toEqual(released);
-    await expect(app.claimTask('usr_alice', task.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // Claiming a public quest joins the project again; where joining is not open, there is no way back in.
+    await makePrivate();
+    await expect(app.claimTask('usr_alice', task.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
   it('allows exactly one winner when different members claim concurrently', async () => {
@@ -346,10 +348,11 @@ describe('task claims and model requirements', () => {
     expect((await savedTask()).status).toBe('IN_PROGRESS');
   });
 
-  it('rejects a non-member and a member whose role cannot post in channels', async () => {
-    await expect(app.claimTask('usr_outsider', task.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  it('rejects a member whose role cannot post, and an outsider where joining is not open', async () => {
     await setRole('usr_alice', 'OBSERVER');
     await expect(app.claimTask('usr_alice', task.id)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await makePrivate();
+    await expect(app.claimTask('usr_outsider', task.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect((await savedTask()).claim).toBeNull();
   });
 

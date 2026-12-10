@@ -507,14 +507,20 @@ describe('Gauntlet v0 across storage backends', () => {
       return task.id;
     };
     await linkIdentity('other', '900');
+    // One person holds at most three claims in a project, so a second contributor takes half of these.
+    await app.releaseTaskClaim('member', taskId);
+    await app.createSeedUser({ id: 'second', email: 'second@local.test', username: 'second', displayName: 'Second', password: 'password123' });
+    await app.joinCommunity('second', projectId);
+    await linkIdentity('second', '800');
+    const second = { providerUserId: '800', login: 'second-gh' };
     const quests = {
       pass: await make('member'),
       claim: await make('other'),
       fence: await make('member'),
       size: await make('member'),
-      ci: await make('member'),
-      other: await make('member'),
-      fork: await make('member'),
+      ci: await make('second'),
+      other: await make('second'),
+      fork: await make('second'),
     };
     await app.setQuestGauntletSettings('owner', SLUG, quests.size, { sizeClass: 'S', maxChangedLines: 5, budgetReason: null });
     const parser = (additions: number, deletions = 0) => [{ path: 'src/parser.ts', previousPath: null, additions, deletions }];
@@ -524,10 +530,10 @@ describe('Gauntlet v0 across storage backends', () => {
       { number: 3, facts: { headRef: `quest/${quests.claim}`, files: parser(1) }, status: 'BOUNCED', failed: ['claim'] },
       { number: 4, facts: { headRef: `quest/${quests.fence}`, files: [{ path: 'docs/notes.md', previousPath: null, additions: 1, deletions: 0 }] }, status: 'BOUNCED', failed: ['fence'] },
       { number: 5, facts: { headRef: `quest/${quests.size}`, files: parser(10) }, status: 'PASSED', failed: [] },
-      { number: 6, facts: { headRef: `quest/${quests.ci}`, files: parser(1), checks: failing }, status: 'BOUNCED', failed: ['ci'] },
-      { number: 7, facts: { headRef: `quest/${quests.other}`, body: `Quest: https://tanduna.test/projects/${SLUG}/tasks/${quests.pass}`, files: parser(1) }, status: 'BOUNCED', failed: ['link'] },
+      { number: 6, facts: { headRef: `quest/${quests.ci}`, author: second, files: parser(1), checks: failing }, status: 'BOUNCED', failed: ['ci'] },
+      { number: 7, facts: { headRef: `quest/${quests.other}`, author: second, body: `Quest: https://tanduna.test/projects/${SLUG}/tasks/${quests.pass}`, files: parser(1) }, status: 'BOUNCED', failed: ['link'] },
       { number: 8, facts: { headRef: 'feature/no-quest', files: parser(1) }, status: null, failed: [] },
-      { number: 9, facts: { headRef: `quest/${quests.fork}`, headSha: HEAD_B, files: parser(1) }, status: 'PASSED', failed: [] },
+      { number: 9, facts: { headRef: `quest/${quests.fork}`, author: second, headSha: HEAD_B, files: parser(1) }, status: 'PASSED', failed: [] },
     ];
     for (const row of table) {
       const facts = pull({ number: row.number, ...row.facts });
