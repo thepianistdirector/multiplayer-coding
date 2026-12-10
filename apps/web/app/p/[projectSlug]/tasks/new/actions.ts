@@ -20,7 +20,9 @@ export async function createQuestAction(_previous: TaskCreateState, formData: Fo
   const repository = await app.getProjectRepositoryConnection(project.slug, user.id);
   const validation = validateTaskCreateValues(values, repository?.id ?? null);
   if (!validation.ok) return { status: 'invalid', values, errors: validation.errors };
-  const created = await loadOrNotFoundAsync(() => app.createTask(user.id, project.id, validation.fields)).then(
+  const sizeClass = GAUNTLET_SIZE_CLASSES.find((size) => size === values.sizeClass) ?? GAUNTLET_DEFAULT_SIZE_CLASS;
+  const publish = formData.get('intent') === 'publish';
+  const created = await loadOrNotFoundAsync(() => app.createTask(user.id, project.id, validation.fields, { sizeClass, publish })).then(
     (task) => ({ ok: true as const, task }),
     (error: unknown) => ({ ok: false as const, error }),
   );
@@ -30,11 +32,6 @@ export async function createQuestAction(_previous: TaskCreateState, formData: Fo
     }
     throw created.error;
   }
-  // Saved before publishing, so a quest never reaches the board without its size.
-  const sizeClass = GAUNTLET_SIZE_CLASSES.find((size) => size === values.sizeClass) ?? GAUNTLET_DEFAULT_SIZE_CLASS;
-  await app.setQuestGauntletSettings(user.id, project.slug, created.task.id, { sizeClass, maxChangedLines: null, budgetReason: null });
-  const publish = formData.get('intent') === 'publish';
-  if (publish) await app.publishQuest(user.id, created.task.id);
   await saveApp(app);
   revalidatePath(`/p/${project.slug}/tasks`);
   revalidatePath(`/p/${project.slug}`);

@@ -309,7 +309,8 @@ export interface AppContract {
   submitMaintainerReview(actorId: string, projectSlug: string, publicationId: string, input: SubmitMaintainerReviewInput): Promise<TaskPublication>;
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
   withdrawTaskPublication(actorId: string, projectSlug: string, input: WithdrawTaskPublicationInput): Promise<TaskPublication>;
-  createTask(userId: string, projectId: string, fields: TaskRevisionFields): Promise<Task>;
+  /** A draft unless options.publish; the size and the publication are saved with it or not at all. Requires task.create. */
+  createTask(userId: string, projectId: string, fields: TaskRevisionFields, options?: import('./models.js').NewQuestOptions): Promise<Task>;
   /** Draft to open, with no poll or review. Requires task.create. */
   publishQuest(userId: string, taskId: string): Promise<Task>;
   /** expectedModelRequirement, when given, must equal the saved model instructions at write time (CONFLICT otherwise). */

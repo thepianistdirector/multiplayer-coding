@@ -5,7 +5,7 @@ import { getProjectRepositoryConnection } from './source-control.js';
 import { capabilitiesForProjectRole, DomainError, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, normalizePollPolicy, normalizeProposalAnalysisUpdate, normalizeProposalPoll, snapshotPollVoters, transitionProposal, PLEDGE_STATUSES, PROPOSAL_STATUSES, TASK_STATUSES, type PledgeStatus, type PollAdvisoryInput, type PollMode, type PollVoterSnapshot, type PollWeightPolicyInput, type ProposalAnalysisUpdateInput, type ProposalPollInput, type ProposalStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
 import { createId, now } from '../ids.js';
 import { capturePollAnalytics } from '../analytics.js';
-import type { Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
+import type { NewQuestOptions, Project, Proposal, ProposalOption, Task, TaskModelRequirement, TaskReleaseReceipt } from '../models.js';
 import { requireClaimablePublicationState, requireClosedPrerequisites, normalizeTaskNote, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from '../task-claims.js';
 import type { ProjectHomeView, ProjectProposalListView, ProjectTaskListView, ScopedProposalView, ScopedTaskView } from '../query-types.js';
 import { toProposalSummary, toTaskSummary } from '../query-types.js';
@@ -13,7 +13,8 @@ import { asEpoch, asEpochOrNull, assertChildVisibleByGuc, findProjectMember, loa
 import type { PgContext, PoolClient } from './client.js';
 import { createTaskWorkBrief, type TaskWorkBrief } from '../task-work-brief.js';
 import { withActor } from './client.js';
-import { questGauntletSettingsFor } from './gauntlet-settings.js';
+import { questGauntletSettingsFor, saveQuestGauntletSettings } from './gauntlet-settings.js';
+import { requireGauntletSettings } from '../gauntlet.js';
 
 function asText(value: unknown, field: string): string {
   if (typeof value === 'string') return value;
@@ -503,9 +504,13 @@ export async function createTask(
   userId: string,
   projectId: string,
   fields: TaskRevisionFields,
+  options: NewQuestOptions = {},
 ): Promise<Task> {
   return withActor(ctx.pool, userId, async (tx) => {
     await requireCapPg(tx, userId, projectId, 'task.create');
+    const settings = options.sizeClass === undefined
+      ? null
+      : requireGauntletSettings({ sizeClass: options.sizeClass, maxChangedLines: null, budgetReason: null });
     const revisionId = createId('trev');
     const revisionHash = await hashTaskRevision(fields);
     const task: Task = {
@@ -538,6 +543,9 @@ export async function createTask(
         task.createdAt,
       ],
     );
+    // In the same transaction: a retried create never leaves a stray draft behind.
+    if (settings) await saveQuestGauntletSettings(tx, projectId, task.id, userId, settings);
+    if (options.publish) await tx.query("UPDATE task_publication_entries SET state = 'PUBLISHED' WHERE task_id = $1", [task.id]);
     return task;
   });
 }
@@ -555,7 +563,8 @@ export async function publishQuest(ctx: PgContext, userId: string, taskId: strin
     );
     const state = entry.rows[0]?.state;
     if (state === 'SUBMITTED') {
-      throw new DomainError('INVALID_STATE', 'This quest is in a plan under review. Withdraw the plan, then publish.');
+      // Withdrawing a plan cancels its quests, so the way forward is a new quest.
+      throw new DomainError('INVALID_STATE', 'This quest is in a plan under review, so it cannot be published by itself. Withdraw the plan and create a new quest.');
     }
     if (state === 'DRAFT') {
       await tx.query("UPDATE task_publication_entries SET state = 'PUBLISHED' WHERE task_id = $1", [taskId]);
