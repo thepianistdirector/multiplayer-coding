@@ -1,7 +1,34 @@
--- Gauntlet verdicts reach the people who act on them (#203 B4). Passed on the current head: every
--- maintainer of the project. Bounced on the current head: the author, when their GitHub account is linked
--- here and they can see the project. The notification id is built from the pull request, the head and the
--- person, so a re-run or a later update tells nobody twice.
+-- Gauntlet verdicts reach the people who act on them (#203 B4).
+
+-- When the current head first passed. Every re-run rewrites evaluated_at, so a queue ordered by it would
+-- send the longest wait to the back. A row that had already passed keeps its last evaluation time.
+ALTER TABLE public.gauntlet_pulls ADD COLUMN passed_sha text, ADD COLUMN passed_at bigint;
+GRANT SELECT (passed_at) ON public.gauntlet_pulls TO app_user;
+
+CREATE FUNCTION public.stamp_gauntlet_pass() RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+BEGIN
+  IF NEW.status = 'PASSED' AND NEW.evaluated_sha = NEW.head_sha AND NEW.passed_sha IS DISTINCT FROM NEW.head_sha THEN
+    NEW.passed_sha := NEW.head_sha;
+    NEW.passed_at := NEW.evaluated_at;
+    IF TG_OP = 'UPDATE' THEN
+      IF OLD.status = 'PASSED' AND OLD.evaluated_sha = NEW.head_sha THEN NEW.passed_at := OLD.evaluated_at; END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.stamp_gauntlet_pass() FROM PUBLIC;
+
+CREATE TRIGGER gauntlet_pulls_stamp_pass
+BEFORE INSERT OR UPDATE ON public.gauntlet_pulls
+FOR EACH ROW EXECUTE FUNCTION public.stamp_gauntlet_pass();
+
+-- Passed on the current head: everyone who can review it. Bounced on the current head: the author, when
+-- their GitHub account is linked here and they can see the project. The notification id is built from the
+-- pull request, the head and the person, so a re-run or a later update tells nobody twice.
 CREATE FUNCTION public.notify_gauntlet_verdict() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -23,18 +50,26 @@ BEGIN
         UNION
         SELECT pm.user_id FROM public.project_members pm
          WHERE pm.project_id = NEW.project_id AND pm.role IN ('OWNER', 'ADMIN', 'MAINTAINER')
+        UNION
+        SELECT om.user_id FROM public.org_members om
+         WHERE om.organization_id = v_project.organization_id AND om.role IN ('ORG_OWNER', 'ORG_ADMIN')
       ) m
     ON CONFLICT DO NOTHING;
   ELSE
     INSERT INTO public.notifications (id, user_id, title, body, read, category, target_url, created_at)
     SELECT 'ntf_bounced:' || NEW.id || ':' || NEW.head_sha || ':' || i.user_id, i.user_id,
            'The Gauntlet bounced your pull request',
-           'Pull request #' || NEW.pull_number || ' in ' || v_project.name || ' failed a check. The quest page says which one.',
-           false, 'REVIEW', '/p/' || v_project.slug || '/tasks/' || NEW.task_id, v_now
+           'Pull request #' || NEW.pull_number || ' in ' || v_project.name || ' failed a check. '
+             || CASE WHEN NEW.task_id IS NULL THEN 'The check on GitHub says which one.' ELSE 'The quest page says which one.' END,
+           false, 'REVIEW',
+           CASE WHEN NEW.task_id IS NULL THEN NULLIF(NEW.html_url, '')
+                ELSE '/projects/' || v_project.slug || '/tasks/' || NEW.task_id END,
+           v_now
       FROM public.source_control_identities i
      WHERE i.provider = 'github' AND i.provider_user_id = NEW.author_provider_user_id
-       AND (v_project.visibility = 'PUBLIC' OR v_project.owner_user_id = i.user_id OR EXISTS (
-         SELECT 1 FROM public.project_members pm WHERE pm.project_id = NEW.project_id AND pm.user_id = i.user_id))
+       AND ((v_project.visibility = 'PUBLIC' AND v_project.status <> 'DRAFT')
+         OR v_project.owner_user_id = i.user_id
+         OR EXISTS (SELECT 1 FROM public.project_members pm WHERE pm.project_id = NEW.project_id AND pm.user_id = i.user_id))
     ON CONFLICT DO NOTHING;
   END IF;
   RETURN NEW;
@@ -46,5 +81,5 @@ CREATE TRIGGER gauntlet_pulls_notify
 AFTER INSERT OR UPDATE ON public.gauntlet_pulls
 FOR EACH ROW
 WHEN (NEW.status IN ('PASSED', 'BOUNCED') AND NEW.pull_state = 'open' AND NOT NEW.draft
-      AND NEW.task_id IS NOT NULL AND NEW.evaluated_sha = NEW.head_sha)
+      AND (NEW.status = 'BOUNCED' OR NEW.task_id IS NOT NULL) AND NEW.evaluated_sha = NEW.head_sha)
 EXECUTE FUNCTION public.notify_gauntlet_verdict();
