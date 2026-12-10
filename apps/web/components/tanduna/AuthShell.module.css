@@ -106,12 +106,12 @@
 
 .foot a {
   color: var(--text-secondary);
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .foot a:hover {
   color: var(--text-primary);
-  text-decoration: underline;
 }
 
 @media (max-width: 479px) {
