@@ -74,6 +74,22 @@ describe('campaign discovery helpers', () => {
       vi.unstubAllGlobals();
     });
 
+    it('marks a project that has no picture with its initials, not with a drawn imitation of an app', () => {
+      const html = renderToStaticMarkup(
+        createElement(DiscoveryCampaigns, {
+          publicProjects: [project('atlas-desk', { kind: 'OPEN_SOURCE', visibility: 'PUBLIC', licenseSpdx: 'MIT' })],
+          otherProjects: [],
+          kinds: ['OPEN_SOURCE'],
+          categories: [],
+          filters: noFilters,
+          viewer: false,
+        }),
+      );
+      expect(html).toContain('data-cover="initials"');
+      expect(html).toContain('>AD</span>');
+      expect(html).not.toContain('data-scene');
+    });
+
     it('shows a public project’s own kind and declared license, in preparation, without calling it open source or a campaign', () => {
       const jam = project('summer-jam', {
         kind: 'COMMUNITY_JAM',
