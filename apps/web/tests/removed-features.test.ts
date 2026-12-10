@@ -58,3 +58,16 @@ it('keeps no quest questions', () => {
     linesMatching(/task_?questions?|task-question/i, ['app', 'components', 'lib', '../../packages/server/src']),
   ).toEqual([]);
 });
+
+// Following a project only filled a list on Home; deleted (#203).
+it('keeps no project follows', () => {
+  expect(
+    linesMatching(/follow(ed|ing)?-?project|project-?follow|followed (public )?project|\bunfollow/i, [
+      'app',
+      'components',
+      'lib',
+      '../../packages/server/src',
+    ]),
+  ).toEqual([]);
+});
+
