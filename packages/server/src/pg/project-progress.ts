@@ -145,18 +145,28 @@ export function getProjectProgress(
  */
 // One row per project: the newest dated event of any published quest. Row security hides what an
 // anonymous reader may not see; the publication join keeps drafts out for every reader.
-const latestActivity = `SELECT DISTINCT ON (t.project_id) t.project_id, t.title, event.kind, event.at
-  FROM tasks t
-  JOIN task_publication_entries e ON e.task_id=t.id AND e.state IN ('PUBLISHED','LEGACY_UNREVIEWED')
-  CROSS JOIN LATERAL (VALUES
-    ('added', t.created_at),
-    ('claimed', (t.claim->>'claimedAt')::bigint),
-    ('review', (SELECT max(g.updated_at) FROM gauntlet_pulls g WHERE g.task_id=t.id AND g.pull_state='open' AND NOT g.draft)),
-    ('merged', (SELECT max(g.updated_at) FROM gauntlet_pulls g WHERE g.task_id=t.id AND g.pull_state='merged')),
-    ('merged', (t.completion->>'markedAt')::bigint)
-  ) AS event(kind, at)
-  WHERE t.project_id=ANY($1::text[]) AND t.status<>'CANCELLED' AND event.at IS NOT NULL
-  ORDER BY t.project_id, event.at DESC, t.id`;
+const latestActivity = `WITH pulls AS (
+       SELECT task_id,
+              -- A re-run touches updated_at, so "went to review" is when the pull request first arrived.
+              max(created_at) FILTER (WHERE pull_state='open' AND NOT draft) AS review_at,
+              max(updated_at) FILTER (WHERE pull_state='merged') AS merged_at
+         FROM gauntlet_pulls
+        WHERE project_id=ANY($1::text[]) AND task_id IS NOT NULL
+        GROUP BY task_id
+     )
+     SELECT DISTINCT ON (t.project_id) t.project_id, t.title, event.kind, event.at
+       FROM tasks t
+       JOIN task_publication_entries e ON e.task_id=t.id AND e.state IN ('PUBLISHED','LEGACY_UNREVIEWED')
+       LEFT JOIN pulls ON pulls.task_id=t.id
+       CROSS JOIN LATERAL (VALUES
+         ('added', t.created_at),
+         ('claimed', (t.claim->>'claimedAt')::bigint),
+         ('review', pulls.review_at),
+         ('merged', pulls.merged_at),
+         ('merged', (t.completion->>'markedAt')::bigint)
+       ) AS event(kind, at)
+      WHERE t.project_id=ANY($1::text[]) AND t.status<>'CANCELLED' AND event.at IS NOT NULL
+      ORDER BY t.project_id, event.at DESC, t.id`;
 
 export async function listPublicProjectCards(ctx: PgContext, projectIds: string[]): Promise<PublicProjectCard[]> {
   const requested = [...new Set(projectIds)];
