@@ -12,11 +12,10 @@ const subject = 'user_2NNEqL2nrIRdJ194ndJqAHwEfxC';
 
 function identity(externalSessionId: string, overrides: Record<string, unknown> = {}) {
   return {
-    provider: 'clerk' as const,
     subject,
     email: 'clerk-member@example.com',
     displayName: 'Clerk Member',
-    source: 'github',
+    source: 'github' as const,
     verifiedAt: Date.now() - 1000,
     externalSessionId,
     ...overrides,
@@ -39,17 +38,44 @@ describe('Clerk identities', () => {
 describe('Clerk-backed app sessions', () => {
   it('creates an unclaimed account with a lowercase pending username', async () => {
     const app = await createTestApp();
-    const signed = await app.completeSupabaseSignIn({ identity: identity('sess_one') });
+    const signed = await app.completeClerkSignIn({ identity: identity('sess_one') });
     expect(signed.user.id).toBe(`usr_clerk_${subject}`);
     expect(signed.user.username).toMatch(/^pending-[a-z0-9]{12}$/);
     expect(signed.isNewUser).toBe(true);
     expect(signed.redirectTo).toBe('/auth/onboarding');
   });
 
+  it('a returning sign-in reuses the account and leaves earlier sessions usable', async () => {
+    const app = await createTestApp();
+    const verifiedAt = Date.parse('2026-09-05T12:00:00.000Z');
+    const first = await app.completeClerkSignIn({ identity: identity('sess_one', { verifiedAt }) });
+    const second = await app.completeClerkSignIn({ identity: identity('sess_two', { verifiedAt }) });
+    expect(first.user).toMatchObject({
+      email: 'clerk-member@example.com',
+      usernameClaimedAt: null,
+      emailVerifiedAt: verifiedAt,
+    });
+    expect(second.user.id).toBe(first.user.id);
+    expect(second.isNewUser).toBe(false);
+    await expect(app.sessionUser(first.token)).resolves.toMatchObject({ id: first.user.id });
+    await expect(app.refreshSession(first.refreshToken)).resolves.toMatchObject({ user: { id: first.user.id } });
+    await expect(app.sessionUser(second.token)).resolves.toMatchObject({ id: first.user.id });
+  });
+
+  it('refuses an identity without a verified email and leaves earlier sessions usable', async () => {
+    const app = await createTestApp();
+    const first = await app.completeClerkSignIn({ identity: identity('sess_one') });
+    await expect(
+      app.completeClerkSignIn({ identity: identity('sess_two', { verifiedAt: Number.NaN }) }),
+    ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(app.sessionUser(first.token)).resolves.toMatchObject({ id: first.user.id });
+    await expect(app.refreshSession(first.refreshToken)).resolves.toMatchObject({ user: { id: first.user.id } });
+  });
+
   it('a Clerk session revocation ends only the app sessions it backed, once', async () => {
     const app = await createTestApp();
-    const one = await app.completeSupabaseSignIn({ identity: identity('sess_one') });
-    const two = await app.completeSupabaseSignIn({ identity: identity('sess_two') });
+    const one = await app.completeClerkSignIn({ identity: identity('sess_one') });
+    const two = await app.completeClerkSignIn({ identity: identity('sess_two') });
     const refreshed = await app.refreshSession(one.refreshToken);
 
     await expect(app.revokeExternalSessions({ provider: 'clerk', externalSessionId: 'sess_one' })).resolves.toBe(1);
@@ -63,9 +89,9 @@ describe('Clerk-backed app sessions', () => {
 
   it('a Clerk user deletion ends every app session of that user and no one else', async () => {
     const app = await createTestApp();
-    const one = await app.completeSupabaseSignIn({ identity: identity('sess_one') });
-    const two = await app.completeSupabaseSignIn({ identity: identity('sess_two') });
-    const other = await app.completeSupabaseSignIn({
+    const one = await app.completeClerkSignIn({ identity: identity('sess_one') });
+    const two = await app.completeClerkSignIn({ identity: identity('sess_two') });
+    const other = await app.completeClerkSignIn({
       identity: identity('sess_other', { subject: 'user_2OtherPerson000000000000', email: 'other@example.com' }),
     });
 
@@ -78,10 +104,10 @@ describe('Clerk-backed app sessions', () => {
   it('a Clerk session that ended before its exchange finished never becomes an app session', async () => {
     const app = await createTestApp();
     await expect(app.revokeExternalSessions({ provider: 'clerk', externalSessionId: 'sess_late' })).resolves.toBe(0);
-    await expect(app.completeSupabaseSignIn({ identity: identity('sess_late') })).rejects.toMatchObject({
+    await expect(app.completeClerkSignIn({ identity: identity('sess_late') })).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
-    await expect(app.completeSupabaseSignIn({ identity: identity('sess_fresh') })).resolves.toMatchObject({
+    await expect(app.completeClerkSignIn({ identity: identity('sess_fresh') })).resolves.toMatchObject({
       user: { id: `usr_clerk_${subject}` },
     });
   });
@@ -89,12 +115,12 @@ describe('Clerk-backed app sessions', () => {
   it('a deleted Clerk user cannot be signed in again, even before its first sign-in', async () => {
     const app = await createTestApp();
     await expect(app.revokeExternalSessions({ provider: 'clerk', userSubject: subject })).resolves.toBe(0);
-    await expect(app.completeSupabaseSignIn({ identity: identity('sess_one') })).rejects.toMatchObject({
+    await expect(app.completeClerkSignIn({ identity: identity('sess_one') })).rejects.toMatchObject({
       code: 'UNAUTHORIZED',
     });
     // The refused sign-in created no account: a new Clerk user with that email signs in without CONFLICT.
     await expect(
-      app.completeSupabaseSignIn({ identity: identity('sess_two', { subject: 'user_2Successor00000000000000' }) }),
+      app.completeClerkSignIn({ identity: identity('sess_two', { subject: 'user_2Successor00000000000000' }) }),
     ).resolves.toMatchObject({ user: { email: 'clerk-member@example.com' } });
   });
 
@@ -102,9 +128,9 @@ describe('Clerk-backed app sessions', () => {
     const app = await createTestApp();
     await app.revokeExternalSessions({ provider: 'clerk', userSubject: subject });
     const { externalSessionId: _none, ...sessionless } = identity('unused');
-    await expect(app.resolveSupabaseActor(sessionless)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(app.resolveClerkActor(sessionless)).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     await expect(
-      app.resolveSupabaseActor({ ...sessionless, subject: 'user_2Successor00000000000000' }),
+      app.resolveClerkActor({ ...sessionless, subject: 'user_2Successor00000000000000' }),
     ).resolves.toMatchObject({ email: 'clerk-member@example.com' });
   });
 
@@ -118,17 +144,17 @@ describe('Clerk-backed app sessions', () => {
 
   it('never links an email to a different Clerk user', async () => {
     const app = await createTestApp();
-    await app.completeSupabaseSignIn({ identity: identity('sess_one') });
+    await app.completeClerkSignIn({ identity: identity('sess_one') });
     await expect(
-      app.completeSupabaseSignIn({ identity: identity('sess_two', { subject: 'user_2Impostor0000000000000000' }) }),
+      app.completeClerkSignIn({ identity: identity('sess_two', { subject: 'user_2Impostor0000000000000000' }) }),
     ).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
   it('refuses a Clerk sign-in without the Clerk session it came from', async () => {
     const app = await createTestApp();
-    await expect(app.completeSupabaseSignIn({ identity: identity('') })).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(app.completeClerkSignIn({ identity: identity('') })).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     await expect(
-      app.completeSupabaseSignIn({ identity: identity('sess_one', { externalSessionId: undefined }) }),
+      app.completeClerkSignIn({ identity: identity('sess_one', { externalSessionId: undefined }) }),
     ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   });
 });
