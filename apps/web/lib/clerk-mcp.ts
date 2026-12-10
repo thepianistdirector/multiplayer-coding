@@ -65,7 +65,7 @@ export async function resolveClerkBearerActor(
   try {
     const identity = clerkVerifiedIdentity(await clerk.getUser(verified.userId));
     if (identity.subject !== verified.userId) return null;
-    return await app.resolveSupabaseActor(identity);
+    return await app.resolveClerkActor(identity);
   } catch (error) {
     if (isDomainError(error) && error.code === 'UNAUTHORIZED') return null;
     throw error;

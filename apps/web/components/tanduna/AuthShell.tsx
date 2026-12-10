@@ -6,12 +6,11 @@ import { BetaTag } from './Frame';
 import styles from './AuthShell.module.css';
 
 /**
- * Which sign-in backend this server runs. Mirrors the config package's parsing:
- * anything other than `supabase` is the local review mode with seeded accounts.
- * Read on the server only; the value is passed to client forms as a prop.
+ * Which sign-in this server runs. Mirrors the config package's parsing:
+ * anything other than `clerk` is the local review mode with seeded accounts.
  */
 export function readAuthMode(env: NodeJS.ProcessEnv = process.env): AuthMode {
-  return env.AUTH_MODE === 'supabase' ? 'supabase' : env.AUTH_MODE === 'clerk' ? 'clerk' : 'local';
+  return env.AUTH_MODE === 'clerk' ? 'clerk' : 'local';
 }
 
 /**

@@ -1,6 +1,6 @@
 import { getApp, saveApp } from '../../../../../lib/app-instance';
-import { handleSupabaseOnboarding } from '../../../../../lib/supabase-auth-handlers';
+import { handleUsernameClaim } from '../../../../../lib/auth-http';
 
 export async function POST(request: Request) {
-  return handleSupabaseOnboarding(request, await getApp(), saveApp);
+  return handleUsernameClaim(request, await getApp(), saveApp);
 }

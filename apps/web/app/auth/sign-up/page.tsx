@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { AuthShell, readAuthMode } from '../../../components/tanduna/AuthShell';
-import { AuthSignUpForm } from '../../../components/tanduna/AuthSignUpForm';
 import { afterAuthDestination, authReturnEntry, authReturnPath } from '../../../lib/auth-return';
-import { cancelConversationReturn } from '../sign-in/actions';
 import { currentActor } from '../../../lib/actor';
 import { ClerkAuthPanel } from '../../../components/tanduna/ClerkAuthPanel';
 
@@ -60,36 +58,19 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
     );
   }
 
-  if (mode === 'local') {
-    return (
-      <AuthShell
-        title="Account creation is off on this server"
-        lede="This is a local review server. It signs in seeded accounts only and sends no email."
-      >
-        <div className="td-form-actions mt-7 justify-center">
-          <Link href={authReturnEntry('/auth/sign-in', next)} className="td-btn td-btn-hero">
-            Use a review account
-          </Link>
-          <Link href="/explore" className="td-btn td-btn-lg">
-            Explore projects
-          </Link>
-        </div>
-      </AuthShell>
-    );
-  }
-
   return (
     <AuthShell
-      title="Create your Tanduna account"
-      lede="Free. Join projects, discuss and vote, and take quests with your own coding agent."
-      footer={
-        <p>
-          Already have an account? <Link href={authReturnEntry('/auth/sign-in', next)}>Sign in</Link>
-        </p>
-      }
+      title="Account creation is off on this server"
+      lede="This is a local review server. It signs in seeded accounts only and sends no email."
     >
-      {next ? <div className="td-notice mb-5"><p>Continue after confirming your account and username. <Link href={next}>Back</Link></p><form action={cancelConversationReturn}><button type="submit" className="td-link">Continue without returning</button></form></div> : null}
-      <AuthSignUpForm nextPath={next} />
+      <div className="td-form-actions mt-7 justify-center">
+        <Link href={authReturnEntry('/auth/sign-in', next)} className="td-btn td-btn-hero">
+          Use a review account
+        </Link>
+        <Link href="/explore" className="td-btn td-btn-lg">
+          Explore projects
+        </Link>
+      </div>
     </AuthShell>
   );
 }
