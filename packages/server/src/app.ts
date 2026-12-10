@@ -119,7 +119,6 @@ import { handleGauntletTrigger, reconcileGauntlet, type GauntletOutcome } from '
 import * as gauntletFile from './gauntlet-file.js';
 import { createInProcessRealtime, type RealtimeTransport } from '@multiplayer/realtime';
 import { createMemoryObjectStore, type ObjectStore } from '@multiplayer/storage';
-import { createImageGenAdapter, type ImageGenAdapter } from '@multiplayer/image-gen';
 import { configuredWebhookSecret, loadConfig } from '@multiplayer/config';
 import type { AppContract, MemorySnapshot, TrustedSeeding } from './contract.js';
 import * as queries from './app-queries.js';
@@ -179,7 +178,6 @@ export interface AppAdapters {
   billing: BillingAdapter;
   storage: ObjectStore;
   realtime: RealtimeTransport;
-  imageGen: ImageGenAdapter;
   analytics?: AnalyticsAdapter;
   auth: { github: GitHubOAuthProvider; email: EmailAdapter };
 }
@@ -199,7 +197,6 @@ export function defaultAdapters(): AppAdapters {
     billing: createBillingAdapter({ mode: 'mock', ...(billingWebhookSecret ? { webhookSecret: billingWebhookSecret } : {}) }),
     storage: createMemoryObjectStore(),
     realtime: createInProcessRealtime(),
-    imageGen: createImageGenAdapter({ IMAGE_GENERATION_ENABLED: 'false' }),
     analytics: createAnalyticsAdapter(),
     auth: {
       github:

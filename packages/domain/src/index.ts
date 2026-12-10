@@ -1,4 +1,3 @@
-export * from './ids.js';
 export * from './errors.js';
 export * from './types.js';
 export * from './capabilities.js';
@@ -12,9 +11,7 @@ export * from './pledge.js';
 export * from './lease.js';
 export * from './manifest.js';
 export * from './treasury.js';
-export * from './trending.js';
 export * from './reserved-usernames.js';
-export * from './rls.js';
 export * from './governance.js';
 export * from './gauntlet.js';
 
