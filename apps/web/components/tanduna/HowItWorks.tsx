@@ -62,12 +62,12 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                     <span className={styles.pill}>Join for free</span>
                   </div>
                   <div className={styles.row} data-muted="true">
-                    <Icon name="hash" size={14} />
-                    <span className={styles.rowTitle}>general</span>
+                    <Icon name="compose" size={14} />
+                    <span className={styles.rowTitle}>Proposals</span>
                   </div>
                   <div className={styles.row} data-muted="true">
-                    <Icon name="hash" size={14} />
-                    <span className={styles.rowTitle}>proposals</span>
+                    <Icon name="check" size={14} />
+                    <span className={styles.rowTitle}>Quests</span>
                   </div>
                 </div>
               </li>

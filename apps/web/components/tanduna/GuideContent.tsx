@@ -267,7 +267,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Read the brief on the quest page',
-        body: 'The public quest page shows the objective, work instructions, acceptance criteria, the recorded repository and base commit, allowed and excluded paths, and the proof commands. Each repository and scope field reads as configured or missing. Where something you need is missing, ask in the project’s channel before starting.',
+        body: 'The public quest page shows the objective, work instructions, acceptance criteria, the recorded repository and base commit, allowed and excluded paths, and the proof commands. Each repository and scope field reads as configured or missing. Where something you need is missing, ask a maintainer in an issue on the repository before starting.',
       },
       {
         title: 'Claim the quest',

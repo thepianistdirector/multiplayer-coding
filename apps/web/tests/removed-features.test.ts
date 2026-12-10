@@ -81,6 +81,9 @@ it('keeps no channels or threads in the web app', () => {
   ).toEqual([]);
 });
 
+it('points nobody at a channel in copy or illustrations', () => {
+  expect(linesMatching(/\bchannels?\b(?!\.write)|name="hash"/i, ['app', 'components', 'lib'])).toEqual([]);
+});
 
 // The server half of the same removal. The tables stay until they are dropped, so SQL still names them.
 it('keeps no chat in the server', () => {
