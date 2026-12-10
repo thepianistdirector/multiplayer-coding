@@ -15,7 +15,7 @@ const TOOL_GROUPS = [...new Set(TANDUNA_MCP_TOOLS.map((tool) => tool.name.split(
   tools: TANDUNA_MCP_TOOLS.filter((tool) => tool.name.split('.')[1] === area),
 }));
 
-const NOT_EXPOSED = ['billing', 'treasury', 'runners', 'capacity dispatch', 'releases', 'GitHub management', 'admin'];
+const NOT_EXPOSED = ['billing', 'GitHub management', 'admin'];
 
 const TOOL_COUNT = TANDUNA_MCP_TOOLS.length;
 

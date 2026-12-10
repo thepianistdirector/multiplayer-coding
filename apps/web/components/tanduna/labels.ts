@@ -8,11 +8,7 @@
  *
  * Project facts are kept apart on purpose: visibility decides whether anyone can
  * read a project, kind says what sort of work it is, and the declared license is
- * its own field. None of them tells you about a creator plan or about token
- * crowdfunding. Crowdfunding needs an open-source project with a public GitHub
- * repository, and current project reads carry no observed repository or license
- * evidence, so nothing here can call a project ready; every public project is
- * presented as in preparation.
+ * its own field. None of them tells you about a creator plan.
  */
 
 export type Tone = 'neutral' | 'muted' | 'accent' | 'success' | 'warning' | 'danger' | 'info';
@@ -56,11 +52,6 @@ const ROLE_RANK: Record<string, number> = {
 const STATUS_OVERRIDES: Record<string, string> = {
   DECIDED_APPROVED: 'Approved',
   DECIDED_REJECTED: 'Rejected',
-  BLOCKED_PROVIDER_LIMIT: 'Blocked: provider limit',
-  BLOCKED_POLICY: 'Blocked: policy',
-  BLOCKED_INPUT: 'Blocked: input',
-  UPDATE_REQUIRED: 'Update required',
-  TIMED_OUT: 'Timed out',
   IN_REVIEW: 'In review',
   IN_PROGRESS: 'In progress',
 };
@@ -73,32 +64,6 @@ const TASK_TONE: Record<string, Tone> = {
   BLOCKED: 'warning',
   IN_REVIEW: 'accent',
   DONE: 'success',
-  CANCELLED: 'muted',
-};
-
-const RUN_TONE: Record<string, Tone> = {
-  QUEUED: 'warning',
-  LEASED: 'info',
-  STARTING: 'info',
-  RUNNING: 'info',
-  PAUSED: 'warning',
-  BLOCKED_PROVIDER_LIMIT: 'warning',
-  BLOCKED_POLICY: 'warning',
-  BLOCKED_INPUT: 'warning',
-  COMPLETED: 'success',
-  FAILED: 'danger',
-  CANCELLED: 'muted',
-  TIMED_OUT: 'danger',
-  LOST: 'danger',
-};
-
-const SLOT_TONE: Record<string, Tone> = {
-  QUEUED: 'warning',
-  ACTIVE: 'info',
-  PAUSED: 'warning',
-  BLOCKED: 'warning',
-  IN_REVIEW: 'accent',
-  COMPLETED: 'success',
   CANCELLED: 'muted',
 };
 
@@ -115,21 +80,10 @@ const PROPOSAL_TONE: Record<string, Tone> = {
   CANCELLED: 'muted',
 };
 
-const RUNNER_TONE: Record<string, Tone> = {
-  PAIRING: 'warning',
-  ONLINE: 'success',
-  BUSY: 'info',
-  DEGRADED: 'warning',
-  OFFLINE: 'muted',
-  REVOKED: 'danger',
-  UPDATE_REQUIRED: 'warning',
-};
-
-const TERMINAL_RUN = new Set(['COMPLETED', 'FAILED', 'CANCELLED', 'TIMED_OUT', 'LOST']);
 const CLOSED_TASK = new Set(['DONE', 'CANCELLED']);
 const OPEN_PROPOSAL = new Set(['DISCUSSION', 'VOTING']);
 
-export type StatusKind = 'task' | 'run' | 'slot' | 'proposal' | 'runner';
+export type StatusKind = 'task' | 'proposal';
 
 export function visibilityLabel(visibility: string): string {
   return VISIBILITY[visibility] ?? humanize(visibility);
@@ -153,7 +107,7 @@ export function isMaintainerRole(role: string): boolean {
 
 /**
  * Public visibility means anyone can read, join and discuss the project. It grants
- * no license, opens no token crowdfunding and says nothing about a creator plan.
+ * no license and says nothing about a creator plan.
  */
 export function isPublicProject(project: Pick<ProjectFacts, 'visibility'>): boolean {
   return project.visibility === 'PUBLIC';
@@ -180,13 +134,6 @@ export function participationLabel(project: Pick<ProjectFacts, 'visibility'>): s
   return isPublicProject(project) ? 'Free to join, discuss and vote' : 'Members and invited people';
 }
 
-/** Capacity pledging (Fuel) is not running yet; repository facts are displayed separately. */
-export const CROWDFUNDING_STATE = 'Fuel soon';
-
-/** Campaign eligibility does not imply that capacity pledging is operational. */
-export const CROWDFUNDING_REQUIREMENT =
-  'Campaigns require a public GitHub repository and an established open-source license. Capacity pledging is not available yet.';
-
 /** What the public repository fact reads as while project records do not carry one. */
 export const REPOSITORY_NOT_RECORDED = 'Not recorded';
 
@@ -204,25 +151,12 @@ export function humanize(status: string): string {
 }
 
 export function statusTone(kind: StatusKind, status: string): Tone {
-  const table =
-    kind === 'task'
-      ? TASK_TONE
-      : kind === 'run'
-        ? RUN_TONE
-        : kind === 'slot'
-          ? SLOT_TONE
-          : kind === 'proposal'
-            ? PROPOSAL_TONE
-            : RUNNER_TONE;
+  const table = kind === 'task' ? TASK_TONE : PROPOSAL_TONE;
   return table[status] ?? 'neutral';
 }
 
 export function isOpenTask(status: string): boolean {
   return !CLOSED_TASK.has(status);
-}
-
-export function isActiveRun(status: string): boolean {
-  return !TERMINAL_RUN.has(status);
 }
 
 export function isOpenProposal(status: string): boolean {

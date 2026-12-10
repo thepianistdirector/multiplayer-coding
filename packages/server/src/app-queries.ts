@@ -12,54 +12,11 @@ import {
 import { hashPassword, type MultiplayerApp } from './app.js';
 import { isPlaceholderEmail, isTransportSafeEmail, normalizeEmail } from './auth/constants.js';
 import { createId, now } from './ids.js';
-import {
-  publicUser,
-  type JamTeam,
-  type Project,
-  type Release,
-  type StoredUser,
-  type User,
-} from './models.js';
-import type {
-  CreateLocalUserInput,
-  SeedUserInput,
-  JamDetailView,
-  JamSummary,
-  OrganizationMembersView,
-  ProjectBuildSlotListView,
-  ProjectCampaignContentView,
-  ProjectHomeView,
-  ProjectOverviewView,
-  ProjectProposalListView,
-  ProjectPullListView,
-  ProjectReleaseListView,
-  ProjectTaskListView,
-  ProjectTreasuryView,
-  ProjectWorkspaceView,
-  PublicProfileView,
-  RunExecutionView,
-  RunnerSummary,
-  ScopedBuildSlotView,
-  ScopedChannelView,
-  ScopedProposalView,
-  ScopedPullView,
-  ScopedReleaseView,
-  ScopedRunView,
-  ScopedTaskView,
-  TreasuryLedgerView,
-} from './query-types.js';
+import { publicUser, type JamTeam, type Project, type StoredUser, type User } from './models.js';
+import type { CreateLocalUserInput, SeedUserInput, JamDetailView, JamSummary, OrganizationMembersView, ProjectCampaignContentView, ProjectHomeView, ProjectOverviewView, ProjectProposalListView, ProjectTaskListView, ProjectWorkspaceView, PublicProfileView, ScopedChannelView, ScopedProposalView, ScopedTaskView } from './query-types.js';
 import { resolveProjectCampaignContent } from './project-campaign.js';
 import { createTaskWorkBrief, type TaskWorkBrief } from './task-work-brief.js';
-import {
-  toJamSummary,
-  toProposalSummary,
-  toPullSummary,
-  toReleaseSummary,
-  toRunSummary,
-  toRunnerSummary,
-  toSlotSummary,
-  toTaskSummary,
-} from './query-types.js';
+import { toJamSummary, toProposalSummary, toTaskSummary } from './query-types.js';
 import { defaultBio } from './default-bio.js';
 export async function createSeedUser(app: MultiplayerApp, input: SeedUserInput): Promise<User> {
   const user = await createLocalUser(app, input);
@@ -131,27 +88,6 @@ export async function createLocalUser(
   return publicUser(user);
 }
 
-export async function createRelease(
-  app: MultiplayerApp,
-  userId: string,
-  projectId: string,
-  input: { title: string; tag: string; body: string },
-): Promise<Release> {
-  const project = app.db.projects.find((item) => item.id === projectId);
-  if (!project) throw new DomainError('NOT_FOUND', 'Project not found');
-  await app.requireCap(userId, project, 'release.publish');
-  const release: Release = {
-    id: createId('rel'),
-    projectId,
-    title: input.title,
-    tag: input.tag,
-    body: input.body,
-    createdAt: now(),
-  };
-  app.db.releases.push(release);
-  return release;
-}
-
 export async function listPublicJams(app: MultiplayerApp): Promise<JamSummary[]> {
   return app.db.jams.map(toJamSummary);
 }
@@ -199,13 +135,6 @@ export async function listActorProjects(app: MultiplayerApp, userId: string): Pr
       .map((member) => member.projectId),
   );
   return (await app.searchProjects(userId)).filter((project) => memberIds.has(project.id));
-}
-
-export async function listPersonalRunners(
-  app: MultiplayerApp,
-  userId: string,
-): Promise<RunnerSummary[]> {
-  return app.db.runners.filter((runner) => runner.ownerUserId === userId).map(toRunnerSummary);
 }
 
 export async function getPublicProfile(
@@ -261,14 +190,10 @@ export async function listProjectHome(
   viewerId: string | null,
 ): Promise<ProjectHomeView> {
   const project = await app.getPublicProject(projectSlug, viewerId);
-  const slots = app.db.buildSlots
-    .filter((slot) => slot.projectId === project.id)
-    .map(toSlotSummary);
-  const runs = app.db.runs.filter((run) => run.projectId === project.id).map(toRunSummary);
   const memberCount = app.db.projectMembers.filter(
     (member) => member.projectId === project.id,
   ).length;
-  return { project, slots, runs, memberCount };
+  return { project, memberCount };
 }
 
 export async function listProjectTasks(
@@ -327,16 +252,10 @@ export async function getScopedTaskView(
       adapter: pledge.adapter,
       taskRevisionHash: pledge.taskRevisionHash,
     }));
-  const runners = viewerId
-    ? app.db.runners
-        .filter((runner) => runner.ownerUserId === viewerId || runner.projectId === project.id)
-        .map(toRunnerSummary)
-    : [];
   return {
     project,
     task: Object.assign(toTaskSummary(task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName), { publication: getTaskPublicationSummary(app.db, task) }),
     pledges,
-    runners,
   };
 }
 
@@ -350,51 +269,6 @@ export async function getTaskWorkBrief(
   await requireTaskPublicationVisible(app, project, task, viewerId);
   const repository = await app.getProjectRepositoryConnection(projectSlug, viewerId);
   return createTaskWorkBrief(project, task, app.db.users.find((user) => user.id === task.claim?.userId)?.displayName, getTaskPublicationSummary(app.db, task), repository, await reviewedTaskHash(app.db, task), app.db.questGauntletSettings.find((item) => item.taskId === task.id)?.settings ?? null);
-}
-
-export async function getScopedRunView(
-  app: MultiplayerApp,
-  projectSlug: string,
-  runId: string,
-  viewerId: string | null,
-): Promise<ScopedRunView> {
-  const { project, run } = await app.getScopedRun(projectSlug, runId, viewerId);
-  const events = app.db.runEvents
-    .filter((event) => event.runId === run.id)
-    .map((event) => ({ id: event.id, seq: event.seq, type: event.type, body: event.body }));
-  const pullRow = run.pullRequestId
-    ? (app.db.pullRequests.find((item) => item.id === run.pullRequestId) ?? null)
-    : null;
-  const taskRow = app.db.tasks.find((item) => item.id === run.taskId) ?? null;
-  const canCancel = viewerId
-    ? (await app.capabilitiesFor(viewerId, project)).has('run.cancel')
-    : false;
-  return {
-    project,
-    run: toRunSummary(run),
-    events,
-    pull: pullRow ? toPullSummary(pullRow) : null,
-    task: taskRow && (await canReadTaskPublication(app, project, taskRow, viewerId)) ? toTaskSummary(taskRow, app.db.users.find((user) => user.id === taskRow.claim?.userId)?.displayName) : null,
-    canCancel,
-  };
-}
-
-export async function getRunExecution(
-  app: MultiplayerApp,
-  projectSlug: string,
-  runId: string,
-  viewerId: string | null,
-): Promise<RunExecutionView> {
-  const { run } = await app.getScopedRun(projectSlug, runId, viewerId);
-  const lease = app.db.leases.find((item) => item.runId === run.id);
-  const manifest = lease
-    ? app.db.manifests.find((item) => item.id === lease.manifestId)
-    : undefined;
-  return {
-    run: toRunSummary(run),
-    lease: lease ? { id: lease.id, revokedAt: lease.revokedAt } : undefined,
-    manifest: manifest ? { digest: manifest.digest, manifest: manifest.manifest } : undefined,
-  };
 }
 
 export async function listProjectProposals(
@@ -507,106 +381,6 @@ export async function getScopedProposalView(
   };
 }
 
-export async function listProjectBuildSlots(
-  app: MultiplayerApp,
-  projectSlug: string,
-  viewerId: string | null,
-): Promise<ProjectBuildSlotListView> {
-  const project = await app.getPublicProject(projectSlug, viewerId);
-  const slots = app.db.buildSlots
-    .filter((slot) => slot.projectId === project.id)
-    .map(toSlotSummary);
-  const active = slots.filter(
-    (slot) => slot.status === 'ACTIVE' || slot.status === 'PAUSED' || slot.status === 'IN_REVIEW',
-  );
-  const max = (await app.projectEntitlements(project.id)).numeric.active_build_slots ?? 5;
-  return { project, slots, activeCount: active.length, max };
-}
-
-export async function getScopedBuildSlotView(
-  app: MultiplayerApp,
-  projectSlug: string,
-  slotId: string,
-  viewerId: string | null,
-): Promise<ScopedBuildSlotView> {
-  const { project, slot } = await app.getScopedBuildSlot(projectSlug, slotId, viewerId);
-  const taskRow = slot.taskId
-    ? (app.db.tasks.find((item) => item.id === slot.taskId) ?? null)
-    : null;
-  const runs = app.db.runs
-    .filter((run) => run.projectId === slot.projectId && run.taskId === slot.taskId)
-    .map(toRunSummary);
-  return {
-    project,
-    slot: toSlotSummary(slot),
-    task: taskRow && (await canReadTaskPublication(app, project, taskRow, viewerId)) ? toTaskSummary(taskRow, app.db.users.find((user) => user.id === taskRow.claim?.userId)?.displayName) : null,
-    runs,
-  };
-}
-
-export async function listProjectPulls(
-  app: MultiplayerApp,
-  projectSlug: string,
-  viewerId: string | null,
-): Promise<ProjectPullListView> {
-  const project = await app.getPublicProject(projectSlug, viewerId);
-  return {
-    project,
-    pulls: app.db.pullRequests.filter((item) => item.projectId === project.id).map(toPullSummary),
-  };
-}
-
-export async function getScopedPullView(
-  app: MultiplayerApp,
-  projectSlug: string,
-  pullNumber: string,
-  viewerId: string | null,
-): Promise<ScopedPullView> {
-  const { project, pull } = await app.getScopedPull(projectSlug, pullNumber, viewerId);
-  const runRow = app.db.runs.find((item) => item.pullRequestId === pull.id) ?? null;
-  const events = runRow
-    ? app.db.runEvents
-        .filter((event) => event.runId === runRow.id)
-        .map((event) => ({ id: event.id, seq: event.seq, type: event.type, body: event.body }))
-    : [];
-  const canReview = viewerId
-    ? (await app.capabilitiesFor(viewerId, project)).has('pr.review')
-    : false;
-  return {
-    project,
-    pull: toPullSummary(pull),
-    run: runRow ? toRunSummary(runRow) : null,
-    events,
-    canReview,
-  };
-}
-
-export async function listProjectReleases(
-  app: MultiplayerApp,
-  projectSlug: string,
-  viewerId: string | null,
-): Promise<ProjectReleaseListView> {
-  const project = await app.getPublicProject(projectSlug, viewerId);
-  return {
-    project,
-    releases: app.db.releases.filter((item) => item.projectId === project.id).map(toReleaseSummary),
-  };
-}
-
-export async function getScopedRelease(
-  app: MultiplayerApp,
-  projectSlug: string,
-  releaseId: string,
-  viewerId: string | null,
-): Promise<ScopedReleaseView> {
-  const project = await app.getPublicProject(projectSlug, viewerId);
-  const release = app.db.releases.find(
-    (item) => item.id === releaseId && item.projectId === project.id,
-  );
-  if (!release) throw new DomainError('NOT_FOUND', 'Release not found');
-  return { project, release: toReleaseSummary(release) };
-}
-
 export async function listProjectMembers(
   app: MultiplayerApp,
   projectSlug: string,
@@ -615,26 +389,13 @@ export async function listProjectMembers(
   return loadProjectWorkspace(app, projectSlug, viewerId);
 }
 
-export async function getProjectTreasury(
-  app: MultiplayerApp,
-  projectSlug: string,
-  viewerId: string | null,
-): Promise<ProjectTreasuryView> {
-  const project = await app.getPublicProject(projectSlug, viewerId);
-  const account = app.db.creditAccounts.find(
-    (item) => item.ownerType === 'project' && item.ownerId === project.id,
-  );
-  return { project, balanceMicro: account?.balanceMicro ?? 0 };
-}
-
 export async function listPublicProjectOverview(
   app: MultiplayerApp,
   projectSlug: string,
   viewerId: string | null,
 ): Promise<ProjectOverviewView> {
   const { project, tasks } = await listProjectTasks(app, projectSlug, viewerId);
-  const { releases } = await listProjectReleases(app, projectSlug, viewerId);
-  return { project, tasks, releases };
+  return { project, tasks };
 }
 
 export async function getProjectCampaignContent(
@@ -673,17 +434,4 @@ export async function listOrganizationMembers(
       };
     });
   return { org, members };
-}
-
-export async function listTreasuryLedger(
-  app: MultiplayerApp,
-  projectSlug: string,
-  viewerId: string | null,
-): Promise<TreasuryLedgerView> {
-  const project = await app.getPublicProject(projectSlug, viewerId);
-  const account = app.db.creditAccounts.find(
-    (item) => item.ownerType === 'project' && item.ownerId === project.id,
-  );
-  const entries = account ? app.db.ledger.filter((item) => item.accountId === account.id) : [];
-  return { project, entries };
 }

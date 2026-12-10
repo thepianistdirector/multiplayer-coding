@@ -16,7 +16,6 @@ import {
 import { compareProposals, loadFeaturedCampaigns, readBusiestThread, type LoadedCampaign } from '../lib/landing-featured';
 import { cachedPublicRead } from '../lib/public-read-cache';
 import { countOpenQuests, openQuestCount } from '../lib/quest-board';
-import { listProjectPulls, listProjectReleases } from '../lib/scoped';
 
 function selectFeatured(publicProjects: Project[]): { projects: Project[]; state: LandingState } {
   const bySlug = new Map(publicProjects.map((project) => [project.slug, project]));
@@ -86,7 +85,7 @@ async function loadLandingData(app: AppContract) {
 
 /** Every link in a campaign is built here, from this entry's project slug and nothing else. */
 function toCampaign(entry: LoadedCampaign, state: LandingState): LandingCampaign {
-  const { project, proposals, tasks, members, owner, releases, views } = entry;
+  const { project, proposals, tasks, members, owner, views } = entry;
   const slug = project.slug;
   const open = tasks.filter((task) => isOpenTask(task.status));
   // Only DISCUSSION or VOTING proposals are open decisions. The richest open poll
@@ -111,7 +110,6 @@ function toCampaign(entry: LoadedCampaign, state: LandingState): LandingCampaign
     plan: { done: entry.projectProgress.progress.done, active: entry.projectProgress.progress.active, total: entry.projectProgress.progress.total, open: entry.projectProgress.progress.total - entry.projectProgress.progress.done - entry.projectProgress.progress.active },
     originalTaskCount: entry.projectProgress.originalBaseline?.taskCount ?? null,
     members,
-    releases,
     openDecisions: openProposals.length,
     nextDecision: nextView
       ? { title: nextView.proposal.title, status: nextView.proposal.status, href: `/p/${slug}/proposals/${nextView.proposal.id}` }
@@ -155,8 +153,8 @@ function compareViews(a: ScopedProposalView, b: ScopedProposalView): number {
 
 /**
  * Richest public poll across the featured projects, reusing the poll views
- * already loaded. Pulls, releases and the busiest of the first four channels are
- * read for the chosen project only, all with a null viewer and all at once.
+ * already loaded. The busiest of the first four channels is read for the chosen
+ * project only, with a null viewer.
  */
 async function choosePresentation(app: AppContract, loaded: LoadedCampaign[]): Promise<Presentation | null> {
   let best: { entry: LoadedCampaign; view: ScopedProposalView } | null = null;
@@ -168,11 +166,7 @@ async function choosePresentation(app: AppContract, loaded: LoadedCampaign[]): P
   if (!best) return null;
   const { entry, view } = best;
   const { project } = entry;
-  const [pullList, releaseList, thread] = await Promise.all([
-    listProjectPulls(app, project.slug, null),
-    listProjectReleases(app, project.slug, null),
-    readBusiestThread(app, project, entry.channels),
-  ]);
+  const thread = await readBusiestThread(app, project, entry.channels);
   return {
     project: {
       slug: project.slug,
@@ -186,7 +180,5 @@ async function choosePresentation(app: AppContract, loaded: LoadedCampaign[]): P
     view,
     thread,
     tasks: entry.tasks,
-    pulls: pullList.pulls,
-    releases: releaseList.releases,
   };
 }

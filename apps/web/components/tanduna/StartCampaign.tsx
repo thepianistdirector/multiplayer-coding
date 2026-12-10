@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { authReturnEntry } from '../../lib/auth-return';
 import { SiteFrame, type Viewer } from './Frame';
 import { Icon } from './Icon';
-import { StatusDot, Tag } from './Tag';
+import { StatusDot } from './Tag';
 import styles from './Marketing.module.css';
 
 /**
@@ -144,12 +144,6 @@ export function StartCampaign({ viewer }: { viewer: Viewer }) {
               <li className={styles.col}>
                 <h3>A direction with backing</h3>
                 <p>Polls tell you what your supporters want next, with a frozen roster and published weights.</p>
-              </li>
-              <li className={styles.col}>
-                <h3>
-                  Agent capacity <Tag tone="info">Soon</Tag>
-                </h3>
-                <p>Supporters pledge a limit backed by their own subscription or API. You dispatch eligible quests within it.</p>
               </li>
             </ul>
           </div>

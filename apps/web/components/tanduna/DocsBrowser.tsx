@@ -101,7 +101,7 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
         <section className={styles.section} aria-labelledby="beta-title">
           <h2 id="beta-title">During beta</h2>
           <p>{BETA_POLICY}</p>
-          <p>Campaigns require a public GitHub repository and an established open-source license. Capacity pledging, automatic execution and confirmed-contribution voting credit are upcoming. GitHub remains the record for code and reviews.</p>
+          <p>Confirmed-contribution voting credit is upcoming. GitHub remains the record for code and reviews.</p>
           <nav className={styles.links} aria-label="Agent documentation"><a href="/llms.txt">Agent index</a><a href="/llms-full.txt">Full Markdown reference</a><Link href="/guide">All guides</Link></nav>
         </section>
       ) : null}

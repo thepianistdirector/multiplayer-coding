@@ -24,10 +24,6 @@ target
 playwright-report
 test-results
 
-# rust sources (cargo fmt)
-crates
-apps/runner-desktop/src-tauri
-
 # generated / vendor
 *.min.js
 
@@ -37,7 +33,6 @@ apps/runner-desktop/src-tauri
 *.md
 docs/
 scripts/
-apps/edge/
 apps/web/app/
 apps/web/components/
 apps/web/lib/

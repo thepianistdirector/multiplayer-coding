@@ -1551,7 +1551,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.supersede',
       title: 'Move an open quest to a newer published plan',
-      description: 'Close one unclaimed, unstarted quest (Backlog or Ready, no pledges, runs or build slots) because a different, already published plan replaces it. Use it to re-plan: create and publish the new quests through the normal plan flow first, then supersede each old quest with that plan\'s publication ID. The old quest becomes CANCELLED with a record naming the replacement plan; its reviewed text stays as history and the old plan shows it as moved. A claimed or started quest is never changed. Pass expectedRevision from your last read (tanduna.tasks.get); a changed quest is refused. Repeating the call with the same plan and reason returns the same record. Obtain the user\'s agreement before calling.',
+      description: 'Close one unclaimed, unstarted quest (Backlog or Ready) because a different, already published plan replaces it. Use it to re-plan: create and publish the new quests through the normal plan flow first, then supersede each old quest with that plan\'s publication ID. The old quest becomes CANCELLED with a record naming the replacement plan; its reviewed text stays as history and the old plan shows it as moved. A claimed or started quest is never changed. Pass expectedRevision from your last read (tanduna.tasks.get); a changed quest is refused. Repeating the call with the same plan and reason returns the same record. Obtain the user\'s agreement before calling.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         taskId: stringSchema('Quest (task) ID to close.', 160),
@@ -1582,7 +1582,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.tasks.close',
       title: 'Close an open quest without a replacement',
-      description: 'Take one unclaimed, unstarted quest (Backlog or Ready, no pledges, runs or build slots) off the board when no newer plan replaces it: it was built another way, or it is no longer wanted. The quest becomes CANCELLED with a closure record holding your reason; its text stays as history, nobody can claim it, and it is never counted as done or shown on a profile Record. To move a quest into a newer plan, use tanduna.tasks.supersede instead. A claimed or started quest is never changed. Pass expectedRevision from your last read (tanduna.tasks.get); a quest whose revision changed is refused. Repeating the call with the same reason returns the same record. Obtain the user\'s agreement before calling.',
+      description: 'Take one unclaimed, unstarted quest (Backlog or Ready) off the board when no newer plan replaces it: it was built another way, or it is no longer wanted. The quest becomes CANCELLED with a closure record holding your reason; its text stays as history, nobody can claim it, and it is never counted as done or shown on a profile Record. To move a quest into a newer plan, use tanduna.tasks.supersede instead. A claimed or started quest is never changed. Pass expectedRevision from your last read (tanduna.tasks.get); a quest whose revision changed is refused. Repeating the call with the same reason returns the same record. Obtain the user\'s agreement before calling.',
       inputSchema: objectSchema({
         projectSlug: stringSchema('Project slug.', 200),
         taskId: stringSchema('Quest (task) ID to close.', 160),

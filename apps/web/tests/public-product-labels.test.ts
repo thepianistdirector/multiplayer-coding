@@ -1,7 +1,5 @@
 import { expect, test } from 'vitest';
 import {
-  CROWDFUNDING_REQUIREMENT,
-  CROWDFUNDING_STATE,
   REPOSITORY_NOT_RECORDED,
   campaignLabel,
   isPublicCampaign,
@@ -72,15 +70,7 @@ test('the declared license is shown exactly as saved, and its absence is stated 
   expect(licenseLabel('   ')).toBe('Not declared');
 });
 
-test('token crowdfunding reads as in preparation with the open-source and public-GitHub requirement, never as ready', () => {
-  expect(CROWDFUNDING_STATE).toBe('Fuel soon');
-  expect(CROWDFUNDING_REQUIREMENT).toMatch(/open-source license/);
-  expect(CROWDFUNDING_REQUIREMENT).toMatch(/public GitHub repository/);
-  // Real connected-repository facts are shown separately; eligibility never implies live pledging.
-  expect(CROWDFUNDING_REQUIREMENT).toMatch(/Capacity pledging is not available yet/);
-  expect(CROWDFUNDING_REQUIREMENT).not.toMatch(/repository.*not recorded|confirmation.*not recorded/i);
-  expect(CROWDFUNDING_REQUIREMENT).not.toMatch(/neither|no license|not declared/i);
-  expect(CROWDFUNDING_REQUIREMENT).not.toMatch(/ready|eligible|verified|open now/i);
+test('a repository the records do not carry reads as not recorded', () => {
   expect(REPOSITORY_NOT_RECORDED).toBe('Not recorded');
 });
 

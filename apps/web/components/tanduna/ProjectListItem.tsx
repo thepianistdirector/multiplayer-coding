@@ -14,8 +14,8 @@ export type ProjectListEntry = {
 
 /**
  * One project row. The name is the link; the right side states two separate
- * facts, the kind and the visibility. Nothing here infers a license, a plan or
- * crowdfunding readiness from those facts.
+ * facts, the kind and the visibility. Nothing here infers a license or a plan
+ * from those facts.
  */
 export function ProjectListItem({
   project,

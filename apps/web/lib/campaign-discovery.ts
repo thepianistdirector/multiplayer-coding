@@ -38,11 +38,8 @@ export function exploreHref(filters: Partial<ExploreFilters>): string {
 
 /**
  * Explore lists every project the public can read. Kind and declared license are
- * separate facts shown beside each one. Public visibility is not a license grant
- * and not a token campaign: crowdfunding needs an open-source project with a
- * public GitHub repository, which project reads do not expose, so Explore
- * classifies by visibility only and presents every public project as in
- * preparation.
+ * separate facts shown beside each one. Public visibility is not a license grant,
+ * so Explore classifies by visibility only.
  */
 export function isPublicProject(project: { visibility: string }): boolean {
   return project.visibility === 'PUBLIC';
@@ -53,8 +50,8 @@ export const isPublicCampaign = isPublicProject;
 
 /**
  * The narrower public-and-open-source-kind fact, retained for existing consumers.
- * It decides nothing in Explore and is not crowdfunding eligibility: a kind is a
- * declaration, not an observed repository or license.
+ * It decides nothing in Explore: a kind is a declaration, not an observed
+ * repository or license.
  */
 export function isPublicOpenSource(project: { kind: string; visibility: string }): boolean {
   return project.kind === 'OPEN_SOURCE' && project.visibility === 'PUBLIC';

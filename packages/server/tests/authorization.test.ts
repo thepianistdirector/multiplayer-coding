@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
 import { createBillingAdapter } from '@multiplayer/billing';
 import { defaultAdapters } from '../src/app.js';
-import type { AppContract } from '../src/contract.js';
 import { createSeededTestApp, createTestApp } from './helpers/test-app.js';
 
 async function expectForbidden(run: () => Promise<unknown>): Promise<void> {
@@ -15,13 +14,6 @@ async function expectForbidden(run: () => Promise<unknown>): Promise<void> {
     expect(error).toBeInstanceOf(DomainError);
     expect((error as DomainError).code).toBe('FORBIDDEN');
   }
-}
-
-async function floraTask(app: AppContract) {
-  const { tasks } = await app.listProjectTasks('neon-colony', 'usr_bob');
-  const task = tasks.find((item) => item.title.toLowerCase().includes('flora'));
-  if (!task) throw new Error('seed flora task missing');
-  return task;
 }
 
 describe('authorization and org billing', () => {
@@ -76,48 +68,6 @@ describe('authorization and org billing', () => {
     expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(5);
     await app.applyPlan(founder, 'organization', org.id, 'project_scale');
     expect((await app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(100);
-    for (let i = 0; i < 6; i += 1) {
-      await app.activateBuildSlot(founder, project.id, `slot-${i}`);
-    }
-    const slots = await app.listProjectBuildSlots('org-child', founder);
-    expect(slots.slots.length).toBe(6);
-  });
-
-  it('scopes pull review to the authorized project and never auto-merges', async () => {
-    const app = await createSeededTestApp();
-    const neon = await app.getPublicProject('neon-colony', 'usr_bob');
-    await app.grantBuilder('usr_bob', neon.id, 'usr_alice');
-    const runner = await app.pairRunner('usr_alice', {
-      name: 'laptop',
-      ownership: 'PERSONAL',
-      publicKey: 'pk',
-    });
-    const task = await floraTask(app);
-    const pledge = await app.offerPledge('usr_alice', {
-      taskId: task.id,
-      runnerId: runner.id,
-      adapter: 'simulated',
-      capabilityLabel: 'sim',
-      maxDurationMs: 1000,
-      maxAttempts: 1,
-      autoStart: true,
-      workspaceWrite: true,
-      networkPolicy: 'none',
-      signature: 'sig',
-    });
-    const accepted = await app.acceptPledge('usr_bob', pledge.id);
-    await app.claimLease(runner.id, accepted.token, accepted.manifest.digest);
-    await app.markRunRunning(accepted.run.id, accepted.token);
-    const done = await app.completeSimulatedRun(accepted.run.id, accepted.token);
-    expect(done.pullRequest.draft).toBe(true);
-    await expect(app.getScopedPull('project-aster', String(done.pullRequest.number), 'usr_founder')).rejects.toThrow(
-      DomainError,
-    );
-    const scoped = await app.getScopedPull('neon-colony', String(done.pullRequest.number), 'usr_reviewer');
-    await app.reviewPullRequest('usr_reviewer', scoped.project.id, scoped.pull.id, true);
-    const reviewed = await app.getScopedPull('neon-colony', String(scoped.pull.number), 'usr_reviewer');
-    expect(reviewed.pull.state).toBe('approved');
-    expect(reviewed.pull.draft).toBe(true);
   });
 
   it('applyBillingWebhook verifies the signature and raises Capacity Pass quota', async () => {
@@ -144,14 +94,11 @@ describe('authorization and org billing', () => {
     expect((await app.projectEntitlements(neon.id)).numeric.active_build_slots).toBe(before + 10);
   });
 
-  it('requires treasury.manage, jam.host, and plan.apply on previously open mutations', async () => {
+  it('requires jam.host and plan.apply on previously open mutations', async () => {
     const app = await createSeededTestApp();
     const neon = await app.getPublicProject('neon-colony', 'usr_bob');
     const jam = await app.getJamBySlug('agentic-game-jam-2026');
     const org = await app.getOrganization('aster-labs', 'usr_founder');
-
-    await expectForbidden(() => app.creditTreasury('usr_alice', neon.id, 50, 'grant'));
-    expect((await app.creditTreasury('usr_bob', neon.id, 50, 'grant')).balanceMicro).toBe(50);
 
     await expectForbidden(() =>
       app.createJam('usr_alice', {

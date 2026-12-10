@@ -10,7 +10,6 @@ import type {
   MemberSummary,
   Project,
   ProposalSummary,
-  ReleaseSummary,
   ScopedProposalView,
   TaskSummary,
 } from '@multiplayer/server';
@@ -28,7 +27,6 @@ import { ProjectMediaGallery } from './ProjectMediaGallery';
 import { StatusDot, StatusTag, Tag } from './Tag';
 import { mediaPreviewUrl, type ProjectMedia } from '../../lib/project-media-form';
 import {
-  CROWDFUNDING_STATE,
   REPOSITORY_NOT_RECORDED,
   humanize,
   isMaintainerRole,
@@ -65,18 +63,17 @@ const HERO_COVER_SIZES =
 /**
  * Public presentation of one project. Every public project uses this story-first
  * layout, whatever its kind or license; those stay separate facts in the hero tags
- * and the fact sheet. Token crowdfunding needs an open-source project with a
- * public GitHub repository. Saved repository and license observations are shown
- * separately; capacity pledging reads "Fuel soon". Nothing here is inferred from slug, kind, declared license or task
+ * and the fact sheet. Saved repository and license observations are shown
+ * separately. Nothing here is inferred from slug, kind, declared license or task
  * repository IDs. Unlisted and private projects a member can open use the same
  * layout with plain wording and without the public-only sections.
  *
  * Contribution paths link only to places that exist today: tasks, proposals,
- * channels, releases and the theoretical capacity preview. A public project's
+ * channels and the theoretical capacity preview. A public project's
  * task links open the public task page, where the saved Markdown brief can be
  * downloaded; unlisted and private projects keep their workspace task pages. The
- * brief is saved instructions only. Capacity pledges and local execution remain
- * upcoming; published waves and model instructions do not prove execution.
+ * brief is saved instructions only; published waves and model instructions do not
+ * prove execution.
  *
  * When the maintainers saved images, the first is the hero cover with its own
  * alt text and caption, and the rest follow the story as a plain gallery. They
@@ -91,7 +88,6 @@ export function CampaignProject({
   repository,
   project,
   tasks,
-  releases,
   proposals,
   members,
   channels,
@@ -116,7 +112,6 @@ export function CampaignProject({
   /** The saved gallery in its order, first image as cover; empty or omitted when none is saved. */
   images?: ProjectMedia[];
   tasks: TaskSummary[];
-  releases: ReleaseSummary[];
   proposals: ProposalSummary[];
   members: MemberSummary[];
   channels: ChannelSummary[];
@@ -189,7 +184,6 @@ export function CampaignProject({
           <div className={styles.tags}>
             {isPublic ? null : <Tag tone="muted">{visibilityLabel(project.visibility)}</Tag>}
             <Tag dot={false}>{kindLabel(project.kind)}</Tag>
-            {isPublic ? <Tag tone="info">{CROWDFUNDING_STATE}</Tag> : null}
           </div>
           <p className={styles.address}>tanduna / {project.slug}</p>
           <h1>{project.name}</h1>
@@ -252,10 +246,6 @@ export function CampaignProject({
             <div>
               <dt>Open decisions</dt>
               <dd>{openProposals.length}</dd>
-            </div>
-            <div>
-              <dt>Releases</dt>
-              <dd>{releases.length}</dd>
             </div>
           </dl>
         </aside>
@@ -353,13 +343,6 @@ export function CampaignProject({
                       : 'See proposals'}
                     <Icon name="arrow-right" size={14} />
                   </Link>
-                </li>
-                <li className={styles.path} data-planned="true">
-                  <div className={styles.pathHead}>
-                    <h3>Pledge agent capacity</h3>
-                    <Tag tone="info">Soon</Tag>
-                  </div>
-                  <p>A work allowance backed by your own agent capacity.</p>
                 </li>
               </ul>
             </section>
@@ -493,29 +476,6 @@ export function CampaignProject({
               )}
             </div>
 
-            <div className={styles.activityBlock}>
-              <div className={styles.blockHead}>
-                <h3>Releases</h3>
-                <span>{releases.length}</span>
-                {releases.length > 0 ? <Link href={`/p/${project.slug}/releases`}>All releases</Link> : null}
-              </div>
-              {releases.length > 0 ? (
-                <ul className={styles.rows}>
-                  {releases.map((release) => (
-                    <li key={release.id}>
-                      <Icon name="tag" size={15} />
-                      <div>
-                        <Link href={`/projects/${project.slug}/releases/${release.id}`}>{release.title}</Link>
-                        {release.body.trim() ? <p>{release.body}</p> : null}
-                      </div>
-                      <code>{release.tag}</code>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className={styles.emptyLine}>No releases yet.</p>
-              )}
-            </div>
           </section>
         </div>
 

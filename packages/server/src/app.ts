@@ -43,7 +43,7 @@ import * as taskListPage from './task-list-page.js';
 import * as publicationPlans from './task-publication-plans.js';
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from './task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
-import { closeQuest, supersedeLegacyTask, requireNotSuperseded, requireTaskTakesPledges, type CloseQuestInput, type SupersedeLegacyTaskInput } from './task-supersession.js';
+import { closeQuest, supersedeLegacyTask, requireNotSuperseded, type CloseQuestInput, type SupersedeLegacyTaskInput } from './task-supersession.js';
 import { approvedOptionForDecision, decidedStatus } from './proposal-decision.js';
 import * as sourceControl from './source-control.js';
 import {
@@ -57,57 +57,7 @@ import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, Ta
 import * as publicationWithdrawal from './task-publication-withdrawal.js';
 import type { TaskPublicationReviewAdapter } from './task-publication-review.js';
 import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
-import {
-  assertBuildSlotQuota,
-  assertCanViewProject,
-  assertCapability,
-  assertConcurrentRunQuota,
-  assertExternalBuilderQuota,
-  assertManifestMatch,
-  assertNoWithdrawal,
-  assertPersonalRunnerQuota,
-  assertProjectRunnerAllowed,
-  canEnumerateInSearch,
-  canViewProject,
-  capabilitiesForOrgRole,
-  capabilitiesForProjectRole,
-  CAPABILITIES,
-  capacityPassExpiry,
-  claimLease,
-  digestManifest,
-  DomainError,
-  grantFromPlan,
-  hashLeaseToken,
-  executionRelevantChanged,
-  hashTaskRevision,
-  invalidatePledgeOnRevisionChange,
-  isActiveBuilderRole,
-  issueLeaseToken,
-  numericEntitlement,
-  normalizeProposalAnalysisUpdate,
-  normalizeProposalPoll,
-  PROJECT_ROLES,
-  resolveEffectiveEntitlements,
-  slotConsumesQuota,
-  snapshotPollVoters,
-  TERMINAL_RUN_STATUSES,
-  transitionBuildSlot,
-  transitionPledge,
-  transitionProposal,
-  transitionRun,
-  transitionTask,
-  treasuryBalance,
-  unionCapabilities,
-  type Capability,
-  type ExecutionManifest,
-  type ProjectRole,
-  type ProposalAnalysisUpdateInput,
-  type ProposalPollInput,
-  type RunStatus,
-  type TaskRevisionFields,
-  GAUNTLET_CHECK_NAME,
-  type GauntletSettings,
-} from '@multiplayer/domain';
+import { assertCanViewProject, assertCapability, assertExternalBuilderQuota, canEnumerateInSearch, canViewProject, capabilitiesForOrgRole, capabilitiesForProjectRole, CAPABILITIES, DomainError, grantFromPlan, executionRelevantChanged, hashTaskRevision, invalidatePledgeOnRevisionChange, isActiveBuilderRole, numericEntitlement, normalizeProposalAnalysisUpdate, normalizeProposalPoll, PROJECT_ROLES, resolveEffectiveEntitlements, snapshotPollVoters, TERMINAL_RUN_STATUSES, transitionProposal, unionCapabilities, type Capability, type ProjectRole, type ProposalAnalysisUpdateInput, type ProposalPollInput, type TaskRevisionFields, GAUNTLET_CHECK_NAME, type GauntletSettings } from '@multiplayer/domain';
 import {
   applyBillingEvent,
   createBillingAdapter,
@@ -150,18 +100,7 @@ import {
   normalizeNotificationIds,
   pageNotifications,
 } from './notification-triage.js';
-import {
-  emptyDatabase,
-  hydrateDatabase,
-  type AgentPledge,
-  type AppDatabase,
-  type Project,
-  type ProposalOption,
-  type Task,
-  type TaskModelRequirement,
-  type TaskReleaseReceipt,
-  type User,
-} from './models.js';
+import { emptyDatabase, hydrateDatabase, type AppDatabase, type Project, type ProposalOption, type Task, type TaskModelRequirement, type TaskReleaseReceipt, type User } from './models.js';
 import { requireClaimablePublicationState, requireClosedPrerequisites, applyTaskClaim, applyTaskClaimRelease, normalizeTaskModelRequirement, requireCurrentTaskModelRequirement } from './task-claims.js';
 import { defaultBio, isDefaultBio } from './default-bio.js';
 import { CLOSED_TASK_STATUSES, PUBLIC_QUEST_LIMIT, type PublicQuest } from './public-quests.js';
@@ -474,26 +413,12 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return { project, task };
   }
 
-  async getScopedRun(projectSlug: string, runId: string, userId: string | null) {
-    const project = await this.getPublicProject(projectSlug, userId);
-    const run = this.db.runs.find((item) => item.id === runId && item.projectId === project.id);
-    if (!run) throw new DomainError('NOT_FOUND', 'Run not found');
-    return { project, run };
-  }
-
   async getScopedProposal(projectSlug: string, proposalId: string, userId: string | null) {
     const project = await this.getPublicProject(projectSlug, userId);
     const proposal = this.db.proposals.find((item) => item.id === proposalId && item.projectId === project.id);
     if (!proposal) throw new DomainError('NOT_FOUND', 'Proposal not found');
     await taskPublications.requireProposalPublicationVisible(this, project, proposal, userId);
     return { project, proposal };
-  }
-
-  async getScopedBuildSlot(projectSlug: string, slotId: string, userId: string | null) {
-    const project = await this.getPublicProject(projectSlug, userId);
-    const slot = this.db.buildSlots.find((item) => item.id === slotId && item.projectId === project.id);
-    if (!slot) throw new DomainError('NOT_FOUND', 'Build slot not found');
-    return { project, slot };
   }
 
   async applyBillingWebhook(signature: string, rawBody: string): Promise<BillingEvent & { duplicate: boolean }> {
@@ -1442,46 +1367,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     });
   }
 
-  async activateBuildSlot(userId: string, projectId: string, title: string, taskId: string | null = null) {
-    const project = this.project(projectId);
-    await this.requireCap(userId, project, 'task.assign');
-    const consuming = this.db.buildSlots.filter(
-      (slot) => slot.projectId === projectId && slotConsumesQuota(slot.status),
-    ).length;
-    assertBuildSlotQuota({
-      activeQuotaConsumingSlots: consuming,
-      effective: await this.projectEntitlements(projectId),
-    });
-    const slot = {
-      id: createId('slt'),
-      projectId,
-      title,
-      status: transitionBuildSlot('QUEUED', 'ACTIVE'),
-      taskId,
-      createdAt: now(),
-    };
-    this.db.buildSlots.push(slot);
-    return slot;
-  }
-
-  async applyCapacityPass(actorId: string, projectId: string) {
-    const project = this.project(projectId);
-    await this.requireCap(actorId, project, 'billing.manage');
-    const at = now();
-    this.db.grants.push(
-      ...grantFromPlan({
-        id: createId('grn'),
-        source: 'capacity_pass',
-        planKey: 'capacity_pass',
-        subjectType: 'project',
-        subjectId: projectId,
-        startsAt: at,
-        expiresAt: capacityPassExpiry(at),
-      }),
-    );
-    this.audit(actorId, 'capacity_pass.apply', 'project', projectId);
-  }
-
   async applyPlan(
     actorUserId: string,
     subjectType: 'user' | 'project' | 'organization',
@@ -1519,370 +1404,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
         expiresAt: null,
       }),
     );
-  }
-
-  async pairRunner(
-    userId: string,
-    input: { name: string; ownership: 'PERSONAL' | 'PROJECT'; projectId?: string; publicKey: string },
-  ) {
-    if (input.ownership === 'PROJECT') {
-      if (!input.projectId) throw new DomainError('INVALID_INPUT', 'Project runner needs a project');
-      const project = this.project(input.projectId);
-      await this.requireCap(userId, project, 'runner.register_project');
-      assertProjectRunnerAllowed(await this.projectEntitlements(project.id));
-    } else {
-      const registeredPersonalRunners = this.db.runners.filter(
-        (runner) =>
-          runner.ownership === 'PERSONAL' &&
-          runner.ownerUserId === userId &&
-          runner.status !== 'REVOKED',
-      ).length;
-      assertPersonalRunnerQuota({
-        registeredPersonalRunners,
-        effective: await this.userEntitlements(userId),
-      });
-    }
-    const runner = {
-      id: createId('runr'),
-      ownership: input.ownership,
-      ownerUserId: input.ownership === 'PERSONAL' ? userId : null,
-      projectId: input.projectId ?? null,
-      name: input.name,
-      status: 'ONLINE' as const,
-      publicKey: input.publicKey,
-      pairingCodeHash: null,
-      createdAt: now(),
-    };
-    this.db.runners.push(runner);
-    return runner;
-  }
-
-  async revokeRunner(actorId: string, runnerId: string) {
-    const runner = this.db.runners.find((item) => item.id === runnerId);
-    if (!runner) throw new DomainError('NOT_FOUND', 'Runner not found');
-    if (runner.ownerUserId !== actorId && runner.projectId) {
-      await this.requireCap(actorId, this.project(runner.projectId), 'runner.register_project');
-    }
-    runner.status = 'REVOKED';
-    return runner;
-  }
-
-  async offerPledge(
-    userId: string,
-    input: {
-      taskId: string;
-      runnerId: string;
-      adapter: 'codex' | 'simulated';
-      capabilityLabel: string;
-      maxDurationMs: number;
-      maxAttempts: number;
-      autoStart: boolean;
-      workspaceWrite: boolean;
-      networkPolicy: TaskRevisionFields['networkPolicy'];
-      signature: string;
-    },
-  ) {
-    const task = this.db.tasks.find((item) => item.id === input.taskId);
-    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
-    const project = this.project(task.projectId);
-    await this.requireCap(userId, project, 'run.start');
-    requireTaskTakesPledges(task);
-    const runner = this.db.runners.find((item) => item.id === input.runnerId);
-    if (!runner) throw new DomainError('NOT_FOUND', 'Runner not found');
-    if (runner.status === 'REVOKED') throw new DomainError('FORBIDDEN', 'Runner revoked');
-    const pledge: AgentPledge = {
-      id: createId('plg'),
-      projectId: project.id,
-      taskId: task.id,
-      taskRevisionHash: task.revisionHash,
-      runnerId: runner.id,
-      contributorId: userId,
-      adapter: input.adapter,
-      capabilityLabel: input.capabilityLabel,
-      maxDurationMs: input.maxDurationMs,
-      maxAttempts: input.maxAttempts,
-      autoStart: input.autoStart,
-      workspaceWrite: input.workspaceWrite,
-      networkPolicy: input.networkPolicy,
-      status: 'OFFERED',
-      signature: input.signature,
-      expiresAt: now() + 7 * 24 * 3600_000,
-      createdAt: now(),
-    };
-    this.db.pledges.push(pledge);
-    this.notifyMaintainers(project.id, `${this.user(userId).displayName} offered a runner pledge`);
-    return pledge;
-  }
-
-  async acceptPledge(actorId: string, pledgeId: string) {
-    const pledge = this.db.pledges.find((item) => item.id === pledgeId);
-    if (!pledge) throw new DomainError('NOT_FOUND', 'Pledge not found');
-    const project = this.project(pledge.projectId);
-    await this.requireCap(actorId, project, 'task.accept_pledge');
-    const task = this.db.tasks.find((item) => item.id === pledge.taskId);
-    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
-    requireTaskTakesPledges(task);
-    if (pledge.taskRevisionHash !== task.revisionHash) {
-      pledge.status = invalidatePledgeOnRevisionChange(pledge.status, pledge.taskRevisionHash, task.revisionHash);
-      throw new DomainError('INVALID_STATE', 'Pledge is bound to a different task revision', {
-        reason: 'task_changed',
-      });
-    }
-    pledge.status = transitionPledge(pledge.status, 'ACCEPTED');
-    const consuming = this.db.buildSlots.filter(
-      (slot) => slot.projectId === project.id && slotConsumesQuota(slot.status),
-    ).length;
-    assertBuildSlotQuota({
-      activeQuotaConsumingSlots: consuming,
-      effective: await this.projectEntitlements(project.id),
-    });
-    if (!this.db.buildSlots.some((slot) => slot.taskId === task.id && slotConsumesQuota(slot.status))) {
-      await this.activateBuildSlot(actorId, project.id, task.title, task.id);
-    }
-    const manifest: ExecutionManifest = {
-      version: 1,
-      taskId: task.id,
-      taskRevisionId: task.revisionId,
-      taskRevisionHash: task.revisionHash,
-      projectId: project.id,
-      repositoryIdentity: task.fields.repositoryId,
-      baseSha: task.fields.baseSha,
-      allowedPaths: task.fields.allowedPaths,
-      prohibitedPaths: task.fields.prohibitedPaths,
-      requiredTests: task.fields.requiredCommands,
-      permittedCommandPolicy: ['pnpm', 'cargo', 'git'],
-      networkPolicy: pledge.networkPolicy,
-      secretRefs: [],
-      maxWallClockMs: pledge.maxDurationMs,
-      maxAttempts: pledge.maxAttempts,
-      checkpointIntervalMs: 600_000,
-      expectedArtifacts: ['draft_pr'],
-      authorizingUserId: actorId,
-      acceptedPledgeId: pledge.id,
-      createdAt: now(),
-    };
-    const digest = await digestManifest(manifest);
-    const manifestRow = { id: createId('man'), digest, manifest };
-    this.db.manifests.push(manifestRow);
-    const run = {
-      id: createId('run'),
-      projectId: project.id,
-      taskId: task.id,
-      pledgeId: pledge.id,
-      runnerId: pledge.runnerId,
-      status: 'QUEUED' as import('@multiplayer/domain').RunStatus,
-      branch: null,
-      pullRequestId: null,
-      checkpoint: null,
-      createdAt: now(),
-    };
-    this.db.runs.push(run);
-    const issued = await issueLeaseToken();
-    const lease = {
-      id: createId('lse'),
-      pledgeId: pledge.id,
-      runId: run.id,
-      runnerId: pledge.runnerId,
-      manifestId: manifestRow.id,
-      manifestDigest: digest,
-      tokenHash: issued.tokenHash,
-      expiresAt: now() + 15 * 60_000,
-      claimedAt: null,
-      revokedAt: null,
-    };
-    this.db.leases.push(lease);
-    pledge.status = transitionPledge(pledge.status, 'LEASED');
-    run.status = transitionRun(run.status, 'LEASED');
-    this.audit(actorId, 'pledge.accept', 'pledge', pledge.id);
-    return { pledge, run, lease, token: issued.token, manifest: manifestRow };
-  }
-
-  async claimLease(runnerId: string, token: string, presentedDigest: string) {
-    const tokenHash = await hashLeaseToken(token);
-    const lease = this.db.leases.find((item) => item.tokenHash === tokenHash && item.runnerId === runnerId);
-    if (!lease) throw new DomainError('NOT_FOUND', 'Lease not found');
-    const runner = this.db.runners.find((item) => item.id === runnerId);
-    if (!runner || runner.status === 'REVOKED') {
-      throw new DomainError('FORBIDDEN', 'Revoked runner cannot claim work');
-    }
-    assertManifestMatch(lease.manifestDigest, presentedDigest);
-    const run = this.db.runs.find((item) => item.id === lease.runId);
-    // Concurrent-run quota is enforced at claimLease, not markRunRunning.
-    // The in-flight slot is reserved synchronously before await claimLease so
-    // parallel claims cannot all pass the check against a stale count.
-    let reserved = false;
-    let previousStatus: RunStatus | undefined;
-    if (run && !isInFlightRun(run.status)) {
-      const activeRuns = this.db.runs.filter(
-        (item) => item.projectId === run.projectId && isInFlightRun(item.status),
-      ).length;
-      assertConcurrentRunQuota({
-        activeRuns,
-        effective: await this.projectEntitlements(run.projectId),
-      });
-      previousStatus = run.status;
-      run.status = transitionRun(run.status, 'STARTING');
-      reserved = true;
-    }
-    try {
-      const claimed = await claimLease(lease, token, now());
-      Object.assign(lease, claimed);
-    } catch (error) {
-      if (run && reserved && previousStatus !== undefined) {
-        run.status = previousStatus;
-      }
-      throw error;
-    }
-    const pledge = this.db.pledges.find((item) => item.id === lease.pledgeId);
-    if (pledge) pledge.status = transitionPledge(pledge.status, 'RUNNING');
-    return { lease, run };
-  }
-
-  private async requireRunLease(runId: string, token?: string) {
-    if (!token) throw new DomainError('FORBIDDEN', 'Lease token required');
-    const tokenHash = await hashLeaseToken(token);
-    const lease = this.db.leases.find((item) => item.runId === runId && item.tokenHash === tokenHash);
-    const runner = lease && this.db.runners.find((item) => item.id === lease.runnerId);
-    if (!lease || !lease.claimedAt || lease.revokedAt || lease.expiresAt <= now() || !runner || runner.status === 'REVOKED') {
-      throw new DomainError('FORBIDDEN', 'Lease token required');
-    }
-    return this.requireRun(runId);
-  }
-
-  async appendRunEvent(runId: string, type: string, body: string, leaseToken?: string) {
-    await this.requireRunLease(runId, leaseToken);
-    return this.appendAuthorizedRunEvent(runId, type, body);
-  }
-
-  private async appendAuthorizedRunEvent(runId: string, type: string, body: string) {
-    const run = this.db.runs.find((item) => item.id === runId);
-    if (!run) throw new DomainError('NOT_FOUND', 'Run not found');
-    const seq = this.db.runEvents.filter((event) => event.runId === runId).length + 1;
-    const event = { id: createId('evt'), runId, seq, type, body, createdAt: now() };
-    this.db.runEvents.push(event);
-    void this.adapters.realtime.publish(`run:${runId}`, type, event);
-    return event;
-  }
-
-  async markRunRunning(runId: string, leaseToken?: string) {
-    const run = await this.requireRunLease(runId, leaseToken);
-    run.status = transitionRun(run.status, 'RUNNING');
-    return run;
-  }
-
-  async checkpointRun(runId: string, checkpoint: string, leaseToken?: string) {
-    const run = await this.requireRunLease(runId, leaseToken);
-    run.checkpoint = checkpoint;
-    await this.appendAuthorizedRunEvent(runId, 'checkpoint', checkpoint);
-    return run;
-  }
-
-  async blockProviderLimit(runId: string, summary: string, leaseToken?: string) {
-    const run = await this.requireRunLease(runId, leaseToken);
-    run.status = transitionRun(run.status, 'BLOCKED_PROVIDER_LIMIT');
-    await this.appendAuthorizedRunEvent(runId, 'provider_limit', summary);
-    return run;
-  }
-
-  async completeSimulatedRun(runId: string, leaseToken?: string) {
-    const run = await this.requireRunLease(runId, leaseToken);
-    const task = this.db.tasks.find((item) => item.id === run.taskId);
-    if (!task) throw new DomainError('NOT_FOUND', 'Task not found');
-    const project = this.project(run.projectId);
-    run.branch = `agent/${task.id.slice(0, 8)}`;
-    await this.appendAuthorizedRunEvent(runId, 'git.branch', run.branch);
-    await this.appendAuthorizedRunEvent(runId, 'tests', 'simulated tests passed');
-    const pr = await this.adapters.github.createDraftPullRequest({
-      repositoryId: task.fields.repositoryId ?? project.id,
-      repositoryName: `${project.slug}/repo`,
-      base: 'main',
-      head: run.branch,
-      title: task.title,
-      body: 'Draft PR from local runner. Auto-merge is disabled.',
-      taskId: task.id,
-      runId,
-    });
-    run.pullRequestId = pr.id;
-    this.db.pullRequests.push({
-      id: pr.id,
-      projectId: project.id,
-      number: pr.number,
-      title: pr.title,
-      draft: true,
-      state: pr.state,
-      htmlUrl: pr.htmlUrl,
-    });
-    run.status = transitionRun(run.status, 'COMPLETED');
-    const pledge = this.db.pledges.find((item) => item.id === run.pledgeId);
-    if (pledge) pledge.status = transitionPledge(pledge.status, 'COMPLETED');
-    if (task.status === 'READY') task.status = transitionTask(task.status, 'CLAIMED');
-    if (task.status === 'CLAIMED') task.status = transitionTask(task.status, 'IN_PROGRESS');
-    if (task.status === 'BLOCKED') task.status = transitionTask(task.status, 'IN_PROGRESS');
-    if (task.status === 'IN_PROGRESS') task.status = transitionTask(task.status, 'IN_REVIEW');
-    await this.appendAuthorizedRunEvent(runId, 'pr.draft', pr.htmlUrl);
-    this.notify(run.pledgeId ? this.db.pledges.find((p) => p.id === run.pledgeId)?.contributorId ?? '' : '', 'Draft PR opened', pr.htmlUrl);
-    return { run, pullRequest: pr };
-  }
-
-  async getScopedPull(projectSlug: string, pullNumber: string, userId: string | null) {
-    const project = await this.getPublicProject(projectSlug, userId);
-    const pull = this.db.pullRequests.find(
-      (item) => String(item.number) === pullNumber && item.projectId === project.id,
-    );
-    if (!pull) throw new DomainError('NOT_FOUND', 'Pull request not found');
-    return { project, pull };
-  }
-
-  async reviewPullRequest(userId: string, projectId: string, pullRequestId: string, approved: boolean) {
-    const project = this.project(projectId);
-    await this.requireCap(userId, project, 'pr.review');
-    const pr = this.db.pullRequests.find((item) => item.id === pullRequestId && item.projectId === projectId);
-    if (!pr) throw new DomainError('NOT_FOUND', 'Pull request not found');
-    pr.state = approved ? 'approved' : 'changes_requested';
-    const run = this.db.runs.find((item) => item.pullRequestId === pullRequestId && item.projectId === projectId);
-    if (run && approved) {
-      const task = this.db.tasks.find((item) => item.id === run.taskId && item.projectId === projectId);
-      if (task && task.status === 'IN_REVIEW') task.status = transitionTask(task.status, 'DONE');
-    }
-    this.audit(userId, approved ? 'pr.approve' : 'pr.changes_requested', 'pull_request', pr.id);
-    return pr;
-  }
-
-  async cancelRun(userId: string, runId: string) {
-    const run = this.requireRun(runId);
-    await this.requireCap(userId, this.project(run.projectId), 'run.cancel');
-    if (run.status === 'CANCELLED') return run;
-    run.status = transitionRun(run.status, 'CANCELLED');
-    await this.appendAuthorizedRunEvent(runId, 'cancelled', `cancelled by ${userId}`);
-    return run;
-  }
-
-  async creditTreasury(actorId: string, projectId: string, amountMicro: number, reason: string) {
-    const project = this.project(projectId);
-    await this.requireCap(actorId, project, 'treasury.manage');
-    assertNoWithdrawal(reason);
-    const account = this.db.creditAccounts.find(
-      (item) => item.ownerType === 'project' && item.ownerId === projectId,
-    );
-    if (!account) throw new DomainError('NOT_FOUND', 'Treasury not found');
-    const priorEntries = this.db.ledger.filter((item) => item.accountId === account.id);
-    const derivedBefore = treasuryBalance(priorEntries);
-    if (account.balanceMicro !== derivedBefore) {
-      throw new DomainError('INVALID_STATE', 'Treasury ledger/balance mismatch');
-    }
-    const entry = {
-      id: createId('led'),
-      accountId: account.id,
-      amountMicro,
-      reason,
-      createdAt: now(),
-      actorUserId: actorId,
-    };
-    this.db.ledger.push(entry);
-    account.balanceMicro = treasuryBalance(
-      this.db.ledger.filter((item) => item.accountId === account.id),
-    );
-    return account;
   }
 
   async createJam(actorId: string, input: { slug: string; name: string; description: string; startsAt: number; endsAt: number }) {
@@ -2039,12 +1560,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
     return notifications.map(actionableNotification).sort(compareNotificationsNewestFirst);
   }
 
-  private requireRun(runId: string) {
-    const run = this.db.runs.find((item) => item.id === runId);
-    if (!run) throw new DomainError('NOT_FOUND', 'Run not found');
-    return run;
-  }
-
   private notify(userId: string, title: string, body: string) {
     if (!userId) return;
     this.db.notifications.push({
@@ -2083,9 +1598,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   createSeedUser(input: SeedUserInput) {
     return queries.createSeedUser(this, input);
   }
-  createRelease(userId: string, projectId: string, input: { title: string; tag: string; body: string }) {
-    return queries.createRelease(this, userId, projectId, input);
-  }
   listPublicJams() {
     return queries.listPublicJams(this);
   }
@@ -2107,9 +1619,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   async listFollowedPublicProjects(userId: string): Promise<Project[]> {
     const followedIds = new Set(this.db.projectFollows.filter((follow) => follow.userId === userId).map((follow) => follow.projectId));
     return (await this.searchProjects(userId)).filter((project) => project.visibility === 'PUBLIC' && followedIds.has(project.id));
-  }
-  listPersonalRunners(userId: string) {
-    return queries.listPersonalRunners(this, userId);
   }
   updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch) {
     return updateProfile(this, actorId, input, expected);
@@ -2178,41 +1687,14 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   getTaskWorkBrief(projectSlug: string, taskId: string, viewerId: string | null) {
     return queries.getTaskWorkBrief(this, projectSlug, taskId, viewerId);
   }
-  getScopedRunView(projectSlug: string, runId: string, viewerId: string | null) {
-    return queries.getScopedRunView(this, projectSlug, runId, viewerId);
-  }
-  getRunExecution(projectSlug: string, runId: string, viewerId: string | null) {
-    return queries.getRunExecution(this, projectSlug, runId, viewerId);
-  }
   listProjectProposals(projectSlug: string, viewerId: string | null) {
     return queries.listProjectProposals(this, projectSlug, viewerId);
   }
   getScopedProposalView(projectSlug: string, proposalId: string, viewerId: string | null) {
     return queries.getScopedProposalView(this, projectSlug, proposalId, viewerId);
   }
-  listProjectBuildSlots(projectSlug: string, viewerId: string | null) {
-    return queries.listProjectBuildSlots(this, projectSlug, viewerId);
-  }
-  getScopedBuildSlotView(projectSlug: string, slotId: string, viewerId: string | null) {
-    return queries.getScopedBuildSlotView(this, projectSlug, slotId, viewerId);
-  }
-  listProjectPulls(projectSlug: string, viewerId: string | null) {
-    return queries.listProjectPulls(this, projectSlug, viewerId);
-  }
-  getScopedPullView(projectSlug: string, pullNumber: string, viewerId: string | null) {
-    return queries.getScopedPullView(this, projectSlug, pullNumber, viewerId);
-  }
-  listProjectReleases(projectSlug: string, viewerId: string | null) {
-    return queries.listProjectReleases(this, projectSlug, viewerId);
-  }
-  getScopedRelease(projectSlug: string, releaseId: string, viewerId: string | null) {
-    return queries.getScopedRelease(this, projectSlug, releaseId, viewerId);
-  }
   listProjectMembers(projectSlug: string, viewerId: string | null) {
     return queries.listProjectMembers(this, projectSlug, viewerId);
-  }
-  getProjectTreasury(projectSlug: string, viewerId: string | null) {
-    return queries.getProjectTreasury(this, projectSlug, viewerId);
   }
   listPublicProjectOverview(projectSlug: string, viewerId: string | null) {
     return queries.listPublicProjectOverview(this, projectSlug, viewerId);
@@ -2244,9 +1726,6 @@ export class MultiplayerApp implements AppContract, MemorySnapshot, TrustedSeedi
   listOrganizationMembers(orgSlug: string, viewerId: string | null) {
     return queries.listOrganizationMembers(this, orgSlug, viewerId);
   }
-  listTreasuryLedger(projectSlug: string, viewerId: string | null) {
-    return queries.listTreasuryLedger(this, projectSlug, viewerId);
-  }
 }
 
 const SCRYPT_N = 16384;
@@ -2270,17 +1749,6 @@ export function verifyPassword(password: string, stored: string): boolean {
   const actual = scryptSync(password, salt, SCRYPT_KEYLEN, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P });
   if (actual.length !== expected.length) return false;
   return timingSafeEqual(actual, expected);
-}
-
-function isInFlightRun(status: RunStatus): boolean {
-  return (
-    status === 'STARTING' ||
-    status === 'RUNNING' ||
-    status === 'PAUSED' ||
-    status === 'BLOCKED_PROVIDER_LIMIT' ||
-    status === 'BLOCKED_POLICY' ||
-    status === 'BLOCKED_INPUT'
-  );
 }
 
 function average(values: number[]): number | null {

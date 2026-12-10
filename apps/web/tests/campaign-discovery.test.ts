@@ -149,7 +149,7 @@ describe('campaign discovery helpers', () => {
       expect(html).toContain('Community jam');
       expect(html).toContain('Commercial');
       expect(html).toContain('License not declared');
-      expect(html).toContain('Fuel soon');
+      expect(html).not.toContain('Fuel');
       // The kind label "Open source" never appears for a jam or a commercial project.
       expect(html).not.toContain('Open source');
       expect(html).not.toMatch(/public campaign|active campaign|funds raised|funded/i);

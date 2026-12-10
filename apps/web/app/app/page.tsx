@@ -6,12 +6,11 @@ import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
 import { Icon } from '../../components/tanduna/Icon';
 import { Bar, ContentTitle, Group } from '../../components/tanduna/LocationBar';
 import { ProjectListItem } from '../../components/tanduna/ProjectListItem';
-import { StatusTag, Tag } from '../../components/tanduna/Tag';
-import { formatDate, humanize, isPublicProject } from '../../components/tanduna/labels';
+import { formatDate, isPublicProject } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
 import { loadFollowedProjectPublications } from '../../lib/followed-project-publications';
-import { listActorProjects, listPersonalRunners } from '../../lib/scoped';
+import { listActorProjects } from '../../lib/scoped';
 
 export default async function AppHome() {
   const user = await currentActor();
@@ -39,10 +38,9 @@ export default async function AppHome() {
     );
   }
 
-  const [projects, inbox, runners, followedProjects, organizations] = await Promise.all([
+  const [projects, inbox, followedProjects, organizations] = await Promise.all([
     listActorProjects(app, user.id),
     app.inbox(user.id),
-    listPersonalRunners(app, user.id),
     app.listFollowedPublicProjects(user.id),
     app.listActorOrganizations(user.id),
   ]);
@@ -163,42 +161,6 @@ export default async function AppHome() {
             </ul>
           ) : (
             <Empty align="start" title="Nothing in your inbox." />
-          )}
-        </Group>
-
-        <Group
-          id="runners-title"
-          title="Runners"
-          // Pairing a runner is not open yet (the Runners page says Soon); an empty group says so instead of "0".
-          count={runners.length > 0 ? runners.length : 'Soon'}
-          href="/app/runners"
-          hrefLabel="All runners"
-        >
-          {runners.length > 0 ? (
-            <ul className="td-list">
-              {runners.map((runner) => (
-                <li key={runner.id} className="td-row">
-                  <Icon name="runner" className="shrink-0 text-[var(--text-muted)]" />
-                  <div className="td-row-main">
-                    <p className="td-row-title m-0">{runner.name}</p>
-                  </div>
-                  <div className="td-row-meta">
-                    <StatusTag kind="runner" status={runner.status} />
-                    <Tag tone="muted">{humanize(runner.ownership)}</Tag>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty
-              align="start"
-              title="No runners yet."
-              actions={
-                <Link href="/guide/work-with-your-agent" className="td-btn td-btn-sm">
-                  Work with your agent
-                </Link>
-              }
-            />
           )}
         </Group>
       </main>

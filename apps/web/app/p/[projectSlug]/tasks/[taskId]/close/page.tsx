@@ -29,7 +29,7 @@ export default async function CloseQuestPage({ params }: { params: Promise<{ pro
       <div className="mt-6">
         <Empty
           title="This quest stays open."
-          body="Only an unclaimed, published quest with no pledges or runs can close. A draft can be edited instead."
+          body="Only an unclaimed, published quest can close. A draft can be edited instead."
           actions={back}
         />
       </div>

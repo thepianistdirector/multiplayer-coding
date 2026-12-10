@@ -1,27 +1,8 @@
 import type { TaskPlanningRequirements } from './task-planning-requirements.js';
 import type { TaskSupersession } from './task-supersession.js';
 import type { TaskPublicationSummary } from './task-publication-types.js';
-import type {
-  ExecutionManifest,
-  PollAdvisoryInput,
-  PollMode,
-  PollVoterSnapshot,
-  PollWeightPolicy,
-} from '@multiplayer/domain';
-import type {
-  ProfileSkill,
-  ProfileLink,
-  LedgerEntry,
-  Notification,
-  NotificationCategory,
-  Organization,
-  Project,
-  ProjectCampaignLink,
-  ProjectCampaignStorySection,
-  TaskClaim,
-  TaskModelRequirement,
-  User,
-} from './models.js';
+import type { PollAdvisoryInput, PollMode, PollVoterSnapshot, PollWeightPolicy } from '@multiplayer/domain';
+import type { ProfileSkill, ProfileLink, Notification, NotificationCategory, Organization, Project, ProjectCampaignLink, ProjectCampaignStorySection, TaskClaim, TaskModelRequirement, User } from './models.js';
 
 export type { JoinRequest } from './models.js';
 
@@ -174,47 +155,6 @@ export interface PledgeSummary {
   taskRevisionHash: string;
 }
 
-export interface RunnerSummary {
-  id: string;
-  name: string;
-  status: string;
-  ownership: string;
-}
-
-export interface SlotSummary {
-  id: string;
-  title: string;
-  status: string;
-  taskId: string | null;
-  projectId: string;
-}
-
-export interface RunSummary {
-  id: string;
-  status: string;
-  branch: string | null;
-  projectId: string;
-  runnerId: string;
-  pullRequestId: string | null;
-  taskId: string;
-}
-
-export interface RunEventSummary {
-  id: string;
-  seq: number;
-  type: string;
-  body: string;
-}
-
-export interface PullSummary {
-  id: string;
-  number: number;
-  title: string;
-  draft: boolean;
-  state: string;
-  htmlUrl: string;
-}
-
 export interface ProposalSummary {
   approvedOptionKey?: string | null;
   id: string;
@@ -257,13 +197,6 @@ export interface VoteSummary {
   option: string;
 }
 
-export interface ReleaseSummary {
-  id: string;
-  title: string;
-  tag: string;
-  body: string;
-}
-
 export interface PublicProfileView {
   skills: ProfileSkill[];
   links: ProfileLink[];
@@ -288,8 +221,6 @@ export interface ProjectWorkspaceView {
 
 export interface ProjectHomeView {
   project: Project;
-  slots: SlotSummary[];
-  runs: RunSummary[];
   memberCount: number;
 }
 
@@ -308,22 +239,6 @@ export interface ScopedTaskView {
   project: Project;
   task: TaskSummary;
   pledges: PledgeSummary[];
-  runners: RunnerSummary[];
-}
-
-export interface ScopedRunView {
-  project: Project;
-  run: RunSummary;
-  events: RunEventSummary[];
-  pull: PullSummary | null;
-  task: TaskSummary | null;
-  canCancel: boolean;
-}
-
-export interface RunExecutionView {
-  run: RunSummary;
-  lease: { id: string; revokedAt: number | null } | undefined;
-  manifest: { digest: string; manifest: ExecutionManifest } | undefined;
 }
 
 export interface ProjectProposalListView {
@@ -351,52 +266,9 @@ export interface ScopedProposalView {
   canMaintain: boolean;
 }
 
-export interface ProjectBuildSlotListView {
-  project: Project;
-  slots: SlotSummary[];
-  activeCount: number;
-  max: number;
-}
-
-export interface ScopedBuildSlotView {
-  project: Project;
-  slot: SlotSummary;
-  task: TaskSummary | null;
-  runs: RunSummary[];
-}
-
-export interface ProjectPullListView {
-  project: Project;
-  pulls: PullSummary[];
-}
-
-export interface ScopedPullView {
-  project: Project;
-  pull: PullSummary;
-  run: RunSummary | null;
-  events: RunEventSummary[];
-  canReview: boolean;
-}
-
-export interface ProjectReleaseListView {
-  project: Project;
-  releases: ReleaseSummary[];
-}
-
-export interface ScopedReleaseView {
-  project: Project;
-  release: ReleaseSummary;
-}
-
-export interface ProjectTreasuryView {
-  project: Project;
-  balanceMicro: number;
-}
-
 export interface ProjectOverviewView {
   project: Project;
   tasks: TaskSummary[];
-  releases: ReleaseSummary[];
 }
 
 export interface ProjectCampaignContentView {
@@ -412,11 +284,6 @@ export interface ProjectCampaignContentView {
 export interface OrganizationMembersView {
   org: Organization;
   members: OrgMemberSummary[];
-}
-
-export interface TreasuryLedgerView {
-  project: Project;
-  entries: LedgerEntry[];
 }
 
 export function toTaskSummary(task: {
@@ -460,60 +327,6 @@ export function toTaskSummary(task: {
   };
 }
 
-export function toRunSummary(run: {
-  id: string;
-  status: string;
-  branch: string | null;
-  projectId: string;
-  runnerId: string;
-  pullRequestId: string | null;
-  taskId: string;
-}): RunSummary {
-  return {
-    id: run.id,
-    status: run.status,
-    branch: run.branch,
-    projectId: run.projectId,
-    runnerId: run.runnerId,
-    pullRequestId: run.pullRequestId,
-    taskId: run.taskId,
-  };
-}
-
-export function toSlotSummary(slot: {
-  id: string;
-  title: string;
-  status: string;
-  taskId: string | null;
-  projectId: string;
-}): SlotSummary {
-  return {
-    id: slot.id,
-    title: slot.title,
-    status: slot.status,
-    taskId: slot.taskId,
-    projectId: slot.projectId,
-  };
-}
-
-export function toPullSummary(pull: {
-  id: string;
-  number: number;
-  title: string;
-  draft: boolean;
-  state: string;
-  htmlUrl: string;
-}): PullSummary {
-  return {
-    id: pull.id,
-    number: pull.number,
-    title: pull.title,
-    draft: pull.draft,
-    state: pull.state,
-    htmlUrl: pull.htmlUrl,
-  };
-}
-
 export function toProposalSummary(proposal: {
   approvedOptionKey?: string | null;
   id: string;
@@ -542,24 +355,6 @@ export function toProposalSummary(proposal: {
     voteOpenedAt: proposal.voteOpenedAt,
     voteSnapshot: proposal.voteSnapshot,
   };
-}
-
-export function toReleaseSummary(release: {
-  id: string;
-  title: string;
-  tag: string;
-  body: string;
-}): ReleaseSummary {
-  return { id: release.id, title: release.title, tag: release.tag, body: release.body };
-}
-
-export function toRunnerSummary(runner: {
-  id: string;
-  name: string;
-  status: string;
-  ownership: string;
-}): RunnerSummary {
-  return { id: runner.id, name: runner.name, status: runner.status, ownership: runner.ownership };
 }
 
 export function toJamSummary(jam: {

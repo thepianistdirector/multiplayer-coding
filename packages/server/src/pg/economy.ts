@@ -5,39 +5,13 @@ import {
   billingGrantPrefix,
   type BillingEvent,
 } from '@multiplayer/billing';
-import {
-  applyLedgerEntry,
-  assertCapability,
-  assertNoWithdrawal,
-  CAPABILITIES,
-  capabilitiesForOrgRole,
-  DomainError,
-  type Capability,
-} from '@multiplayer/domain';
+import { assertCapability, CAPABILITIES, capabilitiesForOrgRole, DomainError, type Capability } from '@multiplayer/domain';
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import { createId, now } from '../ids.js';
-import type {
-  BuildJam,
-  CreditAccount,
-  JamScore,
-  JamSubmission,
-  JamTeam,
-  JamTrack,
-  LedgerEntry,
-  Release,
-} from '../models.js';
-import type {
-  JamDetailView,
-  JamSummary,
-  ProjectCampaignContentView,
-  ProjectOverviewView,
-  ProjectReleaseListView,
-  ProjectTreasuryView,
-  ScopedReleaseView,
-  TreasuryLedgerView,
-} from '../query-types.js';
+import type { BuildJam, JamScore, JamSubmission, JamTeam, JamTrack } from '../models.js';
+import type { JamDetailView, JamSummary, ProjectCampaignContentView, ProjectOverviewView } from '../query-types.js';
 import { resolveProjectCampaignContent } from '../project-campaign.js';
-import { toJamSummary, toReleaseSummary, toTaskSummary } from '../query-types.js';
+import { toJamSummary, toTaskSummary } from '../query-types.js';
 import { mapTask } from './governance.js';
 import { publicationSummaries } from './task-publications.js';
 import {
@@ -186,42 +160,6 @@ export async function applyPlan(
       expiresAt: null,
     }),
   );
-}
-
-export async function creditTreasury(
-  ctx: PgContext,
-  actorId: string,
-  projectId: string,
-  amountMicro: number,
-  reason: string,
-): Promise<CreditAccount> {
-  return withActor(ctx.pool, actorId, async (tx) => {
-    await requireCapPg(tx, actorId, projectId, 'treasury.manage');
-    assertNoWithdrawal(reason);
-    const accountRow = await tx.query(
-      `SELECT * FROM credit_accounts
-       WHERE owner_type = 'project' AND owner_id = $1
-       FOR UPDATE`,
-      [projectId],
-    );
-    const account = accountRow.rows[0] as Record<string, unknown> | undefined;
-    if (!account) throw new DomainError('NOT_FOUND', 'Treasury not found');
-    const accountId = asText(account.id, 'id');
-    const derivedBefore = await ledgerBalance(tx, accountId);
-    applyLedgerEntry(derivedBefore, amountMicro);
-    await tx.query(
-      `INSERT INTO credit_ledger (id, account_id, amount_micro, reason, created_at, actor_user_id)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [createId('led'), accountId, amountMicro, reason, now(), actorId],
-    );
-    const balanceMicro = await ledgerBalance(tx, accountId);
-    return {
-      id: accountId,
-      ownerType: asOwnerType(asText(account.owner_type, 'ownerType')),
-      ownerId: asText(account.owner_id, 'ownerId'),
-      balanceMicro,
-    };
-  });
 }
 
 export async function createJam(
@@ -435,31 +373,6 @@ export async function jamGallery(
   });
 }
 
-export async function createRelease(
-  ctx: PgContext,
-  userId: string,
-  projectId: string,
-  input: { title: string; tag: string; body: string },
-): Promise<Release> {
-  return withActor(ctx.pool, userId, async (tx) => {
-    await requireCapPg(tx, userId, projectId, 'release.publish');
-    const release: Release = {
-      id: createId('rel'),
-      projectId,
-      title: input.title,
-      tag: input.tag,
-      body: input.body,
-      createdAt: now(),
-    };
-    await tx.query(
-      `INSERT INTO releases (id, project_id, title, tag, body, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [release.id, release.projectId, release.title, release.tag, release.body, release.createdAt],
-    );
-    return release;
-  });
-}
-
 export async function listPublicJams(ctx: PgContext): Promise<JamSummary[]> {
   return withActor(ctx.pool, null, async (tx) => {
     const result = await tx.query('SELECT * FROM jams ORDER BY starts_at DESC, id ASC');
@@ -511,58 +424,6 @@ export async function getJamBySlug(ctx: PgContext, jamSlug: string): Promise<Jam
   });
 }
 
-export async function getProjectTreasury(
-  ctx: PgContext,
-  projectSlug: string,
-  viewerId: string | null,
-): Promise<ProjectTreasuryView> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
-    const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
-    const account = await tx.query<{ id: string }>(
-      `SELECT id FROM credit_accounts WHERE owner_type = 'project' AND owner_id = $1`,
-      [project.id],
-    );
-    const accountId = account.rows[0]?.id;
-    const balanceMicro = accountId ? await ledgerBalance(tx, accountId) : 0;
-    return { project, balanceMicro };
-  });
-}
-
-export async function listProjectReleases(
-  ctx: PgContext,
-  projectSlug: string,
-  viewerId: string | null,
-): Promise<ProjectReleaseListView> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
-    const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
-    const result = await tx.query('SELECT * FROM releases WHERE project_id = $1', [project.id]);
-    return {
-      project,
-      releases: (result.rows as Record<string, unknown>[]).map((row) =>
-        toReleaseSummary(mapRelease(row)),
-      ),
-    };
-  });
-}
-
-export async function getScopedRelease(
-  ctx: PgContext,
-  projectSlug: string,
-  releaseId: string,
-  viewerId: string | null,
-): Promise<ScopedReleaseView> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
-    const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
-    const result = await tx.query('SELECT * FROM releases WHERE id = $1 AND project_id = $2', [
-      releaseId,
-      project.id,
-    ]);
-    const row = result.rows[0] as Record<string, unknown> | undefined;
-    if (!row) throw new DomainError('NOT_FOUND', 'Release not found');
-    return { project, release: toReleaseSummary(mapRelease(row)) };
-  });
-}
-
 export async function listPublicProjectOverview(
   ctx: PgContext,
   projectSlug: string,
@@ -571,7 +432,6 @@ export async function listPublicProjectOverview(
   return withActor(ctx.pool, viewerId, async (tx) => {
     const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
     const tasks = await tx.query('SELECT * FROM tasks WHERE project_id = $1', [project.id]);
-    const releases = await tx.query('SELECT * FROM releases WHERE project_id = $1', [project.id]);
     const mappedTasks = (tasks.rows as Record<string, unknown>[]).map(mapTask);
     const names = await loadPublicProfiles(tx, mappedTasks.flatMap((task) => task.claim ? [task.claim.userId] : []));
     const publications = await publicationSummaries(tx, project.id);
@@ -581,9 +441,6 @@ export async function listPublicProjectOverview(
         ...toTaskSummary(task, task.claim ? names.get(task.claim.userId) : undefined),
         ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
       })),
-      releases: (releases.rows as Record<string, unknown>[]).map((row) =>
-        toReleaseSummary(mapRelease(row)),
-      ),
     };
   });
 }
@@ -617,48 +474,6 @@ export async function getProjectCampaignContent(
       ctx.adapters.storage,
     );
   });
-}
-
-export async function listTreasuryLedger(
-  ctx: PgContext,
-  projectSlug: string,
-  viewerId: string | null,
-): Promise<TreasuryLedgerView> {
-  return withActor(ctx.pool, viewerId, async (tx) => {
-    const project = await loadVisibleProjectBySlug(tx, projectSlug, viewerId);
-    const account = await tx.query<{ id: string }>(
-      `SELECT id FROM credit_accounts WHERE owner_type = 'project' AND owner_id = $1`,
-      [project.id],
-    );
-    const accountId = account.rows[0]?.id;
-    if (!accountId) return { project, entries: [] };
-    const result = await tx.query('SELECT * FROM credit_ledger WHERE account_id = $1 ORDER BY created_at', [
-      accountId,
-    ]);
-    const entries: LedgerEntry[] = (result.rows as Record<string, unknown>[]).map((row) => ({
-      id: asText(row.id, 'id'),
-      accountId: asText(row.account_id, 'accountId'),
-      amountMicro: asEpoch(row.amount_micro),
-      reason: asText(row.reason, 'reason'),
-      createdAt: asEpoch(row.created_at),
-      actorUserId:
-        row.actor_user_id === null || row.actor_user_id === undefined
-          ? null
-          : asText(row.actor_user_id, 'actorUserId'),
-    }));
-    return { project, entries };
-  });
-}
-
-function mapRelease(row: Record<string, unknown>): Release {
-  return {
-    id: asText(row.id, 'id'),
-    projectId: asText(row.project_id, 'projectId'),
-    title: asText(row.title, 'title'),
-    tag: asText(row.tag, 'tag'),
-    body: asText(row.body, 'body'),
-    createdAt: asEpoch(row.created_at),
-  };
 }
 
 /** Enqueue a user notification in the same transaction; the outbox drainer writes the row. */
@@ -701,16 +516,6 @@ async function loadJamSubmission(tx: PoolClient, submissionId: string): Promise<
   return mapJamSubmission(row);
 }
 
-async function ledgerBalance(tx: PoolClient, accountId: string): Promise<number> {
-  const result = await tx.query<{ balance_micro: number | string | bigint }>(
-    `SELECT COALESCE(SUM(amount_micro), 0)::bigint AS balance_micro
-     FROM credit_ledger
-     WHERE account_id = $1`,
-    [accountId],
-  );
-  return asEpoch(result.rows[0]?.balance_micro ?? 0);
-}
-
 function mapJam(row: Record<string, unknown>): BuildJam {
   return {
     id: asText(row.id, 'id'),
@@ -750,11 +555,6 @@ function mapJamSubmission(row: Record<string, unknown>): JamSubmission {
 function asText(value: unknown, field: string): string {
   if (typeof value === 'string') return value;
   throw new DomainError('INVALID_STATE', `Invalid ${field}`);
-}
-
-function asOwnerType(value: string): CreditAccount['ownerType'] {
-  if (value === 'project' || value === 'organization') return value;
-  throw new DomainError('INVALID_STATE', 'Invalid credit account owner type');
 }
 
 function average(values: number[]): number | null {

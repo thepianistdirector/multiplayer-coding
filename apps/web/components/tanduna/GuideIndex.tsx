@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { GUIDE_GLOSSARY, GUIDE_SECTIONS, GUIDE_STATUS, guideHref } from './GuideContent';
 import { Icon } from './Icon';
 import { Tag } from './Tag';
-import { CROWDFUNDING_REQUIREMENT } from './labels';
 import styles from './Guide.module.css';
 
 /**
@@ -108,7 +107,6 @@ export function GuideIndex({ signedIn }: { signedIn: boolean }) {
             </ul>
           </div>
         </div>
-        <p className={styles.fine}>{CROWDFUNDING_REQUIREMENT}</p>
       </section>
 
       <section className={styles.section} aria-labelledby="words-title">

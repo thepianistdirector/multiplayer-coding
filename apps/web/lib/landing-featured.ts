@@ -18,7 +18,6 @@ import {
   getScopedChannel,
   getScopedProposalView,
   listProjectProposals,
-  listProjectReleases,
   listProjectTasks,
   loadProjectWorkspace,
 } from './scoped';
@@ -33,7 +32,6 @@ export type LoadedCampaign = {
   members: number;
   owner: string | null;
   channels: Awaited<ReturnType<typeof loadProjectWorkspace>>['channels'];
-  releases: number;
   /** Full poll views for a bounded, stably ordered subset of the proposals: open polls first. */
   views: ScopedProposalView[];
 };
@@ -66,15 +64,14 @@ export function loadFeaturedCampaigns(app: AppContract, projects: readonly Proje
  * slug. Anything else is dropped and logged rather than shown under the wrong
  * name, so a link on the landing can never point at another project.
  *
- * The task, workspace and release reads start together with the proposal read;
- * the poll views start as soon as the proposal list is known, without waiting
- * for the other three.
+ * The task and workspace reads start together with the proposal read; the poll
+ * views start as soon as the proposal list is known, without waiting for the
+ * others.
  */
 export async function loadCampaign(app: AppContract, project: Project): Promise<LoadedCampaign> {
-  const [taskList, workspace, releaseList, polls, images, projectProgress] = await Promise.all([
+  const [taskList, workspace, polls, images, projectProgress] = await Promise.all([
     listProjectTasks(app, project.slug, null),
     loadProjectWorkspace(app, project.slug, null),
-    listProjectReleases(app, project.slug, null),
     listProjectProposals(app, project.slug, null).then((proposalList) => readSelectedPolls(app, project, proposalList)),
     app.listProjectMedia(project.slug, null),
     app.getProjectProgress(project.slug, null),
@@ -96,7 +93,6 @@ export async function loadCampaign(app: AppContract, project: Project): Promise<
     members: workspace.members.length,
     owner: workspace.members.find((member) => member.role === 'OWNER')?.displayName ?? null,
     channels: workspace.channels,
-    releases: releaseList.releases.length,
     views: polls.views,
   };
 }

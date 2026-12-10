@@ -38,38 +38,7 @@ import type {
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import type { TaskWorkBrief } from './task-work-brief.js';
 import type { SupabaseVerifiedIdentity } from './auth/supabase-provider.js';
-import type {
-  SourceControlIdentityRecord,
-  GitHubRepositoryCandidateRecord,
-  ProjectRepositoryConnection,
-  AgentPledge,
-  AppDatabase,
-  BuildSlot,
-  BuildJam,
-  CreditAccount,
-  ExecutionRun,
-  JamScore,
-  JamSubmission,
-  JamTeam,
-  JamTrack,
-  Notification,
-  Message,
-  Organization,
-  JoinRequest,
-  Project,
-  ProjectInvite,
-  ProjectMember,
-  Proposal,
-  PullRequestCache,
-  Release,
-  Runner,
-  StoredLease,
-  StoredManifest,
-  Task,
-  TaskModelRequirement,
-  TaskReleaseReceipt,
-  User,
-} from './models.js';
+import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, AppDatabase, BuildJam, JamScore, JamSubmission, JamTeam, JamTrack, Notification, Message, Organization, JoinRequest, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
 import type {
   AuthSessionResult,
   CreateLocalUserInput,
@@ -80,29 +49,18 @@ import type {
   JamDetailView,
   JamSummary,
   OrganizationMembersView,
-  ProjectBuildSlotListView,
   ProjectJoinLinkSummary,
   ProjectHomeView,
   ProjectCampaignContentView,
   ProjectOverviewView,
   ProjectProposalListView,
-  ProjectPullListView,
-  ProjectReleaseListView,
   ProjectTaskListView,
-  ProjectTreasuryView,
   ProjectWorkspaceView,
   PublicProfileView,
-  RunExecutionView,
-  RunnerSummary,
   SessionSummary,
-  ScopedBuildSlotView,
   ScopedChannelView,
   ScopedProposalView,
-  ScopedPullView,
-  ScopedReleaseView,
-  ScopedRunView,
   ScopedTaskView,
-  TreasuryLedgerView,
 } from './query-types.js';
 
 export interface ViewerContext {
@@ -213,21 +171,11 @@ export interface AppContract {
     taskId: string,
     viewerId: string | null,
   ): Promise<TaskWorkBrief>;
-  getScopedRun(
-    projectSlug: string,
-    runId: string,
-    userId: string | null,
-  ): Promise<{ project: Project; run: ExecutionRun }>;
   getScopedProposal(
     projectSlug: string,
     proposalId: string,
     userId: string | null,
   ): Promise<{ project: Project; proposal: Proposal }>;
-  getScopedBuildSlot(
-    projectSlug: string,
-    slotId: string,
-    userId: string | null,
-  ): Promise<{ project: Project; slot: BuildSlot }>;
   applyBillingWebhook(signature: string, rawBody: string): Promise<BillingEvent & { duplicate: boolean }>;
   applyGitHubWebhook(
     signature: string,
@@ -441,85 +389,12 @@ export interface AppContract {
     requirement: TaskModelRequirement | null,
     expectedRequirement?: TaskModelRequirement | null,
   ): Promise<Task>;
-  activateBuildSlot(
-    userId: string,
-    projectId: string,
-    title: string,
-    taskId?: string | null,
-  ): Promise<BuildSlot>;
-  applyCapacityPass(actorId: string, projectId: string): Promise<void>;
   applyPlan(
     actorUserId: string,
     subjectType: 'user' | 'project' | 'organization',
     subjectId: string,
     planKey: 'builder_plus' | 'project_boost' | 'project_scale',
   ): Promise<void>;
-  pairRunner(
-    userId: string,
-    input: { name: string; ownership: 'PERSONAL' | 'PROJECT'; projectId?: string; publicKey: string },
-  ): Promise<Runner>;
-  revokeRunner(actorId: string, runnerId: string): Promise<Runner>;
-  offerPledge(
-    userId: string,
-    input: {
-      taskId: string;
-      runnerId: string;
-      adapter: 'codex' | 'simulated';
-      capabilityLabel: string;
-      maxDurationMs: number;
-      maxAttempts: number;
-      autoStart: boolean;
-      workspaceWrite: boolean;
-      networkPolicy: TaskRevisionFields['networkPolicy'];
-      signature: string;
-    },
-  ): Promise<AgentPledge>;
-  acceptPledge(
-    actorId: string,
-    pledgeId: string,
-  ): Promise<{
-    pledge: AgentPledge;
-    run: ExecutionRun;
-    lease: StoredLease;
-    token: string;
-    manifest: StoredManifest;
-  }>;
-  claimLease(
-    runnerId: string,
-    token: string,
-    presentedDigest: string,
-  ): Promise<{ lease: StoredLease; run: ExecutionRun | undefined }>;
-  appendRunEvent(
-    runId: string,
-    type: string,
-    body: string,
-    leaseToken?: string,
-  ): Promise<import('./models.js').RunEvent>;
-  markRunRunning(runId: string, leaseToken?: string): Promise<ExecutionRun>;
-  checkpointRun(runId: string, checkpoint: string, leaseToken?: string): Promise<ExecutionRun>;
-  blockProviderLimit(runId: string, summary: string, leaseToken?: string): Promise<ExecutionRun>;
-  completeSimulatedRun(
-    runId: string,
-    leaseToken?: string,
-  ): Promise<{ run: ExecutionRun; pullRequest: import('@multiplayer/github').DraftPullRequest }>;
-  getScopedPull(
-    projectSlug: string,
-    pullNumber: string,
-    userId: string | null,
-  ): Promise<{ project: Project; pull: PullRequestCache }>;
-  reviewPullRequest(
-    userId: string,
-    projectId: string,
-    pullRequestId: string,
-    approved: boolean,
-  ): Promise<PullRequestCache>;
-  cancelRun(userId: string, runId: string): Promise<ExecutionRun>;
-  creditTreasury(
-    actorId: string,
-    projectId: string,
-    amountMicro: number,
-    reason: string,
-  ): Promise<CreditAccount>;
   createJam(
     actorId: string,
     input: { slug: string; name: string; description: string; startsAt: number; endsAt: number },
@@ -540,17 +415,11 @@ export interface AppContract {
   markNotificationRead(userId: string, notificationId: string, read: boolean): Promise<InboxNotification>;
   archiveNotifications(userId: string, notificationIds: readonly string[]): Promise<InboxNotification[]>;
   createLocalUser(input: CreateLocalUserInput): Promise<User>;
-  createRelease(
-    userId: string,
-    projectId: string,
-    input: { title: string; tag: string; body: string },
-  ): Promise<Release>;
   listPublicJams(): Promise<JamSummary[]>;
   getJamBySlug(jamSlug: string): Promise<JamDetailView>;
   listActorProjects(userId: string): Promise<Project[]>;
   listActorOrganizations(userId: string): Promise<Array<Pick<Organization, 'id' | 'slug' | 'name'>>>;
   listFollowedPublicProjects(userId: string): Promise<Project[]>;
-  listPersonalRunners(userId: string): Promise<RunnerSummary[]>;
   getPublicProfile(username: string, expectedUserId?: string): Promise<PublicProfileView>;
   updateProfile(actorId: string, input: ProfileDetailsPatch, expected?: ProfileDetailsPatch): Promise<PublicProfileView>;
   loadProjectWorkspace(projectSlug: string, viewerId: string | null): Promise<ProjectWorkspaceView>;
@@ -593,16 +462,6 @@ export interface AppContract {
     taskId: string,
     viewerId: string | null,
   ): Promise<ScopedTaskView>;
-  getScopedRunView(
-    projectSlug: string,
-    runId: string,
-    viewerId: string | null,
-  ): Promise<ScopedRunView>;
-  getRunExecution(
-    projectSlug: string,
-    runId: string,
-    viewerId: string | null,
-  ): Promise<RunExecutionView>;
   listProjectProposals(
     projectSlug: string,
     viewerId: string | null,
@@ -612,32 +471,7 @@ export interface AppContract {
     proposalId: string,
     viewerId: string | null,
   ): Promise<ScopedProposalView>;
-  listProjectBuildSlots(
-    projectSlug: string,
-    viewerId: string | null,
-  ): Promise<ProjectBuildSlotListView>;
-  getScopedBuildSlotView(
-    projectSlug: string,
-    slotId: string,
-    viewerId: string | null,
-  ): Promise<ScopedBuildSlotView>;
-  listProjectPulls(projectSlug: string, viewerId: string | null): Promise<ProjectPullListView>;
-  getScopedPullView(
-    projectSlug: string,
-    pullNumber: string,
-    viewerId: string | null,
-  ): Promise<ScopedPullView>;
-  listProjectReleases(
-    projectSlug: string,
-    viewerId: string | null,
-  ): Promise<ProjectReleaseListView>;
-  getScopedRelease(
-    projectSlug: string,
-    releaseId: string,
-    viewerId: string | null,
-  ): Promise<ScopedReleaseView>;
   listProjectMembers(projectSlug: string, viewerId: string | null): Promise<ProjectWorkspaceView>;
-  getProjectTreasury(projectSlug: string, viewerId: string | null): Promise<ProjectTreasuryView>;
   listPublicProjectOverview(
     projectSlug: string,
     viewerId: string | null,
@@ -666,7 +500,6 @@ export interface AppContract {
     orgSlug: string,
     viewerId: string | null,
   ): Promise<OrganizationMembersView>;
-  listTreasuryLedger(projectSlug: string, viewerId: string | null): Promise<TreasuryLedgerView>;
 }
 
 export type { ExecutionManifest };
@@ -676,26 +509,15 @@ export type {
   JamDetailView,
   JamSummary,
   OrganizationMembersView,
-  ProjectBuildSlotListView,
   ProjectHomeView,
   ProjectJoinLinkSummary,
   ProjectOverviewView,
   ProjectProposalListView,
-  ProjectPullListView,
-  ProjectReleaseListView,
   ProjectTaskListView,
-  ProjectTreasuryView,
   ProjectWorkspaceView,
   PublicProfileView,
-  RunExecutionView,
-  RunnerSummary,
   SessionSummary,
-  ScopedBuildSlotView,
   ScopedChannelView,
   ScopedProposalView,
-  ScopedPullView,
-  ScopedReleaseView,
-  ScopedRunView,
   ScopedTaskView,
-  TreasuryLedgerView,
 } from './query-types.js';

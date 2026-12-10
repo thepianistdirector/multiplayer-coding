@@ -2,13 +2,14 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DomainError, RUN_STATUSES, TERMINAL_RUN_STATUSES, type ProjectRole, type RunStatus, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
+import { DomainError, type ProjectRole, type TaskRevisionFields, type TaskStatus } from '@multiplayer/domain';
 import { MultiplayerApp } from '../src/app.js';
 import { PgApp } from '../src/pg/app.js';
 import { withActor } from '../src/pg/client.js';
 import { TASK_EFFORT_LEVELS, type Task, type TaskModelRequirement } from '../src/models.js';
 import { createFileBackedApp, loadDatabase, persistDatabase } from '../src/persist.js';
 import { createTestApp, ownerTestPool, type TestApp } from './helpers/test-app.js';
+import { seedRun } from './helpers/legacy-history.js';
 
 const fields: TaskRevisionFields = {
   title: 'Implement task claims',
@@ -73,38 +74,6 @@ describe('task claims and model requirements', () => {
       app.db.projectMembers = app.db.projectMembers.filter((member) => member.userId !== 'usr_alice');
     } else {
       await ownerTestPool()!.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [projectId, 'usr_alice']);
-    }
-  }
-
-  async function acceptExecution() {
-    await app.grantBuilder('usr_owner', projectId, 'usr_alice');
-    await app.claimTask('usr_alice', task.id);
-    const runner = await app.pairRunner('usr_alice', { name: 'Claims runner', ownership: 'PERSONAL', publicKey: 'public-key' });
-    const pledge = await app.offerPledge('usr_alice', {
-      taskId: task.id, runnerId: runner.id, adapter: 'simulated', capabilityLabel: 'claims-test',
-      maxDurationMs: 60_000, maxAttempts: 1, autoStart: true, workspaceWrite: true,
-      networkPolicy: 'none', signature: 'fixture-signature',
-    });
-    return app.acceptPledge('usr_owner', pledge.id);
-  }
-
-  async function setRunStatus(runId: string, status: RunStatus) {
-    if (app instanceof MultiplayerApp) {
-      app.db.runs.find((run) => run.id === runId)!.status = status;
-    } else {
-      await ownerTestPool()!.query('UPDATE runs SET status = $2 WHERE id = $1', [runId, status]);
-    }
-  }
-
-  async function disableLease(leaseId: string, reason: 'expired' | 'revoked' | 'claimed') {
-    if (app instanceof MultiplayerApp) {
-      const lease = app.db.leases.find((item) => item.id === leaseId)!;
-      if (reason === 'expired') lease.expiresAt = Date.now() - 1;
-      if (reason === 'revoked') lease.revokedAt = Date.now();
-      if (reason === 'claimed') lease.claimedAt = Date.now();
-    } else {
-      const column = { expired: 'expires_at', revoked: 'revoked_at', claimed: 'claimed_at' }[reason];
-      await ownerTestPool()!.query(`UPDATE leases SET ${column} = $2 WHERE id = $1`, [leaseId, Date.now() - 1]);
     }
   }
 
@@ -272,17 +241,19 @@ describe('task claims and model requirements', () => {
     expect(await app.listClaimedQuests('usr_alice')).toEqual([]);
   });
 
-  it('rejects release by claimant or maintainer during a real running execution', async () => {
-    const accepted = await acceptExecution();
-    await app.claimLease(accepted.run.runnerId, accepted.token, accepted.manifest.digest);
-    await app.markRunRunning(accepted.run.id, accepted.token);
-    const original = structuredClone(await savedTask());
-    expect(original.status).toBe('CLAIMED');
+  it('refuses release while a saved run has not finished, or its unused lease could still start it', async () => {
+    await app.claimTask('usr_alice', task.id);
+    const run = await seedRun(app, task, 'usr_alice', 'RUNNING');
     for (const userId of ['usr_alice', 'usr_owner']) {
       await expect(app.releaseTaskClaim(userId, task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
     }
-    await expect(app.claimTask('usr_bob', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    expect(await savedTask()).toEqual(original);
+    await expect(app.releaseOwnTaskClaim('usr_alice', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    await run.setStatus('COMPLETED');
+    const lease = await run.addUnusedLease();
+    await expect(app.releaseTaskClaim('usr_alice', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    expect((await savedTask()).claim?.userId).toBe('usr_alice');
+    await lease.expire();
+    expect((await app.releaseTaskClaim('usr_alice', task.id)).claim).toBeNull();
   });
 
   it('releases only the caller’s own plain claim, once, with the holder checked in the same step', async () => {
@@ -309,49 +280,6 @@ describe('task claims and model requirements', () => {
     await app.claimTask('usr_bob', task.id, null);
     expect(await app.releaseOwnTaskClaim('usr_alice', task.id)).toBe(false);
     expect((await savedTask()).claim?.userId).toBe('usr_bob');
-  });
-
-  it('refuses the caller’s own release during a real running execution', async () => {
-    const accepted = await acceptExecution();
-    await app.claimLease(accepted.run.runnerId, accepted.token, accepted.manifest.digest);
-    await app.markRunRunning(accepted.run.id, accepted.token);
-    await expect(app.releaseOwnTaskClaim('usr_alice', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    expect((await savedTask()).claim?.userId).toBe('usr_alice');
-  });
-
-  it('blocks every non-terminal run even when its lease is already revoked', async () => {
-    const accepted = await acceptExecution();
-    await disableLease(accepted.lease.id, 'revoked');
-    for (const status of RUN_STATUSES.filter((value) => !TERMINAL_RUN_STATUSES.includes(value))) {
-      await setRunStatus(accepted.run.id, status);
-      await expect(app.releaseTaskClaim('usr_alice', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
-      expect((await savedTask()).claim?.userId).toBe('usr_alice');
-    }
-  });
-
-  it.each(['expired', 'revoked', 'claimed'] as const)('blocks an outstanding unused lease until it is %s', async (reason) => {
-    const accepted = await acceptExecution();
-    await setRunStatus(accepted.run.id, 'COMPLETED');
-    for (const userId of ['usr_alice', 'usr_owner']) {
-      await expect(app.releaseTaskClaim(userId, task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    }
-    await disableLease(accepted.lease.id, reason);
-    expect((await app.releaseTaskClaim('usr_alice', task.id)).claim).toBeNull();
-  });
-
-  it.each(TERMINAL_RUN_STATUSES)('allows release after a %s run when no executable lease remains', async (status) => {
-    const accepted = await acceptExecution();
-    await setRunStatus(accepted.run.id, status);
-    await disableLease(accepted.lease.id, 'expired');
-    expect((await app.releaseTaskClaim('usr_alice', task.id)).claim).toBeNull();
-  });
-
-  it('still blocks private active execution after the claimant loses read access', async () => {
-    await acceptExecution();
-    await makePrivate();
-    await removeClaimant();
-    await expect(app.releaseTaskClaim('usr_alice', task.id)).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    expect((await savedTask()).claim?.userId).toBe('usr_alice');
   });
 
   it.runIf(process.env.TEST_PG === '1')('rejects direct claim and requirement writes by ordinary members at the SQL boundary', async () => {
@@ -522,30 +450,16 @@ describe('task claims and model requirements', () => {
     expect((await savedTask()).modelRequirement?.allowed[0]?.model).toBe('gpt-6-astra');
   });
 
-  it('sets and clears requirements without changing revision data or invalidating a pledge and unused lease', async () => {
-    await app.grantBuilder('usr_owner', projectId, 'usr_alice');
+  it('sets and clears requirements without changing revision data', async () => {
     await app.claimTask('usr_alice', task.id);
-    const runner = await app.pairRunner('usr_alice', { name: 'Claims runner', ownership: 'PERSONAL', publicKey: 'public-key' });
-    const pledge = await app.offerPledge('usr_alice', {
-      taskId: task.id, runnerId: runner.id, adapter: 'simulated', capabilityLabel: 'claims-test',
-      maxDurationMs: 60_000, maxAttempts: 1, autoStart: true, workspaceWrite: true,
-      networkPolicy: 'none', signature: 'fixture-signature',
-    });
-    const accepted = await app.acceptPledge('usr_owner', pledge.id);
     const original = structuredClone(await savedTask());
-    const execution = await app.getRunExecution('task-claims', accepted.run.id, 'usr_owner');
     for (const value of [requirement, null]) {
       const updated = await app.setTaskModelRequirement('usr_owner', task.id, value);
       expect({ ...updated, modelRequirement: original.modelRequirement }).toEqual(original);
-      expect((await savedTask()).revisionHash).toBe(original.revisionHash);
-      const view = await app.getScopedTaskView('task-claims', task.id, 'usr_owner');
-      expect(view.pledges.find((item) => item.id === pledge.id)?.status).toBe('LEASED');
-      expect(await app.getRunExecution('task-claims', accepted.run.id, 'usr_owner')).toEqual(execution);
-      const runView = await app.getScopedRunView('task-claims', accepted.run.id, 'usr_owner');
-      expect(runView.task?.claim).toEqual({
-        userId: 'usr_alice', displayName: 'Claim alice', claimedAt: original.claim!.claimedAt, note: null,
-      });
-      expect(runView.task?.modelRequirement).toEqual(value);
+      const saved = await savedTask();
+      expect(saved.revisionHash).toBe(original.revisionHash);
+      expect(saved.claim).toEqual(original.claim);
+      expect(saved.modelRequirement).toEqual(value);
     }
   });
 
@@ -575,18 +489,16 @@ describe('task claims and model requirements', () => {
     expect(saved.title).toBe('Concurrent revision');
   });
 
-  it('resolves the claimant in task summaries, public overview, slot view and configured brief', async () => {
+  it('resolves the claimant in task summaries, public overview and configured brief', async () => {
     const claimed = await app.claimTask('usr_alice', task.id);
     await app.setTaskModelRequirement('usr_owner', task.id, requirement);
     const expectedClaim = {
       userId: 'usr_alice', displayName: 'Claim alice', claimedAt: claimed.claim!.claimedAt, note: null,
     };
-    const slot = await app.activateBuildSlot('usr_owner', projectId, 'Claimed work', task.id);
     const summaries = [
       (await app.listProjectTasks('task-claims', null)).tasks[0],
       (await app.listPublicProjectOverview('task-claims', null)).tasks[0],
       (await app.getScopedTaskView('task-claims', task.id, null)).task,
-      (await app.getScopedBuildSlotView('task-claims', slot.id, null)).task,
     ];
     for (const summary of summaries) {
       expect(summary?.claim).toEqual(expectedClaim);

@@ -12,7 +12,7 @@ import { ProjectOverviewPresentation } from '../components/tanduna/ProjectOvervi
 const fixture = vi.hoisted(() => ({
   actor: vi.fn(),
   app: {
-    getProjectProgress: vi.fn(), listProjectHome: vi.fn(), listProjectTasks: vi.fn(), listProjectProposals: vi.fn(), listProjectPulls: vi.fn(), listProjectReleases: vi.fn(), listProjectBuildSlots: vi.fn(), loadProjectWorkspace: vi.fn(), getProjectRepositoryConnection: vi.fn(), listProjectMedia: vi.fn(), capabilitiesFor: vi.fn(), listPublishedTaskPlanHeaders: vi.fn(), getPublishedTaskPlanTaskPage: vi.fn(), listPublishedTaskPlans: vi.fn(), canEditProjectIdentity: vi.fn(),
+    getProjectProgress: vi.fn(), listProjectHome: vi.fn(), listProjectTasks: vi.fn(), listProjectProposals: vi.fn(), loadProjectWorkspace: vi.fn(), getProjectRepositoryConnection: vi.fn(), listProjectMedia: vi.fn(), capabilitiesFor: vi.fn(), listPublishedTaskPlanHeaders: vi.fn(), getPublishedTaskPlanTaskPage: vi.fn(), listPublishedTaskPlans: vi.fn(), canEditProjectIdentity: vi.fn(),
   },
 }));
 vi.mock('../lib/actor', () => ({ currentActor: fixture.actor }));
@@ -25,10 +25,10 @@ const page = () => ProjectHome({ params: Promise.resolve({ projectSlug: 'fixture
 describe('ordinary project overview presentation boundary', () => {
   beforeEach(() => {
     vi.stubGlobal('React', React); vi.clearAllMocks(); fixture.actor.mockResolvedValue(null);
-    fixture.app.listProjectHome.mockResolvedValue({ project, memberCount: 0, runs: [] });
+    fixture.app.listProjectHome.mockResolvedValue({ project, memberCount: 0 });
     fixture.app.getProjectProgress.mockResolvedValue({ project, progress: { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 0, done: 0 }, originalBaseline: null });
-    fixture.app.listProjectTasks.mockResolvedValue({ tasks: [] }); fixture.app.listProjectProposals.mockResolvedValue({ proposals: [] }); fixture.app.listProjectPulls.mockResolvedValue({ pulls: [] }); fixture.app.listProjectReleases.mockResolvedValue({ releases: [] });
-    fixture.app.listProjectBuildSlots.mockResolvedValue({ activeCount: 0, max: 3 }); fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [], channels: [] }); fixture.app.getProjectRepositoryConnection.mockResolvedValue(null); fixture.app.listProjectMedia.mockResolvedValue([]); fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect'])); fixture.app.listPublishedTaskPlanHeaders.mockResolvedValue({ plans: [], nextCursor: null, reset: false }); fixture.app.canEditProjectIdentity.mockResolvedValue(false);
+    fixture.app.listProjectTasks.mockResolvedValue({ tasks: [] }); fixture.app.listProjectProposals.mockResolvedValue({ proposals: [] });
+    fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [], channels: [] }); fixture.app.getProjectRepositoryConnection.mockResolvedValue(null); fixture.app.listProjectMedia.mockResolvedValue([]); fixture.app.capabilitiesFor.mockResolvedValue(new Set(['repo.connect'])); fixture.app.listPublishedTaskPlanHeaders.mockResolvedValue({ plans: [], nextCursor: null, reset: false }); fixture.app.canEditProjectIdentity.mockResolvedValue(false);
   });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -37,16 +37,16 @@ describe('ordinary project overview presentation boundary', () => {
     expect(element.type).toBe(ProjectOverviewPresentation);
     expect(JSON.parse(JSON.stringify(element.props))).toEqual(element.props);
     expect(element.props).not.toHaveProperty('children'); expect(element.props).not.toHaveProperty('user'); expect(element.props.project).not.toHaveProperty('ownerUserId'); expect(element.props.project).not.toHaveProperty('descriptionMarkdown');
-    for (const name of ['getProjectProgress', 'listProjectHome', 'listProjectTasks', 'listProjectProposals', 'listProjectPulls', 'listProjectReleases', 'listProjectBuildSlots', 'loadProjectWorkspace', 'getProjectRepositoryConnection', 'listProjectMedia'] as const) expect(fixture.app[name]).toHaveBeenCalledExactlyOnceWith('fixture', null);
+    for (const name of ['getProjectProgress', 'listProjectHome', 'listProjectTasks', 'listProjectProposals', 'loadProjectWorkspace', 'getProjectRepositoryConnection', 'listProjectMedia'] as const) expect(fixture.app[name]).toHaveBeenCalledExactlyOnceWith('fixture', null);
     expect(fixture.app.capabilitiesFor).not.toHaveBeenCalled();
     const html = renderToStaticMarkup(element);
-    for (const text of ['Overview fixture', 'Proposals', 'Quests', 'Releases', 'Details', 'Members', 'No proposals yet.', 'No open quests.', 'Sign in']) expect(html).toContain(text);
+    for (const text of ['Overview fixture', 'Proposals', 'Quests', 'Details', 'Members', 'No proposals yet.', 'No open quests.', 'Sign in']) expect(html).toContain(text);
     expect(html).toContain('href="/auth/sign-in?next=%2Fprojects%2Ffixture"'); expect(html).toContain('href="/projects/fixture"');
   });
 
   it.each([null, 'member'])('shows one aggregate Roadmap link from a bounded published-header read for viewer %s', async (viewerId) => {
     fixture.actor.mockResolvedValue(viewerId ? { id: viewerId } : null);
-    fixture.app.listProjectHome.mockResolvedValue({ project: { ...project, visibility: viewerId ? 'PRIVATE' : 'PUBLIC' }, memberCount: 1, runs: [] });
+    fixture.app.listProjectHome.mockResolvedValue({ project: { ...project, visibility: viewerId ? 'PRIVATE' : 'PUBLIC' }, memberCount: 1 });
     fixture.app.listPublishedTaskPlanHeaders.mockResolvedValue({ plans: [{ id: 'saved-plan', title: 'Header not sent to browser', taskCount: 90, waves: [{ id: 'wave', name: 'Private header detail' }] }], nextCursor: 'unused-page', reset: false });
     const element = await page();
     expect(fixture.app.listPublishedTaskPlanHeaders).toHaveBeenCalledExactlyOnceWith('fixture', viewerId, { limit: 1 });
@@ -84,9 +84,7 @@ describe('ordinary project overview presentation boundary', () => {
       { id: 'first', title: 'First saved proposal', status: 'DISCUSSION', pollPolicy: { roleWeights: {}, roleWeightCap: 0, tenureWeightPerUnit: 0, tenureWeightCap: 0 }, voteOpenedAt: null, advisory: null },
       { id: 'second', title: 'Second saved proposal', status: 'VOTING', pollPolicy: { roleWeights: {}, roleWeightCap: 0, tenureWeightPerUnit: 0, tenureWeightCap: 0 }, voteOpenedAt: 1788652800000, advisory: { recommendation: 'Not transported' } },
     ] });
-    fixture.app.listProjectHome.mockResolvedValue({ project, memberCount: 1, runs: [{ id: 'run', taskId: 'task-1', status: 'RUNNING', branch: null }] });
-    fixture.app.listProjectPulls.mockResolvedValue({ pulls: [1, 5].map(number => ({ id: `pull-${number}`, number, title: `Saved pull ${number}`, draft: true, state: 'OPEN', htmlUrl: `https://github.com/fixture/repo/pull/${number}` })) });
-    fixture.app.listProjectReleases.mockResolvedValue({ releases: [{ id: 'release', title: 'Saved release', body: 'Recorded release notes', tag: 'v0' }] });
+    fixture.app.listProjectHome.mockResolvedValue({ project, memberCount: 1 });
     fixture.app.loadProjectWorkspace.mockResolvedValue({ members: [{ userId: 'member', displayName: 'A member', role: 'CONTRIBUTOR', sponsored: false }], channels: [{ id: 'channel', name: 'general' }] });
     const element = await page(); const html = renderToStaticMarkup(element);
     expect(element.props.openTasks).toHaveLength(8); expect(element.props.openTaskCount).toBe(10);
@@ -96,11 +94,8 @@ describe('ordinary project overview presentation boundary', () => {
     expect(html).toContain('href="/p/fixture/tasks?available=1"');
     expect(html.indexOf('Second saved proposal')).toBeLessThan(html.indexOf('First saved proposal'));
     expect(html).toContain('>Voting<'); expect(html).toContain('>Discussion<'); expect(element.props.openProposals[0]).not.toHaveProperty('advisory');
-    expect(element.props.openPullCount).toBe(2);
-    expect(element.props.pullCount).toBe(2); expect(element.props.releaseCount).toBe(1);
-    expect(element.props.activeRunCount).toBe(1);
-    expect(html).not.toContain('Saved pull 5'); expect(html).not.toContain('Recorded release notes');
-    for (const href of ['/p/fixture/tasks/task-1', '/p/fixture/builds', '/p/fixture/proposals/second', '/p/fixture/releases', '/p/fixture/pulls', '/p/fixture/treasury', '/p/fixture/members']) expect(html).toContain(`href="${href}"`);
+    for (const href of ['/p/fixture/tasks/task-1', '/p/fixture/proposals/second', '/p/fixture/members']) expect(html).toContain(`href="${href}"`);
+    expect(html).not.toMatch(/href="\/p\/fixture\/(runs|pulls|builds|releases|treasury)/);
   });
 
   it('keeps the member next step and repository capability on the server', async () => {

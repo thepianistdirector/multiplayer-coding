@@ -67,7 +67,7 @@ describe('landing copy and audiences', () => {
     const html = landing();
     expect(html).not.toContain('No side doors');
     expect(html).not.toContain('Never with money');
-    expect(html).toContain('Back a project with inference.');
+    expect(html).toContain('Bring your own agent.');
   });
 
   it('labels every illustration as an example and offers the first seat when no project is public', () => {

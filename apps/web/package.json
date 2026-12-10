@@ -19,7 +19,6 @@
     "@clerk/react": "6.20.1",
     "@multiplayer/config": "workspace:*",
     "@multiplayer/domain": "workspace:*",
-    "@multiplayer/runner-protocol": "workspace:*",
     "@multiplayer/server": "workspace:*",
     "next": "15.5.29",
     "pg": "8.23.0",

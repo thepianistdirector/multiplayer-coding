@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { ModelChips } from './TaskModel';
-import { StatusDot, StatusTag, Tag } from './Tag';
-import { humanize, isOpenTask, plural } from './labels';
-import type { PullSummary, ReleaseSummary, TaskSummary } from '../../lib/scoped';
+import { StatusDot, StatusTag } from './Tag';
+import { isOpenTask, plural } from './labels';
+import type { TaskSummary } from '../../lib/scoped';
 
 /** Counts describe visible saved work after publication state has been considered. */
 export type TaskReadiness = {
@@ -175,69 +175,6 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
           </li>
         );
       })}
-    </ul>
-  );
-}
-
-export function pullStateTone(state: string): 'success' | 'danger' | 'muted' | 'info' {
-  switch (state.toUpperCase()) {
-    case 'MERGED':
-      return 'success';
-    case 'CLOSED':
-      return 'danger';
-    case 'OPEN':
-      return 'info';
-    default:
-      return 'muted';
-  }
-}
-
-export function ProjectWorkListPulls({
-  slug,
-  repositoryPathId,
-  pulls,
-}: {
-  slug: string;
-  repositoryPathId: string;
-  pulls: PullSummary[];
-}) {
-  return (
-    <ul className="td-list">
-      {pulls.map((pull) => (
-        <li key={pull.id} className="td-row">
-          <Icon name="pull" className="shrink-0 text-[var(--text-muted)]" />
-          <div className="td-row-main">
-            <Link href={`/p/${slug}/pulls/${repositoryPathId}/${pull.number}`} className="td-row-title">
-              #{pull.number} {pull.title}
-            </Link>
-          </div>
-          <div className="td-row-meta">
-            <Tag tone={pull.draft ? 'accent' : 'neutral'}>{pull.draft ? 'Draft' : 'Ready'}</Tag>
-            <Tag tone={pullStateTone(pull.state)}>{humanize(pull.state)}</Tag>
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function ProjectWorkListReleases({ slug, releases }: { slug: string; releases: ReleaseSummary[] }) {
-  return (
-    <ul className="td-list">
-      {releases.map((release) => (
-        <li key={release.id} className="td-row">
-          <Icon name="tag" className="shrink-0 text-[var(--text-muted)]" />
-          <div className="td-row-main">
-            <Link href={`/projects/${slug}/releases/${release.id}`} className="td-row-title">
-              {release.title}
-            </Link>
-            {release.body ? <p className="td-row-sub">{release.body}</p> : null}
-          </div>
-          <div className="td-row-meta">
-            <span className="font-mono">{release.tag}</span>
-          </div>
-        </li>
-      ))}
     </ul>
   );
 }

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
 import { authReturnEntry } from '../../lib/auth-return';
-import type { TaskSummary, PullSummary, ReleaseSummary } from '../../lib/scoped';
+import type { TaskSummary } from '../../lib/scoped';
 import { GitHubRepositoryConnection } from './GitHubRepositoryConnection';
 import { Empty } from './Empty';
 import { Bar, ContentTitle, Group } from './LocationBar';
@@ -37,15 +37,6 @@ export interface ProjectOverviewPresentationProps {
   proposalCount: number;
   /** True when at least one approved task plan is published and visible to this viewer; enables the one Roadmap link. */
   hasPublishedPlan?: boolean;
-  shownRuns: { id: string; status: string; branch: string | null; taskTitle: string }[];
-  activeRunCount: number;
-  runCount: number;
-  shownPulls: PullSummary[];
-  pullCount: number;
-  openPullCount?: number;
-  shownReleases: ReleaseSummary[];
-  releaseCount: number;
-  buildSlots: { activeCount: number; max: number };
   /** Kept for existing callers; the overview no longer lists people or channels. */
   members?: MemberEntry[];
   channels?: ChannelEntry[];
@@ -90,11 +81,6 @@ export function ProjectOverviewPresentation({
   openProposals,
   proposalCount,
   hasPublishedPlan = false,
-  activeRunCount,
-  runCount,
-  pullCount,
-  openPullCount,
-  releaseCount,
   connection,
   canConnect,
   canEditStory = false,
@@ -287,25 +273,6 @@ export function ProjectOverviewPresentation({
                     <dd>{project.category}</dd>
                   </>
                 ) : null}
-                <dt>Pulls</dt>
-                <dd>
-                  {openPullCount !== undefined && openPullCount > 0 ? `${openPullCount} open` : pullCount > 0 ? pullCount : 'None'}{' '}
-                  <Link href={`/p/${project.slug}/pulls`} className="td-link">Pulls</Link>
-                </dd>
-                <dt>Releases</dt>
-                <dd>
-                  {releaseCount > 0 ? releaseCount : 'None'}{' '}
-                  <Link href={`/p/${project.slug}/releases`} className="td-link">Releases</Link>
-                </dd>
-                <dt>Runs</dt>
-                <dd>
-                  {activeRunCount > 0 ? `${activeRunCount} active` : runCount > 0 ? runCount : 'None'}{' '}
-                  <Link href={`/p/${project.slug}/builds`} className="td-link">Builds</Link>
-                </dd>
-                <dt>Credits</dt>
-                <dd>
-                  <Link href={`/p/${project.slug}/treasury`} className="td-link">Treasury</Link>
-                </dd>
               </dl>
             </section>
             {callbackStatus ? null : (

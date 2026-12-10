@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { DomainError, type TaskRevisionFields } from '@multiplayer/domain';
+import { type TaskRevisionFields } from '@multiplayer/domain';
 import type { Pool } from 'pg';
 import {
   insertUser,
@@ -319,61 +319,7 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
     );
   });
 
-  it('enforces the 5-slot cap, unlocks with a Capacity Pass, and serializes SLOT-03 races', async () => {
-    await seedActors(harness);
-    const project = await harness.app.createSeedProject('usr_owner', projectInput('gov-slots'));
-    await harness.app.joinCommunity('usr_member', project.id);
-
-    await expect(
-      harness.app.activateBuildSlot('usr_member', project.id, 'denied'),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(
-      harness.app.activateBuildSlot('usr_out', project.id, 'denied'),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(harness.app.applyCapacityPass('usr_member', project.id)).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-    });
-
-    for (let i = 0; i < 4; i += 1) {
-      const slot = await harness.app.activateBuildSlot('usr_owner', project.id, `slot-${i}`);
-      expect(slot.status).toBe('ACTIVE');
-      expect(slot.projectId).toBe(project.id);
-    }
-
-    const raced = await Promise.allSettled([
-      harness.app.activateBuildSlot('usr_owner', project.id, 'slot-race-a'),
-      harness.app.activateBuildSlot('usr_owner', project.id, 'slot-race-b'),
-    ]);
-    const fulfilled = raced.filter((result) => result.status === 'fulfilled');
-    const rejected = raced.filter((result) => result.status === 'rejected');
-    expect(fulfilled).toHaveLength(1);
-    expect(rejected).toHaveLength(1);
-    expect((rejected[0] as PromiseRejectedResult).reason).toBeInstanceOf(DomainError);
-    expect((rejected[0] as PromiseRejectedResult).reason).toMatchObject({
-      code: 'QUOTA_EXCEEDED',
-    });
-
-    const atCap = await harness.owner.query<{ n: string | number }>(
-      `SELECT count(*)::int AS n FROM build_slots WHERE project_id = $1 AND status = 'ACTIVE'`,
-      [project.id],
-    );
-    expect(Number(atCap.rows[0]?.n)).toBe(5);
-
-    await expect(
-      harness.app.activateBuildSlot('usr_owner', project.id, 'slot-6'),
-    ).rejects.toMatchObject({
-      code: 'QUOTA_EXCEEDED',
-      message: 'Active Build Slot limit reached',
-    });
-
-    await harness.app.applyCapacityPass('usr_owner', project.id);
-    expect((await harness.app.projectEntitlements(project.id)).numeric.active_build_slots).toBe(15);
-    const sixth = await harness.app.activateBuildSlot('usr_owner', project.id, 'slot-6');
-    expect(sixth.status).toBe('ACTIVE');
-    expect(sixth.title).toBe('slot-6');
-  });
-
-  it('scopes tasks, proposals, and slots and hides private projects from outsiders', async () => {
+  it('scopes tasks and proposals and hides private projects from outsiders', async () => {
     await seedActors(harness);
     const pub = await harness.app.createSeedProject('usr_owner', projectInput('gov-scope-pub'));
     const priv = await harness.app.createSeedProject(
@@ -389,8 +335,6 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
     );
     const proposal = await harness.app.createProposal('usr_owner', pub.id, 'Public prop', 'Body');
     const secretProp = await harness.app.createProposal('usr_owner', priv.id, 'Secret prop', 'Body');
-    const slot = await harness.app.activateBuildSlot('usr_owner', pub.id, 'Public slot', task.id);
-    const secretSlot = await harness.app.activateBuildSlot('usr_owner', priv.id, 'Secret slot');
 
     // A newly authored task stays DRAFT even in a public project. Exercise that
     // negative before explicitly modeling historical pre-publication content.
@@ -413,9 +357,6 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
     expect(scopedTask.project.id).toBe(pub.id);
     const scopedProp = await harness.app.getScopedProposal(pub.slug, proposal.id, 'usr_out');
     expect(scopedProp.proposal.title).toBe('Public prop');
-    const scopedSlot = await harness.app.getScopedBuildSlot(pub.slug, slot.id, null);
-    expect(scopedSlot.slot.title).toBe('Public slot');
-    expect(scopedSlot.slot.taskId).toBe(task.id);
 
     await expect(harness.app.getScopedTask(pub.slug, secret.id, null)).rejects.toMatchObject({
       code: 'NOT_FOUND',
@@ -428,9 +369,6 @@ describe.skipIf(!PG_ENABLED)('governance pg', () => {
       code: 'NOT_FOUND',
     });
     await expect(harness.app.getScopedProposal(priv.slug, secretProp.id, 'usr_out')).rejects.toMatchObject(
-      { code: 'NOT_FOUND' },
-    );
-    await expect(harness.app.getScopedBuildSlot(priv.slug, secretSlot.id, 'usr_out')).rejects.toMatchObject(
       { code: 'NOT_FOUND' },
     );
 

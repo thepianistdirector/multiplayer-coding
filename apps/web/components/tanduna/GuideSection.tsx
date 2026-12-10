@@ -146,9 +146,8 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
 /**
  * The published idea projects planned from zero, with their real public
  * repositories. Each repository is public under AGPL-3.0-only and holds the plan
- * documents; there is no built product, funding or automatic execution. The
- * Tanduna page for each project is the saved plan; whether the platform records
- * the crowdfunding confirmation is shown on that page, not asserted here.
+ * documents; there is no built product. The Tanduna page for each project is the
+ * saved plan.
  */
 function PreparedProjects() {
   return (
@@ -161,8 +160,8 @@ function PreparedProjects() {
       </div>
       <p className={styles.sectionLede}>
         These projects on Tanduna were started from nothing by their creator. Each has a public GitHub repository
-        under the {PREPARED_PROJECTS_LICENSE} license holding its plan. No product is built, nothing is funded, no work
-        runs automatically, and the repositories contain the plan documents only, no source code yet.
+        under the {PREPARED_PROJECTS_LICENSE} license holding its plan. No product is built yet: the repositories contain
+        the plan documents only, no source code.
       </p>
       <ul className={styles.repoList}>
         {PREPARED_PROJECTS.map((project) => (
@@ -180,10 +179,7 @@ function PreparedProjects() {
           </li>
         ))}
       </ul>
-      <p className={styles.fine}>
-        Reading and joining these plans is free. Whether a project has met the crowdfunding requirement is recorded on
-        its own Tanduna page; a public repository and license alone do not open a campaign.
-      </p>
+      <p className={styles.fine}>Reading and joining these plans is free.</p>
     </section>
   );
 }

@@ -25,9 +25,7 @@ const mocks = vi.hoisted(() => ({
   listProjectTasks: vi.fn(),
   listProjectProposals: vi.fn(),
   loadProjectWorkspace: vi.fn(),
-  listProjectReleases: vi.fn(),
   getScopedProposalView: vi.fn(),
-  listProjectPulls: vi.fn(),
   getScopedChannel: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
@@ -42,9 +40,7 @@ vi.mock('../lib/scoped', () => ({
   listProjectTasks: mocks.listProjectTasks,
   listProjectProposals: mocks.listProjectProposals,
   loadProjectWorkspace: mocks.loadProjectWorkspace,
-  listProjectReleases: mocks.listProjectReleases,
   getScopedProposalView: mocks.getScopedProposalView,
-  listProjectPulls: mocks.listProjectPulls,
   getScopedChannel: mocks.getScopedChannel,
 }));
 
@@ -283,8 +279,6 @@ describe('PR #2 review corrections', () => {
       mocks.getProjectProgress.mockResolvedValue({ project: featured, progress: { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 0, done: 0 }, originalBaseline: null });
       mocks.listProjectTasks.mockResolvedValue({ project: featured, tasks: [] });
       mocks.loadProjectWorkspace.mockResolvedValue({ project: featured, members: [], channels: [] });
-      mocks.listProjectReleases.mockResolvedValue({ project: featured, releases: [] });
-      mocks.listProjectPulls.mockResolvedValue({ project: featured, pulls: [] });
       mocks.getScopedChannel.mockResolvedValue({ project: featured, messages: [] });
       // Full poll views are unavailable for this fixture (a scoped read for another
       // project is dropped by the page), so decisions must come from the summaries.
