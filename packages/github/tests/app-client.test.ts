@@ -136,6 +136,7 @@ describe('GitHub App client', () => {
     const fake = queued(
       token, { status: 200, body: repo },
       { status: 200, headers: { link: '<https://api.example.test/more>; rel="next"' }, body: [rawIssue, { ...rawIssue, id: 2, number: 2, pull_request: {} }, { ...rawIssue, id: 3, number: 3, body: null }] },
+      { status: 200, body: repo },
     );
     const issues = await client(fake.transport).listPublicIssues(99, 42, 'octo', 'project');
     expect(issues?.map((item) => [item.number, item.body])).toEqual([[1, 'Do it.'], [3, '']]);
@@ -143,16 +144,19 @@ describe('GitHub App client', () => {
       'https://api.example.test/app/installations/99/access_tokens',
       'https://api.example.test/repos/octo/project',
       'https://api.example.test/repos/octo/project/issues?state=open&sort=updated&per_page=100',
+      'https://api.example.test/repos/octo/project',
     ]);
     expect(JSON.parse(String(fake.requests[0]?.body))).toEqual({ repository_ids: [42] });
   });
 
-  it('reads one issue, and answers null for a pull request or a missing number', async () => {
-    const one = queued(token, { status: 200, body: repo }, { status: 200, body: rawIssue });
+  it('reads one issue, and answers null for a pull request, a closed issue or a missing number', async () => {
+    const one = queued(token, { status: 200, body: repo }, { status: 200, body: rawIssue }, { status: 200, body: repo });
     expect((await client(one.transport).getPublicIssue(99, 42, 'octo', 'project', 1))?.title).toBe('Plan');
     expect(one.requests[2]?.url).toBe('https://api.example.test/repos/octo/project/issues/1');
-    const pullRequest = queued(token, { status: 200, body: repo }, { status: 200, body: { ...rawIssue, pull_request: {} } });
+    const pullRequest = queued(token, { status: 200, body: repo }, { status: 200, body: { ...rawIssue, pull_request: {} } }, { status: 200, body: repo });
     expect(await client(pullRequest.transport).getPublicIssue(99, 42, 'octo', 'project', 1)).toBeNull();
+    const closed = queued(token, { status: 200, body: repo }, { status: 200, body: { ...rawIssue, state: 'closed' } }, { status: 200, body: repo });
+    expect(await client(closed.transport).getPublicIssue(99, 42, 'octo', 'project', 1)).toBeNull();
     const missing = queued(token, { status: 200, body: repo }, { status: 404, body: { message: 'Not Found' } });
     expect(await client(missing.transport).getPublicIssue(99, 42, 'octo', 'project', 1)).toBeNull();
   });
@@ -160,10 +164,19 @@ describe('GitHub App client', () => {
   it.each([
     ['became private', { ...repo, private: true }],
     ['now belongs to another repository', { ...repo, id: 43 }],
+    // GitHub redirects the old name of a renamed repository, so the id alone still matches.
+    ['was renamed', { ...repo, name: 'renamed', full_name: 'octo/renamed' }],
   ])('reads no issues when the name %s', async (_label, found) => {
     const fake = queued(token, { status: 200, body: found });
     expect(await client(fake.transport).listPublicIssues(99, 42, 'octo', 'project')).toBeNull();
     expect(fake.requests).toHaveLength(2);
+  });
+
+  it('hands nothing on when the repository is made private while it is being read', async () => {
+    const list = queued(token, { status: 200, body: repo }, { status: 200, body: [rawIssue] }, { status: 200, body: { ...repo, private: true } });
+    expect(await client(list.transport).listPublicIssues(99, 42, 'octo', 'project')).toBeNull();
+    const one = queued(token, { status: 200, body: repo }, { status: 200, body: rawIssue }, { status: 200, body: { ...repo, private: true } });
+    expect(await client(one.transport).getPublicIssue(99, 42, 'octo', 'project', 1)).toBeNull();
   });
 
   it('paginates combined commit statuses with coherent root metadata', async () => {
