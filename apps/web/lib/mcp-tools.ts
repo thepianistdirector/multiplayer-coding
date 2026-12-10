@@ -1,4 +1,4 @@
-import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, GAUNTLET_SIZE_CLASSES, isDomainError, normalizeGauntletSettings, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
+import { DomainError, GAUNTLET_MAX_OVERRIDE, GAUNTLET_REASON_MAX, GAUNTLET_SIZE_CLASSES, isDomainError, normalizeGauntletSettings, PROJECT_SLUG_MAX, TASK_STATUSES, type GauntletSettings, type TaskRevisionFields } from '@multiplayer/domain';
 import type { AppContract, InboxQuery, ProjectMedia, ProjectMediaSelection } from '@multiplayer/server';
 import { parseUpdateProjectCampaignContentInput, parseUpdateProjectCategoryInput, parseUpdateProjectIdentityInput, parseUpdateProjectRoadmapInput, PROJECT_CAMPAIGN_CONTENT_LIMITS, PROJECT_CATEGORY_MAX, PROJECT_NAME_MAX, PROJECT_TAGLINE_MAX } from '@multiplayer/server';
 
@@ -458,7 +458,7 @@ const tools: RegisteredTool[] = [
       inputSchema: objectSchema(
         {
           name: stringSchema('Project name.', 200),
-          projectSlug: stringSchema('Address of the new project: lowercase letters and numbers joined by single dashes, at most 48 characters.', 200),
+          projectSlug: stringSchema(`Address of the new project: lowercase letters and numbers joined by single dashes, at most ${PROJECT_SLUG_MAX} characters.`, PROJECT_SLUG_MAX),
           tagline: stringSchema('Short project promise.', 500),
           descriptionMarkdown: stringSchema('Project description in Markdown.', 100_000),
           visibility: { type: 'string', enum: ['PUBLIC', 'UNLISTED', 'PRIVATE'] },
@@ -484,7 +484,7 @@ const tools: RegisteredTool[] = [
       const created = await app.createProjectWithRepository(actorId, {
         project: {
           name: text(input.name, 'name', 200),
-          slug: text(input.projectSlug, 'projectSlug', 200),
+          slug: text(input.projectSlug, 'projectSlug', PROJECT_SLUG_MAX),
           tagline: text(input.tagline, 'tagline', 500),
           descriptionMarkdown: text(input.descriptionMarkdown, 'descriptionMarkdown', 100_000),
           visibility: enumValue(input.visibility, 'visibility', ['PUBLIC', 'UNLISTED', 'PRIVATE'] as const),
