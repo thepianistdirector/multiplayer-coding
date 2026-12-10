@@ -48,6 +48,7 @@ export default async function ProfilePage({ params, searchParams }: {
   const viewer = user ? { displayName: user.displayName, username: user.username } : null;
   const own = user?.username === profile.username;
   const bio = writtenBio(profile);
+  const summary = recordSummary(records);
 
   return (
     <SiteFrame viewer={viewer}>
@@ -60,9 +61,7 @@ export default async function ProfilePage({ params, searchParams }: {
               sub={
                 <>
                   <span className="font-mono">@{profile.username}</span>
-                  {records.length > 0 ? (
-                    <span className="mt-2 block font-semibold text-[var(--text-primary)]">{recordSummary(records)}</span>
-                  ) : null}
+                  {summary ? <span className="mt-2 block font-semibold text-[var(--text-primary)]">{summary}</span> : null}
                   {bio ? (
                     <span className="mt-3 block whitespace-pre-wrap text-[var(--text-secondary)]">{profile.bio}</span>
                   ) : null}
