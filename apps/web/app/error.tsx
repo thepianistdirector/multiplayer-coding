@@ -34,7 +34,7 @@ export default function PageError() {
                 How it works
               </Link>
               <Link href="/docs" className="td-btn">
-                Guide
+                Docs
               </Link>
             </p>
           </div>

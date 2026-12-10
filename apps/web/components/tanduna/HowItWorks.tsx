@@ -302,7 +302,7 @@ export function HowItWorks({ viewer }: { viewer: Viewer }) {
                   Explore campaigns
                 </Link>
                 <Link href="/docs" className="td-btn td-btn-ghost td-btn-lg">
-                  Full guide
+                  Read the docs
                   <Icon name="arrow-right" size={14} />
                 </Link>
               </div>

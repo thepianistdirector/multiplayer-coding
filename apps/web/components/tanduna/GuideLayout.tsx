@@ -17,7 +17,7 @@ export function GuideFrame({ viewer, children }: { viewer: Viewer; children: Rea
   return (
     <SiteFrame viewer={viewer}>
       <div className={styles.page}>
-        <nav aria-label="Guide sections" className={styles.nav}>
+        <nav aria-label="Docs sections" className={styles.nav}>
           <p className={styles.navCaption}>Docs</p>
           <GuideNavigationList className={styles.navList ?? ''}>
             <li>

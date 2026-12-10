@@ -124,7 +124,7 @@ function OfflineProjects() {
             How it works
           </Link>
           <Link href="/docs" className={`${styles.btn} ${styles.btnOutline}`}>
-            Read the guide
+            Read the docs
           </Link>
         </div>
       </div>

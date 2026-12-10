@@ -92,7 +92,7 @@ export function AuthOnboarding({
           Go to your home
         </Link>
         <Link href="/docs" className="td-btn td-btn-ghost td-btn-lg">
-          Read the full guide
+          Read the docs
         </Link>
       </div>
     </main>

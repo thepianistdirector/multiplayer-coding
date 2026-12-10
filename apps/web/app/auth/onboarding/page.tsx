@@ -31,7 +31,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
             Sign in
           </Link>
           <Link href="/docs" className="td-btn td-btn-lg">
-            Read the guide
+            Read the docs
           </Link>
         </div>
       </AuthShell>
