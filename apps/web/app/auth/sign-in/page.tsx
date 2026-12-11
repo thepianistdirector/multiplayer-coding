@@ -88,7 +88,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       {params.notice === 'signed-out' ? (
         <p role="status" className="td-notice mb-5">You’re signed out.</p>
       ) : null}
-      {next ? <div className="td-notice mb-5"><p>Continue where you left off. <Link href={next}>Back</Link></p><Link href="/auth/sign-in" className="td-link">Continue without returning</Link></div> : null}
+      {next ? <div className="td-notice mb-5"><p>Continue where you left off. <Link href={next} className="td-link">Back</Link></p><Link href="/auth/sign-in" className="td-link">Continue without returning</Link></div> : null}
       <AuthSignInForm nextPath={next} demoAccounts={localReviewAccounts()} />
     </AuthShell>
   );
