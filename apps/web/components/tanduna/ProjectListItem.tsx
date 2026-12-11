@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Icon } from './Icon';
 import { Tag } from './Tag';
 import { isPublicProject, kindLabel, visibilityLabel } from './labels';
+import { categoryLabel } from '../../lib/quest-board';
 
 export type ProjectListEntry = {
   slug: string;
@@ -37,7 +38,7 @@ export function ProjectListItem({
         {project.tagline ? <p className="td-row-sub">{project.tagline}</p> : null}
       </div>
       <div className="td-row-meta">
-        {showCategory && project.category ? <span>{project.category}</span> : null}
+        {showCategory && project.category ? <span>{categoryLabel(project.category)}</span> : null}
         <Tag dot={false}>{kindLabel(project.kind)}</Tag>
         <Tag tone={isPublicProject(project) ? 'success' : 'muted'}>{visibilityLabel(project.visibility)}</Tag>
       </div>

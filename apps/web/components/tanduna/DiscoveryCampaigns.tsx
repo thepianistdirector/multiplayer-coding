@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { Project, ProjectActivity } from '@multiplayer/server';
 import { initials } from './Avatar';
 import { DiscoveryProjectCover } from './DiscoveryProjectCover';
+import { categoryLabel } from '../../lib/quest-board';
 import { Empty } from './Empty';
 import { GeneratedCover, generatedCover } from './GeneratedCover';
 import { Icon } from './Icon';
@@ -95,10 +96,10 @@ function declaredLicense(licenseSpdx: string | null): string {
   return licenseSpdx ?? 'License not declared';
 }
 
-/** The actual kind first, then the saved free-text category when there is one: "Open source · games". */
+/** The actual kind first, then the saved free-text category when there is one: "Open source · Games". */
 function kindAndCategory(project: Pick<Project, 'kind' | 'category'>): string {
   const kind = kindLabel(project.kind);
-  return project.category ? `${kind} · ${project.category}` : kind;
+  return project.category ? `${kind} · ${categoryLabel(project.category)}` : kind;
 }
 
 /**
@@ -331,7 +332,7 @@ export function DiscoveryCampaigns({
                   href={exploreHref({ ...filters, category: item })}
                   aria-current={filters.category === item ? 'page' : undefined}
                 >
-                  {item}
+                  {categoryLabel(item)}
                 </Link>
               ))}
             </nav>
