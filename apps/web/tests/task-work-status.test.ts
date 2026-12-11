@@ -82,4 +82,10 @@ describe('ordinary publication-aware task readiness', () => {
     // The separator is drawn before each fact span, so the chip must sit inside its span, not be one.
     expect(html).toContain('<span><code class="td-row-fence">src/**</code></span>');
   });
+
+  it('ends the facts on a fact when there is no path chip, so no separator dangles', () => {
+    const html = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [task('READY')] }));
+    // CSS draws a separator after every fact that is not the last child, and a trailing <wbr> counts as one.
+    expect(html).toContain('Manual check</span></p>');
+  });
 });
