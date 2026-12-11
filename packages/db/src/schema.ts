@@ -644,15 +644,6 @@ export const auditLog = pgTable('audit_log', {
   createdAt: epochMs('created_at').notNull(),
 });
 
-export const emails = pgTable('emails', {
-  id: text('id').primaryKey(),
-  toAddress: text('to_address').notNull(),
-  subject: text('subject').notNull(),
-  body: text('body').notNull(),
-  createdAt: epochMs('created_at').notNull(),
-  sentAt: epochMs('sent_at'),
-});
-
 export const outbox = pgTable('outbox', {
   id: text('id').primaryKey(),
   type: text('type').notNull(),
@@ -662,57 +653,6 @@ export const outbox = pgTable('outbox', {
   attempts: integer('attempts').notNull().default(0),
   lastError: text('last_error'),
 });
-
-export const oauthIdentities = pgTable(
-  'oauth_identities',
-  {
-    id: text('id').primaryKey(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    provider: text('provider').notNull(),
-    providerUserId: text('provider_user_id').notNull(),
-    login: text('login').notNull(),
-    createdAt: epochMs('created_at').notNull(),
-  },
-  (table) => [
-    uniqueIndex('oauth_identities_provider_user_idx').on(table.provider, table.providerUserId),
-  ],
-);
-
-export const oauthStates = pgTable(
-  'oauth_states',
-  {
-    id: text('id').primaryKey(),
-    stateHash: text('state_hash').notNull(),
-    provider: text('provider').notNull(),
-    purpose: text('purpose').notNull(),
-    sessionId: text('session_id').references(() => sessions.id, { onDelete: 'set null' }),
-    redirectTo: text('redirect_to').notNull(),
-    codeVerifier: text('code_verifier').notNull(),
-    createdAt: epochMs('created_at').notNull(),
-    expiresAt: epochMs('expires_at').notNull(),
-    consumedAt: epochMs('consumed_at'),
-  },
-  (table) => [uniqueIndex('oauth_states_state_hash_idx').on(table.stateHash)],
-);
-
-export const magicLinkTokens = pgTable(
-  'magic_link_tokens',
-  {
-    id: text('id').primaryKey(),
-    email: text('email').notNull(),
-    userId: text('user_id').references(() => users.id, { onDelete: 'set null' }),
-    purpose: text('purpose').notNull(),
-    sessionId: text('session_id').references(() => sessions.id, { onDelete: 'set null' }),
-    redirectTo: text('redirect_to').notNull(),
-    tokenHash: text('token_hash').notNull(),
-    createdAt: epochMs('created_at').notNull(),
-    expiresAt: epochMs('expires_at').notNull(),
-    consumedAt: epochMs('consumed_at'),
-  },
-  (table) => [uniqueIndex('magic_link_tokens_token_hash_idx').on(table.tokenHash)],
-);
 
 export const refreshTokens = pgTable(
   'refresh_tokens',
@@ -922,11 +862,7 @@ export const schema = {
   jamTeams,
   webhookDeliveries,
   auditLog,
-  emails,
   outbox,
-  oauthIdentities,
-  oauthStates,
-  magicLinkTokens,
   refreshTokens,
   joinRequests,
 };
@@ -972,11 +908,7 @@ export const TENANT_TABLES = [
   'jam_teams',
   'webhook_deliveries',
   'audit_log',
-  'emails',
   'outbox',
-  'oauth_identities',
-  'oauth_states',
-  'magic_link_tokens',
   'refresh_tokens',
   'join_requests',
 ] as const;

@@ -1,40 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { readFile } from 'node:fs/promises';
 import { hashToken } from '../../src/auth/tokens.js';
 import { withActor, withService } from '../../src/pg/client.js';
 import { clerkIdentity } from '../helpers/clerk.js';
 import { insertUser, openPgHarness, PG_ENABLED, resetHarness, type PgHarness } from './harness.js';
-
-describe('recoverable oauth migration source', () => {
-  it('pins service-only staged completion and removes consume-before-exchange', async () => {
-    const migration = await readFile(
-      new URL('../../../db/migrations/0028_wave2_recoverable_oauth_completion.sql', import.meta.url),
-      'utf8',
-    );
-    expect(migration).toContain('DROP FUNCTION IF EXISTS public.consume_oauth_state(text,bigint)');
-    expect(migration).not.toMatch(/CREATE(?: OR REPLACE)? FUNCTION public\.consume_oauth_state\(/);
-    for (const signature of [
-      'claim_oauth_state(text,text)',
-      'release_oauth_state_claim(text,text)',
-      'stage_oauth_identity(text,text,text,text,text,text)',
-      'consume_staged_oauth_state(text)',
-    ]) {
-      expect(migration).toContain(`GRANT EXECUTE ON FUNCTION public.${signature} TO app_service`);
-      expect(migration).toContain(`REVOKE ALL ON FUNCTION public.${signature} FROM PUBLIC,app_user`);
-    }
-    expect(migration).toContain('code_verifier=NULL');
-    expect(migration).not.toMatch(/access_token|refresh_token|session_token/i);
-
-    const weakened = migration.replace(
-      "IF session_user <> 'app_service' THEN",
-      "IF false THEN",
-    );
-    expect(weakened).not.toBe(migration);
-    expect(weakened).not.toContain(
-      "IF session_user <> 'app_service' THEN\n    RAISE EXCEPTION 'oauth state claim requires app_service'",
-    );
-  });
-});
 
 describe.skipIf(!PG_ENABLED)('auth pg', () => {
   let harness: PgHarness;
@@ -185,30 +153,15 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
     expect(nullDecided.rows[0]?.count).toBe('0');
   });
 
-  it('retires the provider identity when an account transfers', async () => {
+  it('releases the username claim but parks the handle when an account transfers', async () => {
     await seedAuthUsers();
-    const at = Date.now();
-    await harness.owner.query(
-      `INSERT INTO oauth_identities (id, user_id, provider, provider_user_id, login, created_at)
-       VALUES ('oid_prev', 'usr_owner', 'github', 'gh-prev', 'prev', $1)`,
-      [at],
-    );
-    // A provider identity is a credential, and the transfer is the one place that
-    // retires credentials — it took the password and the sessions and left this. The
-    // consequence is that the party who was just removed signs straight back in, since
-    // identity resolution runs before any address check.
     const transferred = await withService(harness.app.servicePool, null, (tx) =>
       tx.query<{ claim_unverified_account: boolean }>(
         'SELECT claim_unverified_account($1, $2, $3) AS claim_unverified_account',
-        ['usr_owner', at, 'dead-hash'],
+        ['usr_owner', Date.now(), 'dead-hash'],
       ),
     );
     expect(transferred.rows[0]?.claim_unverified_account).toBe(true);
-    const remaining = await harness.owner.query<{ count: string }>(
-      "SELECT count(*)::text AS count FROM oauth_identities WHERE user_id = 'usr_owner'",
-    );
-    expect(remaining.rows[0]?.count).toBe('0');
-    // And the handle stays parked on the account while the claim is released.
     const row = await harness.owner.query<{ username: string; username_claimed_at: string | null }>(
       "SELECT username, username_claimed_at FROM users WHERE id = 'usr_owner'",
     );
@@ -669,448 +622,33 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
     }
   }, 20_000);
 
-  it('hides oauth_states and magic_link_tokens from every app_user actor', async () => {
-    await seedAuthUsers();
-    const at = Date.now();
-    await harness.owner.query(
-      `INSERT INTO oauth_states (
-         id, state_hash, provider, purpose, session_id, redirect_to,
-         code_verifier, created_at, expires_at, consumed_at
-       ) VALUES ('ost_secret', 'hash_state', 'github', 'sign_in', NULL, '/me',
-         'verifier', $1, $2, NULL)`,
-      [at, at + 600_000],
+  it('has none of the tables or functions of the former sign-in', async () => {
+    const tables = await harness.owner.query<{ name: string }>(
+      `SELECT relname AS name FROM pg_class
+        WHERE relnamespace = 'public'::regnamespace
+          AND relname IN ('emails', 'magic_link_tokens', 'oauth_identities', 'oauth_states')
+        ORDER BY 1`,
     );
-    await harness.owner.query(
-      `INSERT INTO magic_link_tokens (
-         id, email, user_id, purpose, session_id, redirect_to,
-         token_hash, created_at, expires_at, consumed_at
-       ) VALUES ('mlt_secret', 'owner@local.test', 'usr_owner', 'sign_in', NULL, '/me',
-         'hash_mlt', $1, $2, NULL)`,
-      [at, at + 900_000],
+    expect(tables.rows).toEqual([]);
+    const functions = await harness.owner.query<{ name: string }>(
+      `SELECT proname AS name FROM pg_proc
+        WHERE pronamespace = 'public'::regnamespace
+          AND proname IN (
+            'claim_oauth_state', 'consume_magic_link_token', 'consume_staged_oauth_state',
+            'insert_magic_link_token', 'insert_oauth_state', 'lookup_oauth_identity',
+            'lookup_oauth_identity_service', 'mark_email_sent', 'oauth_link_identity',
+            'release_oauth_state_claim', 'stage_oauth_identity')
+        ORDER BY 1`,
     );
-
-    // The grant itself is the property. FORCE RLS with no policy returns an empty
-    // set whether or not app_user holds SELECT, so asserting "no rows" passes for
-    // the wrong reason and stays green if a later migration hands the privilege
-    // back — which is the single accident 0017 exists to prevent. Assert the
-    // catalog, then assert the read as well.
-    for (const table of ['oauth_states', 'magic_link_tokens']) {
-      const granted = await harness.owner.query<{ ok: boolean }>(
-        "SELECT has_table_privilege('app_user', $1, 'SELECT') AS ok",
-        [table],
-      );
-      expect(granted.rows[0]?.ok, `app_user must not hold SELECT on ${table}`).toBe(false);
-    }
-    const readAs = async (actor: string | null, table: string): Promise<string[]> => {
-      try {
-        const result = await withActor(harness.app.pool, actor, (tx) =>
-          tx.query<{ id: string }>(`SELECT id FROM ${table} ORDER BY id`),
-        );
-        return result.rows.map((row) => row.id).sort();
-      } catch (error) {
-        expect(String(error)).toMatch(/permission denied|row-level security/);
-        return [];
-      }
-    };
-    for (const actor of [null, 'usr_out', 'usr_owner']) {
-      expect(await readAs(actor, 'oauth_states')).toEqual([]);
-      expect(await readAs(actor, 'magic_link_tokens')).toEqual([]);
-    }
-  });
-
-  it('shows oauth_identities only to the owning user', async () => {
-    await seedAuthUsers();
-    const at = Date.now();
-    await harness.owner.query(
-      `INSERT INTO oauth_identities (id, user_id, provider, provider_user_id, login, created_at)
-       VALUES
-         ('oid_owner', 'usr_owner', 'github', 'gh-1', 'owneruser', $1),
-         ('oid_out', 'usr_out', 'github', 'gh-2', 'outsider', $1)`,
-      [at],
+    expect(functions.rows).toEqual([]);
+    // PL/pgSQL only notices a missing table when the function runs.
+    const dangling = await harness.owner.query<{ name: string }>(
+      `SELECT proname AS name FROM pg_proc
+        WHERE pronamespace = 'public'::regnamespace
+          AND prosrc ~ '\\m(emails|magic_link_tokens|oauth_identities|oauth_states)\\M'
+        ORDER BY 1`,
     );
-
-    const ownerSees = await withActor(harness.app.pool, 'usr_owner', (tx) =>
-      tx.query<{ id: string }>('SELECT id FROM oauth_identities ORDER BY id'),
-    );
-    expect(ownerSees.rows.map((row) => row.id).sort()).toEqual(['oid_owner']);
-
-    const outsiderSees = await withActor(harness.app.pool, 'usr_out', (tx) =>
-      tx.query<{ id: string }>('SELECT id FROM oauth_identities ORDER BY id'),
-    );
-    expect(outsiderSees.rows.map((row) => row.id).sort()).toEqual(['oid_out']);
-
-    const anonSees = await withActor(harness.app.pool, null, (tx) =>
-      tx.query<{ id: string }>('SELECT id FROM oauth_identities ORDER BY id'),
-    );
-    expect(anonSees.rows.map((row) => row.id).sort()).toEqual([]);
-  });
-
-  it('denies app_user INSERT into oauth_identities', async () => {
-    await seedAuthUsers();
-    // The privilege is the property. FORCE RLS with no INSERT policy refuses the
-    // write whether or not app_user holds INSERT, so asserting only the refusal
-    // passes for the wrong reason and would stay green if a migration handed the
-    // grant back — on the table where INSERT is account takeover: bind a provider
-    // identity to a victim, then sign in identity-first.
-    const granted = await harness.owner.query<{ ok: boolean }>(
-      "SELECT has_table_privilege('app_user', 'oauth_identities', 'INSERT') AS ok",
-    );
-    expect(granted.rows[0]?.ok).toBe(false);
-    await expect(
-      withActor(harness.app.pool, 'usr_owner', (tx) =>
-        tx.query(
-          `INSERT INTO oauth_identities (id, user_id, provider, provider_user_id, login, created_at)
-           VALUES ('oid_hack', 'usr_owner', 'github', 'gh-hack', 'owneruser', $1)`,
-          [Date.now()],
-        ),
-      ),
-    ).rejects.toThrow(/permission denied|42501|row-level security/i);
-  });
-
-  it('returns zero rows when claiming expired or already-consumed auth flows', async () => {
-    const at = Date.now();
-    await harness.owner.query(
-      `INSERT INTO oauth_states (
-         id, state_hash, provider, purpose, session_id, redirect_to,
-         code_verifier, created_at, expires_at, consumed_at
-       ) VALUES
-         ('ost_expired', $1, 'github', 'sign_in', NULL, '/me', 'v', $2, $3, NULL),
-         ('ost_used', $4, 'github', 'sign_in', NULL, '/me', 'v', $2, $5, $2)`,
-      [hashToken('oas_expired'), at - 1, at - 1, hashToken('oas_used'), at + 600_000],
-    );
-    await harness.owner.query(
-      `INSERT INTO magic_link_tokens (
-         id, email, user_id, purpose, session_id, redirect_to,
-         token_hash, created_at, expires_at, consumed_at
-       ) VALUES
-         ('mlt_expired', 'a@local.test', NULL, 'sign_in', NULL, '/me', $1, $2, $3, NULL),
-         ('mlt_used', 'a@local.test', NULL, 'sign_in', NULL, '/me', $4, $2, $5, $2)`,
-      [hashToken('mlt_expired'), at - 1, at - 1, hashToken('mlt_used'), at + 900_000],
-    );
-
-    const expiredState = await withService(harness.app.servicePool, null, (tx) =>
-      tx.query('SELECT id FROM claim_oauth_state($1, $2)', [
-        hashToken('oas_expired'),
-        hashToken('claim_expired'),
-      ]),
-    );
-    expect(expiredState.rows).toHaveLength(0);
-    const usedState = await withService(harness.app.servicePool, null, (tx) =>
-      tx.query('SELECT id FROM claim_oauth_state($1, $2)', [
-        hashToken('oas_used'),
-        hashToken('claim_used'),
-      ]),
-    );
-    expect(usedState.rows).toHaveLength(0);
-
-    const expiredLink = await withActor(harness.app.servicePool, null, (tx) =>
-      tx.query('SELECT id FROM consume_magic_link_token($1, $2)', [hashToken('mlt_expired'), at]),
-    );
-    expect(expiredLink.rows).toHaveLength(0);
-    const usedLink = await withActor(harness.app.servicePool, null, (tx) =>
-      tx.query('SELECT id FROM consume_magic_link_token($1, $2)', [hashToken('mlt_used'), at]),
-    );
-    expect(usedLink.rows).toHaveLength(0);
-  });
-
-  it('claims, stages, and consumes an OAuth state once', async () => {
-    const at = Date.now();
-    const stateHash = hashToken('oas_once');
-    await harness.owner.query(
-      `INSERT INTO oauth_states (
-         id, state_hash, provider, purpose, session_id, redirect_to,
-         code_verifier, created_at, expires_at, consumed_at
-       ) VALUES ('ost_once', $1, 'github', 'sign_in', NULL, '/ok', 'v', $2, $3, NULL)`,
-      [stateHash, at, at + 600_000],
-    );
-    const rawClaim = 'claim_once';
-    const claimed = await withService(harness.app.servicePool, null, (tx) =>
-      tx.query<{ id: string; redirect_to: string }>(
-        'SELECT id, redirect_to FROM claim_oauth_state($1, $2)',
-        [stateHash, rawClaim],
-      ),
-    );
-    expect(claimed.rows.map((row) => row.id)).toEqual(['ost_once']);
-    await withService(harness.app.servicePool, null, (tx) =>
-      tx.query('SELECT stage_oauth_identity($1, $2, $3, $4, $5, $6)', [
-        stateHash,
-        rawClaim,
-        'gh-once',
-        'once',
-        'once@example.com',
-        'Once',
-      ]),
-    );
-    const first = await withService(harness.app.servicePool, null, (tx) =>
-      tx.query<{ id: string; redirect_to: string }>(
-        'SELECT id, redirect_to FROM consume_staged_oauth_state($1)',
-        [stateHash],
-      ),
-    );
-    expect(first.rows.map((row) => row.id).sort()).toEqual(['ost_once']);
-    expect(first.rows[0]?.redirect_to).toBe('/ok');
-    const second = await withService(harness.app.servicePool, null, (tx) =>
-      tx.query('SELECT id FROM consume_staged_oauth_state($1)', [stateHash]),
-    );
-    expect(second.rows).toHaveLength(0);
-  });
-
-  it('reserves oauth_link_identity for app_service even with a consumed state', async () => {
-    await seedAuthUsers();
-    const at = Date.now();
-    const stateHash = hashToken('oas_service_only');
-    await withService(harness.app.servicePool, null, async (tx) => {
-      await tx.query('SELECT insert_oauth_state($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
-        'ost_service_only',
-        stateHash,
-        'github',
-        'sign_in',
-        null,
-        '/me',
-        'verifier',
-        at,
-        at + 600_000,
-      ]);
-    });
-    await harness.owner.query('UPDATE oauth_states SET consumed_at=$1 WHERE state_hash=$2', [
-      at,
-      stateHash,
-    ]);
-
-    await expect(
-      withActor(harness.app.pool, 'usr_owner', (tx) =>
-        tx.query('SELECT oauth_link_identity($1, $2, $3, $4, $5, $6, $7, $8)', [
-          'usr_owner',
-          'github',
-          'gh-forged',
-          'owneruser',
-          'oid_forged',
-          at,
-          stateHash,
-          at,
-        ]),
-      ),
-    ).rejects.toThrow(/app_service|42501|permission denied/i);
-
-    await withService(harness.app.servicePool, 'usr_owner', (tx) =>
-      tx.query('SELECT oauth_link_identity($1, $2, $3, $4, $5, $6, $7, $8)', [
-        'usr_owner',
-        'github',
-        'gh-service',
-        'owneruser',
-        'oid_service',
-        at,
-        stateHash,
-        at,
-      ]),
-    );
-    const linked = await harness.owner.query<{ user_id: string; provider_user_id: string }>(
-      'SELECT user_id, provider_user_id FROM oauth_identities ORDER BY id',
-    );
-    expect(linked.rows).toEqual([{ user_id: 'usr_owner', provider_user_id: 'gh-service' }]);
-  });
-
-  it('keeps the in-function role guard load-bearing even if EXECUTE is re-granted', async () => {
-    await seedAuthUsers();
-    const at = Date.now();
-    const stateHash = hashToken('oas_guard');
-    await withService(harness.app.servicePool, null, async (tx) => {
-      await tx.query('SELECT insert_oauth_state($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
-        'ost_guard',
-        stateHash,
-        'github',
-        'sign_in',
-        null,
-        '/me',
-        'verifier',
-        at,
-        at + 600_000,
-      ]);
-    });
-    await harness.owner.query('UPDATE oauth_states SET consumed_at=$1 WHERE state_hash=$2', [
-      at,
-      stateHash,
-    ]);
-
-    // The grant and the guard are two independent layers. Testing only the
-    // denial cannot tell them apart, so a future careless GRANT would silently
-    // reopen the hole. Restore the grant and assert the guard still refuses.
-    await harness.owner.query(
-      'GRANT EXECUTE ON FUNCTION oauth_link_identity(text, text, text, text, text, bigint, text, bigint) TO app_user',
-    );
-    try {
-      await expect(
-        withActor(harness.app.pool, 'usr_owner', (tx) =>
-          tx.query('SELECT oauth_link_identity($1, $2, $3, $4, $5, $6, $7, $8)', [
-            'usr_owner',
-            'github',
-            'gh-guarded',
-            'owneruser',
-            'oid_guarded',
-            at,
-            stateHash,
-            at,
-          ]),
-        ),
-      ).rejects.toThrow(/requires app_service/i);
-    } finally {
-      await harness.owner.query(
-        'REVOKE EXECUTE ON FUNCTION oauth_link_identity(text, text, text, text, text, bigint, text, bigint) FROM app_user',
-      );
-    }
-    const rows = await harness.owner.query('SELECT id FROM oauth_identities');
-    expect(rows.rows).toHaveLength(0);
-  });
-
-  it('reserves the service identity lookup for app_service', async () => {
-    const lookupGrant = await harness.owner.query<{ app_user: boolean; app_service: boolean }>(
-      `SELECT
-         has_function_privilege('app_user', 'lookup_oauth_identity_service(text,text)', 'EXECUTE') AS app_user,
-         has_function_privilege('app_service', 'lookup_oauth_identity_service(text,text)', 'EXECUTE') AS app_service`,
-    );
-    expect(lookupGrant.rows[0]).toEqual({ app_user: false, app_service: true });
-  });
-
-  it('denies app_user the minting and mailbox surfaces outright', async () => {
-    await seedAuthUsers();
-    const at = Date.now();
-    const functionAcl = await harness.owner.query<{
-      insert_state_user: boolean;
-      claim_state_user: boolean;
-      consume_staged_user: boolean;
-      release_claim_user: boolean;
-      stage_identity_user: boolean;
-      mark_sent_user: boolean;
-      insert_state_service: boolean;
-      claim_state_service: boolean;
-      consume_staged_service: boolean;
-      release_claim_service: boolean;
-      stage_identity_service: boolean;
-      mark_sent_service: boolean;
-    }>(`SELECT
-      has_function_privilege('app_user',
-        'insert_oauth_state(text,text,text,text,text,text,text,bigint,bigint)', 'EXECUTE')
-        AS insert_state_user,
-      has_function_privilege('app_user', 'claim_oauth_state(text,text)', 'EXECUTE')
-        AS claim_state_user,
-      has_function_privilege('app_user', 'consume_staged_oauth_state(text)', 'EXECUTE')
-        AS consume_staged_user,
-      has_function_privilege('app_user', 'release_oauth_state_claim(text,text)', 'EXECUTE')
-        AS release_claim_user,
-      has_function_privilege('app_user',
-        'stage_oauth_identity(text,text,text,text,text,text)', 'EXECUTE')
-        AS stage_identity_user,
-      has_function_privilege('app_user', 'mark_email_sent(text)', 'EXECUTE') AS mark_sent_user,
-      has_function_privilege('app_service',
-        'insert_oauth_state(text,text,text,text,text,text,text,bigint,bigint)', 'EXECUTE')
-        AS insert_state_service,
-      has_function_privilege('app_service', 'claim_oauth_state(text,text)', 'EXECUTE')
-        AS claim_state_service,
-      has_function_privilege('app_service', 'consume_staged_oauth_state(text)', 'EXECUTE')
-        AS consume_staged_service,
-      has_function_privilege('app_service', 'release_oauth_state_claim(text,text)', 'EXECUTE')
-        AS release_claim_service,
-      has_function_privilege('app_service',
-        'stage_oauth_identity(text,text,text,text,text,text)', 'EXECUTE')
-        AS stage_identity_service,
-      has_function_privilege('app_service', 'mark_email_sent(text)', 'EXECUTE')
-        AS mark_sent_service`);
-    expect(functionAcl.rows[0]).toEqual({
-      insert_state_user: false,
-      claim_state_user: false,
-      consume_staged_user: false,
-      release_claim_user: false,
-      stage_identity_user: false,
-      mark_sent_user: false,
-      insert_state_service: true,
-      claim_state_service: true,
-      consume_staged_service: true,
-      release_claim_service: true,
-      stage_identity_service: true,
-      mark_sent_service: true,
-    });
-    const signatures = await harness.owner.query<{
-      legacy_consume: string | null;
-      claim_state: string | null;
-      release_claim: string | null;
-      stage_identity: string | null;
-      consume_staged: string | null;
-    }>(`SELECT
-      to_regprocedure('public.consume_oauth_state(text,bigint)')::text AS legacy_consume,
-      to_regprocedure('public.claim_oauth_state(text,text)')::text AS claim_state,
-      to_regprocedure('public.release_oauth_state_claim(text,text)')::text AS release_claim,
-      to_regprocedure('public.stage_oauth_identity(text,text,text,text,text,text)')::text AS stage_identity,
-      to_regprocedure('public.consume_staged_oauth_state(text)')::text AS consume_staged`);
-    expect(signatures.rows[0]).toEqual({
-      legacy_consume: null,
-      claim_state: 'claim_oauth_state(text,text)',
-      release_claim: 'release_oauth_state_claim(text,text)',
-      stage_identity: 'stage_oauth_identity(text,text,text,text,text,text)',
-      consume_staged: 'consume_staged_oauth_state(text)',
-    });
-    // Caller-chosen secrets are login mints: an app_user able to call these
-    // could redeem a token whose plaintext it knows as any address.
-    await expect(
-      withActor(harness.app.pool, 'usr_owner', (tx) =>
-        tx.query('SELECT insert_magic_link_token($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
-          'mlt_forged',
-          'owner@local.test',
-          'usr_owner',
-          'sign_in',
-          null,
-          '/me',
-          hashToken('mlt_attacker_knows'),
-          at,
-          at + 900_000,
-        ]),
-      ),
-    ).rejects.toThrow(/permission denied|42501/i);
-    await expect(
-      withActor(harness.app.pool, 'usr_owner', (tx) =>
-        tx.query('SELECT * FROM consume_staged_oauth_state($1)', [hashToken('oas_forged')]),
-      ),
-    ).rejects.toThrow(/permission denied|42501/i);
-    await expect(
-      withActor(harness.app.pool, 'usr_owner', (tx) =>
-        tx.query("SELECT mark_email_sent('eml_forged')"),
-      ),
-    ).rejects.toThrow(/permission denied|42501/i);
-    await expect(
-      withActor(harness.app.pool, 'usr_owner', (tx) =>
-        tx.query('SELECT insert_oauth_state($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
-          'ost_forged',
-          'forged',
-          'github',
-          'sign_in',
-          null,
-          '/me',
-          'v',
-          at,
-          at + 600_000,
-        ]),
-      ),
-    ).rejects.toThrow(/permission denied|42501/i);
-
-    // Mail the former sign-in sent still holds its raw tokens in the body.
-    await harness.owner.query(
-      `INSERT INTO emails (id, to_address, subject, body, created_at, sent_at)
-       VALUES ('eml_stored', 'owner@local.test', 'Sign in', 'token=raw', $1, NULL)`,
-      [at],
-    );
-    const stored = await harness.owner.query<{ n: string }>(
-      'SELECT count(*)::text AS n FROM emails',
-    );
-    expect(Number(stored.rows[0]?.n)).toBeGreaterThan(0);
-    await expect(
-      withActor(harness.app.pool, null, (tx) => tx.query('SELECT body FROM emails')),
-    ).rejects.toThrow(/permission denied|42501/i);
-    // Stated as the catalog fact as well as the refusal: the refusal above would also
-    // be produced by a missing table, and RLS on a granted table produces zero rows
-    // rather than an error — so only this line distinguishes "revoked" from "empty".
-    const granted = await harness.owner.query<{ granted: boolean }>(
-      "SELECT has_table_privilege('app_user', 'emails', 'SELECT') AS granted",
-    );
-    expect(granted.rows[0]?.granted).toBe(false);
+    expect(dangling.rows).toEqual([]);
   });
 
   it('denies app_user self-stamping the step-up flag its own gate trusts', async () => {
@@ -1247,81 +785,20 @@ describe.skipIf(!PG_ENABLED)('auth pg', () => {
     expect(moved.rows[0]).toEqual({ email: 'owner-moved@local.test', email_verified_at: null });
   });
 
-  it('keeps the minting guards load-bearing even if EXECUTE is re-granted', async () => {
+  it('keeps the proof stamp guard load-bearing even if EXECUTE is re-granted', async () => {
     await seedAuthUsers();
-    const at = Date.now();
-    // Same grant-versus-guard split as oauth_link_identity: a deny test alone
-    // cannot tell which layer is doing the work.
-    const signatures = [
-      'insert_magic_link_token(text, text, text, text, text, text, text, bigint, bigint)',
-      'insert_oauth_state(text, text, text, text, text, text, text, bigint, bigint)',
-      'mark_email_verified(text, bigint)',
-    ];
-    for (const signature of signatures) {
-      await harness.owner.query(`GRANT EXECUTE ON FUNCTION ${signature} TO app_user`);
-    }
-    await harness.owner.query(
-      'GRANT EXECUTE ON FUNCTION claim_oauth_state(text,text), consume_staged_oauth_state(text), mark_email_sent(text) TO app_user',
-    );
+    // A deny test alone cannot tell which layer is doing the work, the grant or the guard.
+    const signature = 'mark_email_verified(text, bigint)';
+    await harness.owner.query(`GRANT EXECUTE ON FUNCTION ${signature} TO app_user`);
     try {
       await expect(
         withActor(harness.app.pool, 'usr_owner', (tx) =>
-          tx.query('SELECT insert_magic_link_token($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
-            'mlt_forged',
-            'owner@local.test',
-            null,
-            'sign_in',
-            null,
-            '/me',
-            hashToken('mlt_known'),
-            at,
-            at + 600_000,
-          ]),
-        ),
-      ).rejects.toThrow(/requires app_service/i);
-      await expect(
-        withActor(harness.app.pool, 'usr_owner', (tx) =>
-          tx.query('SELECT insert_oauth_state($1, $2, $3, $4, $5, $6, $7, $8, $9)', [
-            'ost_forged',
-            hashToken('oas_forged'),
-            'github',
-            'reauth',
-            null,
-            '/me',
-            'verifier',
-            at,
-            at + 600_000,
-          ]),
-        ),
-      ).rejects.toThrow(/requires app_service/i);
-      await expect(
-        withActor(harness.app.pool, 'usr_owner', (tx) =>
-          tx.query('SELECT mark_email_verified($1, $2)', ['usr_owner', at]),
-        ),
-      ).rejects.toThrow(/requires app_service/i);
-      await expect(
-        withActor(harness.app.pool, 'usr_owner', (tx) =>
-          tx.query('SELECT * FROM claim_oauth_state($1, $2)', [
-            hashToken('oas_forged'),
-            'claim_forged',
-          ]),
-        ),
-      ).rejects.toThrow(/requires app_service/i);
-      await expect(
-        withActor(harness.app.pool, 'usr_owner', (tx) =>
-          tx.query("SELECT mark_email_sent('eml_forged')"),
+          tx.query('SELECT mark_email_verified($1, $2)', ['usr_owner', Date.now()]),
         ),
       ).rejects.toThrow(/requires app_service/i);
     } finally {
-      for (const signature of signatures) {
-        await harness.owner.query(`REVOKE EXECUTE ON FUNCTION ${signature} FROM app_user`);
-      }
-      await harness.owner.query(
-        'REVOKE EXECUTE ON FUNCTION claim_oauth_state(text,text), consume_staged_oauth_state(text), mark_email_sent(text) FROM app_user',
-      );
+      await harness.owner.query(`REVOKE EXECUTE ON FUNCTION ${signature} FROM app_user`);
     }
-    const minted = await harness.owner.query('SELECT id FROM magic_link_tokens');
-    expect(minted.rows).toHaveLength(0);
   });
 
   it('keeps the step-up flag unobtainable even if table privileges are restored', async () => {

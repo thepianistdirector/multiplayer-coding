@@ -16,6 +16,6 @@ describe.skipIf(!PG_ENABLED)('migrations', () => {
     await migrate(h.owner);
     expect(
       (await h.owner.query('SELECT count(*)::int AS count FROM _migrations')).rows[0].count,
-    ).toBe(84);
+    ).toBe(85);
   });
 });
