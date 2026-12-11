@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ClaimedQuest, GauntletPullView } from '@multiplayer/server';
 import { DomainError } from '@multiplayer/domain';
-import { latestPull, loadMyQuests, verdictOf } from '../lib/my-quests';
+import { loadMyQuests, questPulls, verdictOf } from '../lib/my-quests';
 
 const state = vi.hoisted(() => ({ actor: null as null | Record<string, unknown>, app: null as unknown }));
 vi.mock('../lib/actor', () => ({ currentActor: async () => state.actor }));
@@ -23,10 +23,11 @@ const quest = (taskId: string, status: string): ClaimedQuest => ({ taskId, title
 
 describe('my quests rows', () => {
   it('shows the newest pull request, with its verdict, even when an older one was re-checked later', () => {
-    expect(latestPull([])).toBeNull();
-    expect(latestPull([pull(3, 900, 'BOUNCED'), pull(4, 200, 'PASSED', 'merged')])).toEqual({
-      number: 4, htmlUrl: 'https://github.com/o/r/pull/4', state: 'merged', verdict: { label: 'Gauntlet passed', tone: 'success' },
-    });
+    expect(questPulls([])).toEqual([]);
+    expect(questPulls([pull(3, 900, 'BOUNCED'), pull(4, 200, 'PASSED', 'merged')])).toEqual([
+      { number: 4, htmlUrl: 'https://github.com/o/r/pull/4', state: 'merged', verdict: { label: 'Gauntlet passed', tone: 'success' } },
+      { number: 3, htmlUrl: 'https://github.com/o/r/pull/3', state: 'open', verdict: { label: 'Bounced', tone: 'danger' } },
+    ]);
     expect(verdictOf(pull(1, 1, 'BOUNCED'))).toEqual({ label: 'Bounced', tone: 'danger' });
     expect(verdictOf(pull(1, 1, null))).toEqual({ label: 'Gauntlet checking', tone: 'muted' });
   });
@@ -42,7 +43,7 @@ describe('my quests rows', () => {
     };
     const rows = await loadMyQuests(app as never, 'usr_a');
     expect(rows.map((row) => row.taskId)).toEqual(['tsk_a', 'tsk_b']);
-    expect(rows.map((row) => row.pull === 'unavailable' ? 'unavailable' : row.pull?.number)).toEqual([7, 'unavailable']);
+    expect(rows.map((row) => row.pulls === 'unavailable' ? 'unavailable' : row.pulls[0]?.number)).toEqual([7, 'unavailable']);
     expect(app.getQuestGauntlet).toHaveBeenCalledWith('demo', 'tsk_a', 'usr_a');
   });
 });
@@ -70,6 +71,22 @@ describe('your quests on the home page', () => {
     expect(html).toContain('No pull request yet');
     expect(html.indexOf('Done or cancelled')).toBeLessThan(html.indexOf('PR #9'));
     expect(html).toContain('Gauntlet passed');
+  });
+
+  it('keeps the newest PR visible and lets the contributor check the verdict of every earlier PR', async () => {
+    state.actor = { id: 'usr_a', displayName: 'Ana', username: 'ana', isJamHost: false };
+    state.app = {
+      inbox: async () => [],
+      listClaimedQuests: async () => [quest('tsk_a', 'IN_REVIEW'), { ...quest('tsk_b', 'CLAIMED'), projectSlug: 'maps' }],
+      getQuestGauntlet: async (slug: string) => ({
+        pulls: slug === 'maps' ? [] : [pull(3, 900, 'BOUNCED', 'closed'), pull(5, 100, 'PASSED'), pull(4, 600, null)],
+      }),
+    };
+    const html = renderToStaticMarkup(await Home());
+    expect(html).toContain('href="/projects/maps/quests/tsk_b"');
+    expect(html).toMatch(/PR #5[\s\S]*?Gauntlet passed[\s\S]*?<details[\s\S]*?<summary[^>]*>2 earlier pull requests<\/summary>/);
+    const earlier = html.split('2 earlier pull requests')[1]?.split('</details>')[0];
+    expect(earlier).toMatch(/pull\/4"[\s\S]*?PR #4[\s\S]*?Gauntlet checking[\s\S]*?pull\/3"[\s\S]*?PR #3 · closed[\s\S]*?Bounced/);
   });
 
   it('asks a signed-out visitor to sign in', async () => {

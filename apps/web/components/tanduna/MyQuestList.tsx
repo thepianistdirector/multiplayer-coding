@@ -1,9 +1,9 @@
 import Link from 'next/link';
 import { StatusTag, Tag } from './Tag';
 import { formatDate } from './labels';
-import type { MyQuestRow } from '../../lib/my-quests';
+import type { MyQuestRow, QuestPullSummary } from '../../lib/my-quests';
 
-/** The quests a person holds or held, each with its newest pull request and verdict. */
+/** Lead with the newest pull, and keep earlier verdicts next to the quest they belong to. */
 export function MyQuestList({ rows }: { rows: MyQuestRow[] }) {
   return (
     <ul className="td-list">
@@ -19,7 +19,7 @@ export function MyQuestList({ rows }: { rows: MyQuestRow[] }) {
           </div>
           <div className="td-row-meta">
             <StatusTag kind="task" status={row.status} />
-            <PullCell pull={row.pull} />
+            <Pulls pulls={row.pulls} />
           </div>
         </li>
       ))}
@@ -27,16 +27,30 @@ export function MyQuestList({ rows }: { rows: MyQuestRow[] }) {
   );
 }
 
-function PullCell({ pull }: { pull: MyQuestRow['pull'] }) {
-  if (pull === 'unavailable') return <span className="text-[12px] text-[var(--text-muted)]">Pull requests could not be read</span>;
-  if (!pull) return <span className="text-[12px] text-[var(--text-muted)]">No pull request yet</span>;
+function Pulls({ pulls }: { pulls: MyQuestRow['pulls'] }) {
+  if (pulls === 'unavailable') return <span>Pull requests could not be read</span>;
+  const [newest, ...earlier] = pulls;
+  if (!newest) return <span>No pull request yet</span>;
+  if (!earlier.length) return <PullCell pull={newest} />;
   return (
-    <>
+    <div className="td-pull-history">
+      <PullCell pull={newest} />
+      <details>
+        <summary>{earlier.length} earlier pull {earlier.length === 1 ? 'request' : 'requests'}</summary>
+        {earlier.map((pull) => <PullCell key={pull.htmlUrl} pull={pull} />)}
+      </details>
+    </div>
+  );
+}
+
+function PullCell({ pull }: { pull: QuestPullSummary }) {
+  return (
+    <span className="td-pull-line">
       <a href={pull.htmlUrl} className="td-link font-mono text-[12px]" target="_blank" rel="noreferrer">
         PR #{pull.number}
         {pull.state === 'open' ? '' : ` · ${pull.state}`}
       </a>
       <Tag tone={pull.verdict.tone}>{pull.verdict.label}</Tag>
-    </>
+    </span>
   );
 }

@@ -1095,6 +1095,34 @@ h3 {
     color: var(--text-muted);
     white-space: nowrap;
   }
+  .td-pull-line {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .td-pull-history {
+    min-width: 0;
+    white-space: normal;
+  }
+  .td-pull-history summary {
+    width: fit-content;
+    min-height: 36px;
+    padding-block: 8px;
+    color: var(--accent-primary);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .td-pull-history details[open] {
+    display: grid;
+    gap: 6px;
+    padding-bottom: 8px;
+  }
+  .td-pull-history details .td-pull-line {
+    display: flex;
+    padding-block: 6px;
+    border-top: 1px solid var(--border-subtle);
+  }
   /* Secondary per-row action: a quiet text link that becomes a button on hover. */
   .td-row-link {
     display: inline-flex;
