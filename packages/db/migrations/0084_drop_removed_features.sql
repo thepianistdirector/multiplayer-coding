@@ -7,7 +7,12 @@ DROP TRIGGER channel_history_member_insert ON public.project_members;
 DROP TRIGGER channel_history_member_immutable ON public.project_members;
 ALTER TABLE public.project_members DROP COLUMN message_join_position;
 
--- A notification could point at a chat message.
+-- A notification could point at a chat message, and was hidden from anyone who had since left the
+-- project. Nothing would hide it without these columns, so those notifications go with the chat.
+-- The owner reads past row-level security only while it is not forced.
+ALTER TABLE public.notifications NO FORCE ROW LEVEL SECURITY;
+DELETE FROM public.notifications WHERE mention_message_id IS NOT NULL OR reply_message_id IS NOT NULL;
+ALTER TABLE public.notifications FORCE ROW LEVEL SECURITY;
 DROP POLICY notifications_live_mention ON public.notifications;
 DROP POLICY notifications_live_reply ON public.notifications;
 DROP TRIGGER guard_mention_notification ON public.notifications;
@@ -155,3 +160,10 @@ DROP FUNCTION public.set_thread_subscription(p_project text, p_root text, p_acti
 DROP FUNCTION public.task_question_citation(p_decision text);
 DROP FUNCTION public.task_question_scope(p_project text, p_task text, p_channel text);
 DROP FUNCTION public.write_project_need_guarded(p_project_id text, p_operation text, p_need_id text, p_request_key text, p_expected integer, p_content jsonb, p_status text);
+
+-- Helpers of chat, needs and quest questions that never named a table.
+DROP FUNCTION public.can_configure_project_needs(text);
+DROP FUNCTION public.message_mention_candidates(text);
+DROP FUNCTION public.normalize_project_need_content(jsonb);
+DROP FUNCTION public.task_question_authority(text, boolean);
+DROP FUNCTION public.thread_url_component(text);
