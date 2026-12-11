@@ -53,7 +53,19 @@ describe('MCP errors name the argument and the tool that fixes it', () => {
           if (!known.has(name) && !retired) dangling.push(`${file}: ${name}`);
         }
     }
-    expect(named.size).toBeGreaterThan(10);
+    // The scan must be finding every hint, or the check below passes on nothing.
+    expect([...named].sort()).toEqual([
+      'tanduna.projects.get',
+      'tanduna.proposals.create',
+      'tanduna.proposals.get',
+      'tanduna.proposals.list',
+      'tanduna.quests.create',
+      'tanduna.quests.get',
+      'tanduna.quests.list',
+      'tanduna.task_plans.get_draft',
+      'tanduna.task_plans.save_draft',
+      'tanduna.task_publications.get',
+    ]);
     expect(dangling).toEqual([]);
   });
 });

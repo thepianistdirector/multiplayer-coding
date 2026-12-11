@@ -39,6 +39,8 @@ describe.skipIf(!PG_ENABLED)('plans saved by features that are gone pg', () => {
     await harness?.close();
   });
 
+  const appPool = () => (harness.app as unknown as { pool: Parameters<typeof withActor>[0] }).pool;
+
   async function quests() {
     const project = await harness.app.createSeedProject('owner', projectInput('saved-plans-pg'));
     await harness.app.joinCommunity('reader', project.id);
@@ -92,10 +94,16 @@ describe.skipIf(!PG_ENABLED)('plans saved by features that are gone pg', () => {
 
   it('keeps fixture and kind-less passes hidden from ordinary readers under row security', async () => {
     const { project, publication } = await submitted();
+    // Asked of the table too: the app's own guard would hide the row even if the policy did not.
+    const rowsForReader = () =>
+      withActor(appPool(), 'reader', async (tx) => (await tx.query('SELECT id FROM task_publications WHERE id = $1', [publication.id])).rows.length);
     for (const evidence of [{ kind: 'fixture' }, {}]) {
       await saveReview(publication.id, 'PASSED', evidence);
       await expect(harness.app.getTaskPublication(project.slug, publication.id, 'reader')).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      expect(await rowsForReader()).toBe(0);
     }
+    await saveReview(publication.id, 'PASSED', selfReview);
+    expect(await rowsForReader()).toBe(1);
   });
 
   it('still shows readers a saved self-review, through the vote to the published plan', async () => {
@@ -146,9 +154,9 @@ describe.skipIf(!PG_ENABLED)('plans saved by features that are gone pg', () => {
         proposal.id,
         JSON.stringify(source),
       ]);
-      await client.query('SET session_replication_role = origin');
     } finally {
-      client.release();
+      // Closed rather than pooled: this connection has triggers off.
+      client.release(true);
     }
     const saved = await harness.app.saveTaskPublicationDraft('owner', project.id, {
       proposalId: proposal.id,
@@ -167,8 +175,7 @@ describe.skipIf(!PG_ENABLED)('plans saved by features that are gone pg', () => {
     const inInbox = async () => (await harness.app.listTaskReviewMessages('owner')).items.map((item) => item.publicationId);
     expect(await inInbox()).toContain(publication.id);
     // The database function that withdrew plans is still there; it is the honest way to make one.
-    const pool = (harness.app as unknown as { pool: Parameters<typeof withActor>[0] }).pool;
-    await withActor(pool, 'owner', (tx) =>
+    await withActor(appPool(), 'owner', (tx) =>
       tx.query('SELECT * FROM withdraw_task_publication_guarded($1, $2, $3)', [project.id, publication.id, 'Replaced by a newer plan']),
     );
     expect(await harness.app.getTaskPublication(project.slug, publication.id, 'owner')).toMatchObject({
