@@ -90,6 +90,32 @@ describe('quest board markup', () => {
     expect(html).toContain('placeholder="Search quests"');
   });
 
+  it('offers a direct route to small, ready quests that keeps the current search and category', () => {
+    const html = render({}, { ...none, q: 'pnpm', category: 'creative-tools', page: 3 });
+    expect(html).toContain('href="/quests?q=pnpm&amp;category=creative-tools&amp;open=1&amp;size=S"');
+    expect(html).toContain('Small, ready quests');
+    expect(html).toContain('aria-describedby="quest-search-hint"');
+    expect(html).toContain('allowed file or proof command');
+    expect(render({}, { ...none, unclaimed: true, size: 'S' })).not.toContain('Small, ready quests');
+  });
+
+  it('shows the matched part of the command or path without requiring the preview to open', () => {
+    const result = entry('editor', 'Editor', 'tools', task({
+      id: 'test', title: 'Export files', allowedPaths: ['src/**', 'docs/readme.md'],
+      requiredCommands: ['pnpm lint', 'pnpm exec ViteST run <example>'],
+    }));
+    function summary(q: string) {
+      return render({ quests: [result] }, { ...none, q }).split('<details').at(-2)?.split('<h2').at(-1);
+    }
+    expect(summary('vitest')).toContain('<mark>ViteST</mark> run &lt;example&gt;');
+    expect(summary('README.md')).toContain('docs/<mark>readme.md</mark>');
+    expect(summary('**')).toContain('src/<mark>**</mark>');
+    expect(summary('.*')).not.toContain('<mark>');
+    expect(summary('Export')).not.toContain('<mark>');
+    expect(summary('editor')).not.toContain('<mark>');
+    expect(summary('')).not.toContain('<mark>');
+  });
+
   it('distinguishes two unclaimed tickets with the same saved READY status', () => {
     const waiting = { ...entries[0]!, task: { ...entries[0]!.task, available: false } };
     const html = render({ quests: [waiting, entries[1]!, entries[2]!] });
@@ -112,7 +138,9 @@ describe('quest board markup', () => {
   });
 
   it('tells an empty filter result from an empty board', () => {
-    expect(render({ quests: [], matching: 0 }, { ...none, q: 'zzz' })).toContain('No quest matches.');
+    const empty = render({ quests: [], matching: 0 }, { ...none, q: 'zzz' });
+    expect(empty).toContain('No quest matches.');
+    expect(empty.match(/>Clear filters</g)).toHaveLength(1);
     expect(render({ quests: [], open: 0, matching: 0, categories: [] })).toContain('No open quests yet.');
   });
 });

@@ -16,7 +16,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
           <div className={`td-wrap ${styles.tools}`}>
             <div>
               <h1 className={styles.title}>Quest board</h1>
-              <p className={styles.lede}>Find a change you can make with your coding agent.</p>
+              <p id="quest-search-hint" className={styles.lede}>Search by project, title, goal, allowed file or proof command.</p>
             </div>
             <form action="/quests" method="get" className={styles.search} role="search">
               <label htmlFor="quest-q" className="sr-only">
@@ -24,7 +24,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
               </label>
               <div className="td-search">
                 <Icon name="search" size={17} />
-                <input id="quest-q" name="q" type="search" defaultValue={filters.q} placeholder="Search quests" className="td-input" />
+                <input key={filters.q} id="quest-q" name="q" type="search" aria-describedby="quest-search-hint" maxLength={120} defaultValue={filters.q} placeholder="Search quests" className="td-input" />
               </div>
               {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
               {filters.unclaimed ? <input type="hidden" name="open" value="1" /> : null}
@@ -99,16 +99,21 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
             ) : null}
             <p id="quest-count" className={styles.count} aria-live="polite">
               {filtered ? `${board.matching.toLocaleString('en-US')} of ${openQuestCount(board.open)}` : openQuestCount(board.open)}
-              {filtered ? (
+              {filtered && board.quests.length > 0 ? (
                 <Link href="/quests" className={styles.clear}>
                   Clear filters
+                </Link>
+              ) : null}
+              {board.quests.length > 0 && !filters.size ? (
+                <Link className={styles.shortcut} href={questFilterHref(filters, { unclaimed: true, size: 'S' })}>
+                  Small, ready quests <Icon name="arrow-right" size={14} />
                 </Link>
               ) : null}
             </p>
             {board.quests.length > 0 ? (
               <ul className={styles.grid} aria-label="Quests">
                 {board.quests.map((entry) => (
-                  <QuestTicket key={entry.task.id} entry={entry} />
+                  <QuestTicket key={entry.task.id} entry={entry} query={filters.q} />
                 ))}
               </ul>
             ) : null}
@@ -160,8 +165,31 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
   );
 }
 
+/** Explain a match in a saved command or path while the preview is still folded. */
+function MatchContext({ entry, query }: { entry: QuestBoardEntry; query: string }) {
+  if (!query) return null;
+  const { project, task } = entry;
+  const match = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu');
+  if ([project.name, task.title, task.goal].some((value) => match.test(value))) return null;
+  for (const [label, items] of [['Proof', task.requiredCommands], ['Allowed file', task.allowedPaths]] as const) {
+    for (const text of items) {
+      const hit = match.exec(text);
+      if (!hit) continue;
+      const before = Array.from(text.slice(0, hit.index));
+      const after = Array.from(text.slice(hit.index + hit[0].length));
+      return (
+        <p className={styles.match}>
+          <span>{label}</span>
+          <code>{before.length > 32 ? '…' : ''}{before.slice(-32).join('')}<mark>{hit[0]}</mark>{after.slice(0, 56).join('')}{after.length > 56 ? '…' : ''}</code>
+        </p>
+      );
+    }
+  }
+  return null;
+}
+
 /** One quest as a ticket. The title is the keyboard route; the brief is a secondary link. */
-export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
+export function QuestTicket({ entry, query = '' }: { entry: QuestBoardEntry; query?: string }) {
   const { project, task, sizeClass, prohibitedPaths } = entry;
   const href = `/projects/${project.slug}/quests/${task.id}`;
   const wave = task.publication?.wave ?? null;
@@ -179,6 +207,7 @@ export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
           <Link href={href}>{task.title}</Link>
         </h2>
         {task.goal && task.goal !== task.title ? <p className={styles.goal}>{task.goal}</p> : null}
+        <MatchContext entry={entry} query={query} />
         <ul className={styles.contract} aria-label="Contract">
           {sizeClass ? <li>Size {sizeClass}</li> : null}
           <li>{plural(task.acceptanceCriteria.length, 'criterion', 'criteria')}</li>

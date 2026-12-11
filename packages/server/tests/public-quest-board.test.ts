@@ -45,6 +45,56 @@ describe('the public quest board read', () => {
     expect((await app.searchPublicQuests({ ...everything, limit: 1 })).total).toBe(4);
   });
 
+  it('searches literal commands and allowed paths before paging and never joins adjacent entries', async () => {
+    const project = await app.getProjectBySlug('alpha', 'owner');
+    const task = await app.createTask('owner', project.id, {
+      ...fields('Keep the parser fast'),
+      requiredCommands: ['pnpm check', 'pnpm exec vitest run report_100%.test.ts'],
+      allowedPaths: ['src/parser/**', 'bench/run[1].ts'],
+      prohibitedPaths: ['internal-only/**'],
+    });
+    await app.publishQuest('owner', task.id);
+    await app.setQuestGauntletSettings('owner', 'alpha', task.id, { sizeClass: 'S', maxChangedLines: null, budgetReason: null });
+
+    const found = await app.searchPublicQuests({ ...everything, q: 'PNPM', available: true, offset: 4, limit: 1 });
+    expect(found.total).toBe(5);
+    expect(found.quests.map((q) => q.task.id)).toEqual([task.id]);
+    for (const q of ['VITEST', 'report_100%', 'Bench/run[1].ts']) {
+      expect(await titles({ q, available: true, size: 'S', category: 'tools' })).toEqual(['Keep the parser fast']);
+      expect(await titles({ q, category: 'science' })).toEqual([]);
+      expect(await titles({ q, size: 'L' })).toEqual([]);
+    }
+    for (const q of ['report_1%.test', 'check pnpm', 'check", "pnpm', 'internal-only', 'Saved instructions.']) {
+      expect(await titles({ q })).toEqual([]);
+    }
+  });
+
+  it('treats a missing or non-list legacy field as empty, just like the quest summary', async () => {
+    const project = await app.getProjectBySlug('alpha', 'owner');
+    const task = await app.createTask('owner', project.id, fields('Legacy import'));
+    await testQuery(
+      `UPDATE tasks SET fields = fields || '{"requiredCommands":null,"allowedPaths":"hidden"}'::jsonb WHERE id=$1`,
+      [task.id],
+    );
+    await testQuery("UPDATE task_publication_entries SET state='LEGACY_UNREVIEWED' WHERE task_id=$1", [task.id]);
+    expect(await titles({ q: 'Legacy import' })).toEqual(['Legacy import']);
+    expect(await titles({ q: 'hidden' })).toEqual([]);
+    expect(await titles({ q: 'pnpm' })).toEqual(['Alpha one', 'Beta one', 'Alpha two', 'Alpha three']);
+  });
+
+  it('does not match a command on a draft or on a private project', async () => {
+    const publicProject = await app.getProjectBySlug('alpha', 'owner');
+    const hidden = await app.createSeedProject('owner', { name: 'Secret', slug: 'secret', tagline: 'Fixture', descriptionMarkdown: '', visibility: 'PRIVATE', kind: 'OPEN_SOURCE' });
+    const recipe = { ...fields('Check spelling'), requiredCommands: ['testwords check'], allowedPaths: ['hiddenwords.md'] };
+    await app.createTask('owner', publicProject.id, recipe);
+    const task = await app.createTask('owner', hidden.id, recipe);
+    await app.publishQuest('owner', task.id);
+    for (const q of ['testwords', 'hiddenwords.md']) {
+      const found = await app.searchPublicQuests({ ...everything, q });
+      expect(found).toEqual({ total: 0, quests: [] });
+    }
+  });
+
   it('counts every open quest and names the categories without reading them all', async () => {
     expect(await app.getPublicQuestFacets()).toEqual({ open: 4, categories: ['science', 'tools'] });
   });

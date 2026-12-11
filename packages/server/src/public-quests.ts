@@ -12,7 +12,7 @@ export interface PublicQuest {
 }
 
 export interface PublicQuestQuery {
-  /** Matched against the title, the goal and the project name; '' matches every quest. */
+  /** A literal part of the title, goal, project name, an allowed path or a proof command. Empty matches all. */
   q: string;
   /** Only quests a contributor can claim now. */
   available: boolean;
