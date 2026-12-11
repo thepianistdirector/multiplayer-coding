@@ -66,6 +66,8 @@
   display: grid;
   justify-items: center;
   gap: 10px;
+  /* Here rather than on each screen's content: the Clerk widget has no top margin of its own. */
+  margin-bottom: 28px;
   text-align: center;
 }
 
