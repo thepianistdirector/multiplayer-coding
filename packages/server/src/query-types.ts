@@ -4,8 +4,6 @@ import type { TaskPublicationSummary } from './task-publication-types.js';
 import type { PollAdvisoryInput, PollMode, PollVoterSnapshot, PollWeightPolicy } from '@multiplayer/domain';
 import type { ProfileSkill, ProfileLink, Notification, NotificationCategory, Organization, Project, ProjectCampaignLink, ProjectCampaignStorySection, TaskClaim, TaskModelRequirement, User } from './models.js';
 
-export type { JoinRequest } from './models.js';
-
 export interface AuthSessionResult {
   token: string;
   refreshToken: string;
@@ -23,15 +21,6 @@ export interface SessionSummary {
   ip: string | null;
   userAgent: string | null;
   current: boolean;
-}
-
-export interface ProjectJoinLinkSummary {
-  id: string;
-  projectId: string;
-  createdByUserId: string;
-  createdAt: number;
-  expiresAt: number;
-  revokedAt: number | null;
 }
 
 export type InboxStateFilter = 'ALL' | 'UNREAD' | 'READ' | 'ARCHIVED';

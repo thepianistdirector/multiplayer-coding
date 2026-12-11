@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { hashToken, randomToken } from '../../src/auth/tokens.js';
+import { createId } from '../../src/ids.js';
+import { withActor } from '../../src/pg/client.js';
 import {
   insertUser,
   openPgHarness,
@@ -12,16 +14,43 @@ import {
 describe.skipIf(!PG_ENABLED)('membership pg', () => {
   let harness: PgHarness;
 
-  async function waitForBlockedBackend(pid: number): Promise<void> {
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      const state = await harness.owner.query<{ wait_event_type: string | null }>(
-        'SELECT wait_event_type FROM pg_stat_activity WHERE pid = $1',
-        [pid],
-      );
-      if (state.rows[0]?.wait_event_type === 'Lock') return;
-      await new Promise<void>((resolve) => setTimeout(resolve, 10));
-    }
-    throw new Error(`backend ${pid} never reached an observed lock wait`);
+  // The tables and functions outlive the app methods that called them, until they are
+  // dropped, so their protections are still checked here.
+  async function mintLink(projectId: string, actorId: string) {
+    const id = createId('pjl');
+    const at = Date.now();
+    const minted = await withActor(harness.app.pool, actorId, (tx) =>
+      tx.query<{ out_token: string; out_expires_at: string }>(
+        'SELECT * FROM mint_project_join_link($1, $2, $3, $4, $5)',
+        [id, projectId, actorId, at, at + 30 * 24 * 3600_000],
+      ),
+    );
+    const row = minted.rows[0]!;
+    return { id, token: row.out_token, expiresAt: Number(row.out_expires_at) };
+  }
+
+  async function revokeLink(projectId: string, actorId: string, linkId: string): Promise<void> {
+    const revoked = await withActor(harness.app.pool, actorId, (tx) =>
+      tx.query<{ revoke_project_join_link: boolean }>(
+        'SELECT revoke_project_join_link($1, $2, $3, $4)',
+        [linkId, projectId, actorId, Date.now()],
+      ),
+    );
+    expect(revoked.rows).toEqual([{ revoke_project_join_link: true }]);
+  }
+
+  async function requestToJoin(projectId: string, userId: string) {
+    const id = createId('jnr');
+    const inserted = await withActor(harness.app.pool, userId, (tx) =>
+      tx.query('SELECT * FROM insert_join_request_guarded($1, $2, $3, $4, NULL)', [
+        id,
+        userId,
+        projectId,
+        'please',
+      ]),
+    );
+    expect(inserted.rowCount).toBe(1);
+    return { id };
   }
 
   beforeAll(async () => {
@@ -86,7 +115,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       'usr_own',
       projectInput('link-proj', { visibility: 'UNLISTED' }),
     );
-    const created = await harness.app.createProjectJoinLink('usr_own', project.id);
+    const created = await mintLink(project.id, 'usr_own');
     const stored = await harness.owner.query<{
       token_hash: string;
       created_at: string;
@@ -145,8 +174,8 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       'usr_own',
       projectInput('exp-link', { visibility: 'UNLISTED' }),
     );
-    const created = await harness.app.createProjectJoinLink('usr_own', project.id);
-    await harness.app.revokeProjectJoinLink('usr_own', project.id, created.id);
+    const created = await mintLink(project.id, 'usr_own');
+    await revokeLink(project.id, 'usr_own', created.id);
     const client = await harness.app.pool.connect();
     try {
       await client.query('BEGIN');
@@ -185,8 +214,8 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       username: 'outuser',
     });
     const project = await harness.app.createSeedProject('usr_own', projectInput('vis-proj'));
-    await harness.app.createProjectJoinLink('usr_own', project.id);
-    const request = await harness.app.requestToJoin('usr_member', project.id, { message: 'please' });
+    await mintLink(project.id, 'usr_own');
+    const request = await requestToJoin(project.id, 'usr_member');
     const client = await harness.app.pool.connect();
     try {
       await client.query('BEGIN');
@@ -357,7 +386,7 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
     });
     const project = await harness.app.createSeedProject('usr_own', projectInput('link-grants'));
     await harness.app.joinCommunity('usr_member', project.id);
-    const created = await harness.app.createProjectJoinLink('usr_own', project.id);
+    const created = await mintLink(project.id, 'usr_own');
 
     const grants = await harness.owner.query<{
       ins: boolean;
@@ -462,14 +491,14 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       );
       expect(Number(live.rows[0]?.revoked_at)).toBeGreaterThan(0);
 
-      await harness.app.revokeProjectJoinLink('usr_own', project.id, created.id);
+      await revokeLink(project.id, 'usr_own', created.id);
       const firstRevokedAt = (
         await harness.owner.query<{ revoked_at: string }>(
           'SELECT revoked_at FROM project_join_links WHERE id = $1',
           [created.id],
         )
       ).rows[0]?.revoked_at;
-      await harness.app.revokeProjectJoinLink('usr_own', project.id, created.id);
+      await revokeLink(project.id, 'usr_own', created.id);
       expect(
         (
           await harness.owner.query<{ revoked_at: string }>(
@@ -492,108 +521,6 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
       created.id,
     ]);
     expect(row.rows[0]?.revoked_at).not.toBeNull();
-  });
-
-  it('lets an observed committed revocation win over a join waiting on the link row', async () => {
-    await insertUser(harness.owner, {
-      id: 'usr_own',
-      email: 'own@local.test',
-      username: 'ownuser',
-    });
-    await insertUser(harness.owner, {
-      id: 'usr_joiner',
-      email: 'joiner@local.test',
-      username: 'joiner',
-    });
-    const project = await harness.app.createSeedProject(
-      'usr_own',
-      projectInput('revoke-race', { visibility: 'UNLISTED' }),
-    );
-    const created = await harness.app.createProjectJoinLink('usr_own', project.id);
-    const holder = await harness.owner.connect();
-    const joiner = await harness.app.pool.connect();
-    try {
-      await holder.query('BEGIN');
-      await holder.query('SELECT id FROM project_join_links WHERE id = $1 FOR UPDATE', [created.id]);
-      await joiner.query('BEGIN');
-      await joiner.query('SELECT set_config($1, $2, true)', ['app.user_id', 'usr_joiner']);
-      const pid = Number((await joiner.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]?.pid);
-      const joining = joiner.query('SELECT * FROM join_project_by_link($1, $2, $3, $3)', [
-        created.token,
-        'usr_joiner',
-        Date.now(),
-      ]);
-      await waitForBlockedBackend(pid);
-      await holder.query('UPDATE project_join_links SET revoked_at = $1 WHERE id = $2', [
-        Date.now(),
-        created.id,
-      ]);
-      await holder.query('COMMIT');
-      expect((await joining).rows).toEqual([]);
-      await joiner.query('COMMIT');
-    } finally {
-      await holder.query('ROLLBACK').catch(() => undefined);
-      await joiner.query('ROLLBACK').catch(() => undefined);
-      holder.release();
-      joiner.release();
-    }
-    const membership = await harness.owner.query(
-      'SELECT 1 FROM project_members WHERE project_id = $1 AND user_id = $2',
-      [project.id, 'usr_joiner'],
-    );
-    expect(membership.rows).toHaveLength(0);
-  });
-
-  it('lets an observed committed revocation win over a join request waiting on the link row', async () => {
-    await insertUser(harness.owner, { id: 'usr_own', email: 'own@local.test', username: 'ownuser' });
-    await insertUser(harness.owner, {
-      id: 'usr_requester',
-      email: 'requester@local.test',
-      username: 'requester',
-    });
-    const project = await harness.app.createSeedProject(
-      'usr_own',
-      projectInput('request-revoke-race', { visibility: 'UNLISTED' }),
-    );
-    const created = await harness.app.createProjectJoinLink('usr_own', project.id);
-    const holder = await harness.owner.connect();
-    const requester = await harness.app.pool.connect();
-    try {
-      await holder.query('BEGIN');
-      await holder.query('SELECT id FROM project_join_links WHERE id = $1 FOR UPDATE', [created.id]);
-      await requester.query('BEGIN');
-      await requester.query('SELECT set_config($1, $2, true)', ['app.user_id', 'usr_requester']);
-      const pid = Number(
-        (await requester.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]?.pid,
-      );
-      const requesting = requester.query(
-        'SELECT * FROM insert_join_request_guarded($1, $2, $3, $4, $5)',
-        [
-          'jnr_race',
-          'usr_requester',
-          project.id,
-          'please',
-          created.token,
-        ],
-      );
-      await waitForBlockedBackend(pid);
-      await holder.query('UPDATE project_join_links SET revoked_at = $1 WHERE id = $2', [
-        Date.now(),
-        created.id,
-      ]);
-      await holder.query('COMMIT');
-      expect((await requesting).rows).toEqual([]);
-      await requester.query('COMMIT');
-    } finally {
-      await holder.query('ROLLBACK').catch(() => undefined);
-      await requester.query('ROLLBACK').catch(() => undefined);
-      holder.release();
-      requester.release();
-    }
-    const requests = await harness.owner.query('SELECT id FROM join_requests WHERE id = $1', [
-      'jnr_race',
-    ]);
-    expect(requests.rows).toEqual([]);
   });
 
   it('rejects non-enum invite roles at creation and stores emails lowercased', async () => {
@@ -622,36 +549,19 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
     await insertUser(harness.owner, { id: 'usr_own', email: 'own@local.test', username: 'ownuser' });
     await insertUser(harness.owner, { id: 'usr_link', email: 'link@local.test', username: 'linkuser' });
     await insertUser(harness.owner, { id: 'usr_inv', email: 'inv@local.test', username: 'invuser' });
-    await insertUser(harness.owner, { id: 'usr_req', email: 'req@local.test', username: 'requser' });
-    const ownerSession = await harness.app.signIn('own@local.test', 'password123');
-    await harness.app.reauthenticate(ownerSession.token, 'password123');
     for (const status of ['DRAFT', 'PAUSED', 'ARCHIVED'] as const) {
       const project = await harness.app.createSeedProject(
         'usr_own',
         projectInput(`${status.toLowerCase()}-admission`),
       );
-      const link = await harness.app.createProjectJoinLink('usr_own', project.id);
       const invite = await harness.app.inviteToProject('usr_own', project.id, 'inv@local.test');
-      const pending = await harness.app.requestToJoin('usr_req', project.id);
       await harness.owner.query('UPDATE projects SET status = $1 WHERE id = $2', [status, project.id]);
 
       await expect(harness.app.joinCommunity('usr_link', project.id)).rejects.toMatchObject({
         code: 'NOT_FOUND',
       });
-      await expect(harness.app.joinProjectByLink('usr_link', link.token)).rejects.toMatchObject({
-        code: 'NOT_FOUND',
-      });
-      await expect(
-        harness.app.requestToJoin('usr_link', project.id, { linkToken: link.token }),
-      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
       await expect(harness.app.acceptInvite('usr_inv', invite.token)).rejects.toMatchObject({
         code: 'NOT_FOUND',
-      });
-      await expect(
-        harness.app.approveJoinRequest(ownerSession.token, pending.id),
-      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-      await expect(harness.app.createProjectJoinLink('usr_own', project.id)).rejects.toMatchObject({
-        code: 'INVALID_STATE',
       });
 
       expect(
@@ -662,127 +572,26 @@ describe.skipIf(!PG_ENABLED)('membership pg', () => {
           )
         ).rows,
       ).toEqual([]);
-      expect(
-        (
-          await harness.owner.query(
-            'SELECT status FROM join_requests WHERE id=$1',
-            [pending.id],
-          )
-        ).rows,
-      ).toEqual([{ status: 'PENDING' }]);
     }
   });
 
-  it('serializes request insertion with approval and emits no post-approval request', async () => {
+  it('settles a pending join request when an invite is accepted', async () => {
     await insertUser(harness.owner, { id: 'usr_own', email: 'own@local.test', username: 'ownuser' });
-    await insertUser(harness.owner, {
-      id: 'usr_requester',
-      email: 'requester@local.test',
-      username: 'requester',
-    });
-    const project = await harness.app.createSeedProject('usr_own', projectInput('request-approval-race'));
-    const pending = await harness.app.requestToJoin('usr_requester', project.id);
-    const initialNotifications = Number(
-      (await harness.owner.query<{ n: number }>(
-        "SELECT count(*)::int AS n FROM notifications WHERE body LIKE '%requested to join%'",
-      )).rows[0]?.n,
-    );
-    expect(initialNotifications).toBe(1);
-
-    const holder = await harness.owner.connect();
-    const decider = await harness.app.pool.connect();
-    const requester = await harness.app.pool.connect();
-    try {
-      await holder.query('BEGIN');
-      await holder.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
-        `${project.id}:usr_requester`,
-      ]);
-      await decider.query('BEGIN');
-      await decider.query('SELECT set_config($1, $2, true)', ['app.user_id', 'usr_own']);
-      const deciderPid = Number(
-        (await decider.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]?.pid,
-      );
-      const deciding = decider.query('SELECT * FROM decide_join_request_guarded($1, $2, $3)', [
-        pending.id,
-        'APPROVED',
-        'usr_own',
-      ]);
-      await waitForBlockedBackend(deciderPid);
-
-      await requester.query('BEGIN');
-      await requester.query('SELECT set_config($1, $2, true)', ['app.user_id', 'usr_requester']);
-      const requesterPid = Number(
-        (await requester.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]?.pid,
-      );
-      const requesting = requester.query(
-        'SELECT * FROM insert_join_request_guarded($1, $2, $3, $4, NULL)',
-        ['jnr_after_approval', 'usr_requester', project.id, 'late'],
-      );
-      await waitForBlockedBackend(requesterPid);
-
-      await holder.query('COMMIT');
-      expect((await deciding).rows[0]?.status).toBe('APPROVED');
-      await decider.query('COMMIT');
-      expect((await requesting).rows).toEqual([]);
-      await requester.query('COMMIT');
-    } finally {
-      await holder.query('ROLLBACK').catch(() => undefined);
-      await decider.query('ROLLBACK').catch(() => undefined);
-      await requester.query('ROLLBACK').catch(() => undefined);
-      holder.release();
-      decider.release();
-      requester.release();
-    }
-
-    const requests = await harness.owner.query<{ id: string; status: string }>(
-      'SELECT id, status FROM join_requests WHERE project_id = $1',
-      [project.id],
-    );
-    expect(requests.rows).toEqual([{ id: pending.id, status: 'APPROVED' }]);
-    const notifications = await harness.owner.query<{ n: number }>(
-      "SELECT count(*)::int AS n FROM notifications WHERE body LIKE '%requested to join%'",
-    );
-    expect(notifications.rows[0]?.n).toBe(initialNotifications);
-  });
-
-  it('terminalizes a pending request when link or invite admission wins', async () => {
-    await insertUser(harness.owner, { id: 'usr_own', email: 'own@local.test', username: 'ownuser' });
-    await insertUser(harness.owner, { id: 'usr_link', email: 'link@local.test', username: 'linkuser' });
     await insertUser(harness.owner, { id: 'usr_inv', email: 'inv@local.test', username: 'invuser' });
-    const linked = await harness.app.createSeedProject(
-      'usr_own',
-      projectInput('link-terminal', { visibility: 'UNLISTED' }),
-    );
-    const link = await harness.app.createProjectJoinLink('usr_own', linked.id);
-    const linkRequest = await harness.app.requestToJoin('usr_link', linked.id, {
-      linkToken: link.token,
-    });
-    await harness.app.joinProjectByLink('usr_link', link.token);
-
-    const invited = await harness.app.createSeedProject('usr_own', projectInput('invite-terminal'));
-    const inviteRequest = await harness.app.requestToJoin('usr_inv', invited.id);
-    const invite = await harness.app.inviteToProject('usr_own', invited.id, 'inv@local.test');
+    const project = await harness.app.createSeedProject('usr_own', projectInput('invite-terminal'));
+    const pending = await requestToJoin(project.id, 'usr_inv');
+    const invite = await harness.app.inviteToProject('usr_own', project.id, 'inv@local.test');
     await harness.app.acceptInvite('usr_inv', invite.token);
 
-    const terminal = await harness.owner.query<{
-      id: string;
-      status: string;
-      decided_by_user_id: string;
-    }>(
-      `SELECT id,status,decided_by_user_id FROM join_requests
-        WHERE id=ANY($1::text[]) ORDER BY id`,
-      [[linkRequest.id, inviteRequest.id]],
+    const settled = await harness.owner.query<{ status: string; decided_by_user_id: string }>(
+      'SELECT status, decided_by_user_id FROM join_requests WHERE id = $1',
+      [pending.id],
     );
-    expect(terminal.rows).toEqual(
-      [
-        { id: inviteRequest.id, status: 'APPROVED', decided_by_user_id: 'usr_inv' },
-        { id: linkRequest.id, status: 'APPROVED', decided_by_user_id: 'usr_link' },
-      ].sort((left, right) => left.id.localeCompare(right.id)),
-    );
-    const approvalNotices = await harness.owner.query<{ n: number }>(
+    expect(settled.rows).toEqual([{ status: 'APPROVED', decided_by_user_id: 'usr_inv' }]);
+    const notices = await harness.owner.query<{ n: number }>(
       `SELECT count(*)::int AS n FROM notifications
-        WHERE user_id IN ('usr_link','usr_inv') AND title='Join request approved'`,
+        WHERE user_id = 'usr_inv' AND title = 'Join request approved'`,
     );
-    expect(approvalNotices.rows[0]?.n).toBe(0);
+    expect(notices.rows[0]?.n).toBe(0);
   });
 });

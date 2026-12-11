@@ -68,17 +68,6 @@ export interface Session {
   externalSession?: { provider: 'clerk'; id: string };
 }
 
-export interface JoinRequest {
-  id: string;
-  projectId: string;
-  userId: string;
-  message: string;
-  status: 'PENDING' | 'APPROVED' | 'DENIED';
-  createdAt: number;
-  decidedAt: number | null;
-  decidedByUserId: string | null;
-}
-
 export interface Organization {
   description: string;
   websiteUrl: string | null;

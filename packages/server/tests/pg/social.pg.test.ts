@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { DomainError } from '@multiplayer/domain';
 import { hashToken } from '../../src/auth/tokens.js';
 import {
   insertUser,
@@ -460,58 +459,6 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
     expect(rows.rowCount).toBe(0);
   });
 
-  it('enforces unsponsored builder quota and allows sponsorship after slots exist', async () => {
-    await insertUser(harness.owner, {
-      id: 'usr_a',
-      email: 'a@local.test',
-      username: 'ownera',
-    });
-    await insertUser(harness.owner, {
-      id: 'usr_b',
-      email: 'b@local.test',
-      username: 'ownerb',
-    });
-    await insertUser(harness.owner, {
-      id: 'usr_free',
-      email: 'free@local.test',
-      username: 'freeuser',
-    });
-
-    const one = await harness.app.createSeedProject('usr_a', projectInput('p1'));
-    const two = await harness.app.createSeedProject('usr_a', projectInput('p2'));
-    const three = await harness.app.createSeedProject('usr_a', projectInput('p3'));
-    const four = await harness.app.createSeedProject('usr_b', projectInput('p4'));
-
-    await harness.app.grantBuilder('usr_a', one.id, 'usr_free');
-    await harness.app.grantBuilder('usr_a', two.id, 'usr_free');
-    await harness.app.grantBuilder('usr_a', three.id, 'usr_free');
-    await expect(harness.app.grantBuilder('usr_b', four.id, 'usr_free')).rejects.toBeInstanceOf(
-      DomainError,
-    );
-    await expect(harness.app.grantBuilder('usr_b', four.id, 'usr_free')).rejects.toMatchObject({
-      code: 'QUOTA_EXCEEDED',
-    });
-    expect(await harness.app.externalUnsponsoredBuilderCount('usr_free')).toBe(3);
-
-    await expect(harness.app.sponsorBuilder('usr_b', four.id, 'usr_free')).rejects.toMatchObject({
-      code: 'QUOTA_EXCEEDED',
-    });
-
-    await harness.owner.query(
-      `INSERT INTO entitlement_grants (
-         id, source, plan_key, key, value, subject_type, subject_id, starts_at, expires_at, priority
-       ) VALUES (
-         'grn_slots', 'project_plan', 'project_boost', 'sponsored_builder_slots', '20'::jsonb,
-         'project', $1, 0, null, 50
-       )`,
-      [four.id],
-    );
-    const sponsored = await harness.app.sponsorBuilder('usr_b', four.id, 'usr_free');
-    expect(sponsored.role).toBe('BUILDER');
-    expect(sponsored.sponsored).toBe(true);
-    expect(await harness.app.externalUnsponsoredBuilderCount('usr_free')).toBe(3);
-  });
-
   it('enforces builder capacity and sponsorship authority inside direct SQL transitions', async () => {
     for (const user of [
       ['usr_quota_owner', 'quota-owner@local.test', 'quotaowner'],
@@ -584,21 +531,6 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
     } finally {
       admin.release();
     }
-
-    const runtimeGrant = harness.app.grantBuilder as unknown as (
-      actorId: string,
-      projectId: string,
-      userId: string,
-      sponsored: boolean,
-    ) => ReturnType<typeof harness.app.grantBuilder>;
-    const runtimeResult = await runtimeGrant.call(
-      harness.app,
-      'usr_quota_admin',
-      sponsoredProject.id,
-      'usr_runtime_target',
-      true,
-    );
-    expect(runtimeResult.sponsored).toBe(false);
 
     const noSlots = await harness.app.pool.connect();
     try {
@@ -780,46 +712,4 @@ describe.skipIf(!PG_ENABLED)('social pg', () => {
     ).rejects.toMatchObject({ code: 'QUOTA_EXCEEDED' });
   }, 30000);
 
-  it('requests builder access to a public project', async () => {
-    await insertUser(harness.owner, {
-      id: 'usr_bob',
-      email: 'bob@local.test',
-      username: 'bob',
-    });
-    await insertUser(harness.owner, {
-      id: 'usr_alice',
-      email: 'alice@local.test',
-      username: 'alice',
-    });
-    const project = await harness.app.createSeedProject('usr_bob', projectInput('follow-me'));
-    const requested = await harness.app.requestBuilder('usr_alice', project.id);
-    expect(requested).toEqual({ status: 'requested' });
-    await harness.app.requestBuilder('usr_alice', project.id);
-    const notices = await harness.owner.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM notifications
-        WHERE user_id='usr_bob' AND body='alice requested Builder access'`,
-    );
-    expect(notices.rows[0]?.n).toBe(1);
-    const pending = await harness.owner.query<{ status: string; version: number }>(
-      `SELECT status,version FROM builder_access_requests
-        WHERE project_id=$1 AND user_id='usr_alice'`,
-      [project.id],
-    );
-    expect(pending.rows).toEqual([{ status: 'PENDING', version: 1 }]);
-    const member = await harness.app.joinCommunity('usr_alice', project.id);
-    expect(member?.role).toBe('MEMBER');
-    await harness.app.grantBuilder('usr_bob', project.id, 'usr_alice');
-    await harness.app.grantBuilder('usr_bob', project.id, 'usr_alice');
-    const approved = await harness.owner.query<{ status: string; version: number }>(
-      `SELECT status,version FROM builder_access_requests
-        WHERE project_id=$1 AND user_id='usr_alice'`,
-      [project.id],
-    );
-    expect(approved.rows).toEqual([{ status: 'APPROVED', version: 2 }]);
-    const grants = await harness.owner.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM notifications
-        WHERE user_id='usr_alice' AND title='Builder access granted'`,
-    );
-    expect(grants.rows[0]?.n).toBe(1);
-  });
 });

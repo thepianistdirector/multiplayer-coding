@@ -669,16 +669,6 @@ export async function countOwnedActiveProjects(tx: PoolClient, userId: string): 
   return asEpoch(result.rows[0]?.count_owned_active_projects ?? 0);
 }
 
-export async function externalUnsponsoredBuilderCountPg(
-  tx: PoolClient,
-  _userId: string,
-): Promise<number> {
-  const result = await tx.query<{ external_unsponsored_builder_count_self: number | string }>(
-    'SELECT external_unsponsored_builder_count_self()',
-  );
-  return asEpoch(result.rows[0]?.external_unsponsored_builder_count_self ?? 0);
-}
-
 export async function countSponsoredBuilders(tx: PoolClient, projectId: string): Promise<number> {
   const result = await tx.query<{ n: number | string }>(
     `SELECT count(*)::int AS n
@@ -781,12 +771,4 @@ export async function writeNotification(
     body,
     0,
   ]);
-}
-
-export async function requestBuilderAccessPg(
-  tx: PoolClient,
-  userId: string,
-  projectId: string,
-): Promise<void> {
-  await tx.query('SELECT request_project_builder($1, $2)', [projectId, userId]);
 }

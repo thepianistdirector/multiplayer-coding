@@ -14,12 +14,10 @@ import type { ProjectInvite, ProjectMember } from '../models.js';
 import {
   asEpoch,
   asEpochOrNull,
-  externalUnsponsoredBuilderCountPg,
   findProjectMember,
   loadProjectById,
   loadUser,
   mapInvite,
-  requestBuilderAccessPg,
   requireCapPg,
   requireViewPg,
 } from './authz.js';
@@ -180,50 +178,6 @@ export async function acceptInvite(
   });
 }
 
-export async function requestBuilder(
-  ctx: PgContext,
-  userId: string,
-  projectId: string,
-): Promise<{ status: 'requested' }> {
-  return withActor(ctx.pool, userId, async (tx) => {
-    const project = await loadProjectById(tx, projectId);
-    await requireViewPg(tx, userId, project);
-    await joinCommunityTx(tx, userId, projectId);
-    try {
-      await requestBuilderAccessPg(tx, userId, projectId);
-    } catch (error) {
-      if (isPrivilegeDenied(error)) throw new DomainError('NOT_FOUND', 'Not found');
-      throw error;
-    }
-    return { status: 'requested' as const };
-  });
-}
-
-export async function grantBuilder(
-  ctx: PgContext,
-  actorId: string,
-  projectId: string,
-  userId: string,
-): Promise<ProjectMember> {
-  return withActor(ctx.pool, actorId, (tx) => grantBuilderTx(tx, actorId, projectId, userId, false));
-}
-
-export async function sponsorBuilder(
-  ctx: PgContext,
-  actorId: string,
-  projectId: string,
-  userId: string,
-): Promise<ProjectMember> {
-  return withActor(ctx.pool, actorId, (tx) => grantBuilderTx(tx, actorId, projectId, userId, true));
-}
-
-export async function externalUnsponsoredBuilderCount(
-  ctx: PgContext,
-  userId: string,
-): Promise<number> {
-  return withActor(ctx.pool, userId, (tx) => externalUnsponsoredBuilderCountPg(tx, userId));
-}
-
 export async function joinCommunityTx(
   tx: PoolClient,
   userId: string,
@@ -264,42 +218,4 @@ export async function joinCommunityTx(
     }
   }
   return (await findProjectMember(tx, projectId, userId)) ?? undefined;
-}
-
-async function grantBuilderTx(
-  tx: PoolClient,
-  actorId: string,
-  projectId: string,
-  userId: string,
-  sponsored: boolean,
-): Promise<ProjectMember> {
-  const project = await loadProjectById(tx, projectId);
-  await requireCapPg(tx, actorId, projectId, 'project.manage_roles');
-  if (sponsored) await requireCapPg(tx, actorId, projectId, 'billing.manage');
-  if (project.ownerUserId === userId) {
-    throw new DomainError('INVALID_STATE', 'Cannot change the owner role');
-  }
-  await tx
-    .query('SELECT grant_project_builder($1, $2, $3, $4, $5)', [
-      projectId,
-      userId,
-      actorId,
-      sponsored,
-      now(),
-    ])
-    .catch((error: unknown) => {
-      const kind = builderQuotaKind(error);
-      if (!kind) {
-        if (isPrivilegeDenied(error)) {
-          throw new DomainError('INVALID_STATE', 'Project must be active to grant Builder access');
-        }
-        throw error;
-      }
-      const quota = parseQuotaDetail(error);
-      if (!quota) throw error;
-      throw quotaError(kind, quota.used, quota.max);
-    });
-  const updated = await findProjectMember(tx, projectId, userId);
-  if (!updated) throw new DomainError('NOT_FOUND', 'Member not found');
-  return updated;
 }
