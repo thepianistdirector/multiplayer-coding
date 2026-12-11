@@ -12,6 +12,7 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
   - [x] Supabase sign-in (#208)
   - [x] Needs (#209)
   - [x] Organizations (#210; pages only, server methods go with the tables in A5)
+  - [x] Join links, join requests and builder slots: the server methods nothing called (#262; tables go in A5)
 - [x] A3 Conversation features
   - [x] Quest questions (#211; tables go in A5)
   - [x] Project follows (#212; tables go in A5)
@@ -45,7 +46,12 @@ Merged since A4 and not deployed: production needs migrations 0077–0083 first 
 
 ## C. One interface
 
-- [ ] C1 Design system, layout, quest page
-- [ ] C2 Board, projects and project tabs
+Merged, not deployed: it waits for the same migrations as B.
+
+- [x] C1 Design system, layout, quest page (#234, #235, #236, #237, #253)
+- [x] C2 Board, projects and project tabs (#238, #239, #241, #248, #251, #252, #255, #257, #258, #260)
 - [ ] C3 Me, Record, sign-in, landing
-- [ ] C4 Docs, page titles, redirects
+  - [x] Home page, signed-in home and Record (#240, #243, #244)
+  - [ ] Sign-in: the Clerk widget has no theme of its own, so it stays light in the night theme
+  - [ ] Landing first byte under 1 s: measure after the deploy (4.3 s on tanduna.com on 2026-12-10, still the old build)
+- [x] C4 Docs, page titles, redirects (#242, #245, #246, #250, #254, #256, #259, #261)
