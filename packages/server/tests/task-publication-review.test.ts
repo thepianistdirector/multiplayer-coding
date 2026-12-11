@@ -9,8 +9,8 @@ import {
   type TaskPublicationReviewState,
   type TaskPublicationSnapshot,
   type TaskPublicationSnapshotV1,
+  type ReviewFetch,
 } from '../src/task-publication-review.js';
-import type { PollAnalysisFetch } from '../src/poll-analysis.js';
 
 function snapshot(): TaskPublicationSnapshotV1 {
   const fields = {
@@ -93,7 +93,7 @@ function payload(value: unknown) {
   };
 }
 
-function adapter(fetch: PollAnalysisFetch, timeoutMs = 1_000) {
+function adapter(fetch: ReviewFetch, timeoutMs = 1_000) {
   return createTaskPublicationReviewAdapter({
     mode: 'responses',
     endpoint: 'https://fixture.invalid/v1/responses',
@@ -237,7 +237,7 @@ describe('ordinary task publication review', () => {
     const request = await createTaskPublicationReviewRequest('request-1', snapshot());
     const events: string[] = [];
     let sent: Record<string, unknown> = {};
-    const fetch: PollAnalysisFetch = vi.fn(async (_url, init) => {
+    const fetch: ReviewFetch = vi.fn(async (_url, init) => {
       events.push('fetch');
       sent = JSON.parse(init.body) as Record<string, unknown>;
       expect(init.signal.aborted).toBe(false);
@@ -365,7 +365,7 @@ describe('ordinary task publication review', () => {
     );
     (request.snapshot.tasks[0]!.fields as { title: string }).title =
       'Changed after review was requested';
-    const fetch = vi.fn<PollAnalysisFetch>();
+    const fetch = vi.fn<ReviewFetch>();
     expect(await adapter(fetch).review(request)).toMatchObject({
       status: 'FAILED',
       reason: 'input',
@@ -377,7 +377,7 @@ describe('ordinary task publication review', () => {
     const request = structuredClone(
       await createTaskPublicationReviewRequest('request-1', snapshot()),
     );
-    const fetch: PollAnalysisFetch = async (_url, init) => {
+    const fetch: ReviewFetch = async (_url, init) => {
       const body = JSON.parse(init.body) as { input: { content: string }[] };
       const submitted = JSON.parse(body.input[1]!.content) as TaskPublicationReviewRequest;
       expect(submitted.snapshot.tasks[0]!.fields.title).toBe('Explain membership');
@@ -394,7 +394,7 @@ describe('ordinary task publication review', () => {
 
   it('rejects missing configuration and malformed request input without a provider call', async () => {
     const request = await createTaskPublicationReviewRequest('request-1', snapshot());
-    const fetch = vi.fn<PollAnalysisFetch>();
+    const fetch = vi.fn<ReviewFetch>();
     const reviewer = createTaskPublicationReviewAdapter({
       mode: 'responses',
       endpoint: 'https://fixture.invalid/v1/responses',
@@ -416,7 +416,7 @@ describe('ordinary task publication review', () => {
 
   it('prevents a provider call after a running persistence failure and supports an explicit retry', async () => {
     const request = await createTaskPublicationReviewRequest('request-1', snapshot());
-    const fetch = vi.fn<PollAnalysisFetch>(async () => ({
+    const fetch = vi.fn<ReviewFetch>(async () => ({
       status: 200,
       json: async () => payload(output(request)),
     }));
@@ -454,7 +454,7 @@ describe('ordinary task publication review', () => {
     if (kind === 'usage') response.usage.total_tokens = 31;
     if (kind === 'unexpected-tool')
       response.output.push({ ...response.output[0]!, type: 'function_call' });
-    const fetch: PollAnalysisFetch = async () => {
+    const fetch: ReviewFetch = async () => {
       if (kind === 'network') throw new Error('Offline fixture');
       return {
         status: kind === 'http' ? 503 : 200,
@@ -478,7 +478,7 @@ describe('ordinary task publication review', () => {
   it('cancels before starting and while an uncooperative transport is running', async () => {
     const request = await createTaskPublicationReviewRequest('request-1', snapshot());
     const controller = new AbortController();
-    const fetch = vi.fn<PollAnalysisFetch>(async () => new Promise(() => {}));
+    const fetch = vi.fn<ReviewFetch>(async () => new Promise(() => {}));
     controller.abort();
     expect(await adapter(fetch).review(request, { signal: controller.signal })).toMatchObject({
       status: 'FAILED',
@@ -486,7 +486,7 @@ describe('ordinary task publication review', () => {
     });
     expect(fetch).not.toHaveBeenCalled();
     const running = new AbortController();
-    const secondFetch: PollAnalysisFetch = async () => {
+    const secondFetch: ReviewFetch = async () => {
       running.abort();
       return new Promise(() => {});
     };
@@ -499,7 +499,7 @@ describe('ordinary task publication review', () => {
   it('times out an uncooperative transport and never promotes its late response', async () => {
     const request = await createTaskPublicationReviewRequest('request-1', snapshot());
     let release!: (value: { status: number; json(): Promise<unknown> }) => void;
-    const fetch: PollAnalysisFetch = async () =>
+    const fetch: ReviewFetch = async () =>
       new Promise((resolve) => {
         release = resolve;
       });
@@ -513,7 +513,7 @@ describe('ordinary task publication review', () => {
 
   it('also bounds response-body reading when transport does not finish JSON', async () => {
     const request = await createTaskPublicationReviewRequest('request-1', snapshot());
-    const fetch: PollAnalysisFetch = async () => ({
+    const fetch: ReviewFetch = async () => ({
       status: 200,
       json: async () => new Promise(() => {}),
     });

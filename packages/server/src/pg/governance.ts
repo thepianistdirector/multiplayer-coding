@@ -565,8 +565,8 @@ export async function publishQuest(ctx: PgContext, userId: string, taskId: strin
     );
     const state = entry.rows[0]?.state;
     if (state === 'SUBMITTED') {
-      // Withdrawing a plan cancels its quests, so the way forward is a new quest.
-      throw new DomainError('INVALID_STATE', 'This quest is in a plan under review, so it cannot be published by itself. Withdraw the plan and create a new quest.');
+      // Nothing can finish or withdraw an old plan any more, so the way forward is a new quest.
+      throw new DomainError('INVALID_STATE', 'This quest is in an old plan that never finished review, so it cannot be published. Create a new quest with the same text.');
     }
     if (state === 'DRAFT') {
       await tx.query("UPDATE task_publication_entries SET state = 'PUBLISHED' WHERE task_id = $1", [taskId]);
