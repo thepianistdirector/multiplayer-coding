@@ -620,7 +620,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.quests.update',
       title: 'Change a quest',
-      description: 'Maintainers change one thing about a quest per call; send exactly one of: fields (the complete saved fields of a quest nobody has claimed or started; a draft may change any of them, a published quest only its title, goal, body and acceptanceCriteria, so send the rest unchanged; pass expectedRevision to refuse a stale edit), publish true (puts a draft on the quest board), gauntlet (size and line budget, or null for the default; going over the budget warns the reviewer, never bounces), done (marks the quest done with the number of the merged pull request that passed the Gauntlet), or close with expectedRevision (takes an open quest off the board; it never counts as done). Obtain the person’s agreement first.',
+      description: 'Maintainers change one thing about a quest per call; send exactly one of: fields (the complete saved fields of a quest nobody has claimed or started; a draft may change any of them, a published quest only its title, goal, body and acceptanceCriteria, so send the rest unchanged; pass expectedRevision to refuse a stale edit), publish true (puts a draft on the quest board), gauntlet (size and line budget, or null for the default; going over the budget warns the reviewer, never bounces), done (for a quest still open after its work merged, for example without a green Gauntlet check: marks it done with the merged pull request number; merging a pull request that passed the Gauntlet closes its quest without this), or close with expectedRevision (takes an open quest off the board; it never counts as done). Obtain the person’s agreement first.',
       inputSchema: objectSchema(
         {
           ...questScope,
@@ -731,7 +731,7 @@ const tools: RegisteredTool[] = [
     definition: {
       name: 'tanduna.review.list',
       title: 'Pull requests waiting for review',
-      description: 'Pull requests that passed the Gauntlet and are waiting for review in the projects you maintain, longest wait first (up to 100). Review and merge them on GitHub, then mark the quest done with tanduna.quests.update.',
+      description: 'Pull requests that passed the Gauntlet and are waiting for review in the projects you maintain, longest wait first (up to 100). Review and merge them on GitHub; merging one closes its quest. If a quest stays open after the merge, mark it done with tanduna.quests.update.',
       inputSchema: objectSchema({}),
       annotations: readAnnotations,
     },
