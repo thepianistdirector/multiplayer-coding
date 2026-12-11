@@ -30,7 +30,7 @@ Merged since A4 and not deployed: production needs migrations 0077–0083 first 
 
 - [ ] B1 Publish in one step
   - [x] One-step publishing in the web app and MCP (#218, migration 0077)
-  - [ ] Remove polls and plan review (web pages gone in #220; server code and tables remain)
+  - [ ] Remove polls and plan review (web pages gone in #220, the paid reviewer in #264; the rest of the server code and the tables remain)
   - [ ] Waves, order and dependencies move onto the quest
 - [x] B2 Organization repositories and co-maintainers (#222, #223, migration 0079)
 - [x] B3 Claims that end (#219, migration 0078)
@@ -52,8 +52,8 @@ Merged, not deployed: it waits for the same migrations as B.
 - [x] C2 Board, projects and project tabs (#238, #239, #241, #248, #251, #252, #255, #257, #258, #260)
 - [ ] C3 Me, Record, sign-in, landing
   - [x] Home page, signed-in home and Record (#240, #243, #244)
-  - [ ] Sign-in: the Clerk widget has no theme of its own, so it stays light in the night theme
+  - [x] Sign-in: the Clerk widget follows the night theme (#265; tried on the live widget, to be checked on the page after the deploy)
   - [ ] Landing first byte under 1 s: measure after the deploy (4.3 s on tanduna.com on 2026-12-10, still the old build)
 - [x] C4 Docs, page titles, redirects (#242, #245, #246, #256, #259)
 
-Also merged: the browser tests run again in CI (#250), web functions nothing called are deleted (#254), and rough edges on settings, docs and the home page are fixed (#261).
+Also merged: the browser tests run again in CI (#250), web functions nothing called are deleted (#254), rough edges on settings, docs and the home page are fixed (#261), and claim dates, category names and roadmap separators read the same everywhere (#266).
