@@ -26,7 +26,7 @@ Rework plan: [issue #203](https://github.com/thepianistdirector/multiplayer-codi
 
 ## B. The loop
 
-Merged since A4 and not deployed: production needs migrations 0077–0083 first ([BLOCKERS.md](BLOCKERS.md) #17).
+Deployed on 2026-12-10, with migrations 0077–0083.
 
 - [ ] B1 Publish in one step
   - [x] One-step publishing in the web app and MCP (#218, migration 0077)
@@ -46,14 +46,14 @@ Merged since A4 and not deployed: production needs migrations 0077–0083 first 
 
 ## C. One interface
 
-Merged, not deployed: it waits for the same migrations as B.
+Deployed on 2026-12-10.
 
 - [x] C1 Design system, layout, quest page (#234, #235, #236, #237, #253)
 - [x] C2 Board, projects and project tabs (#238, #239, #241, #248, #251, #252, #255, #257, #258, #260)
-- [ ] C3 Me, Record, sign-in, landing
+- [x] C3 Me, Record, sign-in, landing
   - [x] Home page, signed-in home and Record (#240, #243, #244)
-  - [x] Sign-in: the Clerk widget follows the night theme (#265; tried on the live widget, to be checked on the page after the deploy)
-  - [ ] Landing first byte under 1 s: measure after the deploy (4.3 s on tanduna.com on 2026-12-10, still the old build)
+  - [x] Sign-in: the Clerk widget follows the night theme (#265, checked on tanduna.com on 2026-12-10)
+  - [x] Landing first byte under 1 s: 0.45 to 0.96 s over three loads after the deploy (4.3 s before)
 - [x] C4 Docs, page titles, redirects (#242, #245, #246, #256, #259)
 
 Also merged: the browser tests run again in CI (#250), web functions nothing called are deleted (#254), rough edges on settings, docs and the home page are fixed (#261), and claim dates, category names and roadmap separators read the same everywhere (#266).
