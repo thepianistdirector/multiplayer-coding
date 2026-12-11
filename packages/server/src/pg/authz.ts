@@ -772,4 +772,3 @@ export async function writeNotification(
     0,
   ]);
 }
-

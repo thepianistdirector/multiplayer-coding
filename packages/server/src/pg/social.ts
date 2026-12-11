@@ -219,4 +219,3 @@ export async function joinCommunityTx(
   }
   return (await findProjectMember(tx, projectId, userId)) ?? undefined;
 }
-
