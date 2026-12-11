@@ -119,6 +119,14 @@ describe('public quest claim state', () => {
     expect(mine).toMatchObject({ kind: 'claimed', mine: true, needsGitHub: true, justClaimed: true });
   });
 
+  it('gives the way to the claimer’s Record, when they have a username', async () => {
+    const claim = { userId: 'usr_b', displayName: 'Bea', username: 'bea', claimedAt: Date.UTC(2026, 11, 9), note: null };
+    const claimed = { ...open, status: 'CLAIMED', claim };
+    expect(await publicClaimState(input({ task: claimed as never }))).toMatchObject({ name: 'Bea', profile: '/u/bea' });
+    const unnamed = { ...claimed, claim: { ...claim, username: null } };
+    expect(await publicClaimState(input({ task: unnamed as never }))).toMatchObject({ name: 'Bea', profile: null });
+  });
+
   it('shows nothing for a superseded, unpublished or closed unclaimed quest', async () => {
     expect(await publicClaimState(input({ task: { ...open, supersession: { kind: 'closed' } } as never }))).toBeNull();
     expect(await publicClaimState(input({ publicationState: 'DRAFT' }))).toBeNull();
@@ -146,6 +154,12 @@ describe('public quest claim box', () => {
     const claimed = render({ kind: 'claimed', name: 'Bea', mine: false, since: '2026-12-09', note: null, needsGitHub: false, justClaimed: false, canRelease: false });
     expect(claimed).toContain('<b>Bea</b>');
     expect(claimed).not.toContain('<form');
+  });
+
+  it('links the name to the Record, and leaves it plain without one', () => {
+    const claimed = { kind: 'claimed', name: 'Bea', mine: false, since: '2026-12-09', note: null, needsGitHub: false, justClaimed: false, canRelease: false } as const;
+    expect(render({ ...claimed, profile: '/u/bea' })).toMatch(/<a [^>]*href="\/u\/bea"[^>]*><b>Bea<\/b><\/a>/);
+    expect(render(claimed)).not.toContain('<a ');
   });
 });
 

@@ -479,10 +479,11 @@ describe('task claims and model requirements', () => {
       (await app.listPublicProjectOverview('task-claims', null)).tasks[0],
       (await app.getScopedTaskView('task-claims', task.id, null)).task,
     ];
-    for (const summary of summaries) {
-      expect(summary?.claim).toEqual(expectedClaim);
-      expect(summary?.modelRequirement).toEqual(requirement);
-    }
+    // The quest page links the name to the person's Record, so its view says their username too.
+    expect(summaries.map((summary) => summary?.claim)).toEqual([
+      expectedClaim, expectedClaim, { ...expectedClaim, username: 'claims_alice' },
+    ]);
+    for (const summary of summaries) expect(summary?.modelRequirement).toEqual(requirement);
     const { markdown } = await app.getTaskWorkBrief('task-claims', task.id, null);
     expect(markdown).toContain('· CLAIMED · revision ');
     expect(markdown).toContain(`Claimed by:\n\n\`\`\`text\nClaim alice since ${new Date(claimed.claim!.claimedAt).toISOString()}`);
