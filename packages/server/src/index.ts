@@ -98,7 +98,6 @@ export type {
 export * from './task-publication-types.js';
 export { isCalendarDay, type WaveDates } from './wave-dates.js';
 export * from './task-publication-review.js';
-export type { MaintainerAgentReviewEvidence, MaintainerReviewBrief, SubmitMaintainerReviewInput } from './task-publication-maintainer-review.js';
 
 export { createDisabledGitHubConnectionAdapter, createLiveGitHubConnectionAdapter, githubConnectionAdapterFromEnv } from './source-control.js';
 export { pullRequestGateFromEnv, type ConfiguredPullRequestGate, type GauntletMode } from './gauntlet-mode.js';
@@ -111,8 +110,6 @@ export type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlan
 
 export { parseCloseQuestInput, parseSupersedeLegacyTaskInput, type CloseQuestInput, type SupersedeLegacyTaskInput, type TaskClosure, type TaskReplacement, type TaskSupersession } from './task-supersession.js';
 
-export { parseTaskPublicationCorrectionInput } from './task-publication-corrections.js';
-export type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionResult, TaskPublicationCorrectionSource, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';
 
 export * from './task-planning-requirements.js';
 export { createGitHubTaskPlanningEvidenceAdapter, createPublicGitHubTaskPlanningEvidenceAdapter, taskPlanningEvidenceAdapterFromEnv } from './task-planning-source-observer.js';

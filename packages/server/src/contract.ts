@@ -1,4 +1,3 @@
-import type { MaintainerReviewBrief, SubmitMaintainerReviewInput } from './task-publication-maintainer-review.js';
 import type { ProjectProgress, ConfirmProjectProgressBaselineResult, PublicProjectCard } from './project-progress.js';
 import type { ProjectRoadmapView, UpdateProjectRoadmapInput } from './project-roadmap.js';
 import type { ContactEmailService } from './contact-email.js';
@@ -7,7 +6,6 @@ import type { OrganizationDetailsPatch } from './organization-details.js';
 import type { ProfileDetailsPatch } from './profile-details.js';
 import type { TaskPlanningRequirements, TaskPlanningCompleteness } from './task-planning-requirements.js';
 import type { CreateStagedProjectMediaInput, ProjectMedia, ProjectMediaSelection, StagedProjectMedia, UpdateProjectMediaInput } from './project-media.js';
-import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionResult, TaskPublicationCorrectionLookup } from './task-publication-corrections.js';
 import type { TaskReviewMessageQuery, TaskReviewMessagePage } from './task-review-messages.js';
 import type { UpdateProjectCampaignContentInput } from './project-campaign-write.js';
 import type { UpdateProjectIdentityInput } from './project-identity.js';
@@ -18,7 +16,7 @@ import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlan
 import type { GitHubConnectionCompletion } from './source-control.js';
 import type { CloseQuestInput, SupersedeLegacyTaskInput } from './task-supersession.js';
 import type { CreateProjectFields } from './project-create.js';
-import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublication, WithdrawTaskPublicationInput } from './task-publication-types.js';
+import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, TaskPublication } from './task-publication-types.js';
 import type {
   Capability,
   EffectiveEntitlements,
@@ -287,17 +285,12 @@ export interface AppContract {
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input?: PublishedTaskPlanRequest): Promise<PublishedTaskPlanPage>;
   listPublishedTaskPlanHeaders(projectSlug: string, viewerId: string | null, input?: PublishedTaskPlanRequest): Promise<PublishedTaskPlanHeaderPage>;
   getPublishedTaskPlanTaskPage(projectSlug: string, publicationId: string, viewerId: string | null, input?: PublishedTaskPlanTaskRequest): Promise<PublishedTaskPlanTaskPage>;
-  getTaskPublicationCorrectionDraft(actorId: string, slug: string, input: TaskPublicationCorrectionLookup): Promise<TaskPublicationCorrectionResult | null>;
-  createTaskPublicationCorrectionDraft(actorId: string, slug: string, input: CreateTaskPublicationCorrectionInput): Promise<TaskPublicationCorrectionResult>;
   getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null>;
   saveTaskPublicationDraft(userId: string, projectId: string, input: SaveTaskPublicationDraftInput): Promise<TaskPublicationDraft>;
   submitTaskPublicationDraft(userId: string, projectId: string, input: SubmitTaskPublicationDraftInput): Promise<TaskPublication>;
   submitTaskPublication(userId: string, projectId: string, input: SubmitTaskPublicationInput): Promise<TaskPublication>;
   reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED'): Promise<TaskPublication>;
-  getMaintainerReviewBrief(actorId: string, projectSlug: string, publicationId: string): Promise<MaintainerReviewBrief>;
-  submitMaintainerReview(actorId: string, projectSlug: string, publicationId: string, input: SubmitMaintainerReviewInput): Promise<TaskPublication>;
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null): Promise<TaskPublication>;
-  withdrawTaskPublication(actorId: string, projectSlug: string, input: WithdrawTaskPublicationInput): Promise<TaskPublication>;
   /** A draft unless options.publish; the size and the publication are saved with it or not at all. Requires task.create. */
   createTask(userId: string, projectId: string, fields: TaskRevisionFields, options?: import('./models.js').NewQuestOptions): Promise<Task>;
   /** Draft to open, with no poll or review. Requires task.create. */

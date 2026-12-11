@@ -72,7 +72,16 @@ export type TaskPublicationReviewEvidence =
   | TaskPublicationResponsesEvidence
   | CodexTaskReviewEvidence
   | AnthropicTaskReviewEvidence
-  | import('./task-publication-maintainer-review.js').MaintainerAgentReviewEvidence;
+  | MaintainerAgentReviewEvidence;
+
+/** Saved when a maintainer's own agent could review a plan. Tanduna never observed or verified that run. */
+export interface MaintainerAgentReviewEvidence {
+  readonly kind: 'maintainer_agent';
+  /** The model the maintainer's agent reported it ran. */
+  readonly model: string;
+  readonly reportedBy: string;
+  readonly receivedAt: number;
+}
 
 /** Saved by the Codex CLI reviewer, which no longer runs. Stored records keep this shape. */
 export interface CodexTaskReviewEvidence {

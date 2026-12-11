@@ -10,7 +10,6 @@ import type {
   TaskPlanningSourceEvidence,
 } from '../src/task-planning-requirements.js';
 import { createTaskPublicationReviewRequest, hashTaskPublicationSnapshot, planningPublicationFindings } from '../src/task-publication-review.js';
-import type { CorrectionReview } from '../src/task-publication-corrections.js';
 
 const pin = 'a'.repeat(40);
 const fields: TaskRevisionFields = {
@@ -455,7 +454,7 @@ describe('persisted task planning requirements', () => {
       (await app.getTaskPlanningRequirements('owner', task.id)).task.planningRequirements,
     ).toBeNull();
   });
-  it('freezes requirements and observations in V3, rejects frozen edits and copies both into correction drafts', async () => {
+  it('freezes requirements and observations in V3 and rejects frozen edits', async () => {
     await save();
     const publication = await submit();
     expect(publication.request.snapshot.schemaVersion).toBe(3);
@@ -467,55 +466,6 @@ describe('persisted task planning requirements', () => {
     await expect(
       save(null, (await app.getTaskPlanningRequirements('owner', task.id)).task.revision),
     ).rejects.toMatchObject({ code: 'INVALID_STATE' });
-    app.adapters.taskPublicationReview = {
-      mode: 'responses',
-      review: async (request) => ({
-        requestId: request.requestId,
-        snapshotHash: request.snapshotHash,
-        scope: 'TEXTUAL_PREPUBLICATION_REVIEW',
-        status: 'CHANGES_REQUESTED',
-        startedAt: 1,
-        summary: 'Clarify the expected result.',
-        limitations: ['Fixture only'],
-        findings: [
-          {
-            taskId: task.id,
-            category: 'acceptance',
-            severity: 'blocking',
-            detail: 'Record the missing-role recovery outcome.',
-          },
-        ],
-        evidence: {
-          kind: 'fixture',
-          responseId: 'fixture',
-          requestedModel: 'fixture',
-          model: 'fixture',
-          providerCreatedAtSeconds: 1,
-          receivedAt: 2,
-          usage: null,
-        },
-      }),
-    };
-    const reviewed = await app.reviewTaskPublication('owner', publication.id);
-    const result = await app.createTaskPublicationCorrectionDraft('owner', slug, {
-      sourcePublicationId: reviewed.id,
-      expected: {
-        requestId: reviewed.request.requestId,
-        snapshotHash: reviewed.request.snapshotHash,
-        reviewAttemptId: reviewed.reviewAttempt?.id ?? null,
-        review: reviewed.review as CorrectionReview,
-      },
-      requestKey: 'copy-requirements',
-      title: 'Corrected first session',
-    });
-    const copied = await app.getTaskPlanningRequirements(
-      'owner',
-      result.draft.plan.correctionSource!.taskIds[0]!.draftId,
-    );
-    expect(copied.task.planningRequirements).toEqual(requirements());
-    expect(copied.task.planningSourceEvidence).toEqual(evidence(projectId, requirements()));
-    expect(copied.task.revision).toBe(1);
-    expect(await app.getTaskPublication(slug, reviewed.id, 'owner')).toEqual(reviewed);
   });
   it('overrides a fixture pass with concrete missing source observations and keeps vote gates closed', async () => {
     delete app.adapters.taskPlanningEvidence;
