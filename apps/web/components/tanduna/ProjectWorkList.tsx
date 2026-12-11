@@ -72,11 +72,13 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Tas
                 <span className="whitespace-nowrap">
                   {task.requiredCommands.length > 0 ? plural(task.requiredCommands.length, 'proof command') : 'Manual check'}
                 </span>
-                <wbr />
                 {task.allowedPaths.some((path) => path !== '**') ? (
-                  <span>
-                    <code className="td-row-fence">{task.allowedPaths.filter((path) => path !== '**')[0]}</code>
-                  </span>
+                  <>
+                    <wbr />
+                    <span>
+                      <code className="td-row-fence">{task.allowedPaths.filter((path) => path !== '**')[0]}</code>
+                    </span>
+                  </>
                 ) : null}
               </p>
             </div>
