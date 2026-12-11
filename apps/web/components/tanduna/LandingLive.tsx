@@ -49,7 +49,7 @@ export async function LandingFacts({ data }: Live) {
   );
 }
 
-function ProjectsSection({ title, busy, children }: { title: string; busy?: boolean; children: ReactNode }) {
+function ProjectsSection({ title, busy, children, total }: { title: string; busy?: boolean; children: ReactNode; total?: number }) {
   return (
     <section className={styles.projects} aria-labelledby="projects-title" aria-busy={busy}>
       <div className="td-wrap">
@@ -57,6 +57,11 @@ function ProjectsSection({ title, busy, children }: { title: string; busy?: bool
           <h2 id="projects-title" className={styles.h2}>
             {title}
           </h2>
+          {total ? (
+            <Link href="/projects" className={styles.textLink}>
+              {total > 1 ? `All ${total} projects` : 'All projects'} <Icon name="arrow-right" />
+            </Link>
+          ) : null}
         </div>
         {children}
       </div>
@@ -66,7 +71,7 @@ function ProjectsSection({ title, busy, children }: { title: string; busy?: bool
 
 export function LandingProjectsLoading() {
   return (
-    <ProjectsSection title="Roadmaps on Tanduna" busy>
+    <ProjectsSection title="Recently active projects" busy>
       <p className={styles.srOnly} role="status">
         Loading projects
       </p>
@@ -97,14 +102,8 @@ export async function LandingProjects({ data, signedIn }: Live & { signedIn: boo
     );
   }
   return (
-    <ProjectsSection title="Roadmaps on Tanduna">
+    <ProjectsSection title="Recently active projects" total={live.total}>
       <ProjectGrid entries={live.projects} now={Date.now()} showCaption />
-      <p className={styles.bandFoot}>
-        <Link href="/projects" className={styles.textLink}>
-          {live.total > 1 ? `All ${live.total} projects` : 'All projects'}
-          <Icon name="arrow-right" size={12} />
-        </Link>
-      </p>
     </ProjectsSection>
   );
 }
@@ -120,16 +119,13 @@ function OfflineProjects() {
         <p className={styles.emptyTitle}>Live projects are not loading right now.</p>
         <p className={styles.cardText}>Quests and project pages come back as soon as our database answers again.</p>
         <div className={styles.actions}>
-          <Link href="/how-it-works" className={`${styles.btn} ${styles.btnInk}`}>
+          <Link href="/how-it-works" className="td-btn td-btn-primary">
             How it works
           </Link>
-          <Link href="/docs" className={`${styles.btn} ${styles.btnOutline}`}>
+          <Link href="/docs" className="td-btn">
             Read the docs
           </Link>
         </div>
-      </div>
-      <div className={styles.emptyStub} aria-hidden="true">
-        <span className={`${styles.stamp} ${styles.stampCobalt}`}>Delayed</span>
       </div>
     </div>
   );
@@ -146,16 +142,13 @@ function FirstSeat({ signedIn }: { signedIn: boolean }) {
         <p className={styles.emptyTitle}>This spot is for the first public roadmap.</p>
         <p className={styles.cardText}>Connect a public GitHub repository you own or administer, write a few quests, and contributors’ agents can start on them.</p>
         <div className={styles.actions}>
-          <Link href={signedIn ? '/new' : '/start'} className={`${styles.btn} ${styles.btnInk}`}>
+          <Link href={signedIn ? '/new' : '/start'} className="td-btn td-btn-primary">
             {signedIn ? 'New project' : 'Publish your roadmap'}
           </Link>
-          <Link href="/projects" className={`${styles.btn} ${styles.btnOutline}`}>
+          <Link href="/projects" className="td-btn">
             Explore projects
           </Link>
         </div>
-      </div>
-      <div className={styles.emptyStub} aria-hidden="true">
-        <span className={`${styles.stamp} ${styles.stampCobalt}`}>Open</span>
       </div>
     </div>
   );

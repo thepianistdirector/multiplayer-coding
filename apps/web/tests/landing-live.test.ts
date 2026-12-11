@@ -67,6 +67,9 @@ describe('landing page', () => {
     expect(html).toContain('22 public projects');
     expect(html).toContain('640 open quests');
     expect(html).toContain('Quest of p21');
+    // The first ticket and project choices have to be real, even when the page streams them.
+    expect(html.indexOf('Open now')).toBeLessThan(html.indexOf('Example quest'));
+    expect(html.indexOf('Quest of p21')).toBeLessThan(html.indexOf('Example verdicts'));
     expect(html).not.toContain('Tagline 15');
     expect(html).toMatch(/<a[^>]*href="\/projects"[^>]*>All 22 projects/);
   });

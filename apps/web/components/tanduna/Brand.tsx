@@ -5,7 +5,7 @@ import { Mark } from '../Mark';
 export function Brand({ href }: { href: '/' | '/me' }) {
   return (
     <Link href={href} className="td-brand">
-      <Mark size={20} />
+      <Mark size={30} />
       <span>Tanduna</span>
     </Link>
   );
