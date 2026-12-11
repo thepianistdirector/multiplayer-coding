@@ -4,7 +4,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PublishedTaskPlanHeader } from '@multiplayer/server';
 import { HumanRoadmap, InlineCode, questLine } from '../components/tanduna/HumanRoadmap';
 
-const view = (props: Parameters<typeof HumanRoadmap>[0]) => renderToStaticMarkup(React.createElement(HumanRoadmap, props));
+const view = (props: Omit<Parameters<typeof HumanRoadmap>[0], 'available'>) =>
+  renderToStaticMarkup(React.createElement(HumanRoadmap, { ...props, available: new Set<string>() }));
 
 vi.mock('next/link', async () => {
   const { createElement } = await import('react');
@@ -115,6 +116,8 @@ describe('human roadmap', () => {
     expect(partial).toContain('More quests');
     const paged = view({ roadmap: null, projectSlug: 'demo', plans: [{ header: header([{ id: 'w1', name: 'Wave 1', total: 1 }]), quests: [] }] });
     expect(paged).toContain('1 more quest is in the');
+    expect(paged).toContain('Wave 1');
+    expect(paged).not.toContain('<details');
     expect(view({ roadmap: null, projectSlug: 'demo', plans: [] })).toBe('');
   });
 

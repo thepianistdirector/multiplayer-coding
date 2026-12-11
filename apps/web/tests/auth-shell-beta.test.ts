@@ -41,7 +41,9 @@ it('explains the return trip without promising or changing the claim', async () 
       expect(ticket).toContain('Back to the quest');
       expect(ticket).toContain('Signing in does not reserve it');
       expect(ticket).toContain('href="/projects/sky/quests/tsk_03"');
-      expect(await render('/projects/sky/settings')).toContain('project settings');
+      const settings = await render('/projects/sky/settings');
+      expect(settings).toContain('project settings');
+      if (page === SignUpPage) expect(settings).not.toContain('the account you manage this project with');
       expect(await render('/projects/sky')).toContain('Back to the project');
       expect(await render('/new')).toContain('GitHub repository');
       const ignored = await render('//invalid.example');

@@ -175,6 +175,8 @@
   box-shadow: var(--ticket-shadow);
 }
 
+.wave > .waveName { padding: 18px 20px; }
+
 .wave summary {
   display: flex;
   justify-content: space-between;
@@ -258,7 +260,7 @@
     padding: 16px;
   }
 
-  .wave summary {
+  .wave summary, .wave > .waveName {
     padding: 16px 14px;
   }
 

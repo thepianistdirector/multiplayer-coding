@@ -107,7 +107,7 @@ $ codex "Find a video export quest and read the brief."`}</code></pre>
           <div className={`td-wrap ${styles.split}`}>
             <div className={styles.splitCopy}>
               <h2 id="record-title" className={styles.h2}>The work goes on your Record.</h2>
-              <p className={styles.sectionLede}>Link your GitHub account before the merge. A merged quest that passed the Gauntlet gets a stamp on your profile while the project is public and the quest is published.</p>
+              <p className={styles.sectionLede}>Link your GitHub account before opening a pull request. A merged quest that passed the Gauntlet gets a stamp on your profile while the project is public and the quest is published.</p>
               <Link href="/quests" className="td-btn td-btn-primary td-btn-lg">Find a quest <Icon name="arrow-right" /></Link>
             </div>
             <figure className={styles.passportFigure}>

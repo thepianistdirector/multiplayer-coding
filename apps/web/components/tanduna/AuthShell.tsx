@@ -23,7 +23,7 @@ export function accountContext(next: string | null, joining = false) {
     };
   }
   if (next && /^\/projects\/[^/]+\/settings$/.test(next)) {
-    return { title: 'Open project settings', lede: 'Use the account you manage this project with.' };
+    return { title: 'Open project settings', lede: 'Opening these settings requires permission to manage the project.' };
   }
   if (next) {
     return {

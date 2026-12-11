@@ -115,7 +115,7 @@ export function HumanRoadmap({
   plans: HumanRoadmapPlan[];
   projectSlug: string;
   /** Available quests from the viewer's complete project overview, independent of wave paging. */
-  available?: ReadonlySet<string>;
+  available: ReadonlySet<string>;
 }) {
   const groups = plans.map(({ header, quests }) => {
     const waves = header.waves.map((wave) => ({
@@ -196,46 +196,49 @@ export function HumanRoadmap({
           </h2>
           <ol className={styles.waves}>
             {groups.flatMap((group) => [
-              ...group.waves.map((wave) => (
-                <li key={wave.key} className={styles.wave}>
-                  <details open={wave.key === group.initial}>
-                    <summary>
-                      <h3 className={styles.waveName}>
-                        {wave.name}{' '}
-                        <span>
-                          {wave.dates ? `· ${wave.dates} ` : null}· {wave.done} of {wave.total} done
-                        </span>
-                      </h3>
-                    </summary>
-                    <ul className={styles.quests}>
-                      {wave.quests.map((quest) => (
-                        <li key={quest.taskId} className={styles.quest}>
-                          {quest.status ? (
-                            <>
-                              <StatusTag kind="task" status={available ? listedQuestStatus(quest.status, available.has(quest.taskId)) : quest.status} />{' '}
-                            </>
-                          ) : null}
-                          <Link className="td-link" href={`/projects/${projectSlug}/quests/${quest.taskId}`} prefetch={false}>
-                            <InlineCode text={quest.editedTitle ?? quest.title} />
-                          </Link>
-                          {quest.editedTitle != null ? <span className="td-muted"> · Edited after review</span> : null}
-                          {quest.movedTo ? (
-                            <span className="td-muted">
-                              {' '}· Moved to{' '}
-                              <Link className="td-link" href={quest.movedTo.href} prefetch={false}>
-                                <InlineCode text={quest.movedTo.title} />
-                              </Link>
-                            </span>
-                          ) : null}
-                          {quest.editedTitle == null && !quest.movedTo && quest.goal ? (
-                            <span className="td-muted"> · <InlineCode text={questLine(quest.goal)} /></span>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                </li>
-              )),
+              ...group.waves.map((wave) => {
+                const heading = (
+                  <h3 className={styles.waveName}>
+                    {wave.name}{' '}
+                    <span>{wave.dates ? `· ${wave.dates} ` : null}· {wave.done} of {wave.total} done</span>
+                  </h3>
+                );
+                // The wave can have a count even when its quests are beyond the page.
+                if (!wave.quests.length) return <li key={wave.key} className={styles.wave}>{heading}</li>;
+                return (
+                  <li key={wave.key} className={styles.wave}>
+                    <details open={wave.key === group.initial}>
+                      <summary>{heading}</summary>
+                      <ul className={styles.quests}>
+                        {wave.quests.map((quest) => (
+                          <li key={quest.taskId} className={styles.quest}>
+                            {quest.status ? (
+                              <>
+                                <StatusTag kind="task" status={listedQuestStatus(quest.status, available.has(quest.taskId))} />{' '}
+                              </>
+                            ) : null}
+                            <Link className="td-link" href={`/projects/${projectSlug}/quests/${quest.taskId}`} prefetch={false}>
+                              <InlineCode text={quest.editedTitle ?? quest.title} />
+                            </Link>
+                            {quest.editedTitle != null ? <span className="td-muted"> · Edited after review</span> : null}
+                            {quest.movedTo ? (
+                              <span className="td-muted">
+                                {' '}· Moved to{' '}
+                                <Link className="td-link" href={quest.movedTo.href} prefetch={false}>
+                                  <InlineCode text={quest.movedTo.title} />
+                                </Link>
+                              </span>
+                            ) : null}
+                            {quest.editedTitle == null && !quest.movedTo && quest.goal ? (
+                              <span className="td-muted"> · <InlineCode text={questLine(quest.goal)} /></span>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                );
+              }),
               ...(group.hidden
                 ? [
                     <li key={`${group.key}:hidden`} className={styles.hidden}>

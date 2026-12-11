@@ -71,7 +71,7 @@ function ProjectsSection({ title, busy, children, total }: { title: string; busy
 
 export function LandingProjectsLoading() {
   return (
-    <ProjectsSection title="Recently active projects" busy>
+    <ProjectsSection title="Project activity" busy>
       <p className={styles.srOnly} role="status">
         Loading projects
       </p>
@@ -102,7 +102,7 @@ export async function LandingProjects({ data, signedIn }: Live & { signedIn: boo
     );
   }
   return (
-    <ProjectsSection title="Recently active projects" total={live.total}>
+    <ProjectsSection title="Project activity" total={live.total}>
       <ProjectGrid entries={live.projects} now={Date.now()} showCaption />
     </ProjectsSection>
   );
