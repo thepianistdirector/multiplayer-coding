@@ -1,4 +1,5 @@
-import { MCP_CONNECT_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
+import { MCP_CODEX_COMMANDS, MCP_CLAUDE_COMMANDS, MCP_CHECK_COMMAND, MCP_CONNECTION_CHECK, MCP_CLIENT_SESSIONS, MCP_TASK_DISCOVERY, MCP_WRITE_RECOVERY, MCP_RECOVERY } from '../../lib/mcp-guide-content';
+import { CopyTextButton } from './CopyTextButton';
 import { AgentSetupButton } from './AgentSetupButton';
 import { TANDUNA_MCP_TOOLS } from '../../lib/mcp-tools';
 import { Icon } from './Icon';
@@ -7,8 +8,6 @@ import styles from './Guide.module.css';
 
 /** Setup copy shared with the generated agent reference; tools use the endpoint registry. */
 export const MCP_ENDPOINT = 'https://tanduna.com/api/mcp';
-
-
 
 const TOOL_GROUPS = [...new Set(TANDUNA_MCP_TOOLS.map((tool) => tool.name.split('.')[1]!))].map((area) => ({
   area,
@@ -53,32 +52,26 @@ export function GuideMcpSetup() {
             </span>
           </dd>
         </div>
-        <div className={styles.setupRow}>
-          <dt>Codex</dt>
-          <dd>
-            <span className={styles.setupValue}>codex mcp add, then codex mcp login</span>
-            <span className={styles.setupDetail}>
-              Adds a server named tanduna and signs it in through your browser. codex mcp add replaces an existing entry
-              with that name, so check it first with codex mcp get tanduna and pick another name if you want to keep it.
-            </span>
-          </dd>
-        </div>
-        <div className={styles.setupRow}>
-          <dt>Claude Code</dt>
-          <dd>
-            <span className={styles.setupValue}>claude mcp add, then Authenticate in /mcp</span>
-            <span className={styles.setupDetail}>
-              Adds Tanduna next to your other MCP servers. Open /mcp inside Claude Code, pick tanduna and choose
-              Authenticate to sign in through your browser.
-            </span>
-          </dd>
-        </div>
       </dl>
 
       <h3 className={styles.subTitle}>Choose your client</h3>
-      <pre className={styles.commands} tabIndex={0}>
-        <code>{MCP_CONNECT_COMMANDS.join('\n')}</code>
-      </pre>
+      {[
+        { name: 'Codex', lines: MCP_CODEX_COMMANDS, label: 'Copy Codex commands' },
+        { name: 'Claude Code', lines: MCP_CLAUDE_COMMANDS, label: 'Copy Claude Code command' },
+      ].map(({ name, lines, label }) => (
+        <div className={styles.client} key={name}>
+          <h4>{name}</h4>
+          {name === 'Codex' ? (
+            <p className={styles.setupDetail}>Check <code>codex mcp get tanduna</code> first. Adding the server replaces an existing entry with that name. Choose another name to keep it.</p>
+          ) : (
+            <p className={styles.setupDetail}>After adding the server, open <code>/mcp</code> in Claude Code, pick tanduna and choose Authenticate.</p>
+          )}
+          <pre className={styles.commands} tabIndex={0} aria-label={`${name} setup`}>
+            <code>{lines.join('\n')}</code>
+          </pre>
+          <CopyTextButton text={lines.slice(1).join('\n')} label={label} />
+        </div>
+      ))}
       <ul className={styles.plainList}>
         <li>Run the login on the computer where your browser is; the browser returns to your client on that computer.</li>
         <li>Your client keeps and refreshes the access itself. You never paste a password or token into the terminal.</li>
@@ -87,10 +80,10 @@ export function GuideMcpSetup() {
 
       <h3 className={styles.subTitle}>Check the connection</h3>
       <p className={styles.sectionLede}>{MCP_CONNECTION_CHECK}</p>
-      <pre className={styles.commands} tabIndex={0}><code>{MCP_CHECK_COMMAND}</code></pre>
+      <pre className={styles.commands} tabIndex={0} aria-label="Check the connection"><code>{MCP_CHECK_COMMAND}</code></pre>
       <h3 className={styles.subTitle}>Your client configuration</h3>
       <p className={styles.sectionLede}>{MCP_CLIENT_SESSIONS}</p>
-      <h3 className={styles.subTitle}>If sign-in or connection fails</h3>
+      <h3 id="connection-recovery" className={styles.subTitle}>If sign-in or connection fails</h3>
       <dl className={styles.setup}>{MCP_RECOVERY.map(item => <div key={item.problem} className={styles.setupRow}><dt>{item.problem}</dt><dd>{item.action}</dd></div>)}</dl>
       <h3 className={styles.subTitle}>Find work</h3>
       <p className={styles.sectionLede}>{MCP_TASK_DISCOVERY}</p>

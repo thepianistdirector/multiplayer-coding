@@ -67,7 +67,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     steps: [
       {
         title: 'Create your account',
-        body: 'Open Create your Tanduna account, sign up, then choose your Tanduna username. Members see it on your claims. Open your pull request with the GitHub account you link in the next step.',
+        body: 'Create your Tanduna account with Join free, then choose a username. Members see it on your claims. Open your pull request with the GitHub account you link in the next step.',
         action: { label: 'Create your account', href: '/auth/sign-up' },
       },
       {
@@ -82,7 +82,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Pick a quest',
-        body: 'Open the quest board and choose a Ready quest. Its page shows the goal, the acceptance criteria, the files the agent may touch and the commands that prove the result.',
+        body: 'Open the quest board and choose Ready to claim. Its page shows the goal, the acceptance criteria, the files the agent may touch and the commands that prove the result.',
         action: { label: 'Open the quest board', href: '/quests' },
       },
       {
@@ -103,7 +103,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Read the Gauntlet check',
-        body: 'The Tanduna Gauntlet check appears on the pull request. It passes when you hold the claim, your linked GitHub account opened the pull request, every change stays inside the allowed paths and out of the excluded ones, and any CI checks reported on the commit finish without a failure. If it bounces, fix what it names and push again. Your home page shows each quest you hold with its latest verdict.',
+        body: 'The Tanduna Gauntlet check appears on the pull request. It passes when you hold the claim, your linked GitHub account opened the pull request, every change stays inside the allowed paths and out of the excluded ones, and any CI checks reported on the commit finish without a failure. If it bounces, fix what it names and push again. Home shows each quest you hold. Expand earlier pull requests to see the verdict for each one.',
         action: { label: 'Your quests', href: '/me' },
       },
       {
@@ -131,7 +131,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     steps: [
       {
         title: 'Browse public projects',
-        body: 'The Projects page lists every public project with its kind and declared license. Filter by kind or category, or search by name.',
+        body: 'Explore public projects and search by name on the Projects page. Open a project to check its repository and license.',
         action: { label: 'Explore projects', href: '/projects' },
       },
       {
@@ -162,7 +162,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     title: 'Start a project',
     short: 'Publish quests that people can claim and build with their agents.',
     lede:
-      'A Tanduna project is a living plan: a story, quests with acceptance criteria, and review of what comes back. During beta, creating public and private projects is free and unlimited, and it starts no plan.',
+      'Connect a GitHub repository, write your project story and publish a quest. During beta, you can create unlimited public and private projects for free.',
     icon: 'compose',
     needs: [
       'An account.',
@@ -191,8 +191,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Post your quests',
-        body: 'Open Quests and choose New quest. Write the goal, the acceptance criteria, the files a change may touch and the command that proves it works. Publish it, or save it as a draft that only maintainers see.',
-        note: 'Record the repository and base commit the work needs. The brief shows any field you leave empty.',
+        body: 'Open Quests and choose New quest. Write the brief or choose Start from an issue for a connected public repository. Add the goal, instructions, acceptance criteria, allowed files and proof commands. Check the quest summary before you publish or save a draft.',
+        note: 'The project supplies the repository. Include any required base commit in your instructions. Publishing fixes the allowed and excluded paths and proof commands.',
       },
       {
         title: 'Publish the code under an open-source license',
@@ -200,12 +200,12 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Check the repository connection',
-        body: 'The repository chosen at creation is recorded with the project. Project overview shows the GitHub repository connection status. To change it when the Tanduna GitHub App is configured, choose Find my repositories, authorize GitHub and select a public repository you own, or an organization repository where you are an admin. Repositories where you can only push are not offered. Use Missing a repository? to add a repository to the App installation, then find repositories again. A repository is connected only after selection is saved; GitHub sign-in alone does not connect it. Once it is connected, the Gauntlet checks every pull request that names one of the project’s quests and posts its verdict on GitHub.',
+        body: 'The repository chosen at creation is recorded with the project. Project Settings shows the GitHub repository connection status. To change it when the Tanduna GitHub App is configured, choose Find my repositories, authorize GitHub and select a public repository you own, or an organization repository where you are an admin. Repositories where you can only push are not offered. Use Missing a repository? to add a repository to the App installation, then find repositories again. A repository is connected only after selection is saved; GitHub sign-in alone does not connect it. Once it is connected, the Gauntlet checks every pull request that names one of the project’s quests and posts its verdict on GitHub.',
         note: 'If repository connection is unavailable, keep working on GitHub and try again once Tanduna’s connector is configured. You do not need to create an App or provide credentials.',
       },
       {
         title: 'Review what comes back',
-        body: 'Contributors open pull requests on GitHub that name a quest. The Gauntlet runs on each one and posts a check: link, claim, allowed paths, size and CI. A pull request that fails it is bounced before you review. Pull requests that name no quest are ignored unless you choose Require a quest on the project overview. You review and merge on GitHub; the quest page shows recent linked pull requests and their verdicts.',
+        body: 'Contributors open pull requests on GitHub that name a quest. The Gauntlet runs on each one and posts a check: link, claim, allowed paths, size and CI. A pull request that fails it is bounced before you review. Use Require a quest in project Settings to apply the rule to outside pull requests that name no quest. Review in Tanduna lists changes that passed. Choose Review files to inspect the diff on GitHub and decide whether to merge.',
       },
     ],
     limits: [
@@ -231,8 +231,8 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     steps: [
       {
         title: 'Find a quest',
-        body: 'Open a project from the Projects page, then its quest list. Check the publication label and saved instructions before starting. Published Ready and Backlog quests can be claimed to coordinate work. Legacy quests are explicitly unreviewed; draft plans await publication.',
-        action: { label: 'Explore projects', href: '/projects' },
+        body: 'Use Ready to claim on the quest board. Preview the acceptance criteria, allowed files and proof commands, then open the quest for the full instructions. Waiting quests need another quest to finish first. Legacy quests carry an Unreviewed label.',
+        action: { label: 'Find a ready quest', href: '/quests?open=1' },
       },
       {
         title: 'Read the brief on the quest page',
@@ -244,7 +244,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
       },
       {
         title: 'Download the Markdown brief',
-        body: 'The button on the quest page downloads the saved brief as a file. It is instructions for your agent and nothing more: it starts nothing, records no run and verifies no model. If you connect Codex or Claude Code through MCP, the same brief is available as a tool.',
+        body: 'Use the Brief link on the board to download a Markdown file, or choose Copy for my agent on an available quest. The brief contains instructions. You still need to claim the quest and run the work yourself. If you connect Codex or Claude Code through MCP, the same brief is available as a tool.',
         action: { label: 'Connect through MCP', href: '/docs/connect-through-mcp' },
       },
       {
@@ -272,7 +272,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionData[] = [
     title: 'Connect through MCP',
     short: 'Connect Codex or Claude Code, sign in through your browser and use project and quest tools.',
     lede:
-      'MCP, the Model Context Protocol, lets a coding agent such as Codex or Claude Code call tools from a server. Tanduna’s MCP endpoint exposes a scoped set of tools that act as you, with your normal permissions. The connection is in beta: you add the endpoint to your client, and the client signs you in through Tanduna’s page in your browser.',
+      'Connect Codex or Claude Code to Tanduna with the Model Context Protocol (MCP). After you sign in through your browser, your agent can use tools with your Tanduna permissions. This connection is in beta.',
     icon: 'sparkle',
     needs: [
       'A Tanduna account (GitHub or email) with your username chosen on the website.',

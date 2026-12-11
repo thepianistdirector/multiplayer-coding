@@ -14,6 +14,24 @@ test('landing and the project list render', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Neon Colony' })).toBeVisible();
 });
 
+test('the example Gauntlet distinguishes a failed fence, a warning and unfinished CI', async ({ page }) => {
+  await page.goto('/how-it-works');
+  const example = page.getByRole('region', { name: 'Example pull request' });
+  const result = example.getByRole('status');
+  await expect(result).toContainText('Bounced');
+  await expect(result).toContainText('src/player/theme.css');
+  await example.getByRole('button', { name: 'In scope' }).click();
+  await expect(result).toContainText('Ready for review');
+  await example.getByRole('button', { name: 'Over budget' }).press('Enter');
+  await expect(result).toContainText('Ready for review');
+  await expect(result).toContainText('Size justification');
+  await example.getByRole('button', { name: 'CI running' }).click();
+  await expect(result).toContainText('Waiting for CI');
+  await example.getByRole('button', { name: 'Extra file' }).click();
+  await expect(result).toContainText('Bounced');
+  await expect(page).toHaveURL(/\/how-it-works$/);
+});
+
 test('private project is not listed', async ({ page }) => {
   await page.goto('/projects');
   await expect(page.getByText('Project Aster')).toHaveCount(0);

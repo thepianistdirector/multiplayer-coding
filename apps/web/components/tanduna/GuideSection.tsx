@@ -46,6 +46,18 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
           {section.steps.length} steps
           {upcomingCount > 0 ? <> · {upcomingCount} marked upcoming</> : null}
         </p>
+        <nav className={styles.jumps} aria-label="On this page">
+          <a href="#steps-title">Steps</a>
+          {section.extra === 'mcp-setup' ? (
+            <>
+              <a href="#mcp-setup-title">Client commands</a>
+              <a href="#connection-recovery">Troubleshooting</a>
+            </>
+          ) : null}
+          {section.extra === 'creator-plans' ? <a href="#plans-title">Cost</a> : null}
+          {section.extra === 'prepared-projects' ? <a href="#prepared-title">Projects</a> : null}
+          <a href="#limits-title">Limits</a>
+        </nav>
       </header>
 
       <section className={styles.section} aria-labelledby="needs-title">
@@ -70,7 +82,7 @@ export function GuideSection({ section }: { section: GuideSectionData }) {
                 {position + 1}
               </span>
               <div className={styles.stepBody}>
-                <h3 className={styles.stepTitle}>
+                <h3 id={`step-${position + 1}`} className={styles.stepTitle}>
                   {step.title}
                   {step.upcoming ? <Tag tone="info">Upcoming</Tag> : null}
                   {step.beta ? <Tag tone="accent">Beta</Tag> : null}

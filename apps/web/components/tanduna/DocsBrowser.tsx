@@ -13,21 +13,34 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <h1>Build together, one quest at a time.</h1>
-        <p className={styles.lede}>Find your next step, from joining a project to working with your agent.</p>
-        <AgentSetupButton />
-        <nav aria-label="Documentation shortcuts" className={styles.links}>
-          <a href={searching ? '/docs#guides' : '#guides'}>Guides</a><a href={searching ? '/docs#mcp' : '#mcp'}>MCP reference</a><a href="/llms-full.txt">Plain Markdown</a>
-        </nav>
-      </header>
-      <form action="/docs" method="get" role="search" className={styles.search}>
-        <label htmlFor="docs-query">Search documentation</label>
-        <div className={styles.searchRow}>
-          <input key={query} id="docs-query" name="q" type="search" defaultValue={query} placeholder="Try claim, quest brief or MCP" />
-          <button className="td-btn td-btn-primary" type="submit">Search</button>
-          {searching ? <Link className="td-btn" href="/docs">Clear</Link> : null}
+        <div>
+          <h1>Documentation</h1>
+          <p className={styles.lede}>Find a guide, a quest term or an MCP tool.</p>
+          <form action="/docs" method="get" role="search" className={styles.search}>
+            <label htmlFor="docs-query" className="sr-only">Search documentation</label>
+            <div className="td-search">
+              <Icon name="search" size={17} />
+              <input key={query} id="docs-query" name="q" className="td-input" type="search" defaultValue={query} placeholder="Search docs" />
+            </div>
+            <button className="td-btn td-btn-primary" type="submit">Search</button>
+            {searching ? <Link className="td-link" href="/docs">Clear</Link> : null}
+          </form>
+          <nav aria-label="Documentation shortcuts" className={styles.links}>
+            <a href={searching ? '/docs#guides' : '#guides'}>Guides</a>
+            <a href={searching ? '/docs#mcp' : '#mcp'}>MCP reference</a>
+            <a href={searching ? '/docs#glossary' : '#glossary'}>Glossary</a>
+            <a href="/llms-full.txt">Plain Markdown</a>
+          </nav>
         </div>
-      </form>
+        {!searching ? (
+          <div className={styles.first}>
+            <h2>Your first hour</h2>
+            <p>Follow a quest from sign-up to a reviewed pull request.</p>
+            <Link href="/docs/your-first-hour">Start the guide <Icon name="arrow-right" /></Link>
+            <Link href="/docs/start-a-project">Guide for maintainers <Icon name="arrow-right" /></Link>
+          </div>
+        ) : null}
+      </header>
       {searching ? (
         <p className={styles.result} role="status">{count} {count === 1 ? 'result' : 'results'} for “{query}”</p>
       ) : (
@@ -67,13 +80,21 @@ export function DocsBrowser({ query = '' }: { query?: string }) {
         <section id="mcp" className={styles.section} aria-labelledby="mcp-title">
           <h2 id="mcp-title">MCP tool reference <span className={styles.badge}>Beta</span></h2>
           <p>{MCP_STATUS}</p>
-          <div className={styles.links}><Link href="/docs/connect-through-mcp">Set up MCP <Icon name="arrow-right" size={13} /></Link><a href="/llms-full.txt">Tool schemas in Markdown</a></div>
+          <AgentSetupButton />
+          <div className={styles.links}>
+            <Link href="/docs/connect-through-mcp#mcp-setup-title">Set up MCP <Icon name="arrow-right" size={13} /></Link>
+            <a href="/llms-full.txt">Tool schemas in Markdown</a>
+          </div>
           <p className={styles.endpoint}>Endpoint <code>https://tanduna.com/api/mcp</code></p>
           <ul className={styles.tools}>
             {tools.map((tool) => (
               <li key={tool.name}>
                 <details>
-                  <summary><code>{tool.name}</code><span className={styles.badge}>{tool.annotations.readOnlyHint ? 'Read' : 'Write'}</span></summary>
+                  <summary>
+                    <code>{tool.name}</code>
+                    <span className={styles.badge} data-read={tool.annotations.readOnlyHint}>{tool.annotations.readOnlyHint ? 'Read' : 'Write'}</span>
+                    <Icon name="chevron-down" size={14} />
+                  </summary>
                   <p>{tool.description}</p>
                   <p className={styles.inputLabel}>Input schema</p>
                   <pre tabIndex={0} aria-label={`${tool.name} input schema`}><code>{JSON.stringify(tool.inputSchema, null, 2)}</code></pre>
