@@ -74,6 +74,10 @@ describe('creating a quest', () => {
     expect(html).not.toMatch(/poll|plan review/i);
     // Three sizes, M picked unless the maintainer says otherwise.
     expect(html.match(/name="sizeClass"/g)).toHaveLength(3);
+    expect(html).toContain('id="quest-size-help"');
+    expect(html).toContain('aria-describedby="quest-size-help"');
+    expect(html).toContain('id="task-create-sizeClass"');
+    expect(html).toContain('Size M · 600 lines');
     expect(html).toMatch(/<input[^>]*name="sizeClass"[^>]*checked=""[^>]*value="M"|<input[^>]*name="sizeClass"[^>]*value="M"[^>]*checked=""/);
   });
 });

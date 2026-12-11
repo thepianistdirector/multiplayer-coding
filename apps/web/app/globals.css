@@ -1364,20 +1364,21 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
   }
   .td-label {
     display: block;
-    margin-bottom: 6px;
-    font-size: 13px;
-    font-weight: 500;
+    margin-bottom: 5px;
+    font-size: 14px;
+    font-weight: 600;
     color: var(--text-primary);
   }
   .td-hint {
-    margin: 4px 0 0;
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--text-muted);
+    margin: 5px 0 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
   }
   .td-error {
     margin: 4px 0 0;
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--danger);
   }
   .td-form {
@@ -1400,10 +1401,10 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
     margin: 0 0 4px;
     padding: 0;
     font-family: var(--font-display);
-    font-size: 16px;
+    font-size: 19px;
     font-stretch: 100%;
-    font-weight: 800;
-    letter-spacing: -0.005em;
+    font-weight: 640;
+    letter-spacing: -.02em;
     color: var(--text-primary);
   }
   /* A group of repeated fields inside a section (checks, evidence, steps): between a section and an item label. */
@@ -1481,10 +1482,10 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
     position: relative;
     display: inline-flex;
     align-items: center;
-    min-height: 28px;
-    padding: 0 10px;
-    border-radius: 6px;
-    font-size: 13px;
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 7px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--text-secondary);
     cursor: pointer;
@@ -1503,8 +1504,10 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
     color: var(--text-primary);
   }
   .td-choice-pill:has(input:checked) {
-    background: var(--bg-hover);
-    color: var(--text-primary);
+    background: var(--bg-surface);
+    box-shadow: var(--shadow-control);
+    color: var(--accent-primary);
+    font-weight: 620;
   }
   .td-choice-pill:has(input:focus-visible) {
     outline: 2px solid var(--focus-ring);
@@ -1512,7 +1515,8 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
   }
   @media (max-width: 767px) {
     .td-choice-pill {
-      min-height: 34px;
+      min-height: 44px;
+      padding-inline: 9px;
     }
   }
   .td-kbd {
@@ -1528,12 +1532,54 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
   }
 
   /* Boxes, notices, empty states ------------------------------------------- */
-  .td-box {
+  .td-box, .td-content > .td-section:has(> .td-form) {
     border: 1px solid var(--border-subtle);
-    border-radius: 8px;
-    background: rgba(11, 14, 31, 0.025);
-    padding: 14px;
+    border-radius: var(--radius-panel);
+    background: var(--bg-surface);
+    padding: clamp(16px, 2.1vw, 26px);
     min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .td-settings .td-box h2 { font-size: 20px; font-weight: 640; }
+  .td-settings .td-group { margin-top: 24px; }
+  .td-editor-link { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .td-editor-link::after {
+    content: '';
+    width: 9px;
+    height: 9px;
+    margin-right: 5px;
+    border-color: var(--accent-primary);
+    border-width: 2px 2px 0 0;
+    flex: none;
+    transform: rotate(45deg);
+  }
+  .td-project-builder > section { min-width: 0; }
+  .td-project-builder > section + section, .td-project-builder > div:last-child {
+    border-top: 1px solid var(--border-subtle);
+    padding-top: 24px;
+  }
+  .td-project-builder [hidden] { display: none; }
+  .td-step-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-size: 21px; }
+  .td-step-number {
+    display: inline-flex;
+    flex: none;
+    justify-content: center;
+    align-items: center;
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    font: 600 14px var(--font-mono);
+    color: var(--accent-primary);
+    background: var(--accent-soft);
+  }
+  .td-step-number[data-complete='true'] { color: var(--success); background: color-mix(in srgb, var(--success) 10%, transparent); }
+  .td-project-builder .td-choices { width: fit-content; }
+  .td-project-builder .td-choice-pill { justify-content: center; flex: 1 1 auto; }
+  .td-btn-danger:not(.td-btn-ghost) { border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+  .td-btn-danger:not(:disabled):not([aria-disabled='true']):hover {
+    background: color-mix(in srgb, var(--danger) 9%, var(--bg-surface));
+    border-color: var(--danger);
+    color: var(--danger);
   }
   .td-box-title {
     margin: 0;

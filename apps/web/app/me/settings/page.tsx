@@ -35,11 +35,11 @@ export default async function ProfileSettingsPage({
         crumbs={[{ label: 'Home', href: '/me' }, { label: 'Profile' }]}
         actions={
           <Link href={profileHref} className="td-btn td-btn-ghost td-btn-sm">
-            View
+            View profile
           </Link>
         }
       />
-      <main className="td-content td-content-narrow">
+      <main className="td-content td-content-narrow td-settings">
         <ContentTitle title="Profile" sub={<span className="font-mono">@{profile.username}</span>} />
         <ProfileSettingsForm
           action={saveProfileAction}

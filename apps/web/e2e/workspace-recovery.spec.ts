@@ -24,6 +24,35 @@ test('editing a confirmed profile hides the saved status', async ({ page }) => {
   await expect(page.locator('input[name=displayName]')).toHaveValue(name);
 });
 
+test('a fresh project starts at the repository and still shows a restored draft', async ({ page }) => {
+  await signIn(page);
+  await page.goto('/new');
+  await expect(page.getByRole('heading', { name: /Step 1: Repository/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create project' })).toBeDisabled();
+  const name = page.locator('input[name="name"]');
+  await expect(name).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Add images' })).toBeHidden();
+
+  // Restore a local draft while GitHub still has no confirmed repository.
+  const key = 'tanduna:new-project:usr_bob:v1';
+  await expect.poll(() => page.evaluate((k) => !!sessionStorage.getItem(k), key)).toBe(true);
+  await page.evaluate((k) => {
+    const draft = JSON.parse(sessionStorage.getItem(k)!);
+    draft.values.name = 'Sky atlas';
+    sessionStorage.setItem(k, JSON.stringify(draft));
+  }, key);
+  await page.reload();
+  await expect(name).toBeVisible();
+  await expect(name).toHaveValue('Sky atlas');
+  await expect(name).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Create project' })).toBeDisabled();
+
+  await page.goto('/new?attempt=');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('This form could not be reopened');
+  await expect(page.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/me');
+  await expect(name).toHaveCount(0);
+});
+
 test('the mobile menu closes before keyboard focus leaves its panel', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -85,7 +114,7 @@ test('controlled drafts retain text entered before hydration and after the next 
         ['input[name=displayName]', 'Early name'],
         ['textarea[name=bio]', 'Early biography'],
       ],
-      next: (p) => p.getByRole('button', { name: 'Add', exact: true }).first().click(),
+      next: (p) => p.getByRole('button', { name: 'Add skill', exact: true }).click(),
     },
   ];
   for (const width of [1280, 390, 320]) {

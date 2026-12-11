@@ -41,7 +41,10 @@ describe('a quest from a GitHub issue', () => {
   it('offers it beside the blank form without calling GitHub', async () => {
     const app = fakeApp();
     const html = await render(app);
-    expect(html).toContain('href="/projects/parser/quests/new?from=issues"');
+    expect(html).toMatch(/<a[^>]*class="td-btn[^"]*"[^>]*href="\/projects\/parser\/quests\/new\?from=issues"/);
+    expect(html).toContain('aria-labelledby="quest-summary-title"');
+    expect(html).toContain('0 of 4 required fields filled');
+    expect(html).toContain('href="#task-create-acceptanceCriteria"');
     expect(html).toContain('Publish quest');
     expect(app.listRepositoryIssues).not.toHaveBeenCalled();
   });
@@ -60,6 +63,11 @@ describe('a quest from a GitHub issue', () => {
     expect(html).toContain('1. Open an &lt;empty&gt; file.');
     expect(html).toContain('From GitHub issue #7: https://github.com/octo/parser/issues/7');
     expect(html).toContain('Nothing is saved yet');
+    expect(html).toContain('aria-labelledby="quest-summary-title"');
+    const summary = html.split('aria-labelledby="quest-summary-title"')[1]!.split('</aside>')[0]!;
+    expect(summary).toContain('Empty files crash the parser');
+    expect(summary).toContain('2 of 4 required fields filled');
+    expect(summary).not.toContain('Open an &lt;empty&gt; file.');
     expect(html).toContain('Publish quest');
     expect(app.getRepositoryIssue).toHaveBeenCalledExactlyOnceWith('owner', 'parser', 7);
     expect(app.createTask).not.toHaveBeenCalled();

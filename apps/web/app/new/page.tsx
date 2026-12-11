@@ -45,9 +45,9 @@ export default async function NewProject({ searchParams }: { searchParams: Promi
   if (callback.kind !== 'absent') {
     return (
       <AppFrame viewer={viewer}>
-        <Bar crumbs={[{ label: 'Home', href: '/me' }, { label: 'New' }]} />
+        <Bar crumbs={[{ label: 'Home', href: '/me' }, { label: 'New project' }]} />
         <main className="td-content td-content-narrow">
-          <ContentTitle title="New" />
+          <ContentTitle title="New project" />
           <ProjectCreationReturn
             attempt={callback.kind === 'attempt' ? callback.attempt : null}
             status={callback.kind === 'attempt' ? callback.status : 'failed'}
@@ -70,7 +70,7 @@ export default async function NewProject({ searchParams }: { searchParams: Promi
       <main className="td-content td-content-narrow">
         <ContentTitle
           title="New project"
-          sub="Give your project a home for its plan, people and work."
+          sub="Choose a GitHub repository, then set up its page on Tanduna."
         />
         <ProjectCreateForm action={createProjectAction}
           actorId={user.id}

@@ -29,8 +29,14 @@ export default async function NewTask({ params, searchParams }: {
   const base = `/projects/${project.slug}/quests/new`;
   return <>
     <Bar crumbs={[{ label: project.name, href: `/projects/${project.slug}` }, { label: 'Quests', href: `/projects/${project.slug}/quests` }, { label: 'New quest' }]} />
-    <main className="td-content td-content-narrow">
-      <ContentTitle title="New quest" sub="Say what to do and how you will know it is done." />
+    <main className={canCreate && start.step === 'write' ? 'td-content td-content-wide' : 'td-content td-content-narrow'}>
+      <ContentTitle
+        title="New quest"
+        sub="Describe one change and how a contributor can prove it works."
+        actions={issuesFrom && start.step === 'write' && !start.issue ? (
+          <Link className="td-btn" href={`${base}?from=issues`} prefetch={false}>Start from an issue</Link>
+        ) : null}
+      />
       {!canCreate ? (
         <div className="mt-6"><Empty title="A maintainer can create this quest." body="Ask a project maintainer to add the work."
           actions={<Link href={`/projects/${project.slug}/quests`} className="td-btn td-btn-sm">Back to quests</Link>} /></div>
@@ -42,8 +48,6 @@ export default async function NewTask({ params, searchParams }: {
             <p>Filled in from <a href={start.issue.url}>issue #{start.issue.number}</a>. Add the goal and the acceptance criteria. Nothing is saved yet.</p>
             <p><Link href={`${base}?from=issues`}>Pick another issue</Link></p>
           </div>
-        ) : issuesFrom ? (
-          <p className="td-more mt-6">Already written up on GitHub? <Link href={`${base}?from=issues`}>Start from an issue</Link></p>
         ) : null}
         <TaskCreateForm key={start.issue?.number ?? 'blank'} action={createQuestAction} slug={project.slug}
           repository={repository?.fullName ?? null} initial={start.issue ? questFromIssue(start.issue) : undefined} />

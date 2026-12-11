@@ -11,7 +11,7 @@ export function IssuePicker({ base, repository, issues, problem }: {
   problem: string | null;
 }) {
   return (
-    <section aria-labelledby="pick-issue" className="mt-6 grid max-w-3xl gap-4">
+    <section aria-labelledby="pick-issue" className="td-box mt-6 grid max-w-3xl gap-4">
       <div className="td-group-head"><h2 id="pick-issue">Pick an issue from {repository}</h2></div>
       {problem ? <p role="alert" className="td-notice" data-tone="danger">{problem}</p> : null}
       <form action={base} method="get" className="flex flex-wrap items-end gap-3">
@@ -19,7 +19,7 @@ export function IssuePicker({ base, repository, issues, problem }: {
           <label className="td-label" htmlFor="issue-reference">Issue number or link</label>
           <input id="issue-reference" name="issue" required maxLength={300} autoComplete="off" className="td-input w-full" />
         </div>
-        <button type="submit" className="td-btn">Use this issue</button>
+        <button type="submit" className="td-btn td-btn-primary">Use this issue</button>
       </form>
       {issues && issues.length > 0 ? (
         <ul className="td-list">

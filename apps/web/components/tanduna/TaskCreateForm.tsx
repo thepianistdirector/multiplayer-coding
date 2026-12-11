@@ -2,13 +2,16 @@
 
 import { GAUNTLET_DEFAULT_SIZE_CLASS, GAUNTLET_SIZE_BUDGETS, GAUNTLET_SIZE_CLASSES } from '@multiplayer/domain';
 import Link from 'next/link';
-import { useActionState, useEffect, useMemo, useRef } from 'react';
+import { useActionState, useEffect, useMemo, useRef, useState } from 'react';
 import { guardFormAction } from '../../lib/conversation-form';
 import {
-  TASK_CREATE_LIMITS, taskCreateUncertain,
+  TASK_CREATE_LIMITS, emptyTaskCreateValues, readTaskCreateValues, taskCreateUncertain,
   type TaskCreateField, type TaskCreateState, type TaskCreateValues,
 } from '../../lib/task-create-form';
 import { SubmitButton } from './SubmitButton';
+import { Icon } from './Icon';
+import { plural } from './labels';
+import styles from './QuestEditor.module.css';
 
 type TaskCreateAction = (state: TaskCreateState, formData: FormData) => Promise<TaskCreateState>;
 type ResponseState = TaskCreateState & { responseNumber: number };
@@ -19,8 +22,50 @@ const FIELDS: { field: TaskCreateField; label: string; hint?: string; rows?: num
   { field: 'acceptanceCriteria', label: 'Acceptance criteria', hint: 'One observable result per line.', rows: 4 },
   { field: 'allowedPaths', label: 'Allowed paths', hint: 'Optional. One path or pattern per line.', rows: 2, optional: true },
   { field: 'prohibitedPaths', label: 'Excluded paths', hint: 'Optional. One path or pattern per line.', rows: 2, optional: true },
-  { field: 'requiredCommands', label: 'Proof commands', hint: 'Optional. One command per line. Commands are saved, not run.', rows: 3, optional: true },
+  { field: 'requiredCommands', label: 'Proof commands', hint: 'Optional. One command per line. Contributors run these checks.', rows: 3, optional: true },
 ];
+
+const REQUIRED = FIELDS.filter(({ optional }) => !optional);
+
+function countLines(value: string) {
+  return value.split(/\r\n?|\n/).filter((line) => line.trim()).length;
+}
+
+/** A local reading of the form. No server call, Markdown fetching or validation on each keystroke. */
+function QuestSummary({ values }: { values: TaskCreateValues }) {
+  const remaining = REQUIRED.filter(({ field }) => !values[field].trim());
+  const size = GAUNTLET_SIZE_CLASSES.find((candidate) => candidate === values.sizeClass) ?? GAUNTLET_DEFAULT_SIZE_CLASS;
+  const commands = countLines(values.requiredCommands);
+  const allowed = countLines(values.allowedPaths);
+  const excluded = countLines(values.prohibitedPaths);
+
+  return (
+    <aside className={styles.summary} aria-labelledby="quest-summary-title">
+      <h2 id="quest-summary-title">Quest summary</h2>
+      <div className={styles.preview}>
+        <strong>{values.title.trim() || 'Untitled quest'}</strong>
+        {values.goal.trim() ? <p>{values.goal}</p> : null}
+        <ul>
+          <li>Size {size} · {GAUNTLET_SIZE_BUDGETS[size]} lines</li>
+          <li>{plural(countLines(values.acceptanceCriteria), 'criterion', 'criteria')}</li>
+          <li>{commands ? plural(commands, 'proof command') : 'Manual check'}</li>
+          {allowed ? <li>{plural(allowed, 'allowed path')}</li> : null}
+          {excluded ? <li>{plural(excluded, 'excluded path')}</li> : null}
+        </ul>
+      </div>
+      <p role="status">{REQUIRED.length - remaining.length} of {REQUIRED.length} required fields filled</p>
+      {remaining.length ? (
+        <ul className={styles.remaining}>
+          {remaining.map(({ field, label }) => (
+            <li key={field}>
+              <a href={`#task-create-${field}`}>{label}<Icon name="arrow-right" size={14} /></a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </aside>
+  );
+}
 
 export function TaskCreateForm({
   action,
@@ -41,7 +86,11 @@ export function TaskCreateForm({
   }), [guarded]);
   const [state, formAction, pending] = useActionState<ResponseState, FormData>(recoverable, { status: 'idle', responseNumber: 0 });
   const summary = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const [values, setValues] = useState(initial ?? emptyTaskCreateValues);
   useEffect(() => {
+    // The browser may already hold input from before hydration or a restored navigation.
+    if (form.current) setValues(readTaskCreateValues(new FormData(form.current)));
     if (state.status !== 'idle') summary.current?.focus();
   }, [state]);
   const errors = state.status === 'invalid' ? state.errors : [];
@@ -49,7 +98,14 @@ export function TaskCreateForm({
   // Keep browser-entered values intact while the server-rendered form hydrates.
   // Each completed action remounts from its submitted values for error recovery.
   return (
-    <form key={state.responseNumber} action={formAction} noValidate className="td-form mt-6">
+    <form
+      ref={form}
+      key={state.responseNumber}
+      action={formAction}
+      onChange={(event) => setValues(readTaskCreateValues(new FormData(event.currentTarget)))}
+      noValidate
+      className={styles.editor}
+    >
       <input type="hidden" name="slug" value={slug} />
       {state.status !== 'idle' ? (
         <div ref={summary} tabIndex={-1} role="alert" className="td-notice outline-none" data-tone="danger">
@@ -61,8 +117,9 @@ export function TaskCreateForm({
           {state.status === 'uncertain' ? <a href={`/projects/${slug}/quests`} target="_blank" rel="noreferrer" className="td-btn td-btn-sm">Check quest list in another tab</a> : null}
         </div>
       ) : null}
-      <fieldset disabled={pending} className="grid min-w-0 gap-5">
+      <fieldset disabled={pending} className={styles.fields}>
         <legend className="sr-only">Quest details</legend>
+        <h2>Quest brief</h2>
         {FIELDS.map(({ field, label, hint, rows, optional }) => {
           const id = `task-create-${field}`;
           const error = errors.find((item) => item.field === field)?.message;
@@ -72,33 +129,41 @@ export function TaskCreateForm({
             maxLength: TASK_CREATE_LIMITS[field], className: 'td-input w-full',
             'aria-invalid': error ? true as const : undefined, 'aria-describedby': describedBy,
           };
-          return <div className="grid gap-2" key={field}>
-            <label className="td-label" htmlFor={id}>{label}</label>
-            {hint ? <p id={`${id}-hint`} className="td-more !mt-0">{hint}</p> : null}
-            {rows ? <textarea {...shared} rows={rows} /> : <input {...shared} autoComplete="off" />}
-            {error ? <p id={`${id}-error`} className="text-sm text-[var(--danger)]">{error}</p> : null}
-          </div>;
+          return (
+            <div className={styles.field} key={field}>
+              {field === 'allowedPaths' ? <h2>Scope and checks</h2> : null}
+              <label className="td-label" htmlFor={id}>{label}</label>
+              {hint ? <p id={`${id}-hint`} className="td-hint !mt-0">{hint}</p> : null}
+              {rows ? <textarea {...shared} rows={rows} spellCheck={optional ? false : undefined} /> : <input {...shared} autoComplete="off" />}
+              {error ? <p id={`${id}-error`} className="td-error">{error}</p> : null}
+            </div>
+          );
         })}
-        <fieldset className="grid gap-2">
-          <legend className="td-label mb-2">Size</legend>
-          <p className="td-more !mt-0">The most lines a pull request may change.</p>
-          <div className="flex flex-wrap gap-x-6">
+        <fieldset className="grid min-w-0 gap-2" id="task-create-sizeClass" tabIndex={-1} aria-describedby="quest-size-help">
+          <legend className="td-label">Size</legend>
+          <p className="td-hint !mt-0" id="quest-size-help">The most lines a pull request may change.</p>
+          <div className={styles.sizes}>
             {GAUNTLET_SIZE_CLASSES.map((size) => (
-              <label key={size} className="flex min-h-11 items-center gap-2">
-                <input type="radio" name="sizeClass" value={size} defaultChecked={size === ((state.status !== 'idle' && state.values.sizeClass) || GAUNTLET_DEFAULT_SIZE_CLASS)} />
+              <label key={size} className="td-choice">
+                <input type="radio" name="sizeClass" value={size} defaultChecked={size === ((state.status === 'idle' ? initial?.sizeClass : state.values.sizeClass) || GAUNTLET_DEFAULT_SIZE_CLASS)} />
                 <span><b>{size}</b> up to {GAUNTLET_SIZE_BUDGETS[size]} lines</span>
               </label>
             ))}
           </div>
         </fieldset>
-        <p className="td-more !mt-0" data-testid="task-create-repository">
+      </fieldset>
+      <QuestSummary values={values} />
+      <fieldset disabled={pending} className={styles.finish}>
+        <legend className="sr-only">Save or publish</legend>
+        <h2>Before publishing</h2>
+        <p data-testid="task-create-repository">
           {repository ? (
             <>Pull requests to <span className="font-mono">{repository}</span> that name this quest are checked by the Gauntlet.</>
           ) : (
             <>No repository is connected, so the Gauntlet cannot check pull requests for this quest. Connect one from the project first.</>
           )}
         </p>
-        <p className="td-more !mt-0">Publishing puts it on the quest board for anyone to claim. The paths and proof commands are fixed from then on.</p>
+        <p>Publishing fixes the paths and proof commands. Public projects also list the quest on the board.</p>
         <div className="flex flex-wrap items-center gap-3">
           <SubmitButton name="intent" value="publish" pendingLabel="Publishing…">Publish quest</SubmitButton>
           <SubmitButton name="intent" value="draft" pendingLabel="Saving…" className="td-btn">Save draft</SubmitButton>
