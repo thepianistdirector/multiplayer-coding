@@ -135,7 +135,7 @@ export function createTaskWorkBrief(project: Project, task: Task, claimantDispla
       ? ['This quest is not linked to this repository, so the Gauntlet would bounce your pull request. Ask a maintainer to link it before you start.', '']
       : []),
     ...(fields.baseSha ? ['Base commit:', '', fenced(fields.baseSha), ''] : []),
-    'Claim the quest first (`tanduna.quests.claim`, or Claim on its page). The Tanduna Gauntlet then bounces a pull request that:',
+    'Start work only when you hold the claim. If the quest is available, use `tanduna.quests.claim` or Claim on its page. The Tanduna Gauntlet bounces a pull request that:',
     '',
     `- does not name this quest: push branch \`${questBranch(task.id)}\` (a suffix such as \`${questBranch(task.id)}-short-name\` is fine) or add the line \`Quest: ${task.id}\` to the description;`,
     '- is not opened by the GitHub account linked on Tanduna to the person holding the claim (link it at `/me/settings`);',

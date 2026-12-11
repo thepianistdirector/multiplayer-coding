@@ -63,6 +63,8 @@ describe('ordinary publication-aware task readiness', () => {
     const html = renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [waiting] }));
     expect(html).toContain('>Waiting<');
     expect(html).not.toContain('>Ready<');
+    const backlog = { ...task('BACKLOG'), available: true };
+    expect(renderToStaticMarkup(createElement(ProjectWorkListTasks, { slug: 'project', tasks: [backlog] }))).toContain('>Backlog<');
     expect(readinessSummary({ open: 2, ready: 2, available: 1, closed: 0, backlog: 0, underway: 0, unpublished: 0 }))
       .toBe('1 ready to claim, 1 waiting.');
   });

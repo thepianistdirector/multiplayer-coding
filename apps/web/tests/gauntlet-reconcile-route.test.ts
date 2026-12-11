@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { POST } from '../app/api/v1/gauntlet/reconcile/route';
+import { cachedPublicRead } from '../lib/public-read-cache';
 
 /*
  * The scheduled Gauntlet recovery: a secret-protected endpoint a scheduler calls so a
@@ -62,12 +63,14 @@ describe('POST /api/v1/gauntlet/reconcile', () => {
   });
 
   test('reconciles unfinished runs, ends expired claims, saves, and lists the outcomes', async () => {
+    await cachedPublicRead('board', async () => 'claimed');
     vi.stubEnv('GAUNTLET_RECONCILE_SECRET', SECRET);
     const response = await POST(request(`Bearer ${SECRET}`));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ ok: true, reconciled: RECONCILED, releasedClaims: 2 });
     expect(reconcileGauntlet).toHaveBeenCalledWith(25);
     expect(releaseExpiredClaims).toHaveBeenCalledOnce();
+    await expect(cachedPublicRead('board', async () => 'open')).resolves.toBe('open');
     expect(reconcileGauntlet.mock.invocationCallOrder[0]!).toBeLessThan(state.saveApp.mock.invocationCallOrder[0]!);
   });
 });

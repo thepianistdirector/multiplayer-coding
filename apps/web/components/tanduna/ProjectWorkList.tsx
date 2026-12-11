@@ -35,7 +35,7 @@ export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: Pro
     <ul className="td-list">
       {tasks.map((task) => {
         const saved = taskWorkStatus(task.status, task.publication);
-        const workStatus = saved === 'READY' || saved === 'BACKLOG' ? (task.available ? 'READY' : 'WAITING') : saved;
+        const workStatus = !task.available && (saved === 'READY' || saved === 'BACKLOG') ? 'WAITING' : saved;
         return (
           <li key={task.id} className="td-row">
             <StatusDot kind="task" status={workStatus} />

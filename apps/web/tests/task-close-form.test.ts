@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomainError } from '@multiplayer/domain';
 import { closeQuestAction } from '../app/projects/[projectSlug]/quests/[taskId]/(work)/close/actions';
 import { closeExpectedFields, questCanBeClosed, readCloseInput } from '../lib/task-close-form';
+import { cachedPublicRead } from '../lib/public-read-cache';
 
 const mocks = vi.hoisted(() => ({ getScopedTask: vi.fn(), closeQuest: vi.fn(), persist: vi.fn(), revalidate: vi.fn() }));
 vi.mock('../lib/actor', () => ({ requireActor: async () => ({ id: 'owner' }) }));
@@ -41,6 +42,7 @@ describe('closing a quest from the web', () => {
   });
 
   it('sends the revision and models the maintainer saw, with the reason', async () => {
+    await cachedPublicRead('board', async () => 'waiting');
     await expect(closeQuestAction(idle, form('Already built in #131\r\n'))).rejects.toThrow('/projects/tanduna/quests/tsk_1?notice=quest-closed');
     expect(mocks.closeQuest).toHaveBeenCalledWith('owner', 'tanduna', {
       taskId: 'tsk_1',
@@ -48,6 +50,8 @@ describe('closing a quest from the web', () => {
       reason: 'Already built in #131',
     });
     expect(mocks.persist).toHaveBeenCalledOnce();
+    await expect(cachedPublicRead('board', async () => 'ready')).resolves.toBe('ready');
+    expect(mocks.revalidate).toHaveBeenCalledWith('/quests');
     expect(mocks.persist.mock.invocationCallOrder[0]).toBeLessThan(mocks.revalidate.mock.invocationCallOrder[0]!);
   });
 

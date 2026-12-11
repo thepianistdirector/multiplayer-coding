@@ -133,7 +133,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
             <Link href="/quests?open=1" className="td-btn td-btn-primary td-btn-lg">Find a ready quest</Link>
           ) : null}
           {/* Claiming is the main action while the quest is free; once you hold it, handing it to your agent is. */}
-          {finished ? null : <CopyForAgentButton briefHref={briefHref} className={`td-btn td-btn-lg ${holding ? 'td-btn-primary' : ''}`} />}
+          {!finished && (canStart || unpublished) ? <CopyForAgentButton briefHref={briefHref} className={`td-btn td-btn-lg ${holding ? 'td-btn-primary' : ''}`} /> : null}
         </div>
         <div className={styles.face}>
           {goal ? (
@@ -216,7 +216,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
                 <AgentSetupButton className="td-btn" />
               </>
             ) : (
-              <p className={styles.setup}>The Gauntlet checks who holds the claim. You can still <a href={briefHref}>read the brief</a>.</p>
+              <p className={styles.setup}>You can <a href={briefHref}>read the brief</a> without claiming this quest.</p>
             )}
           </section>
         )}

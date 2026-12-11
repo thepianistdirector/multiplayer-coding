@@ -350,7 +350,7 @@ const tools: RegisteredTool[] = [
       name: 'tanduna.quests.list',
       title: 'Find quests',
       description: 'Each quest has an available flag. Set available to true to find unclaimed quests with all prerequisites done or closed. Without projectSlug, search open quests across public projects, unclaimed first. With projectSlug, filter by view (open by default, closed or all) and saved status too. Pass nextCursor (or page.nextCursor) back as cursor with the same filters for the next page.',
-      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), query: { type: 'string', maxLength: 200 }, available: { type: 'boolean', description: 'true keeps only quests you can claim now: nobody holds them and their prerequisites are finished.' }, limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 }, cursor: stringSchema('Cursor from the previous page.', 16000), view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES } }),
+      inputSchema: objectSchema({ projectSlug: stringSchema('Project slug.', 200), query: { type: 'string', maxLength: 200 }, available: { type: 'boolean', description: 'true keeps unclaimed quests with no unfinished prerequisites. Role and claim limits still apply.' }, limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 }, cursor: stringSchema('Cursor from the previous page.', 16000), view: { type: 'string', enum: ['open', 'closed', 'all'] }, status: { type: 'string', enum: TASK_STATUSES } }),
       annotations: readAnnotations,
     },
     mutates: false,

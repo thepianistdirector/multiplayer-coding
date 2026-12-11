@@ -2,6 +2,7 @@ import { isDomainError } from '@multiplayer/domain';
 import { configuredWebhookSecret } from '@multiplayer/config';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
 import { collapseAuthErrorToResponse } from '../../../../../lib/not-found';
+import { clearPublicReadCache } from '../../../../../lib/public-read-cache';
 
 export async function POST(request: Request) {
   if (!configuredWebhookSecret(process.env.GITHUB_WEBHOOK_SECRET)) {
@@ -19,6 +20,8 @@ export async function POST(request: Request) {
     // They are returned too, so GitHub's delivery log shows which delivery published a verdict that had failed.
     const reconciled = await app.reconcileGauntlet(5);
     await saveApp(app);
+    // Recording a merge closes the quest and can unlock others.
+    if (event.gauntlet.length || reconciled.length) clearPublicReadCache();
     return Response.json({ ok: true, event, reconciled });
   } catch (error) {
     const collapsed = collapseAuthErrorToResponse(error);

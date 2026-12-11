@@ -1,6 +1,7 @@
 import { DomainError } from '@multiplayer/domain';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { POST as postGitHubWebhook } from '../app/api/v1/github/webhook/route';
+import { cachedPublicRead } from '../lib/public-read-cache';
 
 const state = vi.hoisted(() => ({
   app: null as unknown,
@@ -80,7 +81,8 @@ test.each(['', ' ', 'dev-github-webhook-secret', 'dev-lemonsqueezy-secret', ' de
 
 describe.each(providers)('$name webhook route', ({ mutationName, post, request, extra }) => {
   test('waits for the authoritative mutation before saving and acknowledging', async () => {
-    const event = { id: 'event-1', duplicate: false };
+    await cachedPublicRead('board', async () => 'waiting');
+    const event = { id: 'event-1', duplicate: false, gauntlet: [{ pullNumber: 2, status: 'PASSED', publishState: 'PUBLISHED' }] };
     const pendingMutation = deferred<typeof event>();
     const mutation = vi.fn(() => pendingMutation.promise);
     const extras: Record<string, ReturnType<typeof vi.fn>> = extra();
@@ -98,6 +100,7 @@ describe.each(providers)('$name webhook route', ({ mutationName, post, request, 
 
     pendingMutation.resolve(event);
     const response = await responsePromise;
+    await expect(cachedPublicRead('board', async () => 'ready')).resolves.toBe('ready');
 
     expect(state.saveApp).toHaveBeenCalledOnce();
     expect(state.saveApp).toHaveBeenCalledWith(app);

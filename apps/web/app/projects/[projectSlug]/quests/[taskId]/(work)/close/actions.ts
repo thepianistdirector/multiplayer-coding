@@ -6,6 +6,7 @@ import { isDomainError } from '@multiplayer/domain';
 import { requireActor } from '../../../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../../../lib/app-instance';
 import { loadOrNotFound } from '../../../../../../../lib/not-found';
+import { clearPublicReadCache } from '../../../../../../../lib/public-read-cache';
 import { readCloseInput, type CloseQuestState } from '../../../../../../../lib/task-close-form';
 
 /** Closes an open quest through the same server path as `tanduna.quests.update`. */
@@ -32,7 +33,9 @@ export async function closeQuestAction(_previous: CloseQuestState, data: FormDat
     return { status: 'rejected', message };
   }
   await saveApp(app);
+  clearPublicReadCache();
   for (const path of [
+    '/quests',
     `/projects/${project.slug}/quests`,
     `/projects/${project.slug}/quests/${task.id}`,
     `/projects/${project.slug}`,
