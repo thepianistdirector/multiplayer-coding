@@ -7,6 +7,7 @@ import { currentActor } from '../../../../../lib/actor';
 import { getApp, saveApp } from '../../../../../lib/app-instance';
 import { authReturnEntry } from '../../../../../lib/auth-return';
 import { loadOrNotFound, throwNotFoundOnAuthError } from '../../../../../lib/not-found';
+import { clearPublicReadCache } from '../../../../../lib/public-read-cache';
 import type { TaskActionState } from '../../../../../lib/task-form';
 
 /**
@@ -47,6 +48,8 @@ export async function publicClaimAction(_state: TaskActionState, formData: FormD
     };
   }
   await saveApp(app);
+  clearPublicReadCache();
+  revalidatePath('/quests');
   revalidatePath(questPath);
   revalidatePath(`/projects/${project.slug}`);
   if (joining) revalidatePath(`/projects/${project.slug}`, 'layout');
@@ -81,6 +84,8 @@ export async function publicReleaseAction(_state: TaskActionState, formData: For
   }
   if (released) {
     await saveApp(app);
+    clearPublicReadCache();
+    revalidatePath('/quests');
     revalidatePath(`/projects/${project.slug}`);
     revalidatePath('/me');
   }

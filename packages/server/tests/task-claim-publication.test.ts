@@ -86,7 +86,11 @@ describe('ordinary task claim publication state', () => {
     const everywhere = async () => (await app.searchPublicQuests({ q: '', available: true, limit: 25, offset: 0 })).quests.map((quest) => quest.task.id);
     const board = async () => {
       const result = await app.searchPublicQuests({ q: '', available: false, limit: 25, offset: 0 });
-      return Object.fromEntries(result.quests.map(({ task, available }) => [task.id, available]));
+      const project = await app.listProjectTaskPage('claim-publication', 'member');
+      const flags = Object.fromEntries(project.tasks.map((task) => [task.id, task.available]));
+      expect(project.totals.available).toBe(Object.values(flags).filter(Boolean).length);
+      expect(flags).toEqual(Object.fromEntries(result.quests.map(({ task }) => [task.id, task.available])));
+      return flags;
     };
     expect(await available()).toEqual([first.id]);
     expect(await everywhere()).toEqual([first.id]);

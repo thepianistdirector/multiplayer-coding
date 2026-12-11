@@ -88,6 +88,8 @@ export async function releaseAction(
   }
   await saveApp(app);
   refreshTask(slug, taskId);
+  clearPublicReadCache();
+  revalidatePath('/quests');
   redirect(`${taskPath(slug, taskId)}?notice=released`);
 }
 

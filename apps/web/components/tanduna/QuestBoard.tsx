@@ -171,7 +171,7 @@ export function QuestTicket({ entry }: { entry: QuestBoardEntry }) {
       <div className={styles.stub}>
         {task.claim ? (
           <span className={styles.claimed}>Claimed · {task.claim.displayName}</span>
-        ) : entry.available ? (
+        ) : task.available ? (
           <span className={styles.open}>Ready to claim</span>
         ) : (
           <span className={styles.waiting}>{task.status === 'READY' || task.status === 'BACKLOG' ? 'Waiting' : humanize(task.status)}</span>

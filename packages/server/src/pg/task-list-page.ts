@@ -23,7 +23,7 @@ const CLAIMABLE = `(t.status IN ('BACKLOG', 'READY') AND (t.claim IS NULL OR t.c
 
 /** The task columns a summary shows (no body, fence detail or planning evidence), read by key from fields. */
 const TASK_SUMMARY_COLUMNS = `t.id, t.project_id, t.title, t.status, t.revision, t.revision_hash,
-              t.claim, t.model_requirement, t.planning_requirements, t.supersession,
+              t.claim, t.model_requirement, t.planning_requirements, t.supersession, ${CLAIMABLE} AS quest_available,
               t.fields->'acceptanceCriteria' AS quest_acceptance_criteria, t.fields->>'goal' AS quest_goal,
               t.fields->'requiredCommands' AS quest_required_commands, t.fields->'allowedPaths' AS quest_allowed_paths`;
 
@@ -101,6 +101,7 @@ export function listProjectTaskPage(
       `SELECT
       count(*) AS all, count(*) FILTER (WHERE NOT (${closed})) AS open, count(*) FILTER (WHERE ${closed}) AS closed,
       count(*) FILTER (WHERE t.status = 'READY' AND NOT (${unpublished})) AS ready,
+      count(*) FILTER (WHERE ${CLAIMABLE}) AS available,
       count(*) FILTER (WHERE t.status IN ('CLAIMED', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW') AND NOT (${unpublished})) AS underway,
       count(*) FILTER (WHERE t.status = 'BACKLOG' AND NOT (${unpublished})) AS backlog,
       count(*) FILTER (WHERE NOT (${closed}) AND ${unpublished}) AS unpublished,
@@ -118,6 +119,7 @@ export function listProjectTaskPage(
       open: Number(c.open),
       closed: Number(c.closed),
       ready: Number(c.ready),
+      available: Number(c.available),
       underway: Number(c.underway),
       backlog: Number(c.backlog),
       unpublished: Number(c.unpublished),
@@ -167,6 +169,7 @@ export function listProjectTaskPage(
       filteredCounts,
       tasks: rows.map((task) => ({
         ...toTaskSummary(task, names.get(task.claim?.userId ?? '')),
+        available: task.available,
         ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
       })),
       page: taskPageNavigation(project.id, filters, rows, total, previous, next, reset),
@@ -177,8 +180,9 @@ export function listProjectTaskPage(
 const textList = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
 
 /** The summary input for one row read with TASK_SUMMARY_COLUMNS. */
-function summaryTask(row: Record<string, unknown>): Parameters<typeof toTaskSummary>[0] {
+function summaryTask(row: Record<string, unknown>): Parameters<typeof toTaskSummary>[0] & { available: boolean } {
   return {
+    available: row.quest_available === true,
     id: String(row.id),
     projectId: String(row.project_id),
     title: String(row.title),
@@ -251,7 +255,7 @@ async function readPublicQuests(tx: PoolClient, rest: string, values: unknown[])
   const result = await tx.query(
     `SELECT ${TASK_SUMMARY_COLUMNS},
             p.slug AS quest_project_slug, p.name AS quest_project_name, p.category AS quest_project_category,
-            g.size_class AS quest_size_class, ${CLAIMABLE} AS quest_available
+            g.size_class AS quest_size_class
      FROM tasks t JOIN projects p ON p.id = t.project_id
      LEFT JOIN quest_gauntlet_settings g ON g.task_id = t.id
      ${rest}`,
@@ -261,7 +265,6 @@ async function readPublicQuests(tx: PoolClient, rest: string, values: unknown[])
   const names = await loadPublicProfiles(tx, rows.flatMap(({ task }) => (task.claim ? [task.claim.userId] : [])));
   const publications = await pagePublications(tx, null, rows.map(({ task }) => task.id));
   return rows.map(({ row, task }) => ({
-    available: row.quest_available === true,
     project: {
       slug: String(row.quest_project_slug),
       name: String(row.quest_project_name),
@@ -269,6 +272,7 @@ async function readPublicQuests(tx: PoolClient, rest: string, values: unknown[])
     },
     task: {
       ...toTaskSummary(task, names.get(task.claim?.userId ?? '')),
+      available: task.available,
       ...(publications.has(task.id) ? { publication: publications.get(task.id)! } : {}),
     },
     sizeClass: row.quest_size_class === null ? null : (String(row.quest_size_class) as PublicQuest['sizeClass']),

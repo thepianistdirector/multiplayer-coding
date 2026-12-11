@@ -42,7 +42,7 @@ describe('public quest board read', () => {
         statements.push(sql);
         if (/lookup_project_by_slug/.test(sql)) return { rows: [project] };
         if (/count\(\*\) AS all/.test(sql)) {
-          return { rows: [{ all: 0, open: 0, closed: 0, ready: 0, underway: 0, backlog: 0, unpublished: 0, filtered_all: 0, filtered_open: 0, filtered_closed: 0, before_anchor: 0, after_anchor: 0 }] };
+          return { rows: [{ all: 0, open: 0, closed: 0, ready: 0, available: 0, underway: 0, backlog: 0, unpublished: 0, filtered_all: 0, filtered_open: 0, filtered_closed: 0, before_anchor: 0, after_anchor: 0 }] };
         }
         return { rows: [] };
       },

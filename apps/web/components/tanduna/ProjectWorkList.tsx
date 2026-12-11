@@ -6,31 +6,19 @@ import { Icon } from './Icon';
 import { ModelChips } from './TaskModel';
 import { StatusDot, StatusTag } from './Tag';
 import { plural } from './labels';
-import type { TaskSummary } from '../../lib/scoped';
+import type { ProjectTaskPage } from '@multiplayer/server';
 
 /** Counts describe visible saved work after publication state has been considered. */
-export type TaskReadiness = {
-  /** Published or legacy tasks marked READY; existing claim and execution gates still apply. */
-  ready: number;
-  /** Tasks already claimed, in progress, blocked or in review: taken, not open to a new contributor. */
-  underway: number;
-  /** Planned tasks not yet marked ready. */
-  backlog: number;
-  /** Open drafts and submissions not yet published. */
-  unpublished: number;
-  /** Done or cancelled. */
-  closed: number;
-  /** Every task that is not closed. */
-  open: number;
-};
+export type TaskReadiness = Omit<ProjectTaskPage['totals'], 'all'>;
 
 /** Short state line for a footnote: counts by state, or the reason nothing can be picked. */
 export function readinessSummary(r: TaskReadiness): string {
   if (r.open === 0) return r.closed > 0 ? 'All quests done or cancelled.' : 'No quests yet.';
+  const waiting = r.ready + r.backlog - r.available;
   const parts = [
-    r.ready > 0 ? `${r.ready} Ready` : null,
+    r.available > 0 ? `${r.available} ready to claim` : null,
+    waiting > 0 ? `${waiting} waiting` : null,
     r.underway > 0 ? `${r.underway} claimed or underway` : null,
-    r.backlog > 0 ? `${r.backlog} planned` : null,
     r.unpublished > 0 ? `${r.unpublished} awaiting publication` : null,
   ].filter((part): part is string => part !== null);
   return `${parts.join(', ')}.`;
@@ -42,11 +30,12 @@ export function readinessSummary(r: TaskReadiness): string {
  * plain anchor to the existing Markdown route, like the task page: the browser
  * owns the attachment. Downloading it reserves nothing and proves no work.
  */
-export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: TaskSummary[] }) {
+export function ProjectWorkListTasks({ slug, tasks }: { slug: string; tasks: ProjectTaskPage['tasks'] }) {
   return (
     <ul className="td-list">
       {tasks.map((task) => {
-        const workStatus = taskWorkStatus(task.status, task.publication);
+        const saved = taskWorkStatus(task.status, task.publication);
+        const workStatus = saved === 'READY' || saved === 'BACKLOG' ? (task.available ? 'READY' : 'WAITING') : saved;
         return (
           <li key={task.id} className="td-row">
             <StatusDot kind="task" status={workStatus} />

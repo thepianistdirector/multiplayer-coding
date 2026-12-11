@@ -1,12 +1,10 @@
 import type { GauntletSizeClass } from '@multiplayer/domain';
-import type { TaskSummary } from './query-types.js';
+import type { ListedTask } from './task-list-page.js';
 
 /** One open task of a public project, as an anonymous reader sees it. */
 export interface PublicQuest {
   project: { slug: string; name: string; category: string };
-  task: TaskSummary;
-  /** Matches the public available filter. The claim still checks the person's role and limit. */
-  available: boolean;
+  task: ListedTask;
   /** The quest's saved Gauntlet size class, or null when no Gauntlet rules are saved. */
   sizeClass: GauntletSizeClass | null;
 }

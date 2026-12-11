@@ -62,7 +62,7 @@ describe('saved task filters', () => {
     expect(html).toContain('for="task-search"');
     expect(html).toContain('for="task-status"');
     expect(html).toContain('href="/projects/project/quests?view=all"');
-    expect(html).toContain('Unclaimed Backlog and Ready quests.');
+    expect(html).toContain('Unclaimed quests with all prerequisites done or closed.');
     expect(html).toContain('>Apply</button>');
     expect(html).toMatch(/<details[^>]* open=""/);
     expect(html).toContain('<summary>Filter');

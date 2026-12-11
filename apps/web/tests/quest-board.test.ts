@@ -20,7 +20,7 @@ function task(over: Partial<TaskSummary> & { id: string; title: string }): TaskS
     ...over,
   };
 }
-const entry = (slug: string, name: string, category: string, t: TaskSummary): QuestBoardEntry => ({ project: { slug, name, category }, task: t, sizeClass: null, available: !t.claim });
+const entry = (slug: string, name: string, category: string, t: TaskSummary): QuestBoardEntry => ({ project: { slug, name, category }, task: { ...t, available: !t.claim }, sizeClass: null });
 
 const entries = [
   entry('motion-foundry', 'Motion Foundry', 'creative-tools', task({ id: 't1', title: 'Export the timeline to WebM', requiredCommands: ['pnpm test'], allowedPaths: ['src/export/**', 'docs/**'] })),
@@ -70,7 +70,7 @@ describe('quest board markup', () => {
   });
 
   it('distinguishes two unclaimed tickets with the same saved READY status', () => {
-    const waiting = { ...entries[0]!, available: false };
+    const waiting = { ...entries[0]!, task: { ...entries[0]!.task, available: false } };
     const html = render({ quests: [waiting, entries[1]!, entries[2]!] });
     const tickets = html.split('<h2').slice(1);
     expect(tickets[0]).toContain('>Waiting<');

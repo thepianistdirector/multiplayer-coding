@@ -107,6 +107,13 @@ describe('the quest page reads as a ticket', () => {
     expect(html).not.toContain('<b>Claim it.</b>');
   });
 
+  it.each(['no-role', 'unavailable'] as const)('does not tell a reader to claim when the claim box reports %s', (claimKind) => {
+    const html = render({ claimKind });
+    expect(html).not.toContain('<b>Claim it.</b>');
+    expect(html).not.toContain('Copy the brief into your coding agent');
+    expect(html).toContain('Download Markdown brief');
+  });
+
   it('keeps the saved network and permission limits in the details', () => {
     const limited = { ...open, fields: { ...fields, networkPolicy: 'restricted', maxExecutionPermissions: ['read-files', 'run-tests'] } } as unknown as SavedTask;
     const html = render({ task: limited });

@@ -1,5 +1,6 @@
 'use client';
 
+import type { PublicQuestClaimState } from './PublicQuestClaim';
 import { CopyForAgentButton } from './CopyForAgentButton';
 import Link from 'next/link';
 import { TaskPlanningRequirementsView } from './TaskPlanningRequirementsView';
@@ -75,7 +76,7 @@ function Terms({ values, none }: { values: readonly string[]; none: string }) {
  * is genuinely bound, and opens the project's current roadmap. `publish` and `controls` are the
  * maintainer's actions; `mergedHref` is the pull request that finished the quest.
  */
-export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], notice, publish, controls, mergedHref, holding = false }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined; holding?: boolean }) {
+export function PublicTaskBrief({ project, task, publication, prerequisites, gauntlet, claim, size, repository, pulls = [], notice, publish, controls, mergedHref, claimKind, holding = false }: { project: Project; task: SavedTask; publication?: TaskPublicationStatusData | null; prerequisites?: readonly TaskPrerequisite[]; gauntlet?: ReactNode; claim?: ReactNode; size?: QuestSizeTerm | undefined; repository?: QuestRepository | null | undefined; pulls?: readonly StampPull[]; notice?: ReactNode; publish?: ReactNode; controls?: ReactNode; mergedHref?: string | null | undefined; claimKind?: PublicQuestClaimState['kind'] | null; holding?: boolean }) {
   const fields = task.fields;
   const goal = fields.goal.trim();
   const body = fields.body.trim();
@@ -92,7 +93,10 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
   const loadedFirst = new Map((prerequisites ?? []).map((item) => [item.taskId, item]));
   const hold = prerequisiteHold(dependencies.map((id) => loadedFirst.get(id) ?? { taskId: id, title: null, status: null, read: 'not_loaded' }));
   const stamp = questStamp(task, publication ?? null, pulls, hold);
-  const canStart = holding || (!task.claim && !hold && (task.status === 'READY' || task.status === 'BACKLOG'));
+  const canClaim = claimKind === undefined
+    ? !task.claim && !hold && (task.status === 'READY' || task.status === 'BACKLOG')
+    : claimKind === 'claim' || claimKind === 'join' || claimKind === 'sign-in';
+  const canStart = holding || canClaim;
   // The details repeat the saved work status only when the stamp says something else.
   const workStatus = humanize(taskWorkStatus(task.status, publication));
   // One rule covering the repository makes the others moot; excluded paths still bind.
@@ -212,7 +216,7 @@ export function PublicTaskBrief({ project, task, publication, prerequisites, gau
                 <AgentSetupButton className="td-btn" />
               </>
             ) : (
-              <p className={styles.setup}>Only the person who holds the claim can submit a pull request. You can still <a href={briefHref}>read the brief</a>.</p>
+              <p className={styles.setup}>The Gauntlet checks who holds the claim. You can still <a href={briefHref}>read the brief</a>.</p>
             )}
           </section>
         )}
