@@ -123,6 +123,14 @@ describe.skipIf(!PG_ENABLED)('ordinary task publication lifecycle pg', () => {
   }
 
 
+  it('shows no submitted publication to the application role without an actor', async () => {
+    const { project, input } = await fixture();
+    await harness.app.submitTaskPublication('owner', project.id, input);
+    const submitted = "SELECT id FROM task_publications WHERE status = 'SUBMITTED'";
+    expect((await harness.owner.query(submitted)).rows).toHaveLength(1);
+    expect((await withActor(harness.app.pool, null, (tx) => tx.query(submitted))).rows).toEqual([]);
+  });
+
   it('atomically requeues only failed reviews and exposes the bound marker for reviewed polls', async () => {
     const { project, proposal, input } = await fixture();
     const publication = await harness.app.submitTaskPublication('owner', project.id, input);
