@@ -83,6 +83,10 @@ describe.skipIf(!PG_ENABLED)('plans saved by features that are gone pg', () => {
       verdict === 'PASSED' ? 'REVIEWED' : 'SUBMITTED',
       JSON.stringify(review),
     ]);
+    // A pass also opened the poll to members.
+    if (verdict === 'PASSED') {
+      await harness.owner.query('UPDATE task_publication_entries SET poll_visible = true WHERE publication_id = $1', [publicationId]);
+    }
     return review;
   }
 

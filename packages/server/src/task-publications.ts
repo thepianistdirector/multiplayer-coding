@@ -27,14 +27,11 @@ export function publicationIsPublic(publication: TaskPublication): boolean {
 /** A withdrawn submission is history: it never takes votes, decisions or resubmission. */
 export function requireNotWithdrawn(publication: TaskPublication): void {
   if (publication.status !== 'WITHDRAWN') return;
-  const correctable = publication.review.status === 'CHANGES_REQUESTED';
   throw planningError(
     'INVALID_STATE',
-    correctable
-      ? 'This plan submission was withdrawn. Create a corrected draft from its review and submit that instead.'
-      : 'This plan submission was withdrawn. Create a new poll and new tasks, then submit them.',
+    'This plan submission was withdrawn. Create a new quest with the same text.',
     'proposalId',
-    correctable ? 'tanduna.task_publications.create_correction' : 'tanduna.proposals.create',
+    'tanduna.quests.create',
   );
 }
 
