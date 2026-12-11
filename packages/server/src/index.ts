@@ -15,17 +15,6 @@ export type { TaskPageRequest, ProjectTaskPage, TaskPageFilters, TaskViewCounts 
 export type { PublicQuest, PublicQuestFacets, PublicQuestPage, PublicQuestQuery } from './public-quests.js';
 export { defaultAdapters, hashPassword, verifyPassword } from './app.js';
 export type { AppAdapters } from './app.js';
-export { createPollAnalysisAdapter } from './poll-analysis.js';
-export type {
-  AnalyzedPollOption,
-  PollAnalysisAdapter,
-  PollAnalysisAdapterOptions,
-  PollAnalysisDraft,
-  PollAnalysisFetch,
-  PollAnalysisFetchResponse,
-  PollAnalysisRequest,
-  PollAnalysisResult,
-} from './poll-analysis.js';
 export { capturePollAnalytics, createAnalyticsAdapter } from './analytics.js';
 export type {
   AnalyticsAdapter,

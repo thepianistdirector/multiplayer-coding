@@ -2,9 +2,13 @@ import { validWaveDates } from './wave-dates.js';
 import { parseTaskPlanningRequirements, parseTaskPlanningSourceEvidence, taskPlanningCompleteness, type TaskPlanningRequirements, type TaskPlanningSourceEvidence } from './task-planning-requirements.js';
 import { canonicalize, sha256Hex, type TaskRevisionFields } from '@multiplayer/domain';
 import type { TaskModelRequirement } from './models.js';
-import type { PollAnalysisFetch } from './poll-analysis.js';
 
 type Immutable<T> = T extends object ? { readonly [K in keyof T]: Immutable<T[K]> } : T;
+
+export type ReviewFetch = (
+  url: string,
+  init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal },
+) => Promise<{ status: number; json(): Promise<unknown> }>;
 
 /** Product publication identity; this is not an execution manifest or a runner permission. */
 export interface TaskPublicationSnapshotV1 {
@@ -180,7 +184,7 @@ export type TaskPublicationReviewAdapterOptions =
       maxOutputTokens: number;
       timeoutMs?: number;
       /** Test-only transport. Its results are always labelled fixture, never provider evidence. */
-      fetch?: PollAnalysisFetch;
+      fetch?: ReviewFetch;
       now?: () => number;
     };
 
