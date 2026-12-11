@@ -25,7 +25,7 @@ describe('acceptance scenarios', () => {
     expect(org.billingAccountId).toBeTruthy();
   });
 
-  it('D: public beta creation is free while other capacity limits, social join and sponsorship remain distinct', async () => {
+  it('D: public beta creation is free while other capacity limits and social join remain distinct', async () => {
     const app = await createTestApp();
     const seeded = await (await import('../src/seed.js')).seedApp(app);
     await seeded.createLocalUser({
@@ -112,24 +112,6 @@ describe('acceptance scenarios', () => {
       }
     }
     expect(memberCount).toBeGreaterThan(3);
-
-    const neon = await seeded.getPublicProject('neon-colony', 'usr_bob');
-    const localmind = await seeded.getPublicProject('localmind', 'usr_bob');
-    const range = await seeded.getPublicProject('autonomous-cyber-range', 'usr_bob');
-    const orbital = await seeded.getPublicProject('orbital-maps', 'usr_bob');
-    await seeded.grantBuilder('usr_bob', neon.id, 'usr_free');
-    await seeded.grantBuilder('usr_bob', localmind.id, 'usr_free');
-    await seeded.grantBuilder('usr_bob', range.id, 'usr_free');
-    await expect(seeded.grantBuilder('usr_bob', orbital.id, 'usr_free')).rejects.toThrow(
-      /Active Builder/,
-    );
-    await seeded.applyPlan('usr_bob', 'project', orbital.id, 'project_boost');
-    await seeded.sponsorBuilder('usr_bob', orbital.id, 'usr_free');
-    const orbitalMembers = await seeded.listProjectMembers('orbital-maps', 'usr_bob');
-    expect(orbitalMembers.members.find((member) => member.userId === 'usr_free')?.sponsored).toBe(
-      true,
-    );
-
   });
 
   it('F: a saved jam boost counts only while its jam is open', async () => {

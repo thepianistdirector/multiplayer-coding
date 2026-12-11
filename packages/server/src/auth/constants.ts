@@ -62,7 +62,6 @@ export function isTransportSafeEmail(email: string): boolean {
   // eslint-disable-next-line no-control-regex
   return !/[\u0000-\u001f\u007f]/.test(email) && email.length <= 320 && email.includes('@');
 }
-export const JOIN_LINK_TTL_MS = 30 * 24 * 3600 * 1000;
 
 /**
  * Renders the two mails an auth token can travel in.

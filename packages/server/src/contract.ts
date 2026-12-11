@@ -31,7 +31,7 @@ import type {
 import type { NormalizedGitHubEvent } from '@multiplayer/github';
 import type { TaskWorkBrief } from './task-work-brief.js';
 import type { ClerkIdentity } from './auth/clerk-provider.js';
-import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, Notification, Organization, JoinRequest, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
+import type { SourceControlIdentityRecord, GitHubRepositoryCandidateRecord, ProjectRepositoryConnection, Notification, Organization, Project, ProjectInvite, ProjectMember, Proposal, Task, TaskModelRequirement, TaskReleaseReceipt, User } from './models.js';
 import type {
   AuthSessionResult,
   CreateLocalUserInput,
@@ -40,7 +40,6 @@ import type {
   InboxPage,
   InboxQuery,
   OrganizationMembersView,
-  ProjectJoinLinkSummary,
   ProjectHomeView,
   ProjectCampaignContentView,
   ProjectOverviewView,
@@ -241,25 +240,6 @@ export interface AppContract {
   reauthenticate(sessionToken: string, password: string): Promise<void>;
   requireRecentReauth(sessionToken: string): Promise<void>;
   revokeInvite(actorId: string, inviteId: string): Promise<void>;
-  createProjectJoinLink(
-    actorId: string,
-    projectId: string,
-    input?: { expiresInMs?: number },
-  ): Promise<{ id: string; token: string; expiresAt: number }>;
-  revokeProjectJoinLink(actorId: string, projectId: string, linkId: string): Promise<void>;
-  listProjectJoinLinks(actorId: string, projectId: string): Promise<ProjectJoinLinkSummary[]>;
-  joinProjectByLink(
-    userId: string,
-    token: string,
-  ): Promise<{ member: ProjectMember; projectSlug: string }>;
-  requestToJoin(
-    userId: string,
-    projectId: string,
-    input?: { message?: string; linkToken?: string },
-  ): Promise<JoinRequest>;
-  listJoinRequests(actorId: string, projectId: string): Promise<JoinRequest[]>;
-  approveJoinRequest(sessionToken: string, requestId: string): Promise<JoinRequest>;
-  denyJoinRequest(sessionToken: string, requestId: string): Promise<JoinRequest>;
   setMemberRole(
     sessionToken: string,
     projectId: string,
@@ -288,10 +268,6 @@ export interface AppContract {
     role?: ProjectRole,
   ): Promise<ProjectInvite>;
   acceptInvite(userId: string, token: string): Promise<ProjectInvite>;
-  requestBuilder(userId: string, projectId: string): Promise<{ status: 'requested' }>;
-  grantBuilder(actorId: string, projectId: string, userId: string): Promise<ProjectMember>;
-  sponsorBuilder(actorId: string, projectId: string, userId: string): Promise<ProjectMember>;
-  externalUnsponsoredBuilderCount(userId: string): Promise<number>;
   createProposal(
     userId: string,
     projectId: string,
@@ -432,7 +408,6 @@ export type {
   CreateLocalUserInput,
   OrganizationMembersView,
   ProjectHomeView,
-  ProjectJoinLinkSummary,
   ProjectOverviewView,
   ProjectProposalListView,
   ProjectTaskListView,

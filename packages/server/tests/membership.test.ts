@@ -64,106 +64,6 @@ describe('membership', () => {
     await expect(app.acceptInvite(outsider.id, mismatch.token)).rejects.toMatchObject(generic);
   });
 
-  it('creates, joins, revokes, and expires join links; rejects PRIVATE creation', async () => {
-    const { app, owner, member, outsider } = await trio();
-    const unlisted = await app.createSeedProject(owner.id, {
-      name: 'Hidden',
-      slug: 'hidden-proj',
-      tagline: 't',
-      descriptionMarkdown: 'd',
-      visibility: 'UNLISTED',
-      kind: 'OPEN_SOURCE',
-    });
-    const created = await app.createProjectJoinLink(owner.id, unlisted.id);
-    expect(created.token).toBeTruthy();
-    const joined = await app.joinProjectByLink(member.id, created.token);
-    expect(joined.projectSlug).toBe('hidden-proj');
-    expect(joined.member.role).toBe('MEMBER');
-    const again = await app.joinProjectByLink(member.id, created.token);
-    expect(again.member.userId).toBe(member.id);
-
-    await app.revokeProjectJoinLink(owner.id, unlisted.id, created.id);
-    await expect(app.joinProjectByLink(outsider.id, created.token)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-    const revokedAt = (await app.listProjectJoinLinks(owner.id, unlisted.id)).find(
-      (item) => item.id === created.id,
-    )?.revokedAt;
-    expect(revokedAt).toBeTruthy();
-    await new Promise((resolve) => setTimeout(resolve, 25));
-    // Revoking twice records one death, not the later of two. In-memory overwrote the
-    // stamp on every call while Postgres updates only while it is null, so the same two
-    // calls left the backends disagreeing about when the link stopped working.
-    await app.revokeProjectJoinLink(owner.id, unlisted.id, created.id);
-    expect(
-      (await app.listProjectJoinLinks(owner.id, unlisted.id)).find(
-        (item) => item.id === created.id,
-      )?.revokedAt,
-    ).toBe(revokedAt);
-
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
-    const expiring = await app.createProjectJoinLink(owner.id, unlisted.id);
-    await ownerTestPool()!.query('UPDATE project_join_links SET expires_at = 0 WHERE id = $1', [
-        expiring.id,
-      ]);
-    await expect(app.joinProjectByLink(outsider.id, expiring.token)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-    vi.useRealTimers();
-
-    const privateProject = await app.createSeedProject(owner.id, {
-      name: 'Priv',
-      slug: 'priv-proj',
-      tagline: 't',
-      descriptionMarkdown: 'd',
-      visibility: 'PRIVATE',
-      kind: 'PRIVATE_COMMERCIAL',
-    });
-    await expect(app.createProjectJoinLink(owner.id, privateProject.id)).rejects.toMatchObject({
-      code: 'INVALID_STATE',
-    });
-    await expect(app.requestToJoin(member.id, privateProject.id)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-  });
-
-  it('handles join requests: approve, deny, idempotent pending, and outsider denial', async () => {
-    const { app, owner, member, outsider, project } = await trio();
-    const first = await app.requestToJoin(member.id, project.id, { message: 'hi' });
-    const again = await app.requestToJoin(member.id, project.id, { message: 'again' });
-    expect(again.id).toBe(first.id);
-
-    const ownerSession = await app.signIn(owner.email, password);
-    const listed = await app.listJoinRequests(owner.id, project.id);
-    expect(listed.map((item) => item.id).sort()).toEqual([first.id].sort());
-    const approved = await app.approveJoinRequest(ownerSession.token, first.id);
-    expect(approved.status).toBe('APPROVED');
-    const notificationsBeforeReplay = await app.inbox(owner.id);
-    await expect(app.requestToJoin(member.id, project.id)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-      message: 'Not found',
-    });
-    expect(await app.inbox(owner.id)).toEqual(notificationsBeforeReplay);
-    // setMemberRole 404s for non-members, so a successful no-op role set proves membership.
-    await app.reauthenticate(ownerSession.token, password);
-    const memberRow = await app.setMemberRole(ownerSession.token, project.id, member.id, 'MEMBER');
-    expect(memberRow.userId).toBe(member.id);
-
-    const deniedReq = await app.requestToJoin(outsider.id, project.id);
-    const denied = await app.denyJoinRequest(ownerSession.token, deniedReq.id);
-    expect(denied.status).toBe('DENIED');
-
-    await expect(app.listJoinRequests(outsider.id, project.id)).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-    });
-    const outsiderSession = await app.signIn(outsider.email, password);
-    await expect(app.approveJoinRequest(outsiderSession.token, deniedReq.id)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-      message: 'Not found',
-    });
-  });
-
   it('protects setMemberRole and removeMember with caps, reauth, and owner rules', async () => {
     const { app, owner, member, outsider, project } = await trio();
     await app.joinCommunity(member.id, project.id);
@@ -228,26 +128,6 @@ describe('membership', () => {
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
-  it('does not let a project ADMIN smuggle sponsorship through grantBuilder', async () => {
-    const { app, owner, member, outsider, project } = await trio();
-    const adminInvite = await app.inviteToProject(owner.id, project.id, member.email, 'ADMIN');
-    await app.acceptInvite(member.id, adminInvite.token);
-    await app.joinCommunity(outsider.id, project.id);
-
-    const runtimeGrant = app.grantBuilder as unknown as (
-      actorId: string,
-      projectId: string,
-      userId: string,
-      sponsored: boolean,
-    ) => ReturnType<typeof app.grantBuilder>;
-    const granted = await runtimeGrant.call(app, member.id, project.id, outsider.id, true);
-    expect(granted.role).toBe('BUILDER');
-    expect(granted.sponsored).toBe(false);
-    await expect(app.sponsorBuilder(member.id, project.id, outsider.id)).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-    });
-  });
-
   it('meters ADMIN and REVIEWER invite roles as active external capacity', async () => {
     const { app, owner, member, project } = await trio();
     const projects = [project];
@@ -299,20 +179,6 @@ describe('membership', () => {
     expect(overflowing.acceptedAt).toBeNull();
   });
 
-  it('keeps decided join requests terminal and allows a fresh request after denial', async () => {
-    const { app, owner, member, project } = await trio();
-    const ownerSession = await app.signIn(owner.email, password);
-    const first = await app.requestToJoin(member.id, project.id);
-    const denied = await app.denyJoinRequest(ownerSession.token, first.id);
-    expect(denied.status).toBe('DENIED');
-    await expect(app.approveJoinRequest(ownerSession.token, first.id)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-    const second = await app.requestToJoin(member.id, project.id);
-    expect(second.id).not.toBe(first.id);
-    expect(second.status).toBe('PENDING');
-  });
-
   it('returns detached invite and notification records without changing replay state', async () => {
     const { app, owner, member, project } = await trio();
     const invited = await app.inviteToProject(owner.id, project.id, member.email);
@@ -339,31 +205,12 @@ describe('membership', () => {
     });
   });
 
-  it('collapses unauthorized and nonexistent invite/request mutations', async () => {
+  it('collapses unauthorized and nonexistent invite mutations', async () => {
     const { app, owner, member, outsider, project } = await trio();
     const invite = await app.inviteToProject(owner.id, project.id, member.email);
     const inviteError = { code: 'NOT_FOUND', message: 'Invite not found' };
     await expect(app.revokeInvite(outsider.id, invite.id)).rejects.toMatchObject(inviteError);
     await expect(app.revokeInvite(outsider.id, 'inv_missing')).rejects.toMatchObject(inviteError);
-
-    const link = await app.createProjectJoinLink(owner.id, project.id);
-    const linkError = { code: 'NOT_FOUND', message: 'Join link not found' };
-    await expect(
-      app.revokeProjectJoinLink(outsider.id, project.id, link.id),
-    ).rejects.toMatchObject(linkError);
-    await expect(
-      app.revokeProjectJoinLink(outsider.id, project.id, 'pjl_missing'),
-    ).rejects.toMatchObject(linkError);
-
-    const pending = await app.requestToJoin(member.id, project.id);
-    const outsiderSession = await app.signIn(outsider.email, password);
-    const requestError = { code: 'NOT_FOUND', message: 'Not found' };
-    await expect(app.approveJoinRequest(outsiderSession.token, pending.id)).rejects.toMatchObject(
-      requestError,
-    );
-    await expect(
-      app.approveJoinRequest(outsiderSession.token, 'jr_missing'),
-    ).rejects.toMatchObject(requestError);
   });
 
   it('stops dead invites from addressing joinCommunity on both visibilities', async () => {
@@ -413,25 +260,7 @@ describe('membership', () => {
     expect(joined?.userId).toBe(member.id);
   });
 
-  it('lets a join-link holder request to join an UNLISTED project', async () => {
-    const { app, owner, outsider } = await trio();
-    const unlisted = await app.createSeedProject(owner.id, {
-      name: 'Quiet',
-      slug: 'quiet-proj',
-      tagline: 't',
-      descriptionMarkdown: 'd',
-      visibility: 'UNLISTED',
-      kind: 'OPEN_SOURCE',
-    });
-    await expect(app.requestToJoin(outsider.id, unlisted.id)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-    const link = await app.createProjectJoinLink(owner.id, unlisted.id);
-    const request = await app.requestToJoin(outsider.id, unlisted.id, { linkToken: link.token });
-    expect(request.status).toBe('PENDING');
-  });
-
-  it('validates invite roles and join-link durations at the public boundary', async () => {
+  it('validates invite roles and emails at the public boundary', async () => {
     const { app, owner, outsider, project } = await trio();
     await expect(
       app.inviteToProject(owner.id, project.id, outsider.email, 'WIZARD' as never),
@@ -442,17 +271,10 @@ describe('membership', () => {
         message: 'Invalid invite email',
       });
     }
-    for (const expiresInMs of [0, -1, 30 * 24 * 60 * 60 * 1000 + 1]) {
-      await expect(
-        app.createProjectJoinLink(owner.id, project.id, { expiresInMs }),
-      ).rejects.toMatchObject({ code: 'INVALID_INPUT' });
-    }
   });
 
   it('requires ACTIVE projects across every admission path and inactive status', async () => {
-    const { app, owner, member, outsider } = await trio();
-    const ownerSession = await app.signIn(owner.email, password);
-    await app.reauthenticate(ownerSession.token, password);
+    const { app, owner, outsider } = await trio();
     for (const status of ['DRAFT', 'PAUSED', 'ARCHIVED'] as const) {
       const project = await app.createSeedProject(owner.id, {
         name: `${status} admission`,
@@ -462,9 +284,7 @@ describe('membership', () => {
         visibility: 'PUBLIC',
         kind: 'OPEN_SOURCE',
       });
-      const link = await app.createProjectJoinLink(owner.id, project.id);
       const invite = await app.inviteToProject(owner.id, project.id, outsider.email);
-      const pending = await app.requestToJoin(member.id, project.id);
       await ownerTestPool()!.query('UPDATE projects SET status = $1 WHERE id = $2', [
           status,
           project.id,
@@ -473,57 +293,10 @@ describe('membership', () => {
         code: 'NOT_FOUND',
         message: 'Not found',
       });
-      await expect(app.joinProjectByLink(outsider.id, link.token)).rejects.toMatchObject({
-        code: 'NOT_FOUND',
-        message: 'Not found',
-      });
-      await expect(app.requestToJoin(outsider.id, project.id)).rejects.toMatchObject({
-        code: 'NOT_FOUND',
-        message: 'Not found',
-      });
       await expect(app.acceptInvite(outsider.id, invite.token)).rejects.toMatchObject({
         code: 'NOT_FOUND',
         message: 'Invite not found',
       });
-      await expect(app.approveJoinRequest(ownerSession.token, pending.id)).rejects.toMatchObject({
-        code: 'NOT_FOUND',
-        message: 'Not found',
-      });
-      await expect(app.createProjectJoinLink(owner.id, project.id)).rejects.toMatchObject({
-        code: 'INVALID_STATE',
-      });
-    }
-  });
-
-  it('binds Builder notices to durable request and grant transitions', async () => {
-    const { app, owner, member, project } = await trio();
-    await app.requestBuilder(member.id, project.id);
-    await app.requestBuilder(member.id, project.id);
-    await app.grantBuilder(owner.id, project.id, member.id);
-    await app.grantBuilder(owner.id, project.id, member.id);
-
-    const ownerSession = await app.signIn(owner.email, password);
-    await app.reauthenticate(ownerSession.token, password);
-    await app.setMemberRole(ownerSession.token, project.id, member.id, 'MEMBER');
-    await app.requestBuilder(member.id, project.id);
-    await app.grantBuilder(owner.id, project.id, member.id);
-
-    expect(
-      (await app.inbox(owner.id)).filter((notice) => notice.body.endsWith('requested Builder access')),
-    ).toHaveLength(2);
-    expect(
-      (await app.inbox(member.id)).filter((notice) => notice.title === 'Builder access granted'),
-    ).toHaveLength(2);
-    {
-      const rows = await ownerTestPool()!.query<{ status: string; version: number }>(
-        `SELECT status,version FROM builder_access_requests
-          WHERE project_id=$1 AND user_id=$2 ORDER BY id`,
-        [project.id, member.id],
-      );
-      expect(rows.rows).toEqual([
-        { status: 'APPROVED', version: 2 },
-        { status: 'APPROVED', version: 2 },
-      ]);
     }
   });
 
@@ -544,33 +317,4 @@ describe('membership', () => {
     expect(hashToken(rawLegacyBearer)).not.toBe(rawLegacyBearer);
   });
 
-  it('terminalizes pending requests when another admission path creates membership', async () => {
-    const { app, owner, member, outsider, project } = await trio();
-    const inviteRequest = await app.requestToJoin(member.id, project.id);
-    const invite = await app.inviteToProject(owner.id, project.id, member.email);
-    await app.acceptInvite(member.id, invite.token);
-    expect((await app.listJoinRequests(owner.id, project.id)).find(
-      (request) => request.id === inviteRequest.id,
-    )).toMatchObject({ status: 'APPROVED', decidedByUserId: member.id });
-
-    const unlisted = await app.createSeedProject(owner.id, {
-      name: 'Link admission',
-      slug: 'link-admission',
-      tagline: 't',
-      descriptionMarkdown: 'd',
-      visibility: 'UNLISTED',
-      kind: 'OPEN_SOURCE',
-    });
-    const link = await app.createProjectJoinLink(owner.id, unlisted.id);
-    const linkRequest = await app.requestToJoin(outsider.id, unlisted.id, {
-      linkToken: link.token,
-    });
-    await app.joinProjectByLink(outsider.id, link.token);
-    expect((await app.listJoinRequests(owner.id, unlisted.id)).find(
-      (request) => request.id === linkRequest.id,
-    )).toMatchObject({ status: 'APPROVED', decidedByUserId: outsider.id });
-    expect((await app.inbox(outsider.id)).some(
-      (notification) => notification.title === 'Join request approved',
-    )).toBe(false);
-  });
 });

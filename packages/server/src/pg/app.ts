@@ -267,30 +267,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   revokeInvite(actorId: string, inviteId: string) {
     return membership.revokeInvite(this.ctx(), actorId, inviteId);
   }
-  createProjectJoinLink(actorId: string, projectId: string, input?: { expiresInMs?: number }) {
-    return membership.createProjectJoinLink(this.ctx(), actorId, projectId, input);
-  }
-  revokeProjectJoinLink(actorId: string, projectId: string, linkId: string) {
-    return membership.revokeProjectJoinLink(this.ctx(), actorId, projectId, linkId);
-  }
-  listProjectJoinLinks(actorId: string, projectId: string) {
-    return membership.listProjectJoinLinks(this.ctx(), actorId, projectId);
-  }
-  joinProjectByLink(userId: string, token: string) {
-    return membership.joinProjectByLink(this.ctx(), userId, token);
-  }
-  requestToJoin(userId: string, projectId: string, input?: { message?: string; linkToken?: string }) {
-    return membership.requestToJoin(this.ctx(), userId, projectId, input);
-  }
-  listJoinRequests(actorId: string, projectId: string) {
-    return membership.listJoinRequests(this.ctx(), actorId, projectId);
-  }
-  approveJoinRequest(sessionToken: string, requestId: string) {
-    return membership.approveJoinRequest(this.ctx(), sessionToken, requestId);
-  }
-  denyJoinRequest(sessionToken: string, requestId: string) {
-    return membership.denyJoinRequest(this.ctx(), sessionToken, requestId);
-  }
   setMemberRole(sessionToken: string, projectId: string, userId: string, role: ProjectRole) {
     return membership.setMemberRole(this.ctx(), sessionToken, projectId, userId, role);
   }
@@ -311,18 +287,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   acceptInvite(userId: string, token: string) {
     return social.acceptInvite(this.ctx(), userId, token);
-  }
-  requestBuilder(userId: string, projectId: string) {
-    return social.requestBuilder(this.ctx(), userId, projectId);
-  }
-  grantBuilder(actorId: string, projectId: string, userId: string) {
-    return social.grantBuilder(this.ctx(), actorId, projectId, userId);
-  }
-  sponsorBuilder(actorId: string, projectId: string, userId: string) {
-    return social.sponsorBuilder(this.ctx(), actorId, projectId, userId);
-  }
-  externalUnsponsoredBuilderCount(userId: string) {
-    return social.externalUnsponsoredBuilderCount(this.ctx(), userId);
   }
   createProposal(userId: string, projectId: string, title: string, body: string, poll?: ProposalPollInput) {
     return governance.createProposal(this.ctx(), userId, projectId, title, body, poll);

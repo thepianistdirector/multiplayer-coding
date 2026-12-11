@@ -129,23 +129,14 @@ describe('authorization and org billing', () => {
     });
     const membership = await app.joinCommunity(member.id, project.id);
     if (!membership) throw new Error('membership missing');
-    const requestUser = await app.createLocalUser({
-      email: 'detach-request@local.test',
-      username: 'detachrequest',
-      displayName: 'Detach Request',
-      password: 'password123',
-    });
-    const request = await app.requestToJoin(requestUser.id, project.id);
 
     org.name = 'mutated';
     project.name = 'mutated';
     membership.role = 'OWNER';
-    request.status = 'APPROVED';
 
     expect((await app.getOrganization('detached-org', owner.id)).name).toBe('Detached Org');
     expect((await app.getPublicProject('detached-project', owner.id)).name).toBe('Detached Project');
     expect((await app.joinCommunity(member.id, project.id))?.role).toBe('MEMBER');
-    expect((await app.requestToJoin(requestUser.id, project.id)).status).toBe('PENDING');
   });
 
   it('rejects nonexistent creators and foreign organization attachment', async () => {
