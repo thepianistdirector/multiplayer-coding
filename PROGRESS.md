@@ -32,7 +32,7 @@ Deployed on 2026-12-10, with migrations 0077–0083.
 
 - [ ] B1 Publish in one step
   - [x] One-step publishing in the web app and MCP (#218, migration 0077)
-  - [ ] Remove polls and plan review (web pages gone in #220, the paid reviewer in #264; the rest of the server code and the tables remain)
+  - [ ] Remove polls and plan review (web pages gone in #220, the paid reviewer in #264, plan withdrawal, corrections and agent review after them; polls, drafts, submission and the tables remain)
   - [ ] Waves, order and dependencies move onto the quest
 - [x] B2 Organization repositories and co-maintainers (#222, #223, migration 0079)
 - [x] B3 Claims that end (#219, migration 0078)

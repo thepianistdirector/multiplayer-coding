@@ -34,11 +34,6 @@ export interface TaskPublicationWithdrawal {
   reason: string;
 }
 
-export interface WithdrawTaskPublicationInput {
-  publicationId: string;
-  reason: string;
-}
-
 export interface TaskPublicationReviewAttempt {
   id: string;
   startedAt: number;
@@ -79,8 +74,24 @@ export interface TaskPublicationSummary {
   dependsOnTaskIds: readonly string[];
 }
 
+/** Saved on a draft copied from a plan that came back with changes, which nothing makes any more. */
+export interface TaskPublicationCorrectionSource {
+  publicationId: string;
+  proposalId: string;
+  requestId: string;
+  snapshotHash: string;
+  reviewAttemptId: string | null;
+  review: TaskPublicationReviewState & { status: 'CHANGES_REQUESTED' };
+  createdBy: string;
+  requestKey: string;
+  requestedTitle: string;
+  createdAt: number;
+  taskIds: { sourceId: string; draftId: string }[];
+  waveIds: { sourceId: string; draftId: string }[];
+}
+
 export interface TaskPublicationDraftPlan {
-  correctionSource?: import('./task-publication-corrections.js').TaskPublicationCorrectionSource;
+  correctionSource?: TaskPublicationCorrectionSource;
   optionKey: string | null;
   waves: ({ id: string; name: string; taskIds: string[] } & import('./wave-dates.js').WaveDates)[];
   unassignedTaskIds: string[];

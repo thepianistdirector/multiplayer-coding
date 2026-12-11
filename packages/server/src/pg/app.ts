@@ -10,8 +10,6 @@ import * as taskPlanning from './task-planning-requirements.js';
 import type { TaskPlanningRequirements } from '../task-planning-requirements.js';
 import * as projectMedia from './project-media.js';
 import type { CreateStagedProjectMediaInput, ProjectMedia, ProjectMediaSelection, StagedProjectMedia, UpdateProjectMediaInput } from '../project-media.js';
-import type { CreateTaskPublicationCorrectionInput, TaskPublicationCorrectionLookup } from '../task-publication-corrections.js';
-import * as publicationCorrections from './task-publication-corrections.js';
 import * as taskReviewMessages from './task-review-messages.js';
 import type { TaskReviewMessageQuery, TaskReviewMessagePage } from '../task-review-messages.js';
 import { updateProjectCampaignContent } from './project-campaign-write.js';
@@ -28,11 +26,8 @@ import type { CloseQuestInput, SupersedeLegacyTaskInput } from '../task-superses
 import type { PublishedTaskPlanRequest, PublishedTaskPlanPage, PublishedTaskPlanHeaderPage, PublishedTaskPlanTaskRequest, PublishedTaskPlanTaskPage } from '../task-publication-plans.js';
 import * as publicationDrafts from './task-publication-drafts.js';
 import * as sourceControl from './source-control.js';
-import * as maintainerReview from './task-publication-maintainer-review.js';
-import type { SubmitMaintainerReviewInput } from '../task-publication-maintainer-review.js';
 import * as taskPublications from './task-publications.js';
-import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput, WithdrawTaskPublicationInput } from '../task-publication-types.js';
-import * as publicationWithdrawal from './task-publication-withdrawal.js';
+import type { SaveTaskPublicationDraftInput, SubmitTaskPublicationDraftInput, TaskPublicationDraft, SubmitTaskPublicationInput } from '../task-publication-types.js';
 import type {
   Capability,
   ProjectRole,
@@ -315,12 +310,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   listPublishedTaskPlans(projectSlug: string, viewerId: string | null, input: PublishedTaskPlanRequest = {}): Promise<PublishedTaskPlanPage> {
     return publicationPlans.listPublishedTaskPlans(this.ctx(), projectSlug, viewerId, input);
   }
-  getTaskPublicationCorrectionDraft(actorId: string, slug: string, input: TaskPublicationCorrectionLookup) {
-    return publicationCorrections.getTaskPublicationCorrectionDraft(this.ctx(), actorId, slug, input);
-  }
-  createTaskPublicationCorrectionDraft(actorId: string, slug: string, input: CreateTaskPublicationCorrectionInput) {
-    return publicationCorrections.createTaskPublicationCorrectionDraft(this.ctx(), actorId, slug, input);
-  }
   getTaskPublicationDraft(projectSlug: string, proposalId: string, viewerId: string | null): Promise<TaskPublicationDraft | null> {
     return publicationDrafts.getTaskPublicationDraft(this.ctx(), projectSlug, proposalId, viewerId);
   }
@@ -336,15 +325,6 @@ export class PgApp implements AppContract, TrustedSeeding {
   }
   reviewTaskPublication(userId: string, publicationId: string, expectedReviewStatus?: 'FAILED') {
     return taskPublications.reviewTaskPublication(this.ctx(), userId, publicationId, expectedReviewStatus);
-  }
-  getMaintainerReviewBrief(actorId: string, projectSlug: string, publicationId: string) {
-    return maintainerReview.getMaintainerReviewBrief(this.ctx(), actorId, projectSlug, publicationId);
-  }
-  submitMaintainerReview(actorId: string, projectSlug: string, publicationId: string, input: SubmitMaintainerReviewInput) {
-    return maintainerReview.submitMaintainerReview(this.ctx(), actorId, projectSlug, publicationId, input);
-  }
-  withdrawTaskPublication(actorId: string, projectSlug: string, input: WithdrawTaskPublicationInput) {
-    return publicationWithdrawal.withdrawTaskPublication(this.ctx(), actorId, projectSlug, input);
   }
   getTaskPublication(projectSlug: string, publicationId: string, viewerId: string | null) {
     return taskPublications.getTaskPublication(this.ctx(), projectSlug, publicationId, viewerId);

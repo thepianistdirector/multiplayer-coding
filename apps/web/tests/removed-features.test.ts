@@ -113,3 +113,13 @@ it('ships no file-backed store', () => {
     expect(readFileSync(join(webRoot, file), 'utf8'), file).not.toMatch(pattern);
   }
 });
+
+// No page and no agent tool could withdraw, correct or agent-review a plan; deleted (#203).
+it('keeps no way to withdraw, correct or agent-review a plan', () => {
+  expect(
+    linesMatching(
+      /withdrawTaskPublication|TaskPublicationCorrectionDraft|getMaintainerReviewBrief|submitMaintainerReview/i,
+      ['app', 'components', 'lib', '../../packages/server/src'],
+    ),
+  ).toEqual([]);
+});
