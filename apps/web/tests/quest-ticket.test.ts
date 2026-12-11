@@ -131,6 +131,17 @@ describe('the quest page reads as a ticket', () => {
     expect(render()).not.toContain('Permissions');
   });
 
+  it('keeps prerequisites at the same heading level as the brief when the claim action is gone', () => {
+    const html = render({
+      task: { ...open, status: 'DONE', completion: { pullNumber: 12 } } as unknown as SavedTask,
+      claim: null,
+      publication: publication('PUBLISHED', ['tsk_first']),
+      prerequisites: [{ taskId: 'tsk_first', title: 'Plant the seeds', status: 'DONE', read: 'available' }],
+    });
+    expect(html).toMatch(/<h2[^>]*>Prerequisites<\/h2>/);
+    expect(html).toContain('href="/projects/neon-colony/quests/tsk_first"');
+  });
+
   it('names a prerequisite the reader cannot see without printing its id up front', () => {
     const html = render({ publication: publication('PUBLISHED', ['tsk_secret0000']), prerequisites: [{ taskId: 'tsk_secret0000', title: null, status: null, read: 'unavailable' }] });
     expect(unfolded(html)).toContain('Unavailable prerequisite');

@@ -154,7 +154,7 @@ const latestActivity = `WITH pulls AS (
      ), merges AS (
        SELECT * FROM unnest($2::text[], $3::bigint[]) AS m(task_id, merged_at)
      )
-     SELECT DISTINCT ON (t.project_id) t.project_id, t.title, event.kind, event.at
+     SELECT DISTINCT ON (t.project_id) t.project_id, t.id AS task_id, t.title, event.kind, event.at
        FROM tasks t
        JOIN task_publication_entries e ON e.task_id=t.id AND e.state IN ('PUBLISHED','LEGACY_UNREVIEWED')
        LEFT JOIN pulls ON pulls.task_id=t.id
@@ -164,7 +164,7 @@ const latestActivity = `WITH pulls AS (
          ('claimed', (t.claim->>'claimedAt')::bigint),
          ('review', pulls.opened_at),
          ('merged', merges.merged_at),
-         ('merged', (t.completion->>'markedAt')::bigint)
+         ('completed', (t.completion->>'markedAt')::bigint)
        ) AS event(kind, at)
       WHERE t.project_id=ANY($1::text[]) AND t.status<>'CANCELLED' AND event.at IS NOT NULL
       ORDER BY t.project_id, event.at DESC, t.id`;
@@ -236,7 +236,7 @@ export async function listPublicProjectCards(ctx: PgContext, projectIds: string[
         },
         cover: cover ? mediaRow(cover) : null,
         activity: latest
-          ? { kind: latest.kind as ProjectActivity['kind'], questTitle: String(latest.title), at: Number(latest.at) }
+          ? { kind: latest.kind as ProjectActivity['kind'], taskId: String(latest.task_id), questTitle: String(latest.title), at: Number(latest.at) }
           : null,
       }];
     });

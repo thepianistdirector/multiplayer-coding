@@ -57,7 +57,9 @@ export function progressTaskStatus(value: unknown): TaskStatus {
 }
 /** The latest thing that happened to one of a project's published quests. */
 export interface ProjectActivity {
-  kind: 'added' | 'claimed' | 'review' | 'merged';
+  /** A maintainer's completion records the date of the action. Only a merge record provides a GitHub merge time. */
+  kind: 'added' | 'claimed' | 'review' | 'merged' | 'completed';
+  taskId: string;
   questTitle: string;
   at: number;
 }

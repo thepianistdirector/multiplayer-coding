@@ -221,7 +221,7 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
 }
-.status section h3 { font-weight: 630; font-size: 16px; }
+.status section h2 { font-weight: 630; font-size: 16px; }
 .status section li { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; }
 .status section li > p { color: var(--text-secondary); font-size: 14px; }
 .status section a { color: var(--accent-primary); }

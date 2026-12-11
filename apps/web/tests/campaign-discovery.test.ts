@@ -135,8 +135,8 @@ describe('campaign discovery helpers', () => {
           viewer: false,
           now,
           activityByProject: {
-            'id-older': { kind: 'merged', questTitle: 'Fix the importer', at: now - 40 * day },
-            'id-busy': { kind: 'claimed', questTitle: 'Export to WebM', at: now - 2 * day },
+            'id-older': { kind: 'merged', taskId: 'tsk_import', questTitle: 'Fix the importer', at: now - 40 * day },
+            'id-busy': { kind: 'claimed', taskId: 'tsk_export', questTitle: 'Export to WebM', at: now - 2 * day },
           },
         }),
       );
@@ -147,6 +147,8 @@ describe('campaign discovery helpers', () => {
       expect(html).toContain('Claimed 2 days ago');
       expect(html).toContain('Export to WebM');
       expect(html).toContain('Merged last month');
+      expect(html).toMatch(/<a[^>]+href="\/projects\/older\/quests\/tsk_import"[^>]*>Fix the importer<\/a>/);
+      expect(html).toContain('href="/projects/busy/quests/tsk_export"');
       expect(html).toContain('No activity yet');
     });
 

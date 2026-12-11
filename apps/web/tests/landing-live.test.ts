@@ -17,7 +17,7 @@ const project = (n: number) => ({ id: `p${n}`, slug: `project-${n}`, name: `Proj
 const card = (id: string) => ({
   progress: { project: { id }, progress: { total: 0, done: 0, active: 0, blocked: 0, cancelled: 0 }, waves: { total: 0, done: 0 }, originalBaseline: null },
   cover: null,
-  activity: { kind: 'added', questTitle: `Quest of ${id}`, at: Number(id.slice(1)) * 1000 },
+  activity: { kind: 'added', taskId: `tsk_${id}`, questTitle: `Quest of ${id}`, at: Number(id.slice(1)) * 1000 },
 });
 
 function twentyTwoProjects() {
@@ -68,11 +68,22 @@ describe('landing page', () => {
     expect(html).toContain('640 open quests');
     expect(html).toContain('Link your GitHub account before opening a pull request.');
     expect(html).toContain('Quest of p21');
+    expect(html).toContain('href="/projects/project-21/quests/tsk_p21"');
     // The first ticket and project choices have to be real, even when the page streams them.
     expect(html.indexOf('Open now')).toBeLessThan(html.indexOf('Example quest'));
     expect(html.indexOf('Quest of p21')).toBeLessThan(html.indexOf('Example verdicts'));
     expect(html).not.toContain('Tagline 15');
     expect(html).toMatch(/<a[^>]*href="\/projects"[^>]*>All 22 projects/);
+  });
+
+  it('labels a maintainer completion by its recorded date, without inferring a GitHub merge date', async () => {
+    twentyTwoProjects();
+    mocks.listPublicProjectCards.mockImplementation(async (ids: string[]) => ids.map((id) => ({
+      ...card(id), activity: { ...card(id).activity, kind: 'completed', at: Date.now() - 60_000 },
+    })));
+    const html = await wholePage();
+    expect(html).toContain('Marked done today');
+    expect(html).not.toContain('Merged today');
   });
 
   it('does not label a project with no history as recently active', async () => {
