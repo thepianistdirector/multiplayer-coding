@@ -138,9 +138,6 @@ export type { FeedbackInput, FeedbackContext, FeedbackResult, FeedbackAdapter } 
 export { contactEmailConfigFromEnv, createContactEmailService, createResendContactProvider, ContactEmailError, CONTACT_WEBHOOK_BYTES, readContactBody, verifyContactEmailWebhook } from './contact-email.js';
 export type { ContactEmailConfig, ContactEmailService } from './contact-email.js';
 export { createPgContactEmailStore } from './pg/contact-email.js';
-export { anthropicPublicationReviewFromEnv, ANTHROPIC_REVIEW_PRICING } from './pg/anthropic-publication-review.js';
-export { createPgPublicationReviewBudget, utcMonthStart } from './pg/provider-spend.js';
-export * from './task-publication-anthropic.js';
 
 export type { ProjectProgressBaseline, ConfirmProjectProgressBaselineResult, ProjectProgress, ProjectActivity, PublicProjectCard, TaskProgressCounts, CurrentPublishedTaskState } from './project-progress.js';
 export type { ProjectRoadmap, ProjectRoadmapHorizon, ProjectRoadmapQuarter, ProjectRoadmapQuarterStatus, ProjectRoadmapView, UpdateProjectRoadmapInput } from './project-roadmap.js';

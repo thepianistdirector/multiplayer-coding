@@ -13,7 +13,6 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.15.0",
     "@multiplayer/config": "workspace:*",
     "@multiplayer/db": "workspace:*",
     "@multiplayer/domain": "workspace:*",

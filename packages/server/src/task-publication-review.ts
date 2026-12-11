@@ -66,9 +66,56 @@ export interface TaskPublicationReviewFinding {
 
 export type TaskPublicationReviewEvidence =
   | TaskPublicationResponsesEvidence
-  | import('./task-publication-codex.js').CodexTaskReviewEvidence
-  | import('./task-publication-anthropic.js').AnthropicTaskReviewEvidence
+  | CodexTaskReviewEvidence
+  | AnthropicTaskReviewEvidence
   | import('./task-publication-maintainer-review.js').MaintainerAgentReviewEvidence;
+
+/** Saved by the Codex CLI reviewer, which no longer runs. Stored records keep this shape. */
+export interface CodexTaskReviewEvidence {
+  readonly kind: 'provider' | 'fixture';
+  readonly source: 'codex_cli';
+  readonly reviewer: 'TANDUNA_CODEX_PROCESS';
+  readonly requestedModel: string;
+  readonly requestedEffort: 'low' | 'high';
+  /** Historical records omit this; new invocations explicitly request normal speed. */
+  readonly requestedServiceTier?: 'default';
+  /** codex exec JSONL does not report the model that actually served the request. */
+  readonly observedModel: null;
+  readonly runId: string;
+  readonly cliVersion: string;
+  readonly startedAt: number;
+  readonly receivedAt: number;
+  readonly startupNotices: readonly string[];
+  readonly outputText: string;
+  readonly outputSha256: string;
+  readonly usage: {
+    readonly inputTokens: number;
+    readonly cachedInputTokens: number;
+    readonly outputTokens: number;
+  };
+}
+
+/** Saved by the Claude API reviewer, which no longer runs. Stored records keep this shape. */
+export interface AnthropicTaskReviewEvidence {
+  /** An injected transport always produces fixture evidence, even if it returns a passing verdict. */
+  readonly kind: 'provider' | 'fixture';
+  readonly source: 'anthropic_messages';
+  readonly responseId: string;
+  readonly requestedModel: string;
+  /** The model the response reports. */
+  readonly model: string;
+  readonly requestedEffort: 'low' | 'medium' | 'high';
+  readonly startedAt: number;
+  readonly receivedAt: number;
+  readonly usage: {
+    readonly inputTokens: number;
+    readonly outputTokens: number;
+    readonly cacheReadInputTokens: number;
+    readonly cacheCreationInputTokens: number;
+  };
+  /** Estimated from usage at the configured prices; the provider bill is the authority. */
+  readonly estimatedCostMicroUsd: number;
+}
 
 export interface TaskPublicationResponsesEvidence {
   /** An injected transport always produces fixture evidence, even if it returns a passing verdict. */
@@ -138,7 +185,7 @@ export type TaskPublicationReviewAdapterOptions =
     };
 
 export interface TaskPublicationReviewAdapter {
-  readonly mode: 'disabled' | 'responses' | 'codex_cli' | 'anthropic';
+  readonly mode: 'disabled' | 'responses';
   review(
     request: TaskPublicationReviewRequest,
     options?: {
