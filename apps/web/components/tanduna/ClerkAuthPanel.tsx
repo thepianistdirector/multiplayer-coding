@@ -4,6 +4,26 @@ import { ClerkProvider, SignIn, SignUp, useAuth, useClerk } from '@clerk/react';
 import { useEffect, useRef, useState } from 'react';
 import { authReturnEntry } from '../../lib/auth-return';
 
+/** The widget uses the page's own colours, so it follows the day and night theme with it. */
+const APPEARANCE = {
+  variables: {
+    colorPrimary: 'var(--accent-primary)',
+    colorPrimaryForeground: 'var(--accent-ink)',
+    colorBackground: 'var(--bg-surface)',
+    colorForeground: 'var(--text-primary)',
+    colorMuted: 'var(--bg-elevated)',
+    colorMutedForeground: 'var(--text-muted)',
+    colorNeutral: 'var(--text-primary)',
+    colorInput: 'var(--bg-surface)',
+    colorInputForeground: 'var(--text-primary)',
+    colorDanger: 'var(--danger)',
+    colorSuccess: 'var(--success)',
+    colorWarning: 'var(--warning)',
+    colorRing: 'var(--focus-ring)',
+    fontFamily: 'var(--font-sans)',
+  },
+};
+
 /**
  * Clerk's own sign-in and sign-up, then one same-origin exchange of the Clerk session token for the
  * app session cookie that every page and permission reads.
@@ -20,7 +40,7 @@ export function ClerkAuthPanel({
   signedOut: boolean;
 }) {
   return (
-    <ClerkProvider publishableKey={publishableKey} afterSignOutUrl="/auth/sign-in?notice=signed-out">
+    <ClerkProvider publishableKey={publishableKey} appearance={APPEARANCE} afterSignOutUrl="/auth/sign-in?notice=signed-out">
       <ClerkExchange mode={mode} next={next} signedOut={signedOut} />
     </ClerkProvider>
   );
