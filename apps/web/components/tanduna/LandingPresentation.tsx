@@ -49,10 +49,10 @@ export function LandingPresentation({ viewer, quest, facts, projects }: {
             </div>
             <ol className={styles.stations}>
               {ROUTE.map((station, index) => (
-                <li key={station.name} className={styles.station}>
-                  <details name="route" open={station.gate || undefined}>
+                <li key={station.name} className={styles.station} data-gate={station.gate}>
+                  <details className={styles.stationDetails} name="route" open={station.gate || undefined}>
                     <summary>
-                      <span className={styles.number} aria-hidden="true">0{index + 1}</span>
+                      <span className={styles.stationDot} aria-hidden="true">0{index + 1}</span>
                       <span className={styles.stationName}>{station.name}</span>
                       <span className={styles.stationLine}>{station.line}</span>
                       <Icon name="chevron-down" />

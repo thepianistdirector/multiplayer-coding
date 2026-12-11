@@ -106,7 +106,7 @@ export default async function AppHome() {
           <Group
             id="inbox-title"
             title="Inbox"
-            {...(unread ? { count: `${unread} unread` } : {})}
+            count={unread > 0 ? `${unread} unread` : 'nothing unread'}
             href="/me/inbox"
             hrefLabel="Open inbox"
           >
@@ -129,7 +129,7 @@ export default async function AppHome() {
                 ))}
               </ul>
             ) : (
-              <p className="td-sub">No notifications yet.</p>
+              <Empty align="start" title="Nothing in your inbox." />
             )}
           </Group>
 

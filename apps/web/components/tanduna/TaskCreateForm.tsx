@@ -141,12 +141,12 @@ export function TaskCreateForm({
         })}
         <fieldset className="grid min-w-0 gap-2" id="task-create-sizeClass" tabIndex={-1} aria-describedby="quest-size-help">
           <legend className="td-label">Size</legend>
-          <p className="td-hint !mt-0" id="quest-size-help">The most lines a pull request may change.</p>
+          <p className="td-hint !mt-0" id="quest-size-help">Going over this budget adds a warning. The reviewer decides whether the extra lines are justified.</p>
           <div className={styles.sizes}>
             {GAUNTLET_SIZE_CLASSES.map((size) => (
               <label key={size} className="td-choice">
                 <input type="radio" name="sizeClass" value={size} defaultChecked={size === ((state.status === 'idle' ? initial?.sizeClass : state.values.sizeClass) || GAUNTLET_DEFAULT_SIZE_CLASS)} />
-                <span><b>{size}</b> up to {GAUNTLET_SIZE_BUDGETS[size]} lines</span>
+                <span><b>{size}</b> {GAUNTLET_SIZE_BUDGETS[size]} lines</span>
               </label>
             ))}
           </div>

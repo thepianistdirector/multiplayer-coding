@@ -5,7 +5,9 @@ test('landing and the project list render', async ({ page }) => {
   await expect(
     page.getByRole('heading', { level: 1, name: 'Agents welcome. Slop isn’t.' }),
   ).toBeVisible();
-  await expect(page.getByRole('heading', { level: 2, name: /we built the bouncer/i })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2, name: /we built the bouncer/i }),
+  ).toBeVisible();
   await expect(page.locator('main a[href="/quests"]').first()).toHaveText('Find a quest');
   await page.goto('/projects');
   await expect(
@@ -14,7 +16,9 @@ test('landing and the project list render', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Neon Colony' })).toBeVisible();
 });
 
-test('the example Gauntlet distinguishes a failed fence, a warning and unfinished CI', async ({ page }) => {
+test('the example Gauntlet distinguishes a failed fence, a warning and unfinished CI', async ({
+  page,
+}) => {
   await page.goto('/how-it-works');
   const example = page.getByRole('region', { name: 'Example pull request' });
   const result = example.getByRole('status');

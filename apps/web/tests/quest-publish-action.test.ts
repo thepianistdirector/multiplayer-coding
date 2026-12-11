@@ -75,6 +75,8 @@ describe('creating a quest', () => {
     // Three sizes, M picked unless the maintainer says otherwise.
     expect(html.match(/name="sizeClass"/g)).toHaveLength(3);
     expect(html).toContain('id="quest-size-help"');
+    expect(html).toContain('Going over this budget adds a warning');
+    expect(html).not.toContain('The most lines a pull request may change.');
     expect(html).toContain('aria-describedby="quest-size-help"');
     expect(html).toContain('id="task-create-sizeClass"');
     expect(html).toContain('Size M · 600 lines');

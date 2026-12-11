@@ -24,7 +24,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
               </label>
               <div className="td-search">
                 <Icon name="search" size={17} />
-                <input id="quest-q" name="q" type="search" defaultValue={filters.q} placeholder="Search quests or projects" className="td-input" />
+                <input id="quest-q" name="q" type="search" defaultValue={filters.q} placeholder="Search quests" className="td-input" />
               </div>
               {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
               {filters.unclaimed ? <input type="hidden" name="open" value="1" /> : null}
@@ -42,7 +42,7 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
               </Link>
             </nav>
             <DisclosureMenu
-              label={<>{[filters.size && `Size ${filters.size}`, filters.category && categoryLabel(filters.category)].filter(Boolean).join(' · ') || 'Filters'} <Icon name="chevron-down" size={15} /></>}
+              label={<>Filters <Icon name="chevron-down" size={15} /></>}
               className={`td-menu ${styles.filters}`}
               summaryClassName={`td-btn ${styles.chip}`}
               panelClassName={styles.filterPanel ?? 'td-menu-panel'}
@@ -83,6 +83,20 @@ export function QuestBoard({ viewer, board, filters }: { viewer: Viewer; board: 
 
         <section className={styles.board} aria-labelledby="quest-count">
           <div className="td-wrap">
+            {filters.size || filters.category ? (
+              <nav aria-label="Applied filters" className={styles.applied}>
+                {filters.size ? (
+                  <Link href={questFilterHref(filters, { size: '' })} aria-label={`Remove size ${filters.size}`}>
+                    Size {filters.size} <span aria-hidden="true">×</span>
+                  </Link>
+                ) : null}
+                {filters.category ? (
+                  <Link href={questFilterHref(filters, { category: '' })} aria-label={`Remove category ${categoryLabel(filters.category)}`}>
+                    {categoryLabel(filters.category)} <span aria-hidden="true">×</span>
+                  </Link>
+                ) : null}
+              </nav>
+            ) : null}
             <p id="quest-count" className={styles.count} aria-live="polite">
               {filtered ? `${board.matching.toLocaleString('en-US')} of ${openQuestCount(board.open)}` : openQuestCount(board.open)}
               {filtered ? (

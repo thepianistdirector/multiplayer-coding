@@ -49,7 +49,10 @@ test('publishing a quest lands at the top of its page, project tabs in view', as
   const preview = row.locator('summary');
   await preview.press('Enter');
   await expect(row.getByText('Every satellite has a label', { exact: true })).toBeVisible();
-  await expect(row.getByRole('link', { name: 'View full quest' })).toHaveAttribute('href', questPath);
+  await expect(row.getByRole('link', { name: 'View full quest' })).toHaveAttribute(
+    'href',
+    questPath,
+  );
   await preview.press('Enter');
   await expect(row.getByText('Every satellite has a label', { exact: true })).toBeHidden();
   await expect(page).toHaveURL(/\/quests\?q=Label\+every\+satellite$/);

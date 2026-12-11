@@ -39,7 +39,7 @@
 }
 .live:empty { display: none; }
 .liveQuest { display: flex; gap: 0 10px; min-width: 0; align-items: center; }
-.liveLabel, .exampleLabel, .ticketNo {
+.liveLabel, .exampleLabel {
   color: var(--accent-primary);
   display: inline-flex;
   align-items: center;
@@ -92,7 +92,12 @@
 .station summary svg { transition: transform .18s ease; }
 .station details[open] summary svg { transform: rotate(180deg); }
 .station summary:hover .stationName, .station details[open] .stationName { color: var(--accent-primary); }
-.number { font: 500 12px/1.45 var(--font-mono); color: var(--text-muted); }
+.number, .stationDot { font: 500 12px/1.45 var(--font-mono); color: var(--text-muted); }
+.stationDot { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; }
+.station[data-gate='true'] .stationDetails[open] .stationDot {
+  background: var(--stamp-ink);
+  color: var(--accent-ink);
+}
 .stationName { font-size: 17px; letter-spacing: -.025em; font-weight: 630; }
 .stationLine { font-size: 14px; color: var(--text-secondary); }
 .station p { font-size: 15px; line-height: 1.65; color: var(--text-body); padding: 0 20px 20px 40px; }
@@ -145,10 +150,10 @@
   .audienceHead { gap: 20px; margin-bottom: 28px; }
   .audienceTabs { width: 100%; }
   .audienceTab { padding: 6px 8px; font-size: 13px; }
-  .station summary { grid-template-columns: 20px 1fr auto; gap: 2px 12px; padding: 14px 0; }
+  .station summary { grid-template-columns: 26px 1fr auto; gap: 2px 10px; padding: 14px 0; }
   .station summary svg { grid-column: 3; grid-row: 1 / 3; }
   .stationLine { grid-column: 2; }
-  .station p { padding-inline: 32px 0; }
+  .station p { padding-inline: 36px 0; }
   .verdict { grid-template-columns: 1fr auto; gap: 8px; }
   .verdict > div { grid-row: 2; grid-column: 1 / -1; }
   .terminal pre, .terminal p { font-size: 12px; padding-inline: 17px; }

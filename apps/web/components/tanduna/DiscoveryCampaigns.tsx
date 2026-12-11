@@ -286,7 +286,7 @@ export function DiscoveryCampaigns({
               name="q"
               type="search"
               defaultValue={filters.q}
-              placeholder="Search projects"
+              placeholder="Name, tagline or slug"
               autoComplete="off"
               className="td-input"
             />
@@ -294,7 +294,8 @@ export function DiscoveryCampaigns({
           {filters.kind ? <input type="hidden" name="kind" value={filters.kind} /> : null}
           {filters.category ? <input type="hidden" name="category" value={filters.category} /> : null}
           <button type="submit" className="td-btn td-btn-primary">
-            Search
+            <Icon name="search" size={17} />
+            <span>Search</span>
           </button>
         </form>
         {viewer ? (

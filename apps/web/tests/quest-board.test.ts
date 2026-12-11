@@ -80,6 +80,16 @@ describe('quest board markup', () => {
     expect(preview).toContain('href="/projects/motion-foundry/quests/t1"');
   });
 
+  it('keeps size and category removable separately, preserving search and readiness', () => {
+    const html = render({}, { ...none, size: 'S', category: 'creative-tools', unclaimed: true, q: 'export' });
+    const applied = html.match(/<nav[^>]*aria-label="Applied filters"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    expect(applied).toContain('aria-label="Remove size S"');
+    expect(applied).toContain('href="/quests?q=export&amp;category=creative-tools&amp;open=1"');
+    expect(applied).toContain('aria-label="Remove category Creative tools"');
+    expect(applied).toContain('href="/quests?q=export&amp;open=1&amp;size=S"');
+    expect(html).toContain('placeholder="Search quests"');
+  });
+
   it('distinguishes two unclaimed tickets with the same saved READY status', () => {
     const waiting = { ...entries[0]!, task: { ...entries[0]!.task, available: false } };
     const html = render({ quests: [waiting, entries[1]!, entries[2]!] });

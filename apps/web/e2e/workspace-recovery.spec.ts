@@ -24,7 +24,9 @@ test('editing a confirmed profile hides the saved status', async ({ page }) => {
   await expect(page.locator('input[name=displayName]')).toHaveValue(name);
 });
 
-test('a fresh project starts at the repository and still shows a restored draft', async ({ page }) => {
+test('a fresh project starts at the repository and still shows a restored draft', async ({
+  page,
+}) => {
   await signIn(page);
   await page.goto('/new');
   await expect(page.getByRole('heading', { name: /Step 1: Repository/ })).toBeVisible();
@@ -48,7 +50,9 @@ test('a fresh project starts at the repository and still shows a restored draft'
   await expect(page.getByRole('button', { name: 'Create project' })).toBeDisabled();
 
   await page.goto('/new?attempt=');
-  await expect(page.getByRole('main').getByRole('alert')).toContainText('This form could not be reopened');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    'This form could not be reopened',
+  );
   await expect(page.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/me');
   await expect(name).toHaveCount(0);
 });
