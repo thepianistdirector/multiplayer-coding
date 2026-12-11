@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../lib/actor', () => ({ currentActor: mocks.actor }));
 vi.mock('../lib/app-instance', () => ({
-  getApp: async () => ({ inbox: mocks.inbox, listClaimedQuests: async () => [] }),
+  getApp: async () => ({ inbox: mocks.inbox, listClaimedQuests: async () => [], countReviewQueue: async () => 0 }),
 }));
 vi.mock('../lib/scoped', () => ({
   listActorProjects: mocks.projects,

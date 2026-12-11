@@ -422,19 +422,31 @@ export async function rerunQuestGauntlet(
   return getQuestGauntlet(ctx, projectSlug, taskId, actorId);
 }
 
-/** Everything waiting for review across the projects this person maintains, longest wait first. */
-export async function reviewQueue(ctx: PgContext, userId: string): Promise<ReviewQueueItem[]> {
+// Home and both review queues use the same current-head and maintainer checks.
+const REVIEWABLE_PULLS = `FROM gauntlet_pulls p
+ JOIN projects pr ON pr.id = p.project_id
+ JOIN tasks t ON t.id = p.task_id AND t.project_id = p.project_id
+WHERE p.status = 'PASSED' AND p.pull_state = 'open' AND NOT p.draft AND p.evaluated_sha = p.head_sha
+  AND pr.archived_at IS NULL AND can_manage_task_publication(p.project_id)`;
+
+export async function countReviewQueue(ctx: PgContext, userId: string): Promise<number> {
+  return withActor(ctx.pool, userId, async (tx) => {
+    const result = await tx.query(`SELECT count(*) AS total ${REVIEWABLE_PULLS}`);
+    return Number(result.rows[0]!.total);
+  });
+}
+
+/** Filter before the limit so a busy project never crowds another project out of its own view. */
+export async function reviewQueue(ctx: PgContext, userId: string, projectId?: string): Promise<ReviewQueueItem[]> {
   return withActor(ctx.pool, userId, async (tx) => {
     const result = await tx.query(
       `SELECT pr.slug, pr.name, p.task_id, t.title AS quest_title, p.pull_number, p.title, p.html_url, p.author_login,
               p.changed_lines, p.budget, COALESCE(p.passed_at, p.evaluated_at) AS passed_at
-         FROM gauntlet_pulls p
-         JOIN projects pr ON pr.id = p.project_id
-         JOIN tasks t ON t.id = p.task_id AND t.project_id = p.project_id
-        WHERE p.status = 'PASSED' AND p.pull_state = 'open' AND NOT p.draft AND p.evaluated_sha = p.head_sha
-          AND pr.archived_at IS NULL AND can_manage_task_publication(p.project_id)
+         ${REVIEWABLE_PULLS}
+          AND ($1::text IS NULL OR p.project_id = $1)
         ORDER BY COALESCE(p.passed_at, p.evaluated_at), p.id
         LIMIT 100`,
+      [projectId ?? null],
     );
     return result.rows.map((row: Record<string, unknown>) => ({
       projectSlug: String(row.slug),

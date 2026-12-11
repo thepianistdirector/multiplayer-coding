@@ -352,8 +352,12 @@ export class PgApp implements AppContract, TrustedSeeding {
   listClaimedQuests(userId: string) {
     return gauntlet.claimedQuests(this.ctx(), userId);
   }
-  listReviewQueue(userId: string) {
-    return gauntlet.reviewQueue(this.ctx(), userId);
+  listReviewQueue(userId: string, projectId?: string) {
+    return gauntlet.reviewQueue(this.ctx(), userId, projectId);
+  }
+
+  countReviewQueue(userId: string) {
+    return gauntlet.countReviewQueue(this.ctx(), userId);
   }
 
   rerunQuestGauntlet(actorId: string, projectSlug: string, taskId: string, pullNumber: number) {

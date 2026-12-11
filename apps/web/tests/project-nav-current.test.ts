@@ -42,7 +42,7 @@ it('offers the same sections on every project page, and settings only to maintai
     ['Members', '/projects/demo/members'],
   ];
   expect(tabs(render())).toEqual(everyone);
-  expect(tabs(render(true))).toEqual([...everyone, ['Settings', '/projects/demo/settings']]);
+  expect(tabs(render(true))).toEqual([...everyone, ['Review', '/projects/demo/review'], ['Settings', '/projects/demo/settings']]);
 });
 
 it('marks the section you are on, on public and work pages alike', () => {
@@ -53,6 +53,7 @@ it('marks the section you are on, on public and work pages alike', () => {
     ['/projects/demo/quests/new', 'Quests'],
     ['/projects/demo/quests/tsk_1/edit', 'Quests'],
     ['/projects/demo/members', 'Members'],
+    ['/projects/demo/review', 'Review'],
     ['/projects/demo/settings', 'Settings'],
     ['/projects/demo/settings/story', 'Settings'],
     ['/projects/demo/settings/images', 'Settings'],

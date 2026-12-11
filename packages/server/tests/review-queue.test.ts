@@ -83,6 +83,12 @@ describe('review queue and Gauntlet notices', () => {
     });
     expect((await app.listReviewQueue('usr_reviewer')).map((item) => item.pullNumber)).toEqual([2, 4]);
     expect(await app.listReviewQueue('usr_observer')).toEqual([]);
+    const other = await app.getPublicProject('neon-colony', 'usr_bob');
+    expect(await app.listReviewQueue('usr_bob', other.id)).toEqual([]);
+    expect(await app.listReviewQueue('usr_bob', projectId)).toEqual(queue);
+    expect(await app.listReviewQueue('usr_observer', projectId)).toEqual([]);
+    expect(await app.countReviewQueue('usr_reviewer')).toBe(2);
+    expect(await app.countReviewQueue('usr_observer')).toBe(0);
   });
 
   it('tells each maintainer once per head that a pull request is ready', async () => {

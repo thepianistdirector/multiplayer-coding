@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createSeededTestApp, testQuery } from '../../../packages/server/tests/helpers/test-app';
 import ReviewPage from '../app/review/page';
+import { waitedFor } from '../lib/review-queue';
 
 const mock = vi.hoisted(() => ({ app: vi.fn(), actor: vi.fn() }));
 vi.mock('../lib/app-instance', () => ({ getApp: mock.app }));
@@ -57,10 +58,33 @@ describe('review page', () => {
     expect(shown).toContain('40 of 600 lines');
     expect(shown).toContain('waiting 3 hours');
     expect(shown).toContain('href="/review"');
+    expect(shown).toContain('href="/projects/neon-colony/review"');
+
+    const { default: ProjectReview } = await import('../app/projects/[projectSlug]/review/page');
+    const scoped = (slug: string) => ProjectReview({ params: Promise.resolve({ projectSlug: slug }) });
+    const local = renderToStaticMarkup(await scoped('neon-colony'));
+    expect(local).toContain('Correct the tide offsets');
+    expect(local).toContain('All projects');
+    expect(local).toContain('href="https://github.com/octo/tide/pull/12/files"');
+    await app.createSeedProject('usr_bob', {
+      name: 'Other', slug: 'other-q', tagline: 'Another project', descriptionMarkdown: 'Fixture', visibility: 'PUBLIC', kind: 'OPEN_SOURCE',
+    });
+    const other = renderToStaticMarkup(await scoped('other-q'));
+    expect(other).toContain('Nothing waits for review.');
+    expect(other).not.toContain('Correct the tide offsets');
 
     const outsider = await page('usr_observer');
     expect(outsider).toContain('Nothing waits for review.');
     expect(outsider).not.toContain('Correct the tide offsets');
+    await expect(scoped('neon-colony')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+    mock.actor.mockResolvedValue(null);
+    await expect(scoped('neon-colony')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+  });
+
+  it('shows the elapsed minute after the first sixty seconds', () => {
+    expect(waitedFor(1000, 60999)).toBe('under a minute');
+    expect(waitedFor(1000, 61000)).toBe('1 minute');
+    expect(waitedFor(1000, 121000)).toBe('2 minutes');
   });
 
   it('asks a signed-out visitor to sign in', async () => {

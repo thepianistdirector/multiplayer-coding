@@ -779,9 +779,9 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
     .td-projectbar-tabs.td-seg { gap: 12px; }
     .td-projectbar .td-seg-item { min-height: 46px; padding-inline: 2px; font-size: 13px; }
   }
-  @media (max-width: 359px) {
-    .td-projectbar-tabs.td-seg { gap: 8px; }
-    .td-projectbar .td-seg-item { font-size: 12px; }
+  @media (max-width: 399px) {
+    .td-projectbar-tabs.td-seg { gap: 5px; }
+    .td-projectbar .td-seg-item { font-size: 12px; padding-inline: 1px; }
   }
   .td-bar-nav {
     flex: 1 1 auto;
@@ -993,7 +993,8 @@ button, a, summary { -webkit-tap-highlight-color: var(--accent-soft); touch-acti
     .td-profile-head { flex-direction: column; gap: 16px; }
     .td-profile-head > .td-avatar { width: 56px; height: 56px; font-size: 21px; border-radius: 18px; }
     .td-review-list .td-row-meta { margin: 0; }
-    .td-home .td-bar-actions { width: 100%; justify-content: space-between; }
+    .td-home .td-bar-actions { width: 100%; flex-wrap: wrap; justify-content: space-between; }
+    .td-home .td-bar-actions > .td-btn-primary { flex-basis: 100%; }
     .td-home .td-bar-actions .td-btn { font-size: 13px; padding-inline: 10px; }
   }
   .td-tags {

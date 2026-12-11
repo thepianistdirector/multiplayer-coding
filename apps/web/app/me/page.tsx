@@ -4,9 +4,10 @@ import { Empty } from '../../components/tanduna/Empty';
 import { AppFrame, SiteFrame } from '../../components/tanduna/Frame';
 import { ContentTitle, Group } from '../../components/tanduna/LocationBar';
 import { Avatar } from '../../components/tanduna/Avatar';
+import { Icon } from '../../components/tanduna/Icon';
 import { MyQuestList } from '../../components/tanduna/MyQuestList';
 import { ProjectListItem } from '../../components/tanduna/ProjectListItem';
-import { formatDate, isPublicProject } from '../../components/tanduna/labels';
+import { formatDate, isPublicProject, plural } from '../../components/tanduna/labels';
 import { currentActor } from '../../lib/actor';
 import { getApp } from '../../lib/app-instance';
 import { loadMyQuests } from '../../lib/my-quests';
@@ -42,10 +43,12 @@ export default async function AppHome() {
   }
 
   const app = await getApp();
-  const [quests, projects, inbox] = await Promise.all([
+  const [quests, projects, inbox, reviews] = await Promise.all([
     loadMyQuests(app, user.id),
     listActorProjects(app, user.id),
     app.inbox(user.id),
+    // The main Review link stays available even when its optional count cannot be read.
+    app.countReviewQueue(user.id).catch(() => null),
   ]);
   const isOpen = (status: string) => status !== 'DONE' && status !== 'CANCELLED';
   const open = quests.filter((quest) => isOpen(quest.status));
@@ -65,6 +68,12 @@ export default async function AppHome() {
           sub={open.length ? `${open.length} active ${open.length === 1 ? 'claim' : 'claims'}` : 'Find a quest or start a project.'}
           actions={
             <>
+              {reviews !== null && reviews > 0 ? (
+                <Link href="/review" className="td-btn td-btn-primary">
+                  <Icon name="pull" />
+                  {`Review ${plural(reviews, 'pull request')}`}
+                </Link>
+              ) : null}
               <Link href={`/u/${viewer.username}`} className="td-btn td-btn-ghost">
                 <Avatar name={viewer.displayName} /> My Record
               </Link>
